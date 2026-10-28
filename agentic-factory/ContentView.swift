@@ -1,6 +1,7 @@
 //
 //  ContentView.swift
-//  agentic-factory
+//  MCP Coop: Agentic Factory
+//  Root Navigation & Coordinator (Clean Architecture)
 //
 //  Created by Виталий Шпаковский on 28/10/2026.
 //
@@ -9,68 +10,56 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var themeManager = ThemeManager.shared
+    @State private var showSettings: Bool = false
+
+    private var activePalette: any ThemePalette {
+        themeManager.palette(for: colorScheme)
+    }
 
     var body: some View {
-        NavigationViewWrapper {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
+        GeometryReader { windowProxy in
+            RootSplitView(showSettings: $showSettings)
+                .sheet(isPresented: $showSettings) {
+                    SettingsModalView(
+                        isPresented: $showSettings,
+                        parentSize: windowProxy.size
+                    )
+                    .appTheme(activePalette)
+                    .preferredColorScheme(colorScheme)
                 }
-                .onDelete(perform: deleteItems)
-            }
-#if os(macOS)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-#endif
-            .toolbar {
-#if os(iOS)
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-#endif
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
         }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
-        }
+        .appTheme(activePalette)
+        .preferredColorScheme(themeManager.currentType == .system ? nil : activePalette.colorScheme)
     }
 }
 
-fileprivate struct NavigationViewWrapper<Content: View>: View {
-    let content: () -> Content
+// MARK: - Root Split View
+private struct RootSplitView: View {
+    @Environment(\.theme) private var theme
+    @Binding var showSettings: Bool
 
     var body: some View {
 #if os(macOS)
         NavigationSplitView {
-            content()
+            SidebarView(onOpenSettings: { showSettings = true })
+                .background(theme.surfaceSidebar)
         } detail: {
-            Text("Select an item")
+            DetailView()
+                .background(theme.surfaceContent)
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("MCP Coop: Agentic Factory")
+                    .font(theme.typography.windowTitle)
+                    .foregroundColor(theme.textPrimary)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
 #else
         NavigationStack {
-            content()
+            SidebarView(onOpenSettings: { showSettings = true })
         }
 #endif
     }

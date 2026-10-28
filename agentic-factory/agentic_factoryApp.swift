@@ -28,5 +28,8 @@ struct agentic_factoryApp: App {
             ContentView()
         }
         .modelContainer(sharedModelContainer)
+#if os(macOS)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+#endif
     }
 }

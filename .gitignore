@@ -1,0 +1,17 @@
+# Xcode
+## User settings
+xcuserdata/
+*.xcuserstate
+
+## Build products
+DerivedData/
+build/
+*.moved-aside
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
