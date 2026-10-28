@@ -1,17 +1,44 @@
 # Xcode
-## User settings
-xcuserdata/
-*.xcuserstate
+#
+# gitignore template for Apple / macOS / iOS / Swift projects
+#
 
-## Build products
-DerivedData/
+## Build generated
 build/
+DerivedData/
 *.moved-aside
+*.xccheckout
+*.xcscmblueprint
+
+## Various settings
+*.xcuserstate
+project.xcworkspace/xcuserdata/
+project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+
+## Product artifacts
+*.app
 *.ipa
 *.dSYM.zip
 *.dSYM
 
-# macOS
+## Swift Package Manager
+.build/
+Packages/
+Package.resolved
+*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration/registries.json
+
+## macOS metadata
 .DS_Store
 .AppleDouble
 .LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+## Temporary files & scratchpads
+*.swp
+*~
+*.lock
