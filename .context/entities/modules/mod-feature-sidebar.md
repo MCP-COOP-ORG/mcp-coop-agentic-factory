@@ -16,7 +16,6 @@ source_files:
   - "agentic-factory/Features/Sidebar/Components/SidebarTopBarView.swift"
   - "agentic-factory/Features/Sidebar/Components/SidebarSearchBarView.swift"
   - "agentic-factory/Features/Sidebar/Components/SidebarSectionHeader.swift"
-  - "agentic-factory/Features/Sidebar/Components/SidebarActionRowButton.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "contract:navigation.sidebar-command-handling"
@@ -44,4 +43,4 @@ Implements the adaptive macOS sidebar supporting full expanded mode (300pt) and 
 * [`SidebarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Views/SidebarView.swift#L12-L154) — Switches between expanded layout and compact mini-rail layout.
 * [`SidebarMode` & `SidebarPlacement`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Models/SidebarMode.swift#L11-L59) — Presentation state enums.
 * [`SidebarSectionKind`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Models/SidebarSectionKind.swift#L11-L39) — Metadata for `.projects` and `.conversations` sections.
-* Components: [`SidebarTopBarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarTopBarView.swift), [`SidebarSearchBarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarSearchBarView.swift), [`SidebarSectionHeader`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarSectionHeader.swift), [`SidebarActionRowButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarActionRowButton.swift).
+* Components: [`SidebarTopBarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarTopBarView.swift), [`SidebarSearchBarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarSearchBarView.swift), [`SidebarSectionHeader`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarSectionHeader.swift).

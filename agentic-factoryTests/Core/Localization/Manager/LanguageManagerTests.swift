@@ -27,24 +27,16 @@ struct LanguageManagerTests {
 
     @Test("Persists and restores selected language via AppProfileStore")
     func profilePersistence() {
-        let suiteName = "com.mcpcoop.agenticfactory.tests.language.\(UUID().uuidString)"
-        guard let isolatedDefaults = UserDefaults(suiteName: suiteName) else {
-            Issue.record("Failed to create isolated UserDefaults suite")
-            return
+        AppProfileStore.withIsolatedTestStore { _, store in
+            let manager = LanguageManager(profileStore: store)
+            #expect(manager.currentLanguage == .system)
+
+            manager.currentLanguage = .russian
+            #expect(store.language == .russian)
+
+            let restoredManager = LanguageManager(profileStore: store)
+            #expect(restoredManager.currentLanguage == .russian)
         }
-        defer {
-            isolatedDefaults.removePersistentDomain(forName: suiteName)
-        }
-
-        let store = AppProfileStore(userDefaults: isolatedDefaults)
-        let manager = LanguageManager(profileStore: store)
-        #expect(manager.currentLanguage == .system)
-
-        manager.currentLanguage = .russian
-        #expect(store.language == .russian)
-
-        let restoredManager = LanguageManager(profileStore: store)
-        #expect(restoredManager.currentLanguage == .russian)
     }
 
     @Test("Dynamically switches AppStrings between English and Russian without restart")
@@ -59,6 +51,7 @@ struct LanguageManagerTests {
         #expect(AppStrings.conversationsSectionTitle == "Conversations")
         #expect(AppStrings.searchPlaceholder == "Search")
         #expect(AppStrings.settingsTitle == "Settings")
+        #expect(AppStrings.settingsGeneralTitle == "General")
         #expect(AppStrings.settingsAppearanceTitle == "Appearance")
         #expect(AppStrings.settingsThemeLabel == "Theme")
         #expect(AppStrings.settingsLanguageLabel == "Language")
@@ -70,6 +63,7 @@ struct LanguageManagerTests {
         #expect(AppStrings.conversationsSectionTitle == "Диалоги")
         #expect(AppStrings.searchPlaceholder == "Поиск")
         #expect(AppStrings.settingsTitle == "Настройки")
+        #expect(AppStrings.settingsGeneralTitle == "Общие")
         #expect(AppStrings.settingsAppearanceTitle == "Оформление")
         #expect(AppStrings.settingsThemeLabel == "Тема")
         #expect(AppStrings.settingsLanguageLabel == "Язык")

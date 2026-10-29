@@ -2,23 +2,45 @@
 //  SettingsSectionCardView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings/Components
-//  Универсальная карточка секции настроек и переиспользуемая строка параметра (DRY / KISS / Zero Magic Numbers)
+//  Универсальная шапка вкладки, карточка секции настроек и переиспользуемая строка параметра (DRY / KISS / Zero Magic Numbers)
 //
 
 import SwiftUI
 
-/// Универсальный контейнер группы настроек с заголовком секции и скруглённой рамкой `theme.borderSubtle`.
+/// Единая переиспользуемая шапка раздела настроек (заголовок + описание под ним).
+struct SettingsPageHeaderView: View {
+    let section: SettingsSection
+
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.dimensions.settingsHeaderSubtitleSpacing) {
+            Text(section.title)
+                .font(theme.typography.pageTitle)
+                .foregroundStyle(theme.textPrimary)
+                .accessibilityIdentifier(section.pageTitleAccessibilityID)
+
+            Text(section.subtitle)
+                .font(theme.typography.body)
+                .foregroundStyle(theme.textSecondary)
+        }
+    }
+}
+
+/// Универсальный контейнер группы настроек со скруглённой рамкой `theme.borderSubtle` и опциональным подзаголовком группы.
 struct SettingsSectionCardView<Content: View>: View {
-    let title: String
+    var title: String? = nil
     @ViewBuilder let content: () -> Content
 
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settingsSectionTitleSpacing) {
-            Text(title)
-                .font(theme.typography.sectionHeader)
-                .foregroundStyle(theme.textPrimary)
+            if let title {
+                Text(title)
+                    .font(theme.typography.sectionHeader)
+                    .foregroundStyle(theme.textPrimary)
+            }
 
             VStack(spacing: 0) {
                 content()

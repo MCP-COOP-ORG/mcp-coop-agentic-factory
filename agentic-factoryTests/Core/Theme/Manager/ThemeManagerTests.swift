@@ -54,23 +54,15 @@ struct ThemeManagerTests {
 
     @Test("Persists and restores selected theme via AppProfileStore")
     func profilePersistence() {
-        let suiteName = "com.mcpcoop.agenticfactory.tests.theme.\(UUID().uuidString)"
-        guard let isolatedDefaults = UserDefaults(suiteName: suiteName) else {
-            Issue.record("Failed to create isolated UserDefaults suite")
-            return
+        AppProfileStore.withIsolatedTestStore { _, store in
+            let manager = ThemeManager(profileStore: store, initialSystemColorScheme: .dark)
+            #expect(manager.currentType == .system)
+
+            manager.currentType = .light
+            #expect(store.themeType == .light)
+
+            let restoredManager = ThemeManager(profileStore: store, initialSystemColorScheme: .dark)
+            #expect(restoredManager.currentType == .light)
         }
-        defer {
-            isolatedDefaults.removePersistentDomain(forName: suiteName)
-        }
-
-        let store = AppProfileStore(userDefaults: isolatedDefaults)
-        let manager = ThemeManager(profileStore: store, initialSystemColorScheme: .dark)
-        #expect(manager.currentType == .system)
-
-        manager.currentType = .light
-        #expect(store.themeType == .light)
-
-        let restoredManager = ThemeManager(profileStore: store, initialSystemColorScheme: .dark)
-        #expect(restoredManager.currentType == .light)
     }
 }

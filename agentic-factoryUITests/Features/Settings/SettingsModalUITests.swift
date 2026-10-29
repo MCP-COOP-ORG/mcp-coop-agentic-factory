@@ -2,7 +2,7 @@
 //  SettingsModalUITests.swift
 //  agentic-factoryUITests
 //  Features/Settings
-//  Интеграционные UI-тесты открытия и закрытия модального окна настроек и раздела Appearance (XCUITest)
+//  Интеграционные UI-тесты открытия и закрытия модального окна настроек и разделов General / Appearance (XCUITest)
 //
 //  Created by Виталий Шпаковский on 29/10/2026.
 //
@@ -15,9 +15,9 @@ final class SettingsModalUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Проверяет открытие модального окна Settings, наличие раздела Appearance, переключение темы, дропдаун языка и закрытие.
+    /// Проверяет открытие модального окна Settings (по умолчанию General), переход в Appearance, переключение темы, дропдаун языка и закрытие.
     @MainActor
-    func testOpenSettingsAppearanceAndCloseModal() throws {
+    func testOpenSettingsNavigateGeneralAndAppearanceAndCloseModal() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -30,18 +30,31 @@ final class SettingsModalUITests: XCTestCase {
         )
         settingsButton.click()
 
-        // Проверяем пункт навигации Appearance в левом меню настроек
+        // Проверяем, что первой открывается вкладка General
+        let navGeneralButton = app.buttons[UITestTokens.IDs.settingsNavGeneral].firstMatch
+        XCTAssertTrue(
+            navGeneralButton.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "В левой колонке настроек первым должен отображаться пункт General"
+        )
+        let generalTitle = app.staticTexts[UITestTokens.IDs.settingsGeneralTitle].firstMatch
+        XCTAssertTrue(
+            generalTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "В правой колонке настроек по умолчанию должен отображаться заголовок раздела General"
+        )
+
+        // Переходим во вкладку Appearance
         let navAppearanceButton = app.buttons[UITestTokens.IDs.settingsNavAppearance].firstMatch
         XCTAssertTrue(
-            navAppearanceButton.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            navAppearanceButton.exists,
             "В левой колонке настроек должен отображаться пункт Appearance"
         )
+        navAppearanceButton.click()
 
         // Проверяем заголовок страницы Appearance
         let appearanceTitle = app.staticTexts[UITestTokens.IDs.settingsAppearanceTitle].firstMatch
         XCTAssertTrue(
             appearanceTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
-            "В правой колонке настроек должен отображаться заголовок раздела Appearance"
+            "После клика по Appearance должен отображаться заголовок раздела Appearance"
         )
 
         // Проверяем наличие и кликабельность кнопок выбора темы (Light -> Warm Graphite -> System)

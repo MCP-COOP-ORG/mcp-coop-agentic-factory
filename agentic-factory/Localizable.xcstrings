@@ -1,24 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Appearance" : {
-
-    },
-    "Clear Search" : {
-
-    },
-    "Close Esc" : {
-
-    },
-    "Collapse Sidebar ⌘⌃S" : {
-
-    },
-    "Configure the agent's visual theme and display preferences." : {
-
-    },
-    "Conversations" : {
-
-    },
     "detail.emptyPrompt" : {
       "comment" : "Placeholder prompt displayed in the detail pane when no item is selected",
       "extractionState" : "manual",
@@ -36,18 +18,6 @@
           }
         }
       }
-    },
-    "English" : {
-
-    },
-    "Expand Sidebar ⌘⌃S" : {
-
-    },
-    "Filter Projects ⌘⇧F" : {
-
-    },
-    "Language" : {
-
     },
     "language.english.title" : {
       "comment" : "Display name for the English language option in settings",
@@ -102,45 +72,6 @@
           }
         }
       }
-    },
-    "Light Minimal" : {
-
-    },
-    "Move Sidebar to Left ⌘⇧S" : {
-
-    },
-    "Move Sidebar to Right ⌘⇧S" : {
-
-    },
-    "New Conversation" : {
-
-    },
-    "New Conversation ⌘N" : {
-
-    },
-    "New Project ⌘⇧N" : {
-
-    },
-    "Projects" : {
-
-    },
-    "Russian (Русский)" : {
-
-    },
-    "Search" : {
-
-    },
-    "Search Conversations ⌘F" : {
-
-    },
-    "Select an item" : {
-
-    },
-    "Settings" : {
-
-    },
-    "Settings ⌘," : {
-
     },
     "settings.appearance.languageLabel" : {
       "comment" : "Label for the interface language dropdown row in Appearance settings",
@@ -228,6 +159,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть Esc"
+          }
+        }
+      }
+    },
+    "settings.general.subtitle" : {
+      "comment" : "Subtitle description on the General settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure agent execution, queued message delivery, and permissions."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте выполнение агента, доставку очереди сообщений и разрешения."
+          }
+        }
+      }
+    },
+    "settings.general.title" : {
+      "comment" : "Title for the General settings section in sidebar and page header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общие"
           }
         }
       }
@@ -430,15 +397,6 @@
         }
       }
     },
-    "System Auto" : {
-
-    },
-    "System Default" : {
-
-    },
-    "Theme" : {
-
-    },
     "theme.light.title" : {
       "comment" : "Display name for the Light Minimal theme",
       "extractionState" : "manual",
@@ -582,12 +540,6 @@
           }
         }
       }
-    },
-    "Warm Graphite" : {
-
-    },
-    "Warm Graphite (Dark)" : {
-
     }
   },
   "version" : "1.0"

@@ -32,6 +32,9 @@ enum UITestTokens {
         static let settingsModal = "settings.modal"
         static let settingsCloseButton = "settings.close"
 
+        static let settingsNavGeneral = "settings.nav.general"
+        static let settingsGeneralTitle = "settings.general.title"
+
         static let settingsNavAppearance = "settings.nav.appearance"
         static let settingsAppearanceTitle = "settings.appearance.title"
         static let settingsThemeSystemButton = "settings.theme.system"
@@ -43,7 +46,6 @@ enum UITestTokens {
     // Заголовки элементов интерфейса
     enum Titles {
         static let projectsSection = "Projects"
-        static let appearanceSection = "Appearance"
     }
 
     // Предустановленные предикаты XCUITest

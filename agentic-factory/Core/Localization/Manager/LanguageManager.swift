@@ -2,72 +2,83 @@
 //  LanguageManager.swift
 //  MCP Coop: Agentic Factory
 //  Core/Localization/Manager
-//  Реактивный менеджер локализации на базе @Observable с сохранением в профиль приложения
+//  Реактивный менеджер локализации с авто-определением системного языка macOS и сохранением в профиль
 //
 
-import SwiftUI
+import Foundation
+import Observation
 
-/// Централизованный менеджер локализации приложения.
-/// По умолчанию работает в режиме `.system` (следует языку macOS и системным настройкам языка для приложения),
-/// сохраняет выбор пользователя в `AppProfileStoring` и позволяет мгновенно переключать язык из `SettingsModalView` без перезапуска.
+/// Единый источник истины для локализации приложения.
+/// Поддерживает автоматическое определение системного языка macOS (`.system`),
+/// ручное переключение в реальном времени без перезапуска и сохранение выбора через `AppProfileStoring`.
 @MainActor
 @Observable
 public final class LanguageManager {
-
-    /// Глобальный экземпляр менеджера локализации для инъекции на корневом уровне приложения.
     public static let shared = LanguageManager(profileStore: AppProfileStore.shared)
+
+    private static let bundleExtension = "lproj"
 
     private let profileStore: (any AppProfileStoring)?
 
-    /// Выбранный пользователем режим языка (по умолчанию `.system`).
+    /// Выбранный режим языка (по умолчанию `.system` — определяется автоматически из настроек macOS).
     public var currentLanguage: AppLanguage {
         didSet {
             profileStore?.language = currentLanguage
         }
     }
 
-    public init(defaultLanguage: AppLanguage = .system) {
-        self.profileStore = nil
-        self.currentLanguage = defaultLanguage
-    }
-
-    public init(profileStore: any AppProfileStoring) {
+    public init(
+        profileStore: (any AppProfileStoring)? = nil,
+        defaultLanguage: AppLanguage = .system
+    ) {
         self.profileStore = profileStore
-        self.currentLanguage = profileStore.language
+        self.currentLanguage = profileStore?.language ?? defaultLanguage
     }
 
-    /// Активная локаль `Locale` для SwiftUI `.environment(\.locale, ...)` и разрешения строк.
+    /// Актуальная локаль `Locale` для передачи в SwiftUI `.environment(\.locale, ...)`.
     public var activeLocale: Locale {
-        guard let identifier = currentLanguage.localeIdentifier else {
-            return .autoupdatingCurrent
+        switch currentLanguage {
+        case .system:
+            return Locale.autoupdatingCurrent
+        case .english, .russian:
+            return Locale(identifier: currentLanguage.rawValue)
         }
-        return Locale(identifier: identifier)
     }
 
-    /// Активный `Bundle` для мгновенного разрешения строк из соответствующего `.lproj` пакета.
+    /// Активный языковой бандл `.lproj`, обеспечивающий мгновенное реактивное обновление всех строк `AppStrings`.
     public var activeBundle: Bundle {
-        guard let identifier = currentLanguage.localeIdentifier,
-              let path = Bundle.main.path(forResource: identifier, ofType: "lproj"),
-              let localizedBundle = Bundle(path: path) else {
-            return .main
+        let code = resolvedLanguageCode
+        if let path = Bundle.main.path(forResource: code, ofType: Self.bundleExtension),
+           let bundle = Bundle(path: path) {
+            return bundle
         }
-        return localizedBundle
+        return .main
     }
 
-    /// Разрешает локализованную строку из `Localizable.xcstrings` с учётом выбранного режима `currentLanguage`.
-    /// Поскольку `LanguageManager` помечен `@Observable`, любое обращение к `AppStrings.*` внутри SwiftUI View
-    /// автоматически подписывает View на изменения `currentLanguage`.
+    /// Возвращает локализованную строку из `Localizable.xcstrings` для текущего активного языка.
     public func localized(
-        _ key: StaticString,
-        defaultValue: String.LocalizationValue,
-        comment: StaticString
+        _ key: String,
+        defaultValue: String,
+        comment: String
     ) -> String {
-        String(
-            localized: key,
-            defaultValue: defaultValue,
-            bundle: activeBundle,
-            locale: activeLocale,
-            comment: comment
-        )
+        // Обращение к `currentLanguage` регистрирует зависимость для макроса @Observable в SwiftUI.
+        _ = currentLanguage
+        return activeBundle.localizedString(forKey: key, value: defaultValue, table: nil)
+    }
+
+    /// Определяет 2-буквенный код языка (`ru` или `en`) с учётом системных предпочтений пользователя в macOS.
+    private var resolvedLanguageCode: String {
+        switch currentLanguage {
+        case .english:
+            return AppLanguage.english.rawValue
+        case .russian:
+            return AppLanguage.russian.rawValue
+        case .system:
+            let preferred = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? AppLanguage.english.rawValue
+            if preferred.hasPrefix(AppLanguage.russian.rawValue) {
+                return AppLanguage.russian.rawValue
+            }
+            return AppLanguage.english.rawValue
+        }
     }
 }

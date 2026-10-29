@@ -12,12 +12,15 @@ import Testing
 @MainActor
 struct SettingsViewModelTests {
 
-    @Test("Defaults to Appearance section and handles section selection")
+    @Test("Defaults to General section and switches to Appearance section")
     func defaultAndSelection() {
         let viewModel = SettingsViewModel()
-        #expect(viewModel.selectedSection == .appearance)
+        #expect(viewModel.selectedSection == .general)
 
         viewModel.selectSection(.appearance)
         #expect(viewModel.selectedSection == .appearance)
+
+        viewModel.selectSection(.general)
+        #expect(viewModel.selectedSection == .general)
     }
 }

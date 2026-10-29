@@ -38,21 +38,12 @@ public final class ThemeManager {
     }
 
     public init(
+        profileStore: (any AppProfileStoring)? = nil,
         defaultType: ThemeType = .system,
         initialSystemColorScheme: ColorScheme? = nil
     ) {
-        self.profileStore = nil
-        self.currentType = defaultType
-        self.systemColorScheme = initialSystemColorScheme ?? Self.resolveSystemColorScheme()
-        startObservingSystemAppearance()
-    }
-
-    public init(
-        profileStore: any AppProfileStoring,
-        initialSystemColorScheme: ColorScheme? = nil
-    ) {
         self.profileStore = profileStore
-        self.currentType = profileStore.themeType
+        self.currentType = profileStore?.themeType ?? defaultType
         self.systemColorScheme = initialSystemColorScheme ?? Self.resolveSystemColorScheme()
         startObservingSystemAppearance()
     }

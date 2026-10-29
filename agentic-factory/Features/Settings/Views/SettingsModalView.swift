@@ -105,9 +105,10 @@ struct SettingsModalView: View {
             .padding(.top, theme.dimensions.settingsHeaderTopPadding)
             .padding(.bottom, theme.dimensions.settingsHeaderBottomPadding)
 
-            // Прокручиваемый контейнер контента выбранного раздела
+            // Единый прокручиваемый контейнер выбранного раздела (централизованная шапка + контент секции)
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: theme.dimensions.settingsContentSpacing) {
+                    SettingsPageHeaderView(section: viewModel.selectedSection)
                     sectionContentView
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -123,6 +124,8 @@ struct SettingsModalView: View {
     @ViewBuilder
     private var sectionContentView: some View {
         switch viewModel.selectedSection {
+        case .general:
+            GeneralSettingsView()
         case .appearance:
             AppearanceSettingsView(
                 themeManager: themeManager,

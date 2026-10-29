@@ -11,10 +11,10 @@ import SwiftUI
 @MainActor
 @Observable
 public final class SettingsViewModel {
-    /// Активный раздел настроек (по умолчанию `.appearance`).
+    /// Активный раздел настроек (по умолчанию `.general` — первый пункт меню).
     public var selectedSection: SettingsSection
 
-    public init(initialSection: SettingsSection = .appearance) {
+    public init(initialSection: SettingsSection = .general) {
         self.selectedSection = initialSection
     }
 

@@ -156,6 +156,23 @@ public enum AppStrings {
         )
     }
 
+    // MARK: Раздел настроек «General» (Settings -> General)
+    public static var settingsGeneralTitle: String {
+        LanguageManager.shared.localized(
+            "settings.general.title",
+            defaultValue: "General",
+            comment: "Title for the General settings section in sidebar and page header"
+        )
+    }
+
+    public static var settingsGeneralSubtitle: String {
+        LanguageManager.shared.localized(
+            "settings.general.subtitle",
+            defaultValue: "Configure agent execution, queued message delivery, and permissions.",
+            comment: "Subtitle description on the General settings page"
+        )
+    }
+
     // MARK: Раздел настроек «Appearance» (Settings -> Appearance)
     public static var settingsAppearanceTitle: String {
         LanguageManager.shared.localized(

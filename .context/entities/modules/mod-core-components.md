@@ -11,6 +11,7 @@ tags: ["macos", "swiftui", "components", "design-system"]
 source_files:
   - "agentic-factory/Core/Components/AppDivider.swift"
   - "agentic-factory/Core/Components/AppIconButton.swift"
+  - "agentic-factory/Core/Components/SidebarActionRowButton.swift"
 relations:
   - type: "DEPENDS_ON"
     target: "contract:theme.palette"
@@ -25,4 +26,5 @@ Reusable, theme-aware atomic SwiftUI views used across multiple feature modules.
 
 ## Key Types
 * [`AppDivider`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppDivider.swift#L13-L32) — 1pt horizontal or vertical divider styled via `@Environment(\.theme)`.
-* [`AppIconButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppIconButton.swift#L18-L62) — Icon button supporting `.bordered` and `.minimal` hover styles, tooltips, and accessibility identifiers.
+* [`AppIconButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppIconButton.swift#L18-L62) — Icon button supporting `.bordered` and `.minimal` hover styles, `isActive` state, tooltips, and accessibility identifiers.
+* [`SidebarActionRowButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/SidebarActionRowButton.swift#L14-L69) — Full-width or compact navigation/action row button shared between the main sidebar and the settings sidebar.

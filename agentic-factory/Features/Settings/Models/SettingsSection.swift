@@ -9,6 +9,7 @@ import Foundation
 
 /// Разделы навигации в левой колонке модального окна настроек.
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
+    case general
     case appearance
 
     public var id: String { rawValue }
@@ -17,6 +18,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     @MainActor
     public var title: String {
         switch self {
+        case .general:
+            return AppStrings.settingsGeneralTitle
         case .appearance:
             return AppStrings.settingsAppearanceTitle
         }
@@ -26,6 +29,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     @MainActor
     public var subtitle: String {
         switch self {
+        case .general:
+            return AppStrings.settingsGeneralSubtitle
         case .appearance:
             return AppStrings.settingsAppearanceSubtitle
         }
@@ -34,8 +39,20 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     /// Стабильный Accessibility ID для пункта меню в левой колонке настроек.
     public var navigationAccessibilityID: String {
         switch self {
+        case .general:
+            return AppAccessibilityIDs.settingsNavGeneral
         case .appearance:
             return AppAccessibilityIDs.settingsNavAppearance
+        }
+    }
+
+    /// Стабильный Accessibility ID для главного заголовка выбранной вкладки настроек.
+    public var pageTitleAccessibilityID: String {
+        switch self {
+        case .general:
+            return AppAccessibilityIDs.settingsGeneralTitle
+        case .appearance:
+            return AppAccessibilityIDs.settingsAppearanceTitle
         }
     }
 }
