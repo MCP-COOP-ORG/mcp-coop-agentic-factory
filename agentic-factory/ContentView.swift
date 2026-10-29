@@ -1,17 +1,18 @@
 //
 //  ContentView.swift
 //  MCP Coop: Agentic Factory - AI Workflows & Harness Wizard
-//  Root Navigation & Coordinator (Clean Architecture)
+//  Корневой координатор окна и адаптивного сплит-контейнера (Clean Architecture)
 //
 //  Created by Виталий Шпаковский on 28/10/2026.
 //
 
 import SwiftUI
-import SwiftData
 
+/// Корневое представление приложения, связывающее тему, модальные окна и сплит-навигацию.
 struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var themeManager = ThemeManager.shared
+    @State private var sidebarViewModel = SidebarViewModel()
     @State private var showSettings: Bool = false
 
     private var activePalette: any ThemePalette {
@@ -20,52 +21,107 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { windowProxy in
-            RootSplitView(showSettings: $showSettings)
-                .sheet(isPresented: $showSettings) {
-                    SettingsModalView(
-                        isPresented: $showSettings,
-                        parentSize: windowProxy.size
-                    )
-                    .appTheme(activePalette)
-                    .preferredColorScheme(colorScheme)
-                }
+            RootSplitView(
+                sidebarViewModel: sidebarViewModel,
+                showSettings: $showSettings
+            )
+            .sheet(isPresented: $showSettings) {
+                SettingsModalView(
+                    isPresented: $showSettings,
+                    parentSize: windowProxy.size
+                )
+                .appTheme(activePalette)
+                .preferredColorScheme(colorScheme)
+            }
         }
         .appTheme(activePalette)
         .preferredColorScheme(themeManager.currentType == .system ? nil : activePalette.colorScheme)
+        .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
     }
 }
 
 // MARK: - Root Split View
+
+/// Адаптивный двухколоночный контейнер, поддерживающий:
+/// 1. Сворачивание сайдбара в узкую полоску 52pt (Mini-Rail) вместо полного скрытия.
+/// 2. Переключение стороны размещения сайдбара (слева <-> справа) кнопкой рядом с кнопкой скрытия панели.
 private struct RootSplitView: View {
     @Environment(\.theme) private var theme
+    @Bindable var sidebarViewModel: SidebarViewModel
     @Binding var showSettings: Bool
 
     var body: some View {
 #if os(macOS)
-        NavigationSplitView {
-            SidebarView(onOpenSettings: { showSettings = true })
-                .background(theme.surfaceSidebar)
-        } detail: {
-            DetailView()
-                .background(theme.surfaceContent)
+        HStack(spacing: 0) {
+            if sidebarViewModel.placement == .leading {
+                sidebarColumn
+                verticalDivider
+                DetailView()
+            } else {
+                DetailView()
+                verticalDivider
+                sidebarColumn
+            }
         }
         .toolbar {
+            // Две кнопки управления сайдбаром рядом друг с другом с единым интервалом theme.dimensions.iconGroupSpacing
+            ToolbarItem(placement: .navigation) {
+                HStack(spacing: theme.dimensions.iconGroupSpacing) {
+                    AppIconButton(
+                        systemImage: sidebarViewModel.placement.toggleSidebarSymbol,
+                        tooltip: sidebarViewModel.mode.toggleTooltip,
+                        variant: .minimal,
+                        controlSize: .regular,
+                        imageScale: .large,
+                        action: sidebarViewModel.toggleSidebarMode
+                    )
+                    .accessibilityIdentifier(AppAccessibilityIDs.toggleSidebarButton)
+                    .keyboardShortcut(AppShortcuts.toggleSidebarKey, modifiers: [.command, .control])
+
+                    AppIconButton(
+                        systemImage: sidebarViewModel.placement.moveSidebarSymbol,
+                        tooltip: sidebarViewModel.placement.moveSidebarTooltip,
+                        variant: .minimal,
+                        controlSize: .regular,
+                        imageScale: .large,
+                        action: sidebarViewModel.toggleSidebarPlacement
+                    )
+                    .accessibilityIdentifier(AppAccessibilityIDs.moveSidebarButton)
+                    .keyboardShortcut(AppShortcuts.toggleSidebarKey, modifiers: [.command, .shift])
+                }
+            }
+            .sharedBackgroundVisibility(.hidden)
+
+            // Центральный заголовок окна
             ToolbarItem(placement: .principal) {
-                Text("MCP Coop: Agentic Factory")
+                Text(AppStrings.appTitle)
                     .font(theme.typography.windowTitle)
-                    .foregroundColor(theme.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
             }
             .sharedBackgroundVisibility(.hidden)
         }
 #else
         NavigationStack {
-            SidebarView(onOpenSettings: { showSettings = true })
+            sidebarColumn
         }
 #endif
+    }
+
+    /// Колонка сайдбара.
+    private var sidebarColumn: some View {
+        SidebarView(
+            viewModel: sidebarViewModel,
+            onOpenSettings: { showSettings = true }
+        )
+    }
+
+    /// Вертикальный разделитель между сайдбаром и областью контента.
+    private var verticalDivider: some View {
+        AppDivider(.vertical)
+            .ignoresSafeArea()
     }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }

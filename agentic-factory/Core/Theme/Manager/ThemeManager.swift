@@ -2,11 +2,13 @@
 //  ThemeManager.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Manager
-//  Single Source of Truth for App Theming with System Auto-Switching
+//  Единый источник истины для управления темой с авто-переключением под систему
 //
 
 import SwiftUI
 
+/// Менеджер тем приложения на базе современного макроса @Observable.
+@MainActor
 @Observable
 public final class ThemeManager {
     public static let shared = ThemeManager()
@@ -17,6 +19,7 @@ public final class ThemeManager {
         self.currentType = defaultType
     }
 
+    /// Возвращает активную палитру в зависимости от выбранного режима и системной схемы.
     public func palette(for colorScheme: ColorScheme) -> any ThemePalette {
         switch currentType {
         case .system:
@@ -29,19 +32,14 @@ public final class ThemeManager {
     }
 }
 
-// MARK: - SwiftUI Environment Integration
-private struct ThemeEnvironmentKey: EnvironmentKey {
-    static let defaultValue: any ThemePalette = WarmGraphiteTheme()
-}
-
+// MARK: - Интеграция со SwiftUI Environment через макрос @Entry
 public extension EnvironmentValues {
-    var theme: any ThemePalette {
-        get { self[ThemeEnvironmentKey.self] }
-        set { self[ThemeEnvironmentKey.self] = newValue }
-    }
+    /// Текущая палитра темы в окружении SwiftUI.
+    @Entry var theme: any ThemePalette = WarmGraphiteTheme()
 }
 
 public extension View {
+    /// Применяет выбранную палитру темы к иерархии представлений.
     func appTheme(_ theme: any ThemePalette) -> some View {
         environment(\.theme, theme)
     }

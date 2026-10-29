@@ -2,25 +2,26 @@
 //  ThemeType.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
+//  Перечисление доступных режимов темы на базе единых строковых токенов AppStrings
 //
 
 import Foundation
 
 public enum ThemeType: String, CaseIterable, Identifiable, Sendable {
-    case system = "system"
-    case warmGraphite = "warmGraphite"
-    case light = "light"
+    case system
+    case warmGraphite
+    case light
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .system:
-            return "System Auto"
+            return AppStrings.themeSystemTitle
         case .warmGraphite:
-            return "Warm Graphite (Dark)"
+            return AppStrings.themeWarmGraphiteTitle
         case .light:
-            return "Light Minimal"
+            return AppStrings.themeLightTitle
         }
     }
 }

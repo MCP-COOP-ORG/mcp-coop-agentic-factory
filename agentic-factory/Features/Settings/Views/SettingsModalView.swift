@@ -2,11 +2,12 @@
 //  SettingsModalView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings
-//  Dynamic responsive Settings Modal powered by ThemePalette tokens
+//  Адаптивное модальное окно настроек на базе дизайн-токенов ThemePalette (Zero Magic Numbers / Strings)
 //
 
 import SwiftUI
 
+/// Модальное окно настроек приложения (20% левая колонка навигации / 80% правая область контента).
 struct SettingsModalView: View {
     @Binding var isPresented: Bool
     let parentSize: CGSize
@@ -27,50 +28,54 @@ struct SettingsModalView: View {
             let rightWidth = totalWidth - leftWidth
 
             HStack(spacing: 0) {
-                // Left Column (20% - Theme Sidebar Surface)
+                // Левая колонка (20% — поверхность сайдбара)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text("Settings")
+                        Text(AppStrings.settingsTitle)
                             .font(theme.typography.sectionHeader)
-                            .foregroundColor(theme.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                         Spacer()
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, theme.dimensions.settingsHeaderHorizontalPadding)
+                    .padding(.top, theme.dimensions.settingsHeaderTopPadding)
+                    .padding(.bottom, theme.dimensions.settingsHeaderBottomPadding)
 
                     Spacer()
                 }
                 .frame(width: leftWidth)
                 .background(theme.surfaceSidebar)
 
-                // 1px Vertical Border
-                Rectangle()
-                    .fill(theme.divider)
-                    .frame(width: 1)
+                // Вертикальный разделитель
+                AppDivider(.vertical)
 
-                // Right Column (80% - Theme Content Surface with scrollable container)
+                // Правая колонка (80% — основная поверхность контента)
                 VStack(spacing: 0) {
-                    // Top Bar with Close Button
+                    // Верхний бар с унифицированной нативной кнопкой закрытия
                     HStack {
                         Spacer()
-                        SettingsCloseButton {
-                            isPresented = false
-                        }
+                        AppIconButton(
+                            systemImage: AppSymbols.close,
+                            tooltip: AppStrings.closeModalTooltip,
+                            controlSize: .regular,
+                            imageScale: .medium,
+                            action: { isPresented = false }
+                        )
+                        .accessibilityIdentifier(AppAccessibilityIDs.settingsCloseButton)
+                        .keyboardShortcut(.cancelAction)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, theme.dimensions.settingsHeaderHorizontalPadding)
+                    .padding(.top, theme.dimensions.settingsHeaderTopPadding)
+                    .padding(.bottom, theme.dimensions.settingsHeaderBottomPadding)
 
-                    // Scrollable container
+                    // Прокручиваемый контейнер настроек
                     ScrollView(.vertical, showsIndicators: true) {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: theme.dimensions.settingsContentSpacing) {
                             Color.clear
-                                .frame(height: 1)
+                                .frame(height: theme.dimensions.dividerThickness)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
+                        .padding(.horizontal, theme.dimensions.settingsContentPadding)
+                        .padding(.bottom, theme.dimensions.settingsContentPadding)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -83,15 +88,16 @@ struct SettingsModalView: View {
         .clipShape(RoundedRectangle(cornerRadius: theme.dimensions.settingsCornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: theme.dimensions.settingsCornerRadius, style: .continuous)
-                .stroke(theme.borderSubtle, lineWidth: 1)
+                .stroke(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
         )
     }
 }
 
 #Preview {
-    SettingsModalView(
+    let theme = WarmGraphiteTheme()
+    return SettingsModalView(
         isPresented: .constant(true),
-        parentSize: CGSize(width: 1000, height: 700)
+        parentSize: theme.dimensions.previewParentWindowSize
     )
-    .appTheme(WarmGraphiteTheme())
+    .appTheme(theme)
 }

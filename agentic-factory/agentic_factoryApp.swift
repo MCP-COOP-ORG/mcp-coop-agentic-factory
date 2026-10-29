@@ -1,35 +1,32 @@
 //
 //  agentic_factoryApp.swift
-//  agentic-factory
+//  MCP Coop: Agentic Factory
+//  Точка входа в приложение и конфигурация главного окна macOS
 //
 //  Created by Виталий Шпаковский on 28/10/2026.
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct agentic_factoryApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
 
     var body: some Scene {
         WindowGroup {
             ContentView()
         }
-        .modelContainer(sharedModelContainer)
 #if os(macOS)
         .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+        .commands {
+            CommandGroup(after: .textEditing) {
+                Button(AppStrings.searchTooltip) {
+                    sidebarCommandHandler?.focusSearch()
+                }
+                .keyboardShortcut(AppShortcuts.searchKey, modifiers: .command)
+                .disabled(sidebarCommandHandler == nil)
+            }
+        }
 #endif
     }
 }
