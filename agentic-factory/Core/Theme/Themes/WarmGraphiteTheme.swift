@@ -8,8 +8,8 @@
 import SwiftUI
 
 public struct WarmGraphiteTheme: ThemePalette {
-    public let id: String = AppStrings.themeWarmGraphiteId
-    public let displayName: String = AppStrings.themeWarmGraphiteDisplayName
+    public let id: String = ThemeType.warmGraphite.id
+    public var displayName: String { AppStrings.themeWarmGraphiteDisplayName }
     public let colorScheme: ColorScheme = .dark
 
     // Тёплые графитовые поверхности

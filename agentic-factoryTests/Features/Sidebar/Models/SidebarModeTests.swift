@@ -11,6 +11,7 @@ import Testing
 @testable import MCP_Coop_Agentic_Factory
 
 @Suite("SidebarMode & SidebarPlacement Tests")
+@MainActor
 struct SidebarModeTests {
 
     @Test("SidebarMode toggles between expanded and compact and resolves tooltips")

@@ -19,6 +19,7 @@ final class SettingsModalUITests: XCTestCase {
     @MainActor
     func testOpenAndCloseSettingsModal() throws {
         let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         app.activate()
 

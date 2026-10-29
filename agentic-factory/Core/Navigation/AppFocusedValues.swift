@@ -2,7 +2,7 @@
 //  AppFocusedValues.swift
 //  MCP Coop: Agentic Factory
 //  Core/Navigation
-//  Абстрактный контракт фокуса окна в цепочке респондеров macOS (SOLID — Dependency Inversion Principle)
+//  Абстрактный контракт фокуса окна и клавиатурных сочетаний в цепочке респондеров macOS (SOLID — DIP)
 //
 
 import SwiftUI
@@ -21,4 +21,12 @@ public protocol SidebarCommandHandling: AnyObject {
 public extension FocusedValues {
     /// Обработчик команд сайдбара активного окна.
     @Entry var sidebarCommandHandler: (any SidebarCommandHandling)?
+}
+
+/// Единый реестр клавиатурных сочетаний навигации и команд окна.
+public enum AppShortcuts: Sendable {
+    public static let toggleSidebarKey: KeyEquivalent = "s"
+    public static let newConversationKey: KeyEquivalent = "n"
+    public static let searchKey: KeyEquivalent = "f"
+    public static let settingsKey: KeyEquivalent = ","
 }

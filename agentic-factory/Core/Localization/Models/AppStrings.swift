@@ -1,0 +1,216 @@
+//
+//  AppStrings.swift
+//  MCP Coop: Agentic Factory
+//  Core/Localization/Models
+//  Единый реестр локализуемых строк, подсказок (Tooltips) и отображаемых заголовков (Zero Magic Strings)
+//
+
+import Foundation
+
+/// Строго типизированные локализуемые строки и подсказки (Tooltips) интерфейса.
+/// По умолчанию разрешает строки согласно системному языку macOS (`LanguageManager.shared.currentLanguage = .system`),
+/// а при переключении языка в настройках реактивно обновляет весь интерфейс без перезапуска приложения.
+@MainActor
+public enum AppStrings {
+    /// Непереводимое название бренда и заголовка окна приложения.
+    nonisolated public static let appTitle = "MCP Coop: Agentic Factory"
+
+    // MARK: Детальная область (Detail View)
+    public static var detailEmptyPrompt: String {
+        LanguageManager.shared.localized(
+            "detail.emptyPrompt",
+            defaultValue: "Select an item",
+            comment: "Placeholder prompt displayed in the detail pane when no item is selected"
+        )
+    }
+
+    // MARK: Верхняя панель действий сайдбара (Sidebar Actions)
+    public static var newConversationTitle: String {
+        LanguageManager.shared.localized(
+            "sidebar.newConversation.title",
+            defaultValue: "New Conversation",
+            comment: "Title for the New Conversation primary action button in the sidebar"
+        )
+    }
+
+    public static var newConversationTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.newConversation.tooltip",
+            defaultValue: "New Conversation ⌘N",
+            comment: "Tooltip for creating a new conversation with keyboard shortcut"
+        )
+    }
+
+    public static var searchPlaceholder: String {
+        LanguageManager.shared.localized(
+            "sidebar.search.placeholder",
+            defaultValue: "Search",
+            comment: "Placeholder text inside the sidebar search text field"
+        )
+    }
+
+    public static var searchTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.search.tooltip",
+            defaultValue: "Search Conversations ⌘F",
+            comment: "Tooltip for focusing the search bar in the sidebar"
+        )
+    }
+
+    public static var clearSearchTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.search.clearTooltip",
+            defaultValue: "Clear Search",
+            comment: "Tooltip for the clear search text button inside the sidebar search bar"
+        )
+    }
+
+    // MARK: Управление боковой панелью в тулбаре (Toolbar Tooltips)
+    public static var expandSidebarTooltip: String {
+        LanguageManager.shared.localized(
+            "toolbar.expandSidebar.tooltip",
+            defaultValue: "Expand Sidebar ⌘⌃S",
+            comment: "Tooltip for expanding the sidebar from compact mini-rail mode"
+        )
+    }
+
+    public static var collapseSidebarTooltip: String {
+        LanguageManager.shared.localized(
+            "toolbar.collapseSidebar.tooltip",
+            defaultValue: "Collapse Sidebar ⌘⌃S",
+            comment: "Tooltip for collapsing the sidebar into compact mini-rail mode"
+        )
+    }
+
+    public static var moveSidebarToLeftTooltip: String {
+        LanguageManager.shared.localized(
+            "toolbar.moveSidebarLeft.tooltip",
+            defaultValue: "Move Sidebar to Left ⌘⇧S",
+            comment: "Tooltip for moving the sidebar to the leading (left) edge of the window"
+        )
+    }
+
+    public static var moveSidebarToRightTooltip: String {
+        LanguageManager.shared.localized(
+            "toolbar.moveSidebarRight.tooltip",
+            defaultValue: "Move Sidebar to Right ⌘⇧S",
+            comment: "Tooltip for moving the sidebar to the trailing (right) edge of the window"
+        )
+    }
+
+    // MARK: Секции сайдбара (Sections)
+    public static var projectsSectionTitle: String {
+        LanguageManager.shared.localized(
+            "sidebar.section.projects.title",
+            defaultValue: "Projects",
+            comment: "Title of the Projects section in the sidebar"
+        )
+    }
+
+    public static var conversationsSectionTitle: String {
+        LanguageManager.shared.localized(
+            "sidebar.section.conversations.title",
+            defaultValue: "Conversations",
+            comment: "Title of the Conversations section in the sidebar"
+        )
+    }
+
+    public static var filterProjectsTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.projects.filterTooltip",
+            defaultValue: "Filter Projects ⌘⇧F",
+            comment: "Tooltip for the Filter Projects button in the Projects section header"
+        )
+    }
+
+    public static var newProjectTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.projects.newTooltip",
+            defaultValue: "New Project ⌘⇧N",
+            comment: "Tooltip for the New Project button in the Projects section header"
+        )
+    }
+
+    // MARK: Настройки (Settings)
+    public static var settingsTitle: String {
+        LanguageManager.shared.localized(
+            "settings.title",
+            defaultValue: "Settings",
+            comment: "Title of the settings button and settings modal window"
+        )
+    }
+
+    public static var settingsTooltip: String {
+        LanguageManager.shared.localized(
+            "settings.tooltip",
+            defaultValue: "Settings ⌘,",
+            comment: "Tooltip for the settings button in the sidebar footer"
+        )
+    }
+
+    public static var closeModalTooltip: String {
+        LanguageManager.shared.localized(
+            "settings.closeTooltip",
+            defaultValue: "Close Esc",
+            comment: "Tooltip for the button that closes the settings modal window"
+        )
+    }
+
+    // MARK: Названия тем оформления (Localized Theme Titles)
+    public static var themeSystemTitle: String {
+        LanguageManager.shared.localized(
+            "theme.system.title",
+            defaultValue: "System Auto",
+            comment: "Display name for the System Auto theme mode"
+        )
+    }
+
+    public static var themeWarmGraphiteTitle: String {
+        LanguageManager.shared.localized(
+            "theme.warmGraphite.title",
+            defaultValue: "Warm Graphite (Dark)",
+            comment: "Full display name for the Warm Graphite (Dark) theme option"
+        )
+    }
+
+    public static var themeWarmGraphiteDisplayName: String {
+        LanguageManager.shared.localized(
+            "theme.warmGraphite.displayName",
+            defaultValue: "Warm Graphite",
+            comment: "Short display name for the Warm Graphite theme palette"
+        )
+    }
+
+    public static var themeLightTitle: String {
+        LanguageManager.shared.localized(
+            "theme.light.title",
+            defaultValue: "Light Minimal",
+            comment: "Display name for the Light Minimal theme"
+        )
+    }
+
+    // MARK: Названия языков интерфейса (Localized Language Titles)
+    public static var languageSystemTitle: String {
+        LanguageManager.shared.localized(
+            "language.system.title",
+            defaultValue: "System Default",
+            comment: "Display name for the system default language option in settings"
+        )
+    }
+
+    public static var languageEnglishTitle: String {
+        LanguageManager.shared.localized(
+            "language.english.title",
+            defaultValue: "English",
+            comment: "Display name for the English language option in settings"
+        )
+    }
+
+    public static var languageRussianTitle: String {
+        LanguageManager.shared.localized(
+            "language.russian.title",
+            defaultValue: "Russian (Русский)",
+            comment: "Display name for the Russian language option in settings"
+        )
+    }
+}

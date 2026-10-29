@@ -12,11 +12,16 @@ import SwiftUI
 struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var themeManager = ThemeManager.shared
+    @State private var languageManager = LanguageManager.shared
     @State private var sidebarViewModel = SidebarViewModel()
     @State private var showSettings: Bool = false
 
     private var activePalette: any ThemePalette {
         themeManager.palette(for: colorScheme)
+    }
+
+    private var activeLocale: Locale {
+        languageManager.activeLocale
     }
 
     var body: some View {
@@ -31,10 +36,12 @@ struct ContentView: View {
                     parentSize: windowProxy.size
                 )
                 .appTheme(activePalette)
+                .environment(\.locale, activeLocale)
                 .preferredColorScheme(colorScheme)
             }
         }
         .appTheme(activePalette)
+        .environment(\.locale, activeLocale)
         .preferredColorScheme(themeManager.currentType == .system ? nil : activePalette.colorScheme)
         .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
     }

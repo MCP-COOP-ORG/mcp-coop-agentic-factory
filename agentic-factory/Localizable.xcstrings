@@ -1,0 +1,510 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Clear Search" : {
+
+    },
+    "Close Esc" : {
+
+    },
+    "Collapse Sidebar ⌘⌃S" : {
+
+    },
+    "Conversations" : {
+
+    },
+    "detail.emptyPrompt" : {
+      "comment" : "Placeholder prompt displayed in the detail pane when no item is selected",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select an item"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите элемент"
+          }
+        }
+      }
+    },
+    "English" : {
+
+    },
+    "Expand Sidebar ⌘⌃S" : {
+
+    },
+    "Filter Projects ⌘⇧F" : {
+
+    },
+    "language.english.title" : {
+      "comment" : "Display name for the English language option in settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "English"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Английский (English)"
+          }
+        }
+      }
+    },
+    "language.russian.title" : {
+      "comment" : "Display name for the Russian language option in settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Russian (Русский)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Русский"
+          }
+        }
+      }
+    },
+    "language.system.title" : {
+      "comment" : "Display name for the system default language option in settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System Default"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системный (Авто)"
+          }
+        }
+      }
+    },
+    "Light Minimal" : {
+
+    },
+    "Move Sidebar to Left ⌘⇧S" : {
+
+    },
+    "Move Sidebar to Right ⌘⇧S" : {
+
+    },
+    "New Conversation" : {
+
+    },
+    "New Conversation ⌘N" : {
+
+    },
+    "New Project ⌘⇧N" : {
+
+    },
+    "Projects" : {
+
+    },
+    "Russian (Русский)" : {
+
+    },
+    "Search" : {
+
+    },
+    "Search Conversations ⌘F" : {
+
+    },
+    "Select an item" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Settings ⌘," : {
+
+    },
+    "settings.closeTooltip" : {
+      "comment" : "Tooltip for the button that closes the settings modal window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Esc"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть Esc"
+          }
+        }
+      }
+    },
+    "settings.title" : {
+      "comment" : "Title of the settings button and settings modal window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "settings.tooltip" : {
+      "comment" : "Tooltip for the settings button in the sidebar footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings ⌘,"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки ⌘,"
+          }
+        }
+      }
+    },
+    "sidebar.newConversation.title" : {
+      "comment" : "Title for the New Conversation primary action button in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый диалог"
+          }
+        }
+      }
+    },
+    "sidebar.newConversation.tooltip" : {
+      "comment" : "Tooltip for creating a new conversation with keyboard shortcut",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation ⌘N"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый диалог ⌘N"
+          }
+        }
+      }
+    },
+    "sidebar.projects.filterTooltip" : {
+      "comment" : "Tooltip for the Filter Projects button in the Projects section header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter Projects ⌘⇧F"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фильтр проектов ⌘⇧F"
+          }
+        }
+      }
+    },
+    "sidebar.projects.newTooltip" : {
+      "comment" : "Tooltip for the New Project button in the Projects section header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Project ⌘⇧N"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый проект ⌘⇧N"
+          }
+        }
+      }
+    },
+    "sidebar.search.clearTooltip" : {
+      "comment" : "Tooltip for the clear search text button inside the sidebar search bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Search"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить поиск"
+          }
+        }
+      }
+    },
+    "sidebar.search.placeholder" : {
+      "comment" : "Placeholder text inside the sidebar search text field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск"
+          }
+        }
+      }
+    },
+    "sidebar.search.tooltip" : {
+      "comment" : "Tooltip for focusing the search bar in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Conversations ⌘F"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск диалогов ⌘F"
+          }
+        }
+      }
+    },
+    "sidebar.section.conversations.title" : {
+      "comment" : "Title of the Conversations section in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversations"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Диалоги"
+          }
+        }
+      }
+    },
+    "sidebar.section.projects.title" : {
+      "comment" : "Title of the Projects section in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проекты"
+          }
+        }
+      }
+    },
+    "System Auto" : {
+
+    },
+    "System Default" : {
+
+    },
+    "theme.light.title" : {
+      "comment" : "Display name for the Light Minimal theme",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light Minimal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Светлая минималистичная"
+          }
+        }
+      }
+    },
+    "theme.system.title" : {
+      "comment" : "Display name for the System Auto theme mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System Auto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системная (Авто)"
+          }
+        }
+      }
+    },
+    "theme.warmGraphite.displayName" : {
+      "comment" : "Short display name for the Warm Graphite theme palette",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm Graphite"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёплый графит"
+          }
+        }
+      }
+    },
+    "theme.warmGraphite.title" : {
+      "comment" : "Full display name for the Warm Graphite (Dark) theme option",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm Graphite (Dark)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёплый графит (Тёмная)"
+          }
+        }
+      }
+    },
+    "toolbar.collapseSidebar.tooltip" : {
+      "comment" : "Tooltip for collapsing the sidebar into compact mini-rail mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse Sidebar ⌘⌃S"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть боковую панель ⌘⌃S"
+          }
+        }
+      }
+    },
+    "toolbar.expandSidebar.tooltip" : {
+      "comment" : "Tooltip for expanding the sidebar from compact mini-rail mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand Sidebar ⌘⌃S"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть боковую панель ⌘⌃S"
+          }
+        }
+      }
+    },
+    "toolbar.moveSidebarLeft.tooltip" : {
+      "comment" : "Tooltip for moving the sidebar to the leading (left) edge of the window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Sidebar to Left ⌘⇧S"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить панель влево ⌘⇧S"
+          }
+        }
+      }
+    },
+    "toolbar.moveSidebarRight.tooltip" : {
+      "comment" : "Tooltip for moving the sidebar to the trailing (right) edge of the window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Sidebar to Right ⌘⇧S"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить панель вправо ⌘⇧S"
+          }
+        }
+      }
+    },
+    "Warm Graphite" : {
+
+    },
+    "Warm Graphite (Dark)" : {
+
+    }
+  },
+  "version" : "1.0"
+}

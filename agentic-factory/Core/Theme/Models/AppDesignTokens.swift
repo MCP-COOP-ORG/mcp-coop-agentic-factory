@@ -2,7 +2,7 @@
 //  AppDesignTokens.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
-//  Единый источник истины для SF-символов, текстов интерфейса, горячих клавиш, идентификаторов доступности и анимаций (Zero Magic Strings / Numbers)
+//  Визуальные дизайн-токены приложения: иконки SF Symbols и кривые анимаций (Zero Magic Strings / Numbers)
 //
 
 import SwiftUI
@@ -27,72 +27,6 @@ public enum AppSymbols: Sendable {
     public static let folder = "folder"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
-}
-
-/// Строго типизированные текстовые константы и подсказки (Tooltips) интерфейса.
-public enum AppStrings: Sendable {
-    public static let appTitle = "MCP Coop: Agentic Factory"
-    public static let detailEmptyPrompt = "Select an item"
-
-    // Sidebar Actions
-    public static let newConversationTitle = "New Conversation"
-    public static let newConversationTooltip = "New Conversation ⌘N"
-
-    public static let searchPlaceholder = "Search"
-    public static let searchTooltip = "Search Conversations ⌘F"
-    public static let clearSearchTooltip = "Clear Search"
-
-    // Toolbar Tooltips
-    public static let expandSidebarTooltip = "Expand Sidebar ⌘⌃S"
-    public static let collapseSidebarTooltip = "Collapse Sidebar ⌘⌃S"
-    public static let moveSidebarToLeftTooltip = "Move Sidebar to Left ⌘⇧S"
-    public static let moveSidebarToRightTooltip = "Move Sidebar to Right ⌘⇧S"
-
-    // Sections
-    public static let projectsSectionTitle = "Projects"
-    public static let conversationsSectionTitle = "Conversations"
-    public static let filterProjectsTooltip = "Filter Projects ⌘⇧F"
-    public static let newProjectTooltip = "New Project ⌘⇧N"
-
-    // Settings
-    public static let settingsTitle = "Settings"
-    public static let settingsTooltip = "Settings ⌘,"
-    public static let closeModalTooltip = "Close Esc"
-
-    // Themes
-    public static let themeSystemId = "system"
-    public static let themeSystemTitle = "System Auto"
-    public static let themeWarmGraphiteId = "warmGraphite"
-    public static let themeWarmGraphiteTitle = "Warm Graphite (Dark)"
-    public static let themeWarmGraphiteDisplayName = "Warm Graphite"
-    public static let themeLightId = "light"
-    public static let themeLightTitle = "Light Minimal"
-}
-
-/// Стабильные идентификаторы элементов для UI-тестирования (XCUITest) и Accessibility.
-public enum AppAccessibilityIDs: Sendable {
-    public static let toggleSidebarButton = "toolbar.toggleSidebar"
-    public static let moveSidebarButton = "toolbar.moveSidebar"
-
-    public static let newConversationButton = "sidebar.newConversation"
-    public static let compactSearchButton = "sidebar.compactSearch"
-    public static let searchField = "sidebar.searchField"
-    public static let clearSearchButton = "sidebar.clearSearch"
-
-    public static let projectsSectionHeader = "sidebar.section.projects"
-    public static let conversationsSectionHeader = "sidebar.section.conversations"
-
-    public static let settingsButton = "sidebar.settings"
-    public static let settingsModal = "settings.modal"
-    public static let settingsCloseButton = "settings.close"
-}
-
-/// Единый реестр клавиатурных сочетаний приложения.
-public enum AppShortcuts: Sendable {
-    public static let toggleSidebarKey: KeyEquivalent = "s"
-    public static let newConversationKey: KeyEquivalent = "n"
-    public static let searchKey: KeyEquivalent = "f"
-    public static let settingsKey: KeyEquivalent = ","
 }
 
 /// Единые кривые и длительности анимаций приложения (Zero Magic Numbers).

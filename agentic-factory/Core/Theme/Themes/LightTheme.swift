@@ -8,8 +8,8 @@
 import SwiftUI
 
 public struct LightTheme: ThemePalette {
-    public let id: String = AppStrings.themeLightId
-    public let displayName: String = AppStrings.themeLightTitle
+    public let id: String = ThemeType.light.id
+    public var displayName: String { AppStrings.themeLightTitle }
     public let colorScheme: ColorScheme = .light
 
     // Светлые нейтральные поверхности

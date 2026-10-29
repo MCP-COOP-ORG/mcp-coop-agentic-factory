@@ -11,6 +11,7 @@ import Testing
 @testable import MCP_Coop_Agentic_Factory
 
 @Suite("SidebarSectionKind Tests")
+@MainActor
 struct SidebarSectionKindTests {
 
     @Test("Provides expected titles, SF Symbols, and tooltips for all sidebar sections")

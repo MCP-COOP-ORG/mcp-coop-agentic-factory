@@ -23,6 +23,7 @@ final class SidebarUITests: XCTestCase {
     @MainActor
     func testSidebarSearchAndCollapseFlow() throws {
         let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         app.activate()
 
