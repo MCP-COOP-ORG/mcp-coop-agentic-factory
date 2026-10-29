@@ -163,6 +163,24 @@
         }
       }
     },
+    "settings.conversations.subtitle" : {
+      "comment" : "Subtitle description on the standalone Conversations settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure standalone conversation defaults and history retention."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте параметры отдельных диалогов и хранение истории."
+          }
+        }
+      }
+    },
     "settings.general.subtitle" : {
       "comment" : "Subtitle description on the General settings page",
       "extractionState" : "manual",
@@ -195,6 +213,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Общие"
+          }
+        }
+      }
+    },
+    "settings.group.notInProject.title" : {
+      "comment" : "Header title for the Not in Project subgroup in the settings sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in Project"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вне проекта"
           }
         }
       }

@@ -15,6 +15,9 @@ public enum AppStrings {
     /// Непереводимое название бренда и заголовка окна приложения.
     nonisolated public static let appTitle = "MCP Coop: Agentic Factory"
 
+    /// Универсальный плейсхолдер пустой группы/секции («…»).
+    nonisolated public static let emptyGroupPlaceholder = "…"
+
     // MARK: Детальная область (Detail View)
     public static var detailEmptyPrompt: String {
         LanguageManager.shared.localized(
@@ -103,7 +106,7 @@ public enum AppStrings {
         LanguageManager.shared.localized(
             "sidebar.section.projects.title",
             defaultValue: "Projects",
-            comment: "Title of the Projects section in the sidebar"
+            comment: "Title of the Projects section in the sidebar and settings"
         )
     }
 
@@ -111,7 +114,7 @@ public enum AppStrings {
         LanguageManager.shared.localized(
             "sidebar.section.conversations.title",
             defaultValue: "Conversations",
-            comment: "Title of the Conversations section in the sidebar"
+            comment: "Title of the Conversations section in the sidebar and settings"
         )
     }
 
@@ -153,6 +156,14 @@ public enum AppStrings {
             "settings.closeTooltip",
             defaultValue: "Close Esc",
             comment: "Tooltip for the button that closes the settings modal window"
+        )
+    }
+
+    public static var settingsNotInProjectGroupTitle: String {
+        LanguageManager.shared.localized(
+            "settings.group.notInProject.title",
+            defaultValue: "Not in Project",
+            comment: "Header title for the Not in Project subgroup in the settings sidebar"
         )
     }
 
@@ -203,6 +214,15 @@ public enum AppStrings {
             "settings.appearance.languageLabel",
             defaultValue: "Language",
             comment: "Label for the interface language dropdown row in Appearance settings"
+        )
+    }
+
+    // MARK: Раздел настроек «Conversations» (Settings -> Not in Project -> Conversations)
+    public static var settingsConversationsSubtitle: String {
+        LanguageManager.shared.localized(
+            "settings.conversations.subtitle",
+            defaultValue: "Configure standalone conversation defaults and history retention.",
+            comment: "Subtitle description on the standalone Conversations settings page"
         )
     }
 

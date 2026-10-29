@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// Модальное окно настроек приложения (20% левая колонка навигации / 80% правая область контента).
+/// Модальное окно настроек приложения (20% левая колонка навигации по подгруппам / 80% правая область контента).
 struct SettingsModalView: View {
     @Binding var isPresented: Bool
     let parentSize: CGSize
@@ -32,7 +32,7 @@ struct SettingsModalView: View {
             let rightWidth = totalWidth - leftWidth
 
             HStack(spacing: 0) {
-                // Левая колонка навигации по разделам (20% — поверхность сайдбара)
+                // Левая колонка навигации по подгруппам (20% — поверхность сайдбара)
                 settingsSidebar(width: leftWidth)
 
                 // Вертикальный разделитель
@@ -53,38 +53,60 @@ struct SettingsModalView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.settingsModal)
     }
 
-    // MARK: - Подкомпоненты
+    // MARK: - Левая колонка подгрупп навигации
 
     private func settingsSidebar(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(AppStrings.settingsTitle)
-                    .font(theme.typography.sectionHeader)
-                    .foregroundStyle(theme.textSecondary)
-                Spacer()
-            }
-            .padding(.horizontal, theme.dimensions.settingsHeaderHorizontalPadding)
-            .padding(.top, theme.dimensions.settingsHeaderTopPadding)
-            .padding(.bottom, theme.dimensions.settingsHeaderBottomPadding)
-
-            VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarItemSpacing) {
-                ForEach(SettingsSection.allCases) { section in
-                    SidebarActionRowButton(
-                        title: section.title,
-                        tooltip: section.title,
-                        isSelected: viewModel.selectedSection == section,
-                        action: { viewModel.selectSection(section) }
-                    )
-                    .accessibilityIdentifier(section.navigationAccessibilityID)
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarGroupSpacing) {
+                ForEach(viewModel.sidebarGroups) { group in
+                    settingsSidebarGroupView(group)
                 }
             }
             .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
-
-            Spacer()
+            .padding(.top, theme.dimensions.settingsHeaderTopPadding)
+            .padding(.bottom, theme.dimensions.settingsHeaderBottomPadding)
         }
         .frame(width: width)
         .background(theme.surfaceSidebar)
     }
+
+    private func settingsSidebarGroupView(_ group: SettingsSidebarGroup) -> some View {
+        VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarGroupHeaderBottomPadding) {
+            // Заголовок подгруппы приглушённым семантическим цветом (textMuted) без дополнительного сдвига
+            Text(group.kind.title)
+                .font(theme.typography.sectionHeader)
+                .foregroundStyle(theme.textMuted)
+                .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
+                .accessibilityIdentifier(group.kind.headerAccessibilityID)
+
+            // Вложенные пункты подгруппы со сдвигом слева (settingsSidebarGroupItemsLeadingIndent = 8pt)
+            VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarItemSpacing) {
+                if group.sections.isEmpty {
+                    Text(AppStrings.emptyGroupPlaceholder)
+                        .font(theme.typography.body)
+                        .foregroundStyle(theme.textMuted)
+                        .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
+                        .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier(AppAccessibilityIDs.settingsGroupEmptyPlaceholder)
+                } else {
+                    ForEach(group.sections) { section in
+                        SidebarActionRowButton(
+                            title: section.title,
+                            tooltip: section.title,
+                            isSelected: viewModel.selectedSection == section,
+                            action: { viewModel.selectSection(section) }
+                        )
+                        .accessibilityIdentifier(section.navigationAccessibilityID)
+                    }
+                }
+            }
+            .padding(.leading, theme.dimensions.settingsSidebarGroupItemsLeadingIndent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Правая колонка выбранного раздела
 
     private func settingsDetailColumn(width: CGFloat) -> some View {
         VStack(spacing: 0) {
@@ -124,7 +146,7 @@ struct SettingsModalView: View {
     @ViewBuilder
     private var sectionContentView: some View {
         switch viewModel.selectedSection {
-        case .general:
+        case .general, .conversations:
             GeneralSettingsView()
         case .appearance:
             AppearanceSettingsView(

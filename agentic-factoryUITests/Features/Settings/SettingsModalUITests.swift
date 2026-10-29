@@ -2,7 +2,7 @@
 //  SettingsModalUITests.swift
 //  agentic-factoryUITests
 //  Features/Settings
-//  Интеграционные UI-тесты открытия и закрытия модального окна настроек и разделов General / Appearance (XCUITest)
+//  Интеграционные UI-тесты открытия и закрытия модального окна настроек, подгрупп и разделов (XCUITest)
 //
 //  Created by Виталий Шпаковский on 29/10/2026.
 //
@@ -15,9 +15,10 @@ final class SettingsModalUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Проверяет открытие модального окна Settings (по умолчанию General), переход в Appearance, переключение темы, дропдаун языка и закрытие.
+    /// Проверяет открытие модального окна Settings, наличие подгрупп (Settings, Projects с «…», Not in Project),
+    /// переключение между General, Appearance и Conversations, а также закрытие окна.
     @MainActor
-    func testOpenSettingsNavigateGeneralAndAppearanceAndCloseModal() throws {
+    func testOpenSettingsNavigateSubgroupsAndCloseModal() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -30,12 +31,28 @@ final class SettingsModalUITests: XCTestCase {
         )
         settingsButton.click()
 
+        // Проверяем наличие заголовков всех трёх подгрупп и плейсхолдера «…» в пустой подгруппе Projects
+        XCTAssertTrue(
+            app.staticTexts[UITestTokens.IDs.settingsGroupHeaderSettings].firstMatch
+                .waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "Должен отображаться заголовок подгруппы Settings"
+        )
+        XCTAssertTrue(
+            app.staticTexts[UITestTokens.IDs.settingsGroupHeaderProjects].firstMatch.exists,
+            "Должен отображаться заголовок подгруппы Projects"
+        )
+        XCTAssertTrue(
+            app.staticTexts[UITestTokens.IDs.settingsGroupEmptyPlaceholder].firstMatch.exists,
+            "В пустой подгруппе Projects должен отображаться плейсхолдер троеточия «…»"
+        )
+        XCTAssertTrue(
+            app.staticTexts[UITestTokens.IDs.settingsGroupHeaderNotInProject].firstMatch.exists,
+            "Должен отображаться заголовок подгруппы Not in Project"
+        )
+
         // Проверяем, что первой открывается вкладка General
         let navGeneralButton = app.buttons[UITestTokens.IDs.settingsNavGeneral].firstMatch
-        XCTAssertTrue(
-            navGeneralButton.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
-            "В левой колонке настроек первым должен отображаться пункт General"
-        )
+        XCTAssertTrue(navGeneralButton.exists, "В подгруппе Settings должен быть пункт General")
         let generalTitle = app.staticTexts[UITestTokens.IDs.settingsGeneralTitle].firstMatch
         XCTAssertTrue(
             generalTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
@@ -44,13 +61,9 @@ final class SettingsModalUITests: XCTestCase {
 
         // Переходим во вкладку Appearance
         let navAppearanceButton = app.buttons[UITestTokens.IDs.settingsNavAppearance].firstMatch
-        XCTAssertTrue(
-            navAppearanceButton.exists,
-            "В левой колонке настроек должен отображаться пункт Appearance"
-        )
+        XCTAssertTrue(navAppearanceButton.exists, "В подгруппе Settings должен быть пункт Appearance")
         navAppearanceButton.click()
 
-        // Проверяем заголовок страницы Appearance
         let appearanceTitle = app.staticTexts[UITestTokens.IDs.settingsAppearanceTitle].firstMatch
         XCTAssertTrue(
             appearanceTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
@@ -75,6 +88,17 @@ final class SettingsModalUITests: XCTestCase {
         XCTAssertTrue(
             languagePicker.exists,
             "В разделе Appearance должен отображаться системный дропдаун выбора языка"
+        )
+
+        // Переходим во вкладку Conversations в подгруппе Not in Project
+        let navConversationsButton = app.buttons[UITestTokens.IDs.settingsNavConversations].firstMatch
+        XCTAssertTrue(navConversationsButton.exists, "В подгруппе Not in Project должен быть пункт Conversations")
+        navConversationsButton.click()
+
+        let conversationsTitle = app.staticTexts[UITestTokens.IDs.settingsConversationsTitle].firstMatch
+        XCTAssertTrue(
+            conversationsTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "После клика по Conversations должен отображаться заголовок раздела Conversations"
         )
 
         let closeButton = app.buttons[UITestTokens.IDs.settingsCloseButton].firstMatch

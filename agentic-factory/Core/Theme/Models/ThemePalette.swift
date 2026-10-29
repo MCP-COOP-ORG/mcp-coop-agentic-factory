@@ -2,85 +2,78 @@
 //  ThemePalette.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
-//  Контракт семантических дизайн-токенов (SOLID / DRY / Zero-Hardcode)
+//  Строго типизированные дизайн-токены: цвета, геометрия и типографика (Zero Magic Numbers)
 //
 
 import SwiftUI
 
-/// Базовый протокол палитры темы приложения.
+/// Контракт семантической палитры и геометрии темы оформления.
+/// Любая тема в приложении обязана предоставлять полный набор токенов без магических значений в UI.
 public protocol ThemePalette: Sendable {
     var id: String { get }
-    var displayName: String { get }
+    @MainActor var displayName: String { get }
     var colorScheme: ColorScheme { get }
 
-    // Поверхности (Surfaces)
+    // MARK: - Поверхности (Surfaces)
     var surfaceWindow: Color { get }
     var surfaceSidebar: Color { get }
     var surfaceContent: Color { get }
     var surfaceHover: Color { get }
 
-    // Текст и иконки
+    // MARK: - Типографика / Цвета текста (Text)
     var textPrimary: Color { get }
     var textSecondary: Color { get }
     var textMuted: Color { get }
 
-    // Границы и разделители
+    // MARK: - Границы и разделители (Borders & Dividers)
     var borderSubtle: Color { get }
     var divider: Color { get }
 
-    // Метрики и типографика
+    // MARK: - Метрики геометрии и шрифтов (Dimensions & Typography)
     var dimensions: ThemeDimensions { get }
     var typography: ThemeTypography { get }
 }
 
-/// Строгие размерные константы контейнеров и отступов интерфейса (Zero Magic Numbers).
-/// Изменение любого токена здесь автоматически синхронизирует весь UI.
+/// Единые геометрические метрики и отступы интерфейса (Zero Magic Numbers).
+/// Стандартизированы под нативную сетку macOS Human Interface Guidelines.
 public struct ThemeDimensions: Sendable {
-    // MARK: - Общие линии и разделители
-    /// Толщина всех разделительных линий и тонких рамок (1pt).
+    // MARK: - Базовые линии и разделители
     public let dividerThickness: CGFloat
 
-    // MARK: - Боковая панель (Sidebar Expanded 300pt vs Compact Mini-Rail 52pt)
+    // MARK: - Боковая панель (Sidebar: Expanded & Compact Mini-Rail)
     public let sidebarMinWidth: CGFloat
     public let sidebarIdealWidth: CGFloat
+    /// Ширина свёрнутой узкой полоски (Mini-Rail) с вертикальным рядом иконок.
     public let sidebarCompactWidth: CGFloat
     public let sidebarTopPadding: CGFloat
     public let sidebarFooterVerticalPadding: CGFloat
-
-    /// Единый горизонтальный отступ слева и справа для всех элементов сайдбара (New Conversation, Search, Projects, Conversations, Settings).
+    /// Единый горизонтальный отступ контейнера сайдбара слева и справа.
     public let sidebarHorizontalPadding: CGFloat
-
-    /// Единый вертикальный шаг между блоками сайдбара (между New Conversation -> Search -> Projects -> Conversations).
+    /// Вертикальный интервал между основными блоками сайдбара.
     public let sidebarBlockSpacing: CGFloat
-
-    /// Вертикальный интервал между заголовком секции и её внутренним списком.
+    /// Интервал внутри раскрытой секции.
     public let sidebarSectionContentSpacing: CGFloat
 
-    // MARK: - Строки, капсула поиска и заголовки секций
-    /// Внутренний горизонтальный отступ строк и капсулы поиска для выравнивания иконок по одной вертикальной линии.
+    // MARK: - Выравнивание строк, заголовков и кнопок в сайдбаре
+    /// Внутренний горизонтальный отступ строки/заголовка, обеспечивающий единую вертикальную ось иконок и текста.
     public let sidebarRowInnerHorizontalPadding: CGFloat
-    /// Внутренний вертикальный отступ кнопок-строк (`New Conversation`, `Settings`) и капсулы `Search`.
     public let sidebarRowVerticalPadding: CGFloat
-    /// Горизонтальный интервал между иконкой и текстом внутри кнопки-строки и поля поиска.
     public let sidebarRowIconTextSpacing: CGFloat
-    /// Внутренний вертикальный отступ заголовков секций (`Projects`, `Conversations`).
     public let sectionHeaderVerticalPadding: CGFloat
-    /// Горизонтальный интервал между названием секции и шевроном `>`.
     public let sectionHeaderChevronSpacing: CGFloat
 
-    // MARK: - Иконочные кнопки и компактная полоска (Mini-Rail)
-    /// Внутренний отступ вокруг иконки для ховер-плашки в `.minimal` кнопках.
+    // MARK: - Иконочные кнопки и компактный ряд (Icon Buttons & Rail)
+    /// Внутренний отступ минималистичной иконки для мягкого ховер-прямоугольника.
     public let iconButtonHoverPadding: CGFloat
-    /// Расстояние между соседними иконочными кнопками в группах (тулбар, шапки секций).
+    /// Расстояние между соседними иконочными кнопками в заголовке секции и тулбаре.
     public let iconGroupSpacing: CGFloat
-    /// Вертикальный шаг между иконками в свёрнутой полоске (Mini-Rail).
+    /// Вертикальный интервал между иконками в компактном режиме (Mini-Rail).
     public let compactRailItemSpacing: CGFloat
-    /// Ширина короткого горизонтального разделителя в свёрнутой полоске.
+    /// Ширина короткого горизонтального разделителя внутри Mini-Rail.
     public let compactRailDividerWidth: CGFloat
-    /// Вертикальный отступ вокруг разделителя в свёрнутой полоске.
     public let compactRailDividerVerticalPadding: CGFloat
 
-    // MARK: - Радиусы скругления
+    // MARK: - Радиусы скругления (Corner Radii)
     public let buttonCornerRadius: CGFloat
     public let windowCornerRadius: CGFloat
     public let settingsCornerRadius: CGFloat
@@ -95,6 +88,12 @@ public struct ThemeDimensions: Sendable {
     public let settingsHeaderBottomPadding: CGFloat
     public let settingsContentPadding: CGFloat
     public let settingsContentSpacing: CGFloat
+    /// Вертикальный интервал между подгруппами (`Settings`, `Projects`, `Not in Project`) в левой колонке настроек.
+    public let settingsSidebarGroupSpacing: CGFloat
+    /// Нижний отступ от заголовка подгруппы до её списка пунктов в левой колонке настроек.
+    public let settingsSidebarGroupHeaderBottomPadding: CGFloat
+    /// Горизонтальный отступ слева для вложенных пунктов внутри подгруппы настроек (визуальная иерархия относительно заголовка).
+    public let settingsSidebarGroupItemsLeadingIndent: CGFloat
     /// Вертикальный интервал между пунктами навигации в левой колонке настроек.
     public let settingsSidebarItemSpacing: CGFloat
     /// Вертикальный интервал между заголовком раздела и его подзаголовком.
@@ -146,6 +145,9 @@ public struct ThemeDimensions: Sendable {
         settingsHeaderBottomPadding: 12,
         settingsContentPadding: 24,
         settingsContentSpacing: 20,
+        settingsSidebarGroupSpacing: 16,
+        settingsSidebarGroupHeaderBottomPadding: 6,
+        settingsSidebarGroupItemsLeadingIndent: 8,
         settingsSidebarItemSpacing: 4,
         settingsHeaderSubtitleSpacing: 6,
         settingsSectionTitleSpacing: 8,
@@ -164,13 +166,18 @@ public struct ThemeTypography: Sendable {
     public let pageTitle: Font
     public let sectionHeader: Font
     public let body: Font
-    public let caption: Font
+    public let chevron: Font
 
     public static let standard = ThemeTypography(
         windowTitle: .headline,
         pageTitle: .title2.weight(.semibold),
-        sectionHeader: .subheadline.weight(.semibold),
+        sectionHeader: .subheadline.weight(.medium),
         body: .body,
-        caption: .caption
+        chevron: .caption2.weight(.semibold)
     )
+}
+
+public extension ThemePalette {
+    var dimensions: ThemeDimensions { .standard }
+    var typography: ThemeTypography { .standard }
 }

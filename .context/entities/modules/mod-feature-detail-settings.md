@@ -7,7 +7,7 @@ status: "active"
 valid_from: "2026-10-29"
 updated_at: "2026-10-29"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "detail", "settings", "general", "appearance"]
+tags: ["macos", "swift", "swiftui", "detail", "settings", "general", "appearance", "conversations"]
 source_files:
   - "agentic-factory/Features/Detail/Views/DetailView.swift"
   - "agentic-factory/Features/Settings/Views/SettingsModalView.swift"
@@ -35,12 +35,11 @@ relations:
 # Module: `Features.Detail & Settings` (`module:feature.detail-settings`)
 
 ## Responsibility
-Provides the primary right-hand workspace area (`DetailView`) and the 80%-scaled modal settings sheet (`SettingsModalView`) featuring a 20% left navigation sidebar (`SettingsSection`: `.general`, `.appearance`) and an 80% right content column with `GeneralSettingsView` and `AppearanceSettingsView`.
+Provides the primary right-hand workspace area (`DetailView`) and the 80%-scaled modal settings sheet (`SettingsModalView`) featuring a 20% left navigation sidebar organized into extensible subgroups (`SettingsSidebarGroupKind`: `.settings`, `.projects`, `.notInProject`) and an 80% right content column with centralized page headers.
 
 ## Key Views, Models & Components
 * [`DetailView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Detail/Views/DetailView.swift#L12-L26) — Main content area reading `@Environment(\.theme)` and localized empty states from `AppStrings`.
-* [`SettingsModalView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/SettingsModalView.swift#L11-L131) — Modal sheet scaled to `settingsParentScale` (`0.80`) with left navigation reusing `SidebarActionRowButton` and right detail column.
-* [`GeneralSettingsView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/GeneralSettingsView.swift#L11-L15) — First settings tab (`General`) rendering the page header (`SettingsPageHeaderView(section: .general)`).
-* [`AppearanceSettingsView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/AppearanceSettingsView.swift#L12-L44) — `Appearance` settings tab with section header, 3-icon theme switcher, and native SwiftUI `.menu` language picker inside `SettingsSectionCardView`.
-* [`SettingsSection`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Models/SettingsSection.swift#L11-L58) & [`SettingsViewModel`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/ViewModels/SettingsViewModel.swift#L11-L27) — Strongly typed navigation model and `@Observable` state machine for settings tabs.
+* [`SettingsModalView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/SettingsModalView.swift#L11-L143) — Modal sheet scaled to `settingsParentScale` (`0.80`) with grouped left navigation (`viewModel.sidebarGroups`) reusing `SidebarActionRowButton` and right detail column.
+* [`SettingsSidebarGroupKind`, `SettingsSidebarGroup` & `SettingsSection`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Models/SettingsSection.swift#L11-L127) & [`SettingsViewModel`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/ViewModels/SettingsViewModel.swift#L11-L39) — Open-Closed subgroup architecture (`.settings` -> `[.general, .appearance]`, `.projects` -> `[]`, `.notInProject` -> `[.conversations]`).
+* [`GeneralSettingsView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/GeneralSettingsView.swift#L11-L16) & [`AppearanceSettingsView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/AppearanceSettingsView.swift#L12-L41) — Tab content views rendered below the centralized `SettingsPageHeaderView`.
 * [`SettingsPageHeaderView`, `SettingsSectionCardView` & `SettingsRowView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Components/SettingsSectionCardView.swift#L11-L82) & [`ThemeModePickerView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Components/ThemeModePickerView.swift#L12-L44) — Reusable settings header, card/row containers, and segmented icon picker built on `AppIconButton`.

@@ -25,6 +25,12 @@ public enum AppAccessibilityIDs: Sendable {
     public static let settingsModal = "settings.modal"
     public static let settingsCloseButton = "settings.close"
 
+    // MARK: - Подгруппы бокового меню модального окна Settings
+    public static let settingsGroupHeaderSettings = "settings.group.settings"
+    public static let settingsGroupHeaderProjects = "settings.group.projects"
+    public static let settingsGroupHeaderNotInProject = "settings.group.notInProject"
+    public static let settingsGroupEmptyPlaceholder = "settings.group.emptyPlaceholder"
+
     // MARK: - Навигация и контент модального окна Settings
     public static let settingsNavGeneral = "settings.nav.general"
     public static let settingsGeneralTitle = "settings.general.title"
@@ -36,4 +42,7 @@ public enum AppAccessibilityIDs: Sendable {
     public static let settingsThemeLightButton = "settings.theme.light"
     public static let settingsThemeWarmGraphiteButton = "settings.theme.warmGraphite"
     public static let settingsLanguagePicker = "settings.appearance.languagePicker"
+
+    public static let settingsNavConversations = "settings.nav.conversations"
+    public static let settingsConversationsTitle = "settings.conversations.title"
 }

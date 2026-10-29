@@ -32,6 +32,11 @@ enum UITestTokens {
         static let settingsModal = "settings.modal"
         static let settingsCloseButton = "settings.close"
 
+        static let settingsGroupHeaderSettings = "settings.group.settings"
+        static let settingsGroupHeaderProjects = "settings.group.projects"
+        static let settingsGroupHeaderNotInProject = "settings.group.notInProject"
+        static let settingsGroupEmptyPlaceholder = "settings.group.emptyPlaceholder"
+
         static let settingsNavGeneral = "settings.nav.general"
         static let settingsGeneralTitle = "settings.general.title"
 
@@ -41,6 +46,9 @@ enum UITestTokens {
         static let settingsThemeLightButton = "settings.theme.light"
         static let settingsThemeWarmGraphiteButton = "settings.theme.warmGraphite"
         static let settingsLanguagePicker = "settings.appearance.languagePicker"
+
+        static let settingsNavConversations = "settings.nav.conversations"
+        static let settingsConversationsTitle = "settings.conversations.title"
     }
 
     // Заголовки элементов интерфейса
