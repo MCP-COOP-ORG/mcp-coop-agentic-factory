@@ -2,7 +2,7 @@
 //  WorkspaceView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Views
-//  Представление рабочей области (Workspace): сплит 70%/30% с Pipeline и внутреннее вертикальное деление 30%/70%
+//  Представление рабочей области (Workspace): сплит 70%/30% с Logs и внутреннее вертикальное деление 30%/70%
 //
 
 import SwiftUI
@@ -24,18 +24,18 @@ struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                 dimensions: theme.dimensions
             )
 
-            HStack(alignment: .top, spacing: theme.dimensions.detailColumnSpacing) {
+            HStack(alignment: .top, spacing: theme.dimensions.workspaceColumnSpacing) {
                 if isMirrored {
-                    auxiliaryColumn(widths.pipelineWidth)
+                    auxiliaryColumn(widths.auxiliaryWidth)
                     workspaceColumn(width: widths.workspaceWidth)
                 } else {
                     workspaceColumn(width: widths.workspaceWidth)
-                    auxiliaryColumn(widths.pipelineWidth)
+                    auxiliaryColumn(widths.auxiliaryWidth)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(theme.dimensions.detailWorkspacePadding)
+        .padding(theme.dimensions.workspacePadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             theme.surfaceContent
@@ -55,7 +55,7 @@ struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
 // MARK: - Центральная колонка Workspace (70% ширины, внутри: 30% верх / 70% низ по вертикали)
 
 /// Независимое представление центральной рабочей области (`Workspace`):
-/// - сверху центрированный заголовок с иконкой проекта («Проект-1»);
+/// - сверху центрированный постоянный заголовок `Workspace` / `Рабочая область` с иконкой;
 /// - под ним вертикальное разделение без внутренних заголовков:
 ///   верхняя область `30%` (`minHeight = 220pt`), временный разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`).
 struct WorkspaceView: View {
@@ -65,12 +65,12 @@ struct WorkspaceView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(alignment: .center, spacing: theme.dimensions.detailHeaderBottomSpacing) {
+        VStack(alignment: .center, spacing: theme.dimensions.workspaceHeaderBottomSpacing) {
             AppColumnHeaderView(
-                title: viewModel.projectTitle,
-                systemImage: AppSymbols.folder,
+                title: viewModel.title,
+                systemImage: AppSymbols.workspace,
                 alignment: .center,
-                titleAccessibilityID: AppAccessibilityIDs.detailProjectTitle
+                titleAccessibilityID: AppAccessibilityIDs.workspaceTitle
             )
 
             GeometryReader { columnGeo in
@@ -120,14 +120,14 @@ struct WorkspaceView: View {
                 maxHeight: height
             )
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(viewModel.projectTitle)
+            .accessibilityLabel(viewModel.title)
             .accessibilityIdentifier(accessibilityID)
     }
 }
 
 #Preview {
-    WorkspaceSplitView { pipelineWidth in
-        PipelineView(width: pipelineWidth)
+    WorkspaceSplitView { logsWidth in
+        LogsView(width: logsWidth)
     }
     .appTheme(WarmGraphiteTheme())
 }

@@ -1,60 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "detail.emptyPrompt" : {
-      "comment" : "Placeholder prompt displayed in the detail pane when no item is selected",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select an item"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выберите элемент"
-          }
-        }
-      }
-    },
-    "detail.pipeline.title" : {
-      "comment" : "Persistent title for the right-hand pipeline column in the main workspace",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pipeline"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пайплайн"
-          }
-        }
-      }
-    },
-    "detail.project.defaultTitle" : {
-      "comment" : "Default dynamic project title in the main workspace column",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Project-1"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проект-1"
-          }
-        }
-      }
-    },
     "language.english.title" : {
       "comment" : "Display name for the English language option in settings",
       "extractionState" : "manual",
@@ -105,6 +51,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Системный (Авто)"
+          }
+        }
+      }
+    },
+    "logs.title" : {
+      "comment" : "Persistent title for the right-hand Logs column in the main workspace",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Логи"
           }
         }
       }
@@ -609,6 +573,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переместить панель вправо ⌘⇧S"
+          }
+        }
+      }
+    },
+    "workspace.title" : {
+      "comment" : "Persistent title for the central Workspace column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workspace"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая область"
           }
         }
       }

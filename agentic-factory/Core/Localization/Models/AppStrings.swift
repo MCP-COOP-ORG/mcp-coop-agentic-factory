@@ -18,28 +18,20 @@ public enum AppStrings {
     /// Универсальный плейсхолдер пустой группы/секции («…»).
     nonisolated public static let emptyGroupPlaceholder = "…"
 
-    // MARK: Детальная область (Detail View)
-    public static var detailEmptyPrompt: String {
+    // MARK: Основная рабочая сцена (Workspace & Logs)
+    public static var workspaceTitle: String {
         LanguageManager.shared.localized(
-            "detail.emptyPrompt",
-            defaultValue: "Select an item",
-            comment: "Placeholder prompt displayed in the detail pane when no item is selected"
+            "workspace.title",
+            defaultValue: "Workspace",
+            comment: "Persistent title for the central Workspace column"
         )
     }
 
-    public static var detailDefaultProjectTitle: String {
+    public static var logsTitle: String {
         LanguageManager.shared.localized(
-            "detail.project.defaultTitle",
-            defaultValue: "Project-1",
-            comment: "Default dynamic project title in the main workspace column"
-        )
-    }
-
-    public static var detailPipelineTitle: String {
-        LanguageManager.shared.localized(
-            "detail.pipeline.title",
-            defaultValue: "Pipeline",
-            comment: "Persistent title for the right-hand pipeline column in the main workspace"
+            "logs.title",
+            defaultValue: "Logs",
+            comment: "Persistent title for the right-hand Logs column in the main workspace"
         )
     }
 

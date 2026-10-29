@@ -25,7 +25,8 @@ public enum AppSymbols: Sendable {
     public static let plus = "plus"
 
     public static let folder = "folder"
-    public static let pipeline = "point.3.connected.trianglepath.dotted"
+    public static let workspace = "square.grid.2x2"
+    public static let logs = "list.bullet.rectangle"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
 

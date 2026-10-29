@@ -6,6 +6,9 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Постоянно открытый инпут поиска (фильтр-сито) в сайдбаре.
 /// Выровнен по левому и правому краям с кнопкой `New Conversation` и секциями `Projects` / `Conversations`.
@@ -13,26 +16,49 @@ struct SidebarSearchBarView: View {
     @Bindable var viewModel: SidebarViewModel
     @Environment(\.theme) private var theme
     @FocusState private var isFieldFocused: Bool
+    @State private var isReadyForUserFocus: Bool = false
 
     var body: some View {
         searchCapsule
             .onAppear {
-                if viewModel.isSearchFocused {
-                    Task { @MainActor in
+                Task { @MainActor in
+                    if viewModel.isSearchFocused {
                         isFieldFocused = true
+                    } else {
+                        clearWindowFieldFocus()
                     }
+                    isReadyForUserFocus = true
                 }
             }
             .onChange(of: viewModel.isSearchFocused) { _, focused in
-                if isFieldFocused != focused {
-                    isFieldFocused = focused
+                if focused {
+                    if !isFieldFocused {
+                        isFieldFocused = true
+                    }
+                } else {
+                    clearWindowFieldFocus()
                 }
             }
             .onChange(of: isFieldFocused) { _, focused in
+                // Игнорируем автоматический системный захват initialFirstResponder при старте окна macOS
+                guard isReadyForUserFocus else {
+                    if focused && !viewModel.isSearchFocused {
+                        clearWindowFieldFocus()
+                    }
+                    return
+                }
                 if viewModel.isSearchFocused != focused {
                     viewModel.isSearchFocused = focused
                 }
             }
+    }
+
+    /// Принудительно снимает фокус с текстового поля, включая сброс `firstResponder` у `NSWindow`.
+    private func clearWindowFieldFocus() {
+        isFieldFocused = false
+        #if os(macOS)
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        #endif
     }
 
     @ViewBuilder

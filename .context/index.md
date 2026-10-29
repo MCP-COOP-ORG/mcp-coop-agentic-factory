@@ -24,8 +24,8 @@
 | `module:core.navigation-accessibility` | Core | `AppFocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) |
 | `module:core.components` | Core | Reusable atomic UI components: `AppColumnHeaderView`, `AppIconButton`, `AppDivider`, `AppSurfaceCardView`, `SidebarActionRowButton` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
 | `module:feature.sidebar` | Features | Adaptive Sidebar (`300pt` expanded / `52pt` compact Mini-Rail, left/right placement, search, collapsible sections) | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) |
-| `module:feature.workspace` | Features | 70% `WorkspaceView` & `WorkspaceViewModel` with internal 30%/70% (`min 200pt / 300pt`) vertical split and mirrored horizontal layout | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) |
-| `module:feature.pipeline` | Features | Independent 30% (`minWidth: 200pt`) `PipelineView` & `PipelineViewModel` column with centered header and wrapped card container | [`mod-feature-pipeline.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-pipeline.md) |
+| `module:feature.workspace` | Features | 70% `WorkspaceView` & `WorkspaceViewModel` with persistent `Workspace` header, internal 30%/70% (`min 220pt / 300pt`) vertical split, and mirrored horizontal layout | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) |
+| `module:feature.logs` | Features | Independent 30% (`minWidth: 200pt`) `LogsView` & `LogsViewModel` column with centered `Logs`/`Логи` header and wrapped card container | [`mod-feature-logs.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-logs.md) |
 | `module:feature.detail-settings` | Features | `SettingsModalView` (20%/80% split modal with `GeneralSettingsView` & `AppearanceSettingsView`) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
 | `module:tests.suite` | Tests | Mirrored Unit (`agentic-factoryTests`) & UI (`agentic-factoryUITests`) test suites | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) |
 
@@ -49,7 +49,7 @@
 graph TD
     AppShell["module:app.shell"] --> Sidebar["module:feature.sidebar"]
     AppShell --> Workspace["module:feature.workspace"]
-    AppShell --> Pipeline["module:feature.pipeline"]
+    AppShell --> Logs["module:feature.logs"]
     AppShell --> DetailSettings["module:feature.detail-settings"]
     AppShell --> CoreTheme["module:core.theme"]
     AppShell --> CoreLoc["module:core.localization"]
@@ -65,10 +65,10 @@ graph TD
     Workspace --> CoreLoc
     Workspace --> CoreNav
 
-    Pipeline --> CoreComp
-    Pipeline --> CoreTheme
-    Pipeline --> CoreLoc
-    Pipeline --> CoreNav
+    Logs --> CoreComp
+    Logs --> CoreTheme
+    Logs --> CoreLoc
+    Logs --> CoreNav
 
     DetailSettings --> CoreComp
     DetailSettings --> CoreTheme
@@ -79,6 +79,6 @@ graph TD
     Tests -.->|TESTED_BY| CoreLoc
     Tests -.->|TESTED_BY| Sidebar
     Tests -.->|TESTED_BY| Workspace
-    Tests -.->|TESTED_BY| Pipeline
+    Tests -.->|TESTED_BY| Logs
     Tests -.->|TESTED_BY| DetailSettings
 ```

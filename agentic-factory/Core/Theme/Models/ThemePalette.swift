@@ -78,17 +78,17 @@ public struct ThemeDimensions: Sendable {
     public let windowCornerRadius: CGFloat
     public let settingsCornerRadius: CGFloat
 
-    // MARK: - Основная рабочая область (Workspace & Pipeline: 70% / 30% по горизонтали и 30% / 70% по вертикали)
-    /// Доля ширины правой колонки «Пайплайн» (30%, основная центральная часть занимает оставшиеся 70%).
-    public let detailPipelineColumnRatio: CGFloat
-    /// Минимальная ширина колонки «Пайплайн» (200pt).
-    public let detailPipelineMinWidth: CGFloat
-    /// Внешний отступ рабочей области главного экрана.
-    public let detailWorkspacePadding: CGFloat
-    /// Горизонтальный интервал между центральной частью (70%) и колонкой «Пайплайн» (30%).
-    public let detailColumnSpacing: CGFloat
+    // MARK: - Основная рабочая сцена (Workspace & Logs: 70% / 30% по горизонтали и 30% / 70% по вертикали)
+    /// Доля ширины колонки «Логи» (`Logs`: 30%, центральная `Workspace` занимает оставшиеся 70%).
+    public let logsColumnRatio: CGFloat
+    /// Минимальная ширина колонки «Логи» (`Logs`: 200pt).
+    public let logsColumnMinWidth: CGFloat
+    /// Внешний отступ рабочей сцены главного экрана.
+    public let workspacePadding: CGFloat
+    /// Горизонтальный интервал между колонкой `Workspace` (70%) и колонкой `Logs` (30%).
+    public let workspaceColumnSpacing: CGFloat
     /// Вертикальный интервал от заголовка колонки до её контейнера.
-    public let detailHeaderBottomSpacing: CGFloat
+    public let workspaceHeaderBottomSpacing: CGFloat
     /// Доля высоты верхней области внутри `WorkspaceView` (максимум 30%, нижняя занимает 70%).
     public let workspaceTopHeightRatio: CGFloat
     /// Минимальная высота верхней области `WorkspaceView` (220pt).
@@ -154,11 +154,11 @@ public struct ThemeDimensions: Sendable {
         buttonCornerRadius: 6,
         windowCornerRadius: 12,
         settingsCornerRadius: 12,
-        detailPipelineColumnRatio: 0.30,
-        detailPipelineMinWidth: 200,
-        detailWorkspacePadding: 24,
-        detailColumnSpacing: 24,
-        detailHeaderBottomSpacing: 16,
+        logsColumnRatio: 0.30,
+        logsColumnMinWidth: 200,
+        workspacePadding: 24,
+        workspaceColumnSpacing: 24,
+        workspaceHeaderBottomSpacing: 16,
         workspaceTopHeightRatio: 0.30,
         workspaceTopMinHeight: 220,
         workspaceBottomMinHeight: 300,

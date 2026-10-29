@@ -17,6 +17,8 @@ struct SidebarView: View {
     let onOpenSettings: () -> Void
 
     @Environment(\.theme) private var theme
+    /// Компенсация упругого скролла вверх (`overscroll > 0`), чтобы секции не уезжали под капсулу `Search`.
+    @State private var upwardOverscrollOffset: CGFloat = .zero
 
     /// Вычисляемая ширина сайдбара на основе дизайн-токенов темы (300pt или 52pt).
     private var currentWidth: CGFloat {
@@ -119,7 +121,16 @@ struct SidebarView: View {
                 }
                 .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
                 .padding(.bottom, theme.dimensions.sidebarBlockSpacing)
+                .offset(y: upwardOverscrollOffset)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                let maxScrollOffset = max(0, geometry.contentSize.height - geometry.containerSize.height)
+                return max(0, geometry.contentOffset.y - maxScrollOffset)
+            } action: { _, newOverscroll in
+                upwardOverscrollOffset = newOverscroll
+            }
+            .clipped()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onTapGesture {

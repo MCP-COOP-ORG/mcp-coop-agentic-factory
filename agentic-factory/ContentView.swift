@@ -123,10 +123,10 @@ private struct RootSplitView: View {
         )
     }
 
-    /// Основная рабочая сцена (70% `Workspace` / 30% `Pipeline`), координируемая на уровне `App` без связывания фич напрямую.
+    /// Основная рабочая сцена (70% `Workspace` / 30% `Logs`), координируемая на уровне `App` без связывания фич напрямую.
     private var workspaceScene: some View {
-        WorkspaceSplitView(isMirrored: sidebarViewModel.placement.isTrailing) { pipelineWidth in
-            PipelineView(width: pipelineWidth)
+        WorkspaceSplitView(isMirrored: sidebarViewModel.placement.isTrailing) { logsWidth in
+            LogsView(width: logsWidth)
         }
     }
 

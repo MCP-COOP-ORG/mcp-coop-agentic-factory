@@ -16,10 +16,10 @@ final class SidebarUITests: XCTestCase {
     }
 
     /// Проверяет полный цикл работы сайдбара и основной рабочей области:
-    /// 1. Наличие элементов в развёрнутом режиме (New Conversation, Search, Projects, Conversations), колонок Workspace (Project-1 с вертикальным сплитом 30%/70%) и Pipeline.
+    /// 1. Наличие элементов в развёрнутом режиме (New Conversation, Search, Projects, Conversations), колонок Workspace (с вертикальным сплитом 30%/70%) и Logs.
     /// 2. Сворачивание сайдбара в узкую полоску (Mini-Rail) и разворачивание обратно через иконку поиска.
     /// 3. Сворачивание и разворачивание секции Projects.
-    /// 4. Перенос сайдбара на правую сторону и обратно на левую с проверкой зеркального разворота колонок Project-1 и Pipeline.
+    /// 4. Перенос сайдбара на правую сторону и обратно на левую с проверкой зеркального разворота колонок Workspace и Logs.
     @MainActor
     func testSidebarSearchAndCollapseFlow() throws {
         let app = XCUIApplication()
@@ -40,16 +40,16 @@ final class SidebarUITests: XCTestCase {
             "Кнопка New Conversation должна отображаться в сайдбаре"
         )
 
-        let detailProjectTitle = app.staticTexts[UITestTokens.IDs.detailProjectTitle].firstMatch
+        let workspaceTitle = app.staticTexts[UITestTokens.IDs.workspaceTitle].firstMatch
         XCTAssertTrue(
-            detailProjectTitle.exists,
-            "Заголовок центральной рабочей области (\(UITestTokens.Titles.defaultProject)) должен отображаться"
+            workspaceTitle.exists,
+            "Постоянный заголовок центральной рабочей области (\(UITestTokens.Titles.workspace)) должен отображаться"
         )
 
         let workspaceTopArea = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopArea].firstMatch
         let workspaceSectionDivider = app.descendants(matching: .any)[UITestTokens.IDs.workspaceSectionDivider].firstMatch
         let workspaceBottomArea = app.descendants(matching: .any)[UITestTokens.IDs.workspaceBottomArea].firstMatch
-        XCTAssertTrue(workspaceTopArea.exists, "Верхняя область Workspace (30%, min 200pt) должна отображаться")
+        XCTAssertTrue(workspaceTopArea.exists, "Верхняя область Workspace (30%, min 220pt) должна отображаться")
         XCTAssertTrue(workspaceSectionDivider.exists, "Разделительная линия 1pt между верхней и нижней областями Workspace должна отображаться")
         XCTAssertTrue(workspaceBottomArea.exists, "Нижняя область Workspace (70%, min 300pt) должна отображаться")
         XCTAssertLessThan(
@@ -58,28 +58,28 @@ final class SidebarUITests: XCTestCase {
             "Верхняя область Workspace должна находиться выше нижней области"
         )
 
-        let detailPipelineTitle = app.staticTexts[UITestTokens.IDs.detailPipelineTitle].firstMatch
+        let logsTitle = app.staticTexts[UITestTokens.IDs.logsTitle].firstMatch
         XCTAssertTrue(
-            detailPipelineTitle.exists,
-            "Постоянный заголовок колонки (\(UITestTokens.Titles.pipeline)) должен отображаться"
+            logsTitle.exists,
+            "Постоянный заголовок колонки (\(UITestTokens.Titles.logs)) должен отображаться"
         )
 
-        let detailPipelineContainer = app.descendants(matching: .any)[UITestTokens.IDs.detailPipelineContainer].firstMatch
+        let logsContainer = app.descendants(matching: .any)[UITestTokens.IDs.logsContainer].firstMatch
         XCTAssertTrue(
-            detailPipelineContainer.exists,
-            "Выделенная область-обёртка под заголовком \(UITestTokens.Titles.pipeline) должна отображаться"
+            logsContainer.exists,
+            "Выделенная область-обёртка под заголовком \(UITestTokens.Titles.logs) должна отображаться"
         )
 
-        // При сайдбаре слева (leading): колонка Project-1 находится левее колонки Pipeline
+        // При сайдбаре слева (leading): колонка Workspace находится левее колонки Logs
         XCTAssertLessThan(
-            detailProjectTitle.frame.minX,
-            detailPipelineTitle.frame.minX,
-            "При сайдбаре слева блок \(UITestTokens.Titles.defaultProject) должен располагаться левее блока \(UITestTokens.Titles.pipeline)"
+            workspaceTitle.frame.minX,
+            logsTitle.frame.minX,
+            "При сайдбаре слева блок \(UITestTokens.Titles.workspace) должен располагаться левее блока \(UITestTokens.Titles.logs)"
         )
         XCTAssertLessThan(
-            detailProjectTitle.frame.minX,
-            detailPipelineContainer.frame.minX,
-            "При сайдбаре слева заголовок \(UITestTokens.Titles.defaultProject) должен быть левее контейнера \(UITestTokens.Titles.pipeline)"
+            workspaceTitle.frame.minX,
+            logsContainer.frame.minX,
+            "При сайдбаре слева заголовок \(UITestTokens.Titles.workspace) должен быть левее контейнера \(UITestTokens.Titles.logs)"
         )
 
         // 2. Сворачиваем сайдбар кнопкой тулбара в режим компактной полоски (52pt)
@@ -110,7 +110,7 @@ final class SidebarUITests: XCTestCase {
             projectsHeader.click()
         }
 
-        // 5. Переносим сайдбар вправо -> проверяем зеркальный разворот (Pipeline слева, Project-1 справа), и возвращаем влево
+        // 5. Переносим сайдбар вправо -> проверяем зеркальный разворот (Logs слева, Workspace справа), и возвращаем влево
         let moveSidebarButton = app.buttons[UITestTokens.IDs.moveSidebarButton].firstMatch
         XCTAssertTrue(
             moveSidebarButton.exists,
@@ -119,22 +119,22 @@ final class SidebarUITests: XCTestCase {
         moveSidebarButton.click()
 
         XCTAssertLessThan(
-            detailPipelineTitle.frame.minX,
-            detailProjectTitle.frame.minX,
-            "После переноса сайдбара направо блок \(UITestTokens.Titles.pipeline) должен зеркально переместиться левее блока \(UITestTokens.Titles.defaultProject)"
+            logsTitle.frame.minX,
+            workspaceTitle.frame.minX,
+            "После переноса сайдбара направо блок \(UITestTokens.Titles.logs) должен зеркально переместиться левее блока \(UITestTokens.Titles.workspace)"
         )
         XCTAssertLessThan(
-            detailPipelineContainer.frame.minX,
-            detailProjectTitle.frame.minX,
-            "После переноса сайдбара направо контейнер \(UITestTokens.Titles.pipeline) должен быть левее заголовка \(UITestTokens.Titles.defaultProject)"
+            logsContainer.frame.minX,
+            workspaceTitle.frame.minX,
+            "После переноса сайдбара направо контейнер \(UITestTokens.Titles.logs) должен быть левее заголовка \(UITestTokens.Titles.workspace)"
         )
 
         moveSidebarButton.click()
 
         XCTAssertLessThan(
-            detailProjectTitle.frame.minX,
-            detailPipelineTitle.frame.minX,
-            "После возврата сайдбара налево блок \(UITestTokens.Titles.defaultProject) снова должен располагаться левее блока \(UITestTokens.Titles.pipeline)"
+            workspaceTitle.frame.minX,
+            logsTitle.frame.minX,
+            "После возврата сайдбара налево блок \(UITestTokens.Titles.workspace) снова должен располагаться левее блока \(UITestTokens.Titles.logs)"
         )
     }
 }
