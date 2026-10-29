@@ -1,0 +1,28 @@
+---
+id: "module:core.components"
+entityType: "Module"
+title: "Core Atomic UI Components"
+layer: "Core"
+status: "active"
+valid_from: "2026-10-29"
+updated_at: "2026-10-29"
+superseded_by: null
+tags: ["macos", "swiftui", "components", "design-system"]
+source_files:
+  - "agentic-factory/Core/Components/AppDivider.swift"
+  - "agentic-factory/Core/Components/AppIconButton.swift"
+relations:
+  - type: "DEPENDS_ON"
+    target: "contract:theme.palette"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-10-29.foundation-architecture"
+---
+
+# Module: `Core.Components` (`module:core.components`)
+
+## Responsibility
+Reusable, theme-aware atomic SwiftUI views used across multiple feature modules.
+
+## Key Types
+* [`AppDivider`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppDivider.swift#L13-L32) — 1pt horizontal or vertical divider styled via `@Environment(\.theme)`.
+* [`AppIconButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppIconButton.swift#L18-L62) — Icon button supporting `.bordered` and `.minimal` hover styles, tooltips, and accessibility identifiers.

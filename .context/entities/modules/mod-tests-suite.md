@@ -1,0 +1,46 @@
+---
+id: "module:tests.suite"
+entityType: "Module"
+title: "Mirrored Unit & UI Verification Suites"
+layer: "Tests"
+status: "active"
+valid_from: "2026-10-29"
+updated_at: "2026-10-29"
+superseded_by: null
+tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests"]
+source_files:
+  - "agentic-factoryTests/Core/Localization/Manager/LanguageManagerTests.swift"
+  - "agentic-factoryTests/Core/Localization/Models/AppLanguageTests.swift"
+  - "agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift"
+  - "agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift"
+  - "agentic-factoryTests/Features/Sidebar/Models/SidebarModeTests.swift"
+  - "agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift"
+  - "agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift"
+  - "agentic-factoryUITests/Core/UITestTokens.swift"
+  - "agentic-factoryUITests/Features/Settings/SettingsModalUITests.swift"
+  - "agentic-factoryUITests/Features/Sidebar/SidebarUITests.swift"
+relations:
+  - type: "DEPENDS_ON"
+    target: "module:core.theme"
+  - type: "DEPENDS_ON"
+    target: "module:core.localization"
+  - type: "DEPENDS_ON"
+    target: "module:feature.sidebar"
+  - type: "DEPENDS_ON"
+    target: "module:feature.detail-settings"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-10-29.foundation-architecture"
+---
+
+# Module: `Tests.Suite` (`module:tests.suite`)
+
+## Responsibility
+Provides 100% automated verification across Unit tests (`Swift Testing` framework in `agentic-factoryTests`) and End-to-End UI tests (`XCUITest` in `agentic-factoryUITests`), mirroring the main target's directory hierarchy.
+
+## Key Suites
+* **Unit Tests (`agentic-factoryTests`):**
+  * `Core/Localization`: [`AppLanguageTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Localization/Models/AppLanguageTests.swift), [`LanguageManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Localization/Manager/LanguageManagerTests.swift)
+  * `Core/Theme`: [`ThemeTypeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift), [`ThemeManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift)
+  * `Features/Sidebar`: [`SidebarModeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/Models/SidebarModeTests.swift), [`SidebarSectionKindTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift), [`SidebarViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift)
+* **UI Tests (`agentic-factoryUITests`):**
+  * [`UITestTokens`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Core/UITestTokens.swift), [`SidebarUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Sidebar/SidebarUITests.swift), [`SettingsModalUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Settings/SettingsModalUITests.swift)
