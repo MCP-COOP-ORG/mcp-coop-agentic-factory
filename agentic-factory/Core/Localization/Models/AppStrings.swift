@@ -156,6 +156,39 @@ public enum AppStrings {
         )
     }
 
+    // MARK: Раздел настроек «Appearance» (Settings -> Appearance)
+    public static var settingsAppearanceTitle: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.title",
+            defaultValue: "Appearance",
+            comment: "Title for the Appearance settings section in sidebar and page header"
+        )
+    }
+
+    public static var settingsAppearanceSubtitle: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.subtitle",
+            defaultValue: "Configure the agent's visual theme and display preferences.",
+            comment: "Subtitle description on the Appearance settings page"
+        )
+    }
+
+    public static var settingsThemeLabel: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.themeLabel",
+            defaultValue: "Theme",
+            comment: "Label for the visual theme row in Appearance settings"
+        )
+    }
+
+    public static var settingsLanguageLabel: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.languageLabel",
+            defaultValue: "Language",
+            comment: "Label for the interface language dropdown row in Appearance settings"
+        )
+    }
+
     // MARK: Названия тем оформления (Localized Theme Titles)
     public static var themeSystemTitle: String {
         LanguageManager.shared.localized(

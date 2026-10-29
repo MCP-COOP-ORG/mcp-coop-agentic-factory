@@ -2,51 +2,59 @@
 //  SidebarActionRowButton.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Components
-//  Единая переиспользуемая кнопка-строка сайдбара (New Conversation сверху и Settings снизу)
+//  Единая переиспользуемая кнопка-строка навигации для главного сайдбара и бокового меню настроек (DRY / KISS)
 //
 
 import SwiftUI
 
-/// Универсальная адаптивная кнопка сайдбара без стеклянной обводки (DRY):
-/// - В развёрнутом режиме (`isCompact == false`) занимает всю ширину колонки с выравниванием по левому и правому краям
-///   наравне с полем поиска и заголовками секций.
+/// Универсальная адаптивная кнопка-строка сайдбара без стеклянной обводки (DRY):
+/// - В развёрнутом режиме (`isCompact == false`) занимает всю ширину колонки с поддержкой `isSelected` и `isHovered`,
+///   опциональной иконкой `systemImage` и выравниванием по левому и правому краям.
 /// - В компактной полоске (`isCompact == true`) отображает только иконку с тултипом.
 struct SidebarActionRowButton: View {
     let title: String
-    let systemImage: String
-    let tooltip: String
+    var systemImage: String? = nil
+    var tooltip: String = ""
     var isCompact: Bool = false
+    var isSelected: Bool = false
     let action: () -> Void
 
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
+    private var isHighlighted: Bool {
+        isHovered || isSelected
+    }
+
     var body: some View {
-        if isCompact {
+        if isCompact, let systemImage {
             AppIconButton(
                 systemImage: systemImage,
                 tooltip: tooltip,
                 variant: .minimal,
                 controlSize: .large,
                 imageScale: .large,
+                isActive: isSelected,
                 action: action
             )
         } else {
             Button(action: action) {
                 HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
-                    Image(systemName: systemImage)
-                        .imageScale(.medium)
+                    if let systemImage {
+                        Image(systemName: systemImage)
+                            .imageScale(.medium)
+                    }
                     Text(title)
                         .font(theme.typography.body)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
+                .foregroundStyle(isHighlighted ? theme.textPrimary : theme.textSecondary)
                 .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
                 .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
-                        .fill(isHovered ? theme.surfaceHover : Color.clear)
+                        .fill(isHighlighted ? theme.surfaceHover : Color.clear)
                 )
                 .contentShape(Rectangle())
             }
@@ -68,6 +76,12 @@ struct SidebarActionRowButton: View {
             systemImage: AppSymbols.newConversation,
             tooltip: AppStrings.newConversationTooltip,
             isCompact: false,
+            action: {}
+        )
+        SidebarActionRowButton(
+            title: AppStrings.settingsAppearanceTitle,
+            tooltip: AppStrings.settingsAppearanceTitle,
+            isSelected: true,
             action: {}
         )
         SidebarActionRowButton(

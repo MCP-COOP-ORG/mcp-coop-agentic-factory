@@ -1,25 +1,47 @@
----
-id: "graph:index"
-entityType: "GraphIndex"
-version: "1.0.0"
-project: "agentic-factory"
-updated_at: "2026-10-29"
-schema_ref: ".context/SCHEMA.md"
----
+# `.context` — Agentic Knowledge Graph Index (`MCP Coop: Agentic Factory`)
 
-# Context Graph Map (`agentic-factory`)
+> **Entry Point for AI Agents:** Read this file first before scanning the repository. Follow the progressive disclosure protocol in [`SCHEMA.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/SCHEMA.md).
 
-> **Active Stack Tags:** `global, macos, swift, swiftui`
-> **Graph Schema & Mutation Protocol:** [`SCHEMA.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/SCHEMA.md)
-
-## Agent Traversal Protocol (Read First)
-1. **Orient via Graph:** Start every task by reading this `index.md` to identify relevant `Module`, `Contract`, and `DecisionLog` nodes before scanning raw source files.
-2. **Selective Retrieval:** Traverse only the nodes connected to your task scope.
-3. **Keep Graph Synced:** Whenever adding/moving/deleting files, protocols, or architectural decisions, update the corresponding node and `index.md` according to [`SCHEMA.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/SCHEMA.md).
+## 1. Project Identity & Stack
+* **Product:** `MCP Coop: Agentic Factory` (macOS native application)
+* **Language & UI:** Swift 6 (`@MainActor` strict concurrency, `@Observable`), SwiftUI
+* **Architecture:** Clean Architecture + Feature-Sliced Modular Structure (`Core/` + `Features/`)
+* **Core Invariants:**
+  * **SOLID / DRY / KISS**
+  * **Zero Magic Numbers & Zero Magic Strings** (all dimensions in `ThemeDimensions`, strings in `AppStrings` + `Localizable.xcstrings`, symbols in `AppSymbols`, accessibility IDs in `AppAccessibilityIDs`)
+  * **Bilingual Localization (`en` + `ru`)**: Automatic system language detection (`AppLanguage.system`) + instant reactive runtime switching via `LanguageManager`, persisted via `AppProfileStore`.
 
 ---
 
-## 1. Topology Overview
+## 2. Knowledge Graph Map (Entities)
+
+### Modules (`.context/entities/modules/`)
+| Entity ID | Layer | Title & Responsibility | Node File |
+| :--- | :--- | :--- | :--- |
+| `module:app.shell` | App | Window root, `ContentView` split coordinator, macOS menu commands (`⌘⌃S`, `⌘⇧S`, `⌘F`) | [`mod-app-shell.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-app-shell.md) |
+| `module:core.theme` | Core | `ThemePalette`, `ThemeDimensions`, `ThemeTypography`, `ThemeManager`, `AppProfileStore`, `WarmGraphiteTheme`, `LightTheme` | [`mod-core-theme.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-theme.md) |
+| `module:core.localization` | Core | `LanguageManager`, `AppLanguage`, `AppStrings`, `Localizable.xcstrings`, `Info.plist` | [`mod-core-localization.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-localization.md) |
+| `module:core.navigation-accessibility` | Core | `AppFocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) |
+| `module:core.components` | Core | Reusable atomic UI components: `AppIconButton`, `AppDivider` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
+| `module:feature.sidebar` | Features | Adaptive Sidebar (`300pt` expanded / `52pt` compact Mini-Rail, left/right placement, search, collapsible sections) | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) |
+| `module:feature.detail-settings` | Features | `DetailView` & `SettingsModalView` (20%/80% split modal with `AppearanceSettingsView`, `ThemeModePickerView`, and `Language` picker) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
+| `module:tests.suite` | Tests | Mirrored Unit (`agentic-factoryTests`) & UI (`agentic-factoryUITests`) test suites | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) |
+
+### Contracts (`.context/entities/contracts/`)
+| Entity ID | Title | Node File |
+| :--- | :--- | :--- |
+| `contract:theme.palette` | `ThemePalette`, `ThemeDimensions` & `ThemeTypography` Design Token Contract | [`con-theme-palette.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) |
+| `contract:localization.catalog` | `LanguageManager` & `AppStrings` Reactive Localization Contract | [`con-localization-catalog.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-localization-catalog.md) |
+| `contract:sidebar.commands` | `SidebarCommandHandling` & Keyboard Shortcut Routing Contract | [`con-sidebar-commands.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-sidebar-commands.md) |
+
+### Architectural Decisions (`.context/entities/decisions/`)
+| Entity ID | Status | Title | Node File |
+| :--- | :--- | :--- | :--- |
+| `decision:2026-10-29.foundation-architecture` | `active` | Foundation Architecture: Zero Magic Tokens, Mini-Rail Split View, Reactive i18n, Profile Persistence & Settings | [`dec-2026-10-29-foundation-architecture.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/decisions/dec-2026-10-29-foundation-architecture.md) |
+
+---
+
+## 3. Topology Diagram
 
 ```mermaid
 graph TD
@@ -29,51 +51,18 @@ graph TD
     AppShell --> CoreLoc["module:core.localization"]
     AppShell --> CoreNav["module:core.navigation-accessibility"]
 
-    Sidebar --> Domain["module:domain"]
     Sidebar --> CoreComp["module:core.components"]
-    Sidebar --> ConNav["contract:navigation.sidebar-command-handling"]
-    Sidebar --> ConTheme["contract:theme.palette"]
-    Sidebar --> ConLoc["contract:localization.catalog"]
+    Sidebar --> CoreTheme
+    Sidebar --> CoreLoc
+    Sidebar --> CoreNav
 
     DetailSettings --> CoreComp
-    DetailSettings --> ConTheme
-    DetailSettings --> ConLoc
+    DetailSettings --> CoreTheme
+    DetailSettings --> CoreLoc
+    DetailSettings --> CoreNav
 
-    CoreTheme --> ConTheme
-    CoreLoc --> ConLoc
-    CoreNav --> ConNav
+    Tests["module:tests.suite"] -.->|TESTED_BY| CoreTheme
+    Tests -.->|TESTED_BY| CoreLoc
+    Tests -.->|TESTED_BY| Sidebar
+    Tests -.->|TESTED_BY| DetailSettings
 ```
-
----
-
-## 2. Architectural Modules (`.context/entities/modules/`)
-
-| Node ID | Layer | Node File | Summary |
-| :--- | :--- | :--- | :--- |
-| `module:app.shell` | `AppShell` | [`mod-app-shell.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-app-shell.md) | App entry point, `RootSplitView`, toolbar, and root environment injection. |
-| `module:core.theme` | `Core` | [`mod-core-theme.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-theme.md) | `ThemeManager`, palettes (`WarmGraphite`, `Light`), dimensions, typography, `AppSymbols`, `AppAnimations`. |
-| `module:core.localization` | `Core` | [`mod-core-localization.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-localization.md) | `LanguageManager`, `AppLanguage`, `AppStrings`, `Localizable.xcstrings` (`en`/`ru`). |
-| `module:core.navigation-accessibility` | `Core` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) | `FocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs`. |
-| `module:core.components` | `Core` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) | Reusable atomic SwiftUI components (`AppDivider`, `AppIconButton`). |
-| `module:feature.sidebar` | `Features` | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) | Adaptive sidebar (300pt expanded / 52pt mini-rail, left/right placement, search, sections). |
-| `module:feature.detail-settings` | `Features` | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) | `DetailView` workspace and scalable 2-column `SettingsModalView` sheet. |
-| `module:domain` | `Domain` | [`mod-domain.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-domain.md) | Pure business domain ring (`Domain/Models`) with zero UI framework coupling. |
-| `module:tests.suite` | `Tests` | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) | Mirrored Unit (`Swift Testing`) and UI (`XCUITest`) verification suites. |
-
----
-
-## 3. Contracts & Interfaces (`.context/entities/contracts/`)
-
-| Node ID | Layer | Node File | Summary |
-| :--- | :--- | :--- | :--- |
-| `contract:theme.palette` | `Core` | [`con-theme-palette.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) | `ThemePalette` protocol, `ThemeDimensions`, `ThemeTypography`, and `@Environment(\.theme)`. |
-| `contract:navigation.sidebar-command-handling` | `Core` | [`con-sidebar-command-handling.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-sidebar-command-handling.md) | `SidebarCommandHandling`, `FocusedValues.sidebarCommandHandler`, `AppShortcuts`, `AppAccessibilityIDs`. |
-| `contract:localization.catalog` | `Core` | [`con-localization-catalog.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-localization-catalog.md) | Semantic key rules for `Localizable.xcstrings` and typed `AppStrings` access. |
-
----
-
-## 4. Architectural Decisions (`.context/entities/decisions/`)
-
-| Node ID | Date | Node File | Decisions Included |
-| :--- | :--- | :--- | :--- |
-| `decision:2026-10-29.foundation-architecture` | `2026-10-29` | [`dec-2026-10-29-foundation-architecture.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/decisions/dec-2026-10-29-foundation-architecture.md) | `DEC-2026-10-29-01`..`05`: Clean Architecture & Zero-Hardcode, Custom `RootSplitView`, Hybrid Localization (`en`/`ru`), Responder-Chain DIP, Mirrored Testing. |

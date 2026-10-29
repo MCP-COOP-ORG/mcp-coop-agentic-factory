@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Appearance" : {
+
+    },
     "Clear Search" : {
 
     },
@@ -8,6 +11,9 @@
 
     },
     "Collapse Sidebar ⌘⌃S" : {
+
+    },
+    "Configure the agent's visual theme and display preferences." : {
 
     },
     "Conversations" : {
@@ -38,6 +44,9 @@
 
     },
     "Filter Projects ⌘⇧F" : {
+
+    },
+    "Language" : {
 
     },
     "language.english.title" : {
@@ -132,6 +141,78 @@
     },
     "Settings ⌘," : {
 
+    },
+    "settings.appearance.languageLabel" : {
+      "comment" : "Label for the interface language dropdown row in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Язык"
+          }
+        }
+      }
+    },
+    "settings.appearance.subtitle" : {
+      "comment" : "Subtitle description on the Appearance settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure the agent's visual theme and display preferences."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте визуальную тему и параметры отображения агента."
+          }
+        }
+      }
+    },
+    "settings.appearance.themeLabel" : {
+      "comment" : "Label for the visual theme row in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тема"
+          }
+        }
+      }
+    },
+    "settings.appearance.title" : {
+      "comment" : "Title for the Appearance settings section in sidebar and page header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оформление"
+          }
+        }
+      }
     },
     "settings.closeTooltip" : {
       "comment" : "Tooltip for the button that closes the settings modal window",
@@ -353,6 +434,9 @@
 
     },
     "System Default" : {
+
+    },
+    "Theme" : {
 
     },
     "theme.light.title" : {

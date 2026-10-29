@@ -27,6 +27,11 @@ public enum AppSymbols: Sendable {
     public static let folder = "folder"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
+
+    // Иконки режимов темы оформления (Settings -> Appearance)
+    public static let themeSystem = "display"
+    public static let themeLight = "sun.max"
+    public static let themeDark = "moon"
 }
 
 /// Единые кривые и длительности анимаций приложения (Zero Magic Numbers).

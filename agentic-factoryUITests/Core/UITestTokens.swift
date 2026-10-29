@@ -29,12 +29,21 @@ enum UITestTokens {
         static let conversationsSectionHeader = "sidebar.section.conversations"
 
         static let settingsButton = "sidebar.settings"
+        static let settingsModal = "settings.modal"
         static let settingsCloseButton = "settings.close"
+
+        static let settingsNavAppearance = "settings.nav.appearance"
+        static let settingsAppearanceTitle = "settings.appearance.title"
+        static let settingsThemeSystemButton = "settings.theme.system"
+        static let settingsThemeLightButton = "settings.theme.light"
+        static let settingsThemeWarmGraphiteButton = "settings.theme.warmGraphite"
+        static let settingsLanguagePicker = "settings.appearance.languagePicker"
     }
 
     // Заголовки элементов интерфейса
     enum Titles {
         static let projectsSection = "Projects"
+        static let appearanceSection = "Appearance"
     }
 
     // Предустановленные предикаты XCUITest

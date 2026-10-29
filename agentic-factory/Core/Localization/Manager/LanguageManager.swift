@@ -2,26 +2,38 @@
 //  LanguageManager.swift
 //  MCP Coop: Agentic Factory
 //  Core/Localization/Manager
-//  Реактивный менеджер локализации на базе @Observable (Swift 5.9+ / macOS 14+)
+//  Реактивный менеджер локализации на базе @Observable с сохранением в профиль приложения
 //
 
 import SwiftUI
 
 /// Централизованный менеджер локализации приложения.
 /// По умолчанию работает в режиме `.system` (следует языку macOS и системным настройкам языка для приложения),
-/// а также позволяет мгновенно переключать язык из `SettingsModalView` без перезапуска приложения.
+/// сохраняет выбор пользователя в `AppProfileStoring` и позволяет мгновенно переключать язык из `SettingsModalView` без перезапуска.
 @MainActor
 @Observable
 public final class LanguageManager {
 
     /// Глобальный экземпляр менеджера локализации для инъекции на корневом уровне приложения.
-    public static let shared = LanguageManager()
+    public static let shared = LanguageManager(profileStore: AppProfileStore.shared)
+
+    private let profileStore: (any AppProfileStoring)?
 
     /// Выбранный пользователем режим языка (по умолчанию `.system`).
-    public var currentLanguage: AppLanguage = .system
+    public var currentLanguage: AppLanguage {
+        didSet {
+            profileStore?.language = currentLanguage
+        }
+    }
 
     public init(defaultLanguage: AppLanguage = .system) {
+        self.profileStore = nil
         self.currentLanguage = defaultLanguage
+    }
+
+    public init(profileStore: any AppProfileStoring) {
+        self.profileStore = profileStore
+        self.currentLanguage = profileStore.language
     }
 
     /// Активная локаль `Locale` для SwiftUI `.environment(\.locale, ...)` и разрешения строк.

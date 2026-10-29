@@ -25,6 +25,28 @@ struct LanguageManagerTests {
         #expect(manager.activeLocale.identifier == AppLanguage.russian.rawValue)
     }
 
+    @Test("Persists and restores selected language via AppProfileStore")
+    func profilePersistence() {
+        let suiteName = "com.mcpcoop.agenticfactory.tests.language.\(UUID().uuidString)"
+        guard let isolatedDefaults = UserDefaults(suiteName: suiteName) else {
+            Issue.record("Failed to create isolated UserDefaults suite")
+            return
+        }
+        defer {
+            isolatedDefaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let store = AppProfileStore(userDefaults: isolatedDefaults)
+        let manager = LanguageManager(profileStore: store)
+        #expect(manager.currentLanguage == .system)
+
+        manager.currentLanguage = .russian
+        #expect(store.language == .russian)
+
+        let restoredManager = LanguageManager(profileStore: store)
+        #expect(restoredManager.currentLanguage == .russian)
+    }
+
     @Test("Dynamically switches AppStrings between English and Russian without restart")
     func dynamicStringSwitching() {
         let shared = LanguageManager.shared
@@ -37,6 +59,9 @@ struct LanguageManagerTests {
         #expect(AppStrings.conversationsSectionTitle == "Conversations")
         #expect(AppStrings.searchPlaceholder == "Search")
         #expect(AppStrings.settingsTitle == "Settings")
+        #expect(AppStrings.settingsAppearanceTitle == "Appearance")
+        #expect(AppStrings.settingsThemeLabel == "Theme")
+        #expect(AppStrings.settingsLanguageLabel == "Language")
         #expect(AppStrings.detailEmptyPrompt == "Select an item")
 
         // Проверяем принудительный русский язык (ru)
@@ -45,6 +70,9 @@ struct LanguageManagerTests {
         #expect(AppStrings.conversationsSectionTitle == "Диалоги")
         #expect(AppStrings.searchPlaceholder == "Поиск")
         #expect(AppStrings.settingsTitle == "Настройки")
+        #expect(AppStrings.settingsAppearanceTitle == "Оформление")
+        #expect(AppStrings.settingsThemeLabel == "Тема")
+        #expect(AppStrings.settingsLanguageLabel == "Язык")
         #expect(AppStrings.detailEmptyPrompt == "Выберите элемент")
     }
 }

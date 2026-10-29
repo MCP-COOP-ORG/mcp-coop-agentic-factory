@@ -10,14 +10,13 @@ import SwiftUI
 
 /// Корневое представление приложения, связывающее тему, модальные окна и сплит-навигацию.
 struct ContentView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @State private var themeManager = ThemeManager.shared
     @State private var languageManager = LanguageManager.shared
     @State private var sidebarViewModel = SidebarViewModel()
     @State private var showSettings: Bool = false
 
     private var activePalette: any ThemePalette {
-        themeManager.palette(for: colorScheme)
+        themeManager.activePalette
     }
 
     private var activeLocale: Locale {
@@ -33,16 +32,18 @@ struct ContentView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsModalView(
                     isPresented: $showSettings,
-                    parentSize: windowProxy.size
+                    parentSize: windowProxy.size,
+                    themeManager: themeManager,
+                    languageManager: languageManager
                 )
                 .appTheme(activePalette)
                 .environment(\.locale, activeLocale)
-                .preferredColorScheme(colorScheme)
+                .preferredColorScheme(activePalette.colorScheme)
             }
         }
         .appTheme(activePalette)
         .environment(\.locale, activeLocale)
-        .preferredColorScheme(themeManager.currentType == .system ? nil : activePalette.colorScheme)
+        .preferredColorScheme(activePalette.colorScheme)
         .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
     }
 }

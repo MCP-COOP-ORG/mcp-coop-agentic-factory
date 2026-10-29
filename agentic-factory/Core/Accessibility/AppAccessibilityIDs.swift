@@ -24,4 +24,13 @@ public enum AppAccessibilityIDs: Sendable {
     public static let settingsButton = "sidebar.settings"
     public static let settingsModal = "settings.modal"
     public static let settingsCloseButton = "settings.close"
+
+    // MARK: - Навигация и контент модального окна Settings
+    public static let settingsNavAppearance = "settings.nav.appearance"
+    public static let settingsAppearanceTitle = "settings.appearance.title"
+    public static let settingsThemePicker = "settings.appearance.themePicker"
+    public static let settingsThemeSystemButton = "settings.theme.system"
+    public static let settingsThemeLightButton = "settings.theme.light"
+    public static let settingsThemeWarmGraphiteButton = "settings.theme.warmGraphite"
+    public static let settingsLanguagePicker = "settings.appearance.languagePicker"
 }

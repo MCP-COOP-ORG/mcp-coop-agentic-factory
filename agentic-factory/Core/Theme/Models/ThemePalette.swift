@@ -95,6 +95,20 @@ public struct ThemeDimensions: Sendable {
     public let settingsHeaderBottomPadding: CGFloat
     public let settingsContentPadding: CGFloat
     public let settingsContentSpacing: CGFloat
+    /// Вертикальный интервал между пунктами навигации в левой колонке настроек.
+    public let settingsSidebarItemSpacing: CGFloat
+    /// Вертикальный интервал между заголовком раздела и его подзаголовком.
+    public let settingsHeaderSubtitleSpacing: CGFloat
+    /// Вертикальный интервал между заголовком секции настроек и карточкой.
+    public let settingsSectionTitleSpacing: CGFloat
+    /// Внутренний горизонтальный отступ строки внутри карточки настроек.
+    public let settingsCardRowHorizontalPadding: CGFloat
+    /// Внутренний вертикальный отступ строки внутри карточки настроек.
+    public let settingsCardRowVerticalPadding: CGFloat
+    /// Радиус скругления карточки группы настроек.
+    public let settingsCardCornerRadius: CGFloat
+    /// Внутренний отступ вокруг сегментированного пикера иконок темы.
+    public let settingsThemePickerPadding: CGFloat
 
     // MARK: - Размеры для SwiftUI Previews
     public let previewSidebarHeight: CGFloat
@@ -130,8 +144,15 @@ public struct ThemeDimensions: Sendable {
         settingsHeaderHorizontalPadding: 16,
         settingsHeaderTopPadding: 16,
         settingsHeaderBottomPadding: 12,
-        settingsContentPadding: 20,
-        settingsContentSpacing: 16,
+        settingsContentPadding: 24,
+        settingsContentSpacing: 20,
+        settingsSidebarItemSpacing: 4,
+        settingsHeaderSubtitleSpacing: 6,
+        settingsSectionTitleSpacing: 8,
+        settingsCardRowHorizontalPadding: 16,
+        settingsCardRowVerticalPadding: 12,
+        settingsCardCornerRadius: 10,
+        settingsThemePickerPadding: 3,
         previewSidebarHeight: 500,
         previewParentWindowSize: CGSize(width: 1000, height: 700)
     )
@@ -140,12 +161,14 @@ public struct ThemeDimensions: Sendable {
 /// Семантическая шкала шрифтов приложения на основе системных стилей macOS.
 public struct ThemeTypography: Sendable {
     public let windowTitle: Font
+    public let pageTitle: Font
     public let sectionHeader: Font
     public let body: Font
     public let caption: Font
 
     public static let standard = ThemeTypography(
         windowTitle: .headline,
+        pageTitle: .title2.weight(.semibold),
         sectionHeader: .subheadline.weight(.semibold),
         body: .body,
         caption: .caption
