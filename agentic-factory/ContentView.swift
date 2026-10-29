@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  MCP Coop: Agentic Factory
+//  MCP Coop: Agentic Factory - AI Workflows & Harness Wizard
 //  Root Navigation & Coordinator (Clean Architecture)
 //
 //  Created by Виталий Шпаковский on 28/10/2026.
