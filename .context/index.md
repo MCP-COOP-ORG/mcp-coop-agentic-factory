@@ -22,9 +22,10 @@
 | `module:core.theme` | Core | `ThemePalette`, `ThemeDimensions`, `ThemeTypography`, `ThemeManager`, `AppProfileStore`, `WarmGraphiteTheme`, `LightTheme` | [`mod-core-theme.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-theme.md) |
 | `module:core.localization` | Core | `LanguageManager`, `AppLanguage`, `AppStrings`, `Localizable.xcstrings`, `Info.plist` | [`mod-core-localization.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-localization.md) |
 | `module:core.navigation-accessibility` | Core | `AppFocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) |
-| `module:core.components` | Core | Reusable atomic UI components: `AppIconButton`, `AppDivider` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
+| `module:core.components` | Core | Reusable atomic UI components: `AppColumnHeaderView`, `AppIconButton`, `AppDivider`, `AppSurfaceCardView`, `SidebarActionRowButton` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
 | `module:feature.sidebar` | Features | Adaptive Sidebar (`300pt` expanded / `52pt` compact Mini-Rail, left/right placement, search, collapsible sections) | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) |
-| `module:feature.detail-settings` | Features | `DetailView` & `SettingsModalView` (20%/80% split modal with `AppearanceSettingsView`, `ThemeModePickerView`, and `Language` picker) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
+| `module:feature.pipeline` | Features | Independent 30% (`minWidth: 200pt`) `PipelineView` & `PipelineViewModel` column with centered header and wrapped card container | [`mod-feature-pipeline.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-pipeline.md) |
+| `module:feature.detail-settings` | Features | `DetailView` (70%/30% mirrored workspace shell) & `SettingsModalView` (20%/80% split modal with `AppearanceSettingsView`) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
 | `module:tests.suite` | Tests | Mirrored Unit (`agentic-factoryTests`) & UI (`agentic-factoryUITests`) test suites | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) |
 
 ### Contracts (`.context/entities/contracts/`)
@@ -46,6 +47,7 @@
 ```mermaid
 graph TD
     AppShell["module:app.shell"] --> Sidebar["module:feature.sidebar"]
+    AppShell --> Pipeline["module:feature.pipeline"]
     AppShell --> DetailSettings["module:feature.detail-settings"]
     AppShell --> CoreTheme["module:core.theme"]
     AppShell --> CoreLoc["module:core.localization"]
@@ -56,6 +58,11 @@ graph TD
     Sidebar --> CoreLoc
     Sidebar --> CoreNav
 
+    Pipeline --> CoreComp
+    Pipeline --> CoreTheme
+    Pipeline --> CoreLoc
+    Pipeline --> CoreNav
+
     DetailSettings --> CoreComp
     DetailSettings --> CoreTheme
     DetailSettings --> CoreLoc
@@ -64,5 +71,6 @@ graph TD
     Tests["module:tests.suite"] -.->|TESTED_BY| CoreTheme
     Tests -.->|TESTED_BY| CoreLoc
     Tests -.->|TESTED_BY| Sidebar
+    Tests -.->|TESTED_BY| Pipeline
     Tests -.->|TESTED_BY| DetailSettings
 ```

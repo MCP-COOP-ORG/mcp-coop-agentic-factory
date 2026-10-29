@@ -52,7 +52,7 @@ struct ContentView: View {
 
 /// Адаптивный двухколоночный контейнер, поддерживающий:
 /// 1. Сворачивание сайдбара в узкую полоску 52pt (Mini-Rail) вместо полного скрытия.
-/// 2. Переключение стороны размещения сайдбара (слева <-> справа) кнопкой рядом с кнопкой скрытия панели.
+/// 2. Переключение стороны размещения сайдбара (слева <-> справа) с зеркальным разворотом колонок рабочей области.
 private struct RootSplitView: View {
     @Environment(\.theme) private var theme
     @Bindable var sidebarViewModel: SidebarViewModel
@@ -64,9 +64,9 @@ private struct RootSplitView: View {
             if sidebarViewModel.placement == .leading {
                 sidebarColumn
                 verticalDivider
-                DetailView()
+                detailWorkspace
             } else {
-                DetailView()
+                detailWorkspace
                 verticalDivider
                 sidebarColumn
             }
@@ -121,6 +121,13 @@ private struct RootSplitView: View {
             viewModel: sidebarViewModel,
             onOpenSettings: { showSettings = true }
         )
+    }
+
+    /// Основная рабочая область (70% Проект / 30% Пайплайн), координируемая на уровне `App` без связывания фич напрямую.
+    private var detailWorkspace: some View {
+        DetailView(isMirrored: sidebarViewModel.placement.isTrailing) { pipelineWidth in
+            PipelineView(width: pipelineWidth)
+        }
     }
 
     /// Вертикальный разделитель между сайдбаром и областью контента.

@@ -23,3 +23,23 @@
 ## 5. Operational Safety & Orchestration
 - Never run destructive commands (`rm -rf /`, force-push to main branches, or unconfirmed `git reset --hard`).
 - Apply the `coop-orchestrator` skill for task decomposition, context hygiene, subagent delegation, and verification loops.
+
+---
+
+## 6. Project Rules (`MCP Coop: Agentic Factory`)
+
+- **Plan-First Gate**: Act as a Senior Swift Architect. Always explain how you understood the request and present a concise architectural plan **before** touching any files. Execute only after explicit user approval.
+- **Reuse First & Layer Boundaries (`Core` vs `Features`)**:
+  - Before creating any UI component, symbol, or localized string, inspect `Core/Components/` (`AppIconButton`, `SidebarActionRowButton`, `AppDivider`), `AppSymbols`, and `AppStrings`. Extend existing components with optional parameters (`isSelected`, `systemImage`) rather than duplicating views.
+  - Features (`Features/Sidebar`, `Features/Settings`, `Features/Detail`) must **never** import internal components from another feature; promote shared UI into `Core/Components/`.
+- **Open-Closed & Tautology-Free UI**:
+  - Model navigation lists and subgroups with extensible types (`CaseIterable` enums + group structs in ViewModels) so adding new sections or subgroups requires zero view-layer changes.
+  - Centralize shared page headers/containers in the parent coordinator view (e.g., `SettingsPageHeaderView` inside `SettingsModalView`) rather than repeating header boilerplate in child tab views; avoid redundant section titles above single cards.
+- **Zero Magic Tokens (App & Tests)**:
+  - Every `CGFloat` metric lives in `ThemeDimensions`, fonts in `ThemeTypography`, colors in `ThemePalette`, strings in `AppStrings` + `Localizable.xcstrings` (`en` & `ru`), and accessibility IDs in `AppAccessibilityIDs` / `UITestTokens`.
+- **Persistence & macOS Theme Resolution**:
+  - Persist all user preferences (`ThemeType`, `AppLanguage`, etc.) through `AppProfileStore` (`AppProfileStoring`) with `.system` defaults and shared test helpers (`withIsolatedTestStore`).
+  - On macOS, never read `@Environment(\.colorScheme)` inside a hierarchy that applies `.preferredColorScheme(...)` (which overrides the environment value); always resolve `.system` theme via `ThemeManager.shared.activePalette` backed by KVO on `NSApp.effectiveAppearance`.
+- **Verification & Context Policy**:
+  - Verify changes using `BuildProject` (`buildForTesting: true`) and `XcodeListNavigatorIssues` (`0 errors, 0 warnings`). Leave test suite execution (`RunAllTests`) to the user unless explicitly asked to run tests.
+  - Update `.context/` only when meaningful files, modules, contracts, or architectural decisions change—never bloat the graph with trivial internal refactoring notes.

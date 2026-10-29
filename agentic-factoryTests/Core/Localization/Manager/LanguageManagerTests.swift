@@ -57,6 +57,8 @@ struct LanguageManagerTests {
         #expect(AppStrings.settingsThemeLabel == "Theme")
         #expect(AppStrings.settingsLanguageLabel == "Language")
         #expect(AppStrings.detailEmptyPrompt == "Select an item")
+        #expect(AppStrings.detailDefaultProjectTitle == "Project-1")
+        #expect(AppStrings.detailPipelineTitle == "Pipeline")
 
         // Проверяем принудительный русский язык (ru)
         shared.currentLanguage = .russian
@@ -70,5 +72,7 @@ struct LanguageManagerTests {
         #expect(AppStrings.settingsThemeLabel == "Тема")
         #expect(AppStrings.settingsLanguageLabel == "Язык")
         #expect(AppStrings.detailEmptyPrompt == "Выберите элемент")
+        #expect(AppStrings.detailDefaultProjectTitle == "Проект-1")
+        #expect(AppStrings.detailPipelineTitle == "Пайплайн")
     }
 }

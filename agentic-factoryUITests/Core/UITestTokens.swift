@@ -28,6 +28,10 @@ enum UITestTokens {
         static let projectsSectionHeader = "sidebar.section.projects"
         static let conversationsSectionHeader = "sidebar.section.conversations"
 
+        static let detailProjectTitle = "detail.project.title"
+        static let detailPipelineTitle = "detail.pipeline.title"
+        static let detailPipelineContainer = "detail.pipeline.container"
+
         static let settingsButton = "sidebar.settings"
         static let settingsModal = "settings.modal"
         static let settingsCloseButton = "settings.close"
@@ -54,6 +58,8 @@ enum UITestTokens {
     // Заголовки элементов интерфейса
     enum Titles {
         static let projectsSection = "Projects"
+        static let defaultProject = "Project-1"
+        static let pipeline = "Pipeline"
     }
 
     // Предустановленные предикаты XCUITest

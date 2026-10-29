@@ -28,6 +28,7 @@ struct SettingsPageHeaderView: View {
 }
 
 /// Универсальный контейнер группы настроек со скруглённой рамкой `theme.borderSubtle` и опциональным подзаголовком группы.
+/// Делегирует отрисовку скруглённой поверхности базовому компоненту `AppSurfaceCardView` (`Core/Components`).
 struct SettingsSectionCardView<Content: View>: View {
     var title: String? = nil
     @ViewBuilder let content: () -> Content
@@ -42,18 +43,9 @@ struct SettingsSectionCardView<Content: View>: View {
                     .foregroundStyle(theme.textPrimary)
             }
 
-            VStack(spacing: 0) {
+            AppSurfaceCardView {
                 content()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: theme.dimensions.settingsCardCornerRadius, style: .continuous)
-                    .fill(theme.surfaceContent)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: theme.dimensions.settingsCardCornerRadius, style: .continuous)
-                    .stroke(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
-            )
         }
     }
 }

@@ -27,6 +27,22 @@ public enum AppStrings {
         )
     }
 
+    public static var detailDefaultProjectTitle: String {
+        LanguageManager.shared.localized(
+            "detail.project.defaultTitle",
+            defaultValue: "Project-1",
+            comment: "Default dynamic project title in the main workspace column"
+        )
+    }
+
+    public static var detailPipelineTitle: String {
+        LanguageManager.shared.localized(
+            "detail.pipeline.title",
+            defaultValue: "Pipeline",
+            comment: "Persistent title for the right-hand pipeline column in the main workspace"
+        )
+    }
+
     // MARK: Верхняя панель действий сайдбара (Sidebar Actions)
     public static var newConversationTitle: String {
         LanguageManager.shared.localized(

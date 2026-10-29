@@ -78,6 +78,18 @@ public struct ThemeDimensions: Sendable {
     public let windowCornerRadius: CGFloat
     public let settingsCornerRadius: CGFloat
 
+    // MARK: - Основная рабочая область (Detail Workspace: 70% Project / 30% Pipeline)
+    /// Доля ширины правой колонки «Пайплайн» (30%, основная центральная часть занимает оставшиеся 70%).
+    public let detailPipelineColumnRatio: CGFloat
+    /// Минимальная ширина колонки «Пайплайн» (200pt).
+    public let detailPipelineMinWidth: CGFloat
+    /// Внешний отступ рабочей области главного экрана.
+    public let detailWorkspacePadding: CGFloat
+    /// Горизонтальный интервал между центральной частью (70%) и колонкой «Пайплайн» (30%).
+    public let detailColumnSpacing: CGFloat
+    /// Вертикальный интервал от заголовка колонки до её контейнера.
+    public let detailHeaderBottomSpacing: CGFloat
+
     // MARK: - Модальное окно настроек (Settings Modal)
     public let settingsParentScale: CGFloat
     public let settingsLeftColumnRatio: CGFloat
@@ -104,7 +116,7 @@ public struct ThemeDimensions: Sendable {
     public let settingsCardRowHorizontalPadding: CGFloat
     /// Внутренний вертикальный отступ строки внутри карточки настроек.
     public let settingsCardRowVerticalPadding: CGFloat
-    /// Радиус скругления карточки группы настроек.
+    /// Радиус скругления карточки группы настроек и выделенных контейнеров.
     public let settingsCardCornerRadius: CGFloat
     /// Внутренний отступ вокруг сегментированного пикера иконок темы.
     public let settingsThemePickerPadding: CGFloat
@@ -136,6 +148,11 @@ public struct ThemeDimensions: Sendable {
         buttonCornerRadius: 6,
         windowCornerRadius: 12,
         settingsCornerRadius: 12,
+        detailPipelineColumnRatio: 0.30,
+        detailPipelineMinWidth: 200,
+        detailWorkspacePadding: 24,
+        detailColumnSpacing: 24,
+        detailHeaderBottomSpacing: 16,
         settingsParentScale: 0.80,
         settingsLeftColumnRatio: 0.20,
         settingsMinWidth: 640,
