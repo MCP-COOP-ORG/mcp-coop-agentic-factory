@@ -29,6 +29,9 @@ enum UITestTokens {
         static let conversationsSectionHeader = "sidebar.section.conversations"
 
         static let detailProjectTitle = "detail.project.title"
+        static let workspaceTopArea = "workspace.top.area"
+        static let workspaceSectionDivider = "workspace.section.divider"
+        static let workspaceBottomArea = "workspace.bottom.area"
         static let detailPipelineTitle = "detail.pipeline.title"
         static let detailPipelineContainer = "detail.pipeline.container"
 

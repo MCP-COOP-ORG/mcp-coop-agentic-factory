@@ -24,15 +24,16 @@
 | `module:core.navigation-accessibility` | Core | `AppFocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) |
 | `module:core.components` | Core | Reusable atomic UI components: `AppColumnHeaderView`, `AppIconButton`, `AppDivider`, `AppSurfaceCardView`, `SidebarActionRowButton` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
 | `module:feature.sidebar` | Features | Adaptive Sidebar (`300pt` expanded / `52pt` compact Mini-Rail, left/right placement, search, collapsible sections) | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) |
+| `module:feature.workspace` | Features | 70% `WorkspaceView` & `WorkspaceViewModel` with internal 30%/70% (`min 200pt / 300pt`) vertical split and mirrored horizontal layout | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) |
 | `module:feature.pipeline` | Features | Independent 30% (`minWidth: 200pt`) `PipelineView` & `PipelineViewModel` column with centered header and wrapped card container | [`mod-feature-pipeline.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-pipeline.md) |
-| `module:feature.detail-settings` | Features | `DetailView` (70%/30% mirrored workspace shell) & `SettingsModalView` (20%/80% split modal with `AppearanceSettingsView`) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
+| `module:feature.detail-settings` | Features | `SettingsModalView` (20%/80% split modal with `GeneralSettingsView` & `AppearanceSettingsView`) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
 | `module:tests.suite` | Tests | Mirrored Unit (`agentic-factoryTests`) & UI (`agentic-factoryUITests`) test suites | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) |
 
 ### Contracts (`.context/entities/contracts/`)
 | Entity ID | Title | Node File |
 | :--- | :--- | :--- |
 | `contract:theme.palette` | `ThemePalette`, `ThemeDimensions` & `ThemeTypography` Design Token Contract | [`con-theme-palette.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) |
-| `contract:localization.catalog` | `LanguageManager` & `AppStrings` Reactive Localization Contract | [`con-localization-catalog.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-localization-catalog.md) |
+| `contract:localization.catalog` | `LanguageManager` & `AppStrings` Reactive Localization Contract | [`con-localization-catalog.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) |
 | `contract:sidebar.commands` | `SidebarCommandHandling` & Keyboard Shortcut Routing Contract | [`con-sidebar-commands.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-sidebar-commands.md) |
 
 ### Architectural Decisions (`.context/entities/decisions/`)
@@ -47,6 +48,7 @@
 ```mermaid
 graph TD
     AppShell["module:app.shell"] --> Sidebar["module:feature.sidebar"]
+    AppShell --> Workspace["module:feature.workspace"]
     AppShell --> Pipeline["module:feature.pipeline"]
     AppShell --> DetailSettings["module:feature.detail-settings"]
     AppShell --> CoreTheme["module:core.theme"]
@@ -57,6 +59,11 @@ graph TD
     Sidebar --> CoreTheme
     Sidebar --> CoreLoc
     Sidebar --> CoreNav
+
+    Workspace --> CoreComp
+    Workspace --> CoreTheme
+    Workspace --> CoreLoc
+    Workspace --> CoreNav
 
     Pipeline --> CoreComp
     Pipeline --> CoreTheme
@@ -71,6 +78,7 @@ graph TD
     Tests["module:tests.suite"] -.->|TESTED_BY| CoreTheme
     Tests -.->|TESTED_BY| CoreLoc
     Tests -.->|TESTED_BY| Sidebar
+    Tests -.->|TESTED_BY| Workspace
     Tests -.->|TESTED_BY| Pipeline
     Tests -.->|TESTED_BY| DetailSettings
 ```

@@ -21,8 +21,11 @@ public enum AppAccessibilityIDs: Sendable {
     public static let projectsSectionHeader = "sidebar.section.projects"
     public static let conversationsSectionHeader = "sidebar.section.conversations"
 
-    // MARK: - Основная рабочая область (Detail Workspace: Project & Pipeline)
+    // MARK: - Основная рабочая область (Workspace & Pipeline)
     public static let detailProjectTitle = "detail.project.title"
+    public static let workspaceTopArea = "workspace.top.area"
+    public static let workspaceSectionDivider = "workspace.section.divider"
+    public static let workspaceBottomArea = "workspace.bottom.area"
     public static let detailPipelineTitle = "detail.pipeline.title"
     public static let detailPipelineContainer = "detail.pipeline.container"
 

@@ -64,9 +64,9 @@ private struct RootSplitView: View {
             if sidebarViewModel.placement == .leading {
                 sidebarColumn
                 verticalDivider
-                detailWorkspace
+                workspaceScene
             } else {
-                detailWorkspace
+                workspaceScene
                 verticalDivider
                 sidebarColumn
             }
@@ -123,9 +123,9 @@ private struct RootSplitView: View {
         )
     }
 
-    /// Основная рабочая область (70% Проект / 30% Пайплайн), координируемая на уровне `App` без связывания фич напрямую.
-    private var detailWorkspace: some View {
-        DetailView(isMirrored: sidebarViewModel.placement.isTrailing) { pipelineWidth in
+    /// Основная рабочая сцена (70% `Workspace` / 30% `Pipeline`), координируемая на уровне `App` без связывания фич напрямую.
+    private var workspaceScene: some View {
+        WorkspaceSplitView(isMirrored: sidebarViewModel.placement.isTrailing) { pipelineWidth in
             PipelineView(width: pipelineWidth)
         }
     }

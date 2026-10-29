@@ -78,7 +78,7 @@ public struct ThemeDimensions: Sendable {
     public let windowCornerRadius: CGFloat
     public let settingsCornerRadius: CGFloat
 
-    // MARK: - Основная рабочая область (Detail Workspace: 70% Project / 30% Pipeline)
+    // MARK: - Основная рабочая область (Workspace & Pipeline: 70% / 30% по горизонтали и 30% / 70% по вертикали)
     /// Доля ширины правой колонки «Пайплайн» (30%, основная центральная часть занимает оставшиеся 70%).
     public let detailPipelineColumnRatio: CGFloat
     /// Минимальная ширина колонки «Пайплайн» (200pt).
@@ -89,6 +89,12 @@ public struct ThemeDimensions: Sendable {
     public let detailColumnSpacing: CGFloat
     /// Вертикальный интервал от заголовка колонки до её контейнера.
     public let detailHeaderBottomSpacing: CGFloat
+    /// Доля высоты верхней области внутри `WorkspaceView` (максимум 30%, нижняя занимает 70%).
+    public let workspaceTopHeightRatio: CGFloat
+    /// Минимальная высота верхней области `WorkspaceView` (220pt).
+    public let workspaceTopMinHeight: CGFloat
+    /// Минимальная высота нижней области `WorkspaceView` (300pt).
+    public let workspaceBottomMinHeight: CGFloat
 
     // MARK: - Модальное окно настроек (Settings Modal)
     public let settingsParentScale: CGFloat
@@ -153,6 +159,9 @@ public struct ThemeDimensions: Sendable {
         detailWorkspacePadding: 24,
         detailColumnSpacing: 24,
         detailHeaderBottomSpacing: 16,
+        workspaceTopHeightRatio: 0.30,
+        workspaceTopMinHeight: 220,
+        workspaceBottomMinHeight: 300,
         settingsParentScale: 0.80,
         settingsLeftColumnRatio: 0.20,
         settingsMinWidth: 640,

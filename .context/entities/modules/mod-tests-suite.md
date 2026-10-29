@@ -14,7 +14,7 @@ source_files:
   - "agentic-factoryTests/Core/Localization/Models/AppLanguageTests.swift"
   - "agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift"
   - "agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift"
-  - "agentic-factoryTests/Features/Detail/ViewModels/DetailViewModelTests.swift"
+  - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
   - "agentic-factoryTests/Features/Pipeline/ViewModels/PipelineViewModelTests.swift"
   - "agentic-factoryTests/Features/Settings/Models/SettingsSectionTests.swift"
   - "agentic-factoryTests/Features/Settings/ViewModels/SettingsViewModelTests.swift"
@@ -31,6 +31,8 @@ relations:
     target: "module:core.localization"
   - type: "DEPENDS_ON"
     target: "module:feature.sidebar"
+  - type: "DEPENDS_ON"
+    target: "module:feature.workspace"
   - type: "DEPENDS_ON"
     target: "module:feature.pipeline"
   - type: "DEPENDS_ON"
@@ -49,7 +51,7 @@ Provides 100% automated verification across Unit tests (`Swift Testing` framewor
   * `Core/Persistence`: [`AppProfileStoreTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift)
   * `Core/Localization`: [`AppLanguageTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Localization/Models/AppLanguageTests.swift), [`LanguageManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Localization/Manager/LanguageManagerTests.swift)
   * `Core/Theme`: [`ThemeTypeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift), [`ThemeManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift)
-  * `Features/Detail`: [`DetailViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Detail/ViewModels/DetailViewModelTests.swift)
+  * `Features/Workspace`: [`WorkspaceViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift)
   * `Features/Pipeline`: [`PipelineViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Pipeline/ViewModels/PipelineViewModelTests.swift)
   * `Features/Settings`: [`SettingsSectionTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Settings/Models/SettingsSectionTests.swift), [`SettingsViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Settings/ViewModels/SettingsViewModelTests.swift)
   * `Features/Sidebar`: [`SidebarModeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/Models/SidebarModeTests.swift), [`SidebarSectionKindTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift), [`SidebarViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift)

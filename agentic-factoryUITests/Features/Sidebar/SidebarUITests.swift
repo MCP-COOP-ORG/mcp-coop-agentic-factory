@@ -16,7 +16,7 @@ final class SidebarUITests: XCTestCase {
     }
 
     /// Проверяет полный цикл работы сайдбара и основной рабочей области:
-    /// 1. Наличие элементов в развёрнутом режиме (New Conversation, Search, Projects, Conversations) и колонок Detail (Project-1, Pipeline).
+    /// 1. Наличие элементов в развёрнутом режиме (New Conversation, Search, Projects, Conversations), колонок Workspace (Project-1 с вертикальным сплитом 30%/70%) и Pipeline.
     /// 2. Сворачивание сайдбара в узкую полоску (Mini-Rail) и разворачивание обратно через иконку поиска.
     /// 3. Сворачивание и разворачивание секции Projects.
     /// 4. Перенос сайдбара на правую сторону и обратно на левую с проверкой зеркального разворота колонок Project-1 и Pipeline.
@@ -44,6 +44,18 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(
             detailProjectTitle.exists,
             "Заголовок центральной рабочей области (\(UITestTokens.Titles.defaultProject)) должен отображаться"
+        )
+
+        let workspaceTopArea = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopArea].firstMatch
+        let workspaceSectionDivider = app.descendants(matching: .any)[UITestTokens.IDs.workspaceSectionDivider].firstMatch
+        let workspaceBottomArea = app.descendants(matching: .any)[UITestTokens.IDs.workspaceBottomArea].firstMatch
+        XCTAssertTrue(workspaceTopArea.exists, "Верхняя область Workspace (30%, min 200pt) должна отображаться")
+        XCTAssertTrue(workspaceSectionDivider.exists, "Разделительная линия 1pt между верхней и нижней областями Workspace должна отображаться")
+        XCTAssertTrue(workspaceBottomArea.exists, "Нижняя область Workspace (70%, min 300pt) должна отображаться")
+        XCTAssertLessThan(
+            workspaceTopArea.frame.minY,
+            workspaceBottomArea.frame.minY,
+            "Верхняя область Workspace должна находиться выше нижней области"
         )
 
         let detailPipelineTitle = app.staticTexts[UITestTokens.IDs.detailPipelineTitle].firstMatch
