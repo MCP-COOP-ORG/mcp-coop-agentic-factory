@@ -1,84 +1,45 @@
-# `.context` — Agentic Knowledge Graph Index (`MCP Coop: Agentic Factory`)
+---
+version: "1.0"
+project: "MCP Coop: Agentic Factory"
+updated_at: "2026-10-30"
+---
 
-> **Entry Point for AI Agents:** Read this file first before scanning the repository. Follow the progressive disclosure protocol in [`SCHEMA.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/SCHEMA.md).
+# Knowledge Graph Index (`MCP Coop: Agentic Factory`)
 
-## 1. Project Identity & Stack
-* **Product:** `MCP Coop: Agentic Factory` (macOS native application)
-* **Language & UI:** Swift 6 (`@MainActor` strict concurrency, `@Observable`), SwiftUI
-* **Architecture:** Clean Architecture + Feature-Sliced Modular Structure (`Core/` + `Features/`)
-* **Core Invariants:**
-  * **SOLID / DRY / KISS**
-  * **Zero Magic Numbers & Zero Magic Strings** (all dimensions in `ThemeDimensions`, strings in `AppStrings` + `Localizable.xcstrings`, symbols in `AppSymbols`, accessibility IDs in `AppAccessibilityIDs`)
-  * **Bilingual Localization (`en` + `ru`)**: Automatic system language detection (`AppLanguage.system`) + instant reactive runtime switching via `LanguageManager`, persisted via `AppProfileStore`.
+> **Retrieval Rule:** Read this index first (`50–80` lines). Then read **only** the `1–3` entity files directly relevant to your current task. Never bulk-load the entire `.context/` directory.
 
 ---
 
-## 2. Knowledge Graph Map (Entities)
+## 1. Architecture & Decisions (`entities/decisions/`)
 
-### Modules (`.context/entities/modules/`)
-| Entity ID | Layer | Title & Responsibility | Node File |
+| ID | File | Summary | Status |
 | :--- | :--- | :--- | :--- |
-| `module:app.shell` | App | Window root, `ContentView` split coordinator, macOS menu commands (`⌘⌃S`, `⌘⇧S`, `⌘F`) | [`mod-app-shell.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-app-shell.md) |
-| `module:core.theme` | Core | `ThemePalette`, `ThemeDimensions`, `ThemeTypography`, `ThemeManager`, `AppProfileStore`, `WarmGraphiteTheme`, `LightTheme` | [`mod-core-theme.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-theme.md) |
-| `module:core.localization` | Core | `LanguageManager`, `AppLanguage`, `AppStrings`, `Localizable.xcstrings`, `Info.plist` | [`mod-core-localization.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-localization.md) |
-| `module:core.navigation-accessibility` | Core | `AppFocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) |
-| `module:core.components` | Core | Reusable atomic UI components: `AppColumnHeaderView`, `AppIconButton`, `AppSegmentedTabPicker`, `SegmentedTabState`, `AppTabPlaceholderView`, `AppDivider`, `AppSurfaceCardView`, `SidebarActionRowButton` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
-| `module:feature.sidebar` | Features | Adaptive Sidebar (`300pt` expanded / `52pt` compact Mini-Rail, left/right placement, search, collapsible sections) | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) |
-| `module:feature.workspace` | Features | 70% `WorkspaceView` with unified header (leading `Workspace` title + centered `Pipeline/Harness/Context` tab switcher), internal 30%/70% (`min 220pt / 300pt`) vertical split, and mirrored horizontal layout | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) |
-| `module:feature.inspector` | Features | Independent 30% (`minWidth: 200pt`) `InspectorView`, `InspectorViewModel` & `InspectorTab` (`Logs`, `Changes`, `Artifacts`) with capsule tab switcher and modular content inside `AppSurfaceCardView` | [`mod-feature-inspector.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-inspector.md) |
-| `module:feature.detail-settings` | Features | `SettingsModalView` (20%/80% split modal with `GeneralSettingsView` & `AppearanceSettingsView`) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
-| `module:tests.suite` | Tests | Mirrored Unit (`agentic-factoryTests`) & UI (`agentic-factoryUITests`) test suites | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) |
-
-### Contracts (`.context/entities/contracts/`)
-| Entity ID | Title | Node File |
-| :--- | :--- | :--- |
-| `contract:theme.palette` | `ThemePalette`, `ThemeDimensions` & `ThemeTypography` Design Token Contract | [`con-theme-palette.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) |
-| `contract:localization.catalog` | `LanguageManager` & `AppStrings` Reactive Localization Contract | [`con-localization-catalog.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) |
-| `contract:sidebar.commands` | `SidebarCommandHandling` & Keyboard Shortcut Routing Contract | [`con-sidebar-commands.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-sidebar-commands.md) |
-
-### Architectural Decisions (`.context/entities/decisions/`)
-| Entity ID | Status | Title | Node File |
-| :--- | :--- | :--- | :--- |
-| `decision:2026-10-29.foundation-architecture` | `active` | Foundation Architecture: Zero Magic Tokens, Mini-Rail Split View, Reactive i18n, Profile Persistence & Settings | [`dec-2026-10-29-foundation-architecture.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/decisions/dec-2026-10-29-foundation-architecture.md) |
+| `decision:2026-10-29.foundation-architecture` | [`dec-2026-10-29-foundation-architecture.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/decisions/dec-2026-10-29-foundation-architecture.md) | 4-Layer Architecture, Swift 6 `@MainActor @Observable`, Zero Magic Numbers/Strings, Theme & Localization reactive engines, 70%/30% Workspace & Inspector split, 30%/70% vertical Workspace split, Segmented Tab Switchers, and Settings Modal. | `active` |
 
 ---
 
-## 3. Topology Diagram
+## 2. Core & Feature Modules (`entities/modules/`)
 
-```mermaid
-graph TD
-    AppShell["module:app.shell"] --> Sidebar["module:feature.sidebar"]
-    AppShell --> Workspace["module:feature.workspace"]
-    AppShell --> Inspector["module:feature.inspector"]
-    AppShell --> DetailSettings["module:feature.detail-settings"]
-    AppShell --> CoreTheme["module:core.theme"]
-    AppShell --> CoreLoc["module:core.localization"]
-    AppShell --> CoreNav["module:core.navigation-accessibility"]
+| ID | File | Layer | Summary | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `module:core.theme` | [`mod-core-theme.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-theme.md) | `Core` | `ThemeManager`, `ThemePalette`, `ThemeDimensions`, `ThemeTypography`, `AppDesignTokens`, `WarmGraphiteTheme`, `LightTheme`. | `active` |
+| `module:core.localization` | [`mod-core-localization.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-localization.md) | `Core` | `LanguageManager` runtime bundle lookup (`en`, `ru`, `.system`), `AppLanguage`, `AppStrings`, `Localizable.xcstrings`. | `active` |
+| `module:core.persistence` | [`mod-core-persistence.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-persistence.md) | `Core` | `AppProfileProviding`, `AppProfileStore` (`UserDefaults` persistence for theme, language, and sidebar layout), `AppStorageKeys`. | `active` |
+| `module:core.navigation` | [`mod-core-navigation.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation.md) | `Core` | `AppCommandActions`, `FocusedValues` bridge for macOS menu bar shortcuts (`⌘⌃S`, `⌘⇧S`, `⌘F`, `⌘,`). | `active` |
+| `module:core.accessibility` | [`mod-core-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-accessibility.md) | `Core` | `AppAccessibilityIDs` and `UITestTokens` for XCUITest and Accessibility hierarchy. | `active` |
+| `module:core.components` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) | `Core` | Reusable UI primitives: `AppDivider`, `AppIconButton`, `AppColumnHeaderView`, `AppSegmentedTabPicker`, `AppSurfaceCardView`, `SidebarActionRowButton`. | `active` |
+| `module:feature.sidebar` | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) | `Features` | Adaptive `SidebarView` (`expanded` 240–300pt & `compact` 52pt Mini-Rail), `SidebarPlacement` (`.leading`/`.trailing`), search bar, collapsible sections. | `active` |
+| `module:feature.workspace` | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) | `Features` | Central `WorkspaceView` (70% width), `WorkspaceSplitView` (70%/30% horizontal coordinator), top tab switcher (`Pipeline`/`Harness`/`Context`), 30%/70% vertical split. | `active` |
+| `module:feature.prompt-composer` | [`mod-feature-prompt-composer.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-prompt-composer.md) | `Features` | Standalone `PromptComposerView` (`100pt...180pt` upward auto-growing card), `PromptNativeTextEditor` (AppKit `NSTextView`/`NSScrollView` with `Return`/`Shift+Return`), `PromptAccessoryBarView`, `PromptComposerViewModel`. | `active` |
+| `module:feature.inspector` | [`mod-feature-inspector.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-inspector.md) | `Features` | Auxiliary `InspectorView` (30% width, min 200pt) with top segmented tab switcher (`Logs`/`Changes`/`Artifacts`) and `AppSurfaceCardView` container. | `active` |
+| `module:feature.settings` | [`mod-feature-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-settings.md) | `Features` | Modal `SettingsModalView` (80% parent window size, 20%/80% internal split), grouped navigation (`Settings`: `General`, `Appearance`; `Projects` with empty `…`; `Not in Project`: `Conversations`), theme/language pickers. | `active` |
 
-    Sidebar --> CoreComp["module:core.components"]
-    Sidebar --> CoreTheme
-    Sidebar --> CoreLoc
-    Sidebar --> CoreNav
+---
 
-    Workspace --> CoreComp
-    Workspace --> CoreTheme
-    Workspace --> CoreLoc
-    Workspace --> CoreNav
+## 3. Core Contracts (`entities/contracts/`)
 
-    Inspector --> CoreComp
-    Inspector --> CoreTheme
-    Inspector --> CoreLoc
-    Inspector --> CoreNav
-
-    DetailSettings --> CoreComp
-    DetailSettings --> CoreTheme
-    DetailSettings --> CoreLoc
-    DetailSettings --> CoreNav
-
-    Tests["module:tests.suite"] -.->|TESTED_BY| CoreTheme
-    Tests -.->|TESTED_BY| CoreLoc
-    Tests -.->|TESTED_BY| Sidebar
-    Tests -.->|TESTED_BY| Workspace
-    Tests -.->|TESTED_BY| Inspector
-    Tests -.->|TESTED_BY| DetailSettings
-```
+| ID | File | Layer | Summary | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `contract:theme.palette` | [`con-theme-palette.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-theme-palette.md) | `Core` | `ThemePalette` protocol contract + `@Environment(\.theme)` injection rules. | `active` |
+| `contract:persistence.profile` | [`con-profile-providing.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-profile-providing.md) | `Core` | `AppProfileProviding` protocol contract for dependency injection and isolated unit testing. | `active` |
+| `contract:localization.catalog` | [`con-localization-catalog.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/contracts/con-localization-catalog.md) | `Core` | Bilingual (`en` + `ru`) `Localizable.xcstrings` & `AppStrings` contract. | `active` |

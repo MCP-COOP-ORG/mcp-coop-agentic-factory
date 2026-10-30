@@ -27,6 +27,30 @@ public enum AppStrings {
         )
     }
 
+    public static var workspacePromptPlaceholder: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.placeholder",
+            defaultValue: "Ask anything, @ to mention, / for actions",
+            comment: "Placeholder text inside the agent prompt composer in the bottom Workspace area"
+        )
+    }
+
+    public static var workspacePromptVoiceTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.voiceTooltip",
+            defaultValue: "Voice Input",
+            comment: "Tooltip for the microphone voice input button in the Workspace prompt composer"
+        )
+    }
+
+    public static var workspacePromptSendTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.sendTooltip",
+            defaultValue: "Send Message",
+            comment: "Tooltip for the send prompt button in the Workspace prompt composer"
+        )
+    }
+
     public static var logsTitle: String {
         LanguageManager.shared.localized(
             "inspector.logs.title",

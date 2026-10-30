@@ -6,6 +6,9 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Корневой сплит-контейнер рабочей сцены (70% `Workspace` / 30% `AuxiliaryColumn` с `minWidth = 200pt`).
 /// При переносе сайдбара на правую сторону (`isMirrored == true`) зеркально меняет колонки местами.
@@ -16,6 +19,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
     @Environment(\.theme) private var theme
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
     @State private var viewModel = WorkspaceViewModel()
+    @State private var promptComposerViewModel = PromptComposerViewModel()
 
     public init(
         isMirrored: Bool = false,
@@ -35,9 +39,17 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
             HStack(alignment: .top, spacing: theme.dimensions.workspaceColumnSpacing) {
                 if isMirrored {
                     auxiliaryColumn(widths.auxiliaryWidth)
-                    WorkspaceView(viewModel: viewModel, width: widths.workspaceWidth)
+                    WorkspaceView(
+                        viewModel: viewModel,
+                        promptComposerViewModel: promptComposerViewModel,
+                        width: widths.workspaceWidth
+                    )
                 } else {
-                    WorkspaceView(viewModel: viewModel, width: widths.workspaceWidth)
+                    WorkspaceView(
+                        viewModel: viewModel,
+                        promptComposerViewModel: promptComposerViewModel,
+                        width: widths.workspaceWidth
+                    )
                     auxiliaryColumn(widths.auxiliaryWidth)
                 }
             }
@@ -48,11 +60,15 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
         .background(
             theme.surfaceContent
                 .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    sidebarCommandHandler?.unfocusSearch()
+                    promptComposerViewModel.unfocus()
+#if os(macOS)
+                    NSApp.keyWindow?.makeFirstResponder(nil)
+#endif
+                }
         )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            sidebarCommandHandler?.unfocusSearch()
-        }
     }
 }
 
@@ -61,15 +77,21 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
 /// Независимое представление центральной рабочей области (`Workspace`):
 /// - сверху в одном блоке: слева постоянный заголовок `Workspace` с иконкой, по центру переключатель вкладок (`Pipeline / Harness / Context`);
 /// - под ним вертикальное разделение без внешней карточки-рамки:
-///   верхняя область `30%` (`minHeight = 220pt`), разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`).
+///   верхняя область `30%` (`minHeight = 220pt`), разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`) с композером промпта внизу.
 public struct WorkspaceView: View {
     @Bindable var viewModel: WorkspaceViewModel
+    @Bindable var promptComposerViewModel: PromptComposerViewModel
     public let width: CGFloat
 
     @Environment(\.theme) private var theme
 
-    public init(viewModel: WorkspaceViewModel, width: CGFloat) {
+    public init(
+        viewModel: WorkspaceViewModel,
+        promptComposerViewModel: PromptComposerViewModel? = nil,
+        width: CGFloat
+    ) {
         self.viewModel = viewModel
+        self.promptComposerViewModel = promptComposerViewModel ?? PromptComposerViewModel()
         self.width = width
     }
 
@@ -101,17 +123,23 @@ public struct WorkspaceView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityIdentifier(AppAccessibilityIDs.workspaceSectionDivider)
 
-                    // Нижняя область Workspace: 70% высоты, минимум 300pt
-                    Color.clear
-                        .frame(maxWidth: .infinity)
-                        .frame(
-                            minHeight: theme.dimensions.workspaceBottomMinHeight,
-                            idealHeight: heights.bottomHeight,
-                            maxHeight: heights.bottomHeight
-                        )
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(viewModel.title)
-                        .accessibilityIdentifier(AppAccessibilityIDs.workspaceBottomArea)
+                    // Нижняя область Workspace: 70% высоты, минимум 300pt, снизу прибит композер промпта
+                    VStack(spacing: 0) {
+                        Color.clear
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(viewModel.title)
+                            .accessibilityIdentifier(AppAccessibilityIDs.workspaceBottomArea)
+
+                        PromptComposerView(viewModel: promptComposerViewModel)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(
+                        minHeight: theme.dimensions.workspaceBottomMinHeight,
+                        idealHeight: heights.bottomHeight,
+                        maxHeight: heights.bottomHeight,
+                        alignment: .bottom
+                    )
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }

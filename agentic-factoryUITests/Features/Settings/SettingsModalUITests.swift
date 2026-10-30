@@ -2,27 +2,20 @@
 //  SettingsModalUITests.swift
 //  agentic-factoryUITests
 //  Features/Settings
-//  Интеграционные UI-тесты открытия и закрытия модального окна настроек, подгрупп и разделов (XCUITest)
+//  Изолированные UI-тесты открытия и закрытия модального окна настроек, подгрупп и разделов (SRP / SOLID / DRY)
 //
 //  Created by Виталий Шпаковский on 29/10/2026.
 //
 
 import XCTest
 
-final class SettingsModalUITests: XCTestCase {
-
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
+final class SettingsModalUITests: BaseUITestCase {
 
     /// Проверяет открытие модального окна Settings, наличие подгрупп (Settings, Projects с «…», Not in Project),
     /// переключение между General, Appearance и Conversations, а также закрытие окна.
     @MainActor
     func testOpenSettingsNavigateSubgroupsAndCloseModal() throws {
-        let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        app.activate()
+        let app = launchApp()
 
         let settingsButton = app.buttons[UITestTokens.IDs.settingsButton].firstMatch
         XCTAssertTrue(

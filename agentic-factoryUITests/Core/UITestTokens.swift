@@ -7,6 +7,7 @@
 //  Created by Виталий Шпаковский on 29/10/2026.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Строго типизированные идентификаторы элементов и таймауты ожидания для XCUITest.
@@ -14,6 +15,13 @@ enum UITestTokens {
     // Таймауты ожидания элементов на экране (Zero Magic Numbers)
     static let launchWaitTimeout: TimeInterval = 3.0
     static let transitionWaitTimeout: TimeInterval = 2.0
+
+    // Геометрические пороги композера промпта (Zero Magic Numbers)
+    enum Metrics {
+        static let promptInitialHeight: CGFloat = 100
+        static let promptMaxHeight: CGFloat = 180
+        static let promptHeightTolerance: CGFloat = 4
+    }
 
     // Идентификаторы доступности (синхронизированы с AppAccessibilityIDs)
     enum IDs {
@@ -36,6 +44,12 @@ enum UITestTokens {
         static let workspaceTopArea = "workspace.top.area"
         static let workspaceSectionDivider = "workspace.section.divider"
         static let workspaceBottomArea = "workspace.bottom.area"
+
+        static let workspacePromptContainer = "workspace.prompt.container"
+        static let workspacePromptInput = "workspace.prompt.input"
+        static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
+        static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
+        static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
         static let inspectorTabPicker = "inspector.tabPicker"
         static let inspectorTabLogs = "inspector.tab.logs"
@@ -76,6 +90,21 @@ enum UITestTokens {
         static let tabPipeline = "Pipeline"
         static let tabHarness = "Harness"
         static let tabContext = "Context"
+    }
+
+    // Тестовые строки ввода для проверки композера промпта (только цифры и пробелы — независимы от системной раскладки клавиатуры RU/EN)
+    enum SamplePrompts {
+        static let singleLine = "100 200 300"
+        static let multiLineModerateLines = [
+            "101 202 303",
+            "404 505 606",
+            "707 808 909",
+            "111 222 333",
+            "444 555 666"
+        ]
+        static let multiLineOverflowLines = (1...12).map {
+            "\($0)00 111 222 333 444 555"
+        }
     }
 
     // Предустановленные предикаты XCUITest

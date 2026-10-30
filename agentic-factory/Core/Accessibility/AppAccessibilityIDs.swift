@@ -31,6 +31,13 @@ public enum AppAccessibilityIDs: Sendable {
     public static let workspaceSectionDivider = "workspace.section.divider"
     public static let workspaceBottomArea = "workspace.bottom.area"
 
+    // MARK: - Композер ввода промпта агента внизу Workspace
+    public static let workspacePromptContainer = "workspace.prompt.container"
+    public static let workspacePromptInput = "workspace.prompt.input"
+    public static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
+    public static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
+    public static let workspacePromptSendButton = "workspace.prompt.sendButton"
+
     public static let inspectorTabPicker = "inspector.tabPicker"
     public static let inspectorTabLogs = "inspector.tab.logs"
     public static let inspectorTabChanges = "inspector.tab.changes"

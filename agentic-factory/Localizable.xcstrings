@@ -613,6 +613,60 @@
         }
       }
     },
+    "workspace.prompt.placeholder" : {
+      "comment" : "Placeholder text inside the agent prompt composer in the bottom Workspace area",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask anything, @ to mention, / for actions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спросите что угодно, @ для упоминания, / для действий"
+          }
+        }
+      }
+    },
+    "workspace.prompt.sendTooltip" : {
+      "comment" : "Tooltip for the send prompt button in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Message"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить сообщение"
+          }
+        }
+      }
+    },
+    "workspace.prompt.voiceTooltip" : {
+      "comment" : "Tooltip for the microphone voice input button in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Input"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голосовой ввод"
+          }
+        }
+      }
+    },
     "workspace.title" : {
       "comment" : "Persistent title for the central Workspace column",
       "extractionState" : "manual",

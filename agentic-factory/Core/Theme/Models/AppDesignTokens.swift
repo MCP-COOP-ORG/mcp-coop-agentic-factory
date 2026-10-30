@@ -34,6 +34,10 @@ public enum AppSymbols: Sendable {
     public static let tabHarness = "wrench.and.screwdriver"
     public static let tabContext = "square.stack.3d.up"
 
+    // Иконки композера ввода промпта агента (Workspace Prompt Composer)
+    public static let promptVoiceInput = "mic"
+    public static let promptSend = "arrow.right"
+
     // Иконки вкладок панели инспектора (Inspector Tabs: Logs / Changes / Artifacts)
     public static let tabLogs = "list.bullet.rectangle"
     public static let tabChanges = "plus.forwardslash.minus"

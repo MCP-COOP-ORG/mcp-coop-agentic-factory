@@ -96,6 +96,55 @@ public struct ThemeDimensions: Sendable {
     /// Минимальная высота нижней области `WorkspaceView` (300pt).
     public let workspaceBottomMinHeight: CGFloat
 
+    // MARK: - Композер ввода текста агента внизу Workspace (Agent Prompt Composer)
+    /// Начальная (минимальная) общая высота карточки композера ввода текста (`100pt`).
+    public let workspacePromptMinHeight: CGFloat
+    /// Максимальная общая высота карточки композера ввода текста при расширении снизу вверх (`180pt`).
+    public let workspacePromptMaxHeight: CGFloat
+    /// Минимальная высота текстового поля композера (`52pt`, чтобы общая высота карточки на старте составляла `100pt`).
+    public let workspacePromptMinInputHeight: CGFloat
+    /// Радиус скругления карточки композера ввода промпта (`14pt`).
+    public let workspacePromptCornerRadius: CGFloat
+    /// Внутренний горизонтальный отступ карточки композера (`14pt`).
+    public let workspacePromptHorizontalPadding: CGFloat
+    /// Верхний внутренний отступ текстовой области от верхнего края карточки (`10pt`).
+    public let workspacePromptTopPadding: CGFloat
+    /// Нижний внутренний отступ панели управления от нижнего края карточки (`6pt`).
+    public let workspacePromptBottomPadding: CGFloat
+    /// Правый внутренний отступ панели управления от правого края карточки (`8pt`).
+    public let workspacePromptTrailingPadding: CGFloat
+    /// Интервал между текстовой областью и нижней панелью управления, а также между кнопками внутри неё (`6pt`).
+    public let workspacePromptControlsSpacing: CGFloat
+    /// Диаметр круглой кнопки отправки промпта в правом нижнем углу композера (`26pt`).
+    public let workspacePromptSendButtonSize: CGFloat
+    /// Ширина правой зоны кнопок управления (микрофон + отправка) в нижней панели композера (`80pt`).
+    public let workspacePromptTrailingButtonsHitWidth: CGFloat
+    /// Порог чувствительности пересчёта геометрии (субпиксельный допуск `0.5pt`).
+    public let layoutSubpixelThreshold: CGFloat
+
+    /// Суммарная высота нижней панели и вертикальных отступов карточки композера вокруг `<textarea>`.
+    public var workspacePromptReservedChromeHeight: CGFloat {
+        workspacePromptTopPadding
+            + workspacePromptBottomPadding
+            + workspacePromptControlsSpacing
+            + workspacePromptSendButtonSize
+    }
+
+    /// Высота нижней зоны карточки под текстовым полем `<textarea>` (интервал + кнопки + нижний отступ).
+    public var workspacePromptBottomChromeHeight: CGFloat {
+        workspacePromptBottomPadding
+            + workspacePromptControlsSpacing
+            + workspacePromptSendButtonSize
+    }
+
+    /// Максимальная высота текстовой области `<textarea>` внутри карточки композера (`132pt`).
+    public var workspacePromptMaxInputHeight: CGFloat {
+        max(
+            workspacePromptMinInputHeight,
+            workspacePromptMaxHeight - workspacePromptReservedChromeHeight
+        )
+    }
+
     // MARK: - Модальное окно настроек и общие компоненты (Settings Modal & Pickers)
     public let settingsParentScale: CGFloat
     public let settingsLeftColumnRatio: CGFloat
@@ -162,6 +211,18 @@ public struct ThemeDimensions: Sendable {
         workspaceTopHeightRatio: 0.30,
         workspaceTopMinHeight: 220,
         workspaceBottomMinHeight: 300,
+        workspacePromptMinHeight: 100,
+        workspacePromptMaxHeight: 180,
+        workspacePromptMinInputHeight: 52,
+        workspacePromptCornerRadius: 14,
+        workspacePromptHorizontalPadding: 14,
+        workspacePromptTopPadding: 10,
+        workspacePromptBottomPadding: 6,
+        workspacePromptTrailingPadding: 8,
+        workspacePromptControlsSpacing: 6,
+        workspacePromptSendButtonSize: 26,
+        workspacePromptTrailingButtonsHitWidth: 80,
+        layoutSubpixelThreshold: 0.5,
         settingsParentScale: 0.80,
         settingsLeftColumnRatio: 0.20,
         settingsMinWidth: 640,

@@ -1,28 +1,30 @@
 ---
 id: "module:feature.workspace"
 entityType: "Module"
-title: "Main Workspace Scene & Vertical Split"
+title: "Features.Workspace — Central Workspace Column (70%), Top Tab Switcher (Pipeline/Harness/Context), and 30%/70% Vertical Split"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
 updated_at: "2026-10-30"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "workspace", "split-view", "tabs"]
+tags: ["macos", "swift", "swiftui", "workspace", "split-view", "tabs", "view-model", "observable"]
 source_files:
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopTab.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel.swift"
   - "agentic-factory/Features/Workspace/Views/WorkspaceView.swift"
+  - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
+  - "agentic-factoryUITests/Features/Workspace/WorkspaceUITests.swift"
 relations:
   - type: "DEPENDS_ON"
     target: "module:core.theme"
   - type: "DEPENDS_ON"
     target: "module:core.localization"
   - type: "DEPENDS_ON"
-    target: "module:core.navigation-accessibility"
+    target: "module:core.accessibility"
   - type: "DEPENDS_ON"
-    target: "module:core.components"
-  - type: "TESTED_BY"
-    target: "module:tests.suite"
+    target: "module:feature.inspector"
+  - type: "DEPENDS_ON"
+    target: "module:feature.prompt-composer"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
 ---
@@ -30,9 +32,15 @@ relations:
 # Module: `Features.Workspace` (`module:feature.workspace`)
 
 ## Responsibility
-Provides the 70% central workspace feature (`WorkspaceView`, `WorkspaceViewModel`, and `WorkspaceTopTab`) and the horizontal split coordinator (`WorkspaceSplitView<AuxiliaryColumn>`) that pairs the workspace with an injected 30% (`minWidth: 200pt`) auxiliary column (`InspectorView`) and supports mirrored horizontal reversal (`isMirrored`) when the sidebar moves between leading and trailing edges. Inside `WorkspaceView`, a unified top header bar aligns the `Workspace` title and icon on the leading edge while centering the capsule tab switcher (`Pipeline`, `Harness`, `Context`), followed by a 30% top section (`minHeight: 220pt`) rendering modular content for the selected tab (`WorkspaceTopSectionContentView`), a `1pt` horizontal `AppDivider`, and a 70% bottom section (`minHeight: 300pt`).
+Provides the central workspace column (`WorkspaceView`, 70% horizontal width) and the root horizontal split coordinator (`WorkspaceSplitView`, 70% `WorkspaceView` / 30% `InspectorView` with a minimum `200pt` width on `InspectorView`). Inside `WorkspaceView`, it renders a unified header bar (persistent `Workspace` title on the left + centered `AppSegmentedTabPicker` for `Pipeline`, `Harness`, `Context`), a top 30% content section (`minHeight: 220pt`) whose view is driven by the selected tab, a `1pt` horizontal `AppDivider`, and a bottom 70% section (`minHeight: 300pt`) hosting the bottom-pinned `PromptComposerView` (`module:feature.prompt-composer`).
 
-## Key Types
-* [`WorkspaceTopTab`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Workspace/Models/WorkspaceTopTab.swift#L11-L55) — Open-Closed tab enumeration (`.pipeline`, `.harness`, `.context`) conforming to `AppSegmentedTabItem`.
-* [`WorkspaceViewModel`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel.swift#L19-L109) — Manages persistent localized header (`title`), configurable top-section tabs via `SegmentedTabState<WorkspaceTopTab>`, 70%/30% horizontal column widths (`columnWidths`), and 30%/70% (`min 220pt / 300pt`) vertical section heights (`sectionHeights`).
-* [`WorkspaceSplitView` & `WorkspaceView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Workspace/Views/WorkspaceView.swift#L12-L178) — Renders the 70%/30% horizontal split, unified header bar (`workspaceHeaderBar`), and internal 30%/70% vertical split with `WorkspaceTopSectionContentView`.
+## Public Surface & Key Types
+* **`enum WorkspaceTopTab`** ([`WorkspaceTopTab.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Workspace/Models/WorkspaceTopTab.swift))
+  * Conforms to `AppSegmentedTabItem`, `CaseIterable`, `Sendable`.
+  * Cases: `.pipeline` (`"Pipeline"`, `AppSymbols.tabPipeline`), `.harness` (`"Harness"`, `AppSymbols.tabHarness`), `.context` (`"Context"`, `AppSymbols.tabContext`).
+* **`@Observable @MainActor final class WorkspaceViewModel`** ([`WorkspaceViewModel.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel.swift))
+  * Exposes persistent localized `title` (`AppStrings.workspaceTitle`: `"Workspace"` / `"Рабочая область"`).
+  * Manages `availableTabs: [WorkspaceTopTab]`, `selectedTab: WorkspaceTopTab`, `selectTab(_:)`, `configureTabs(_:)`, and `onTabSelected` callback via generic `SegmentedTabState<WorkspaceTopTab>`.
+  * Computes horizontal split widths via `columnWidths(forTotalWidth:dimensions:)` (`70%` / `30%`, `minWidth: 200pt` for `Inspector`) and vertical split heights via `sectionHeights(forAvailableHeight:dimensions:)` (`30%` top `minHeight: 220pt` / `70%` bottom `minHeight: 300pt`).
+* **`struct WorkspaceSplitView: View` & `struct WorkspaceView: View`** ([`WorkspaceView.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Workspace/Views/WorkspaceView.swift))
+  * Mirrors column order (`WorkspaceView` <-> `InspectorView`) when `isMirrored` switches between `false` and `true`, and hosts `PromptComposerView` pinned to the bottom of the 70% lower workspace area.
