@@ -22,10 +22,10 @@
 | `module:core.theme` | Core | `ThemePalette`, `ThemeDimensions`, `ThemeTypography`, `ThemeManager`, `AppProfileStore`, `WarmGraphiteTheme`, `LightTheme` | [`mod-core-theme.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-theme.md) |
 | `module:core.localization` | Core | `LanguageManager`, `AppLanguage`, `AppStrings`, `Localizable.xcstrings`, `Info.plist` | [`mod-core-localization.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-localization.md) |
 | `module:core.navigation-accessibility` | Core | `AppFocusedValues`, `SidebarCommandHandling`, `AppShortcuts`, `AppAccessibilityIDs` | [`mod-core-navigation-accessibility.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-navigation-accessibility.md) |
-| `module:core.components` | Core | Reusable atomic UI components: `AppColumnHeaderView`, `AppIconButton`, `AppDivider`, `AppSurfaceCardView`, `SidebarActionRowButton` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
+| `module:core.components` | Core | Reusable atomic UI components: `AppColumnHeaderView`, `AppIconButton`, `AppSegmentedTabPicker`, `SegmentedTabState`, `AppTabPlaceholderView`, `AppDivider`, `AppSurfaceCardView`, `SidebarActionRowButton` | [`mod-core-components.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-core-components.md) |
 | `module:feature.sidebar` | Features | Adaptive Sidebar (`300pt` expanded / `52pt` compact Mini-Rail, left/right placement, search, collapsible sections) | [`mod-feature-sidebar.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-sidebar.md) |
-| `module:feature.workspace` | Features | 70% `WorkspaceView` & `WorkspaceViewModel` with persistent `Workspace` header, internal 30%/70% (`min 220pt / 300pt`) vertical split, and mirrored horizontal layout | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) |
-| `module:feature.logs` | Features | Independent 30% (`minWidth: 200pt`) `LogsView` & `LogsViewModel` column with centered `Logs`/`Логи` header and wrapped card container | [`mod-feature-logs.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-logs.md) |
+| `module:feature.workspace` | Features | 70% `WorkspaceView` with unified header (leading `Workspace` title + centered `Pipeline/Harness/Context` tab switcher), internal 30%/70% (`min 220pt / 300pt`) vertical split, and mirrored horizontal layout | [`mod-feature-workspace.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-workspace.md) |
+| `module:feature.inspector` | Features | Independent 30% (`minWidth: 200pt`) `InspectorView`, `InspectorViewModel` & `InspectorTab` (`Logs`, `Changes`, `Artifacts`) with capsule tab switcher and modular content inside `AppSurfaceCardView` | [`mod-feature-inspector.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-inspector.md) |
 | `module:feature.detail-settings` | Features | `SettingsModalView` (20%/80% split modal with `GeneralSettingsView` & `AppearanceSettingsView`) | [`mod-feature-detail-settings.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-feature-detail-settings.md) |
 | `module:tests.suite` | Tests | Mirrored Unit (`agentic-factoryTests`) & UI (`agentic-factoryUITests`) test suites | [`mod-tests-suite.md`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/entities/modules/mod-tests-suite.md) |
 
@@ -49,7 +49,7 @@
 graph TD
     AppShell["module:app.shell"] --> Sidebar["module:feature.sidebar"]
     AppShell --> Workspace["module:feature.workspace"]
-    AppShell --> Logs["module:feature.logs"]
+    AppShell --> Inspector["module:feature.inspector"]
     AppShell --> DetailSettings["module:feature.detail-settings"]
     AppShell --> CoreTheme["module:core.theme"]
     AppShell --> CoreLoc["module:core.localization"]
@@ -65,10 +65,10 @@ graph TD
     Workspace --> CoreLoc
     Workspace --> CoreNav
 
-    Logs --> CoreComp
-    Logs --> CoreTheme
-    Logs --> CoreLoc
-    Logs --> CoreNav
+    Inspector --> CoreComp
+    Inspector --> CoreTheme
+    Inspector --> CoreLoc
+    Inspector --> CoreNav
 
     DetailSettings --> CoreComp
     DetailSettings --> CoreTheme
@@ -79,6 +79,6 @@ graph TD
     Tests -.->|TESTED_BY| CoreLoc
     Tests -.->|TESTED_BY| Sidebar
     Tests -.->|TESTED_BY| Workspace
-    Tests -.->|TESTED_BY| Logs
+    Tests -.->|TESTED_BY| Inspector
     Tests -.->|TESTED_BY| DetailSettings
 ```

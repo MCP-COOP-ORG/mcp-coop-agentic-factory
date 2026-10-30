@@ -2,7 +2,7 @@
 //  WorkspaceViewModelTests.swift
 //  agentic-factoryTests
 //  Features/Workspace/ViewModels
-//  Модульные тесты WorkspaceViewModel: постоянный заголовок Workspace, горизонтальный сплит 70%/30% и вертикальный 30%/70%
+//  Модульные тесты WorkspaceViewModel: постоянный заголовок Workspace, переключатель вкладок (Pipeline / Harness / Context), сплит 70%/30% и 30%/70%
 //
 
 import CoreGraphics
@@ -28,6 +28,65 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.title == "Рабочая область")
     }
 
+    @Test("Initializes with Pipeline, Harness, Context tabs, icons, and defaults to Pipeline")
+    func defaultTabsAndInitialSelection() {
+        let viewModel = WorkspaceViewModel()
+
+        #expect(viewModel.availableTabs == [.pipeline, .harness, .context])
+        #expect(viewModel.selectedTab == .pipeline)
+        #expect(WorkspaceTopTab.pipeline.title == "Pipeline")
+        #expect(WorkspaceTopTab.harness.title == "Harness")
+        #expect(WorkspaceTopTab.context.title == "Context")
+        #expect(WorkspaceTopTab.pipeline.systemImage == AppSymbols.tabPipeline)
+        #expect(WorkspaceTopTab.harness.systemImage == AppSymbols.tabHarness)
+        #expect(WorkspaceTopTab.context.systemImage == AppSymbols.tabContext)
+        #expect(WorkspaceTopTab.pipeline.accessibilityID == AppAccessibilityIDs.workspaceTabPipeline)
+        #expect(WorkspaceTopTab.harness.accessibilityID == AppAccessibilityIDs.workspaceTabHarness)
+        #expect(WorkspaceTopTab.context.accessibilityID == AppAccessibilityIDs.workspaceTabContext)
+    }
+
+    @Test("Switches selected tab and triggers onTabSelected callback only when tab changes")
+    func tabSelectionAndCallback() {
+        var callbackHistory: [WorkspaceTopTab] = []
+        let viewModel = WorkspaceViewModel { selectedTab in
+            callbackHistory.append(selectedTab)
+        }
+
+        // Повторный выбор текущей вкладки (.pipeline) не должен вызывать колбэк
+        viewModel.selectTab(.pipeline)
+        #expect(viewModel.selectedTab == .pipeline)
+        #expect(callbackHistory.isEmpty)
+
+        // Переключение на .harness и .context обновляет состояние и вызывает колбэк
+        viewModel.selectTab(.harness)
+        #expect(viewModel.selectedTab == .harness)
+        #expect(callbackHistory == [.harness])
+
+        viewModel.selectTab(.context)
+        #expect(viewModel.selectedTab == .context)
+        #expect(callbackHistory == [.harness, .context])
+    }
+
+    @Test("Reconfigures available tabs and falls back to first available tab when active tab is removed")
+    func configureAvailableTabs() {
+        var callbackHistory: [WorkspaceTopTab] = []
+        let viewModel = WorkspaceViewModel(initialTab: .context) { selectedTab in
+            callbackHistory.append(selectedTab)
+        }
+
+        #expect(viewModel.selectedTab == .context)
+
+        // Если выбранная вкладка отсутствует в новом наборе, сбрасывается на первую и вызывает колбэк
+        viewModel.configureTabs([.pipeline, .harness])
+        #expect(viewModel.availableTabs == [.pipeline, .harness])
+        #expect(viewModel.selectedTab == .pipeline)
+        #expect(callbackHistory == [.pipeline])
+
+        // Выбор вкладки вне availableTabs игнорируется
+        viewModel.selectTab(.context)
+        #expect(viewModel.selectedTab == .pipeline)
+    }
+
     @Test("Computes 70% / 30% horizontal split on wide widths and enforces 200pt minimum auxiliary width on narrow widths")
     func columnWidthProportionsAndMinClamp() {
         let viewModel = WorkspaceViewModel()
@@ -39,10 +98,10 @@ struct WorkspaceViewModelTests {
         #expect(wideWidths.workspaceWidth == 700)
         #expect(wideWidths.auxiliaryWidth == 300)
 
-        // При узком окне (usableWidth = 500 -> 30% = 150pt < 200pt): колонка Logs удерживает minWidth = 200pt, воркспейс = 300pt
+        // При узком окне (usableWidth = 500 -> 30% = 150pt < 200pt): колонка Inspector удерживает minWidth = 200pt, воркспейс = 300pt
         let narrowTotalWidth: CGFloat = 500 + dimensions.workspaceColumnSpacing
         let narrowWidths = viewModel.columnWidths(forTotalWidth: narrowTotalWidth, dimensions: dimensions)
-        #expect(narrowWidths.auxiliaryWidth == dimensions.logsColumnMinWidth)
+        #expect(narrowWidths.auxiliaryWidth == dimensions.inspectorColumnMinWidth)
         #expect(narrowWidths.workspaceWidth == 300)
     }
 
@@ -67,6 +126,6 @@ struct WorkspaceViewModelTests {
         let compactAvailableHeight: CGFloat = 450 + dimensions.dividerThickness
         let compactHeights = viewModel.sectionHeights(forAvailableHeight: compactAvailableHeight, dimensions: dimensions)
         #expect(compactHeights.topHeight == dimensions.workspaceTopMinHeight)
-        #expect(compactHeights.bottomHeight == dimensions.workspaceBottomMinHeight)
+        #expect(compactHeights.bottomHeight == 300)
     }
 }

@@ -21,13 +21,21 @@ public enum AppAccessibilityIDs: Sendable {
     public static let projectsSectionHeader = "sidebar.section.projects"
     public static let conversationsSectionHeader = "sidebar.section.conversations"
 
-    // MARK: - Основная рабочая сцена (Workspace & Logs)
+    // MARK: - Основная рабочая сцена (Workspace & Inspector)
     public static let workspaceTitle = "workspace.title"
+    public static let workspaceTopTabPicker = "workspace.top.tabPicker"
+    public static let workspaceTabPipeline = "workspace.tab.pipeline"
+    public static let workspaceTabHarness = "workspace.tab.harness"
+    public static let workspaceTabContext = "workspace.tab.context"
     public static let workspaceTopArea = "workspace.top.area"
     public static let workspaceSectionDivider = "workspace.section.divider"
     public static let workspaceBottomArea = "workspace.bottom.area"
-    public static let logsTitle = "logs.title"
-    public static let logsContainer = "logs.container"
+
+    public static let inspectorTabPicker = "inspector.tabPicker"
+    public static let inspectorTabLogs = "inspector.tab.logs"
+    public static let inspectorTabChanges = "inspector.tab.changes"
+    public static let inspectorTabArtifacts = "inspector.tab.artifacts"
+    public static let inspectorContainer = "inspector.container"
 
     public static let settingsButton = "sidebar.settings"
     public static let settingsModal = "settings.modal"

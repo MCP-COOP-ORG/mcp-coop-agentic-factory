@@ -32,7 +32,7 @@ struct ThemeModePickerView: View {
                 .accessibilityIdentifier(mode.accessibilityID)
             }
         }
-        .padding(theme.dimensions.settingsThemePickerPadding)
+        .padding(theme.dimensions.segmentedPickerPadding)
         .background(
             RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
                 .stroke(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)

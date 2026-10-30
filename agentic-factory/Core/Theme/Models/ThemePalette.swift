@@ -78,14 +78,14 @@ public struct ThemeDimensions: Sendable {
     public let windowCornerRadius: CGFloat
     public let settingsCornerRadius: CGFloat
 
-    // MARK: - Основная рабочая сцена (Workspace & Logs: 70% / 30% по горизонтали и 30% / 70% по вертикали)
-    /// Доля ширины колонки «Логи» (`Logs`: 30%, центральная `Workspace` занимает оставшиеся 70%).
-    public let logsColumnRatio: CGFloat
-    /// Минимальная ширина колонки «Логи» (`Logs`: 200pt).
-    public let logsColumnMinWidth: CGFloat
+    // MARK: - Основная рабочая сцена (Workspace & Inspector: 70% / 30% по горизонтали и 30% / 70% по вертикали)
+    /// Доля ширины панели инспектора (`Inspector`: 30%, центральная `Workspace` занимает оставшиеся 70%).
+    public let inspectorColumnRatio: CGFloat
+    /// Минимальная ширина панели инспектора (`Inspector`: 200pt).
+    public let inspectorColumnMinWidth: CGFloat
     /// Внешний отступ рабочей сцены главного экрана.
     public let workspacePadding: CGFloat
-    /// Горизонтальный интервал между колонкой `Workspace` (70%) и колонкой `Logs` (30%).
+    /// Горизонтальный интервал между колонкой `Workspace` (70%) и колонкой `Inspector` (30%).
     public let workspaceColumnSpacing: CGFloat
     /// Вертикальный интервал от заголовка колонки до её контейнера.
     public let workspaceHeaderBottomSpacing: CGFloat
@@ -96,7 +96,7 @@ public struct ThemeDimensions: Sendable {
     /// Минимальная высота нижней области `WorkspaceView` (300pt).
     public let workspaceBottomMinHeight: CGFloat
 
-    // MARK: - Модальное окно настроек (Settings Modal)
+    // MARK: - Модальное окно настроек и общие компоненты (Settings Modal & Pickers)
     public let settingsParentScale: CGFloat
     public let settingsLeftColumnRatio: CGFloat
     public let settingsMinWidth: CGFloat
@@ -124,8 +124,8 @@ public struct ThemeDimensions: Sendable {
     public let settingsCardRowVerticalPadding: CGFloat
     /// Радиус скругления карточки группы настроек и выделенных контейнеров.
     public let settingsCardCornerRadius: CGFloat
-    /// Внутренний отступ вокруг сегментированного пикера иконок темы.
-    public let settingsThemePickerPadding: CGFloat
+    /// Внутренний отступ вокруг сегментированных переключателей (`AppSegmentedTabPicker` и `ThemeModePickerView`).
+    public let segmentedPickerPadding: CGFloat
 
     // MARK: - Размеры для SwiftUI Previews
     public let previewSidebarHeight: CGFloat
@@ -154,8 +154,8 @@ public struct ThemeDimensions: Sendable {
         buttonCornerRadius: 6,
         windowCornerRadius: 12,
         settingsCornerRadius: 12,
-        logsColumnRatio: 0.30,
-        logsColumnMinWidth: 200,
+        inspectorColumnRatio: 0.30,
+        inspectorColumnMinWidth: 200,
         workspacePadding: 24,
         workspaceColumnSpacing: 24,
         workspaceHeaderBottomSpacing: 16,
@@ -180,7 +180,7 @@ public struct ThemeDimensions: Sendable {
         settingsCardRowHorizontalPadding: 16,
         settingsCardRowVerticalPadding: 12,
         settingsCardCornerRadius: 10,
-        settingsThemePickerPadding: 3,
+        segmentedPickerPadding: 3,
         previewSidebarHeight: 500,
         previewParentWindowSize: CGSize(width: 1000, height: 700)
     )

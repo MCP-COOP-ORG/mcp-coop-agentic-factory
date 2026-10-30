@@ -29,11 +29,19 @@ enum UITestTokens {
         static let conversationsSectionHeader = "sidebar.section.conversations"
 
         static let workspaceTitle = "workspace.title"
+        static let workspaceTopTabPicker = "workspace.top.tabPicker"
+        static let workspaceTabPipeline = "workspace.tab.pipeline"
+        static let workspaceTabHarness = "workspace.tab.harness"
+        static let workspaceTabContext = "workspace.tab.context"
         static let workspaceTopArea = "workspace.top.area"
         static let workspaceSectionDivider = "workspace.section.divider"
         static let workspaceBottomArea = "workspace.bottom.area"
-        static let logsTitle = "logs.title"
-        static let logsContainer = "logs.container"
+
+        static let inspectorTabPicker = "inspector.tabPicker"
+        static let inspectorTabLogs = "inspector.tab.logs"
+        static let inspectorTabChanges = "inspector.tab.changes"
+        static let inspectorTabArtifacts = "inspector.tab.artifacts"
+        static let inspectorContainer = "inspector.container"
 
         static let settingsButton = "sidebar.settings"
         static let settingsModal = "settings.modal"
@@ -63,6 +71,11 @@ enum UITestTokens {
         static let projectsSection = "Projects"
         static let workspace = "Workspace"
         static let logs = "Logs"
+        static let changes = "Changes"
+        static let artifacts = "Artifacts"
+        static let tabPipeline = "Pipeline"
+        static let tabHarness = "Harness"
+        static let tabContext = "Context"
     }
 
     // Предустановленные предикаты XCUITest

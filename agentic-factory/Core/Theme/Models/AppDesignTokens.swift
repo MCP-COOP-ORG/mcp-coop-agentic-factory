@@ -26,9 +26,18 @@ public enum AppSymbols: Sendable {
 
     public static let folder = "folder"
     public static let workspace = "square.grid.2x2"
-    public static let logs = "list.bullet.rectangle"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
+
+    // Иконки вкладок верхней секции рабочей области (Workspace Top Tabs)
+    public static let tabPipeline = "point.3.connected.trianglepath.dotted"
+    public static let tabHarness = "wrench.and.screwdriver"
+    public static let tabContext = "square.stack.3d.up"
+
+    // Иконки вкладок панели инспектора (Inspector Tabs: Logs / Changes / Artifacts)
+    public static let tabLogs = "list.bullet.rectangle"
+    public static let tabChanges = "plus.forwardslash.minus"
+    public static let tabArtifacts = "cube.box"
 
     // Иконки режимов темы оформления (Settings -> Appearance)
     public static let themeSystem = "display"

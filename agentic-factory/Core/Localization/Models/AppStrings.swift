@@ -18,7 +18,7 @@ public enum AppStrings {
     /// Универсальный плейсхолдер пустой группы/секции («…»).
     nonisolated public static let emptyGroupPlaceholder = "…"
 
-    // MARK: Основная рабочая сцена (Workspace & Logs)
+    // MARK: Основная рабочая сцена (Workspace & Inspector)
     public static var workspaceTitle: String {
         LanguageManager.shared.localized(
             "workspace.title",
@@ -29,11 +29,33 @@ public enum AppStrings {
 
     public static var logsTitle: String {
         LanguageManager.shared.localized(
-            "logs.title",
+            "inspector.logs.title",
             defaultValue: "Logs",
-            comment: "Persistent title for the right-hand Logs column in the main workspace"
+            comment: "Title for the Logs tab in the Inspector column"
         )
     }
+
+    public static var changesTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.changes.title",
+            defaultValue: "Changes",
+            comment: "Title for the Changes tab in the Inspector column"
+        )
+    }
+
+    public static var artifactsTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.artifacts.title",
+            defaultValue: "Artifacts",
+            comment: "Title for the Artifacts tab in the Inspector column"
+        )
+    }
+
+    // MARK: Вкладки верхней секции рабочей области (Workspace Top Tabs)
+    /// Технические названия вкладок верхней секции рабочей области (единые на всех языках).
+    nonisolated public static let workspaceTabPipeline = "Pipeline"
+    nonisolated public static let workspaceTabHarness = "Harness"
+    nonisolated public static let workspaceTabContext = "Context"
 
     // MARK: Верхняя панель действий сайдбара (Sidebar Actions)
     public static var newConversationTitle: String {

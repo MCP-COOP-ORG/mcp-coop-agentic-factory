@@ -2,22 +2,30 @@
 //  WorkspaceView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Views
-//  Представление рабочей области (Workspace): сплит 70%/30% с Logs и внутреннее вертикальное деление 30%/70%
+//  Центральная рабочая область (70% ширины) с единым верхним блоком шапки (заголовок слева + вкладки по центру) и сплитом 30%/70% по вертикали
 //
 
 import SwiftUI
 
 /// Корневой сплит-контейнер рабочей сцены (70% `Workspace` / 30% `AuxiliaryColumn` с `minWidth = 200pt`).
 /// При переносе сайдбара на правую сторону (`isMirrored == true`) зеркально меняет колонки местами.
-struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
-    var isMirrored: Bool = false
+public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
+    public var isMirrored: Bool = false
     @ViewBuilder let auxiliaryColumn: (CGFloat) -> AuxiliaryColumn
 
     @Environment(\.theme) private var theme
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
     @State private var viewModel = WorkspaceViewModel()
 
-    var body: some View {
+    public init(
+        isMirrored: Bool = false,
+        @ViewBuilder auxiliaryColumn: @escaping (CGFloat) -> AuxiliaryColumn
+    ) {
+        self.isMirrored = isMirrored
+        self.auxiliaryColumn = auxiliaryColumn
+    }
+
+    public var body: some View {
         GeometryReader { sceneGeo in
             let widths = viewModel.columnWidths(
                 forTotalWidth: sceneGeo.size.width,
@@ -27,9 +35,9 @@ struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
             HStack(alignment: .top, spacing: theme.dimensions.workspaceColumnSpacing) {
                 if isMirrored {
                     auxiliaryColumn(widths.auxiliaryWidth)
-                    workspaceColumn(width: widths.workspaceWidth)
+                    WorkspaceView(viewModel: viewModel, width: widths.workspaceWidth)
                 } else {
-                    workspaceColumn(width: widths.workspaceWidth)
+                    WorkspaceView(viewModel: viewModel, width: widths.workspaceWidth)
                     auxiliaryColumn(widths.auxiliaryWidth)
                 }
             }
@@ -46,32 +54,28 @@ struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
             sidebarCommandHandler?.unfocusSearch()
         }
     }
-
-    private func workspaceColumn(width: CGFloat) -> some View {
-        WorkspaceView(viewModel: viewModel, width: width)
-    }
 }
 
 // MARK: - Центральная колонка Workspace (70% ширины, внутри: 30% верх / 70% низ по вертикали)
 
 /// Независимое представление центральной рабочей области (`Workspace`):
-/// - сверху центрированный постоянный заголовок `Workspace` / `Рабочая область` с иконкой;
-/// - под ним вертикальное разделение без внутренних заголовков:
-///   верхняя область `30%` (`minHeight = 220pt`), временный разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`).
-struct WorkspaceView: View {
+/// - сверху в одном блоке: слева постоянный заголовок `Workspace` с иконкой, по центру переключатель вкладок (`Pipeline / Harness / Context`);
+/// - под ним вертикальное разделение без внешней карточки-рамки:
+///   верхняя область `30%` (`minHeight = 220pt`), разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`).
+public struct WorkspaceView: View {
     @Bindable var viewModel: WorkspaceViewModel
-    let width: CGFloat
+    public let width: CGFloat
 
     @Environment(\.theme) private var theme
 
-    var body: some View {
-        VStack(alignment: .center, spacing: theme.dimensions.workspaceHeaderBottomSpacing) {
-            AppColumnHeaderView(
-                title: viewModel.title,
-                systemImage: AppSymbols.workspace,
-                alignment: .center,
-                titleAccessibilityID: AppAccessibilityIDs.workspaceTitle
-            )
+    public init(viewModel: WorkspaceViewModel, width: CGFloat) {
+        self.viewModel = viewModel
+        self.width = width
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: theme.dimensions.workspaceHeaderBottomSpacing) {
+            workspaceHeaderBar
 
             GeometryReader { columnGeo in
                 let heights = viewModel.sectionHeights(
@@ -81,23 +85,33 @@ struct WorkspaceView: View {
 
                 VStack(spacing: 0) {
                     // Верхняя область Workspace: максимум 30% высоты, минимум 220pt
-                    workspaceSection(
-                        height: heights.topHeight,
-                        minHeight: theme.dimensions.workspaceTopMinHeight,
-                        accessibilityID: AppAccessibilityIDs.workspaceTopArea
-                    )
+                    AppTabPlaceholderView(tab: viewModel.selectedTab)
+                        .frame(maxWidth: .infinity)
+                        .frame(
+                            minHeight: theme.dimensions.workspaceTopMinHeight,
+                            idealHeight: heights.topHeight,
+                            maxHeight: heights.topHeight
+                        )
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(viewModel.selectedTab.title)
+                        .accessibilityIdentifier(AppAccessibilityIDs.workspaceTopArea)
 
-                    // Временная линия 1pt для визуального контроля пропорции 30% / 70%
+                    // Линия 1pt между верхней (30%) и нижней (70%) областями
                     AppDivider(.horizontal)
                         .accessibilityElement(children: .ignore)
                         .accessibilityIdentifier(AppAccessibilityIDs.workspaceSectionDivider)
 
                     // Нижняя область Workspace: 70% высоты, минимум 300pt
-                    workspaceSection(
-                        height: heights.bottomHeight,
-                        minHeight: theme.dimensions.workspaceBottomMinHeight,
-                        accessibilityID: AppAccessibilityIDs.workspaceBottomArea
-                    )
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .frame(
+                            minHeight: theme.dimensions.workspaceBottomMinHeight,
+                            idealHeight: heights.bottomHeight,
+                            maxHeight: heights.bottomHeight
+                        )
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(viewModel.title)
+                        .accessibilityIdentifier(AppAccessibilityIDs.workspaceBottomArea)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
@@ -106,28 +120,33 @@ struct WorkspaceView: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    /// Унифицированная секция вертикального сплита внутри `WorkspaceView` (DRY).
-    private func workspaceSection(
-        height: CGFloat,
-        minHeight: CGFloat,
-        accessibilityID: String
-    ) -> some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(
-                minHeight: minHeight,
-                idealHeight: height,
-                maxHeight: height
+    /// Единая верхняя шапка колонки `Workspace`: заголовок с иконкой прижат влево (`.leading`),
+    /// а переключатель вкладок `Pipeline / Harness / Context` отцентрирован в этой же строке (`.center`).
+    private var workspaceHeaderBar: some View {
+        ZStack(alignment: .center) {
+            AppColumnHeaderView(
+                title: viewModel.title,
+                systemImage: AppSymbols.workspace,
+                alignment: .leading,
+                titleAccessibilityID: AppAccessibilityIDs.workspaceTitle
             )
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(viewModel.title)
-            .accessibilityIdentifier(accessibilityID)
+
+            AppSegmentedTabPicker(
+                items: viewModel.availableTabs,
+                selectedItem: viewModel.selectedTab,
+                accessibilityID: AppAccessibilityIDs.workspaceTopTabPicker,
+                onSelect: { tab in
+                    viewModel.selectTab(tab)
+                }
+            )
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
 #Preview {
-    WorkspaceSplitView { logsWidth in
-        LogsView(width: logsWidth)
+    WorkspaceSplitView { inspectorWidth in
+        InspectorView(width: inspectorWidth)
     }
     .appTheme(WarmGraphiteTheme())
 }
