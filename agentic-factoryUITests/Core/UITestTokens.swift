@@ -49,6 +49,7 @@ enum UITestTokens {
         static let workspacePromptInput = "workspace.prompt.input"
         static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
         static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
+        static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
         static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
         static let inspectorTabPicker = "inspector.tabPicker"

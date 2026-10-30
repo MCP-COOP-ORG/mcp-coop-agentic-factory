@@ -2,7 +2,7 @@
 //  AppDesignTokens.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
-//  Визуальные дизайн-токены приложения: иконки SF Symbols и кривые анимаций (Zero Magic Strings / Numbers)
+//  Визуальные дизайн-токены приложения: иконки SF Symbols, системные URI и кривые анимаций (Zero Magic Strings / Numbers)
 //
 
 import SwiftUI
@@ -36,6 +36,8 @@ public enum AppSymbols: Sendable {
 
     // Иконки композера ввода промпта агента (Workspace Prompt Composer)
     public static let promptVoiceInput = "mic"
+    public static let promptVoiceRecording = "waveform"
+    public static let promptVoicePermissionDenied = "mic.slash"
     public static let promptSend = "arrow.right"
 
     // Иконки вкладок панели инспектора (Inspector Tabs: Logs / Changes / Artifacts)
@@ -49,12 +51,28 @@ public enum AppSymbols: Sendable {
     public static let themeDark = "moon"
 }
 
+/// Строго типизированные системные URL-схемы macOS (Zero Magic Strings).
+public enum AppSystemURLs: Sendable {
+    /// Прямая ссылка на раздел «Конфиденциальность и безопасность -> Микрофон» в Системных настройках macOS.
+    public static let microphonePrivacySettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+}
+
 /// Единые кривые и длительности анимаций приложения (Zero Magic Numbers).
 public enum AppAnimations: Sendable {
     /// Плавная пружинная анимация переключения панелей и секций.
     public static let sidebarTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Быстрая анимация очистки поля ввода и микровзаимодействий.
     public static let microInteraction: Animation = .easeInOut(duration: 0.15)
+    /// Пульсирующая анимация индикатора активной записи голосового ввода.
+    public static let voicePulse: Animation = .easeInOut(duration: 0.85).repeatForever(autoreverses: true)
+    /// Базовый масштаб кольца индикатора записи в покое.
+    public static let voiceRingBaseScale: CGFloat = 1.0
+    /// Максимальный масштаб пульсирующего кольца активной записи.
+    public static let voiceRingExpandedScale: CGFloat = 1.24
+    /// Прозрачность кольца индикатора записи в фазе расширения.
+    public static let voiceRingMinOpacity: Double = 0.18
+    /// Прозрачность кольца индикатора записи в начальной фазе.
+    public static let voiceRingMaxOpacity: Double = 0.45
     /// Угол поворота шеврона в закрытом состоянии.
     public static let chevronCollapsedDegrees: Double = 0
     /// Угол поворота шеврона в раскрытом состоянии.

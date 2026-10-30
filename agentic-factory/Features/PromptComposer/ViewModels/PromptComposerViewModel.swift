@@ -2,7 +2,7 @@
 //  PromptComposerViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/PromptComposer/ViewModels
-//  Изолированная ViewModel композера ввода промпта агента: управление текстом, фокусом, отправкой и расчётом высоты (SOLID / SRP / @Observable)
+//  Изолированная ViewModel композера ввода промпта агента: управление текстом, голосовым вводом, фокусом, отправкой и расчётом высоты (SOLID / SRP / DIP / @Observable)
 //
 
 import CoreGraphics
@@ -10,19 +10,22 @@ import Foundation
 import Observation
 
 /// Изолированная модель состояния модуля ввода промпта агента (`Features.PromptComposer`).
-/// Отвечает исключительно за состояние текста промпта, фокус, валидацию доступности отправки
-/// и вычисление динамической высоты карточки от `100pt` (`workspacePromptMinHeight`) до `180pt` (`workspacePromptMaxHeight`).
+/// Отвечает исключительно за состояние текста промпта, потоковый голосовой ввод через `SpeechTranscribing`,
+/// фокус, валидация доступности отправки и вычисление динамической высоты карточки от `100pt` (`workspacePromptMinHeight`) до `180pt` (`workspacePromptMaxHeight`).
 @Observable
 @MainActor
 public final class PromptComposerViewModel {
-    /// Текст промпта, введённый пользователем.
+    /// Текст промпта, введённый пользователем (с клавиатуры и/или голосом).
     public var promptText: String
 
     /// Показывает, находится ли нативное текстовое поле промпта в фокусе.
     public var isFocused: Bool = false
 
-    /// Текущая измеренная высота текста в нативном `NSTextView`, обновляемая на каждое нажатие клавиши.
+    /// Текущая измеренная высота текста в нативном `NSTextView`, обновляемая на каждое нажатие клавиши или голосовой сегмент.
     public var measuredTextHeight: CGFloat = 0
+
+    /// Доменное состояние голосового ввода (`.idle`, `.recording`, `.failed`).
+    public private(set) var voiceRecordingState: VoiceRecordingState = .idle
 
     /// Опциональный колбэк, вызываемый при отправке непустого промпта.
     public var onSubmitPrompt: ((String) -> Void)?
@@ -35,12 +38,29 @@ public final class PromptComposerViewModel {
         !promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private let speechTranscriber: any SpeechTranscribing
+    private let localeProvider: @MainActor () -> Locale
+    private let contextualStrings: [String]
+    private var voiceStreamingTask: Task<Void, Never>?
+    private var transcriptAccumulator: PromptSpeechTranscriptAccumulator?
+
     public init(
         initialPromptText: String = "",
+        speechTranscriber: (any SpeechTranscribing)? = nil,
+        localeProvider: (@MainActor () -> Locale)? = nil,
+        contextualStrings: [String] = PromptSpeechDomainVocabulary.defaultContextualStrings,
         onSubmitPrompt: ((String) -> Void)? = nil,
         onVoiceInputTriggered: (() -> Void)? = nil
     ) {
         self.promptText = initialPromptText
+        self.speechTranscriber = speechTranscriber ?? SpeechAnalyzerService.shared
+        self.localeProvider = localeProvider ?? {
+            if let primarySystemLanguage = Locale.preferredLanguages.first {
+                return Locale(identifier: primarySystemLanguage)
+            }
+            return .autoupdatingCurrent
+        }
+        self.contextualStrings = contextualStrings
         self.onSubmitPrompt = onSubmitPrompt
         self.onVoiceInputTriggered = onVoiceInputTriggered
     }
@@ -58,19 +78,23 @@ public final class PromptComposerViewModel {
     /// Обновляет измеренную высоту текста из нативного `NSTextView`.
     public func updateMeasuredTextHeight(
         _ height: CGFloat,
-        subpixelThreshold: CGFloat = ThemeDimensions.standard.layoutSubpixelThreshold
+        subpixelThreshold: CGFloat? = nil
     ) {
+        let resolvedThreshold = subpixelThreshold ?? ThemeDimensions.standard.layoutSubpixelThreshold
         let sanitizedHeight = max(0, ceil(height))
-        guard abs(measuredTextHeight - sanitizedHeight) > subpixelThreshold else {
+        guard abs(measuredTextHeight - sanitizedHeight) > resolvedThreshold else {
             return
         }
         measuredTextHeight = sanitizedHeight
     }
 
-    /// Обрабатывает нажатие кнопки отправки промпта: уведомляет подписчика и очищает поле ввода.
+    /// Обрабатывает нажатие кнопки отправки промпта: автоматически завершает запись голоса, уведомляет подписчика и очищает поле ввода.
     public func submitPrompt() {
         guard canSendPrompt else {
             return
+        }
+        if voiceRecordingState.isActive {
+            stopVoiceRecording()
         }
         let submitted = promptText
         promptText = ""
@@ -78,14 +102,78 @@ public final class PromptComposerViewModel {
         onSubmitPrompt?(submitted)
     }
 
-    /// Вызывает обработчик голосового ввода (микрофон).
+    /// Переключает состояние голосового ввода: запускает/останавливает запись или открывает Системные настройки при запрете микрофона.
     public func triggerVoiceInput() {
         onVoiceInputTriggered?()
+
+        switch voiceRecordingState {
+        case .recording:
+            stopVoiceRecording()
+        case .failed(.microphonePermissionDenied):
+            speechTranscriber.openMicrophonePrivacySettings()
+            voiceRecordingState = .idle
+        case .idle, .failed:
+            startVoiceRecording()
+        }
+    }
+
+    /// Запускает потоковое распознавание речи и склеивает результаты с текущим текстом промпта.
+    public func startVoiceRecording() {
+        voiceStreamingTask?.cancel()
+        transcriptAccumulator = PromptSpeechTranscriptAccumulator(baseText: promptText)
+        voiceRecordingState = .recording
+        isFocused = true
+
+        let preferredLocale = localeProvider()
+        let domainTerms = contextualStrings
+        let stream = speechTranscriber.startTranscribing(
+            preferredLocale: preferredLocale,
+            contextualStrings: domainTerms
+        )
+
+        voiceStreamingTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                for try await segment in stream {
+                    if Task.isCancelled { break }
+                    guard var accumulator = self.transcriptAccumulator else { break }
+                    self.promptText = accumulator.apply(segment)
+                    self.transcriptAccumulator = accumulator
+                }
+                if !Task.isCancelled && self.voiceRecordingState.isActive {
+                    self.voiceRecordingState = .idle
+                    self.transcriptAccumulator = nil
+                }
+            } catch is CancellationError {
+                if self.voiceRecordingState.isActive {
+                    self.voiceRecordingState = .idle
+                }
+                self.transcriptAccumulator = nil
+            } catch let reason as VoiceInputFailureReason {
+                self.voiceRecordingState = .failed(reason)
+                self.transcriptAccumulator = nil
+            } catch {
+                self.voiceRecordingState = .failed(.audioCaptureFailed)
+                self.transcriptAccumulator = nil
+            }
+        }
+    }
+
+    /// Принудительно останавливает активную запись голоса и фиксирует надиктованный текст.
+    public func stopVoiceRecording() {
+        voiceStreamingTask?.cancel()
+        voiceStreamingTask = nil
+        transcriptAccumulator = nil
+        if voiceRecordingState.isActive {
+            voiceRecordingState = .idle
+        }
+        let transcriber = speechTranscriber
+        Task { @MainActor in
+            await transcriber.stopTranscribing()
+        }
     }
 
     /// Вычисляет общую высоту карточки композера (`100pt...180pt`) по измеренной высоте текста.
-    /// Пустое и короткое поле всегда имеет высоту `workspacePromptMinHeight` (`100pt`),
-    /// а при добавлении новых строк карточка плавно растёт снизу вверх вплоть до `workspacePromptMaxHeight` (`180pt`).
     public func containerHeight(
         forMeasuredTextHeight textHeight: CGFloat? = nil,
         dimensions: ThemeDimensions
@@ -100,8 +188,7 @@ public final class PromptComposerViewModel {
         )
     }
 
-    /// Вычисляет доступную высоту для нативной области текста `<textarea>` внутри карточки композера
-    /// с учётом верхней и нижней рамок и высоты нижней панели управления.
+    /// Вычисляет доступную высоту для нативной области текста `<textarea>` внутри карточки композера.
     public func textEditorViewportHeight(
         forMeasuredTextHeight textHeight: CGFloat? = nil,
         dimensions: ThemeDimensions

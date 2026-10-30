@@ -649,6 +649,42 @@
         }
       }
     },
+    "workspace.prompt.voicePermissionDeniedTooltip" : {
+      "comment" : "Tooltip shown when microphone permission is denied, guiding user to open macOS System Settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone access denied — Click to open System Settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступ к микрофону запрещён — нажмите, чтобы открыть Настройки"
+          }
+        }
+      }
+    },
+    "workspace.prompt.voiceStopTooltip" : {
+      "comment" : "Tooltip for stopping active voice recording in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Voice Input"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить голосовой ввод"
+          }
+        }
+      }
+    },
     "workspace.prompt.voiceTooltip" : {
       "comment" : "Tooltip for the microphone voice input button in the Workspace prompt composer",
       "extractionState" : "manual",

@@ -58,9 +58,10 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
             .padding(.top, theme.dimensions.workspacePromptTopPadding)
             .padding(.horizontal, theme.dimensions.workspacePromptHorizontalPadding)
 
-            // 2. Нижний блок: панель управления с кнопками микрофона и отправки в правом нижнем углу
+            // 2. Нижний блок: панель управления с круглыми кнопками голосового ввода и отправки в правом нижнем углу
             PromptAccessoryBarView(
                 canSend: viewModel.canSendPrompt,
+                voiceRecordingState: viewModel.voiceRecordingState,
                 onVoiceInput: {
                     viewModel.triggerVoiceInput()
                 },

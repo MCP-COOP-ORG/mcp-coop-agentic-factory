@@ -36,6 +36,7 @@ public enum AppAccessibilityIDs: Sendable {
     public static let workspacePromptInput = "workspace.prompt.input"
     public static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
     public static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
+    public static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
     public static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
     public static let inspectorTabPicker = "inspector.tabPicker"

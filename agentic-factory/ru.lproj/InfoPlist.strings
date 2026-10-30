@@ -3,3 +3,6 @@
 
 /* Display name */
 "CFBundleDisplayName" = "MCP Coop: Agentic Factory";
+
+/* Microphone usage description */
+"NSMicrophoneUsageDescription" = "MCP Coop: Agentic Factory использует микрофон для локального распознавания голоса при вводе промптов агенту.";

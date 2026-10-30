@@ -43,6 +43,22 @@ public enum AppStrings {
         )
     }
 
+    public static var workspacePromptVoiceStopTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.voiceStopTooltip",
+            defaultValue: "Stop Voice Input",
+            comment: "Tooltip for stopping active voice recording in the Workspace prompt composer"
+        )
+    }
+
+    public static var workspacePromptVoicePermissionDeniedTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.voicePermissionDeniedTooltip",
+            defaultValue: "Microphone access denied — Click to open System Settings",
+            comment: "Tooltip shown when microphone permission is denied, guiding user to open macOS System Settings"
+        )
+    }
+
     public static var workspacePromptSendTooltip: String {
         LanguageManager.shared.localized(
             "workspace.prompt.sendTooltip",

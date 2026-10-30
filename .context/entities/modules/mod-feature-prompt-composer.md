@@ -1,14 +1,17 @@
 ---
 id: "module:feature.prompt-composer"
 entityType: "Module"
-title: "Features.PromptComposer — Standalone Agent Prompt Composer (Native AppKit NSTextView/NSScrollView, Auto-Growing 100pt...180pt, Return/Shift+Return & Accessory Bar)"
+title: "Features.PromptComposer — Standalone Agent Prompt Composer & Live On-Device SpeechAnalyzer Voice Input"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-30"
 updated_at: "2026-10-30"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "appkit", "prompt-composer", "nstextview", "nsscrollview", "auto-growing", "view-model", "observable"]
+tags: ["macos", "swift", "swiftui", "appkit", "speech-analyzer", "dictation-transcriber", "prompt-composer", "nstextview", "nsscrollview", "auto-growing", "view-model", "observable", "clean-architecture"]
 source_files:
+  - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
+  - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
+  - "agentic-factory/Core/Speech/SpeechAnalyzerService.swift"
   - "agentic-factory/Features/PromptComposer/Views/PromptComposerView.swift"
   - "agentic-factory/Features/PromptComposer/ViewModels/PromptComposerViewModel.swift"
   - "agentic-factory/Features/PromptComposer/Components/PromptNativeTextEditor.swift"
@@ -31,17 +34,18 @@ relations:
 # Module: `Features.PromptComposer` (`module:feature.prompt-composer`)
 
 ## Responsibility
-Provides a standalone, self-contained AI agent prompt composer module (`Features/PromptComposer`) modeled after macOS desktop AI chat clients (ChatGPT, Claude, Cursor). It combines a top-aligned multi-line native AppKit text editor (`PromptNativeTextEditor`) and a bottom control bar (`PromptAccessoryBarView`) inside a bottom-pinned card (`PromptComposerView`) that starts at `100pt` (`workspacePromptMinHeight`), expands upward dynamically as lines are added up to `180pt` (`workspacePromptMaxHeight`), and enables native scrolling once content exceeds `180pt`.
+Provides a standalone, self-contained AI agent prompt composer module (`Features/PromptComposer`) modeled after macOS desktop AI chat clients (ChatGPT, Claude, Cursor), integrated with Apple's on-device `SpeechAnalyzer` / `DictationTranscriber` engine via Clean Architecture (`Domain` + `Core` + `Features`).
 
-## Public Surface & Key Types
-* **`@Observable @MainActor final class PromptComposerViewModel`** ([`PromptComposerViewModel.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/PromptComposer/ViewModels/PromptComposerViewModel.swift))
-  * Manages `promptText: String`, `isFocused: Bool`, `measuredTextHeight: CGFloat`, and `canSendPrompt: Bool` (`true` when `promptText` contains at least one non-whitespace character).
-  * Provides `focus()`, `unfocus()`, `updateMeasuredTextHeight(_:subpixelThreshold:)`, `submitPrompt()`, `triggerVoiceInput()`, `containerHeight(forMeasuredTextHeight:dimensions:)` (`100pt...180pt`), and `textEditorViewportHeight(forMeasuredTextHeight:dimensions:)`.
-* **`struct PromptEditorMetrics: Sendable` & `struct PromptNativeTextEditor: NSViewRepresentable`** ([`PromptNativeTextEditor.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/PromptComposer/Components/PromptNativeTextEditor.swift))
-  * Wraps custom AppKit `PromptAutoGrowingScrollView` (`NSScrollView`) + `PromptAutoGrowingTextView` (`NSTextView`) with `sizeThatFits(_:nsView:context:)` and `NSLayoutManager.usedRect(for:)` for zero-lag height growth on every keystroke and newline.
-  * Handles keyboard commands natively via `NSTextViewDelegate.textView(_:doCommandBy:)`: `Return` submits the prompt (`onSubmit()`), `Shift + Return` / `Option + Return` inserts a newline (`\n`), and `Esc` resigns first responder.
-  * Manages click-to-focus inside the card and click-outside-to-unfocus via a native AppKit local mouse monitor (`NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown)`), avoiding conflicting SwiftUI tap gestures.
-* **`struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View>: View`** ([`PromptAccessoryBarView.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/PromptComposer/Components/PromptAccessoryBarView.swift))
-  * Open-Closed bottom bar with `@ViewBuilder leadingContent` and `@ViewBuilder trailingContent` extension slots, keeping the voice input button (`AppSymbols.promptVoiceInput`) and circular send button (`PromptSendButton`, `AppSymbols.promptSend`) anchored to the bottom-right corner.
-* **`struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View>: View`** ([`PromptComposerView.swift`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/PromptComposer/Views/PromptComposerView.swift))
-  * Vertical `VStack` card combining `PromptNativeTextEditor` on top and `PromptAccessoryBarView` at the bottom, bounded by `workspacePromptMinHeight` (`100pt`) and `workspacePromptMaxHeight` (`180pt`).
+## Clean Architecture Breakdown (`Domain` / `Core` / `Features`)
+* **`Domain` Layer (`SpeechTranscriptionModels.swift`, `SpeechTranscribing.swift`):**
+  * `SpeechTranscriptionSegment` (`text: String`, `isFinal: Bool`), `VoiceInputFailureReason` (`.microphonePermissionDenied`, `.speechModelUnavailable`, `.audioCaptureFailed`), `VoiceRecordingState` (`.idle`, `.recording`, `.failed(...)`).
+  * `PromptSpeechTranscriptAccumulator`: pure value-type accumulator composing `Base + Finalized + Volatile` live transcription segments without duplicate spaces.
+  * `TimedTranscriptionRun` & `BilingualTranscriptMerger`: pure domain algorithm merging primary and secondary system language segments (e.g., `ru-RU` and `en-US`) by time overlap and `transcriptionConfidence`.
+  * `PromptSpeechDomainVocabulary`: domain technical vocabulary (`MCP`, `Coop`, `Agentic Factory`, `Pipeline`, `Harness`, `Context`, etc.) passed into `AnalysisContext.contextualStrings`.
+  * `@MainActor protocol SpeechTranscribing`: dependency inversion contract decouples `PromptComposerViewModel` from `Speech` and `AVFoundation`.
+* **`Core` Layer (`SpeechAnalyzerService.swift`):**
+  * Implements `SpeechTranscribing` using `AVCaptureDevice`, `CaptureInputSequenceProvider`, `SpeechAnalyzer`, `DictationTranscriber` (`.progressiveLongDictation` with `.frequentFinalization`, `.transcriptionConfidence`, and `.audioTimeRange`), and `AssetInventory` with cascade resolution of up to 2 installed system locales (`Locale.preferredLanguages`).
+  * Opens macOS Microphone Privacy settings (`AppSystemURLs.microphonePrivacySettings`) when microphone permission is denied.
+* **`Features` Layer (`PromptComposerViewModel.swift`, `PromptAccessoryBarView.swift`, `PromptComposerView.swift`):**
+  * `PromptComposerViewModel` streams `SpeechTranscriptionSegment`s into `promptText`, auto-stops recording on `submitPrompt()`, and opens macOS Privacy Settings if clicked while in `.failed(.microphonePermissionDenied)` state.
+  * `PromptAccessoryBarView` renders the Cursor-style circular `26pt` `PromptVoiceButton` (`mic` in idle, contrasting circle with animated `waveform` + pulsing ring indicator in active recording, and `mic.slash` with a tooltip guiding to System Settings when permission is denied) and `PromptSendButton` over a unified `PromptCircularActionButton` component.
