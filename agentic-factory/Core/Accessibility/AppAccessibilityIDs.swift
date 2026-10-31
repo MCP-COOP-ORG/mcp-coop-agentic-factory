@@ -45,11 +45,34 @@ public enum AppAccessibilityIDs: Sendable {
     public static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
     public static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
+    // MARK: - Панель инспектора и модульные вкладки (Inspector: Logs / Changes / Artifacts)
     public static let inspectorTabPicker = "inspector.tabPicker"
     public static let inspectorTabLogs = "inspector.tab.logs"
     public static let inspectorTabChanges = "inspector.tab.changes"
     public static let inspectorTabArtifacts = "inspector.tab.artifacts"
     public static let inspectorContainer = "inspector.container"
+
+    public static let inspectorLogsSortBar = "inspector.logs.sortBar"
+    public static let inspectorLogsSortAll = "inspector.logs.sort.all"
+    public static let inspectorLogsSortSuccess = "inspector.logs.sort.success"
+    public static let inspectorLogsSortInfo = "inspector.logs.sort.info"
+    public static let inspectorLogsSortWarning = "inspector.logs.sort.warning"
+    public static let inspectorLogsSortError = "inspector.logs.sort.error"
+    public static let inspectorLogsContent = "inspector.logs.content"
+
+    public static let inspectorChangesSortBar = "inspector.changes.sortBar"
+    public static let inspectorChangesSortAll = "inspector.changes.sort.all"
+    public static let inspectorChangesSortAdded = "inspector.changes.sort.added"
+    public static let inspectorChangesSortModified = "inspector.changes.sort.modified"
+    public static let inspectorChangesContent = "inspector.changes.content"
+
+    public static let inspectorArtifactsSortBar = "inspector.artifacts.sortBar"
+    public static let inspectorArtifactsSortAll = "inspector.artifacts.sort.all"
+    public static let inspectorArtifactsSortPlan = "inspector.artifacts.sort.plan"
+    public static let inspectorArtifactsSortWalkthrough = "inspector.artifacts.sort.walkthrough"
+    public static let inspectorArtifactsSortImage = "inspector.artifacts.sort.image"
+    public static let inspectorArtifactsSortAttachment = "inspector.artifacts.sort.attachment"
+    public static let inspectorArtifactsContent = "inspector.artifacts.content"
 
     public static let settingsButton = "sidebar.settings"
     public static let settingsModal = "settings.modal"

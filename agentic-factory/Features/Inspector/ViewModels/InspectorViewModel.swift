@@ -2,19 +2,94 @@
 //  InspectorViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/Inspector/ViewModels
-//  Управление состоянием панели инспектора (Logs / Changes / Artifacts) на главном экране
+//  Управление состоянием панели инспектора и изолированных фич вкладок (Logs / Changes / Artifacts) (SOLID / DRY)
 //
 
 import Foundation
 import Observation
 
+/// Обобщённая ViewModel отдельной вкладки инспектора с капсульной сортировкой сверху и собственной контентной областью (100% DRY).
+/// Исключает дублирование прокси-методов выбора/сброса сортировки между `Logs`, `Changes` и `Artifacts`.
+@Observable
+@MainActor
+public final class InspectorTabFeatureViewModel<Criterion: InspectorSortCriterion> {
+    public let sortBarAccessibilityID: String
+    public let contentAccessibilityID: String
+    public var pickerConfig: AppSegmentedPickerConfig
+    public private(set) var sortState: AppSortState<Criterion>
+
+    public var options: [AppSortOption<Criterion>] {
+        sortState.options
+    }
+
+    public var selectedOption: AppSortOption<Criterion> {
+        sortState.selectedOption
+    }
+
+    public var activeCriterion: Criterion? {
+        sortState.activeCriterion
+    }
+
+    public var isResetSelected: Bool {
+        sortState.isResetSelected
+    }
+
+    public init(
+        criteria: [Criterion] = Array(Criterion.allCases),
+        resetAccessibilityID: String? = nil,
+        sortBarAccessibilityID: String? = nil,
+        contentAccessibilityID: String? = nil,
+        pickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
+        initialCriterion: Criterion? = nil
+    ) {
+        self.sortBarAccessibilityID = sortBarAccessibilityID ?? Criterion.sortBarAccessibilityID
+        self.contentAccessibilityID = contentAccessibilityID ?? Criterion.contentAccessibilityID
+        self.pickerConfig = pickerConfig
+        self.sortState = AppSortState(
+            criteria: criteria,
+            resetAccessibilityID: resetAccessibilityID ?? Criterion.resetAccessibilityID,
+            initialCriterion: initialCriterion
+        )
+    }
+
+    /// Выбирает указанную опцию в капсульной панели сортировки (включая `.reset`).
+    public func selectSortOption(_ option: AppSortOption<Criterion>) {
+        sortState.select(option)
+    }
+
+    /// Выбирает конкретный доменный критерий сортировки/фильтрации.
+    public func selectCriterion(_ criterion: Criterion) {
+        sortState.selectCriterion(criterion)
+    }
+
+    /// Сбрасывает активный фильтр к первому элементу слева («Все / Сбросить сортировку»).
+    public func resetSort() {
+        sortState.reset()
+    }
+
+    /// Обновляет набор доступных критериев сортировки вкладки.
+    public func configureCriteria(_ criteria: [Criterion]) {
+        sortState.configureCriteria(criteria)
+    }
+}
+
+/// Специализированные типы ViewModel для трёх фич-вкладок инспектора.
+public typealias LogsInspectorViewModel = InspectorTabFeatureViewModel<AgentLogLevel>
+public typealias ChangesInspectorViewModel = InspectorTabFeatureViewModel<WorkspaceChangeKind>
+public typealias ArtifactsInspectorViewModel = InspectorTabFeatureViewModel<AgentArtifactKind>
+
 /// ViewModel независимой колонки инспектора (`Features/Inspector`),
 /// занимающей 30% (но не менее `inspectorColumnMinWidth = 200pt`) рабочей области.
-/// Управляет вкладками `Logs`, `Changes`, `Artifacts` через единый `SegmentedTabState<InspectorTab>` (DRY).
+/// Координирует верхний переключатель вкладок `Logs`, `Changes`, `Artifacts` и хранит дочерние ViewModel каждой вкладки,
+/// сохраняя состояние их сортировки при переключении между вкладками.
 @Observable
 @MainActor
 public final class InspectorViewModel {
     private var tabState: SegmentedTabState<InspectorTab>
+
+    public let logsViewModel: LogsInspectorViewModel
+    public let changesViewModel: ChangesInspectorViewModel
+    public let artifactsViewModel: ArtifactsInspectorViewModel
 
     public var availableTabs: [InspectorTab] { tabState.availableTabs }
     public var selectedTab: InspectorTab { tabState.selectedTab }
@@ -28,6 +103,10 @@ public final class InspectorViewModel {
     public init(
         availableTabs: [InspectorTab] = InspectorTab.allCases,
         initialTab: InspectorTab = .logs,
+        sortPickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
+        logsViewModel: LogsInspectorViewModel? = nil,
+        changesViewModel: ChangesInspectorViewModel? = nil,
+        artifactsViewModel: ArtifactsInspectorViewModel? = nil,
         onTabSelected: ((InspectorTab) -> Void)? = nil
     ) {
         self.tabState = SegmentedTabState(
@@ -35,6 +114,9 @@ public final class InspectorViewModel {
             initialTab: initialTab,
             onTabSelected: onTabSelected
         )
+        self.logsViewModel = logsViewModel ?? LogsInspectorViewModel(pickerConfig: sortPickerConfig)
+        self.changesViewModel = changesViewModel ?? ChangesInspectorViewModel(pickerConfig: sortPickerConfig)
+        self.artifactsViewModel = artifactsViewModel ?? ArtifactsInspectorViewModel(pickerConfig: sortPickerConfig)
     }
 
     public func selectTab(_ tab: InspectorTab) {

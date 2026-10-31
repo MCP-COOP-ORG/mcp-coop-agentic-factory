@@ -2,21 +2,245 @@
 //  AppSegmentedTabPicker.swift
 //  MCP Coop: Agentic Factory
 //  Core/Components
-//  Универсальный тематический сегментированный переключатель вкладок, единая модель состояния и компонент заглушки (SOLID / Open-Closed / DRY)
+//  Универсальный тематический сегментированный переключатель вкладок и капсульной сортировки, единая модель состояния и компонент заглушки (SOLID / Open-Closed / DRY)
 //
 
 import SwiftUI
 
-/// Контракт элемента вкладки для универсального сегментированного переключателя `AppSegmentedTabPicker`.
-/// Позволяет конфигурировать любые наборы вкладок из ViewModel без изменения UI-компонента (Open-Closed).
+/// Контракт элемента вкладки или кнопки сортировки для универсального переключателя `AppSegmentedTabPicker`.
+/// Позволяет конфигурировать любые наборы вкладок и фильтров из ViewModel без изменения UI-компонента (Open-Closed).
 public protocol AppSegmentedTabItem: Identifiable, Equatable {
     var title: String { get }
     var systemImage: String? { get }
+    var tooltip: String { get }
     var accessibilityID: String { get }
+    func symbolColor(in theme: any ThemePalette) -> Color?
 }
 
 public extension AppSegmentedTabItem {
     var systemImage: String? { nil }
+    var tooltip: String { title }
+    func symbolColor(in theme: any ThemePalette) -> Color? { nil }
+}
+
+/// Режим отображения содержимого кнопок внутри `AppSegmentedTabPicker`.
+public enum AppSegmentedLabelStyle: Sendable, Equatable {
+    /// Отображает иконку SF Symbol и текстовую подпись рядом.
+    case iconAndTitle
+    /// Отображает только иконку SF Symbol в ячейке фиксированного размера (компактный режим для панелей сортировки и фильтрации).
+    case iconOnly
+    /// Отображает только текстовую подпись без иконки.
+    case titleOnly
+}
+
+/// Способ распределения ширины кнопок внутри капсулы `AppSegmentedTabPicker`.
+public enum AppSegmentedDistribution: Sendable, Equatable {
+    /// Капсула компактно облегает кнопки по центру, не растягиваясь во всю ширину родительского блока.
+    case compact
+    /// Капсула растягивается на всю доступную ширину, а кнопки делят пространство поровну.
+    case equalWidth
+}
+
+/// Конфигурация визуального представления и поведения `AppSegmentedTabPicker` (Open-Closed / Zero Duplication).
+public struct AppSegmentedPickerConfig: Sendable, Equatable {
+    public let labelStyle: AppSegmentedLabelStyle
+    public let distribution: AppSegmentedDistribution
+    public let showsTooltips: Bool
+
+    nonisolated public init(
+        labelStyle: AppSegmentedLabelStyle = .iconAndTitle,
+        distribution: AppSegmentedDistribution = .compact,
+        showsTooltips: Bool = false
+    ) {
+        self.labelStyle = labelStyle
+        self.distribution = distribution
+        self.showsTooltips = showsTooltips
+    }
+
+    /// Стандартный режим переключателя вкладок шапки (`Workspace` / `Inspector`).
+    nonisolated public static let standard = AppSegmentedPickerConfig(
+        labelStyle: .iconAndTitle,
+        distribution: .compact,
+        showsTooltips: false
+    )
+
+    /// Центрированная капсульная панель сортировки с одинаковыми по размеру иконочными вкладками и нативными тултипами macOS.
+    nonisolated public static let sortBarIconOnly = AppSegmentedPickerConfig(
+        labelStyle: .iconOnly,
+        distribution: .compact,
+        showsTooltips: true
+    )
+
+    /// Центрированная капсульная панель сортировки с иконками, текстовыми подписями и тултипами.
+    nonisolated public static let sortBarIconAndTitle = AppSegmentedPickerConfig(
+        labelStyle: .iconAndTitle,
+        distribution: .compact,
+        showsTooltips: true
+    )
+}
+
+/// Контракт доменного или презентационного критерия сортировки/фильтрации.
+/// Любой `enum`, подписанный на этот протокол, автоматически получает первую кнопку «Все / Сброс» через `AppSortOption`.
+public protocol AppSortCriterion: Identifiable, CaseIterable, Equatable {
+    var title: String { get }
+    var systemImage: String { get }
+    var shortcutHint: String? { get }
+    var accessibilityID: String { get }
+    func symbolColor(in theme: any ThemePalette) -> Color?
+}
+
+public extension AppSortCriterion {
+    var shortcutHint: String? { nil }
+    func symbolColor(in theme: any ThemePalette) -> Color? { nil }
+}
+
+/// Универсальный элемент капсульной панели сортировки, гарантирующий на уровне типов,
+/// что первым элементом слева всегда идёт действие сброса (`.reset`), а за ним — критерии `.criterion(Criterion)`.
+public enum AppSortOption<Criterion: AppSortCriterion>: AppSegmentedTabItem {
+    /// Первая кнопка слева: сбросить фильтрацию/сортировку и показать все элементы.
+    case reset(accessibilityID: String, symbol: String)
+    /// Конкретный критерий сортировки или фильтрации вкладки.
+    case criterion(Criterion)
+
+    public var id: String {
+        switch self {
+        case let .reset(accessibilityID, _):
+            return accessibilityID
+        case let .criterion(criterion):
+            return String(describing: criterion.id)
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .reset:
+            return AppStrings.inspectorSortAllTitle
+        case let .criterion(criterion):
+            return criterion.title
+        }
+    }
+
+    public var systemImage: String? {
+        switch self {
+        case let .reset(_, symbol):
+            return symbol
+        case let .criterion(criterion):
+            return criterion.systemImage
+        }
+    }
+
+    public var tooltip: String {
+        switch self {
+        case .reset:
+            return AppStrings.inspectorSortAllTooltip
+        case let .criterion(criterion):
+            if let shortcutHint = criterion.shortcutHint, !shortcutHint.isEmpty {
+                return "\(criterion.title) (\(shortcutHint))"
+            }
+            return criterion.title
+        }
+    }
+
+    public var accessibilityID: String {
+        switch self {
+        case let .reset(accessibilityID, _):
+            return accessibilityID
+        case let .criterion(criterion):
+            return criterion.accessibilityID
+        }
+    }
+
+    public func symbolColor(in theme: any ThemePalette) -> Color? {
+        switch self {
+        case .reset:
+            return nil
+        case let .criterion(criterion):
+            return criterion.symbolColor(in: theme)
+        }
+    }
+}
+
+/// Обобщённая стейт-машина панели сортировки/фильтрации на базе `SegmentedTabState` (100% DRY).
+/// Гарантирует присутствие кнопки `.reset` на первой позиции и инкапсулирует выбор/сброс критерия.
+public struct AppSortState<Criterion: AppSortCriterion> {
+    public let resetOption: AppSortOption<Criterion>
+    private var tabState: SegmentedTabState<AppSortOption<Criterion>>
+
+    /// Полный упорядоченный список опций: `[.reset] + criteria.map(.criterion)`.
+    public var options: [AppSortOption<Criterion>] {
+        tabState.availableTabs
+    }
+
+    /// Текущая выбранная опция в капсуле сортировки.
+    public var selectedOption: AppSortOption<Criterion> {
+        tabState.selectedTab
+    }
+
+    /// Активный критерий сортировки или `nil`, если выбрана первая кнопка сброса («Все»).
+    public var activeCriterion: Criterion? {
+        if case let .criterion(criterion) = tabState.selectedTab {
+            return criterion
+        }
+        return nil
+    }
+
+    /// Возвращает `true`, если активен режим «Все / Сбросить сортировку».
+    public var isResetSelected: Bool {
+        activeCriterion == nil
+    }
+
+    public init(
+        criteria: [Criterion] = Array(Criterion.allCases),
+        resetAccessibilityID: String,
+        resetSymbol: String = AppSymbols.sortResetAll,
+        initialCriterion: Criterion? = nil,
+        onOptionSelected: ((AppSortOption<Criterion>) -> Void)? = nil
+    ) {
+        let reset = AppSortOption<Criterion>.reset(
+            accessibilityID: resetAccessibilityID,
+            symbol: resetSymbol
+        )
+        let allOptions = Self.makeOptions(reset: reset, criteria: criteria)
+        let fallbackOptions = Self.makeOptions(reset: reset, criteria: Array(Criterion.allCases))
+        let initialOption = initialCriterion.map(AppSortOption.criterion) ?? reset
+
+        self.resetOption = reset
+        self.tabState = SegmentedTabState(
+            availableTabs: allOptions,
+            initialTab: initialOption,
+            fallbackTabs: fallbackOptions,
+            onTabSelected: onOptionSelected
+        )
+    }
+
+    /// Выбирает указанную опцию сортировки (или `.reset`).
+    public mutating func select(_ option: AppSortOption<Criterion>) {
+        tabState.select(option)
+    }
+
+    /// Выбирает конкретный доменный критерий сортировки.
+    public mutating func selectCriterion(_ criterion: Criterion) {
+        tabState.select(.criterion(criterion))
+    }
+
+    /// Сбрасывает сортировку к первому элементу `.reset` («Все»).
+    public mutating func reset() {
+        tabState.select(resetOption)
+    }
+
+    /// Динамически обновляет список доступных критериев, сохраняя кнопку `.reset` первой слева.
+    public mutating func configureCriteria(_ criteria: [Criterion]) {
+        tabState.configure(Self.makeOptions(reset: resetOption, criteria: criteria))
+    }
+
+    /// Единая фабрика списка опций с гарантированным первым элементом `.reset` (DRY).
+    private static func makeOptions(
+        reset: AppSortOption<Criterion>,
+        criteria: [Criterion]
+    ) -> [AppSortOption<Criterion>] {
+        let resolvedCriteria = criteria.isEmpty ? Array(Criterion.allCases) : criteria
+        return [reset] + resolvedCriteria.map(AppSortOption.criterion)
+    }
 }
 
 /// Единое обобщённое состояние набора вкладок (DRY / Zero Boilerplate).
@@ -77,11 +301,12 @@ public extension SegmentedTabState where Tab: CaseIterable {
     }
 }
 
-/// Переиспользуемый сегментированный переключатель текстовых вкладок в форме капсулы с плавно ездящим ползунком.
-/// Принимает конфигурируемый массив `items`, текущую выбранную вкладку `selectedItem` и колбэк `onSelect`.
+/// Переиспользуемый сегментированный переключатель вкладок и фильтров в форме капсулы с плавно ездящим ползунком.
+/// Конфигурируется через `AppSegmentedPickerConfig` (`.standard`, `.sortBarIconOnly`, `.sortBarIconAndTitle`).
 public struct AppSegmentedTabPicker<Item: AppSegmentedTabItem>: View {
     public let items: [Item]
     public let selectedItem: Item
+    public let config: AppSegmentedPickerConfig
     public let accessibilityID: String
     public let onSelect: (Item) -> Void
 
@@ -91,11 +316,13 @@ public struct AppSegmentedTabPicker<Item: AppSegmentedTabItem>: View {
     public init(
         items: [Item],
         selectedItem: Item,
+        config: AppSegmentedPickerConfig = .standard,
         accessibilityID: String,
         onSelect: @escaping (Item) -> Void
     ) {
         self.items = items
         self.selectedItem = selectedItem
+        self.config = config
         self.accessibilityID = accessibilityID
         self.onSelect = onSelect
     }
@@ -106,6 +333,9 @@ public struct AppSegmentedTabPicker<Item: AppSegmentedTabItem>: View {
                 AppSegmentedTabButton(
                     title: item.title,
                     systemImage: item.systemImage,
+                    customSymbolColor: item.symbolColor(in: theme),
+                    tooltip: item.tooltip,
+                    config: config,
                     isSelected: item == selectedItem,
                     accessibilityID: item.accessibilityID,
                     action: {
@@ -122,6 +352,7 @@ public struct AppSegmentedTabPicker<Item: AppSegmentedTabItem>: View {
                 )
             }
         }
+        .frame(maxWidth: config.distribution == .equalWidth ? .infinity : nil)
         .background {
             // Единственная капсула-ползунок, плавно переезжающая между вкладками по координатам выбранного элемента
             activeThumbCapsule
@@ -176,7 +407,7 @@ public struct AppTabPlaceholderView<Item: AppSegmentedTabItem>: View {
             if let systemImage = tab.systemImage {
                 Image(systemName: systemImage)
                     .font(theme.typography.windowTitle)
-                    .foregroundStyle(theme.textSecondary)
+                    .foregroundStyle(tab.symbolColor(in: theme) ?? theme.textSecondary)
             }
 
             Text(tab.title)
@@ -188,11 +419,14 @@ public struct AppTabPlaceholderView<Item: AppSegmentedTabItem>: View {
     }
 }
 
-/// Изолированный дочерний узел кнопки вкладки: при ховере на неактивной вкладке плавно подсвечивает только иконку и текст,
-/// не создавая дублирующую капсулу фона.
+/// Изолированный дочерний узел кнопки вкладки или сортировки: при ховере на неактивной кнопке плавно подсвечивает только иконку и текст,
+/// не создавая дублирующую капсулу фона. В режиме `.iconOnly` использует фиксированный размер слота, чтобы все вкладки были одинаковыми.
 private struct AppSegmentedTabButton: View {
     let title: String
     let systemImage: String?
+    let customSymbolColor: Color?
+    let tooltip: String
+    let config: AppSegmentedPickerConfig
     let isSelected: Bool
     let accessibilityID: String
     let action: () -> Void
@@ -200,37 +434,79 @@ private struct AppSegmentedTabButton: View {
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
-    private var foregroundColor: Color {
+    private var textForegroundColor: Color {
         if isSelected {
             return theme.textPrimary
         }
         return isHovered ? theme.textPrimary : theme.textSecondary
     }
 
+    private var iconForegroundColor: Color {
+        if let customSymbolColor {
+            let opacity = (isSelected || isHovered)
+                ? AppAnimations.statusIconActiveOpacity
+                : AppAnimations.statusIconInactiveOpacity
+            return customSymbolColor.opacity(opacity)
+        }
+        return textForegroundColor
+    }
+
+    private var showsIcon: Bool {
+        config.labelStyle != .titleOnly && systemImage != nil
+    }
+
+    private var showsTitle: Bool {
+        config.labelStyle != .iconOnly || systemImage == nil
+    }
+
+    private var isUniformIconSlot: Bool {
+        config.labelStyle == .iconOnly && systemImage != nil
+    }
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(theme.typography.sectionHeader)
-                        .foregroundStyle(foregroundColor)
-                }
-
-                Text(title)
-                    .font(theme.typography.sectionHeader)
-                    .foregroundStyle(foregroundColor)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
-            .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
-            .contentShape(Capsule())
+            buttonLabel
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
         .accessibilityIdentifier(accessibilityID)
+        .help(config.showsTooltips ? tooltip : "")
         .onHover { hovering in
             withAnimation(AppAnimations.microInteraction) {
                 isHovered = hovering
             }
+        }
+    }
+
+    @ViewBuilder
+    private var buttonLabel: some View {
+        if isUniformIconSlot, let systemImage {
+            Image(systemName: systemImage)
+                .font(theme.typography.sectionHeader)
+                .foregroundStyle(iconForegroundColor)
+                .frame(
+                    width: theme.dimensions.segmentedSortIconSlotWidth,
+                    height: theme.dimensions.segmentedSortIconSlotHeight
+                )
+        } else {
+            HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
+                if showsIcon, let systemImage {
+                    Image(systemName: systemImage)
+                        .font(theme.typography.sectionHeader)
+                        .foregroundStyle(iconForegroundColor)
+                }
+
+                if showsTitle {
+                    Text(title)
+                        .font(theme.typography.sectionHeader)
+                        .foregroundStyle(textForegroundColor)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: config.distribution == .equalWidth ? .infinity : nil)
+            .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
+            .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
         }
     }
 }

@@ -99,6 +99,103 @@ public enum AppStrings {
         )
     }
 
+    // MARK: Сортировка и фильтрация вкладок Инспектора (Inspector Sort & Scope Bar)
+    public static var inspectorSortAllTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.all.title",
+            defaultValue: "All",
+            comment: "Title for the leading All / Reset sort option in the Inspector sort bar"
+        )
+    }
+
+    public static var inspectorSortAllTooltip: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.all.tooltip",
+            defaultValue: "Show All (Reset Sort)",
+            comment: "Tooltip for the leading All / Reset button in the Inspector sort bar"
+        )
+    }
+
+    public static var inspectorLogsSortSuccessTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.logs.success",
+            defaultValue: "Success",
+            comment: "Sort/filter criterion title for Success logs in the Logs inspector tab"
+        )
+    }
+
+    public static var inspectorLogsSortInfoTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.logs.info",
+            defaultValue: "Info",
+            comment: "Sort/filter criterion title for Info logs in the Logs inspector tab"
+        )
+    }
+
+    public static var inspectorLogsSortWarningTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.logs.warning",
+            defaultValue: "Warnings",
+            comment: "Sort/filter criterion title for Warning logs in the Logs inspector tab"
+        )
+    }
+
+    public static var inspectorLogsSortErrorTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.logs.error",
+            defaultValue: "Errors",
+            comment: "Sort/filter criterion title for Error logs in the Logs inspector tab"
+        )
+    }
+
+    public static var inspectorChangesSortAddedTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.changes.added",
+            defaultValue: "New Files",
+            comment: "Sort/filter criterion title for Added/New files in the Changes inspector tab"
+        )
+    }
+
+    public static var inspectorChangesSortModifiedTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.changes.modified",
+            defaultValue: "Modified Files",
+            comment: "Sort/filter criterion title for Modified files in the Changes inspector tab"
+        )
+    }
+
+    public static var inspectorArtifactsSortPlanTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.artifacts.plan",
+            defaultValue: "Plans",
+            comment: "Sort/filter criterion title for Implementation Plans in the Artifacts inspector tab"
+        )
+    }
+
+    public static var inspectorArtifactsSortWalkthroughTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.artifacts.walkthrough",
+            defaultValue: "Walkthroughs",
+            comment: "Sort/filter criterion title for Walkthrough verification reports in the Artifacts inspector tab"
+        )
+    }
+
+    public static var inspectorArtifactsSortImageTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.artifacts.image",
+            defaultValue: "Images",
+            comment: "Sort/filter criterion title for Images and screenshots in the Artifacts inspector tab"
+        )
+    }
+
+    public static var inspectorArtifactsSortAttachmentTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.artifacts.attachment",
+            defaultValue: "Attached Files",
+            comment: "Sort/filter criterion title for Attached files in the Artifacts inspector tab"
+        )
+    }
+
     // MARK: Вкладки верхней секции рабочей области (Workspace Top Tabs)
     /// Технические названия вкладок верхней секции рабочей области (единые на всех языках).
     nonisolated public static let workspaceTabPipeline = "Pipeline"

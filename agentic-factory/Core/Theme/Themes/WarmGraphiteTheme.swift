@@ -23,6 +23,12 @@ public struct WarmGraphiteTheme: ThemePalette {
     public let textSecondary  = Color.white.opacity(0.60)
     public let textMuted      = Color.white.opacity(0.40)
 
+    // Семантические цвета статусов (мягкие благородные оттенки под тёплый графит)
+    public let statusSuccess  = Color(red: 74/255, green: 201/255, blue: 126/255) // #4AC97E (изумрудно-шалфейный)
+    public let statusInfo     = Color(red: 94/255, green: 168/255, blue: 248/255) // #5EA8F8 (небесно-стальной синий)
+    public let statusWarning  = Color(red: 238/255, green: 182/255, blue: 72/255) // #EEB648 (тёплый янтарный)
+    public let statusError    = Color(red: 242/255, green: 100/255, blue: 92/255) // #F2645C (кораллово-красный)
+
     // Границы и разделители
     public let borderSubtle   = Color.white.opacity(0.10)
     public let divider        = Color(red: 58/255, green: 60/255, blue: 54/255) // #3A3C36

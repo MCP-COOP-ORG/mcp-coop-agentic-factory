@@ -5,7 +5,7 @@ title: "Core Theme & Design Tokens"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-10-29"
+updated_at: "2026-10-31"
 superseded_by: null
 tags: ["macos", "swift", "swiftui", "theme", "design-tokens", "persistence"]
 source_files:
@@ -32,11 +32,11 @@ relations:
 # Module: `Core.Theme` (`module:core.theme`)
 
 ## Responsibility
-Owns the zero-hardcode design token system: semantic colors (`ThemePalette`), layout metrics (`ThemeDimensions`), typography (`ThemeTypography`), SF Symbols (`AppSymbols`), animations (`AppAnimations`), reactive theme switching (`ThemeManager`), and unified profile persistence (`AppProfileStore`).
+Owns the zero-hardcode design token system: semantic colors (`ThemePalette`, including surface, text, border, and semantic status tokens `statusSuccess`, `statusInfo`, `statusWarning`, `statusError`), layout metrics (`ThemeDimensions`), typography (`ThemeTypography`), SF Symbols (`AppSymbols`), animations (`AppAnimations`), reactive theme switching (`ThemeManager`), and unified profile persistence (`AppProfileStore`).
 
 ## Key Types
 * [`AppProfileStore`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/AppProfileStore.swift#L11-L70) — Strongly typed `UserDefaults`-backed profile store (`AppProfileStoring`) persisting `themeType` and `language` with `.system` defaults.
 * [`ThemeManager`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Manager/ThemeManager.swift#L12-L54) — `@MainActor @Observable` manager resolving `LightTheme` or `WarmGraphiteTheme` from `ThemeType` and system `ColorScheme`, persisting changes via `AppProfileStoring`.
-* [`ThemePalette`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Models/ThemePalette.swift#L11-L185) — Semantic palette protocol, `ThemeDimensions.standard`, and `ThemeTypography.standard`.
-* [`AppSymbols` & `AppAnimations`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Models/AppDesignTokens.swift#L11-L49) — Centralized SF Symbol names and animation curves.
-* [`WarmGraphiteTheme`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Themes/WarmGraphiteTheme.swift#L12-L38) & [`LightTheme`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Themes/LightTheme.swift#L12-L38) — Concrete dark and light palettes.
+* [`ThemePalette`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Models/ThemePalette.swift#L11-L318) — Semantic palette protocol (surfaces, text, `statusSuccess`/`statusInfo`/`statusWarning`/`statusError`, borders), `ThemeDimensions.standard`, and `ThemeTypography.standard`.
+* [`AppSymbols` & `AppAnimations`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Models/AppDesignTokens.swift#L11-L101) — Centralized SF Symbol names, animation curves, and status icon opacity tokens.
+* [`WarmGraphiteTheme`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Themes/WarmGraphiteTheme.swift#L10-L42) & [`LightTheme`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Themes/LightTheme.swift#L10-L42) — Concrete dark and light palettes with tailored status accents.

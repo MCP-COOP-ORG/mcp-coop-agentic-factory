@@ -65,6 +65,28 @@ enum UITestTokens {
         static let inspectorTabArtifacts = "inspector.tab.artifacts"
         static let inspectorContainer = "inspector.container"
 
+        static let inspectorLogsSortBar = "inspector.logs.sortBar"
+        static let inspectorLogsSortAll = "inspector.logs.sort.all"
+        static let inspectorLogsSortSuccess = "inspector.logs.sort.success"
+        static let inspectorLogsSortInfo = "inspector.logs.sort.info"
+        static let inspectorLogsSortWarning = "inspector.logs.sort.warning"
+        static let inspectorLogsSortError = "inspector.logs.sort.error"
+        static let inspectorLogsContent = "inspector.logs.content"
+
+        static let inspectorChangesSortBar = "inspector.changes.sortBar"
+        static let inspectorChangesSortAll = "inspector.changes.sort.all"
+        static let inspectorChangesSortAdded = "inspector.changes.sort.added"
+        static let inspectorChangesSortModified = "inspector.changes.sort.modified"
+        static let inspectorChangesContent = "inspector.changes.content"
+
+        static let inspectorArtifactsSortBar = "inspector.artifacts.sortBar"
+        static let inspectorArtifactsSortAll = "inspector.artifacts.sort.all"
+        static let inspectorArtifactsSortPlan = "inspector.artifacts.sort.plan"
+        static let inspectorArtifactsSortWalkthrough = "inspector.artifacts.sort.walkthrough"
+        static let inspectorArtifactsSortImage = "inspector.artifacts.sort.image"
+        static let inspectorArtifactsSortAttachment = "inspector.artifacts.sort.attachment"
+        static let inspectorArtifactsContent = "inspector.artifacts.content"
+
         static let settingsButton = "sidebar.settings"
         static let settingsModal = "settings.modal"
         static let settingsCloseButton = "settings.close"
@@ -98,6 +120,11 @@ enum UITestTokens {
         static let tabPipeline = "Pipeline"
         static let tabHarness = "Harness"
         static let tabContext = "Context"
+
+        static let sortAll = "All"
+        static let sortLogsError = "Errors"
+        static let sortChangesModified = "Modified Files"
+        static let sortArtifactsWalkthrough = "Walkthroughs"
     }
 
     // Тестовые строки ввода для проверки композера промпта (только цифры и пробелы — независимы от системной раскладки клавиатуры RU/EN)

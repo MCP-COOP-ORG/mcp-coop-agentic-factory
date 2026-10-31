@@ -25,6 +25,12 @@ public protocol ThemePalette: Sendable {
     var textSecondary: Color { get }
     var textMuted: Color { get }
 
+    // MARK: - Семантические цвета статусов (Status Accents: Logs & Diagnostics)
+    var statusSuccess: Color { get }
+    var statusInfo: Color { get }
+    var statusWarning: Color { get }
+    var statusError: Color { get }
+
     // MARK: - Границы и разделители (Borders & Dividers)
     var borderSubtle: Color { get }
     var divider: Color { get }
@@ -83,6 +89,14 @@ public struct ThemeDimensions: Sendable {
     public let inspectorColumnRatio: CGFloat
     /// Минимальная ширина панели инспектора (`Inspector`: 200pt).
     public let inspectorColumnMinWidth: CGFloat
+    /// Горизонтальный внутренний отступ шапки сортировки внутри карточки инспектора (`10pt`).
+    public let inspectorSortHeaderHorizontalPadding: CGFloat
+    /// Вертикальный внутренний отступ шапки сортировки внутри карточки инспектора (`10pt`).
+    public let inspectorSortHeaderVerticalPadding: CGFloat
+    /// Фиксированная одинаковая ширина каждой ячейки-кнопки в иконочной капсуле сортировки (`34pt`).
+    public let segmentedSortIconSlotWidth: CGFloat
+    /// Фиксированная одинаковая высота каждой ячейки-кнопки в иконочной капсуле сортировки (`24pt`).
+    public let segmentedSortIconSlotHeight: CGFloat
     /// Внешний отступ рабочей сцены главного экрана.
     public let workspacePadding: CGFloat
     /// Горизонтальный интервал между колонкой `Workspace` (70%) и колонкой `Inspector` (30%).
@@ -225,6 +239,10 @@ public struct ThemeDimensions: Sendable {
         settingsCornerRadius: 12,
         inspectorColumnRatio: 0.30,
         inspectorColumnMinWidth: 200,
+        inspectorSortHeaderHorizontalPadding: 10,
+        inspectorSortHeaderVerticalPadding: 10,
+        segmentedSortIconSlotWidth: 34,
+        segmentedSortIconSlotHeight: 24,
         workspacePadding: 24,
         workspaceColumnSpacing: 24,
         workspaceHeaderBottomSpacing: 16,

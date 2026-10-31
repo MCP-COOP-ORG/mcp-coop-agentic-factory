@@ -9,7 +9,7 @@ import SwiftUI
 
 /// Независимая колонка инспектора (`Inspector`, 30% ширины рабочего пространства, минимум 200pt).
 /// Содержит переключатель вкладок (`Logs`, `Changes`, `Artifacts`) в верхней шапке и выделенную карточку (`AppSurfaceCardView`),
-/// внутри которой отображается модульное содержимое активной вкладки.
+/// внутри которой отображается изолированная фича активной вкладки со своей капсульной сортировкой сверху и контентной областью снизу.
 public struct InspectorView: View {
     public let width: CGFloat
 
@@ -40,9 +40,9 @@ public struct InspectorView: View {
                 surfaceColor: theme.surfaceSidebar,
                 expandsVertically: true
             ) {
-                AppTabPlaceholderView(tab: viewModel.selectedTab)
+                activeTabFeatureView
             }
-            .accessibilityElement(children: .ignore)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(viewModel.title)
             .accessibilityIdentifier(AppAccessibilityIDs.inspectorContainer)
         }
@@ -53,6 +53,18 @@ public struct InspectorView: View {
             maxHeight: .infinity,
             alignment: .top
         )
+    }
+
+    @ViewBuilder
+    private var activeTabFeatureView: some View {
+        switch viewModel.selectedTab {
+        case .logs:
+            LogsInspectorView(viewModel: viewModel.logsViewModel)
+        case .changes:
+            ChangesInspectorView(viewModel: viewModel.changesViewModel)
+        case .artifacts:
+            ArtifactsInspectorView(viewModel: viewModel.artifactsViewModel)
+        }
     }
 }
 

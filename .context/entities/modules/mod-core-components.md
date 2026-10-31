@@ -1,38 +1,30 @@
 ---
-id: "module:core.components"
-entityType: "Module"
-title: "Core Atomic UI Components"
-layer: "Core"
-status: "active"
-valid_from: "2026-10-29"
-updated_at: "2026-10-31"
-superseded_by: null
-tags: ["macos", "swiftui", "components", "design-system", "scroll-fade"]
-source_files:
-  - "agentic-factory/Core/Components/AppColumnHeaderView.swift"
-  - "agentic-factory/Core/Components/AppDivider.swift"
-  - "agentic-factory/Core/Components/AppIconButton.swift"
-  - "agentic-factory/Core/Components/AppScrollEdgeFadeModifier.swift"
-  - "agentic-factory/Core/Components/AppSegmentedTabPicker.swift"
-  - "agentic-factory/Core/Components/AppSurfaceCardView.swift"
-  - "agentic-factory/Core/Components/SidebarActionRowButton.swift"
-relations:
-  - type: "DEPENDS_ON"
-    target: "contract:theme.palette"
-  - type: "GOVERNED_BY"
-    target: "decision:2026-10-29.foundation-architecture"
+id: mod-core-components
+type: module
+status: active
+created: 2026-10-29
+updated: 2026-10-31
+author: agent
+tags: [swiftui, components, design-system, dry]
+depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility]
 ---
 
-# Module: `Core.Components` (`module:core.components`)
+# Shared UI Components (`Core/Components`)
 
-## Responsibility
-Reusable, theme-aware atomic SwiftUI views, scroll edge fade modifiers, and generic tab state primitives used across multiple feature modules.
+## Summary
+A collection of reusable, stateless (or minimally stateful) SwiftUI components that enforce visual consistency across `Sidebar`, `Workspace`, `Inspector`, and `Settings`.
 
-## Key Types
-* [`AppColumnHeaderView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppColumnHeaderView.swift#L12-L47) — Unified non-clickable column header with a decorative SF Symbol icon on the left (`AppSymbols.workspace`, `AppSymbols.logs`), configurable alignment (`.leading` / `.center`), and accessibility identifier binding.
-* [`AppDivider`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppDivider.swift#L13-L32) — 1pt horizontal or vertical divider styled via `@Environment(\.theme)`.
-* [`AppIconButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppIconButton.swift#L18-L62) — Icon button supporting `.glass` and `.minimal` hover styles, `isActive` state, tooltips, and accessibility identifiers.
-* [`ScrollEdgeFadeState` & `AppScrollEdgeFadeModifier`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppScrollEdgeFadeModifier.swift#L12-L93) — Pure scroll offset state evaluator (`ScrollEdgeFadeState.calculate(...)`) and reusable `.appScrollEdgeFade(state:fadeHeight:)` alpha gradient mask modifier shared across `AgentOutputView` and `PromptComposerView`.
-* [`AppSegmentedTabItem`, `SegmentedTabState`, `AppSegmentedTabPicker` & `AppTabPlaceholderView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppSegmentedTabPicker.swift#L11-L218) — Open-Closed tab protocol, generic DRY tab state machine (`SegmentedTabState<Tab>`), sliding-capsule segmented tab switcher (`AppSegmentedTabPicker`), and unified placeholder component (`AppTabPlaceholderView`).
-* [`AppSurfaceCardView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/AppSurfaceCardView.swift#L12-L37) — Reusable continuous rounded container with customizable surface fill (`surfaceContent` or `surfaceSidebar`), `borderSubtle` stroke, and optional vertical expansion (`expandsVertically`), shared between `SettingsSectionCardView` and `LogsView`.
-* [`SidebarActionRowButton`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Components/SidebarActionRowButton.swift#L14-L69) — Full-width or compact navigation/action row button shared between the main sidebar and the settings sidebar.
+## Key Components
+- **`AppColumnHeaderView`**: Unified top column header displaying an optional SF Symbol and localized title.
+- **`AppDivider`**: 1pt horizontal or vertical divider styled with `theme.divider`.
+- **`AppIconButton`**: Minimalist icon-only button with hover background pill (`iconButtonHoverPadding`) and localized tooltip (`.help(...)`).
+- **`AppScrollEdgeFadeModifier`**: Reusable view modifier (`.appScrollEdgeFade(...)`) that renders subtle top/bottom linear gradient masks when scrollable content overflows vertically.
+- **`AppSegmentedTabPicker` & `SegmentedTabState` & `AppSortState`**:
+  - `AppSegmentedTabItem`: Protocol for enum-driven tab items (`title`, `systemImage`, `tooltip`, `accessibilityID`).
+  - `AppSegmentedPickerConfig`: Value-type configuration (`labelStyle: .iconAndTitle | .iconOnly | .titleOnly`, `distribution: .compact | .equalWidth`, `showsTooltips: Bool`) with presets `.standard`, `.sortBarIconOnly`, and `.sortBarIconAndTitle`.
+  - `AppSortCriterion`, `AppSortOption<Criterion>`, & `AppSortState<Criterion>`: Generic capsule sort/filter state machine built on `SegmentedTabState` that guarantees the leading item is always `.reset` (`All / Reset Sort` with `AppSymbols.sortResetAll`), followed by domain criteria.
+  - `SegmentedTabState<Tab>`: Generic state machine handling available tabs, active selection, fallback on reconfiguration, and selection callbacks.
+  - `AppSegmentedTabPicker<Item>`: Capsule-shaped segmented control with smooth `matchedGeometryEffect` thumb transitions, equal-width or compact distribution, and optional tooltips.
+  - `AppTabPlaceholderView<Item>`: Centered icon + title placeholder view for active tabs and sort states.
+- **`AppSurfaceCardView`**: Rounded container card (`settingsCardCornerRadius`) with a 1pt subtle border (`borderSubtle`).
+- **`SidebarActionRowButton`**: Unified interactive row used across the main sidebar and settings navigation.

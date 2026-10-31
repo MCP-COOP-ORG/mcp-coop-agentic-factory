@@ -45,6 +45,22 @@ public enum AppSymbols: Sendable {
     public static let tabChanges = "plus.forwardslash.minus"
     public static let tabArtifacts = "cube.box"
 
+    // Иконки капсульной панели сортировки и фильтрации инспектора (Inspector Sort & Scope Bar)
+    public static let sortResetAll = "circle.grid.2x2"
+
+    public static let logSuccess = "checkmark.diamond"
+    public static let logInfo = "info.circle"
+    public static let logWarning = "exclamationmark.triangle"
+    public static let logError = "xmark.octagon"
+
+    public static let changeAdded = "plus.square"
+    public static let changeModified = "pencil.circle"
+
+    public static let artifactPlan = "list.clipboard"
+    public static let artifactWalkthrough = "checklist.checked"
+    public static let artifactImage = "photo"
+    public static let artifactAttachment = "paperclip"
+
     // Иконки режимов темы оформления (Settings -> Appearance)
     public static let themeSystem = "display"
     public static let themeLight = "sun.max"
@@ -77,4 +93,8 @@ public enum AppAnimations: Sendable {
     public static let chevronCollapsedDegrees: Double = 0
     /// Угол поворота шеврона в раскрытом состоянии.
     public static let chevronExpandedDegrees: Double = 90
+    /// Непрозрачность цветной статусной иконки в невыбранном состоянии (в покое).
+    public static let statusIconInactiveOpacity: Double = 0.72
+    /// Непрозрачность цветной статусной иконки в выбранном состоянии или при наведении курсора.
+    public static let statusIconActiveOpacity: Double = 1.0
 }
