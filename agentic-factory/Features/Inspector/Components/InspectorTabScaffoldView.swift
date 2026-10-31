@@ -25,7 +25,7 @@ public struct InspectorTabScaffoldView<Criterion: InspectorSortCriterion, Conten
     }
 
     public var body: some View {
-        VStack(alignment: .center, spacing: 0) {
+        VStack(alignment: .center, spacing: .zero) {
             // Центрированная капсула сортировки и фильтрации (1-й элемент всегда «Все / Сброс», все вкладки одинакового размера)
             AppSegmentedTabPicker(
                 items: viewModel.sortState.options,
@@ -58,9 +58,9 @@ public struct InspectorTabScaffoldView<Criterion: InspectorSortCriterion, Conten
 /// - автоматическое вычисление `ScrollEdgeFadeState` и наложение альфа-маски `.appScrollEdgeFade(...)` сверху и снизу.
 public struct InspectorItemStreamListView<
     Criterion: InspectorSortCriterion,
-    Item: InspectorCriterionAssociable,
+    Item: Identifiable & Equatable,
     RowContent: View
->: View where Item.Criterion == Criterion {
+>: View {
     @Bindable var viewModel: InspectorTabFeatureViewModel<Criterion>
     public let items: [Item]
     public let scrollViewAccessibilityID: String
@@ -129,12 +129,12 @@ public struct InspectorItemStreamListView<
 
 public extension InspectorTabScaffoldView {
     /// Универсальный инициализатор каркаса вкладки инспектора со встроенным вертикальным скролл-списком карточек (`Logs`, `Changes`, `Artifacts`).
-    init<Item: InspectorCriterionAssociable, RowContent: View>(
+    init<Item: Identifiable & Equatable, RowContent: View>(
         viewModel: InspectorTabFeatureViewModel<Criterion>,
         items: [Item],
         scrollViewAccessibilityID: String,
         @ViewBuilder rowContent: @escaping (Item) -> RowContent
-    ) where Item.Criterion == Criterion, Content == InspectorItemStreamListView<Criterion, Item, RowContent> {
+    ) where Content == InspectorItemStreamListView<Criterion, Item, RowContent> {
         self.init(viewModel: viewModel) {
             InspectorItemStreamListView(
                 viewModel: viewModel,

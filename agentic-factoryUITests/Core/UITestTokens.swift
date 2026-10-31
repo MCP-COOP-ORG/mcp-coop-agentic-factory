@@ -83,7 +83,15 @@ enum UITestTokens {
         static let inspectorChangesSortAll = "inspector.changes.sort.all"
         static let inspectorChangesSortAdded = "inspector.changes.sort.added"
         static let inspectorChangesSortModified = "inspector.changes.sort.modified"
+        static let inspectorChangesSortDeleted = "inspector.changes.sort.deleted"
         static let inspectorChangesContent = "inspector.changes.content"
+        static let inspectorChangesScrollView = "inspector.changes.scrollView"
+        static let inspectorChangesDirectoryHeaderPrefix = "inspector.changes.directory."
+        static let inspectorChangesFirstDirectoryHeader = "inspector.changes.directory.Features/AgentChanges/Views"
+        static let inspectorChangesSecondDirectoryHeader = "inspector.changes.directory.Features/Inspector/Views"
+        static let inspectorChangesRowAdded = "inspector.changes.row.added"
+        static let inspectorChangesRowModified = "inspector.changes.row.modified"
+        static let inspectorChangesRowDeleted = "inspector.changes.row.deleted"
 
         static let inspectorArtifactsSortBar = "inspector.artifacts.sortBar"
         static let inspectorArtifactsSortAll = "inspector.artifacts.sort.all"
@@ -138,6 +146,11 @@ enum UITestTokens {
         static let mainAgentBadge = "[MA]:"
         static let subAgent1Badge = "[SA-1]:"
         static let subAgent2Badge = "[SA-2]:"
+
+        static let sampleAddedDiffCount = "+64"
+        static let sampleModifiedAddedDiffCount = "+18"
+        static let sampleModifiedDeletedDiffCount = "-7"
+        static let sampleDeletedDiffCount = "-29"
     }
 
     // Тестовые строки ввода для проверки композера промпта (только цифры и пробелы — независимы от системной раскладки клавиатуры RU/EN)

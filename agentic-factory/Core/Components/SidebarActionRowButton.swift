@@ -9,7 +9,7 @@ import SwiftUI
 
 /// Универсальная адаптивная кнопка-строка навигации без стеклянной обводки (DRY):
 /// - В развёрнутом режиме (`isCompact == false`) занимает всю ширину колонки с поддержкой `isSelected` и `isHovered`,
-///   опциональной иконкой `systemImage` и выравниванием по левому и правому краям.
+///   опциональной иконкой `systemImage` и показом тултипа только если текст строки не помещается (или если задана подсказка с шорткатом, отличная от `title`).
 /// - В компактной полоске (`isCompact == true`) отображает только иконку с тултипом.
 struct SidebarActionRowButton: View {
     let title: String
@@ -24,6 +24,15 @@ struct SidebarActionRowButton: View {
 
     private var isHighlighted: Bool {
         isHovered || isSelected
+    }
+
+    /// Если в развёрнутом режиме передан `tooltip` с горячей клавишей (например, `"New Conversation (⌘N)"`), отличный от `title`,
+    /// показываем его на кнопке; если `tooltip` совпадает с `title` или пустой — тултип покажется автоматически через `AppTruncatedTextView` только при усечении текста.
+    private var explicitShortcutTooltip: String {
+        guard !tooltip.isEmpty, tooltip != title else {
+            return ""
+        }
+        return tooltip
     }
 
     var body: some View {
@@ -44,9 +53,13 @@ struct SidebarActionRowButton: View {
                         Image(systemName: systemImage)
                             .imageScale(.medium)
                     }
-                    Text(title)
-                        .font(theme.typography.body)
-                    Spacer(minLength: 0)
+                    AppTruncatedTextView(
+                        title,
+                        font: theme.typography.body,
+                        foregroundStyle: isHighlighted ? theme.textPrimary : theme.textSecondary,
+                        truncationMode: .tail,
+                        tooltipText: tooltip.isEmpty ? title : tooltip
+                    )
                 }
                 .foregroundStyle(isHighlighted ? theme.textPrimary : theme.textSecondary)
                 .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
@@ -60,7 +73,7 @@ struct SidebarActionRowButton: View {
             }
             .buttonStyle(.plain)
             .controlSize(.large)
-            .help(tooltip)
+            .help(explicitShortcutTooltip)
             .onHover { hovering in
                 isHovered = hovering
             }

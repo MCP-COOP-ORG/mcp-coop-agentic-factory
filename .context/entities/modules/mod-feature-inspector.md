@@ -6,7 +6,7 @@ created: 2026-10-29
 updated: 2026-10-31
 author: agent
 tags: [swiftui, inspector, logs, changes, artifacts, domain, sort]
-depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, mod-core-components]
+depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, mod-core-components, mod-feature-agent-logs, mod-feature-agent-changes]
 ---
 
 # Inspector Feature (`Features/Inspector` & `Domain/Models`)
@@ -16,17 +16,14 @@ The auxiliary column of the main window (`30%` of the workspace split width, min
 
 ## Architecture & Responsibilities
 - **`InspectorDomainModels` (`Domain/Models/InspectorDomainModels.swift`)**:
-  - Pure `Foundation` (`Sendable`, `Equatable`, `Codable`, `CaseIterable`, `Identifiable`) domain category models:
-    - `AgentLogLevel` (`.success`, `.info`, `.warning`, `.error`)
-    - `WorkspaceChangeKind` (`.added`, `.modified`)
-    - `AgentArtifactKind` (`.plan`, `.walkthrough`, `.image`, `.attachment`)
+  - Pure `Foundation` (`Sendable`, `Equatable`) protocol `InspectorCriterionAssociable` and `AgentArtifactKind` (`.plan`, `.walkthrough`, `.image`, `.attachment`).
 - **`InspectorTab` (`Models/InspectorTab.swift`)**:
   - Conforms to `AppSegmentedTabItem` with cases `.logs`, `.changes`, and `.artifacts`.
 - **`InspectorSortCriteria` (`Models/InspectorSortCriteria.swift`)**:
-  - Maps `AgentLogLevel`, `WorkspaceChangeKind`, and `AgentArtifactKind` to `AppSortCriterion` (`title`, `systemImage`, `accessibilityID`).
+  - Defines `InspectorSortCriterion` and maps `AgentArtifactKind` to `InspectorSortCriterion`.
 - **`InspectorViewModel` & `InspectorTabFeatureViewModel<Criterion>` (`ViewModels/InspectorViewModel.swift`)**:
-  - `@Observable @MainActor` coordinator managing top tab state via `SegmentedTabState<InspectorTab>` and holding isolated per-tab feature ViewModels (`LogsInspectorViewModel`, `ChangesInspectorViewModel`, `ArtifactsInspectorViewModel`) so each tab preserves its sort state across tab switches.
-- **`InspectorTabScaffoldView` (`Components/InspectorTabScaffoldView.swift`)**:
-  - Reusable borderless scaffold rendering the centered top capsule sort bar (`AppSegmentedTabPicker`) and bottom feature content area without a horizontal divider.
-- **`InspectorView`, `LogsInspectorView`, `ChangesInspectorView`, `ArtifactsInspectorView` (`Views/`)**:
-  - Renders the centered `AppSegmentedTabPicker` header and routes the `AppSurfaceCardView` container to the active tab's isolated feature view (`LogsInspectorView`, `ChangesInspectorView`, or `ArtifactsInspectorView`).
+  - `@Observable @MainActor` coordinator managing top tab state via `SegmentedTabState<InspectorTab>` and holding isolated per-tab feature ViewModels (`AgentLogsViewModel`, `AgentChangesViewModel`, `ArtifactsInspectorViewModel`) so each tab preserves its sort state across tab switches.
+- **`InspectorTabScaffoldView` & `InspectorItemStreamListView` (`Components/InspectorTabScaffoldView.swift`)**:
+  - Reusable borderless scaffold rendering the centered top capsule sort bar (`AppSegmentedTabPicker`) and scrollable animated stream list (`InspectorItemStreamListView`) with top/bottom scroll-edge fade masks (`100% DRY` across `AgentLogsView` and `AgentChangesView`).
+- **`InspectorView` & `ArtifactsInspectorView` (`Views/`)**:
+  - Renders the centered `AppSegmentedTabPicker` header and routes the `AppSurfaceCardView` container to the active tab's isolated feature view (`AgentLogsView`, `AgentChangesView`, or `ArtifactsInspectorView`).

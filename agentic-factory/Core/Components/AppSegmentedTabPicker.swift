@@ -2,10 +2,44 @@
 //  AppSegmentedTabPicker.swift
 //  MCP Coop: Agentic Factory
 //  Core/Components
-//  Универсальный тематический сегментированный переключатель вкладок и капсульной сортировки, единая модель состояния и компонент заглушки (SOLID / Open-Closed / DRY)
+//  Универсальный тематический сегментированный переключатель вкладок и капсульной сортировки, единая модель состояния, компонент иконки и заглушки (SOLID / Open-Closed / DRY)
 //
 
 import SwiftUI
+
+/// Единый переиспользуемый компонент рендеринга SF Symbol с поддержкой одноцветного и палитрового (`.palette`) режимов (100% DRY).
+/// Исключает дублирование логики `symbolRenderingMode(.palette)` между `AppSegmentedTabButton`, `AppTabPlaceholderView` и `AgentChangeKind.styledStatusIcon`.
+public struct AppPaletteSymbolView: View {
+    public let systemImage: String
+    public let font: Font
+    public let primaryCutoutColor: Color?
+    public let symbolColor: Color
+
+    public init(
+        systemImage: String,
+        font: Font,
+        primaryCutoutColor: Color? = nil,
+        symbolColor: Color
+    ) {
+        self.systemImage = systemImage
+        self.font = font
+        self.primaryCutoutColor = primaryCutoutColor
+        self.symbolColor = symbolColor
+    }
+
+    public var body: some View {
+        if let primaryCutoutColor {
+            Image(systemName: systemImage)
+                .symbolRenderingMode(.palette)
+                .font(font)
+                .foregroundStyle(primaryCutoutColor, symbolColor)
+        } else {
+            Image(systemName: systemImage)
+                .font(font)
+                .foregroundStyle(symbolColor)
+        }
+    }
+}
 
 /// Контракт элемента вкладки или кнопки сортировки для универсального переключателя `AppSegmentedTabPicker`.
 /// Позволяет конфигурировать любые наборы вкладок и фильтров из ViewModel без изменения UI-компонента (Open-Closed).
@@ -15,12 +49,18 @@ public protocol AppSegmentedTabItem: Identifiable, Equatable {
     var tooltip: String { get }
     var accessibilityID: String { get }
     func symbolColor(in theme: any ThemePalette) -> Color?
+    /// Возвращает первичный цвет выреза палитры (`symbolRenderingMode(.palette)`) для залитых символов (например, белая буква `A` / `D` внутри квадрата `a.square.fill` / `d.square.fill`).
+    func symbolPrimaryCutoutColor(in theme: any ThemePalette) -> Color?
+    /// Позволяет переопределить размер шрифта иконки только для конкретных элементов (например, `18pt` для буквенных бейджей `A` / `M` / `D`), не трогая остальные иконки.
+    func customSymbolFont(in theme: any ThemePalette) -> Font?
 }
 
 public extension AppSegmentedTabItem {
     var systemImage: String? { nil }
     var tooltip: String { title }
     func symbolColor(in theme: any ThemePalette) -> Color? { nil }
+    func symbolPrimaryCutoutColor(in theme: any ThemePalette) -> Color? { nil }
+    func customSymbolFont(in theme: any ThemePalette) -> Font? { nil }
 }
 
 /// Режим отображения содержимого кнопок внутри `AppSegmentedTabPicker`.
@@ -87,11 +127,15 @@ public protocol AppSortCriterion: Identifiable, CaseIterable, Equatable {
     var shortcutHint: String? { get }
     var accessibilityID: String { get }
     func symbolColor(in theme: any ThemePalette) -> Color?
+    func symbolPrimaryCutoutColor(in theme: any ThemePalette) -> Color?
+    func customSymbolFont(in theme: any ThemePalette) -> Font?
 }
 
 public extension AppSortCriterion {
     var shortcutHint: String? { nil }
     func symbolColor(in theme: any ThemePalette) -> Color? { nil }
+    func symbolPrimaryCutoutColor(in theme: any ThemePalette) -> Color? { nil }
+    func customSymbolFont(in theme: any ThemePalette) -> Font? { nil }
 }
 
 /// Универсальный элемент капсульной панели сортировки, гарантирующий на уровне типов,
@@ -156,6 +200,24 @@ public enum AppSortOption<Criterion: AppSortCriterion>: AppSegmentedTabItem {
             return nil
         case let .criterion(criterion):
             return criterion.symbolColor(in: theme)
+        }
+    }
+
+    public func symbolPrimaryCutoutColor(in theme: any ThemePalette) -> Color? {
+        switch self {
+        case .reset:
+            return nil
+        case let .criterion(criterion):
+            return criterion.symbolPrimaryCutoutColor(in: theme)
+        }
+    }
+
+    public func customSymbolFont(in theme: any ThemePalette) -> Font? {
+        switch self {
+        case .reset:
+            return nil
+        case let .criterion(criterion):
+            return criterion.customSymbolFont(in: theme)
         }
     }
 }
@@ -334,6 +396,8 @@ public struct AppSegmentedTabPicker<Item: AppSegmentedTabItem>: View {
                     title: item.title,
                     systemImage: item.systemImage,
                     customSymbolColor: item.symbolColor(in: theme),
+                    primaryCutoutColor: item.symbolPrimaryCutoutColor(in: theme),
+                    customSymbolFont: item.customSymbolFont(in: theme),
                     tooltip: item.tooltip,
                     config: config,
                     isSelected: item == selectedItem,
@@ -405,9 +469,12 @@ public struct AppTabPlaceholderView<Item: AppSegmentedTabItem>: View {
     public var body: some View {
         HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
             if let systemImage = tab.systemImage {
-                Image(systemName: systemImage)
-                    .font(theme.typography.windowTitle)
-                    .foregroundStyle(tab.symbolColor(in: theme) ?? theme.textSecondary)
+                AppPaletteSymbolView(
+                    systemImage: systemImage,
+                    font: theme.typography.windowTitle,
+                    primaryCutoutColor: tab.symbolPrimaryCutoutColor(in: theme),
+                    symbolColor: tab.symbolColor(in: theme) ?? theme.textSecondary
+                )
             }
 
             Text(tab.title)
@@ -425,6 +492,8 @@ private struct AppSegmentedTabButton: View {
     let title: String
     let systemImage: String?
     let customSymbolColor: Color?
+    let primaryCutoutColor: Color?
+    let customSymbolFont: Font?
     let tooltip: String
     let config: AppSegmentedPickerConfig
     let isSelected: Bool
@@ -441,12 +510,15 @@ private struct AppSegmentedTabButton: View {
         return isHovered ? theme.textPrimary : theme.textSecondary
     }
 
+    private var activeSymbolOpacity: Double {
+        (isSelected || isHovered)
+            ? AppAnimations.statusIconActiveOpacity
+            : AppAnimations.statusIconInactiveOpacity
+    }
+
     private var iconForegroundColor: Color {
         if let customSymbolColor {
-            let opacity = (isSelected || isHovered)
-                ? AppAnimations.statusIconActiveOpacity
-                : AppAnimations.statusIconInactiveOpacity
-            return customSymbolColor.opacity(opacity)
+            return customSymbolColor.opacity(activeSymbolOpacity)
         }
         return textForegroundColor
     }
@@ -479,12 +551,19 @@ private struct AppSegmentedTabButton: View {
         }
     }
 
+    private func renderedSymbol(_ systemImage: String) -> some View {
+        AppPaletteSymbolView(
+            systemImage: systemImage,
+            font: customSymbolFont ?? theme.typography.sectionHeader,
+            primaryCutoutColor: primaryCutoutColor,
+            symbolColor: iconForegroundColor
+        )
+    }
+
     @ViewBuilder
     private var buttonLabel: some View {
         if isUniformIconSlot, let systemImage {
-            Image(systemName: systemImage)
-                .font(theme.typography.sectionHeader)
-                .foregroundStyle(iconForegroundColor)
+            renderedSymbol(systemImage)
                 .frame(
                     width: theme.dimensions.segmentedSortIconSlotWidth,
                     height: theme.dimensions.segmentedSortIconSlotHeight
@@ -492,9 +571,7 @@ private struct AppSegmentedTabButton: View {
         } else {
             HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
                 if showsIcon, let systemImage {
-                    Image(systemName: systemImage)
-                        .font(theme.typography.sectionHeader)
-                        .foregroundStyle(iconForegroundColor)
+                    renderedSymbol(systemImage)
                 }
 
                 if showsTitle {

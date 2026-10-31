@@ -197,6 +197,14 @@ public enum AppStrings {
         )
     }
 
+    public static var inspectorChangesSortDeletedTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.sort.changes.deleted",
+            defaultValue: "Deleted Files",
+            comment: "Sort/filter criterion title for Deleted files in the Changes inspector tab"
+        )
+    }
+
     public static var inspectorArtifactsSortPlanTitle: String {
         LanguageManager.shared.localized(
             "inspector.sort.artifacts.plan",

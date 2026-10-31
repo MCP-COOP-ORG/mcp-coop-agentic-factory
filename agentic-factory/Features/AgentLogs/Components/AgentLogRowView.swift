@@ -2,7 +2,7 @@
 //  AgentLogRowView.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentLogs/Components
-//  Карточка отдельной записи в потоке логов ИИ-агента: тонкий семантический бордер, иконка статуса, бейдж [MA]:/[SA-1]:, однострочный текст с троеточием и тултип при наведении (Clean Architecture / Zero Magic Numbers)
+//  Карточка отдельной записи в потоке логов ИИ-агента: тонкий семантический бордер, иконка статуса, бейдж [MA]:/[SA-1]:, однострочный текст с троеточием, консистентный переход textSecondary -> textPrimary при ховере и тултип только при усечении текста (Clean Architecture / Zero Magic Numbers)
 //
 
 import SwiftUI
@@ -10,8 +10,8 @@ import SwiftUI
 /// Изолированный UI-компонент одной строки-карточки лога работы ИИ-агента (`Features/AgentLogs/Components`).
 /// Формат строки:
 /// `[Иконка статуса] [MA]: Текст лога в одну строку с усечением троеточием...`
-/// Рамка карточки (`1pt`) окрашена в семантический цвет уровня лога (`statusSuccess`, `statusInfo`, `statusWarning`, `statusError`),
-/// а при наведении курсора (`onHover`) плавно подсвечивается и показывает полный текст лога в нативном тултипе (`.help(...)`).
+/// В состоянии покоя текст и иконка приглушены (`textSecondary` / `statusIconInactiveOpacity`), как в верхних табах и сайдбаре,
+/// а при наведении курсора (`onHover`) плавно становятся яркими (`textPrimary` / `statusIconActiveOpacity`) и показывают полный текст лога в нативном тултипе только если сообщение было усечено.
 public struct AgentLogRowView: View {
     public let entry: AgentLogEntry
     public let accessibilityID: String
@@ -33,25 +33,29 @@ public struct AgentLogRowView: View {
         let borderOpacity = isHovered
             ? AppAnimations.logRowBorderHoverOpacity
             : AppAnimations.logRowBorderIdleOpacity
+        let iconOpacity = isHovered
+            ? AppAnimations.statusIconActiveOpacity
+            : AppAnimations.statusIconInactiveOpacity
 
         HStack(alignment: .center, spacing: dimensions.inspectorLogRowItemSpacing) {
             Image(systemName: entry.level.systemImage)
                 .font(theme.typography.sectionHeader)
-                .foregroundStyle(statusColor)
+                .foregroundStyle(statusColor.opacity(iconOpacity))
                 .accessibilityHidden(true)
 
             Text(entry.actorTag.formattedBadge)
                 .font(theme.typography.logActorBadge)
-                .foregroundStyle(theme.textSecondary)
+                .foregroundStyle(isHovered ? theme.textSecondary : theme.textMuted)
                 .fixedSize(horizontal: true, vertical: false)
 
-            Text(entry.message)
-                .font(theme.typography.logMessage)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier(accessibilityID)
+            AppTruncatedTextView(
+                entry.message,
+                font: theme.typography.logMessage,
+                foregroundStyle: isHovered ? theme.textPrimary : theme.textSecondary,
+                truncationMode: .tail,
+                tooltipText: entry.fullTooltipText,
+                accessibilityID: accessibilityID
+            )
         }
         .padding(.horizontal, dimensions.inspectorLogRowHorizontalPadding)
         .padding(.vertical, dimensions.inspectorLogRowVerticalPadding)
@@ -84,6 +88,5 @@ public struct AgentLogRowView: View {
                 isHovered = hovering
             }
         }
-        .help(entry.fullTooltipText)
     }
 }

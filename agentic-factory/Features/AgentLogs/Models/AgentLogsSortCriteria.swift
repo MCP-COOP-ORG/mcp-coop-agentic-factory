@@ -11,6 +11,7 @@ extension AgentLogLevel: InspectorSortCriterion {
     public static let resetAccessibilityID = AppAccessibilityIDs.inspectorLogsSortAll
     public static let sortBarAccessibilityID = AppAccessibilityIDs.inspectorLogsSortBar
     public static let contentAccessibilityID = AppAccessibilityIDs.inspectorLogsContent
+    public static let rowAccessibilityPrefix = AppAccessibilityIDs.inspectorLogsRowPrefix
 
     @MainActor
     public var title: String {

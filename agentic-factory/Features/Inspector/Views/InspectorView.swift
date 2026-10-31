@@ -9,7 +9,7 @@ import SwiftUI
 
 /// Независимая колонка инспектора (`Inspector`, 30% ширины рабочего пространства, минимум 200pt).
 /// Содержит переключатель вкладок (`Logs`, `Changes`, `Artifacts`) в верхней шапке и выделенную карточку (`AppSurfaceCardView`),
-/// внутри которой отображается изолированная фича активной вкладки (`AgentLogsView`, `ChangesInspectorView`, `ArtifactsInspectorView`).
+/// внутри которой отображается изолированная фича активной вкладки (`AgentLogsView`, `AgentChangesView`, `ArtifactsInspectorView`).
 public struct InspectorView: View {
     public let width: CGFloat
 
@@ -60,7 +60,7 @@ public struct InspectorView: View {
         case .logs:
             AgentLogsView(viewModel: viewModel.logsViewModel)
         case .changes:
-            ChangesInspectorView(viewModel: viewModel.changesViewModel)
+            AgentChangesView(viewModel: viewModel.changesViewModel)
         case .artifacts:
             ArtifactsInspectorView(viewModel: viewModel.artifactsViewModel)
         }

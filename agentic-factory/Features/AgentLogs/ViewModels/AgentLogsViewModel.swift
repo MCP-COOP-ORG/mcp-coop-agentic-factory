@@ -131,12 +131,9 @@ public final class AgentLogsViewModel: InspectorTabViewModelDelegating {
         tabViewModel.resetScrollFadeState()
     }
 
-    /// Возвращает стабильный идентификатор доступности (`accessibilityIdentifier`) для строки лога (`DRY` через `AgentLogLevel.rowAccessibilityID`).
+    /// Возвращает стабильный идентификатор доступности (`accessibilityIdentifier`) для строки лога (`DRY` через `resolveRowAccessibilityID`).
     public func rowAccessibilityID(for entry: AgentLogEntry) -> String {
-        if DefaultSampleIDs.primarySampleIDs.contains(entry.id) {
-            return entry.level.rowAccessibilityID
-        }
-        return AppAccessibilityIDs.inspectorLogsRowPrefix + entry.id.uuidString
+        resolveRowAccessibilityID(for: entry, primarySampleIDs: DefaultSampleIDs.primarySampleIDs)
     }
 
     /// Возвращает локализованный демонстрационный текст для указанного уровня лога (`DRY`).

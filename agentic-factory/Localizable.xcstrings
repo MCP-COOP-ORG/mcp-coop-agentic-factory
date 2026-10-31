@@ -253,6 +253,24 @@
         }
       }
     },
+    "inspector.sort.changes.deleted" : {
+      "comment" : "Sort/filter criterion title for Deleted files in the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted Files"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалённые файлы"
+          }
+        }
+      }
+    },
     "inspector.sort.changes.modified" : {
       "comment" : "Sort/filter criterion title for Modified files in the Changes inspector tab",
       "extractionState" : "manual",

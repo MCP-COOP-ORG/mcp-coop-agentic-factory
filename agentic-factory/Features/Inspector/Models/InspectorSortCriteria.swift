@@ -2,53 +2,24 @@
 //  InspectorSortCriteria.swift
 //  MCP Coop: Agentic Factory
 //  Features/Inspector/Models
-//  Контракт критерия сортировки вкладок инспектора InspectorSortCriterion и адаптация категорий Changes и Artifacts (Clean Architecture / SOLID)
+//  Контракт критерия сортировки вкладок инспектора InspectorSortCriterion и адаптация категорий Artifacts (Clean Architecture / SOLID / DRY)
 //
 
 import SwiftUI
 
 /// Специализированный контракт критерия сортировки вкладки инспектора,
-/// инкапсулирующий идентификаторы доступности самой панели, кнопки сброса и контентной области (SRP / Zero Boilerplate).
+/// инкапсулирующий идентификаторы доступности самой панели, кнопки сброса, контентной области и строк элементов (SRP / Zero Boilerplate).
 public protocol InspectorSortCriterion: AppSortCriterion {
     static var resetAccessibilityID: String { get }
     static var sortBarAccessibilityID: String { get }
     static var contentAccessibilityID: String { get }
+    static var rowAccessibilityPrefix: String { get }
+    var rowAccessibilityID: String { get }
 }
 
-// MARK: - Changes: Статусы изменённых файлов (WorkspaceChangeKind -> InspectorSortCriterion)
-
-extension WorkspaceChangeKind: InspectorSortCriterion {
-    public static let resetAccessibilityID = AppAccessibilityIDs.inspectorChangesSortAll
-    public static let sortBarAccessibilityID = AppAccessibilityIDs.inspectorChangesSortBar
-    public static let contentAccessibilityID = AppAccessibilityIDs.inspectorChangesContent
-
-    @MainActor
-    public var title: String {
-        switch self {
-        case .added:
-            return AppStrings.inspectorChangesSortAddedTitle
-        case .modified:
-            return AppStrings.inspectorChangesSortModifiedTitle
-        }
-    }
-
-    public var systemImage: String {
-        switch self {
-        case .added:
-            return AppSymbols.changeAdded
-        case .modified:
-            return AppSymbols.changeModified
-        }
-    }
-
-    public var accessibilityID: String {
-        switch self {
-        case .added:
-            return AppAccessibilityIDs.inspectorChangesSortAdded
-        case .modified:
-            return AppAccessibilityIDs.inspectorChangesSortModified
-        }
-    }
+public extension InspectorSortCriterion {
+    static var rowAccessibilityPrefix: String { "" }
+    var rowAccessibilityID: String { accessibilityID }
 }
 
 // MARK: - Artifacts: Типы артефактов агента (AgentArtifactKind -> InspectorSortCriterion)

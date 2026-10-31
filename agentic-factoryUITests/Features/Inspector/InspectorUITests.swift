@@ -46,20 +46,22 @@ final class InspectorUITests: BaseUITestCase {
         logsSortErrorButton.click()
         logsSortAllButton.click()
 
-        // 2. Переключаемся на вкладку Changes и проверяем её капсулу сортировки (All / Added / Modified)
+        // 2. Переключаемся на вкладку Changes и проверяем её капсулу сортировки (All / Added / Modified / Deleted) и скролл-список папок
         changesTabButton.click()
         let changesSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesSortBar].firstMatch
         let changesSortAllButton = app.buttons[UITestTokens.IDs.inspectorChangesSortAll].firstMatch
         let changesSortModifiedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortModified].firstMatch
-        let changesContent = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesContent].firstMatch
+        let changesSortDeletedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortDeleted].firstMatch
+        let changesScrollView = app.scrollViews[UITestTokens.IDs.inspectorChangesScrollView].firstMatch
 
         XCTAssertTrue(changesSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
         XCTAssertTrue(changesSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Changes")
         XCTAssertTrue(changesSortModifiedButton.exists, "Кнопка фильтрации Modified Files должна существовать в Changes")
-        XCTAssertEqual(changesContent.label, UITestTokens.Titles.sortAll)
+        XCTAssertTrue(changesSortDeletedButton.exists, "Кнопка фильтрации Deleted Files должна существовать в Changes")
+        XCTAssertTrue(changesScrollView.exists, "Скролл-область вкладки Changes должна существовать")
 
         changesSortModifiedButton.click()
-        XCTAssertEqual(changesContent.label, UITestTokens.Titles.sortChangesModified)
+        changesSortAllButton.click()
 
         // 3. Переключаемся на вкладку Artifacts и проверяем её капсулу сортировки (All / Plans / Walkthroughs / Images / Attachments)
         artifactsTabButton.click()

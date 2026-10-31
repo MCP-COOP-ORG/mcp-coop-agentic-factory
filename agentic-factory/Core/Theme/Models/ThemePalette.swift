@@ -30,6 +30,8 @@ public protocol ThemePalette: Sendable {
     var statusInfo: Color { get }
     var statusWarning: Color { get }
     var statusError: Color { get }
+    /// Контрастный цвет внутреннего выреза буквы на залитых статусных бейджах (`a.square.fill`, `d.square.fill`).
+    var statusBadgeCutout: Color { get }
 
     // MARK: - Границы и разделители (Borders & Dividers)
     var borderSubtle: Color { get }
@@ -99,14 +101,20 @@ public struct ThemeDimensions: Sendable {
     public let inspectorListVerticalPadding: CGFloat
     /// Вертикальный интервал между карточками логов/элементов в списке инспектора (`8pt`).
     public let inspectorListVerticalSpacing: CGFloat
-    /// Радиус скругления карточки отдельной записи лога в инспекторе (`8pt`).
+    /// Радиус скругления карточки отдельной записи лога или папки в инспекторе (`8pt`).
     public let inspectorLogRowCornerRadius: CGFloat
-    /// Горизонтальный внутренний отступ карточки отдельной записи лога (`10pt`).
+    /// Горизонтальный внутренний отступ карточки отдельной записи лога или папки (`10pt`).
     public let inspectorLogRowHorizontalPadding: CGFloat
-    /// Вертикальный внутренний отступ карточки отдельной записи лога (`8pt`).
+    /// Вертикальный внутренний отступ карточки отдельной записи лога или папки (`8pt`).
     public let inspectorLogRowVerticalPadding: CGFloat
-    /// Горизонтальный интервал между иконкой статуса, бейджем агента `[MA]:` и текстом лога (`6pt`).
+    /// Горизонтальный интервал между иконкой, текстом и счётчиками в строке инспектора (`6pt`).
     public let inspectorLogRowItemSpacing: CGFloat
+    /// Компактный вертикальный внутренний отступ строки изменённого файла внутри карточки папки (`6pt`).
+    public let inspectorChangesFileRowVerticalPadding: CGFloat
+    /// Фиксированная ширина слота иконки папки в шапке группы `Changes` (`14pt`).
+    public let inspectorChangesFileIconWidth: CGFloat
+    /// Ширина слота буквенного бейджа статуса файла (`A` / `M` / `D`, 18pt шрифт) в стиле Xcode (`22pt`).
+    public let inspectorChangesStatusBadgeIconWidth: CGFloat
     /// Высота мягкой градиентной маски затухания краёв скролла внутри вкладок инспектора (`18pt`).
     public let inspectorListScrollFadeHeight: CGFloat
     /// Фиксированная одинаковая ширина каждой ячейки-кнопки в иконочной капсуле сортировки (`34pt`).
@@ -264,6 +272,9 @@ public struct ThemeDimensions: Sendable {
         inspectorLogRowHorizontalPadding: 10,
         inspectorLogRowVerticalPadding: 8,
         inspectorLogRowItemSpacing: 6,
+        inspectorChangesFileRowVerticalPadding: 6,
+        inspectorChangesFileIconWidth: 14,
+        inspectorChangesStatusBadgeIconWidth: 22,
         inspectorListScrollFadeHeight: 18,
         segmentedSortIconSlotWidth: 34,
         segmentedSortIconSlotHeight: 24,
@@ -325,10 +336,12 @@ public struct ThemeTypography: Sendable {
     public let sectionHeader: Font
     public let body: Font
     public let chevron: Font
-    /// Моноширинный полужирный шрифт для префикса роли агента (`[MA]:`, `[SA-1]:`) в карточке лога.
+    /// Моноширинный полужирный шрифт для префикса роли агента (`[MA]:`, `[SA-1]:`) и счётчиков диффа (`+N` / `-M`).
     public let logActorBadge: Font
-    /// Компактный читаемый шрифт для текста сообщения внутри карточки лога инспектора.
+    /// Компактный читаемый шрифт для текста сообщения или имени файла внутри карточки инспектора.
     public let logMessage: Font
+    /// Шрифт `18pt` специально для буквенных бейджей статуса файла (`A` / `M` / `D`) в стиле Xcode (остальные иконки не затронуты).
+    public let changeStatusBadgeIcon: Font
 
     public static let standard = ThemeTypography(
         windowTitle: .headline,
@@ -337,11 +350,13 @@ public struct ThemeTypography: Sendable {
         body: .body,
         chevron: .caption2.weight(.semibold),
         logActorBadge: .caption.monospaced().weight(.semibold),
-        logMessage: .subheadline
+        logMessage: .subheadline,
+        changeStatusBadgeIcon: .system(size: 18, weight: .medium)
     )
 }
 
 public extension ThemePalette {
+    var statusBadgeCutout: Color { .white }
     var dimensions: ThemeDimensions { .standard }
     var typography: ThemeTypography { .standard }
 }

@@ -35,7 +35,10 @@ public struct AgentLogsView: View {
 #Preview {
     let theme = WarmGraphiteTheme()
     return AgentLogsView(viewModel: AgentLogsViewModel())
-        .frame(width: 300, height: 420)
+        .frame(
+            width: theme.dimensions.sidebarIdealWidth,
+            height: theme.dimensions.previewSidebarHeight
+        )
         .background(theme.surfaceSidebar)
         .appTheme(theme)
 }

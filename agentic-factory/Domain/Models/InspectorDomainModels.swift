@@ -2,7 +2,7 @@
 //  InspectorDomainModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models
-//  Универсальный контракт фильтрации элементов инспектора и доменные категории Changes и Artifacts (Clean Architecture / Sendable)
+//  Универсальный контракт фильтрации элементов инспектора и доменные категории Artifacts (Clean Architecture / Sendable)
 //
 
 import Foundation
@@ -12,16 +12,6 @@ import Foundation
 public protocol InspectorCriterionAssociable: Identifiable, Equatable {
     associatedtype Criterion: Equatable
     var criterion: Criterion { get }
-}
-
-/// Категории изменений файлов в рабочей области проекта (`Changes`).
-public enum WorkspaceChangeKind: String, Sendable, Equatable, CaseIterable, Identifiable {
-    /// Новые созданные агентом или пользователем файлы.
-    case added
-    /// Модифицированные существующие файлы проекта.
-    case modified
-
-    public var id: String { rawValue }
 }
 
 /// Категории артефактов, создаваемых или используемых ИИ-агентом (`Artifacts`).

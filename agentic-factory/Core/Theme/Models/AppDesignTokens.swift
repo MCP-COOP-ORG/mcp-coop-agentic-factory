@@ -53,8 +53,10 @@ public enum AppSymbols: Sendable {
     public static let logWarning = "exclamationmark.triangle"
     public static let logError = "xmark.octagon"
 
-    public static let changeAdded = "plus.square"
-    public static let changeModified = "pencil.circle"
+    // Нативные иконки статусов изменений в стиле Xcode Source Control (A залитый / M контурный / D залитый)
+    public static let changeAdded = "a.square.fill"
+    public static let changeModified = "m.square"
+    public static let changeDeleted = "d.square.fill"
 
     public static let artifactPlan = "list.clipboard"
     public static let artifactWalkthrough = "checklist.checked"
@@ -77,7 +79,7 @@ public enum AppSystemURLs: Sendable {
 public enum AppSystemDefaults: Sendable {
     /// Системный ключ AppKit для управления задержкой перед появлением нативных тултипов (`.help(...)`) в миллисекундах.
     public static let initialToolTipDelayKey = "NSInitialToolTipDelay"
-    /// Задержка показа нативного тултипа для всего приложения: `1000 мс` (`1 секунда`).
+    /// Задержка показа нативного тултипа для всего приложения: `700 мс`.
     public static let initialToolTipDelayMilliseconds: Int = 700
 }
 
@@ -87,7 +89,7 @@ public enum AppAnimations: Sendable {
     public static let sidebarTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Быстрая анимация очистки поля ввода и микровзаимодействий.
     public static let microInteraction: Animation = .easeInOut(duration: 0.15)
-    /// Плавная анимация появления, удаления и фильтрации карточек в потоке логов инспектора (`Logs`).
+    /// Плавная анимация появления, удаления и фильтрации карточек в потоке инспектора (`Logs` / `Changes`).
     public static let logListTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Пульсирующая анимация индикатора активной записи голосового ввода.
     public static let voicePulse: Animation = .easeInOut(duration: 0.85).repeatForever(autoreverses: true)
@@ -111,6 +113,6 @@ public enum AppAnimations: Sendable {
     public static let logRowBorderIdleOpacity: Double = 0.48
     /// Непрозрачность тонкого цветного бордера карточки лога при наведении курсора (`onHover`).
     public static let logRowBorderHoverOpacity: Double = 0.88
-    /// Начальный масштаб карточки лога при анимации появления/исчезновения (`fade + slide + scale`).
+    /// Начальный масштаб карточки в инспекторе при анимации появления/исчезновения (`fade + slide + scale`).
     public static let logRowTransitionScale: CGFloat = 0.98
 }

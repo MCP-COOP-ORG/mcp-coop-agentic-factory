@@ -5,7 +5,7 @@ title: "Mirrored Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-10-30"
+updated_at: "2026-10-31"
 superseded_by: null
 tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests"]
 source_files:
@@ -16,12 +16,17 @@ source_files:
   - "agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift"
   - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
   - "agentic-factoryTests/Features/Inspector/ViewModels/InspectorViewModelTests.swift"
+  - "agentic-factoryTests/Features/AgentLogs/ViewModels/AgentLogsViewModelTests.swift"
+  - "agentic-factoryTests/Features/AgentChanges/ViewModels/AgentChangesViewModelTests.swift"
   - "agentic-factoryTests/Features/Settings/Models/SettingsSectionTests.swift"
   - "agentic-factoryTests/Features/Settings/ViewModels/SettingsViewModelTests.swift"
   - "agentic-factoryTests/Features/Sidebar/Models/SidebarModeTests.swift"
   - "agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift"
   - "agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift"
   - "agentic-factoryUITests/Core/UITestTokens.swift"
+  - "agentic-factoryUITests/Features/Inspector/InspectorUITests.swift"
+  - "agentic-factoryUITests/Features/AgentLogs/AgentLogsUITests.swift"
+  - "agentic-factoryUITests/Features/AgentChanges/AgentChangesUITests.swift"
   - "agentic-factoryUITests/Features/Settings/SettingsModalUITests.swift"
   - "agentic-factoryUITests/Features/Sidebar/SidebarUITests.swift"
 relations:
@@ -35,6 +40,10 @@ relations:
     target: "module:feature.workspace"
   - type: "DEPENDS_ON"
     target: "module:feature.inspector"
+  - type: "DEPENDS_ON"
+    target: "module:feature.agent-logs"
+  - type: "DEPENDS_ON"
+    target: "module:feature.agent-changes"
   - type: "DEPENDS_ON"
     target: "module:feature.detail-settings"
   - type: "GOVERNED_BY"
@@ -53,7 +62,9 @@ Provides 100% automated verification across Unit tests (`Swift Testing` framewor
   * `Core/Theme`: [`ThemeTypeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift), [`ThemeManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift)
   * `Features/Workspace`: [`WorkspaceViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift)
   * `Features/Inspector`: [`InspectorViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Inspector/ViewModels/InspectorViewModelTests.swift)
+  * `Features/AgentLogs`: [`AgentLogsViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/AgentLogs/ViewModels/AgentLogsViewModelTests.swift)
+  * `Features/AgentChanges`: [`AgentChangesViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/AgentChanges/ViewModels/AgentChangesViewModelTests.swift)
   * `Features/Settings`: [`SettingsSectionTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Settings/Models/SettingsSectionTests.swift), [`SettingsViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Settings/ViewModels/SettingsViewModelTests.swift)
   * `Features/Sidebar`: [`SidebarModeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/Models/SidebarModeTests.swift), [`SidebarSectionKindTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift), [`SidebarViewModelTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift)
 * **UI Tests (`agentic-factoryUITests`):**
-  * [`UITestTokens`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Core/UITestTokens.swift), [`SidebarUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Sidebar/SidebarUITests.swift), [`SettingsModalUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Settings/SettingsModalUITests.swift)
+  * [`UITestTokens`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Core/UITestTokens.swift), [`InspectorUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Inspector/InspectorUITests.swift), [`AgentLogsUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/AgentLogs/AgentLogsUITests.swift), [`AgentChangesUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/AgentChanges/AgentChangesUITests.swift), [`SidebarUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Sidebar/SidebarUITests.swift), [`SettingsModalUITests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryUITests/Features/Settings/SettingsModalUITests.swift)

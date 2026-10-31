@@ -10,7 +10,7 @@ import Observation
 
 /// Единый протокол-обёртка для ViewModel изолированной фичи вкладки инспектора (`Logs`, `Changes`, `Artifacts`).
 /// Обеспечивает 100% DRY без прокси-бойлерплейта: любая ViewModel вкладки, содержащая `tabViewModel: InspectorTabFeatureViewModel<Criterion>`,
-/// автоматически получает полный контракт управления капсульной сортировкой, фильтрацией и скролл-маской.
+/// автоматически получает полный контракт управления капсульной сортировкой, фильтрацией, скролл-маской и расчётом Accessibility ID строк.
 @MainActor
 public protocol InspectorTabViewModelDelegating: AnyObject {
     associatedtype Criterion: InspectorSortCriterion
@@ -51,6 +51,17 @@ public extension InspectorTabViewModelDelegating {
 
     func updateScrollFadeState(_ newState: ScrollEdgeFadeState) {
         tabViewModel.updateScrollFadeState(newState)
+    }
+
+    /// Единый метод расчёта стабильного `accessibilityIdentifier` для строки элемента в потоке инспектора (`Logs` / `Changes`) без дублирования кода (`100% DRY`).
+    func resolveRowAccessibilityID<Item: InspectorCriterionAssociable>(
+        for item: Item,
+        primarySampleIDs: Set<UUID>
+    ) -> String where Item.Criterion == Criterion, Item.ID == UUID {
+        if primarySampleIDs.contains(item.id) {
+            return item.criterion.rowAccessibilityID
+        }
+        return Criterion.rowAccessibilityPrefix + item.id.uuidString
     }
 }
 
@@ -142,9 +153,7 @@ public final class InspectorTabFeatureViewModel<Criterion: InspectorSortCriterio
     }
 }
 
-/// Специализированные типы ViewModel для вкладок инспектора.
-public typealias LogsInspectorViewModel = AgentLogsViewModel
-public typealias ChangesInspectorViewModel = InspectorTabFeatureViewModel<WorkspaceChangeKind>
+/// Специализированный тип ViewModel для вкладки `Artifacts` (пока используется обобщённый каркас).
 public typealias ArtifactsInspectorViewModel = InspectorTabFeatureViewModel<AgentArtifactKind>
 
 /// ViewModel независимой колонки инспектора (`Features/Inspector`),
@@ -157,7 +166,7 @@ public final class InspectorViewModel {
     private var tabState: SegmentedTabState<InspectorTab>
 
     public let logsViewModel: AgentLogsViewModel
-    public let changesViewModel: ChangesInspectorViewModel
+    public let changesViewModel: AgentChangesViewModel
     public let artifactsViewModel: ArtifactsInspectorViewModel
 
     public var availableTabs: [InspectorTab] { tabState.availableTabs }
@@ -174,7 +183,7 @@ public final class InspectorViewModel {
         initialTab: InspectorTab = .logs,
         sortPickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
         logsViewModel: AgentLogsViewModel? = nil,
-        changesViewModel: ChangesInspectorViewModel? = nil,
+        changesViewModel: AgentChangesViewModel? = nil,
         artifactsViewModel: ArtifactsInspectorViewModel? = nil,
         onTabSelected: ((InspectorTab) -> Void)? = nil
     ) {
@@ -184,7 +193,7 @@ public final class InspectorViewModel {
             onTabSelected: onTabSelected
         )
         self.logsViewModel = logsViewModel ?? AgentLogsViewModel(pickerConfig: sortPickerConfig)
-        self.changesViewModel = changesViewModel ?? ChangesInspectorViewModel(pickerConfig: sortPickerConfig)
+        self.changesViewModel = changesViewModel ?? AgentChangesViewModel(pickerConfig: sortPickerConfig)
         self.artifactsViewModel = artifactsViewModel ?? ArtifactsInspectorViewModel(pickerConfig: sortPickerConfig)
     }
 
