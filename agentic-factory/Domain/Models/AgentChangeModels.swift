@@ -66,6 +66,10 @@ public struct AgentDiffLineStat: Sendable, Equatable {
         self.count = max(0, count)
     }
 
+    public nonisolated static func == (lhs: AgentDiffLineStat, rhs: AgentDiffLineStat) -> Bool {
+        lhs.kind == rhs.kind && lhs.count == rhs.count
+    }
+
     /// Фабрика счётчика добавленных строк (`+N`).
     public static func added(_ count: Int) -> AgentDiffLineStat {
         AgentDiffLineStat(kind: .added, count: count)
