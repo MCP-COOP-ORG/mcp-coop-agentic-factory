@@ -17,7 +17,7 @@ final class AgentLogsUITests: BaseUITestCase {
         let app = launchApp()
 
         let logsSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorLogsSortBar].firstMatch
-        let logsScrollView = app.scrollViews[UITestTokens.IDs.inspectorLogsScrollView].firstMatch
+        let logsScrollView = app.descendants(matching: .any)[UITestTokens.IDs.inspectorLogsScrollView].firstMatch
 
         XCTAssertTrue(
             logsSortBar.waitForExistence(timeout: UITestTokens.launchWaitTimeout),

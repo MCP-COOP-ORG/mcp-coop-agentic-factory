@@ -24,7 +24,7 @@ final class AgentChangesUITests: BaseUITestCase {
         changesTabButton.click()
 
         let changesSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesSortBar].firstMatch
-        let changesScrollView = app.scrollViews[UITestTokens.IDs.inspectorChangesScrollView].firstMatch
+        let changesScrollView = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesScrollView].firstMatch
 
         XCTAssertTrue(
             changesSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),

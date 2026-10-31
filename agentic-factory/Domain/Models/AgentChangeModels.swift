@@ -2,114 +2,121 @@
 //  AgentChangeModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models
-//  Доменные модели отслеживания изменённых файлов ИИ-агента, сгруппированных по папкам рабочей области (Clean Architecture / Sendable / DRY / Zero Magic Strings)
+//  Чистые доменные модели отслеживания изменённых файлов ИИ-агента (AgentChanges): статус изменения, статистика строк, запись файла и группа папки без зависимости от SwiftUI (Clean Architecture / SOLID / DRY)
 //
 
 import Foundation
 
-/// Категории изменений файлов в рабочей области проекта (`Changes`), создаваемых или модифицируемых ИИ-агентом.
-public enum AgentChangeKind: String, Sendable, Equatable, CaseIterable, Identifiable {
-    /// Новые созданные агентом файлы (`+added`).
+/// Тип операции над файлом рабочей области, выполненной ИИ-агентом (Clean Architecture Domain Layer).
+/// Порядок кейсов задаёт канонический порядок кнопок в капсуле сортировки после кнопки «Все» (`All`):
+/// `Added` -> `Modified` -> `Deleted`.
+public enum AgentChangeKind: String, CaseIterable, Identifiable, Sendable {
+    /// Новый созданный файл (`+N` зелёным).
     case added
-    /// Модифицированные существующие файлы проекта (`+added/-deleted`).
+    /// Изменённый существующий файл (`+N` зелёным и `-M` красным).
     case modified
-    /// Удалённые агентом файлы проекта (`-deleted`).
+    /// Удалённый файл (`-M` красным).
     case deleted
 
     public var id: String { rawValue }
 }
 
-/// Тип счётчика строк диффа для единой `Equatable`-сущности `AgentDiffLineStat` (`100% DRY`).
-public enum AgentDiffLineStatKind: String, Sendable, Equatable {
+/// Семантические синтаксические токены форматирования счётчиков строк диффа в `AgentChanges` (Zero Magic Strings / Single Source of Truth).
+public enum AgentChangeSyntaxTokens: Sendable {
+    public static let addedLinesPrefix = "+"
+    public static let deletedLinesPrefix = "-"
+    public static let diffCountSeparator = "/"
+}
+
+/// Тип счётчика строк диффа у изменённого файла (`+N` добавленных или `-M` удалённых).
+public enum AgentDiffLineStatKind: String, Sendable, Equatable, Hashable {
     case added
     case deleted
 
-    /// Строго типизированный префикс знака счётчика (`+` или `-`) без магических литералов в коде.
-    public var signPrefix: String {
+    /// Канонический знаковый префикс счётчика (`+` или `-`).
+    public var prefix: String {
         switch self {
         case .added:
-            return AgentChangeSyntaxTokens.addedPrefix
+            return AgentChangeSyntaxTokens.addedLinesPrefix
         case .deleted:
-            return AgentChangeSyntaxTokens.deletedPrefix
+            return AgentChangeSyntaxTokens.deletedLinesPrefix
         }
     }
 }
 
-/// Строго типизированные доменные разделители и префиксы путей/диффа (Zero Magic Strings).
-public enum AgentChangeSyntaxTokens: Sendable {
-    public static let pathSeparator = "/"
-    public static let extensionDotCharacter: Character = "."
-    public static let diffCountSeparator = "/"
-    public static let addedPrefix = "+"
-    public static let deletedPrefix = "-"
-}
-
-/// Единая изолированная доменная `Equatable`-сущность счётчика строк диффа (`+N` или `-M`) без дублирования кода (`100% DRY`).
-/// Каждая строка файла хранит два независимых экземпляра (`addedStat` и `deletedStat`), чтобы изменение одного счётчика не вызывало ререндер всей строки.
-public struct AgentDiffLineStat: Sendable, Equatable {
+/// Независимая `Equatable`-модель одного счётчика строк диффа (`+N` или `-M`).
+/// Позволяет изолировать перерисовку зелёного (`+N`) и красного (`-M`) счётчиков в SwiftUI через `EquatableView`:
+/// если изменилось только число добавленных строк, компонент удалённых строк и имя файла не перерисовываются.
+public struct AgentDiffLineStat: Sendable, Equatable, Hashable {
     public let kind: AgentDiffLineStatKind
     public let count: Int
-
-    public var isVisible: Bool {
-        count > 0
-    }
-
-    public var formattedText: String? {
-        guard isVisible else {
-            return nil
-        }
-        return "\(kind.signPrefix)\(count)"
-    }
 
     public init(kind: AgentDiffLineStatKind, count: Int) {
         self.kind = kind
         self.count = max(0, count)
     }
 
-    public nonisolated static func == (lhs: AgentDiffLineStat, rhs: AgentDiffLineStat) -> Bool {
-        lhs.kind == rhs.kind && lhs.count == rhs.count
-    }
-
-    /// Фабрика счётчика добавленных строк (`+N`).
     public static func added(_ count: Int) -> AgentDiffLineStat {
         AgentDiffLineStat(kind: .added, count: count)
     }
 
-    /// Фабрика счётчика удалённых строк (`-M`).
     public static func deleted(_ count: Int) -> AgentDiffLineStat {
         AgentDiffLineStat(kind: .deleted, count: count)
     }
+
+    /// Отображается ли счётчик в строке файла (`count > 0`).
+    public var isVisible: Bool {
+        count > 0
+    }
+
+    /// Отформатированное строковое представление счётчика (`+64` или `-7`), либо `nil`, если `count == 0`.
+    public var formattedText: String? {
+        guard isVisible else {
+            return nil
+        }
+        return "\(kind.prefix)\(count)"
+    }
 }
 
-/// Неизменяемая доменная модель одного изменённого файла в потоке изменений инспектора (`Changes`).
-/// Подписана на `InspectorCriterionAssociable`, чтобы обобщённый фильтр `InspectorTabFeatureViewModel`
-/// фильтровал файлы по `kind: AgentChangeKind` без дублирования кода (DRY).
-public struct AgentChangedFileItem: Sendable, Identifiable, Equatable, InspectorCriterionAssociable {
+/// Неизменяемая доменная модель одного изменённого файла внутри папки рабочей области.
+/// Соблюдает строгие доменные инварианты счётчиков строк:
+/// - для `.added` учитываются только добавленные строки (`deletedLines == 0`),
+/// - для `.deleted` учитываются только удалённые строки (`addedLines == 0`),
+/// - для `.modified` допускаются и добавленные (`+N`), и удалённые (`-M`) строки.
+public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileNamedItem, Sendable, Equatable, Hashable {
     public let id: UUID
-    /// Относительный путь папки от корня текущей рабочей области (например, `Features/AgentChanges/Views`).
+    /// Относительный путь к папке рабочей области без завершающего слэша (например, `Features/Inspector/Views`).
     public let directoryPath: String
-    /// Имя файла с расширением (например, `AgentChangesView.swift`).
+    /// Имя файла с расширением (например, `InspectorView.swift`).
     public let fileName: String
-    /// Статус изменения документа (`.added`, `.modified`, `.deleted`).
+    /// Статус изменения файла (`.added`, `.modified`, `.deleted`).
     public let kind: AgentChangeKind
-    /// Независимая сущность счётчика добавленных строк (`+N`; для `.deleted` всегда `0`).
-    public let addedStat: AgentDiffLineStat
-    /// Независимая сущность счётчика удалённых строк (`-M`; для `.added` всегда `0`).
-    public let deletedStat: AgentDiffLineStat
+    /// Количество добавленных строк (`>= 0`). Для `.deleted` всегда равно `0`.
+    public let addedLines: Int
+    /// Количество удалённых строк (`>= 0`). Для `.added` всегда равно `0`.
+    public let deletedLines: Int
+    /// Временная метка фиксации изменения.
+    public let timestamp: Date
 
-    /// Количество добавленных строк (`+N`).
-    public var addedLines: Int { addedStat.count }
-    /// Количество удалённых строк (`-M`).
-    public var deletedLines: Int { deletedStat.count }
-
+    /// Соответствие `InspectorCriterionAssociable`: критерием фильтрации файла выступает его `kind`.
     public var criterion: AgentChangeKind { kind }
 
-    /// Полный относительный путь к файлу от корня рабочей области (`directoryPath/fileName`).
+    /// Независимый `Equatable`-счётчик добавленных строк (`+N`) для точечной перерисовки в UI.
+    public var addedStat: AgentDiffLineStat {
+        .added(addedLines)
+    }
+
+    /// Независимый `Equatable`-счётчик удалённых строк (`-M`) для точечной перерисовки в UI.
+    public var deletedStat: AgentDiffLineStat {
+        .deleted(deletedLines)
+    }
+
+    /// Полный относительный путь к файлу внутри рабочей области (`directoryPath/fileName`).
     public var relativePath: String {
-        if directoryPath.isEmpty || directoryPath == AgentChangeSyntaxTokens.pathSeparator {
+        guard !directoryPath.isEmpty, directoryPath != InspectorFileSyntaxTokens.rootDirectoryFallback else {
             return fileName
         }
-        return directoryPath + AgentChangeSyntaxTokens.pathSeparator + fileName
+        return "\(directoryPath)\(InspectorFileSyntaxTokens.pathSeparatorCharacter)\(fileName)"
     }
 
     public init(
@@ -118,55 +125,58 @@ public struct AgentChangedFileItem: Sendable, Identifiable, Equatable, Inspector
         fileName: String,
         kind: AgentChangeKind,
         addedLines: Int = 0,
-        deletedLines: Int = 0
+        deletedLines: Int = 0,
+        timestamp: Date = Date()
     ) {
         self.id = id
-        let normalizedDirectory = Self.normalizeDirectoryPath(directoryPath)
-        let normalizedFileName = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.directoryPath = normalizedDirectory
-        self.fileName = normalizedFileName
+        self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
+        self.fileName = InspectorFileSyntaxTokens.normalizeFileName(fileName)
         self.kind = kind
+
+        let clampedAdded = max(0, addedLines)
+        let clampedDeleted = max(0, deletedLines)
 
         switch kind {
         case .added:
-            self.addedStat = .added(max(1, addedLines))
-            self.deletedStat = .deleted(0)
-        case .deleted:
-            self.addedStat = .added(0)
-            self.deletedStat = .deleted(max(1, deletedLines))
+            self.addedLines = clampedAdded
+            self.deletedLines = 0
         case .modified:
-            let safeAdded = max(0, addedLines)
-            let safeDeleted = max(0, deletedLines)
-            let resolvedAdded = (safeAdded == 0 && safeDeleted == 0) ? 1 : safeAdded
-            self.addedStat = .added(resolvedAdded)
-            self.deletedStat = .deleted(safeDeleted)
+            self.addedLines = clampedAdded
+            self.deletedLines = clampedDeleted
+        case .deleted:
+            self.addedLines = 0
+            self.deletedLines = clampedDeleted
         }
-    }
 
-    /// Нормализует относительный путь папки от корня рабочей области, убирая лишние ведущие и завершающие слеши.
-    public static func normalizeDirectoryPath(_ rawPath: String) -> String {
-        let trimmed = rawPath
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: AgentChangeSyntaxTokens.pathSeparator))
-        return trimmed.isEmpty ? AgentChangeSyntaxTokens.pathSeparator : trimmed
+        self.timestamp = timestamp
     }
 }
 
-/// Доменная модель группы папки верхнего уровня во вкладке `Changes`, объединяющей изменённые файлы одной директории.
-/// Подписана на `Identifiable` и `Equatable` для сохранения идентичности и плавной анимации фильтрации в `InspectorItemStreamListView`.
-public struct AgentChangeDirectoryGroup: Sendable, Identifiable, Equatable {
-    /// Уникальный идентификатор группы папки, совпадающий с нормализованным относительным путём `directoryPath`.
+/// Группа изменённых файлов, объединённых общей папкой рабочей области (`directoryPath`).
+/// Используется для рендеринга раскрывающихся карточек папок во вкладке `Changes`.
+public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Hashable {
+    /// Стабильный идентификатор группы, совпадающий с нормализованным путём папки (`directoryPath`).
     public var id: String { directoryPath }
-    /// Относительный путь папки от корня текущей рабочей области.
+    /// Относительный путь к папке рабочей области (отображается в шапке карточки папки).
     public let directoryPath: String
-    /// Упорядоченный список изменённых файлов внутри данной папки.
+    /// Упорядоченный список файлов внутри данной папки.
     public let files: [AgentChangedFileItem]
+
+    /// Суммарное количество добавленных строк по всем файлам папки.
+    public var totalAddedLines: Int {
+        files.reduce(0) { $0 + $1.addedLines }
+    }
+
+    /// Суммарное количество удалённых строк по всем файлам папки.
+    public var totalDeletedLines: Int {
+        files.reduce(0) { $0 + $1.deletedLines }
+    }
 
     public init(
         directoryPath: String,
         files: [AgentChangedFileItem]
     ) {
-        self.directoryPath = AgentChangedFileItem.normalizeDirectoryPath(directoryPath)
+        self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
         self.files = files
     }
 }

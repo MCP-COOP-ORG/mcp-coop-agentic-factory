@@ -2,13 +2,14 @@
 //  AgentChangesSortCriteria.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentChanges/Models
-//  Адаптация доменной модели статуса изменения файла AgentChangeKind к контракту UI-сортировки InspectorSortCriterion и правилам представления AgentChangedFileItem в стиле Xcode Source Control (Clean Architecture / SOLID / DRY)
+//  Адаптация доменного типа изменений файлов (AgentChangeKind) к универсальной капсуле сортировки инспектора и стилевым токенам Xcode Source Control (SOLID / Open-Closed / DRY)
 //
 
 import SwiftUI
 
 extension AgentChangeKind: InspectorSortCriterion {
     public static let resetAccessibilityID = AppAccessibilityIDs.inspectorChangesSortAll
+    public static let resetSystemImage = AppSymbols.tabChanges
     public static let sortBarAccessibilityID = AppAccessibilityIDs.inspectorChangesSortBar
     public static let contentAccessibilityID = AppAccessibilityIDs.inspectorChangesContent
     public static let rowAccessibilityPrefix = AppAccessibilityIDs.inspectorChangesRowPrefix
@@ -25,6 +26,10 @@ extension AgentChangeKind: InspectorSortCriterion {
         }
     }
 
+    /// Нативные квадратные бейджи в стиле Xcode Source Control:
+    /// `a.square.fill` (зелёный залитый квадрат с вырезом буквы `A`),
+    /// `m.square` (синий контурный квадрат с буквой `M`),
+    /// `d.square.fill` (красный залитый квадрат с вырезом буквы `D`).
     public var systemImage: String {
         switch self {
         case .added:
@@ -47,10 +52,18 @@ extension AgentChangeKind: InspectorSortCriterion {
         }
     }
 
-    /// Возвращает семантический цвет статуса изменения файла в стиле Xcode Source Control (`WarmGraphiteTheme` / `LightTheme`):
-    /// - `.added` (`A` в залитом квадрате `a.square.fill`) — салатовый (`statusSuccess`) с контрастной буквой внутри (`statusBadgeCutout`)
-    /// - `.modified` (`M` в контурном квадрате `m.square`) — голубой/синий как в Xcode (`statusInfo`)
-    /// - `.deleted` (`D` в залитом квадрате `d.square.fill`) — красный (`statusError`) с контрастной буквой внутри (`statusBadgeCutout`)
+    public var rowAccessibilityID: String {
+        switch self {
+        case .added:
+            return AppAccessibilityIDs.inspectorChangesRowAdded
+        case .modified:
+            return AppAccessibilityIDs.inspectorChangesRowModified
+        case .deleted:
+            return AppAccessibilityIDs.inspectorChangesRowDeleted
+        }
+    }
+
+    /// Семантический цвет статуса изменения файла из активной темы (`ThemePalette`).
     public func statusColor(in theme: any ThemePalette) -> Color {
         switch self {
         case .added:
@@ -62,12 +75,13 @@ extension AgentChangeKind: InspectorSortCriterion {
         }
     }
 
-    /// Возвращает семантический цвет иконки статуса для капсулы сортировки во вкладке `Changes`.
+    /// Цвет иконки в верхней капсуле сортировки инспектора (`AppSortCriterion`).
     public func symbolColor(in theme: any ThemePalette) -> Color? {
         statusColor(in: theme)
     }
 
-    /// Для новых (`.added`, `a.square.fill`) и удалённых (`.deleted`, `d.square.fill`) файлов возвращает контрастный цвет выреза буквы (`A` / `D`) из палитры темы (`theme.statusBadgeCutout`).
+    /// Для залитых символов (`a.square.fill` и `d.square.fill`) включает `.symbolRenderingMode(.palette)`
+    /// с контрастным белым цветом внутренней буквы (`statusBadgeCutout`), чтобы буквы `A` и `D` не просвечивали серым фоном карточки.
     public func symbolPrimaryCutoutColor(in theme: any ThemePalette) -> Color? {
         switch self {
         case .added, .deleted:
@@ -77,13 +91,12 @@ extension AgentChangeKind: InspectorSortCriterion {
         }
     }
 
-    /// Возвращает шрифт `18pt` специально для буквенных бейджей `A` / `M` / `D`, не затрагивая кнопку сброса `All` и иконки других вкладок.
+    /// Увеличенный шрифт (`18pt`) специально для буквенных бейджей статуса файла (`A` / `M` / `D`).
     public func customSymbolFont(in theme: any ThemePalette) -> Font? {
         theme.typography.changeStatusBadgeIcon
     }
 
-    /// Единая стилизация иконки статуса изменения в стиле Xcode через переиспользуемый `AppPaletteSymbolView` (`100% DRY`)
-    /// с поддержкой прозрачности в покое и при ховере (`statusIconInactiveOpacity` / `statusIconActiveOpacity`).
+    /// Единый переиспользуемый рендерер иконки статуса изменения файла в стиле Xcode Source Control (`A` / `M` / `D`, `18pt`) для строк списка (100% DRY).
     public func styledStatusIcon(
         in theme: any ThemePalette,
         opacity: Double = AppAnimations.statusIconActiveOpacity
@@ -91,62 +104,32 @@ extension AgentChangeKind: InspectorSortCriterion {
         AppPaletteSymbolView(
             systemImage: systemImage,
             font: theme.typography.changeStatusBadgeIcon,
-            primaryCutoutColor: symbolPrimaryCutoutColor(in: theme)?.opacity(opacity),
+            primaryCutoutColor: symbolPrimaryCutoutColor(in: theme),
             symbolColor: statusColor(in: theme).opacity(opacity)
         )
-    }
-
-    /// Базовый стабильный идентификатор доступности строки изменённого файла для первичных демонстрационных записей.
-    public var rowAccessibilityID: String {
-        switch self {
-        case .added:
-            return AppAccessibilityIDs.inspectorChangesRowAdded
-        case .modified:
-            return AppAccessibilityIDs.inspectorChangesRowModified
-        case .deleted:
-            return AppAccessibilityIDs.inspectorChangesRowDeleted
-        }
     }
 }
 
 public extension AgentChangedFileItem {
-    /// Разделитель между зелёным и красным счётчиками строк (`/`).
-    static let diffCountSeparator = AgentChangeSyntaxTokens.diffCountSeparator
-
-    /// Расширение файла вместе с ведущей точкой (например, `".swift"`, `".xcstrings"`, `".md"`, `".json"`),
-    /// либо `nil`, если у файла нет расширения или имя начинается с точки без суффикса.
-    var fileExtensionWithDot: String? {
-        guard let dotIndex = fileName.lastIndex(of: AgentChangeSyntaxTokens.extensionDotCharacter),
-              dotIndex > fileName.startIndex else {
-            return nil
-        }
-        let suffix = String(fileName[dotIndex...])
-        return suffix.count > 1 ? suffix : nil
-    }
-
-    /// Форматированный зелёный счётчик добавленных строк (`+N`) из отдельной сущности `addedStat`.
+    /// Форматированная строка добавленных линий (`+64`) или `nil`, если добавлений нет.
     var formattedAddedLines: String? {
         addedStat.formattedText
     }
 
-    /// Форматированный красный счётчик удалённых строк (`-M`) из отдельной сущности `deletedStat`.
+    /// Форматированная строка удалённых линий (`-7`) или `nil`, если удалений нет.
     var formattedDeletedLines: String? {
         deletedStat.formattedText
     }
 
-    /// Показывается ли слеш `/` между зелёным (`+N`) и красным (`-M`) счётчиками строк.
+    /// Показывать ли разделитель `/` между зелёным (`+N`) и красным (`-M`) счётчиками.
     var showsDiffSeparator: Bool {
         addedStat.isVisible && deletedStat.isVisible
     }
 
-    /// Сводная текстовая строка статистики диффа (`+N/-M` или `+N` / `-M`).
+    /// Краткая сводка диффа (`+64`, `+18/-7` или `-29`).
     var formattedDiffSummary: String {
-        let parts = [formattedAddedLines, formattedDeletedLines].compactMap { $0 }
-        return parts.joined(separator: Self.diffCountSeparator)
-    }
-
-    /// Полный текст всплывающей подсказки (`tooltip`) при усечении имени файла — без количества изменений (`+N/-M`).
-    var fullTooltipText: String {
-        fileName
+        [formattedAddedLines, formattedDeletedLines]
+            .compactMap { $0 }
+            .joined(separator: AgentChangeSyntaxTokens.diffCountSeparator)
     }
 }

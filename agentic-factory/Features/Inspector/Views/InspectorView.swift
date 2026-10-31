@@ -2,18 +2,21 @@
 //  InspectorView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Inspector/Views
-//  Панель инспектора (Logs / Changes / Artifacts) с переключателем вкладок в шапке и модульным контентом внутри карточки
+//  Правая панель инспектора с переключателем вкладок (Logs / Changes / Artifacts) в шапке и единым карточным контейнером для всех вкладок (Clean Architecture / SOLID / DRY)
 //
 
 import SwiftUI
 
-/// Независимая колонка инспектора (`Inspector`, 30% ширины рабочего пространства, минимум 200pt).
-/// Содержит переключатель вкладок (`Logs`, `Changes`, `Artifacts`) в верхней шапке и выделенную карточку (`AppSurfaceCardView`),
-/// внутри которой отображается изолированная фича активной вкладки (`AgentLogsView`, `AgentChangesView`, `ArtifactsInspectorView`).
+/// Правая панель инспектора (`30%` ширины центральной сцены, не менее `inspectorColumnMinWidth`).
+/// В шапке отображает переключатель вкладок (`Logs`, `Changes`, `Artifacts`),
+/// а под ним — единый скруглённый контейнер `AppSurfaceCardView`, внутри которого монтируется активная изолированная фича:
+/// - `AgentLogsView` (`Features/AgentLogs`)
+/// - `AgentChangesView` (`Features/AgentChanges`)
+/// - `AgentArtifactsView` (`Features/AgentArtifacts`)
 public struct InspectorView: View {
     public let width: CGFloat
-
     @State private var viewModel: InspectorViewModel
+
     @Environment(\.theme) private var theme
 
     public init(
@@ -25,7 +28,9 @@ public struct InspectorView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .center, spacing: theme.dimensions.workspaceHeaderBottomSpacing) {
+        let dimensions = theme.dimensions
+
+        VStack(alignment: .leading, spacing: dimensions.workspaceHeaderBottomSpacing) {
             AppSegmentedTabPicker(
                 items: viewModel.availableTabs,
                 selectedItem: viewModel.selectedTab,
@@ -40,37 +45,39 @@ public struct InspectorView: View {
                 surfaceColor: theme.surfaceSidebar,
                 expandsVertically: true
             ) {
-                activeTabFeatureView
+                selectedTabContent
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AppAccessibilityIDs.inspectorContainer)
         }
-        .frame(
-            minWidth: theme.dimensions.inspectorColumnMinWidth,
-            idealWidth: width,
-            maxWidth: width,
-            maxHeight: .infinity,
-            alignment: .top
-        )
+        .frame(width: max(width, dimensions.inspectorColumnMinWidth))
+        .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder
-    private var activeTabFeatureView: some View {
+    private var selectedTabContent: some View {
         switch viewModel.selectedTab {
         case .logs:
             AgentLogsView(viewModel: viewModel.logsViewModel)
         case .changes:
             AgentChangesView(viewModel: viewModel.changesViewModel)
         case .artifacts:
-            ArtifactsInspectorView(viewModel: viewModel.artifactsViewModel)
+            AgentArtifactsView(viewModel: viewModel.artifactsViewModel)
         }
     }
 }
 
 #Preview {
     let theme = WarmGraphiteTheme()
-    return InspectorView(width: 280)
-        .padding(theme.dimensions.workspacePadding)
-        .background(theme.surfaceContent)
-        .appTheme(theme)
+    return HStack(spacing: theme.dimensions.workspaceColumnSpacing) {
+        InspectorView(width: theme.dimensions.sidebarIdealWidth)
+        InspectorView(
+            width: theme.dimensions.sidebarIdealWidth,
+            viewModel: InspectorViewModel(initialTab: .artifacts)
+        )
+    }
+    .padding(theme.dimensions.workspacePadding)
+    .frame(height: theme.dimensions.previewSidebarHeight)
+    .background(theme.surfaceContent)
+    .appTheme(theme)
 }

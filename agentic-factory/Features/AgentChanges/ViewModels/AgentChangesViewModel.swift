@@ -2,7 +2,7 @@
 //  AgentChangesViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentChanges/ViewModels
-//  Изолированная ViewModel фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): группировка по папкам рабочей области, раскрытие папок по умолчанию, фильтрация по статусам и скролл-маска (SOLID / SRP / DRY / @Observable)
+//  Изолированная ViewModel фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): группировка по папкам, раскрытие папок по умолчанию и фильтрация по 3 статусам (SOLID / SRP / DRY / @Observable)
 //
 
 import Foundation
@@ -11,7 +11,7 @@ import Observation
 /// Изолированная ViewModel фичи отслеживания изменённых файлов ИИ-агента (`Features/AgentChanges`),
 /// встраиваемая во вкладку `Changes` панели инспектора (`InspectorView`).
 /// Делегирует управление капсульной сортировкой и скролл-маской в `InspectorTabFeatureViewModel<AgentChangeKind>`
-/// через `InspectorTabViewModelDelegating` (Zero Boilerplate / 100% DRY).
+/// через `InspectorTabViewModelDelegating` и хранит состояние раскрытия папок через `InspectorGroupExpansionState<String>` (100% DRY).
 @Observable
 @MainActor
 public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
@@ -35,7 +35,7 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
         ]
     }
 
-    /// Демонстрационный набор из 10 изменённых файлов в 4 папках проекта с разными типами иконок Xcode и статусами (`.added`, `.modified`, `.deleted`).
+    /// Демонстрационный набор из 10 изменённых файлов в 4 реальных папках проекта (покрывает `.added`, `.modified`, `.deleted` и создаёт скролл).
     private static let defaultSampleBlueprints: [AgentChangedFileItem] = [
         AgentChangedFileItem(
             id: DefaultSampleIDs.firstAdded,
@@ -50,6 +50,13 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
             fileName: "AgentChangeDirectoryCardView.swift",
             kind: .added,
             addedLines: 112
+        ),
+        AgentChangedFileItem(
+            id: DefaultSampleIDs.extra05,
+            directoryPath: "Features/AgentChanges/Views",
+            fileName: "AgentChangedFileRowView.swift",
+            kind: .added,
+            addedLines: 96
         ),
         AgentChangedFileItem(
             id: DefaultSampleIDs.firstModified,
@@ -67,77 +74,89 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
             deletedLines: 29
         ),
         AgentChangedFileItem(
-            id: DefaultSampleIDs.extra05,
-            directoryPath: "Core/Theme/Models",
-            fileName: "AppDesignTokens.swift",
+            id: DefaultSampleIDs.extra06,
+            directoryPath: "Features/Inspector/Views",
+            fileName: "InspectorTabScaffoldView.swift",
             kind: .modified,
             addedLines: 14,
-            deletedLines: 2
-        ),
-        AgentChangedFileItem(
-            id: DefaultSampleIDs.extra06,
-            directoryPath: "Core/Theme/Models",
-            fileName: "Localizable.xcstrings",
-            kind: .modified,
-            addedLines: 22,
             deletedLines: 4
         ),
         AgentChangedFileItem(
             id: DefaultSampleIDs.extra07,
             directoryPath: "Core/Theme/Models",
-            fileName: "LegacyDiffPalette.json",
-            kind: .deleted,
-            deletedLines: 41
+            fileName: "AppDesignTokens.swift",
+            kind: .modified,
+            addedLines: 32,
+            deletedLines: 3
         ),
         AgentChangedFileItem(
             id: DefaultSampleIDs.extra08,
+            directoryPath: "Core/Theme/Models",
+            fileName: "AppAccessibilityIDs.swift",
+            kind: .modified,
+            addedLines: 21,
+            deletedLines: 2
+        ),
+        AgentChangedFileItem(
+            id: DefaultSampleIDs.extra09,
             directoryPath: "agentic-factoryTests/Features/AgentChanges/ViewModels",
             fileName: "AgentChangesViewModelTests.swift",
             kind: .added,
             addedLines: 148
         ),
         AgentChangedFileItem(
-            id: DefaultSampleIDs.extra09,
-            directoryPath: "agentic-factoryTests/Features/AgentChanges/ViewModels",
-            fileName: "mod-feature-agent-changes.md",
-            kind: .modified,
-            addedLines: 36,
-            deletedLines: 5
-        ),
-        AgentChangedFileItem(
             id: DefaultSampleIDs.extra10,
             directoryPath: "agentic-factoryTests/Features/AgentChanges/ViewModels",
-            fileName: "DeprecatedInspectorTests.swift",
+            fileName: "LegacyChangesPlaceholderTests.swift",
             kind: .deleted,
-            deletedLines: 53
+            deletedLines: 41
         )
     ]
 
     /// Унифицированная модель капсульной сортировки, фильтрации и скролл-маски вкладки (`DRY`).
     public let tabViewModel: InspectorTabFeatureViewModel<AgentChangeKind>
 
-    /// Пользовательский (переопределённый или динамически обновлённый) список изменённых файлов.
-    /// Если `nil`, отображается стартовый демонстрационный набор из 10 файлов в 4 папках рабочей области.
+    /// Пользовательский (переопределённый или динамически накопленный) список изменённых файлов.
+    /// Если `nil`, возвращается демонстрационный набор `defaultSampleFiles()` (10 файлов в 4 папках).
     private var customFiles: [AgentChangedFileItem]?
 
-    /// Множество идентификаторов (`directoryPath`) свёрнутых папок.
-    /// По умолчанию пустое — все папки открыты на старте (`isDirectoryExpanded == true`).
-    private var collapsedDirectoryPaths: Set<String> = []
+    /// Состояние раскрытия/сворачивания папок по ключу `directoryPath` (по умолчанию все папки открыты).
+    private var directoryExpansionState = InspectorGroupExpansionState<String>()
 
-    /// Полный упорядоченный список изменённых файлов рабочей области.
+    /// Полный упорядоченный список всех отслеживаемых изменённых файлов.
     public var files: [AgentChangedFileItem] {
         customFiles ?? Self.defaultSampleFiles()
     }
 
-    /// Отфильтрованный список изменённых файлов согласно активному фильтру в верхней капсуле (`All`, `Added`, `Modified`, `Deleted`).
+    /// Отфильтрованный плоский список изменённых файлов согласно активному фильтру в капсуле (`All`, `Added`, `Modified`, `Deleted`).
     public var filteredFiles: [AgentChangedFileItem] {
         tabViewModel.filterItems(files)
     }
 
-    /// Сгруппированные по папкам рабочей области карточки изменённых файлов с учётом активного фильтра.
-    /// Пустые папки (в которых нет файлов выбранного статуса) автоматически скрываются, порядок папок сохраняется.
+    /// Сгруппированный по папкам рабочей области список карточек (`AgentChangeDirectoryGroup`) с сохранением порядка первого появления папки.
+    /// Папки, в которых после фильтрации по статусу не осталось подходящих файлов, автоматически скрываются.
     public var filteredGroups: [AgentChangeDirectoryGroup] {
-        Self.groupByDirectory(filteredFiles)
+        var orderedDirectories: [String] = []
+        var filesByDirectory: [String: [AgentChangedFileItem]] = [:]
+
+        for file in filteredFiles {
+            if filesByDirectory[file.directoryPath] == nil {
+                orderedDirectories.append(file.directoryPath)
+                filesByDirectory[file.directoryPath] = [file]
+            } else {
+                filesByDirectory[file.directoryPath]?.append(file)
+            }
+        }
+
+        return orderedDirectories.compactMap { directoryPath in
+            guard let groupFiles = filesByDirectory[directoryPath], !groupFiles.isEmpty else {
+                return nil
+            }
+            return AgentChangeDirectoryGroup(
+                directoryPath: directoryPath,
+                files: groupFiles
+            )
+        }
     }
 
     public init(
@@ -147,7 +166,8 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
         contentAccessibilityID: String? = nil,
         pickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
         initialCriterion: AgentChangeKind? = nil,
-        initialFiles: [AgentChangedFileItem]? = nil
+        initialFiles: [AgentChangedFileItem]? = nil,
+        onSortChanged: ((AppSortOption<AgentChangeKind>) -> Void)? = nil
     ) {
         self.tabViewModel = InspectorTabFeatureViewModel(
             criteria: criteria,
@@ -155,42 +175,39 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
             sortBarAccessibilityID: sortBarAccessibilityID,
             contentAccessibilityID: contentAccessibilityID,
             pickerConfig: pickerConfig,
-            initialCriterion: initialCriterion
+            initialCriterion: initialCriterion,
+            onSortChanged: onSortChanged
         )
         self.customFiles = initialFiles
     }
 
     // MARK: - Управление раскрытием папок (по умолчанию все папки открыты)
 
-    /// Проверяет, раскрыта ли указанная папка (`true` по умолчанию для всех папок).
+    /// Возвращает `true`, если карточка папки `directoryPath` раскрыта (по умолчанию все папки открыты).
     public func isDirectoryExpanded(_ directoryPath: String) -> Bool {
-        let normalized = AgentChangedFileItem.normalizeDirectoryPath(directoryPath)
-        return !collapsedDirectoryPaths.contains(normalized)
+        let normalized = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
+        return directoryExpansionState.isExpanded(normalized)
     }
 
-    /// Переключает состояние свёрнутости/развёрнутости папки по клику на её заголовок.
+    /// Переключает состояние раскрытия/сворачивания папки `directoryPath` при клике по её шапке.
     public func toggleDirectory(_ directoryPath: String) {
-        let normalized = AgentChangedFileItem.normalizeDirectoryPath(directoryPath)
-        if collapsedDirectoryPaths.contains(normalized) {
-            collapsedDirectoryPaths.remove(normalized)
-        } else {
-            collapsedDirectoryPaths.insert(normalized)
-        }
+        let normalized = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
+        directoryExpansionState.toggle(normalized)
     }
 
-    /// Разворачивает все папки в списке изменений.
+    /// Раскрывает все папки рабочей области (возвращает к состоянию по умолчанию).
     public func expandAllDirectories() {
-        collapsedDirectoryPaths.removeAll()
+        directoryExpansionState.expandAll()
     }
 
     // MARK: - Управление потоком изменённых файлов
 
-    /// Заменяет текущий список изменённых файлов на переданный массив.
+    /// Заменяет текущий список изменённых файлов новым массивом.
     public func setFiles(_ newFiles: [AgentChangedFileItem]) {
         customFiles = newFiles
     }
 
-    /// Добавляет или обновляет запись изменённого файла в рабочей области.
+    /// Добавляет или обновляет запись об изменённом файле в указанной папке рабочей области.
     @discardableResult
     public func upsertFile(
         directoryPath: String,
@@ -199,18 +216,21 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
         addedLines: Int = 0,
         deletedLines: Int = 0
     ) -> AgentChangedFileItem? {
-        guard let sanitizedFileName = fileName.trimmedNonEmpty else {
+        let normalizedName = InspectorFileSyntaxTokens.normalizeFileName(fileName)
+        guard !normalizedName.isEmpty else {
             return nil
         }
-        let normalizedDirectory = AgentChangedFileItem.normalizeDirectoryPath(directoryPath)
+
+        let normalizedDirectory = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
         var current = files
+
         if let existingIndex = current.firstIndex(where: {
-            $0.directoryPath == normalizedDirectory && $0.fileName == sanitizedFileName
+            $0.directoryPath == normalizedDirectory && $0.fileName == normalizedName
         }) {
             let updated = AgentChangedFileItem(
                 id: current[existingIndex].id,
                 directoryPath: normalizedDirectory,
-                fileName: sanitizedFileName,
+                fileName: normalizedName,
                 kind: kind,
                 addedLines: addedLines,
                 deletedLines: deletedLines
@@ -218,65 +238,41 @@ public final class AgentChangesViewModel: InspectorTabViewModelDelegating {
             current[existingIndex] = updated
             customFiles = current
             return updated
-        } else {
-            let item = AgentChangedFileItem(
-                directoryPath: normalizedDirectory,
-                fileName: sanitizedFileName,
-                kind: kind,
-                addedLines: addedLines,
-                deletedLines: deletedLines
-            )
-            current.append(item)
-            customFiles = current
-            return item
         }
+
+        let created = AgentChangedFileItem(
+            directoryPath: normalizedDirectory,
+            fileName: normalizedName,
+            kind: kind,
+            addedLines: addedLines,
+            deletedLines: deletedLines
+        )
+        current.append(created)
+        customFiles = current
+        return created
     }
 
-    /// Сбрасывает список изменённых файлов к демонстрационному набору по умолчанию и разворачивает все папки.
+    /// Сбрасывает список изменённых файлов и состояние раскрытия папок к значениям по умолчанию.
     public func resetToDefaultFiles() {
         customFiles = nil
-        collapsedDirectoryPaths.removeAll()
+        directoryExpansionState.expandAll()
         tabViewModel.resetScrollFadeState()
     }
 
-    // MARK: - Идентификаторы доступности (Accessibility IDs)
+    // MARK: - Accessibility IDs для XCUITest
 
-    /// Возвращает стабильный идентификатор доступности заголовка карточки папки.
+    /// Формирует стабильный идентификатор доступности (`accessibilityIdentifier`) для шапки карточки папки.
     public func directoryHeaderAccessibilityID(for directoryPath: String) -> String {
-        let normalized = AgentChangedFileItem.normalizeDirectoryPath(directoryPath)
-        return AppAccessibilityIDs.inspectorChangesDirectoryHeaderPrefix + normalized
+        let normalized = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
+        return "\(AppAccessibilityIDs.inspectorChangesDirectoryHeaderPrefix)\(normalized)"
     }
 
-    /// Возвращает стабильный идентификатор доступности строки изменённого файла (`DRY` через `resolveRowAccessibilityID`).
+    /// Формирует стабильный идентификатор доступности (`accessibilityIdentifier`) для строки файла (`DRY` через `resolveRowAccessibilityID`).
     public func rowAccessibilityID(for item: AgentChangedFileItem) -> String {
         resolveRowAccessibilityID(for: item, primarySampleIDs: DefaultSampleIDs.primarySampleIDs)
     }
 
-    // MARK: - Группировка и демонстрационные данные
-
-    /// Группирует плоский массив изменённых файлов по относительному пути папки с сохранением порядка первого появления папки.
-    public static func groupByDirectory(_ items: [AgentChangedFileItem]) -> [AgentChangeDirectoryGroup] {
-        var orderedPaths: [String] = []
-        var filesByPath: [String: [AgentChangedFileItem]] = [:]
-
-        for item in items {
-            if filesByPath[item.directoryPath] == nil {
-                orderedPaths.append(item.directoryPath)
-                filesByPath[item.directoryPath] = [item]
-            } else {
-                filesByPath[item.directoryPath]?.append(item)
-            }
-        }
-
-        return orderedPaths.compactMap { path in
-            guard let groupFiles = filesByPath[path], !groupFiles.isEmpty else {
-                return nil
-            }
-            return AgentChangeDirectoryGroup(directoryPath: path, files: groupFiles)
-        }
-    }
-
-    /// Возвращает стартовый демонстрационный набор из 10 изменённых файлов в 4 папках рабочей области.
+    /// Возвращает демонстрационный стартовый набор из 10 изменённых файлов в 4 папках рабочей области.
     public static func defaultSampleFiles() -> [AgentChangedFileItem] {
         defaultSampleBlueprints
     }

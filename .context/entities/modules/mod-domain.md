@@ -13,6 +13,7 @@ source_files:
   - "agentic-factory/Domain/Models/InspectorDomainModels.swift"
   - "agentic-factory/Domain/Models/AgentLogModels.swift"
   - "agentic-factory/Domain/Models/AgentChangeModels.swift"
+  - "agentic-factory/Domain/Models/AgentArtifactModels.swift"
   - "agentic-factory/Domain/Models/ConversationMessageModels.swift"
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
 relations:
@@ -23,7 +24,7 @@ relations:
 # Module: `Domain` (`module:domain`)
 
 ## Responsibility
-Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `AgentArtifactKind`) and domain contracts (`SpeechTranscribing`).
+Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`SpeechTranscribing`).
 
 ## Strict Boundary Invariants
 * **Zero UI Coupling:** Files inside `Domain/` MUST ONLY import `Foundation` (never `SwiftUI` or `AppKit`).

@@ -18,10 +18,11 @@
 - [[mod-core-components]] — Reusable UI primitives (`AppColumnHeaderView`, `AppDivider`, `AppIconButton`, `AppScrollEdgeFadeModifier`, `AppSegmentedTabPicker`, `AppPaletteSymbolView`, `AppSegmentedPickerConfig`, `SegmentedTabState`, `AppSortState`, `AppSurfaceCardView`, `AppTruncatedTextView`, `SidebarActionRowButton`).
 
 ## Feature Modules (`agentic-factory/Features` & `Domain`)
-- [[mod-domain]] — Pure `Foundation` domain entities (`AgentLogModels`, `AgentChangeModels`, `ConversationMessageModels`, `SpeechTranscriptionModels`, `InspectorDomainModels`).
+- [[mod-domain]] — Pure `Foundation` domain entities (`AgentLogModels`, `AgentChangeModels`, `AgentArtifactModels`, `ConversationMessageModels`, `SpeechTranscriptionModels`, `InspectorDomainModels`).
 - [[mod-feature-sidebar]] — Collapsible/expandable sidebar (`SidebarView`, `SidebarViewModel`) with compact mini-rail, leading/trailing placement, and keyboard commands (`SidebarFocusedValues`).
 - [[mod-feature-workspace]] — Central 70% column (`WorkspaceSplitView`, `WorkspaceView`, `WorkspaceViewModel`), agent conversation output stream (`AgentOutputView`, `AgentOutputViewModel`), and auto-expanding prompt composer with native `AVAudioEngine` + `SFSpeechRecognizer` voice dictation (`PromptComposerView`, `PromptComposerViewModel`, `SpeechAnalyzerService`).
-- [[mod-feature-inspector]] — Auxiliary 30% column (`InspectorView`, `InspectorViewModel`, `InspectorTabScaffoldView`, `InspectorItemStreamListView`, `ArtifactsInspectorView`) coordinating isolated tab features (`AgentLogs`, `AgentChanges`, `Artifacts`).
+- [[mod-feature-inspector]] — Auxiliary 30% column (`InspectorView`, `InspectorViewModel`, `InspectorTabScaffoldView`, `InspectorItemStreamListView`, `InspectorCollapsibleGroupView`, `InspectorFileNameTextView`) coordinating isolated tab features (`AgentLogs`, `AgentChanges`, `AgentArtifacts`).
 - [[mod-feature-agent-logs]] — Isolated `Logs` inspector feature (`AgentLogsView`, `AgentLogsViewModel`, `AgentLogRowView`, `AgentLogsSortCriteria`).
 - [[mod-feature-agent-changes]] — Isolated `Changes` inspector feature (`AgentChangesView`, `AgentChangesViewModel`, `AgentChangeDirectoryCardView`, `AgentChangedFileRowView`, `AgentChangesSortCriteria`).
+- [[mod-feature-agent-artifacts]] — Isolated `Artifacts` inspector feature (`AgentArtifactsView`, `AgentArtifactsViewModel`, `AgentArtifactRowView`, `AgentArtifactsSortCriteria`).
 - [[mod-feature-detail-settings]] — Modal settings window (`SettingsModalView`, `SettingsViewModel`) with `General`, `Appearance` (`ThemeModePickerView`, language selector), and `Conversations` sections.

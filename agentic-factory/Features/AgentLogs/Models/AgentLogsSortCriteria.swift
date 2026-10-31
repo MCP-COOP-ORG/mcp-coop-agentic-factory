@@ -9,6 +9,7 @@ import SwiftUI
 
 extension AgentLogLevel: InspectorSortCriterion {
     public static let resetAccessibilityID = AppAccessibilityIDs.inspectorLogsSortAll
+    public static let resetSystemImage = AppSymbols.tabLogs
     public static let sortBarAccessibilityID = AppAccessibilityIDs.inspectorLogsSortBar
     public static let contentAccessibilityID = AppAccessibilityIDs.inspectorLogsContent
     public static let rowAccessibilityPrefix = AppAccessibilityIDs.inspectorLogsRowPrefix

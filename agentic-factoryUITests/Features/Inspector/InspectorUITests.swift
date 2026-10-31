@@ -35,7 +35,7 @@ final class InspectorUITests: BaseUITestCase {
         let logsSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorLogsSortBar].firstMatch
         let logsSortAllButton = app.buttons[UITestTokens.IDs.inspectorLogsSortAll].firstMatch
         let logsSortErrorButton = app.buttons[UITestTokens.IDs.inspectorLogsSortError].firstMatch
-        let logsScrollView = app.scrollViews[UITestTokens.IDs.inspectorLogsScrollView].firstMatch
+        let logsScrollView = app.descendants(matching: .any)[UITestTokens.IDs.inspectorLogsScrollView].firstMatch
 
         XCTAssertTrue(logsSortBar.exists, "Капсульная панель сортировки логов должна отображаться")
         XCTAssertTrue(logsSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Logs")
@@ -52,7 +52,7 @@ final class InspectorUITests: BaseUITestCase {
         let changesSortAllButton = app.buttons[UITestTokens.IDs.inspectorChangesSortAll].firstMatch
         let changesSortModifiedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortModified].firstMatch
         let changesSortDeletedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortDeleted].firstMatch
-        let changesScrollView = app.scrollViews[UITestTokens.IDs.inspectorChangesScrollView].firstMatch
+        let changesScrollView = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesScrollView].firstMatch
 
         XCTAssertTrue(changesSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
         XCTAssertTrue(changesSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Changes")
@@ -63,20 +63,20 @@ final class InspectorUITests: BaseUITestCase {
         changesSortModifiedButton.click()
         changesSortAllButton.click()
 
-        // 3. Переключаемся на вкладку Artifacts и проверяем её капсулу сортировки (All / Plans / Walkthroughs / Images / Attachments)
+        // 3. Переключаемся на вкладку Artifacts и проверяем её капсулу сортировки (All / Plans / Walkthroughs / Images / Attachments) и скролл-список групп категорий
         artifactsTabButton.click()
         let artifactsSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsSortBar].firstMatch
         let artifactsSortAllButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortAll].firstMatch
         let artifactsSortWalkthroughButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortWalkthrough].firstMatch
-        let artifactsContent = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsContent].firstMatch
+        let artifactsScrollView = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsScrollView].firstMatch
 
         XCTAssertTrue(artifactsSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
         XCTAssertTrue(artifactsSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Artifacts")
         XCTAssertTrue(artifactsSortWalkthroughButton.exists, "Кнопка фильтрации Walkthroughs должна существовать в Artifacts")
-        XCTAssertEqual(artifactsContent.label, UITestTokens.Titles.sortAll)
+        XCTAssertTrue(artifactsScrollView.exists, "Скролл-область вкладки Artifacts должна существовать")
 
         artifactsSortWalkthroughButton.click()
-        XCTAssertEqual(artifactsContent.label, UITestTokens.Titles.sortArtifactsWalkthrough)
+        artifactsSortAllButton.click()
 
         // 4. Возвращаемся на вкладку Logs
         logsTabButton.click()

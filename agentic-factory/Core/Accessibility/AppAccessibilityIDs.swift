@@ -86,6 +86,13 @@ public enum AppAccessibilityIDs: Sendable {
     public static let inspectorArtifactsSortImage = "inspector.artifacts.sort.image"
     public static let inspectorArtifactsSortAttachment = "inspector.artifacts.sort.attachment"
     public static let inspectorArtifactsContent = "inspector.artifacts.content"
+    public static let inspectorArtifactsScrollView = "inspector.artifacts.scrollView"
+    public static let inspectorArtifactsGroupHeaderPrefix = "inspector.artifacts.group."
+    public static let inspectorArtifactsRowPrefix = "inspector.artifacts.row."
+    public static let inspectorArtifactsRowPlan = "inspector.artifacts.row.plan"
+    public static let inspectorArtifactsRowWalkthrough = "inspector.artifacts.row.walkthrough"
+    public static let inspectorArtifactsRowImage = "inspector.artifacts.row.image"
+    public static let inspectorArtifactsRowAttachment = "inspector.artifacts.row.attachment"
 
     public static let settingsButton = "sidebar.settings"
     public static let settingsModal = "settings.modal"

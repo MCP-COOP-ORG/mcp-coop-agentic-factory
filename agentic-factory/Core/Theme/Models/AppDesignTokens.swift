@@ -25,6 +25,7 @@ public enum AppSymbols: Sendable {
     public static let plus = "plus"
 
     public static let folder = "folder"
+    public static let folderCollapsed = "folder.fill"
     public static let workspace = "square.grid.2x2"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
@@ -58,9 +59,10 @@ public enum AppSymbols: Sendable {
     public static let changeModified = "m.square"
     public static let changeDeleted = "d.square.fill"
 
-    public static let artifactPlan = "list.clipboard"
-    public static let artifactWalkthrough = "checklist.checked"
-    public static let artifactImage = "photo"
+    // Нативные иконки категорий артефактов ИИ-агента (Plans / Walkthroughs / Images / Attached Files)
+    public static let artifactPlan = "map"
+    public static let artifactWalkthrough = "text.badge.checkmark"
+    public static let artifactImage = "photo.on.rectangle"
     public static let artifactAttachment = "paperclip"
 
     // Иконки режимов темы оформления (Settings -> Appearance)
@@ -89,7 +91,7 @@ public enum AppAnimations: Sendable {
     public static let sidebarTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Быстрая анимация очистки поля ввода и микровзаимодействий.
     public static let microInteraction: Animation = .easeInOut(duration: 0.15)
-    /// Плавная анимация появления, удаления и фильтрации карточек в потоке инспектора (`Logs` / `Changes`).
+    /// Плавная анимация появления, удаления и фильтрации карточек в потоке инспектора (`Logs` / `Changes` / `Artifacts`).
     public static let logListTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Пульсирующая анимация индикатора активной записи голосового ввода.
     public static let voicePulse: Animation = .easeInOut(duration: 0.85).repeatForever(autoreverses: true)

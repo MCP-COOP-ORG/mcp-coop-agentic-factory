@@ -56,7 +56,7 @@ struct InspectorViewModelTests {
         #expect(viewModel.logsViewModel.isResetSelected)
         #expect(viewModel.logsViewModel.activeCriterion == nil)
         #expect(viewModel.logsViewModel.selectedOption == viewModel.logsViewModel.options.first)
-        #expect(viewModel.logsViewModel.selectedOption.systemImage == AppSymbols.sortResetAll)
+        #expect(viewModel.logsViewModel.selectedOption.systemImage == AppSymbols.tabLogs)
         #expect(viewModel.logsViewModel.pickerConfig == .sortBarIconOnly)
 
         // Changes: 1 Reset + 3 AgentChangeKind (added, modified, deleted) = 4 опции
@@ -64,12 +64,14 @@ struct InspectorViewModelTests {
         #expect(viewModel.changesViewModel.isResetSelected)
         #expect(viewModel.changesViewModel.activeCriterion == nil)
         #expect(viewModel.changesViewModel.selectedOption == viewModel.changesViewModel.options.first)
+        #expect(viewModel.changesViewModel.selectedOption.systemImage == AppSymbols.tabChanges)
 
         // Artifacts: 1 Reset + 4 AgentArtifactKind = 5 опций
         #expect(viewModel.artifactsViewModel.options.count == 5)
         #expect(viewModel.artifactsViewModel.isResetSelected)
         #expect(viewModel.artifactsViewModel.activeCriterion == nil)
         #expect(viewModel.artifactsViewModel.selectedOption == viewModel.artifactsViewModel.options.first)
+        #expect(viewModel.artifactsViewModel.selectedOption.systemImage == AppSymbols.tabArtifacts)
     }
 
     @Test("Selecting criteria, resetting sort, and preserving sort state across tab switches")

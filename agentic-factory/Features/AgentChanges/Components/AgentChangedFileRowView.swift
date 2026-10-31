@@ -2,7 +2,7 @@
 //  AgentChangedFileRowView.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentChanges/Components
-//  Компактная строка изменённого файла без рамок с иконкой статуса в стиле Xcode Source Control (18pt A / M / D), подсветкой расширения файла (.swift, .json и т.д.) цветом statusWarning, консистентным переходом текста textSecondary -> textPrimary при ховере и изолированными Equatable-сущностями счётчиков (+N / -M) (Clean Architecture / DRY / Zero Magic Numbers)
+//  Компактная строка изменённого файла без рамок с иконкой статуса в стиле Xcode Source Control (18pt A / M / D), переиспользуемым InspectorFileNameTextView и изолированными Equatable-счётчиками (+N / -M) (Clean Architecture / DRY / Zero Magic Numbers)
 //
 
 import SwiftUI
@@ -31,7 +31,7 @@ public struct AgentDiffLineStatView: View, Equatable {
         self.stat = stat
     }
 
-    public nonisolated static func == (lhs: AgentDiffLineStatView, rhs: AgentDiffLineStatView) -> Bool {
+    public static func == (lhs: AgentDiffLineStatView, rhs: AgentDiffLineStatView) -> Bool {
         lhs.stat == rhs.stat
     }
 
@@ -45,8 +45,8 @@ public struct AgentDiffLineStatView: View, Equatable {
     }
 }
 
-/// Отдельный изолированный `Equatable`-компонент заголовка файла (иконка статуса изменения `18pt` в стиле Xcode `A` / `M` / `D` слева,
-/// имя файла с консистентным переходом цвета `textSecondary -> textPrimary` при ховере, подсветкой расширения `.ext` цветом `statusWarning` и тултипом только при усечении).
+/// Отдельный изолированный `Equatable`-компонент заголовка файла (иконка статуса изменения `18pt` в стиле Xcode `A` / `M` / `D` слева
+/// + общий `InspectorFileNameTextView` с подсветкой расширения `.ext` цветом `statusWarning`).
 /// Не перерисовывается, если у файла изменились только счётчики добавленных или удалённых строк (`+N` / `-M`).
 private struct AgentChangedFileIdentityView: View, Equatable {
     let fileName: String
@@ -82,13 +82,10 @@ private struct AgentChangedFileIdentityView: View, Equatable {
             .frame(width: theme.dimensions.inspectorChangesStatusBadgeIconWidth, alignment: .center)
             .accessibilityHidden(true)
 
-            AppTruncatedTextView(
-                fileName,
-                font: theme.typography.logMessage,
-                foregroundStyle: isHovered ? theme.textPrimary : theme.textSecondary,
-                truncationMode: .tail,
-                highlightedSuffix: fileExtensionWithDot,
-                highlightedSuffixColor: theme.statusWarning.opacity(activeIconOpacity),
+            InspectorFileNameTextView(
+                fileName: fileName,
+                fileExtensionWithDot: fileExtensionWithDot,
+                isHovered: isHovered,
                 tooltipText: tooltipText,
                 accessibilityID: accessibilityID
             )
@@ -135,7 +132,7 @@ public struct AgentChangedFileRowView: View {
                 )
 
                 if item.showsDiffSeparator {
-                    Text(AgentChangedFileItem.diffCountSeparator)
+                    Text(AgentChangeSyntaxTokens.diffCountSeparator)
                         .font(theme.typography.logActorBadge)
                         .foregroundStyle(theme.textMuted)
                         .fixedSize(horizontal: true, vertical: false)
@@ -147,26 +144,6 @@ public struct AgentChangedFileRowView: View {
                 )
             }
         }
-        .padding(.horizontal, dimensions.sidebarRowInnerHorizontalPadding)
-        .padding(.vertical, dimensions.inspectorChangesFileRowVerticalPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(
-                cornerRadius: dimensions.buttonCornerRadius,
-                style: .continuous
-            )
-            .fill(isHovered ? theme.surfaceHover : Color.clear)
-        )
-        .contentShape(
-            RoundedRectangle(
-                cornerRadius: dimensions.buttonCornerRadius,
-                style: .continuous
-            )
-        )
-        .onHover { hovering in
-            withAnimation(AppAnimations.microInteraction) {
-                isHovered = hovering
-            }
-        }
+        .inspectorInteractiveFileRowChrome(isHovered: $isHovered)
     }
 }

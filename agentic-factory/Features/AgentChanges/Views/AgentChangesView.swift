@@ -2,15 +2,15 @@
 //  AgentChangesView.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentChanges/Views
-//  Изолированное представление фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): использует универсальный каркас InspectorTabScaffoldView со встроенным скролл-списком карточек папок (SRP / SOLID / DRY)
+//  Изолированное представление фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): использует универсальный каркас InspectorTabScaffoldView и InspectorCollapsibleGroupView (SRP / SOLID / DRY)
 //
 
 import SwiftUI
 
 /// Корневое представление изолированной фичи отслеживания изменённых файлов ИИ-агента (`Features/AgentChanges`),
 /// встраиваемое во вкладку `Changes` панели инспектора (`InspectorView`).
-/// Использует универсальный `InspectorTabScaffoldView` со встроенным `InspectorItemStreamListView` (`100% DRY` с `AgentLogsView`),
-/// передавая отфильтрованные группы папок `viewModel.filteredGroups` и карточку папки `AgentChangeDirectoryCardView`.
+/// Использует универсальный `InspectorTabScaffoldView` и общий `InspectorCollapsibleGroupView` (`100% DRY` с `AgentArtifactsView`),
+/// передавая отфильтрованные группы папок `viewModel.filteredGroups` и строки файлов `AgentChangedFileRowView`.
 public struct AgentChangesView: View {
     @Bindable var viewModel: AgentChangesViewModel
 
@@ -24,17 +24,24 @@ public struct AgentChangesView: View {
             items: viewModel.filteredGroups,
             scrollViewAccessibilityID: AppAccessibilityIDs.inspectorChangesScrollView
         ) { group in
-            AgentChangeDirectoryCardView(
-                group: group,
-                isExpanded: viewModel.isDirectoryExpanded(group.directoryPath),
+            let isExpanded = viewModel.isDirectoryExpanded(group.directoryPath)
+
+            InspectorCollapsibleGroupView(
+                systemImage: isExpanded ? AppSymbols.folder : AppSymbols.folderCollapsed,
+                title: group.directoryPath,
+                titleTruncationMode: .middle,
+                isExpanded: isExpanded,
                 headerAccessibilityID: viewModel.directoryHeaderAccessibilityID(for: group.directoryPath),
-                rowAccessibilityIDProvider: { fileItem in
-                    viewModel.rowAccessibilityID(for: fileItem)
-                },
+                items: group.files,
                 onToggleExpand: {
                     viewModel.toggleDirectory(group.directoryPath)
                 }
-            )
+            ) { fileItem in
+                AgentChangedFileRowView(
+                    item: fileItem,
+                    accessibilityID: viewModel.rowAccessibilityID(for: fileItem)
+                )
+            }
         }
     }
 }
