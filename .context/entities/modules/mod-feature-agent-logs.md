@@ -30,4 +30,4 @@ relations:
 # Module: `Features.AgentLogs` (`module:feature.agent-logs`)
 
 ## Summary
-Isolated feature powering the first Inspector tab (`Logs`). Displays the real-time top-to-bottom stream of agent activity cards (`[MA]:` and `[SA-N]:` actor badges) with semantic status borders (`Success`, `Info`, `Warning`, `Error`), single-line tail truncation, native hover tooltips, and capsule status filtering via `InspectorTabFeatureViewModel<AgentLogLevel>`.
+Isolated feature powering the first Inspector tab (`Logs`). Displays the real-time top-to-bottom stream of agent activity cards (`[MA]:` and `[SA-N]:` actor badges) with semantic status borders (`Success`, `Info`, `Warning`, `Error`), consistent `textSecondary -> textPrimary` hover text styling, single-line tail truncation with conditional tooltips via `AppTruncatedTextView` (shown only when text is truncated), and capsule status filtering via `InspectorTabFeatureViewModel<AgentLogLevel>`.

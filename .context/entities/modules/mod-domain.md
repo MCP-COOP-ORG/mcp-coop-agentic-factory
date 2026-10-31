@@ -9,10 +9,12 @@ updated_at: "2026-10-31"
 superseded_by: null
 tags: ["macos", "swift", "domain", "clean-architecture"]
 source_files:
+  - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
   - "agentic-factory/Domain/Models/InspectorDomainModels.swift"
   - "agentic-factory/Domain/Models/AgentLogModels.swift"
   - "agentic-factory/Domain/Models/AgentChangeModels.swift"
-  - "agentic-factory/Domain/Models/AgentOutputMessage.swift"
+  - "agentic-factory/Domain/Models/ConversationMessageModels.swift"
+  - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
 relations:
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
@@ -21,7 +23,7 @@ relations:
 # Module: `Domain` (`module:domain`)
 
 ## Responsibility
-Innermost ring of Clean Architecture (`agentic-factory/Domain/Models`). Reserved for pure business entities (`AgentLogEntry`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentOutputMessage`, `InspectorCriterionAssociable`, `AgentArtifactKind`), repository interfaces, and domain use cases.
+Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `AgentArtifactKind`) and domain contracts (`SpeechTranscribing`).
 
 ## Strict Boundary Invariants
 * **Zero UI Coupling:** Files inside `Domain/` MUST ONLY import `Foundation` (never `SwiftUI` or `AppKit`).

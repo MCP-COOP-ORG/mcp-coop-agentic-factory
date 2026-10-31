@@ -12,15 +12,15 @@
 - [[dec-2026-10-29-foundation-architecture]] — Foundation Clean Architecture, Token System (`ThemePalette`, `AppStrings`, `AppSymbols`, `AppAccessibilityIDs`), Pure `Domain/Models`, and Split Layout Proportions.
 
 ## Core Modules (`agentic-factory/Core`)
-- [[mod-core-theme]] — Theme engine (`ThemeManager`), `ThemePalette` protocol, `ThemeDimensions`, `ThemeTypography`, `AppSymbols`, `AppAnimations`, `WarmGraphiteTheme`, `LightTheme`.
+- [[mod-core-theme]] — Theme engine (`ThemeManager`), `ThemePalette` protocol (`statusSuccess`, `statusInfo`, `statusWarning`, `statusError`, `statusBadgeCutout`), `ThemeDimensions`, `ThemeTypography` (`changeStatusBadgeIcon = 18pt`), `AppSymbols`, `AppAnimations`, `WarmGraphiteTheme`, `LightTheme`.
 - [[mod-core-localization]] — Runtime reactive localization (`LanguageManager`), `AppLanguage` (`.system`, `.english`, `.russian`), `AppStrings`, and `Localizable.xcstrings`.
 - [[mod-core-navigation-accessibility]] — Stable accessibility identifiers (`AppAccessibilityIDs`) synchronized with `UITestTokens`.
-- [[mod-core-components]] — Reusable UI primitives (`AppColumnHeaderView`, `AppDivider`, `AppIconButton`, `AppScrollEdgeFadeModifier`, `AppSegmentedTabPicker`, `AppSegmentedPickerConfig`, `SegmentedTabState`, `AppSortState`, `AppSurfaceCardView`, `SidebarActionRowButton`).
+- [[mod-core-components]] — Reusable UI primitives (`AppColumnHeaderView`, `AppDivider`, `AppIconButton`, `AppScrollEdgeFadeModifier`, `AppSegmentedTabPicker`, `AppPaletteSymbolView`, `AppSegmentedPickerConfig`, `SegmentedTabState`, `AppSortState`, `AppSurfaceCardView`, `AppTruncatedTextView`, `SidebarActionRowButton`).
 
 ## Feature Modules (`agentic-factory/Features` & `Domain`)
-- [[mod-domain]] — Pure `Foundation` domain entities (`AgentLogModels`, `AgentChangeModels`, `AgentOutputMessage`, `InspectorDomainModels`).
+- [[mod-domain]] — Pure `Foundation` domain entities (`AgentLogModels`, `AgentChangeModels`, `ConversationMessageModels`, `SpeechTranscriptionModels`, `InspectorDomainModels`).
 - [[mod-feature-sidebar]] — Collapsible/expandable sidebar (`SidebarView`, `SidebarViewModel`) with compact mini-rail, leading/trailing placement, and keyboard commands (`SidebarFocusedValues`).
-- [[mod-feature-workspace]] — Central 70% column (`WorkspaceSplitView`, `WorkspaceView`, `WorkspaceViewModel`), agent conversation output stream (`AgentOutputView`, `AgentOutputViewModel`), and auto-expanding prompt composer with native `AVAudioEngine` + `SFSpeechRecognizer` voice dictation (`PromptComposerView`, `PromptComposerViewModel`, `SpeechRecognitionService`).
+- [[mod-feature-workspace]] — Central 70% column (`WorkspaceSplitView`, `WorkspaceView`, `WorkspaceViewModel`), agent conversation output stream (`AgentOutputView`, `AgentOutputViewModel`), and auto-expanding prompt composer with native `AVAudioEngine` + `SFSpeechRecognizer` voice dictation (`PromptComposerView`, `PromptComposerViewModel`, `SpeechAnalyzerService`).
 - [[mod-feature-inspector]] — Auxiliary 30% column (`InspectorView`, `InspectorViewModel`, `InspectorTabScaffoldView`, `InspectorItemStreamListView`, `ArtifactsInspectorView`) coordinating isolated tab features (`AgentLogs`, `AgentChanges`, `Artifacts`).
 - [[mod-feature-agent-logs]] — Isolated `Logs` inspector feature (`AgentLogsView`, `AgentLogsViewModel`, `AgentLogRowView`, `AgentLogsSortCriteria`).
 - [[mod-feature-agent-changes]] — Isolated `Changes` inspector feature (`AgentChangesView`, `AgentChangesViewModel`, `AgentChangeDirectoryCardView`, `AgentChangedFileRowView`, `AgentChangesSortCriteria`).
