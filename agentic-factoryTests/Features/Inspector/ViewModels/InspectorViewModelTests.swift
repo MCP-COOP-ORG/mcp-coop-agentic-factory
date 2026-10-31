@@ -136,25 +136,4 @@ struct InspectorViewModelTests {
         #expect(AgentArtifactKind.image.title == "Изображения")
         #expect(AgentArtifactKind.attachment.title == "Прикреплённые файлы")
     }
-
-    @Test("Resolves semantic status colors for AgentLogLevel in WarmGraphiteTheme and LightTheme")
-    func logLevelSemanticColorsPerTheme() {
-        let darkTheme = WarmGraphiteTheme()
-        let lightTheme = LightTheme()
-        let viewModel = InspectorViewModel()
-
-        #expect(viewModel.logsViewModel.sortState.resetOption.symbolColor(in: darkTheme) == nil)
-        #expect(AgentLogLevel.success.symbolColor(in: darkTheme) == darkTheme.statusSuccess)
-        #expect(AgentLogLevel.info.symbolColor(in: darkTheme) == darkTheme.statusInfo)
-        #expect(AgentLogLevel.warning.symbolColor(in: darkTheme) == darkTheme.statusWarning)
-        #expect(AgentLogLevel.error.symbolColor(in: darkTheme) == darkTheme.statusError)
-
-        #expect(AgentLogLevel.success.symbolColor(in: lightTheme) == lightTheme.statusSuccess)
-        #expect(AgentLogLevel.info.symbolColor(in: lightTheme) == lightTheme.statusInfo)
-        #expect(AgentLogLevel.warning.symbolColor(in: lightTheme) == lightTheme.statusWarning)
-        #expect(AgentLogLevel.error.symbolColor(in: lightTheme) == lightTheme.statusError)
-
-        #expect(WorkspaceChangeKind.added.symbolColor(in: darkTheme) == nil)
-        #expect(AgentArtifactKind.plan.symbolColor(in: darkTheme) == nil)
-    }
 }

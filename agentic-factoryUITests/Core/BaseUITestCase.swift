@@ -26,4 +26,15 @@ class BaseUITestCase: XCTestCase {
         app.activate()
         return app
     }
+
+    /// Ожидает исчезновения элемента из дерева доступности в течение заданного таймаута (DRY).
+    @MainActor
+    func waitForDisappearance(
+        of element: XCUIElement,
+        timeout: TimeInterval = UITestTokens.transitionWaitTimeout
+    ) -> Bool {
+        let predicate = NSPredicate(format: UITestTokens.Predicates.doesNotExist)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
 }

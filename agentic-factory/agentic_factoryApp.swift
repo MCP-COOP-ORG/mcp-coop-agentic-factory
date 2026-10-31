@@ -12,6 +12,16 @@ import SwiftUI
 struct agentic_factoryApp: App {
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
 
+    init() {
+        UserDefaults.standard.register(defaults: [
+            AppSystemDefaults.initialToolTipDelayKey: AppSystemDefaults.initialToolTipDelayMilliseconds
+        ])
+        UserDefaults.standard.set(
+            AppSystemDefaults.initialToolTipDelayMilliseconds,
+            forKey: AppSystemDefaults.initialToolTipDelayKey
+        )
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

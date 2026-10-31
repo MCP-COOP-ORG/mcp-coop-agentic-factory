@@ -2,28 +2,20 @@
 //  InspectorDomainModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models
-//  Чистые доменные модели категорий инспектора: уровни логов, статусы изменений файлов и типы артефактов агента (Clean Architecture / Sendable)
+//  Универсальный контракт фильтрации элементов инспектора и доменные категории Changes и Artifacts (Clean Architecture / Sendable)
 //
 
 import Foundation
 
-/// Категории (уровни важности) записей в потоке логов агента (`Logs`).
-/// Чистая доменная модель без привязки к UI-фреймворкам (`SwiftUI` / `AppKit`).
-public enum AgentLogLevel: String, Sendable, Equatable, Codable, CaseIterable, Identifiable {
-    /// Успешно завершённый шаг пайплайна или инструментальная проверка.
-    case success
-    /// Информационное событие выполнения задачи.
-    case info
-    /// Некритичное предупреждение, требующее внимания.
-    case warning
-    /// Ошибка выполнения инструмента, сборки или теста.
-    case error
-
-    public var id: String { rawValue }
+/// Универсальный доменный контракт элемента вкладки инспектора, привязанного к критерию сортировки/фильтрации (DRY / Open-Closed).
+/// Позволяет единым обобщённым алгоритмом фильтровать списки логов (`Logs`), изменений (`Changes`) и артефактов (`Artifacts`).
+public protocol InspectorCriterionAssociable: Identifiable, Equatable {
+    associatedtype Criterion: Equatable
+    var criterion: Criterion { get }
 }
 
 /// Категории изменений файлов в рабочей области проекта (`Changes`).
-public enum WorkspaceChangeKind: String, Sendable, Equatable, Codable, CaseIterable, Identifiable {
+public enum WorkspaceChangeKind: String, Sendable, Equatable, CaseIterable, Identifiable {
     /// Новые созданные агентом или пользователем файлы.
     case added
     /// Модифицированные существующие файлы проекта.
@@ -33,7 +25,7 @@ public enum WorkspaceChangeKind: String, Sendable, Equatable, Codable, CaseItera
 }
 
 /// Категории артефактов, создаваемых или используемых ИИ-агентом (`Artifacts`).
-public enum AgentArtifactKind: String, Sendable, Equatable, Codable, CaseIterable, Identifiable {
+public enum AgentArtifactKind: String, Sendable, Equatable, CaseIterable, Identifiable {
     /// Архитектурный план реализации (`Implementation Plan`).
     case plan
     /// Отчёт о проверке и результатах выполнения задачи (`Walkthrough`).

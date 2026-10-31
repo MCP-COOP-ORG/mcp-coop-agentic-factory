@@ -148,6 +148,39 @@ public enum AppStrings {
         )
     }
 
+    // MARK: - Демонстрационные записи потока логов агента (AgentLogs Sample Stream)
+    public static var agentLogsSampleSuccess: String {
+        LanguageManager.shared.localized(
+            "inspector.logs.sample.success",
+            defaultValue: "Pipeline step verified: Clean Architecture boundaries and unit tests passed without issues",
+            comment: "Sample success log message displayed in the AgentLogs inspector feature"
+        )
+    }
+
+    public static var agentLogsSampleInfo: String {
+        LanguageManager.shared.localized(
+            "inspector.logs.sample.info",
+            defaultValue: "Indexing project context graph and resolving active MCP server tool schemas",
+            comment: "Sample info log message displayed in the AgentLogs inspector feature"
+        )
+    }
+
+    public static var agentLogsSampleWarning: String {
+        LanguageManager.shared.localized(
+            "inspector.logs.sample.warning",
+            defaultValue: "Token budget approaching threshold (82%) — compacting intermediate subagent context",
+            comment: "Sample warning log message displayed in the AgentLogs inspector feature"
+        )
+    }
+
+    public static var agentLogsSampleError: String {
+        LanguageManager.shared.localized(
+            "inspector.logs.sample.error",
+            defaultValue: "API response stream timed out while awaiting tool execution acknowledgement from worker",
+            comment: "Sample error log message displayed in the AgentLogs inspector feature"
+        )
+    }
+
     public static var inspectorChangesSortAddedTitle: String {
         LanguageManager.shared.localized(
             "inspector.sort.changes.added",

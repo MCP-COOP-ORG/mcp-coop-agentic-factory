@@ -37,6 +37,78 @@
         }
       }
     },
+    "inspector.logs.sample.error" : {
+      "comment" : "Sample error log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API response stream timed out while awaiting tool execution acknowledgement from worker"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поток ответа API превысил время ожидания при подтверждении выполнения инструмента воркером"
+          }
+        }
+      }
+    },
+    "inspector.logs.sample.info" : {
+      "comment" : "Sample info log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indexing project context graph and resolving active MCP server tool schemas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Индексация графа контекста проекта и разрешение активных схем инструментов MCP-сервера"
+          }
+        }
+      }
+    },
+    "inspector.logs.sample.success" : {
+      "comment" : "Sample success log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pipeline step verified: Clean Architecture boundaries and unit tests passed without issues"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шаг пайплайна проверен: границы чистой архитектуры и модульные тесты пройдены без ошибок"
+          }
+        }
+      }
+    },
+    "inspector.logs.sample.warning" : {
+      "comment" : "Sample warning log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token budget approaching threshold (82%) — compacting intermediate subagent context"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бюджет токенов приближается к порогу (82%) — сжимаем промежуточный контекст саб-агента"
+          }
+        }
+      }
+    },
     "inspector.logs.title" : {
       "comment" : "Title for the Logs tab in the Inspector column",
       "extractionState" : "manual",

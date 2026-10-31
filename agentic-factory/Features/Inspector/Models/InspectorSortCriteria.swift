@@ -2,7 +2,7 @@
 //  InspectorSortCriteria.swift
 //  MCP Coop: Agentic Factory
 //  Features/Inspector/Models
-//  Адаптация чистых доменных категорий инспектора (Logs / Changes / Artifacts) к контракту UI-сортировки InspectorSortCriterion (Clean Architecture / SOLID)
+//  Контракт критерия сортировки вкладок инспектора InspectorSortCriterion и адаптация категорий Changes и Artifacts (Clean Architecture / SOLID)
 //
 
 import SwiftUI
@@ -13,68 +13,6 @@ public protocol InspectorSortCriterion: AppSortCriterion {
     static var resetAccessibilityID: String { get }
     static var sortBarAccessibilityID: String { get }
     static var contentAccessibilityID: String { get }
-}
-
-// MARK: - Logs: Уровни логов агента (AgentLogLevel -> InspectorSortCriterion с семантическими цветами статусов)
-
-extension AgentLogLevel: InspectorSortCriterion {
-    public static let resetAccessibilityID = AppAccessibilityIDs.inspectorLogsSortAll
-    public static let sortBarAccessibilityID = AppAccessibilityIDs.inspectorLogsSortBar
-    public static let contentAccessibilityID = AppAccessibilityIDs.inspectorLogsContent
-
-    @MainActor
-    public var title: String {
-        switch self {
-        case .success:
-            return AppStrings.inspectorLogsSortSuccessTitle
-        case .info:
-            return AppStrings.inspectorLogsSortInfoTitle
-        case .warning:
-            return AppStrings.inspectorLogsSortWarningTitle
-        case .error:
-            return AppStrings.inspectorLogsSortErrorTitle
-        }
-    }
-
-    public var systemImage: String {
-        switch self {
-        case .success:
-            return AppSymbols.logSuccess
-        case .info:
-            return AppSymbols.logInfo
-        case .warning:
-            return AppSymbols.logWarning
-        case .error:
-            return AppSymbols.logError
-        }
-    }
-
-    public var accessibilityID: String {
-        switch self {
-        case .success:
-            return AppAccessibilityIDs.inspectorLogsSortSuccess
-        case .info:
-            return AppAccessibilityIDs.inspectorLogsSortInfo
-        case .warning:
-            return AppAccessibilityIDs.inspectorLogsSortWarning
-        case .error:
-            return AppAccessibilityIDs.inspectorLogsSortError
-        }
-    }
-
-    /// Возвращает семантический цвет иконки статуса лога из текущей темы (`WarmGraphiteTheme` / `LightTheme`).
-    public func symbolColor(in theme: any ThemePalette) -> Color? {
-        switch self {
-        case .success:
-            return theme.statusSuccess
-        case .info:
-            return theme.statusInfo
-        case .warning:
-            return theme.statusWarning
-        case .error:
-            return theme.statusError
-        }
-    }
 }
 
 // MARK: - Changes: Статусы изменённых файлов (WorkspaceChangeKind -> InspectorSortCriterion)

@@ -59,6 +59,12 @@ public enum AppAccessibilityIDs: Sendable {
     public static let inspectorLogsSortWarning = "inspector.logs.sort.warning"
     public static let inspectorLogsSortError = "inspector.logs.sort.error"
     public static let inspectorLogsContent = "inspector.logs.content"
+    public static let inspectorLogsScrollView = "inspector.logs.scrollView"
+    public static let inspectorLogsRowPrefix = "inspector.logs.row."
+    public static let inspectorLogsRowSuccess = "inspector.logs.row.success"
+    public static let inspectorLogsRowInfo = "inspector.logs.row.info"
+    public static let inspectorLogsRowWarning = "inspector.logs.row.warning"
+    public static let inspectorLogsRowError = "inspector.logs.row.error"
 
     public static let inspectorChangesSortBar = "inspector.changes.sortBar"
     public static let inspectorChangesSortAll = "inspector.changes.sort.all"

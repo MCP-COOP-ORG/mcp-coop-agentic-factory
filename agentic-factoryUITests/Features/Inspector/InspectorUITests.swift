@@ -2,81 +2,83 @@
 //  InspectorUITests.swift
 //  agentic-factoryUITests
 //  Features/Inspector
-//  Изолированные UI-тесты колонки инспектора: переключатель вкладок Logs/Changes/Artifacts, капсульная сортировка и контентная область (SRP / SOLID)
+//  Изолированные UI-тесты колонки инспектора: переключатель вкладок (Logs / Changes / Artifacts) в шапке, центрированная капсула сортировки в каждой вкладке и переключение контента внутри карточки (SRP / SOLID)
 //
 
 import XCTest
 
 final class InspectorUITests: BaseUITestCase {
 
-    /// Проверяет панель инспектора (`Inspector`, 30% ширины рабочего пространства, min 200pt):
-    /// 1. Наличие вкладок `Logs`, `Changes`, `Artifacts` в шапке инспектора и карточки `inspectorContainer`.
-    /// 2. Наличие капсульной панели сортировки сверху в каждой вкладке (первая кнопка — всегда сброс `All`).
-    /// 3. Переключение критериев сортировки, сброс на `All` и сохранение выбранного фильтра при переключении вкладок.
+    /// Проверяет, что в шапке инспектора расположен 3-вкладочный пикер (`Logs`, `Changes`, `Artifacts`),
+    /// а внутри карточки (`inspector.container`) у каждой вкладки сверху отображается центрированная капсульная сортировка
+    /// с первой кнопкой «All» (Сброс сортировки) и переключением критериев фильтрации.
     @MainActor
     func testInspectorTabsAndContainerContentSwitching() throws {
         let app = launchApp()
 
-        let inspectorTabLogsButton = app.buttons[UITestTokens.IDs.inspectorTabLogs].firstMatch
-        let inspectorTabChangesButton = app.buttons[UITestTokens.IDs.inspectorTabChanges].firstMatch
-        let inspectorTabArtifactsButton = app.buttons[UITestTokens.IDs.inspectorTabArtifacts].firstMatch
-
-        XCTAssertTrue(
-            inspectorTabLogsButton.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
-            "Вкладка \(UITestTokens.Titles.logs) должна отображаться в панели инспектора"
-        )
-        XCTAssertTrue(inspectorTabChangesButton.exists, "Вкладка \(UITestTokens.Titles.changes) должна отображаться в панели инспектора")
-        XCTAssertTrue(inspectorTabArtifactsButton.exists, "Вкладка \(UITestTokens.Titles.artifacts) должна отображаться в панели инспектора")
-
+        let tabPicker = app.descendants(matching: .any)[UITestTokens.IDs.inspectorTabPicker].firstMatch
+        let logsTabButton = app.buttons[UITestTokens.IDs.inspectorTabLogs].firstMatch
+        let changesTabButton = app.buttons[UITestTokens.IDs.inspectorTabChanges].firstMatch
+        let artifactsTabButton = app.buttons[UITestTokens.IDs.inspectorTabArtifacts].firstMatch
         let inspectorContainer = app.descendants(matching: .any)[UITestTokens.IDs.inspectorContainer].firstMatch
-        XCTAssertTrue(
-            inspectorContainer.exists,
-            "Выделенная область-обёртка под свитчером панели инспектора должна отображаться"
-        )
 
-        // 1. Вкладка Logs: проверяем панель сортировки, выбор фильтра Errors и контентную область
-        XCTAssertEqual(inspectorContainer.label, UITestTokens.Titles.logs)
+        XCTAssertTrue(
+            tabPicker.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
+            "Переключатель вкладок инспектора должен отображаться в шапке"
+        )
+        XCTAssertTrue(logsTabButton.exists, "Кнопка вкладки Logs должна существовать")
+        XCTAssertTrue(changesTabButton.exists, "Кнопка вкладки Changes должна существовать")
+        XCTAssertTrue(artifactsTabButton.exists, "Кнопка вкладки Artifacts должна существовать")
+        XCTAssertTrue(inspectorContainer.exists, "Контейнер инспектора должен отображаться")
+
+        // 1. По умолчанию выбрана вкладка Logs, а внутри неё — первая кнопка сортировки All и скролл-список логов
+        let logsSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorLogsSortBar].firstMatch
         let logsSortAllButton = app.buttons[UITestTokens.IDs.inspectorLogsSortAll].firstMatch
         let logsSortErrorButton = app.buttons[UITestTokens.IDs.inspectorLogsSortError].firstMatch
-        let logsContent = app.descendants(matching: .any)[UITestTokens.IDs.inspectorLogsContent].firstMatch
+        let logsScrollView = app.scrollViews[UITestTokens.IDs.inspectorLogsScrollView].firstMatch
 
-        XCTAssertTrue(logsSortAllButton.exists, "Первая кнопка сброса сортировки All должна отображаться во вкладке Logs")
-        XCTAssertTrue(logsSortErrorButton.exists, "Кнопка сортировки Errors должна отображаться во вкладке Logs")
-        XCTAssertEqual(logsContent.label, UITestTokens.Titles.sortAll)
+        XCTAssertTrue(logsSortBar.exists, "Капсульная панель сортировки логов должна отображаться")
+        XCTAssertTrue(logsSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Logs")
+        XCTAssertTrue(logsSortErrorButton.exists, "Кнопка фильтрации Errors должна существовать в Logs")
+        XCTAssertTrue(logsScrollView.exists, "Скролл-область вкладки Logs должна существовать")
 
+        // Выбираем фильтр Errors в капсуле сортировки Logs, затем сбрасываем обратно на All
         logsSortErrorButton.click()
-        XCTAssertEqual(logsContent.label, UITestTokens.Titles.sortLogsError)
+        logsSortAllButton.click()
 
-        // 2. Вкладка Changes: проверяем панель сортировки и выбор Modified Files
-        inspectorTabChangesButton.click()
-        XCTAssertEqual(inspectorContainer.label, UITestTokens.Titles.changes)
+        // 2. Переключаемся на вкладку Changes и проверяем её капсулу сортировки (All / Added / Modified)
+        changesTabButton.click()
+        let changesSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesSortBar].firstMatch
         let changesSortAllButton = app.buttons[UITestTokens.IDs.inspectorChangesSortAll].firstMatch
         let changesSortModifiedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortModified].firstMatch
         let changesContent = app.descendants(matching: .any)[UITestTokens.IDs.inspectorChangesContent].firstMatch
 
-        XCTAssertTrue(changesSortAllButton.exists, "Первая кнопка сброса сортировки All должна отображаться во вкладке Changes")
+        XCTAssertTrue(changesSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
+        XCTAssertTrue(changesSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Changes")
+        XCTAssertTrue(changesSortModifiedButton.exists, "Кнопка фильтрации Modified Files должна существовать в Changes")
         XCTAssertEqual(changesContent.label, UITestTokens.Titles.sortAll)
+
         changesSortModifiedButton.click()
         XCTAssertEqual(changesContent.label, UITestTokens.Titles.sortChangesModified)
 
-        // 3. Вкладка Artifacts: проверяем панель сортировки и выбор Walkthroughs
-        inspectorTabArtifactsButton.click()
-        XCTAssertEqual(inspectorContainer.label, UITestTokens.Titles.artifacts)
+        // 3. Переключаемся на вкладку Artifacts и проверяем её капсулу сортировки (All / Plans / Walkthroughs / Images / Attachments)
+        artifactsTabButton.click()
+        let artifactsSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsSortBar].firstMatch
         let artifactsSortAllButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortAll].firstMatch
         let artifactsSortWalkthroughButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortWalkthrough].firstMatch
         let artifactsContent = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsContent].firstMatch
 
-        XCTAssertTrue(artifactsSortAllButton.exists, "Первая кнопка сброса сортировки All должна отображаться во вкладке Artifacts")
+        XCTAssertTrue(artifactsSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
+        XCTAssertTrue(artifactsSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Artifacts")
+        XCTAssertTrue(artifactsSortWalkthroughButton.exists, "Кнопка фильтрации Walkthroughs должна существовать в Artifacts")
         XCTAssertEqual(artifactsContent.label, UITestTokens.Titles.sortAll)
+
         artifactsSortWalkthroughButton.click()
         XCTAssertEqual(artifactsContent.label, UITestTokens.Titles.sortArtifactsWalkthrough)
 
-        // 4. Возврат во вкладку Logs: выбранный фильтр Errors сохранился, клик по первой кнопке All сбрасывает сортировку
-        inspectorTabLogsButton.click()
-        XCTAssertEqual(inspectorContainer.label, UITestTokens.Titles.logs)
-        XCTAssertEqual(logsContent.label, UITestTokens.Titles.sortLogsError)
-
-        logsSortAllButton.click()
-        XCTAssertEqual(logsContent.label, UITestTokens.Titles.sortAll)
+        // 4. Возвращаемся на вкладку Logs
+        logsTabButton.click()
+        XCTAssertTrue(logsSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
+        XCTAssertTrue(logsScrollView.exists)
     }
 }

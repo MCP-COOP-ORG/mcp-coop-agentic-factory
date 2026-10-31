@@ -2,7 +2,7 @@
 //  AppDesignTokens.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
-//  Визуальные дизайн-токены приложения: иконки SF Symbols, системные URI и кривые анимаций (Zero Magic Strings / Numbers)
+//  Визуальные дизайн-токены приложения: иконки SF Symbols, системные URI, нативные настройки macOS и кривые анимаций (Zero Magic Strings / Numbers)
 //
 
 import SwiftUI
@@ -73,12 +73,22 @@ public enum AppSystemURLs: Sendable {
     public static let microphonePrivacySettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
 }
 
+/// Системные ключи и параметры нативного поведения macOS AppKit (Zero Magic Strings / Numbers).
+public enum AppSystemDefaults: Sendable {
+    /// Системный ключ AppKit для управления задержкой перед появлением нативных тултипов (`.help(...)`) в миллисекундах.
+    public static let initialToolTipDelayKey = "NSInitialToolTipDelay"
+    /// Задержка показа нативного тултипа для всего приложения: `1000 мс` (`1 секунда`).
+    public static let initialToolTipDelayMilliseconds: Int = 700
+}
+
 /// Единые кривые и длительности анимаций приложения (Zero Magic Numbers).
 public enum AppAnimations: Sendable {
     /// Плавная пружинная анимация переключения панелей и секций.
     public static let sidebarTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Быстрая анимация очистки поля ввода и микровзаимодействий.
     public static let microInteraction: Animation = .easeInOut(duration: 0.15)
+    /// Плавная анимация появления, удаления и фильтрации карточек в потоке логов инспектора (`Logs`).
+    public static let logListTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
     /// Пульсирующая анимация индикатора активной записи голосового ввода.
     public static let voicePulse: Animation = .easeInOut(duration: 0.85).repeatForever(autoreverses: true)
     /// Базовый масштаб кольца индикатора записи в покое.
@@ -97,4 +107,10 @@ public enum AppAnimations: Sendable {
     public static let statusIconInactiveOpacity: Double = 0.72
     /// Непрозрачность цветной статусной иконки в выбранном состоянии или при наведении курсора.
     public static let statusIconActiveOpacity: Double = 1.0
+    /// Непрозрачность тонкого цветного бордера карточки лога в покое.
+    public static let logRowBorderIdleOpacity: Double = 0.48
+    /// Непрозрачность тонкого цветного бордера карточки лога при наведении курсора (`onHover`).
+    public static let logRowBorderHoverOpacity: Double = 0.88
+    /// Начальный масштаб карточки лога при анимации появления/исчезновения (`fade + slide + scale`).
+    public static let logRowTransitionScale: CGFloat = 0.98
 }

@@ -93,6 +93,22 @@ public struct ThemeDimensions: Sendable {
     public let inspectorSortHeaderHorizontalPadding: CGFloat
     /// Вертикальный внутренний отступ шапки сортировки внутри карточки инспектора (`10pt`).
     public let inspectorSortHeaderVerticalPadding: CGFloat
+    /// Внутренний горизонтальный отступ списка элементов внутри вкладки инспектора (`10pt`).
+    public let inspectorListHorizontalPadding: CGFloat
+    /// Внутренний вертикальный отступ списка элементов внутри вкладки инспектора сверху и снизу (`10pt`).
+    public let inspectorListVerticalPadding: CGFloat
+    /// Вертикальный интервал между карточками логов/элементов в списке инспектора (`8pt`).
+    public let inspectorListVerticalSpacing: CGFloat
+    /// Радиус скругления карточки отдельной записи лога в инспекторе (`8pt`).
+    public let inspectorLogRowCornerRadius: CGFloat
+    /// Горизонтальный внутренний отступ карточки отдельной записи лога (`10pt`).
+    public let inspectorLogRowHorizontalPadding: CGFloat
+    /// Вертикальный внутренний отступ карточки отдельной записи лога (`8pt`).
+    public let inspectorLogRowVerticalPadding: CGFloat
+    /// Горизонтальный интервал между иконкой статуса, бейджем агента `[MA]:` и текстом лога (`6pt`).
+    public let inspectorLogRowItemSpacing: CGFloat
+    /// Высота мягкой градиентной маски затухания краёв скролла внутри вкладок инспектора (`18pt`).
+    public let inspectorListScrollFadeHeight: CGFloat
     /// Фиксированная одинаковая ширина каждой ячейки-кнопки в иконочной капсуле сортировки (`34pt`).
     public let segmentedSortIconSlotWidth: CGFloat
     /// Фиксированная одинаковая высота каждой ячейки-кнопки в иконочной капсуле сортировки (`24pt`).
@@ -241,6 +257,14 @@ public struct ThemeDimensions: Sendable {
         inspectorColumnMinWidth: 200,
         inspectorSortHeaderHorizontalPadding: 10,
         inspectorSortHeaderVerticalPadding: 10,
+        inspectorListHorizontalPadding: 10,
+        inspectorListVerticalPadding: 10,
+        inspectorListVerticalSpacing: 8,
+        inspectorLogRowCornerRadius: 8,
+        inspectorLogRowHorizontalPadding: 10,
+        inspectorLogRowVerticalPadding: 8,
+        inspectorLogRowItemSpacing: 6,
+        inspectorListScrollFadeHeight: 18,
         segmentedSortIconSlotWidth: 34,
         segmentedSortIconSlotHeight: 24,
         workspacePadding: 24,
@@ -301,13 +325,19 @@ public struct ThemeTypography: Sendable {
     public let sectionHeader: Font
     public let body: Font
     public let chevron: Font
+    /// Моноширинный полужирный шрифт для префикса роли агента (`[MA]:`, `[SA-1]:`) в карточке лога.
+    public let logActorBadge: Font
+    /// Компактный читаемый шрифт для текста сообщения внутри карточки лога инспектора.
+    public let logMessage: Font
 
     public static let standard = ThemeTypography(
         windowTitle: .headline,
         pageTitle: .title2.weight(.semibold),
         sectionHeader: .subheadline.weight(.medium),
         body: .body,
-        chevron: .caption2.weight(.semibold)
+        chevron: .caption2.weight(.semibold),
+        logActorBadge: .caption.monospaced().weight(.semibold),
+        logMessage: .subheadline
     )
 }
 

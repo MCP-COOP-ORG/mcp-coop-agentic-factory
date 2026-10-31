@@ -72,6 +72,12 @@ enum UITestTokens {
         static let inspectorLogsSortWarning = "inspector.logs.sort.warning"
         static let inspectorLogsSortError = "inspector.logs.sort.error"
         static let inspectorLogsContent = "inspector.logs.content"
+        static let inspectorLogsScrollView = "inspector.logs.scrollView"
+        static let inspectorLogsRowPrefix = "inspector.logs.row."
+        static let inspectorLogsRowSuccess = "inspector.logs.row.success"
+        static let inspectorLogsRowInfo = "inspector.logs.row.info"
+        static let inspectorLogsRowWarning = "inspector.logs.row.warning"
+        static let inspectorLogsRowError = "inspector.logs.row.error"
 
         static let inspectorChangesSortBar = "inspector.changes.sortBar"
         static let inspectorChangesSortAll = "inspector.changes.sort.all"
@@ -122,9 +128,16 @@ enum UITestTokens {
         static let tabContext = "Context"
 
         static let sortAll = "All"
+        static let sortLogsSuccess = "Success"
+        static let sortLogsInfo = "Info"
+        static let sortLogsWarning = "Warnings"
         static let sortLogsError = "Errors"
         static let sortChangesModified = "Modified Files"
         static let sortArtifactsWalkthrough = "Walkthroughs"
+
+        static let mainAgentBadge = "[MA]:"
+        static let subAgent1Badge = "[SA-1]:"
+        static let subAgent2Badge = "[SA-2]:"
     }
 
     // Тестовые строки ввода для проверки композера промпта (только цифры и пробелы — независимы от системной раскладки клавиатуры RU/EN)
