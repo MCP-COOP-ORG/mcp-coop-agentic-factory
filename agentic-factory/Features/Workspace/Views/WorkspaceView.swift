@@ -2,7 +2,7 @@
 //  WorkspaceView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Views
-//  Центральная рабочая область (70% ширины) с единым верхним блоком шапки (заголовок слева + вкладки по центру) и сплитом 30%/70% по вертикали
+//  Центральная рабочая область (70% ширины) с единым верхним блоком шапки (заголовок слева + вкладки по центру), сплитом 30%/70% по вертикали, безрамочным окном вывода диалога агента и композером промпта внизу
 //
 
 import SwiftUI
@@ -19,6 +19,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
     @Environment(\.theme) private var theme
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
     @State private var viewModel = WorkspaceViewModel()
+    @State private var agentOutputViewModel = AgentOutputViewModel()
     @State private var promptComposerViewModel = PromptComposerViewModel()
 
     public init(
@@ -41,12 +42,14 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                     auxiliaryColumn(widths.auxiliaryWidth)
                     WorkspaceView(
                         viewModel: viewModel,
+                        agentOutputViewModel: agentOutputViewModel,
                         promptComposerViewModel: promptComposerViewModel,
                         width: widths.workspaceWidth
                     )
                 } else {
                     WorkspaceView(
                         viewModel: viewModel,
+                        agentOutputViewModel: agentOutputViewModel,
                         promptComposerViewModel: promptComposerViewModel,
                         width: widths.workspaceWidth
                     )
@@ -77,9 +80,11 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
 /// Независимое представление центральной рабочей области (`Workspace`):
 /// - сверху в одном блоке: слева постоянный заголовок `Workspace` с иконкой, по центру переключатель вкладок (`Pipeline / Harness / Context`);
 /// - под ним вертикальное разделение без внешней карточки-рамки:
-///   верхняя область `30%` (`minHeight = 220pt`), разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`) с композером промпта внизу.
+///   верхняя область `30%` (`minHeight = 220pt`), разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`),
+///   внутри которой располагается безрамочное окно вывода текста `AgentOutputView` (с отступами `30pt` сверху и снизу) и прибитый к низу `PromptComposerView`.
 public struct WorkspaceView: View {
     @Bindable var viewModel: WorkspaceViewModel
+    @Bindable var agentOutputViewModel: AgentOutputViewModel
     @Bindable var promptComposerViewModel: PromptComposerViewModel
     public let width: CGFloat
 
@@ -87,11 +92,20 @@ public struct WorkspaceView: View {
 
     public init(
         viewModel: WorkspaceViewModel,
+        agentOutputViewModel: AgentOutputViewModel? = nil,
         promptComposerViewModel: PromptComposerViewModel? = nil,
         width: CGFloat
     ) {
         self.viewModel = viewModel
-        self.promptComposerViewModel = promptComposerViewModel ?? PromptComposerViewModel()
+        let resolvedOutputVM = agentOutputViewModel ?? AgentOutputViewModel()
+        let resolvedComposerVM = promptComposerViewModel ?? PromptComposerViewModel()
+        if resolvedComposerVM.onSubmitPrompt == nil {
+            resolvedComposerVM.onSubmitPrompt = { [weak resolvedOutputVM] submittedPrompt in
+                resolvedOutputVM?.appendUserPrompt(submittedPrompt)
+            }
+        }
+        self.agentOutputViewModel = resolvedOutputVM
+        self.promptComposerViewModel = resolvedComposerVM
         self.width = width
     }
 
@@ -123,13 +137,9 @@ public struct WorkspaceView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityIdentifier(AppAccessibilityIDs.workspaceSectionDivider)
 
-                    // Нижняя область Workspace: 70% высоты, минимум 300pt, снизу прибит композер промпта
+                    // Нижняя область Workspace: 70% высоты (минимум 300pt), внутри безрамочный вывод текста диалога (отступы 30pt сверху/снизу) и композер промпта внизу
                     VStack(spacing: 0) {
-                        Color.clear
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(viewModel.title)
-                            .accessibilityIdentifier(AppAccessibilityIDs.workspaceBottomArea)
+                        AgentOutputView(viewModel: agentOutputViewModel)
 
                         PromptComposerView(viewModel: promptComposerViewModel)
                     }
@@ -140,6 +150,8 @@ public struct WorkspaceView: View {
                         maxHeight: heights.bottomHeight,
                         alignment: .bottom
                     )
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AppAccessibilityIDs.workspaceBottomArea)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }

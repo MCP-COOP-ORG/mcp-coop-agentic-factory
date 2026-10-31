@@ -2,7 +2,7 @@
 //  PromptNativeTextEditor.swift
 //  MCP Coop: Agentic Factory
 //  Features/PromptComposer/Components
-//  Нативный многострочный текстовый редактор macOS (<textarea> на базе NSTextView / NSScrollView) с управлением фокусом, авто-ростом и хоткеями целиком на AppKit (KISS / SOLID / Zero Magic Numbers)
+//  Нативный многострочный текстовый редактор macOS (<textarea> на базе NSTextView / NSScrollView) с управлением фокусом, авто-ростом, отслеживанием скролла и хоткеями целиком на AppKit (KISS / SOLID / Zero Magic Numbers)
 //
 
 import SwiftUI
@@ -31,14 +31,15 @@ public struct PromptEditorMetrics: Sendable {
 }
 
 /// Нативное многострочное текстовое поле ввода промпта (`<textarea>`) для macOS на базе `PromptAutoGrowingScrollView` + `PromptAutoGrowingTextView`.
-/// Вся логика фокуса/блюра, авто-роста и клавиш (`Return` / `Shift+Return` / `Esc`) реализована целиком в AppKit без конфликтующих SwiftUI-жестов:
+/// Вся логика фокуса/блюра, авто-роста, отслеживания скролла и клавиш (`Return` / `Shift+Return` / `Esc`) реализована целиком в AppKit без конфликтующих SwiftUI-жестов:
 /// 1. Нативный расчёт высоты на каждую букву и перенос строки через `intrinsicContentSize` + `sizeThatFits(_:nsView:context:)` без задержек в 1 кадр.
 /// 2. Нативный мониторинг кликов мыши (`NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown)`):
 ///    - клик в пределах карточки композера (кроме кнопок `NSButton` / `NSControl`) ставит или удерживает фокус в `NSTextView`;
 ///    - клик за пределами карточки композера снимает фокус (`window.makeFirstResponder(nil)`).
-/// 3. `Return` (`Enter` без модификаторов) — отправляет сообщение (`onSubmit()`).
-/// 4. `Shift + Return` (или `Option + Return`) — вставляет перенос строки (`\n`) в позицию курсора и расширяет поле вверх.
-/// 5. `Esc` — снимает фокус с поля ввода (`resignFirstResponder`).
+/// 3. Отслеживание вертикального скролла `contentView.bounds` и передача `ScrollEdgeFadeState` для мягкой градиентной маски краёв.
+/// 4. `Return` (`Enter` без модификаторов) — отправляет сообщение (`onSubmit()`).
+/// 5. `Shift + Return` (или `Option + Return`) — вставляет перенос строки (`\n`) в позицию курсора и расширяет поле вверх.
+/// 6. `Esc` — снимает фокус с поля ввода (`resignFirstResponder`).
 public struct PromptNativeTextEditor: NSViewRepresentable {
     @Binding public var text: String
     @Binding public var isFocused: Bool
@@ -48,6 +49,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     public let placeholderColor: Color
     public let accessibilityID: String
     public let onMeasuredHeightChange: (CGFloat) -> Void
+    public let onScrollFadeStateChange: (ScrollEdgeFadeState) -> Void
     public let onSubmit: () -> Void
 
     public init(
@@ -59,6 +61,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         placeholderColor: Color,
         accessibilityID: String,
         onMeasuredHeightChange: @escaping (CGFloat) -> Void = { _ in },
+        onScrollFadeStateChange: @escaping (ScrollEdgeFadeState) -> Void = { _ in },
         onSubmit: @escaping () -> Void = {}
     ) {
         self._text = text
@@ -69,6 +72,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         self.placeholderColor = placeholderColor
         self.accessibilityID = accessibilityID
         self.onMeasuredHeightChange = onMeasuredHeightChange
+        self.onScrollFadeStateChange = onScrollFadeStateChange
         self.onSubmit = onSubmit
     }
 
@@ -84,6 +88,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.scrollerStyle = .overlay
+        scrollView.contentView.postsBoundsChangedNotifications = true
 
         let textView = PromptAutoGrowingTextView(
             frame: NSRect(x: 0, y: 0, width: 0, height: metrics.minHeight)
@@ -130,12 +135,17 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         }
         textView.onHeightChange = { [weak coordinator] newHeight in
             coordinator?.reportMeasuredHeight(newHeight)
+            coordinator?.reportScrollFadeState()
+        }
+        scrollView.onLayoutOrScrollChange = { [weak coordinator] in
+            coordinator?.reportScrollFadeState()
         }
 
         scrollView.documentView = textView
         scrollView.installAppKitMouseFocusMonitor()
         context.coordinator.textView = textView
         context.coordinator.scrollView = scrollView
+        context.coordinator.observeClipViewBounds(of: scrollView)
 
         return scrollView
     }
@@ -164,6 +174,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             scrollView.invalidateIntrinsicContentSize()
             textView.scrollRangeToVisible(textView.selectedRange())
             context.coordinator.reportMeasuredHeight(textView.calculatedTextHeight)
+            context.coordinator.reportScrollFadeState()
         }
     }
 
@@ -211,9 +222,32 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         weak var scrollView: PromptAutoGrowingScrollView?
         var isProgrammaticUpdate: Bool = false
         private var lastReportedHeight: CGFloat = 0
+        private var lastReportedFadeState: ScrollEdgeFadeState = .hidden
+        private var boundsObserver: NSObjectProtocol?
 
         init(parent: PromptNativeTextEditor) {
             self.parent = parent
+        }
+
+        deinit {
+            if let boundsObserver {
+                NotificationCenter.default.removeObserver(boundsObserver)
+            }
+        }
+
+        func observeClipViewBounds(of scrollView: NSScrollView) {
+            if let boundsObserver {
+                NotificationCenter.default.removeObserver(boundsObserver)
+            }
+            boundsObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.reportScrollFadeState()
+                }
+            }
         }
 
         public func textDidBeginEditing(_ notification: Notification) {
@@ -237,6 +271,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             scrollView?.invalidateIntrinsicContentSize()
             textView.scrollRangeToVisible(textView.selectedRange())
             reportMeasuredHeight(textView.calculatedTextHeight)
+            reportScrollFadeState()
         }
 
         /// Перехватывает нажатие `Return` vs `Shift + Return` (и `Option + Return`) как в ChatGPT / Claude / Cursor.
@@ -281,6 +316,28 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                 self?.parent.onMeasuredHeightChange(rounded)
             }
         }
+
+        func reportScrollFadeState() {
+            guard let scrollView, let textView else {
+                return
+            }
+            let offsetY = max(0, scrollView.contentView.bounds.origin.y)
+            let contentHeight = max(textView.calculatedTextHeight, textView.frame.height)
+            let viewportHeight = scrollView.contentView.bounds.height
+            let newState = ScrollEdgeFadeState.calculate(
+                contentOffsetY: offsetY,
+                contentHeight: contentHeight,
+                viewportHeight: viewportHeight,
+                threshold: parent.metrics.subpixelThreshold
+            )
+            guard newState != lastReportedFadeState else {
+                return
+            }
+            lastReportedFadeState = newState
+            DispatchQueue.main.async { [weak self] in
+                self?.parent.onScrollFadeStateChange(newState)
+            }
+        }
     }
 }
 
@@ -291,6 +348,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
 @MainActor
 public final class PromptAutoGrowingScrollView: NSScrollView {
     var metrics: PromptEditorMetrics
+    var onLayoutOrScrollChange: (() -> Void)?
     private var mouseDownMonitor: Any?
 
     init(metrics: PromptEditorMetrics) {
@@ -324,6 +382,7 @@ public final class PromptAutoGrowingScrollView: NSScrollView {
                 textView.frame.size.width = contentSize.width
             }
         }
+        onLayoutOrScrollChange?()
     }
 
     override public func viewDidMoveToWindow() {

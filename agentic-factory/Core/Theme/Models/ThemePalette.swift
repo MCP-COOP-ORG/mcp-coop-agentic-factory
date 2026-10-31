@@ -96,6 +96,26 @@ public struct ThemeDimensions: Sendable {
     /// Минимальная высота нижней области `WorkspaceView` (300pt).
     public let workspaceBottomMinHeight: CGFloat
 
+    // MARK: - Область вывода текста диалога агента (Workspace Agent Output Stream)
+    /// Вертикальный отступ области вывода текста сверху (от разделителя секций) и снизу (до `PromptComposerView`) (`30pt`).
+    public let workspaceOutputVerticalSpacing: CGFloat
+    /// Вертикальный интервал между сообщениями в ленте вывода диалога агента (`16pt`).
+    public let workspaceOutputMessageSpacing: CGFloat
+    /// Межстрочный интервал текста внутри сообщений диалога агента (`4pt`).
+    public let workspaceOutputLineSpacing: CGFloat
+    /// Внутренний горизонтальный отступ плашки сообщения пользователя в ленте диалога (`12pt`).
+    public let workspaceOutputUserBubbleHorizontalPadding: CGFloat
+    /// Внутренний вертикальный отступ плашки сообщения пользователя в ленте диалога (`8pt`).
+    public let workspaceOutputUserBubbleVerticalPadding: CGFloat
+    /// Радиус скругления плашки сообщения пользователя в ленте диалога (`10pt`).
+    public let workspaceOutputUserBubbleCornerRadius: CGFloat
+    /// Высота мягкой градиентной маски затухания краёв скролла в области вывода текста (`24pt`).
+    public let workspaceOutputScrollFadeHeight: CGFloat
+    /// Высота мягкой градиентной маски затухания краёв скролла внутри поля ввода `PromptComposer` (`14pt`).
+    public let workspacePromptScrollFadeHeight: CGFloat
+    /// Максимальная доля высоты контейнера, которую может занимать одна градиентная маска скролла (`0.45`).
+    public let scrollFadeMaxContainerRatio: CGFloat
+
     // MARK: - Композер ввода текста агента внизу Workspace (Agent Prompt Composer)
     /// Начальная (минимальная) общая высота карточки композера ввода текста (`100pt`).
     public let workspacePromptMinHeight: CGFloat
@@ -211,6 +231,15 @@ public struct ThemeDimensions: Sendable {
         workspaceTopHeightRatio: 0.30,
         workspaceTopMinHeight: 220,
         workspaceBottomMinHeight: 300,
+        workspaceOutputVerticalSpacing: 30,
+        workspaceOutputMessageSpacing: 16,
+        workspaceOutputLineSpacing: 4,
+        workspaceOutputUserBubbleHorizontalPadding: 12,
+        workspaceOutputUserBubbleVerticalPadding: 8,
+        workspaceOutputUserBubbleCornerRadius: 10,
+        workspaceOutputScrollFadeHeight: 24,
+        workspacePromptScrollFadeHeight: 14,
+        scrollFadeMaxContainerRatio: 0.45,
         workspacePromptMinHeight: 100,
         workspacePromptMaxHeight: 180,
         workspacePromptMinInputHeight: 52,

@@ -16,11 +16,13 @@ enum UITestTokens {
     static let launchWaitTimeout: TimeInterval = 3.0
     static let transitionWaitTimeout: TimeInterval = 2.0
 
-    // Геометрические пороги композера промпта (Zero Magic Numbers)
+    // Геометрические пороги композера промпта и области вывода текста (Zero Magic Numbers)
     enum Metrics {
         static let promptInitialHeight: CGFloat = 100
         static let promptMaxHeight: CGFloat = 180
         static let promptHeightTolerance: CGFloat = 4
+        static let outputVerticalSpacing: CGFloat = 30
+        static let outputVerticalSpacingTolerance: CGFloat = 6
     }
 
     // Идентификаторы доступности (синхронизированы с AppAccessibilityIDs)
@@ -44,6 +46,11 @@ enum UITestTokens {
         static let workspaceTopArea = "workspace.top.area"
         static let workspaceSectionDivider = "workspace.section.divider"
         static let workspaceBottomArea = "workspace.bottom.area"
+
+        static let workspaceOutputScrollView = "workspace.output.scrollView"
+        static let workspaceOutputEmptyState = "workspace.output.emptyState"
+        static let workspaceOutputMessageList = "workspace.output.messageList"
+        static let workspaceOutputMessagePrefix = "workspace.output.message."
 
         static let workspacePromptContainer = "workspace.prompt.container"
         static let workspacePromptInput = "workspace.prompt.input"

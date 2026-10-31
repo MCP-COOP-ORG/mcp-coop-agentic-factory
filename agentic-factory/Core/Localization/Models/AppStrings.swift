@@ -27,6 +27,14 @@ public enum AppStrings {
         )
     }
 
+    public static var workspaceOutputEmptyPlaceholder: String {
+        LanguageManager.shared.localized(
+            "workspace.output.emptyPlaceholder",
+            defaultValue: "Agent output and conversation stream will appear here",
+            comment: "Subtle placeholder shown in the borderless Workspace output area before any messages are sent"
+        )
+    }
+
     public static var workspacePromptPlaceholder: String {
         LanguageManager.shared.localized(
             "workspace.prompt.placeholder",

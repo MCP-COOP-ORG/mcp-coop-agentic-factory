@@ -2,7 +2,7 @@
 //  PromptComposerView.swift
 //  MCP Coop: Agentic Factory
 //  Features/PromptComposer/Views
-//  Независимый модуль композера ввода текста агента: вертикальный контейнер VStack, нативное поле ввода <textarea> с авто-ростом и нижняя панель управления (SOLID / KISS / DRY)
+//  Независимый модуль композера ввода текста агента: вертикальный контейнер VStack, нативное поле ввода <textarea> с авто-ростом, маской скролла и нижней панелью управления (SOLID / KISS / DRY)
 //
 
 import SwiftUI
@@ -11,11 +11,12 @@ import SwiftUI
 /// Архитектура компонента (по эталону ChatGPT / Claude / Cursor на macOS):
 /// 1. Честный вертикальный стек (`VStack(alignment: .leading, spacing: ...)`):
 ///    - Сверху: область ввода текста (`PromptNativeTextEditor`) с нативным плейсхолдером от верхнего левого края (`topLeading`),
-///      растущая нативно через `sizeThatFits` / `intrinsicContentSize` на каждую букву и перенос строки (`Shift + Return`).
+///      растущая нативно через `sizeThatFits` / `intrinsicContentSize` на каждую букву и перенос строки (`Shift + Return`)
+///      и использующая единую градиентную маску скролла `.appScrollEdgeFade(...)` из `Core/Components`, когда текст превышает лимит высоты.
 ///    - Снизу: логически отделённая панель управления (`PromptAccessoryBarView`) с кнопками микрофона и отправки в правом нижнем углу.
 /// 2. Фокус и снятие фокуса (`unfocus`) по клику внутри/вне карточки обрабатываются целиком нативно в AppKit (`PromptAutoGrowingScrollView`) без конфликтующих SwiftUI `.onTapGesture`.
 /// 3. Нажатие `Return` (`Enter`) отправляет промпт, `Shift + Return` добавляет новую строку, `Esc` или клик вне карточки снимает фокус.
-/// 4. Карточка прибита к низу рабочей области и расширяется снизу вверх от `100pt` до `180pt` (`workspacePromptMaxHeight`), после чего внутри поля ввода включается скролл.
+/// 4. Карточка прибита к низу рабочей области и расширяется снизу вверх от `100pt` до `180pt` (`workspacePromptMaxHeight`), после чего внутри поля ввода включается скролл с мягким градиентным растворением краёв.
 public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View>: View {
     @Bindable public var viewModel: PromptComposerViewModel
     private let leadingAccessory: LeadingAccessory
@@ -35,7 +36,7 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
 
     public var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.workspacePromptControlsSpacing) {
-            // 1. Верхний блок: нативное текстовое поле (<textarea>) с нативным плейсхолдером строго от верхнего левого края (topLeading)
+            // 1. Верхний блок: нативное текстовое поле (<textarea>) с плейсхолдером от верхнего левого края (topLeading) и единой градиентной маской скролла
             PromptNativeTextEditor(
                 text: $viewModel.promptText,
                 isFocused: $viewModel.isFocused,
@@ -50,9 +51,16 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                         subpixelThreshold: theme.dimensions.layoutSubpixelThreshold
                     )
                 },
+                onScrollFadeStateChange: { newFadeState in
+                    viewModel.updateScrollFadeState(newFadeState)
+                },
                 onSubmit: {
                     viewModel.submitPrompt()
                 }
+            )
+            .appScrollEdgeFade(
+                state: viewModel.scrollFadeState,
+                fadeHeight: theme.dimensions.workspacePromptScrollFadeHeight
             )
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.top, theme.dimensions.workspacePromptTopPadding)

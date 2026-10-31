@@ -31,6 +31,12 @@ public enum AppAccessibilityIDs: Sendable {
     public static let workspaceSectionDivider = "workspace.section.divider"
     public static let workspaceBottomArea = "workspace.bottom.area"
 
+    // MARK: - Область вывода текста диалога агента (Workspace Agent Output Stream)
+    public static let workspaceOutputScrollView = "workspace.output.scrollView"
+    public static let workspaceOutputEmptyState = "workspace.output.emptyState"
+    public static let workspaceOutputMessageList = "workspace.output.messageList"
+    public static let workspaceOutputMessagePrefix = "workspace.output.message."
+
     // MARK: - Композер ввода промпта агента внизу Workspace
     public static let workspacePromptContainer = "workspace.prompt.container"
     public static let workspacePromptInput = "workspace.prompt.input"

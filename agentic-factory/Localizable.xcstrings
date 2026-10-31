@@ -613,6 +613,24 @@
         }
       }
     },
+    "workspace.output.emptyPlaceholder" : {
+      "comment" : "Subtle placeholder shown in the borderless Workspace output area before any messages are sent",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent output and conversation stream will appear here"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здесь появится вывод агента и поток сообщений диалога"
+          }
+        }
+      }
+    },
     "workspace.prompt.placeholder" : {
       "comment" : "Placeholder text inside the agent prompt composer in the bottom Workspace area",
       "extractionState" : "manual",

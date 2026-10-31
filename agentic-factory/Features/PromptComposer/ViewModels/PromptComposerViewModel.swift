@@ -2,7 +2,7 @@
 //  PromptComposerViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/PromptComposer/ViewModels
-//  Изолированная ViewModel композера ввода промпта агента: управление текстом, голосовым вводом, фокусом, отправкой и расчётом высоты (SOLID / SRP / DIP / @Observable)
+//  Изолированная ViewModel композера ввода промпта агента: управление текстом, голосовым вводом, фокусом, маской скролла, отправкой и расчётом высоты (SOLID / SRP / DIP / @Observable)
 //
 
 import CoreGraphics
@@ -11,7 +11,8 @@ import Observation
 
 /// Изолированная модель состояния модуля ввода промпта агента (`Features.PromptComposer`).
 /// Отвечает исключительно за состояние текста промпта, потоковый голосовой ввод через `SpeechTranscribing`,
-/// фокус, валидация доступности отправки и вычисление динамической высоты карточки от `100pt` (`workspacePromptMinHeight`) до `180pt` (`workspacePromptMaxHeight`).
+/// фокус, состояние градиентной маски скролла (`scrollFadeState`), валидацию доступности отправки
+/// и вычисление динамической высоты карточки от `100pt` (`workspacePromptMinHeight`) до `180pt` (`workspacePromptMaxHeight`).
 @Observable
 @MainActor
 public final class PromptComposerViewModel {
@@ -24,6 +25,9 @@ public final class PromptComposerViewModel {
     /// Текущая измеренная высота текста в нативном `NSTextView`, обновляемая на каждое нажатие клавиши или голосовой сегмент.
     public var measuredTextHeight: CGFloat = 0
 
+    /// Состояние верхней и нижней градиентных масок скролла внутри текстового поля промпта (`ScrollEdgeFadeState`).
+    public private(set) var scrollFadeState: ScrollEdgeFadeState = .hidden
+
     /// Доменное состояние голосового ввода (`.idle`, `.recording`, `.failed`).
     public private(set) var voiceRecordingState: VoiceRecordingState = .idle
 
@@ -35,7 +39,7 @@ public final class PromptComposerViewModel {
 
     /// Показывает, активна ли кнопка отправки (активна, когда в поле есть хотя бы один непробельный символ).
     public var canSendPrompt: Bool {
-        !promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        promptText.trimmedNonEmpty != nil
     }
 
     private let speechTranscriber: any SpeechTranscribing
@@ -88,6 +92,13 @@ public final class PromptComposerViewModel {
         measuredTextHeight = sanitizedHeight
     }
 
+    /// Обновляет состояние верхней и нижней градиентных масок при вертикальном скролле в `<textarea>`.
+    public func updateScrollFadeState(_ newState: ScrollEdgeFadeState) {
+        if scrollFadeState != newState {
+            scrollFadeState = newState
+        }
+    }
+
     /// Обрабатывает нажатие кнопки отправки промпта: автоматически завершает запись голоса, уведомляет подписчика и очищает поле ввода.
     public func submitPrompt() {
         guard canSendPrompt else {
@@ -99,6 +110,7 @@ public final class PromptComposerViewModel {
         let submitted = promptText
         promptText = ""
         measuredTextHeight = 0
+        scrollFadeState = .hidden
         onSubmitPrompt?(submitted)
     }
 

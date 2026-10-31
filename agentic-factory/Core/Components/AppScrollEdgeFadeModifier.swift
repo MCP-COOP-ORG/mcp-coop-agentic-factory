@@ -1,0 +1,95 @@
+//
+//  AppScrollEdgeFadeModifier.swift
+//  MCP Coop: Agentic Factory
+//  Core/Components
+//  Единый переиспользуемый механизм мягкого градиентного затухания краёв при вертикальном скролле (DRY / KISS / SOLID / Zero Magic Numbers)
+//
+
+import SwiftUI
+
+/// Чистая модель состояния видимости верхней и нижней градиентных масок скролла.
+/// Переиспользуется как в области вывода диалога агента (`AgentOutputView`), так и в поле ввода промпта (`PromptComposerView`).
+public struct ScrollEdgeFadeState: Sendable, Equatable {
+    /// Показывать ли мягкую маску растворения у верхнего края (контент ушёл вверх при скролле).
+    public let showTopFade: Bool
+    /// Показывать ли мягкую маску растворения у нижнего края (внизу остался скрытый контент).
+    public let showBottomFade: Bool
+
+    public static let hidden = ScrollEdgeFadeState(showTopFade: false, showBottomFade: false)
+
+    public init(showTopFade: Bool = false, showBottomFade: Bool = false) {
+        self.showTopFade = showTopFade
+        self.showBottomFade = showBottomFade
+    }
+
+    /// Вычисляет состояние верхнего и нижнего градиентного затухания по метрикам вертикального скролла.
+    /// - Parameters:
+    ///   - contentOffsetY: Смещение контента сверху (`>= 0`, насколько пикселей контент ушёл вверх за верхний край viewport).
+    ///   - contentHeight: Полная высота контента внутри скролл-контейнера.
+    ///   - viewportHeight: Видимая высота окна скролл-контейнера.
+    ///   - threshold: Субпиксельный порог чувствительности (`ThemeDimensions.layoutSubpixelThreshold`).
+    @MainActor
+    public static func calculate(
+        contentOffsetY: CGFloat,
+        contentHeight: CGFloat,
+        viewportHeight: CGFloat,
+        threshold: CGFloat? = nil
+    ) -> ScrollEdgeFadeState {
+        let resolvedThreshold = threshold ?? ThemeDimensions.standard.layoutSubpixelThreshold
+        guard viewportHeight > resolvedThreshold, contentHeight > viewportHeight + resolvedThreshold else {
+            return .hidden
+        }
+        let maxScrollOffset = max(0, contentHeight - viewportHeight)
+        let showTop = contentOffsetY > resolvedThreshold
+        let showBottom = (maxScrollOffset - contentOffsetY) > resolvedThreshold
+        return ScrollEdgeFadeState(showTopFade: showTop, showBottomFade: showBottom)
+    }
+}
+
+/// Модификатор, накладывающий тонкую альфа-маску градиентного растворения на верхний и/или нижний край скроллируемой области.
+/// Использует `.mask` с прозрачностью (от `Color.clear` к `Color.black`), поэтому работает поверх любого фона темы оформления без цветовых артефактов.
+public struct AppScrollEdgeFadeModifier: ViewModifier {
+    public let state: ScrollEdgeFadeState
+    public let fadeHeight: CGFloat
+
+    @Environment(\.theme) private var theme
+
+    public init(state: ScrollEdgeFadeState, fadeHeight: CGFloat) {
+        self.state = state
+        self.fadeHeight = fadeHeight
+    }
+
+    public func body(content: Content) -> some View {
+        content.mask {
+            GeometryReader { proxy in
+                let totalHeight = max(1, proxy.size.height)
+                let maxAllowedFade = totalHeight * theme.dimensions.scrollFadeMaxContainerRatio
+                let clampedFade = min(max(0, fadeHeight), maxAllowedFade)
+                let topFraction = state.showTopFade ? (clampedFade / totalHeight) : 0
+                let bottomFraction = state.showBottomFade ? (clampedFade / totalHeight) : 0
+
+                LinearGradient(
+                    stops: [
+                        .init(color: state.showTopFade ? .clear : .black, location: 0),
+                        .init(color: .black, location: topFraction),
+                        .init(color: .black, location: max(topFraction, 1.0 - bottomFraction)),
+                        .init(color: state.showBottomFade ? .clear : .black, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .animation(AppAnimations.microInteraction, value: state)
+            }
+        }
+    }
+}
+
+public extension View {
+    /// Применяет мягкую градиентную маску растворения краёв при вертикальном скролле (`DRY` для `AgentOutputView` и `PromptComposerView`).
+    func appScrollEdgeFade(
+        state: ScrollEdgeFadeState,
+        fadeHeight: CGFloat
+    ) -> some View {
+        modifier(AppScrollEdgeFadeModifier(state: state, fadeHeight: fadeHeight))
+    }
+}
