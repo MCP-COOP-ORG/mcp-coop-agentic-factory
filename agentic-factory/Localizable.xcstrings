@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@ %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ %3$lld"
+          }
+        }
+      }
+    },
     "inspector.artifacts.title" : {
       "comment" : "Title for the Artifacts tab in the Inspector column",
       "extractionState" : "manual",
@@ -915,6 +925,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переместить панель вправо ⌘⇧S"
+          }
+        }
+      }
+    },
+    "workspace.agents.title" : {
+      "comment" : "Compact header title for the Agents left panel in the top Workspace area",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агенты"
           }
         }
       }

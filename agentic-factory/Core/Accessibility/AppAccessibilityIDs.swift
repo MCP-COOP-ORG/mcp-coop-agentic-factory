@@ -28,8 +28,25 @@ public enum AppAccessibilityIDs: Sendable {
     public static let workspaceTabHarness = "workspace.tab.harness"
     public static let workspaceTabContext = "workspace.tab.context"
     public static let workspaceTopArea = "workspace.top.area"
+    public static let workspaceAgentsPanel = "workspace.top.agentsPanel"
+    public static let workspaceAgentsHeader = "workspace.top.agentsHeader"
+    public static let workspaceAgentsPanelDivider = "workspace.top.agentsDivider"
+    public static let workspaceAgentRowPrefix = "workspace.top.agent."
+    public static let workspaceTopColumnsContainer = "workspace.top.columnsContainer"
+    public static let workspaceTopColumnPrefix = "workspace.top.column."
     public static let workspaceSectionDivider = "workspace.section.divider"
+    public static let workspaceSectionDividerAgentBadge = "workspace.section.divider.agentBadge"
     public static let workspaceBottomArea = "workspace.bottom.area"
+
+    /// Детерминированный идентификатор строки агента в левой панели `Agents` (`workspace.top.agent.MA`, `workspace.top.agent.SA-1` и т.д.).
+    public static func workspaceAgentRow(for code: String) -> String {
+        "\(workspaceAgentRowPrefix)\(code)"
+    }
+
+    /// Детерминированный идентификатор колонки в правой части верхней секции `Workspace` (`workspace.top.column.0` и т.д.).
+    public static func workspaceTopColumn(index: Int) -> String {
+        "\(workspaceTopColumnPrefix)\(index)"
+    }
 
     // MARK: - Область вывода текста диалога агента (Workspace Agent Output Stream)
     public static let workspaceOutputScrollView = "workspace.output.scrollView"

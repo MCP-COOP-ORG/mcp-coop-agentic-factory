@@ -2,7 +2,7 @@
 //  WorkspaceView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Views
-//  Центральная рабочая область (70% ширины) с единым верхним блоком шапки (заголовок слева + вкладки по центру), сплитом 30%/70% по вертикали, безрамочным окном вывода диалога агента и композером промпта внизу
+//  Центральная рабочая область (70% ширины) с единым верхним блоком шапки (заголовок слева + вкладки по центру), сплитом 30%/70% по вертикали, панелью Agents (250pt) + 0...5 колонками сверху, центральным бейджем агента на разделителе и графом сессий агентов снизу
 //
 
 import SwiftUI
@@ -19,8 +19,6 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
     @Environment(\.theme) private var theme
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
     @State private var viewModel = WorkspaceViewModel()
-    @State private var agentOutputViewModel = AgentOutputViewModel()
-    @State private var promptComposerViewModel = PromptComposerViewModel()
 
     public init(
         isMirrored: Bool = false,
@@ -42,15 +40,11 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                     auxiliaryColumn(widths.auxiliaryWidth)
                     WorkspaceView(
                         viewModel: viewModel,
-                        agentOutputViewModel: agentOutputViewModel,
-                        promptComposerViewModel: promptComposerViewModel,
                         width: widths.workspaceWidth
                     )
                 } else {
                     WorkspaceView(
                         viewModel: viewModel,
-                        agentOutputViewModel: agentOutputViewModel,
-                        promptComposerViewModel: promptComposerViewModel,
                         width: widths.workspaceWidth
                     )
                     auxiliaryColumn(widths.auxiliaryWidth)
@@ -66,7 +60,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     sidebarCommandHandler?.unfocusSearch()
-                    promptComposerViewModel.unfocus()
+                    viewModel.activePromptComposerViewModel.unfocus()
 #if os(macOS)
                     NSApp.keyWindow?.makeFirstResponder(nil)
 #endif
@@ -80,32 +74,20 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
 /// Независимое представление центральной рабочей области (`Workspace`):
 /// - сверху в одном блоке: слева постоянный заголовок `Workspace` с иконкой, по центру переключатель вкладок (`Pipeline / Harness / Context`);
 /// - под ним вертикальное разделение без внешней карточки-рамки:
-///   верхняя область `30%` (`minHeight = 220pt`), разделитель `1pt`, нижняя область `70%` (`minHeight = 300pt`),
-///   внутри которой располагается безрамочное окно вывода текста `AgentOutputView` (с отступами `30pt` сверху и снизу) и прибитый к низу `PromptComposerView`.
+///   - верхняя область `30%` (`minHeight = 220pt`): слева контейнер `Agents` (`250pt`) + вертикальная линия `1pt` + справа `0...5` карточек-колонок по переменной выбранной вкладки;
+///   - горизонтальный разделитель `1pt` с бейджем активного агента (`[MA]` / `[SA-1]`) посередине;
+///   - нижняя область `70%` (`minHeight = 300pt`), внутри которой располагается безрамочное окно вывода текста `AgentOutputView` и прибитый к низу `PromptComposerView` текущей сессии выбранного агента (с сохранением состояния при переключении агентов).
 public struct WorkspaceView: View {
     @Bindable var viewModel: WorkspaceViewModel
-    @Bindable var agentOutputViewModel: AgentOutputViewModel
-    @Bindable var promptComposerViewModel: PromptComposerViewModel
     public let width: CGFloat
 
     @Environment(\.theme) private var theme
 
     public init(
         viewModel: WorkspaceViewModel,
-        agentOutputViewModel: AgentOutputViewModel? = nil,
-        promptComposerViewModel: PromptComposerViewModel? = nil,
         width: CGFloat
     ) {
         self.viewModel = viewModel
-        let resolvedOutputVM = agentOutputViewModel ?? AgentOutputViewModel()
-        let resolvedComposerVM = promptComposerViewModel ?? PromptComposerViewModel()
-        if resolvedComposerVM.onSubmitPrompt == nil {
-            resolvedComposerVM.onSubmitPrompt = { [weak resolvedOutputVM] submittedPrompt in
-                resolvedOutputVM?.appendUserPrompt(submittedPrompt)
-            }
-        }
-        self.agentOutputViewModel = resolvedOutputVM
-        self.promptComposerViewModel = resolvedComposerVM
         self.width = width
     }
 
@@ -120,29 +102,25 @@ public struct WorkspaceView: View {
                 )
 
                 VStack(spacing: 0) {
-                    // Верхняя область Workspace: максимум 30% высоты, минимум 220pt
-                    AppTabPlaceholderView(tab: viewModel.selectedTab)
+                    // Верхняя область Workspace: максимум 30% высоты, минимум 220pt (слева 250pt Agents + 1pt линия + справа 0...5 карточек-колонок)
+                    WorkspaceTopAreaView(viewModel: viewModel)
                         .frame(maxWidth: .infinity)
                         .frame(
                             minHeight: theme.dimensions.workspaceTopMinHeight,
                             idealHeight: heights.topHeight,
                             maxHeight: heights.topHeight
                         )
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(viewModel.selectedTab.title)
-                        .accessibilityIdentifier(AppAccessibilityIDs.workspaceTopArea)
 
-                    // Линия 1pt между верхней (30%) и нижней (70%) областями
-                    AppDivider(.horizontal)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityIdentifier(AppAccessibilityIDs.workspaceSectionDivider)
+                    // Линия 1pt между верхней (30%) и нижней (70%) областями с центральным бейджем активного агента ([MA] / [SA-1])
+                    WorkspaceSectionDividerView(agentBadge: viewModel.activeAgentBadge)
 
-                    // Нижняя область Workspace: 70% высоты (минимум 300pt), внутри безрамочный вывод текста диалога (отступы 30pt сверху/снизу) и композер промпта внизу
+                    // Нижняя область Workspace: 70% высоты (минимум 300pt), привязанная по графу к активной сессии агента (с сохранением истории и черновика промпта)
                     VStack(spacing: 0) {
-                        AgentOutputView(viewModel: agentOutputViewModel)
+                        AgentOutputView(viewModel: viewModel.activeOutputViewModel)
 
-                        PromptComposerView(viewModel: promptComposerViewModel)
+                        PromptComposerView(viewModel: viewModel.activePromptComposerViewModel)
                     }
+                    .id(viewModel.selectedAgent)
                     .frame(maxWidth: .infinity)
                     .frame(
                         minHeight: theme.dimensions.workspaceBottomMinHeight,

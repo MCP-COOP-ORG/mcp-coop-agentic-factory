@@ -27,6 +27,7 @@ public enum AppSymbols: Sendable {
     public static let folder = "folder"
     public static let folderCollapsed = "folder.fill"
     public static let workspace = "square.grid.2x2"
+    public static let agents = "cpu"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
 

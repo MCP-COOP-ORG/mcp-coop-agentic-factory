@@ -10,7 +10,7 @@
 import CoreGraphics
 import Foundation
 
-/// Строго типизированные идентификаторы элементов и таймауты ожидания для XCUITest.
+/// Строго типизированные идентификаторы элементов и таймаутов ожидания для XCUITest.
 enum UITestTokens {
     // Таймауты ожидания элементов на экране (Zero Magic Numbers)
     static let launchWaitTimeout: TimeInterval = 3.0
@@ -18,6 +18,8 @@ enum UITestTokens {
 
     // Геометрические пороги композера промпта и области вывода текста (Zero Magic Numbers)
     enum Metrics {
+        static let workspaceAgentsPanelWidth: CGFloat = 250
+        static let workspaceAgentsPanelWidthTolerance: CGFloat = 4
         static let promptInitialHeight: CGFloat = 100
         static let promptMaxHeight: CGFloat = 180
         static let promptHeightTolerance: CGFloat = 4
@@ -44,7 +46,18 @@ enum UITestTokens {
         static let workspaceTabHarness = "workspace.tab.harness"
         static let workspaceTabContext = "workspace.tab.context"
         static let workspaceTopArea = "workspace.top.area"
+        static let workspaceAgentsPanel = "workspace.top.agentsPanel"
+        static let workspaceAgentsHeader = "workspace.top.agentsHeader"
+        static let workspaceAgentsPanelDivider = "workspace.top.agentsDivider"
+        static let workspaceAgentMain = "workspace.top.agent.MA"
+        static let workspaceAgentSub1 = "workspace.top.agent.SA-1"
+        static let workspaceAgentSub2 = "workspace.top.agent.SA-2"
+        static let workspaceTopColumnsContainer = "workspace.top.columnsContainer"
+        static let workspaceTopColumn0 = "workspace.top.column.0"
+        static let workspaceTopColumn1 = "workspace.top.column.1"
+        static let workspaceTopColumn2 = "workspace.top.column.2"
         static let workspaceSectionDivider = "workspace.section.divider"
+        static let workspaceSectionDividerAgentBadge = "workspace.section.divider.agentBadge"
         static let workspaceBottomArea = "workspace.bottom.area"
 
         static let workspaceOutputScrollView = "workspace.output.scrollView"
@@ -138,6 +151,7 @@ enum UITestTokens {
     enum Titles {
         static let projectsSection = "Projects"
         static let workspace = "Workspace"
+        static let agents = "Agents"
         static let logs = "Logs"
         static let changes = "Changes"
         static let artifacts = "Artifacts"
@@ -153,6 +167,10 @@ enum UITestTokens {
         static let sortChangesModified = "Modified Files"
         static let sortArtifactsWalkthrough = "Walkthroughs"
 
+        static let mainAgentBracketed = "[MA]"
+        static let subAgent1Bracketed = "[SA-1]"
+        static let subAgent2Bracketed = "[SA-2]"
+
         static let mainAgentBadge = "[MA]:"
         static let subAgent1Badge = "[SA-1]:"
         static let subAgent2Badge = "[SA-2]:"
@@ -166,6 +184,7 @@ enum UITestTokens {
     // Тестовые строки ввода для проверки композера промпта (только цифры и пробелы — независимы от системной раскладки клавиатуры RU/EN)
     enum SamplePrompts {
         static let singleLine = "100 200 300"
+        static let secondaryAgentDraft = "777 888 999"
         static let multiLineModerateLines = [
             "101 202 303",
             "404 505 606",

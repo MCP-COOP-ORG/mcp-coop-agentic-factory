@@ -27,6 +27,14 @@ public enum AppStrings {
         )
     }
 
+    public static var workspaceAgentsTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.agents.title",
+            defaultValue: "Agents",
+            comment: "Compact header title for the Agents left panel in the top Workspace area"
+        )
+    }
+
     public static var workspaceOutputEmptyPlaceholder: String {
         LanguageManager.shared.localized(
             "workspace.output.emptyPlaceholder",

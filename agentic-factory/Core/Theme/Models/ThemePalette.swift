@@ -45,6 +45,9 @@ public protocol ThemePalette: Sendable {
 /// Единые геометрические метрики и отступы интерфейса (Zero Magic Numbers).
 /// Стандартизированы под нативную сетку macOS Human Interface Guidelines.
 public struct ThemeDimensions: Sendable {
+    /// Каноническая ширина левого контейнера списка агентов в верхней секции `WorkspaceView` (`250pt`).
+    nonisolated public static let defaultWorkspaceAgentsPanelWidth: CGFloat = 250
+
     // MARK: - Базовые линии и разделители
     public let dividerThickness: CGFloat
 
@@ -133,6 +136,30 @@ public struct ThemeDimensions: Sendable {
     public let workspaceTopMinHeight: CGFloat
     /// Минимальная высота нижней области `WorkspaceView` (300pt).
     public let workspaceBottomMinHeight: CGFloat
+    /// Фиксированная ширина левого контейнера списка агентов в верхней секции `WorkspaceView` (`250pt`).
+    public var workspaceAgentsPanelWidth: CGFloat { Self.defaultWorkspaceAgentsPanelWidth }
+    /// Внутренний горизонтальный отступ компактного заголовка `Agents` с иконкой в левом контейнере (`12pt`).
+    public var workspaceAgentsHeaderHorizontalPadding: CGFloat { sidebarHorizontalPadding }
+    /// Верхний внутренний отступ компактного заголовка `Agents` в левом контейнере (`10pt`).
+    public var workspaceAgentsHeaderTopPadding: CGFloat { sidebarTopPadding }
+    /// Нижний отступ компактного заголовка `Agents` до списка агентов (`6pt`).
+    public var workspaceAgentsHeaderBottomPadding: CGFloat { sidebarRowVerticalPadding }
+    /// Интервал между иконкой и текстом компактного заголовка `Agents` (`6pt`).
+    public var workspaceAgentsHeaderIconSpacing: CGFloat { inspectorLogRowItemSpacing }
+    /// Горизонтальный внутренний отступ списка агентов в левом контейнере (`8pt`).
+    public var workspaceAgentsListHorizontalPadding: CGFloat { sidebarRowInnerHorizontalPadding }
+    /// Нижний внутренний отступ списка агентов в левом контейнере (`8pt`).
+    public var workspaceAgentsListBottomPadding: CGFloat { sidebarFooterVerticalPadding }
+    /// Вертикальный интервал между строками агентов в левом контейнере (`2pt`).
+    public var workspaceAgentsRowSpacing: CGFloat { iconGroupSpacing }
+    /// Горизонтальный интервал между карточками-колонками (`0...5`) в правой верхней секции `WorkspaceTopAreaView` (`12pt`).
+    public var workspaceTopColumnsSpacing: CGFloat { sidebarHorizontalPadding }
+    /// Горизонтальный отступ контейнера карточек-колонок (`0...5`) от вертикального разделителя и правого края (`12pt`).
+    public var workspaceTopColumnsHorizontalPadding: CGFloat { sidebarHorizontalPadding }
+    /// Нижний отступ контейнера карточек-колонок (`0...5`) от горизонтального разделителя секций (`12pt`).
+    public var workspaceTopColumnsBottomPadding: CGFloat { sidebarHorizontalPadding }
+    /// Горизонтальный отступ вокруг бейджа активного агента (`[MA]`, `[SA-1]`) посередине горизонтального разделителя секций (`8pt`).
+    public var workspaceSectionDividerBadgeHorizontalPadding: CGFloat { sidebarRowInnerHorizontalPadding }
 
     // MARK: - Область вывода текста диалога агента (Workspace Agent Output Stream)
     /// Вертикальный отступ области вывода текста сверху (от разделителя секций) и снизу (до `PromptComposerView`) (`30pt`).

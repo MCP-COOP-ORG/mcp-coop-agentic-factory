@@ -2,54 +2,55 @@
 //  WorkspaceTopTab.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Models
-//  Типизированная модель вкладок верхней секции рабочей области (SOLID / Open-Closed / Zero Magic Strings)
+//  Типобезопасная модель вкладок верхней шапки центральной рабочей области (Pipeline / Harness / Context)
 //
 
 import Foundation
 
-/// Вкладки верхней секции центральной рабочей области (`WorkspaceView`).
-/// Для добавления новой вкладки по умолчанию достаточно добавить новый `case` (Open-Closed).
-public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSegmentedTabItem {
+/// Вкладки верхнего сегментированного переключателя в центральной рабочей области (`WorkspaceView`).
+public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable {
     case pipeline
     case harness
     case context
 
     public var id: String { rawValue }
 
-    /// Отображаемое техническое название вкладки из единого реестра `AppStrings`.
+    /// Локализованный заголовок вкладки.
     @MainActor
     public var title: String {
         switch self {
         case .pipeline:
-            return AppStrings.workspaceTabPipeline
+            AppStrings.workspaceTabPipeline
         case .harness:
-            return AppStrings.workspaceTabHarness
+            AppStrings.workspaceTabHarness
         case .context:
-            return AppStrings.workspaceTabContext
+            AppStrings.workspaceTabContext
         }
     }
 
-    /// Иконка SF Symbols слева от названия вкладки из единого реестра `AppSymbols`.
-    public var systemImage: String? {
+    /// SF Symbol иконка вкладки из дизайн-токенов.
+    public var systemImage: String {
         switch self {
         case .pipeline:
-            return AppSymbols.tabPipeline
+            AppSymbols.tabPipeline
         case .harness:
-            return AppSymbols.tabHarness
+            AppSymbols.tabHarness
         case .context:
-            return AppSymbols.tabContext
+            AppSymbols.tabContext
         }
     }
 
-    /// Стабильный идентификатор элемента для UI-тестирования (XCUITest) и Accessibility.
+    /// Идентификатор доступности (Accessibility ID) кнопки вкладки для XCUITest.
     public var accessibilityID: String {
         switch self {
         case .pipeline:
-            return AppAccessibilityIDs.workspaceTabPipeline
+            AppAccessibilityIDs.workspaceTabPipeline
         case .harness:
-            return AppAccessibilityIDs.workspaceTabHarness
+            AppAccessibilityIDs.workspaceTabHarness
         case .context:
-            return AppAccessibilityIDs.workspaceTabContext
+            AppAccessibilityIDs.workspaceTabContext
         }
     }
 }
+
+extension WorkspaceTopTab: AppSegmentedTabItem {}
