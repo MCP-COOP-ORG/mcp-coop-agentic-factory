@@ -3,14 +3,16 @@ id: mod-core-components
 type: module
 status: active
 created: 2026-10-29
-updated: 2026-10-31
+updated: 2026-11-01
 author: agent
-tags: [swiftui, components, design-system, dry]
-depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility]
+tags: [swiftui, components, design-system, dry, liquid-glass]
+depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, module:domain]
 source_files:
   - "agentic-factory/Core/Components/AppColumnHeaderView.swift"
   - "agentic-factory/Core/Components/AppDivider.swift"
   - "agentic-factory/Core/Components/AppIconButton.swift"
+  - "agentic-factory/Core/Components/AppInfoTileListView.swift"
+  - "agentic-factory/Core/Components/AppInfoTileView.swift"
   - "agentic-factory/Core/Components/AppScrollEdgeFadeModifier.swift"
   - "agentic-factory/Core/Components/AppSegmentedTabPicker.swift"
   - "agentic-factory/Core/Components/AppSurfaceCardView.swift"
@@ -25,8 +27,10 @@ A collection of reusable, stateless (or minimally stateful) SwiftUI components t
 
 ## Key Components
 - **`AppColumnHeaderView`**: Unified top column header displaying an optional SF Symbol and localized title.
-- **`AppDivider`**: 1pt horizontal or vertical divider styled with `theme.divider`.
+- **`AppDivider`**: 1pt horizontal or vertical divider styled with `theme.divider` and optional centered badge text.
 - **`AppIconButton`**: Minimalist icon-only button with hover background pill (`iconButtonHoverPadding`) and localized tooltip (`.help(...)`).
+- **`AppInfoTileView<Item: InfoTilePresentable>` & `AppFlowLayout`**: Universal 3D Convex Liquid Glass Bento tile used across `Agents`, `Hooks`, `MCP`, `Models`, `Rules / Skills`, and `Context`. Features a convex glass dome highlight, inner bevel crest, dual shadow, canonical pin control (`45°` gray filled `pin.fill` when pinned, `0°` vertical outline `pin` when unpinned), native `2×3` grip dots matrix, single-line truncated title with auto-tooltip via `AppTruncatedTextView`, always-visible top-right activity ring / accessory slot, bottom-right `i` info button, and wrapping plain-text tags with individual native tooltips via `AppFlowLayout`.
+- **`AppInfoTileListView<Item: InfoTilePresentable>`**: Vertically draggable tile list bound to `InfoTileListState<Item>` with spring reorder physics (`AppAnimations.tileReorderSpring`), locked top zone protection (`.pinnedLocked`), and drag-freeze protection against background activity jumps.
 - **`AppScrollEdgeFadeModifier`**: Reusable view modifier (`.appScrollEdgeFade(...)`) that renders subtle top/bottom linear gradient masks when scrollable content overflows vertically.
 - **`AppSegmentedTabPicker`, `AppPaletteSymbolView`, `SegmentedTabState` & `AppSortState`**:
   - `AppPaletteSymbolView`: Unified SF Symbol renderer supporting both monochrome and `.palette` cutout rendering (`primaryCutoutColor`, `symbolColor`, `font`) across `AppSegmentedTabButton`, `AppTabPlaceholderView`, and `AgentChangeKind.styledStatusIcon`.
@@ -37,5 +41,5 @@ A collection of reusable, stateless (or minimally stateful) SwiftUI components t
   - `AppSegmentedTabPicker<Item>`: Capsule-shaped segmented control with smooth `matchedGeometryEffect` thumb transitions, equal-width or compact distribution, and optional tooltips.
   - `AppTabPlaceholderView<Item>`: Centered icon + title placeholder view for active tabs and sort states.
 - **`AppSurfaceCardView`**: Rounded container card (`settingsCardCornerRadius`) with a 1pt subtle border (`borderSubtle`).
-- **`AppTruncatedTextView`**: Universal single-line truncated text component (`.tail` or `.middle`) that measures `intrinsicWidth` vs `availableWidth` via `onGeometryChange` and attaches a native macOS `.help(...)` tooltip **only when the text is actually truncated** (`100% DRY` across `SidebarActionRowButton`, `AgentLogRowView`, `AgentChangeDirectoryCardView`, and `AgentChangedFileRowView`). Also supports optional suffix highlighting (`highlightedSuffix` + `highlightedSuffixColor`) via a single `AttributedString` for file extensions (e.g., `.swift`, `.json`).
+- **`AppTruncatedTextView`**: Universal single-line truncated text component (`.tail` or `.middle`) that measures `intrinsicWidth` vs `availableWidth` via `onGeometryChange` and attaches a native macOS `.help(...)` tooltip **only when the text is actually truncated**.
 - **`SidebarActionRowButton`**: Unified interactive row used across the main sidebar and settings navigation, using `AppTruncatedTextView` so tooltips appear only when labels are truncated.

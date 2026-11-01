@@ -43,7 +43,7 @@ public protocol ThemePalette: Sendable {
 }
 
 /// Единые геометрические метрики и отступы интерфейса (Zero Magic Numbers).
-/// Декомпозированы на логические доменные подструктуры (`Common`, `Sidebar`, `Workspace`, `Prompt`, `Inspector`, `Settings`, `Preview`),
+/// Декомпозированы на логические доменные подструктуры (`Common`, `Sidebar`, `Workspace`, `Tile`, `Prompt`, `Inspector`, `Settings`, `Preview`),
 /// хранящиеся в статической памяти процесса. Сама структура `ThemeDimensions` не содержит хранимых полей (`0 байт` на стеке),
 /// что исключает копирование сотен байт при передаче через экзистенциальный контейнер `any ThemePalette` и SwiftUI Environment.
 public struct ThemeDimensions: Sendable {
@@ -60,7 +60,8 @@ public struct ThemeDimensions: Sendable {
         public let scrollFadeMaxContainerRatio: CGFloat = 0.45
         public let layoutSubpixelThreshold: CGFloat = 0.5
 
-        public static let standard = Common()
+        nonisolated public init() {}
+        nonisolated public static let standard = Common()
     }
 
     // MARK: - 2. Боковая панель (Sidebar & Mini-Rail)
@@ -82,7 +83,8 @@ public struct ThemeDimensions: Sendable {
         public let compactRailDividerWidth: CGFloat = 24
         public let compactRailDividerVerticalPadding: CGFloat = 4
 
-        public static let standard = Sidebar()
+        nonisolated public init() {}
+        nonisolated public static let standard = Sidebar()
     }
 
     // MARK: - 3. Рабочая область и унифицированные колонки (Workspace & Top Columns)
@@ -102,7 +104,7 @@ public struct ThemeDimensions: Sendable {
         public let topColumnHeaderIconSpacing: CGFloat = 6
         public let topColumnContentHorizontalPadding: CGFloat = 8
         public let topColumnContentBottomPadding: CGFloat = 8
-        public let topColumnRowSpacing: CGFloat = 2
+        public let topColumnRowSpacing: CGFloat = 6
         public let topColumnScrollFadeHeight: CGFloat = 16
 
         public let topColumnsSpacing: CGFloat = 12
@@ -118,7 +120,50 @@ public struct ThemeDimensions: Sendable {
         public let outputUserBubbleCornerRadius: CGFloat = 10
         public let outputScrollFadeHeight: CGFloat = 24
 
-        public static let standard = Workspace()
+        nonisolated public init() {}
+        nonisolated public static let standard = Workspace()
+    }
+
+    // MARK: - 3b. Универсальная информационная плитка (Liquid Glass Bento Info Tile)
+    public struct Tile: Sendable {
+        public let cornerRadius: CGFloat = 12
+        public let listSpacing: CGFloat = 9
+        public let listVerticalInset: CGFloat = 4
+        public let listHorizontalInset: CGFloat = 2
+        public let controlRailWidth: CGFloat = 24
+        public let controlRailVerticalPadding: CGFloat = 7
+        public let controlRailItemSpacing: CGFloat = 6
+        public let railHairlineVerticalInset: CGFloat = 9
+        public let rowHairlineHorizontalInset: CGFloat = 10
+        public let gripDotSize: CGFloat = 2.5
+        public let gripDotSpacing: CGFloat = 2.6
+        public let gripColumns: Int = 2
+        public let gripRows: Int = 3
+        public let rowHorizontalPadding: CGFloat = 10
+        public let topRowVerticalPadding: CGFloat = 8
+        public let bottomRowVerticalPadding: CGFloat = 6
+        public let topRowItemSpacing: CGFloat = 6
+        public let bottomRowItemSpacing: CGFloat = 6
+        public let activityRingSize: CGFloat = 16
+        public let activityRingStrokeWidth: CGFloat = 1.5
+        public let activityIdleDotSize: CGFloat = 3.5
+        public let accessorySlotSize: CGFloat = 16
+        public let tagHorizontalSpacing: CGFloat = 4
+        public let tagVerticalSpacing: CGFloat = 3
+        public let rimBorderWidth: CGFloat = 1.15
+        public let innerBevelInset: CGFloat = 0.8
+        public let selectedGlowStartRadius: CGFloat = 2
+        public let selectedGlowEndRadius: CGFloat = 180
+        public let ambientShadowRadius: CGFloat = 8
+        public let ambientShadowYOffset: CGFloat = 4
+        public let contactShadowRadius: CGFloat = 2
+        public let contactShadowYOffset: CGFloat = 1
+        public let dragShadowRadius: CGFloat = 14
+        public let dragShadowYOffset: CGFloat = 6
+        public let autoScrollEdgeZoneHeight: CGFloat = 28
+
+        nonisolated public init() {}
+        nonisolated public static let standard = Tile()
     }
 
     // MARK: - 4. Композер ввода промпта агента (Prompt Composer)
@@ -136,19 +181,20 @@ public struct ThemeDimensions: Sendable {
         public let trailingButtonsHitWidth: CGFloat = 80
         public let scrollFadeHeight: CGFloat = 14
 
-        public var reservedChromeHeight: CGFloat {
+        nonisolated public var reservedChromeHeight: CGFloat {
             topPadding + bottomPadding + controlsSpacing + sendButtonSize
         }
 
-        public var bottomChromeHeight: CGFloat {
+        nonisolated public var bottomChromeHeight: CGFloat {
             bottomPadding + controlsSpacing + sendButtonSize
         }
 
-        public var maxInputHeight: CGFloat {
+        nonisolated public var maxInputHeight: CGFloat {
             max(minInputHeight, maxHeight - reservedChromeHeight)
         }
 
-        public static let standard = Prompt()
+        nonisolated public init() {}
+        nonisolated public static let standard = Prompt()
     }
 
     // MARK: - 5. Панель инспектора (Inspector: Logs / Changes / Artifacts)
@@ -171,7 +217,8 @@ public struct ThemeDimensions: Sendable {
         public let segmentedSortIconSlotWidth: CGFloat = 34
         public let segmentedSortIconSlotHeight: CGFloat = 24
 
-        public static let standard = Inspector()
+        nonisolated public init() {}
+        nonisolated public static let standard = Inspector()
     }
 
     // MARK: - 6. Модальное окно настроек и переключатели (Settings & Pickers)
@@ -197,7 +244,8 @@ public struct ThemeDimensions: Sendable {
         public let cardCornerRadius: CGFloat = 10
         public let segmentedPickerPadding: CGFloat = 3
 
-        public static let standard = Settings()
+        nonisolated public init() {}
+        nonisolated public static let standard = Settings()
     }
 
     // MARK: - 7. Размеры для SwiftUI Previews (Preview)
@@ -205,21 +253,23 @@ public struct ThemeDimensions: Sendable {
         public let sidebarHeight: CGFloat = 500
         public let parentWindowSize = CGSize(width: 1000, height: 700)
 
-        public static let standard = Preview()
+        nonisolated public init() {}
+        nonisolated public static let standard = Preview()
     }
 
     // MARK: - Доменные пространства имён (Zero-Allocation Accessors)
-    public var common: Common { .standard }
-    public var sidebar: Sidebar { .standard }
-    public var workspace: Workspace { .standard }
-    public var prompt: Prompt { .standard }
-    public var inspector: Inspector { .standard }
-    public var settings: Settings { .standard }
-    public var preview: Preview { .standard }
+    nonisolated public var common: Common { .standard }
+    nonisolated public var sidebar: Sidebar { .standard }
+    nonisolated public var workspace: Workspace { .standard }
+    nonisolated public var tile: Tile { .standard }
+    nonisolated public var prompt: Prompt { .standard }
+    nonisolated public var inspector: Inspector { .standard }
+    nonisolated public var settings: Settings { .standard }
+    nonisolated public var preview: Preview { .standard }
 
-    public init() {}
+    nonisolated public init() {}
 
-    public static let standard = ThemeDimensions()
+    nonisolated public static let standard = ThemeDimensions()
 
     // MARK: - Прозрачные прокси-свойства для обратной совместимости (Zero Stack Overhead)
     public var dividerThickness: CGFloat { common.dividerThickness }
@@ -349,6 +399,15 @@ public struct ThemeTypography: Sendable {
     public var logMessage: Font { .subheadline }
     /// Шрифт `18pt` специально для буквенных бейджей статуса файла (`A` / `M` / `D`) в стиле Xcode (остальные иконки не затронуты).
     public var changeStatusBadgeIcon: Font { .system(size: 18, weight: .medium) }
+
+    // MARK: - Типографика универсальной плитки (Info Tile Typography)
+    public var tileCodeBadge: Font { .caption.monospaced().weight(.semibold) }
+    public var tileTitle: Font { .subheadline.weight(.semibold) }
+    public var tileActivityCounter: Font { .system(size: 9, weight: .bold, design: .rounded) }
+    public var tileTag: Font { .caption.weight(.regular) }
+    public var tilePinIcon: Font { .system(size: 10, weight: .semibold) }
+    public var tileGripIcon: Font { .system(size: 9, weight: .regular) }
+    public var tileAccessoryIcon: Font { .system(size: 13, weight: .medium) }
 
     public init() {}
 

@@ -51,6 +51,13 @@ nonisolated public enum AppSymbols {
     public static let workspaceColumnRulesAndSkills = "slider.horizontal.3"
     public static let workspaceColumnContext = "square.stack.3d.up"
 
+    // MARK: Универсальная информационная плитка (Info Tile: Pin, Grip, Info, Activity)
+    public static let tilePinFilled = "pin.fill"
+    public static let tilePinOutline = "pin"
+    public static let tileGripDots = "circle.grid.2x3.fill"
+    public static let tileInfo = "info.circle"
+    public static let tileAdd = "plus"
+
     // MARK: Вкладки инспектора (Inspector Tabs)
     public static let tabLogs = "text.alignleft"
     public static let tabChanges = "arrow.triangle.branch"
@@ -148,6 +155,60 @@ public enum AppAnimations {
     public static let voiceRingMaxOpacity: Double = 0.70
     public static let voiceRingBaseScale: CGFloat = 1.0
     public static let voiceRingExpandedScale: CGFloat = 1.32
+
+    // MARK: Универсальная плитка (3D Liquid Glass Lens, Pin Angle, Reorder & Orbit Ring)
+    /// Пружинная анимация перестановки плиток при Drag-and-Drop, пине и всплытии активных элементов.
+    public static let tileReorderSpring: Animation = .spring(response: 0.28, dampingFraction: 0.82)
+    /// Пружинная анимация подъёма (`lift`) перетаскиваемой плитки.
+    public static let tileDragLiftAnimation: Animation = .spring(response: 0.20, dampingFraction: 0.78)
+    /// Непрерывная анимация вращения дуги вокруг кружка активности.
+    public static let tileActivityOrbitAnimation: Animation = .linear(duration: 1.15).repeatForever(autoreverses: false)
+    public static let tileActivityOrbitStartTrim: CGFloat = 0.0
+    public static let tileActivityOrbitEndTrim: CGFloat = 0.34
+    public static let tileActivityFullRotationDegrees: Double = 360
+    public static let tileActivityCounterMinScaleFactor: CGFloat = 0.7
+    public static let tileTitleIdleOpacity: Double = 0.92
+    public static let tileDragScale: CGFloat = 1.02
+    public static let tileIdleScale: CGFloat = 1.0
+    public static let tileDraggedOpacity: Double = 0.96
+
+    /// Канонический угол наклона закреплённой булавки (`45°` = закрашена серым и наклонена вправо; `0°` = ровная вертикальная и незакреплённая).
+    public static let tilePinnedTiltDegrees: Double = 45
+    public static let tileUnpinnedTiltDegrees: Double = 0
+    public static let tilePinPinnedGrayOpacity: Double = 0.82
+    public static let tilePinLockedGrayOpacity: Double = 0.56
+    public static let tilePinUnpinnedOutlineOpacity: Double = 0.38
+    public static let tilePinHoverOpacity: Double = 0.95
+
+    /// Оптические слои объёмной стеклянной линзы (3D Convex Liquid Glass)
+    public static let tileGlassFillOpacity: Double = 0.32
+    public static let tileGlassHoverFillOpacity: Double = 0.48
+    public static let tileGlassSelectedFillOpacity: Double = 0.64
+    public static let tileGlassTopDomeLightOpacity: Double = 0.16
+    public static let tileGlassHoverTopDomeLightOpacity: Double = 0.22
+    public static let tileGlassSelectedTopDomeLightOpacity: Double = 0.26
+    public static let tileGlassMidClearOpacity: Double = 0.03
+    public static let tileGlassBottomDepthShadeOpacity: Double = 0.28
+    public static let tileGlassInnerTopCrestOpacity: Double = 0.38
+    public static let tileGlassHoverInnerTopCrestOpacity: Double = 0.46
+    public static let tileGlassSelectedInnerTopCrestOpacity: Double = 0.58
+    public static let tileGlassOuterRimTopOpacity: Double = 0.32
+    public static let tileGlassHoverOuterRimTopOpacity: Double = 0.43
+    public static let tileGlassOuterRimMidOpacity: Double = 0.10
+    public static let tileGlassOuterRimBottomOpacity: Double = 0.22
+    public static let tileGlassSelectedRimOpacity: Double = 0.72
+    public static let tileGlassDomeMidStopLocation: CGFloat = 0.46
+    public static let tileGlassInnerBevelClearStopLocation: CGFloat = 0.38
+    public static let tileGlassOuterRimMidStopLocation: CGFloat = 0.52
+    public static let tileSoftHairlineCenterOpacity: Double = 0.14
+    public static let tileSoftHairlineEdgeOpacity: Double = 0.01
+    public static let tileGripIdleOpacity: Double = 0.40
+    public static let tileGripHoverOpacity: Double = 0.82
+    public static let tileActivityTrackOpacity: Double = 0.30
+    public static let tileActivityIdleRingOpacity: Double = 0.26
+    public static let tileAmbientShadowOpacity: Double = 0.36
+    public static let tileContactShadowOpacity: Double = 0.24
+    public static let tileDragShadowOpacity: Double = 0.48
 
     /// Угол поворота шеврона в свёрнутом состоянии (`0°` — вправо или вниз в зависимости от базовой иконки).
     public static let chevronCollapsedDegrees: Double = 0

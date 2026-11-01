@@ -2,7 +2,7 @@
 //  WorkspaceViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/ViewModels
-//  Оркестрация графа состояния рабочей области (Workspace): список агентов, изолированные сессии агентов с сохранением вкладок/вывода/черновиков промпта, переменные количества и дескрипторы колонок (0...5) и геометрия сплитов (Clean Architecture / SOLID / DRY / KISS)
+//  Оркестрация графа состояния рабочей области (Workspace): список плиток агентов с Drag-and-Drop и Pin, изолированные сессии агентов с сохранением вкладок/плиток колонок/вывода/черновиков промпта, переменные количества и дескрипторы колонок (0...5) и геометрия сплитов (Clean Architecture / SOLID / DRY / KISS)
 //
 
 import CoreGraphics
@@ -11,9 +11,10 @@ import Observation
 
 /// ViewModel центральной рабочей области (`WorkspaceView`), координирующая граф зависимостей от выбранного агента:
 /// 1. Постоянный локализованный заголовок `Workspace` (`AppStrings.workspaceTitle`) и заголовок панели `Agents` (`AppStrings.workspaceAgentsTitle`).
-/// 2. Список агентов в левой панели `250pt` (`[MA]`, `[SA-1]`, `[SA-2]`) и текущий активный агент (`selectedAgent`).
+/// 2. Список универсальных информационных плиток агентов (`agentTileListState`) в левой панели `250pt` (`[MA]` жёстко закреплён `.pinnedLocked`, `[SA-1]`, `[SA-2]`, `[SA-3]` поддерживают `.configurable` пин и Drag-and-Drop) и текущий активный агент (`selectedAgent`).
 /// 3. Изолированные в оперативной памяти сессии агентов (`WorkspaceAgentSession`):
 ///    - у каждого агента запоминается своя последняя открытая вкладка (`Pipeline / Harness / Context`), причём при запуске приложения у всех открыта `.pipeline`;
+///    - у каждого агента сохраняются собственные списки плиток (`InfoTileListState<InfoTileEntity>`) во всех колонках (`Hooks`, `MCP`, `Models`, `Rules / Skills`, `Context`);
 ///    - у каждого агента сохраняется собственный поток сообщений (`AgentOutputViewModel`) и черновик ввода (`PromptComposerViewModel`).
 /// 4. Переменные количества (`0...5`) и типизированные дескрипторы колонок (`WorkspaceTopColumnDescriptor`) в правой части верхней секции:
 ///    - `Pipeline`: `Hooks`, `MCP`, `Models`;
@@ -64,10 +65,12 @@ public final class WorkspaceViewModel {
         set { configureColumnCount(newValue, for: .context) }
     }
 
-    // MARK: - Состояние агентов и их сессий
+    // MARK: - Состояние агентов, их плиток и сессий
 
     public private(set) var availableAgents: [AgentActorTag]
     public private(set) var selectedAgent: AgentActorTag
+    public var agentTileListState: InfoTileListState<InfoTileEntity>
+    private var agentsByTileID: [String: AgentActorTag]
     private var sessionsByAgent: [AgentActorTag: WorkspaceAgentSession]
 
     public var onTabSelected: ((WorkspaceTopTab) -> Void)?
@@ -96,7 +99,7 @@ public final class WorkspaceViewModel {
         activeSession.selectedTab
     }
 
-    /// Бейдж активного агента в квадратных скобках (`[MA]`, `[SA-1]`, `[SA-2]`) для центра горизонтального разделителя секций.
+    /// Бейдж активного агента в квадратных скобках (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`) для центра горизонтального разделителя секций.
     public var activeAgentBadge: String {
         selectedAgent.bracketedBadge
     }
@@ -137,6 +140,7 @@ public final class WorkspaceViewModel {
         let resolvedInitialAgent = resolvedAgents.contains(initialAgent) ? initialAgent : resolvedAgents[0]
 
         var initialSessions: [AgentActorTag: WorkspaceAgentSession] = [:]
+        var tileMapping: [String: AgentActorTag] = [:]
         for agent in resolvedAgents {
             let session = sessionFactory?(agent, availableTabs, initialTab) ?? WorkspaceAgentSession(
                 actorTag: agent,
@@ -144,10 +148,18 @@ public final class WorkspaceViewModel {
                 initialTab: initialTab
             )
             initialSessions[agent] = session
+            tileMapping[agent.id] = agent
         }
+
+        let initialAgentTiles = Self.makeDefaultAgentTiles(for: resolvedAgents)
 
         self.availableAgents = resolvedAgents
         self.selectedAgent = resolvedInitialAgent
+        self.agentTileListState = InfoTileListState(
+            items: initialAgentTiles,
+            selectedID: resolvedInitialAgent.id
+        )
+        self.agentsByTileID = tileMapping
         self.sessionsByAgent = initialSessions
         self.onTabSelected = onTabSelected
         self.onAgentSelected = onAgentSelected
@@ -163,9 +175,32 @@ public final class WorkspaceViewModel {
         sessionsByAgent[agent]
     }
 
+    /// Возвращает состояние списка плиток для указанной колонки текущей активной вкладки выбранного агента.
+    public func columnTileListState(for column: WorkspaceTopColumnDescriptor) -> InfoTileListState<InfoTileEntity> {
+        guard let kind = column.kind else {
+            return InfoTileListState(items: [])
+        }
+        return activeSession.tileListState(for: column.tab, kind: kind)
+    }
+
+    /// Обновляет состояние списка плиток для указанной колонки текущей активной вкладки выбранного агента.
+    public func updateColumnTileListState(
+        _ newState: InfoTileListState<InfoTileEntity>,
+        for column: WorkspaceTopColumnDescriptor
+    ) {
+        guard let kind = column.kind else {
+            return
+        }
+        activeSession.updateTileListState(newState, for: column.tab, kind: kind)
+    }
+
     /// Переключает активного агента рабочей области с сохранением черновика промпта, истории вывода и выбранной вкладки предыдущего агента.
     public func selectAgent(_ agent: AgentActorTag) {
-        guard availableAgents.contains(agent), selectedAgent != agent else {
+        guard availableAgents.contains(agent) else {
+            return
+        }
+        agentTileListState.select(agent.id)
+        guard selectedAgent != agent else {
             return
         }
         if activeSession.promptComposerViewModel.voiceRecordingState.isActive {
@@ -173,6 +208,14 @@ public final class WorkspaceViewModel {
         }
         selectedAgent = agent
         onAgentSelected?(selectedAgent)
+    }
+
+    /// Выбирает агента по идентификатору его плитки из списка `Agents`.
+    public func selectAgentTile(id: String) {
+        guard let agent = agentsByTileID[id] else {
+            return
+        }
+        selectAgent(agent)
     }
 
     /// Переключает вкладку верхней секции для текущего активного агента (сохраняется в памяти сессии этого агента).
@@ -272,9 +315,88 @@ public final class WorkspaceViewModel {
         forAvailableWidth availableWidth: CGFloat,
         dimensions: ThemeDimensions
     ) -> (agentsWidth: CGFloat, contentWidth: CGFloat) {
-        let usableWidth = max(0, availableWidth - dimensions.common.dividerThickness)
+        let usableWidth = max(0, availableWidth)
         let agentsWidth = min(dimensions.workspace.agentsPanelWidth, usableWidth)
         let contentWidth = max(0, usableWidth - agentsWidth)
         return (agentsWidth, contentWidth)
+    }
+
+    // MARK: - Канонические плитки агентов по умолчанию (Agents Column Default Tiles)
+
+    nonisolated public static func makeDefaultAgentTiles(
+        for agents: [AgentActorTag]
+    ) -> [InfoTileEntity] {
+        let subAgentCount = agents.filter {
+            if case .subAgent = $0 { return true }
+            return false
+        }.count
+
+        return agents.map { agent in
+            switch agent {
+            case .mainAgent:
+                return InfoTileEntity(
+                    id: agent.id,
+                    codeBadge: agent.bracketedBadge,
+                    title: agent.defaultRoleTitle,
+                    pinMode: agent.defaultPinMode,
+                    isActive: true,
+                    topAccessory: .activityRing(
+                        activeCount: subAgentCount > 0 ? subAgentCount : nil,
+                        isSpinning: true
+                    ),
+                    bottomAccessory: .info,
+                    tags: [
+                        InfoTileTagItem(
+                            id: "skills",
+                            label: "Skills",
+                            count: 4,
+                            detailItems: [
+                                "Clean Architecture",
+                                "macOS 26 Liquid Glass",
+                                "Swift 6 Concurrency",
+                                "Context Memory Sync"
+                            ]
+                        ),
+                        InfoTileTagItem(
+                            id: "mcp",
+                            label: "MCP",
+                            count: 3,
+                            detailItems: ["xcode-tools", "git-workspace", "fs-indexer"]
+                        )
+                    ]
+                )
+
+            case let .subAgent(index):
+                let isFirstSubAgent = index == 1
+                return InfoTileEntity(
+                    id: agent.id,
+                    codeBadge: agent.bracketedBadge,
+                    title: agent.defaultRoleTitle,
+                    pinMode: agent.defaultPinMode,
+                    isActive: isFirstSubAgent,
+                    topAccessory: .activityRing(
+                        activeCount: nil,
+                        isSpinning: isFirstSubAgent
+                    ),
+                    bottomAccessory: .info,
+                    tags: [
+                        InfoTileTagItem(
+                            id: "skills",
+                            label: "Skills",
+                            count: isFirstSubAgent ? 3 : 2,
+                            detailItems: isFirstSubAgent
+                                ? ["Domain Modeling", "SOLID Audit", "Dependency Graph"]
+                                : ["SwiftUI Layout", "XCUITest Verification"]
+                        ),
+                        InfoTileTagItem(
+                            id: "mcp",
+                            label: "MCP",
+                            count: 2,
+                            detailItems: ["xcode-tools", "git-workspace"]
+                        )
+                    ]
+                )
+            }
+        }
     }
 }

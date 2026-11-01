@@ -2,7 +2,7 @@
 //  AgentActorModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models
-//  Единая доменная модель роли и идентификации ИИ-агента (`[MA]`, `[SA-1]`, `[SA-2]`), переиспользуемая в Workspace и Inspector (Clean Architecture / SRP / DRY / Sendable)
+//  Единая доменная модель роли и идентификации ИИ-агента (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`), переиспользуемая в Workspace и Inspector (Clean Architecture / SRP / DRY / Sendable)
 //
 
 import Foundation
@@ -21,11 +21,19 @@ public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable {
     /// Префикс саб-агента (`SA`).
     nonisolated public static let subAgentCodePrefix = "SA"
 
-    /// Стандартный набор агентов рабочей области по умолчанию (`[MA]`, `[SA-1]`, `[SA-2]`).
+    /// Непереводимые технические названия ролей агентов по умолчанию в фабрике (Zero Magic Strings в Domain).
+    nonisolated public static let defaultMainAgentRoleTitle = "Orchestrator"
+    nonisolated public static let defaultSubAgent1RoleTitle = "Architect"
+    nonisolated public static let defaultSubAgent2RoleTitle = "Developer"
+    nonisolated public static let defaultSubAgent3RoleTitle = "Reviewer"
+    nonisolated public static let defaultSubAgentFallbackRolePrefix = "Worker"
+
+    /// Стандартный набор агентов рабочей области по умолчанию (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`).
     nonisolated public static let defaultWorkspaceAgents: [AgentActorTag] = [
         .mainAgent,
         .subAgent(index: 1),
-        .subAgent(index: 2)
+        .subAgent(index: 2),
+        .subAgent(index: 3)
     ]
 
     nonisolated public var id: String { code }
@@ -42,11 +50,40 @@ public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable {
 
     /// Бейдж агента в квадратных скобках без двоеточия (`[MA]` или `[SA-1]`) — для списка агентов и разделителя секций `Workspace`.
     nonisolated public var bracketedBadge: String {
-        "[\(code)]"
+        InfoTileSyntaxTokens.formatBracketedCode(code)
     }
 
     /// Отформатированный бейдж агента в квадратных скобках с двоеточием (`[MA]:` или `[SA-1]:`) — для префикса карточек в `AgentLogs`.
     nonisolated public var formattedBadge: String {
-        "\(bracketedBadge):"
+        "\(bracketedBadge)\(InfoTileSyntaxTokens.tagValueColon)"
+    }
+
+    /// Режим закрепления по умолчанию в колонке `Agents` (`[MA]` всегда жёстко закреплён наверху `.pinnedLocked`, саб-агенты — `.configurable(isPinned: false)`).
+    nonisolated public var defaultPinMode: InfoTilePinMode {
+        switch self {
+        case .mainAgent:
+            return .pinnedLocked
+        case .subAgent:
+            return .configurable(isPinned: false)
+        }
+    }
+
+    /// Техническое имя роли агента по умолчанию (`Orchestrator`, `Architect`, `Developer`, `Reviewer`).
+    nonisolated public var defaultRoleTitle: String {
+        switch self {
+        case .mainAgent:
+            return Self.defaultMainAgentRoleTitle
+        case let .subAgent(index):
+            switch index {
+            case 1:
+                return Self.defaultSubAgent1RoleTitle
+            case 2:
+                return Self.defaultSubAgent2RoleTitle
+            case 3:
+                return Self.defaultSubAgent3RoleTitle
+            default:
+                return "\(Self.defaultSubAgentFallbackRolePrefix) \(max(1, index))"
+            }
+        }
     }
 }

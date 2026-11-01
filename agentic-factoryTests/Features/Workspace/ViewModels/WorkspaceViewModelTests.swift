@@ -2,7 +2,7 @@
 //  WorkspaceViewModelTests.swift
 //  agentic-factoryTests
 //  Features/Workspace/ViewModels
-//  Модульные тесты WorkspaceViewModel: заголовок Workspace/Agents, переключатель вкладок (Pipeline / Harness / Context), сплит 70%/30%, 30%/70%, 250pt Agents, переменные и дескрипторы колонок (0...5: Pipeline = Hooks/MCP/Models, Harness = Rules & Skills/MCP/Hooks, Context = Context), бейдж на разделителе и граф сессий агентов с сохранением черновика промпта и истории
+//  Модульные тесты WorkspaceViewModel и InfoTileListState: заголовок Workspace/Agents, переключатель вкладок (Pipeline / Harness / Context), сплит 70%/30%, 30%/70%, 250pt Agents без разделителя, переменные и дескрипторы колонок (0...5), 4 агента ([MA], [SA-1], [SA-2], [SA-3]), 5 хуков, правило isActive только для агентов, канонические бейджи моделей ([Decision], [Thinking], [Light]) и стейт-машина плиток (Pin / Locked / Activity Promotion / Drag-and-Drop Freeze)
 //
 
 import CoreGraphics
@@ -150,7 +150,7 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.selectedTab == .pipeline)
     }
 
-    @Test("Remembers last selected tab per agent in memory while defaulting all agents to Pipeline on launch")
+    @Test("Remembers last selected tab per agent in memory across all 4 default agents ([MA], [SA-1], [SA-2], [SA-3]) while defaulting all agents to Pipeline on launch")
     func perAgentTabMemoryAndDividerBadge() {
         var selectedAgentHistory: [AgentActorTag] = []
         let viewModel = WorkspaceViewModel(
@@ -159,8 +159,10 @@ struct WorkspaceViewModelTests {
             }
         )
 
-        // На старте активен [MA], у всех агентов открыта первая вкладка .pipeline
-        #expect(viewModel.availableAgents == [.mainAgent, .subAgent(index: 1), .subAgent(index: 2)])
+        // На старте активен [MA], доступно 4 агента ([MA], [SA-1], [SA-2], [SA-3]), у всех открыта первая вкладка .pipeline
+        #expect(viewModel.availableAgents == [.mainAgent, .subAgent(index: 1), .subAgent(index: 2), .subAgent(index: 3)])
+        #expect(viewModel.agentTileListState.items.map(\.codeBadge) == ["[MA]", "[SA-1]", "[SA-2]", "[SA-3]"])
+        #expect(viewModel.agentTileListState.items.map(\.title) == ["Orchestrator", "Architect", "Developer", "Reviewer"])
         #expect(viewModel.selectedAgent == .mainAgent)
         #expect(viewModel.activeAgentBadge == "[MA]")
         #expect(viewModel.selectedTab == .pipeline)
@@ -183,9 +185,13 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.selectedTab == .context)
         #expect(viewModel.activeTopColumnCount == 1)
 
-        // Переключаемся на [SA-2]: у него по-прежнему открыт дефолтный .pipeline
+        // Переключаемся на [SA-2] и [SA-3]: у них по-прежнему открыт дефолтный .pipeline
         viewModel.selectAgent(.subAgent(index: 2))
         #expect(viewModel.activeAgentBadge == "[SA-2]")
+        #expect(viewModel.selectedTab == .pipeline)
+
+        viewModel.selectAgent(.subAgent(index: 3))
+        #expect(viewModel.activeAgentBadge == "[SA-3]")
         #expect(viewModel.selectedTab == .pipeline)
 
         // Возвращаемся на [MA]: восстанавливается его вкладка .harness
@@ -199,6 +205,83 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.activeAgentBadge == "[SA-1]")
         #expect(viewModel.selectedTab == .context)
         #expect(viewModel.activeTopColumnCount == 1)
+    }
+
+    @Test("Enforces domain rules on default InfoTileEntity catalogs: 5 Hooks tiles, only Agents can be isActive, Models have [Decision]/[Thinking]/[Light] badges without Orchestration tag, and category columns omit redundant code badges")
+    func defaultTileCatalogDomainInvariants() {
+        let viewModel = WorkspaceViewModel()
+
+        // 1. В колонке Agents [MA] и [SA-1] активны, а у [MA] счётчик активных саб-агентов равен 3
+        let agentTiles = viewModel.agentTileListState.items
+        #expect(agentTiles.count == 4)
+        #expect(agentTiles[0].codeBadge == "[MA]")
+        #expect(agentTiles[0].pinMode == .pinnedLocked)
+        #expect(agentTiles[0].isActive == true)
+        #expect(agentTiles[0].topAccessory == .activityRing(activeCount: 3, isSpinning: true))
+        #expect(agentTiles[1].codeBadge == "[SA-1]")
+        #expect(agentTiles[1].isActive == true)
+        #expect(agentTiles[2].codeBadge == "[SA-2]")
+        #expect(agentTiles[2].isActive == false)
+        #expect(agentTiles[3].codeBadge == "[SA-3]")
+        #expect(agentTiles[3].isActive == false)
+
+        // 2. В правой части (Pipeline / Harness / Context) ни одна плитка не может иметь isActive == true
+        let session = viewModel.activeSession
+        for tab in WorkspaceTopTab.allCases {
+            for kind in tab.defaultColumnKinds {
+                let tiles = session.tileListState(for: tab, kind: kind).items
+                #expect(tiles.allSatisfy { !$0.isActive })
+            }
+        }
+
+        // 3. В колонках Hooks (Pipeline и Harness) ровно по 5 плиток без избыточного [HOOK] бейджа
+        let pipelineHooks = session.tileListState(for: .pipeline, kind: .hooks).items
+        let harnessHooks = session.tileListState(for: .harness, kind: .hooks).items
+        #expect(pipelineHooks.count == 5)
+        #expect(harnessHooks.count == 5)
+        #expect(pipelineHooks.allSatisfy { $0.codeBadge == nil })
+        #expect(harnessHooks.allSatisfy { $0.codeBadge == nil })
+
+        // 4. В колонке Models бейджи строго [Decision], [Thinking], [Light] и нет тега Orchestration
+        let modelTiles = session.tileListState(for: .pipeline, kind: .models).items
+        #expect(modelTiles.map(\.codeBadge) == ["[Decision]", "[Thinking]", "[Light]"])
+        for modelTile in modelTiles {
+            #expect(modelTile.tags.allSatisfy { $0.label != "Role" && $0.valueText != "Orchestration" })
+        }
+    }
+
+    @Test("Verifies InfoTileListState pin zones, locked [MA] protection, activity promotion, and drag-and-drop freeze")
+    func infoTileListStatePinZonesActivityAndDragFreeze() {
+        let viewModel = WorkspaceViewModel()
+        var state = viewModel.agentTileListState
+
+        // 1. [MA] (.pinnedLocked) нельзя открепить и нельзя перетащить
+        state.togglePin(for: "MA")
+        #expect(state.item(for: "MA")?.pinMode == .pinnedLocked)
+        #expect(state.beginDrag(id: "MA") == false)
+
+        // 2. Закрепляем [SA-3] булавкой -> он поднимается сразу под [MA], выше незакреплённого активного [SA-1]
+        state.togglePin(for: "SA-3")
+        #expect(state.item(for: "SA-3")?.pinMode == .configurable(isPinned: true))
+        #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-1", "SA-2"])
+
+        // 3. Когда незакреплённый [SA-2] становится активным вне перетаскивания, он всплывает наверх незакреплённой зоны (после [MA] и закреплённого [SA-3])
+        state.setActivity(for: "SA-2", isActive: true)
+        #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-2", "SA-1"])
+
+        // 4. Во время Drag-and-Drop фоновое событие активности НЕ должно менять порядок списка под курсором
+        state.setActivity(for: "SA-1", isActive: false)
+        #expect(state.beginDrag(id: "SA-2") == true)
+        #expect(state.isDragging == true)
+
+        state.setActivity(for: "SA-1", isActive: true)
+        #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-2", "SA-1"])
+
+        // 5. Попытка перетащить плитку на индекс 0 ([MA]) ограничивается позицией сразу после .pinnedLocked (индекс 1)
+        #expect(state.moveDraggedItem(to: "MA") == true)
+        #expect(state.items.map(\.id) == ["MA", "SA-2", "SA-3", "SA-1"])
+        state.endDrag()
+        #expect(state.isDragging == false)
     }
 
     @Test("Preserves unsent PromptComposer draft and AgentOutput messages independently for each agent")
@@ -268,7 +351,7 @@ struct WorkspaceViewModelTests {
         let viewModel = WorkspaceViewModel()
         let dimensions = ThemeDimensions.standard
 
-        let wideAvailableWidth: CGFloat = 750 + dimensions.common.dividerThickness
+        let wideAvailableWidth: CGFloat = 750
         let wideSplit = viewModel.topAreaWidths(
             forAvailableWidth: wideAvailableWidth,
             dimensions: dimensions
@@ -276,7 +359,7 @@ struct WorkspaceViewModelTests {
         #expect(wideSplit.agentsWidth == 250)
         #expect(wideSplit.contentWidth == 500)
 
-        let narrowAvailableWidth: CGFloat = 150 + dimensions.common.dividerThickness
+        let narrowAvailableWidth: CGFloat = 150
         let narrowSplit = viewModel.topAreaWidths(
             forAvailableWidth: narrowAvailableWidth,
             dimensions: dimensions

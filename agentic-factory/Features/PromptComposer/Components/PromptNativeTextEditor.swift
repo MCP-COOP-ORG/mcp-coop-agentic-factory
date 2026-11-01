@@ -198,8 +198,6 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                     width: targetWidth,
                     height: CGFloat.greatestFiniteMagnitude
                 )
-                textView.invalidateIntrinsicContentSize()
-                nsView.invalidateIntrinsicContentSize()
             }
         }
 
@@ -476,6 +474,7 @@ final class PromptAutoGrowingTextView: NSTextView {
     var onEscapePressed: (() -> Void)?
     var onFirstResponderChange: ((Bool) -> Void)?
     var onHeightChange: ((CGFloat) -> Void)?
+    private var lastInvalidatedTextHeight: CGFloat = 0
 
     /// Вычисленная высота текста на основе текущего `layoutManager.usedRect(for: textContainer)`.
     var calculatedTextHeight: CGFloat {
@@ -494,21 +493,28 @@ final class PromptAutoGrowingTextView: NSTextView {
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: calculatedTextHeight)
+        let height = calculatedTextHeight
+        lastInvalidatedTextHeight = height
+        return NSSize(width: NSView.noIntrinsicMetric, height: height)
     }
 
     override func didChangeText() {
         super.didChangeText()
         needsDisplay = true
+        let newHeight = calculatedTextHeight
+        lastInvalidatedTextHeight = newHeight
         invalidateIntrinsicContentSize()
         enclosingScrollView?.invalidateIntrinsicContentSize()
-        onHeightChange?(calculatedTextHeight)
+        onHeightChange?(newHeight)
     }
 
     override func layout() {
         super.layout()
-        invalidateIntrinsicContentSize()
-        enclosingScrollView?.invalidateIntrinsicContentSize()
+        let currentHeight = calculatedTextHeight
+        if abs(currentHeight - lastInvalidatedTextHeight) > ThemeDimensions.Common.standard.layoutSubpixelThreshold {
+            lastInvalidatedTextHeight = currentHeight
+            onHeightChange?(currentHeight)
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {

@@ -2,7 +2,7 @@
 //  WorkspaceUITests.swift
 //  agentic-factoryUITests
 //  Features/Workspace
-//  Изолированные UI-тесты центральной рабочей области: шапка с 3-вкладочным пикером, верхняя секция (30%) с безрамочной центрированной колонкой Agents (250pt) и карточками-колонками Pipeline (Hooks, MCP, Models) / Harness (Rules / Skills, MCP, Hooks) / Context (Context) в едином каркасе, бейдж [MA]/[SA-1]/[SA-2] на разделителе и нижняя секция (70%) (SRP / SOLID)
+//  Изолированные UI-тесты центральной рабочей области: шапка с 3-вкладочным пикером, верхняя секция (30%) с безрамочной центрированной колонкой Agents (250pt) и безрамочными колонками Pipeline (Hooks, MCP, Models) / Harness (Rules / Skills, MCP, Hooks) / Context (Context) в едином каркасе без вертикальной линии между Agents и колонками, бейдж [MA]/[SA-1]/[SA-2]/[SA-3] на разделителе и нижняя секция (70%) (SRP / SOLID)
 //
 //  Created by Виталий Шпаковский on 29/10/2026.
 //
@@ -12,10 +12,9 @@ import XCTest
 final class WorkspaceUITests: BaseUITestCase {
 
     /// Проверяет, что в шапке рабочей области (`Workspace`) расположен 3-вкладочный пикер (`Pipeline`, `Harness`, `Context`),
-    /// под шапкой отображается верхняя область (30%, min 220pt), разделённая по горизонтали на:
-    /// 1) левую безрамочную панель `Agents` (`250pt`) с центрированным компактным заголовком, вертикальным `ScrollView` и списком агентов (`[MA]`, `[SA-1]`, `[SA-2]`),
-    /// 2) вертикальную разделительную линию `1pt`,
-    /// 3) правый контейнер карточек-колонок (`Pipeline` = 3 колонки `Hooks`, `MCP`, `Models`; `Harness` = 3 колонки `Rules / Skills`, `MCP`, `Hooks`; `Context` = 1 колонка с центрированным подзаголовком `Context`),
+    /// под шапкой отображается верхняя область (30%, min 220pt), разделённая по горизонтали без вертикальной разделительной линии на:
+    /// 1) левую безрамочную панель `Agents` (`250pt`) с центрированным компактным заголовком, вертикальным `ScrollView` и списком агентов (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`),
+    /// 2) правый контейнер безрамочных колонок в том же едином каркасе (`Pipeline` = 3 колонки `Hooks`, `MCP`, `Models`; `Harness` = 3 колонки `Rules / Skills`, `MCP`, `Hooks`; `Context` = 1 колонка с центрированным подзаголовком `Context`),
     /// далее горизонтальная линия `1pt` с бейджем выбранного агента посередине и нижняя область (70%, min 300pt),
     /// а переключение агентов сохраняет выбранный таб в памяти на время сессии.
     @MainActor
@@ -53,7 +52,7 @@ final class WorkspaceUITests: BaseUITestCase {
             "Верхняя область Workspace должна находиться выше нижней области"
         )
 
-        // Проверка левой безрамочной панели Agents (250pt), её центрированного заголовка, вертикального скролла и списка агентов
+        // Проверка левой безрамочной панели Agents (250pt), её центрированного заголовка, вертикального скролла и отсутствия вертикальной разделительной линии
         let agentsPanel = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentsPanel].firstMatch
         let agentsHeader = app.staticTexts[UITestTokens.IDs.workspaceAgentsHeader].firstMatch
         let agentsScrollView = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentsScrollView].firstMatch
@@ -63,7 +62,7 @@ final class WorkspaceUITests: BaseUITestCase {
         XCTAssertTrue(agentsHeader.exists, "Компактный заголовок Agents с иконкой должен отображаться над списком агентов")
         XCTAssertEqual(agentsHeader.value as? String, UITestTokens.Titles.agents)
         XCTAssertTrue(agentsScrollView.exists, "Вертикальный ScrollView списка агентов должен присутствовать в панели Agents")
-        XCTAssertTrue(agentsDivider.exists, "Вертикальная линия 1pt после контейнера Agents должна отображаться")
+        XCTAssertFalse(agentsDivider.exists, "Между колонкой Agents и остальными колонками не должно быть вертикальной разделительной полоски")
         XCTAssertTrue(columnsContainer.exists, "Правый многоколоночный контейнер должен отображаться")
         XCTAssertEqual(
             agentsPanel.frame.width,
@@ -83,14 +82,16 @@ final class WorkspaceUITests: BaseUITestCase {
             "Панель Agents должна располагаться слева от многоколоночного контейнера"
         )
 
-        let mainAgentRow = app.buttons[UITestTokens.IDs.workspaceAgentMain].firstMatch
-        let subAgent1Row = app.buttons[UITestTokens.IDs.workspaceAgentSub1].firstMatch
-        let subAgent2Row = app.buttons[UITestTokens.IDs.workspaceAgentSub2].firstMatch
-        XCTAssertTrue(mainAgentRow.exists, "Строка агента [MA] должна присутствовать в списке Agents")
-        XCTAssertTrue(subAgent1Row.exists, "Строка агента [SA-1] должна присутствовать в списке Agents")
-        XCTAssertTrue(subAgent2Row.exists, "Строка агента [SA-2] должна присутствовать в списке Agents")
+        let mainAgentRow = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentMain].firstMatch
+        let subAgent1Row = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentSub1].firstMatch
+        let subAgent2Row = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentSub2].firstMatch
+        let subAgent3Row = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentSub3].firstMatch
+        XCTAssertTrue(mainAgentRow.exists, "Плитка агента [MA] должна присутствовать в списке Agents")
+        XCTAssertTrue(subAgent1Row.exists, "Плитка агента [SA-1] должна присутствовать в списке Agents")
+        XCTAssertTrue(subAgent2Row.exists, "Плитка агента [SA-2] должна присутствовать в списке Agents")
+        XCTAssertTrue(subAgent3Row.exists, "Плитка агента [SA-3] должна присутствовать в списке Agents")
 
-        // Проверка карточек-колонок и их центрированных подзаголовков в правой области:
+        // Проверка безрамочных колонок и их центрированных подзаголовков в правой области:
         // Pipeline -> 3 колонки (Hooks, MCP, Models)
         let column0 = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopColumn0].firstMatch
         let column1 = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopColumn1].firstMatch
@@ -102,9 +103,9 @@ final class WorkspaceUITests: BaseUITestCase {
         let columnScroll1 = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopColumnScrollView1].firstMatch
         let columnScroll2 = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopColumnScrollView2].firstMatch
 
-        XCTAssertTrue(column0.exists, "На вкладке Pipeline должна отображаться 1-я карточка-колонка (Hooks)")
-        XCTAssertTrue(column1.exists, "На вкладке Pipeline должна отображаться 2-я карточка-колонка (MCP)")
-        XCTAssertTrue(column2.exists, "На вкладке Pipeline должна отображаться 3-я карточка-колонка (Models)")
+        XCTAssertTrue(column0.exists, "На вкладке Pipeline должна отображаться 1-я колонка (Hooks)")
+        XCTAssertTrue(column1.exists, "На вкладке Pipeline должна отображаться 2-я колонка (MCP)")
+        XCTAssertTrue(column2.exists, "На вкладке Pipeline должна отображаться 3-я колонка (Models)")
         XCTAssertTrue(columnHeader0.exists)
         XCTAssertTrue(columnHeader1.exists)
         XCTAssertTrue(columnHeader2.exists)
@@ -124,9 +125,9 @@ final class WorkspaceUITests: BaseUITestCase {
         // Harness -> 3 колонки (Rules / Skills, MCP, Hooks) для [MA]
         harnessTabButton.click()
         XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabHarness)
-        XCTAssertTrue(column0.exists, "На вкладке Harness должна отображаться 1-я карточка-колонка (Rules / Skills)")
-        XCTAssertTrue(column1.exists, "На вкладке Harness должна отображаться 2-я карточка-колонка (MCP)")
-        XCTAssertTrue(column2.exists, "На вкладке Harness должна отображаться 3-я карточка-колонка (Hooks)")
+        XCTAssertTrue(column0.exists, "На вкладке Harness должна отображаться 1-я колонка (Rules / Skills)")
+        XCTAssertTrue(column1.exists, "На вкладке Harness должна отображаться 2-я колонка (MCP)")
+        XCTAssertTrue(column2.exists, "На вкладке Harness должна отображаться 3-я колонка (Hooks)")
         XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnRulesAndSkills)
         XCTAssertEqual(columnHeader1.value as? String, UITestTokens.Titles.columnMCP)
         XCTAssertEqual(columnHeader2.value as? String, UITestTokens.Titles.columnHooks)
@@ -147,7 +148,7 @@ final class WorkspaceUITests: BaseUITestCase {
         // Для [SA-1] выбираем Context -> 1 колонка с центрированным подзаголовком Context
         contextTabButton.click()
         XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabContext)
-        XCTAssertTrue(column0.exists, "На вкладке Context должна отображаться единственная карточка-колонка")
+        XCTAssertTrue(column0.exists, "На вкладке Context должна отображаться единственная колонка")
         XCTAssertFalse(column1.exists, "На вкладке Context 2-я колонка должна отсутствовать")
         XCTAssertFalse(column2.exists, "На вкладке Context 3-я колонка должна отсутствовать")
         XCTAssertTrue(columnHeader0.exists, "На вкладке Context должен отображаться центрированный подзаголовок Context")

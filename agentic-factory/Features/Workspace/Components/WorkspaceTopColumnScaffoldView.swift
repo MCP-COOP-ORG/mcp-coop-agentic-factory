@@ -2,24 +2,16 @@
 //  WorkspaceTopColumnScaffoldView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Components
-//  Единый переиспользуемый каркас колонки верхней области Workspace с центрированным подзаголовком и вертикальным скроллом
+//  Единый переиспользуемый безрамочный каркас колонки верхней области Workspace с центрированным подзаголовком и вертикальным скроллом (SOLID / DRY / KISS)
 //
 
 import SwiftUI
 
-/// Универсальный каркас колонки верхней секции `WorkspaceTopAreaView`.
-/// Устраняет дублирование между левой панелью `Agents` (`.borderless`) и правыми колонками `Pipeline / Harness / Context` (`.surfaceCard`):
+/// Универсальный безрамочный каркас колонки верхней секции `WorkspaceTopAreaView`.
+/// Обеспечивает 100% идентичный визуальный стиль и геометрию вертикального скролла как для левой панели `Agents`, так и для всех правых колонок `Pipeline / Harness / Context`:
 /// - центрированный компактный подзаголовок `AppColumnHeaderView` (`.compactSection`, `alignment: .center`);
 /// - вертикальный `ScrollView` с адаптивным затуханием краёв `appScrollEdgeFade` при переполнении контента.
 struct WorkspaceTopColumnScaffoldView<Content: View>: View {
-    /// Визуальное обрамление колонки.
-    enum ChromeStyle: Sendable {
-        /// Без карточного обрамления и рамки (используется для левой колонки `Agents`).
-        case borderless
-        /// С карточным фоном `surfaceSidebar` и тонкой рамкой `borderSubtle` (используется для колонок `Pipeline`, `Harness`, `Context`).
-        case surfaceCard
-    }
-
     @Environment(\.theme) private var theme
     @State private var scrollFadeState = ScrollEdgeFadeState()
 
@@ -27,7 +19,6 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
     private let headerSystemImage: String?
     private let headerAccessibilityID: String?
     private let scrollViewAccessibilityID: String
-    private let chromeStyle: ChromeStyle
     private let content: Content
 
     init(
@@ -35,32 +26,18 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
         headerSystemImage: String? = nil,
         headerAccessibilityID: String? = nil,
         scrollViewAccessibilityID: String,
-        chromeStyle: ChromeStyle,
         @ViewBuilder content: () -> Content
     ) {
         self.headerTitle = headerTitle
         self.headerSystemImage = headerSystemImage
         self.headerAccessibilityID = headerAccessibilityID
         self.scrollViewAccessibilityID = scrollViewAccessibilityID
-        self.chromeStyle = chromeStyle
         self.content = content()
     }
 
     var body: some View {
-        switch chromeStyle {
-        case .borderless:
-            columnInnerStack
-
-        case .surfaceCard:
-            AppSurfaceCardView(surfaceColor: theme.surfaceSidebar, expandsVertically: true) {
-                columnInnerStack
-            }
-        }
-    }
-
-    private var columnInnerStack: some View {
         let workspaceMetrics = theme.dimensions.workspace
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             if let headerTitle, let headerAccessibilityID {
                 AppColumnHeaderView(
                     title: headerTitle,

@@ -83,6 +83,39 @@ public enum AppStrings {
         )
     }
 
+    // MARK: Универсальная информационная плитка (Info Tile Control Tooltips)
+    public static var tilePinTooltip: String {
+        LanguageManager.shared.localized(
+            "tile.pin.tooltip",
+            defaultValue: "Pin to Top",
+            comment: "Tooltip for pinning a configurable info tile to the top of its list"
+        )
+    }
+
+    public static var tileUnpinTooltip: String {
+        LanguageManager.shared.localized(
+            "tile.unpin.tooltip",
+            defaultValue: "Unpin",
+            comment: "Tooltip for unpinning a configurable info tile"
+        )
+    }
+
+    public static var tilePinnedLockedTooltip: String {
+        LanguageManager.shared.localized(
+            "tile.pinnedLocked.tooltip",
+            defaultValue: "Pinned (Always on Top)",
+            comment: "Tooltip for a locked pinned tile such as the Main Agent [MA]"
+        )
+    }
+
+    public static var tileInfoTooltip: String {
+        LanguageManager.shared.localized(
+            "tile.info.tooltip",
+            defaultValue: "Details",
+            comment: "Tooltip for the bottom-right info (i) button on an info tile"
+        )
+    }
+
     public static var logsTitle: String {
         LanguageManager.shared.localized(
             "inspector.logs.title",

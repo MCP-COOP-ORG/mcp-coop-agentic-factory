@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld" : {
+
+    },
     "inspector.artifacts.title" : {
       "comment" : "Title for the Artifacts tab in the Inspector column",
       "extractionState" : "manual",
@@ -843,6 +846,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тёплый графит (Тёмная)"
+          }
+        }
+      }
+    },
+    "tile.info.tooltip" : {
+      "comment" : "Tooltip for the bottom-right info (i) button on an info tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подробнее"
+          }
+        }
+      }
+    },
+    "tile.pin.tooltip" : {
+      "comment" : "Tooltip for pinning a configurable info tile to the top of its list",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin to Top"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить наверху"
+          }
+        }
+      }
+    },
+    "tile.pinnedLocked.tooltip" : {
+      "comment" : "Tooltip for a locked pinned tile such as the Main Agent [MA]",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned (Always on Top)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закреплено (всегда наверху)"
+          }
+        }
+      }
+    },
+    "tile.unpin.tooltip" : {
+      "comment" : "Tooltip for unpinning a configurable info tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить"
           }
         }
       }

@@ -2,20 +2,19 @@
 //  WorkspaceTopAreaView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Components
-//  Верхняя секция рабочей области (30% высоты): слева безрамочная скроллящаяся колонка Agents (250pt) с центрированным заголовком + вертикальная линия 1pt + справа 0...5 карточек-колонок в едином каркасе WorkspaceTopColumnScaffoldView (Clean Architecture / SOLID / DRY)
+//  Верхняя секция рабочей области (30% высоты): слева безрамочная скроллящаяся колонка Agents (250pt) с универсальными информационными плитками + справа 0...5 безрамочных колонок со скроллящимися списками информационных плиток в едином каркасе WorkspaceTopColumnScaffoldView (Clean Architecture / SOLID / DRY)
 //
 
 import SwiftUI
 
 /// Верхняя область `WorkspaceView` (30% высоты, минимум `220pt`), разделённая по горизонтали на:
-/// 1. Левую безрамочную колонку `250pt` (`agentsPanelWidth`) с центрированным компактным заголовком `Agents` (с иконкой) и вертикально скроллящимся списком агентов (`[MA]`, `[SA-1]`, `[SA-2]`).
-/// 2. Вертикальный разделитель `1pt` (`AppDivider(.vertical)`).
-/// 3. Правый многоколоночный контейнер во всю оставшуюся ширину (`0...5` карточек-колонок `WorkspaceTopColumnScaffoldView` в стиле `Inspector`, без внутренних вертикальных разделителей):
+/// 1. Левую безрамочную колонку `250pt` (`agentsPanelWidth`) с центрированным компактным заголовком `Agents` (с иконкой) и вертикально скроллящимся списком универсальных плиток агентов (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`) на базе `AppInfoTileListView`.
+/// 2. Правый многоколоночный контейнер во всю оставшуюся ширину (`0...5` безрамочных колонок `WorkspaceTopColumnScaffoldView`), внутри каждой колонки которого отображается независимый скроллящийся список универсальных плиток `AppInfoTileListView`:
 ///    - `Pipeline`: `Hooks`, `MCP`, `Models` (для отображения рантайм-состояния агента);
 ///    - `Harness`: `Rules / Skills`, `MCP`, `Hooks` (для отображения доступных и инжектированных команд/ресурсов харнеса);
-///    - `Context`: одиночная карточка контекста с центрированным подзаголовком `Context`.
+///    - `Context`: одиночная колонка контекста с центрированным подзаголовком `Context`.
 public struct WorkspaceTopAreaView: View {
-    public let viewModel: WorkspaceViewModel
+    @Bindable public var viewModel: WorkspaceViewModel
 
     @Environment(\.theme) private var theme
 
@@ -30,9 +29,6 @@ public struct WorkspaceTopAreaView: View {
                 .frame(width: workspaceMetrics.agentsPanelWidth)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
 
-            AppDivider(.vertical)
-                .accessibilityIdentifier(AppAccessibilityIDs.workspaceAgentsPanelDivider)
-
             rightColumnsContainer
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -42,34 +38,30 @@ public struct WorkspaceTopAreaView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.workspaceTopArea)
     }
 
-    /// Левая безрамочная колонка `250pt`: центрированный компактный подзаголовок `Agents` и вертикально скроллящийся список агентов.
+    /// Левая безрамочная колонка `250pt`: центрированный компактный подзаголовок `Agents` и вертикально скроллящийся список универсальных плиток агентов (`AppInfoTileListView`).
     private var agentsLeftContainer: some View {
-        let workspaceMetrics = theme.dimensions.workspace
-        return WorkspaceTopColumnScaffoldView(
+        WorkspaceTopColumnScaffoldView(
             headerTitle: viewModel.agentsHeaderTitle,
             headerSystemImage: AppSymbols.agents,
             headerAccessibilityID: AppAccessibilityIDs.workspaceAgentsHeader,
-            scrollViewAccessibilityID: AppAccessibilityIDs.workspaceAgentsScrollView,
-            chromeStyle: .borderless
+            scrollViewAccessibilityID: AppAccessibilityIDs.workspaceAgentsScrollView
         ) {
-            VStack(alignment: .leading, spacing: workspaceMetrics.topColumnRowSpacing) {
-                ForEach(viewModel.availableAgents) { agent in
-                    SidebarActionRowButton(
-                        title: agent.bracketedBadge,
-                        isSelected: viewModel.selectedAgent == agent
-                    ) {
-                        viewModel.selectAgent(agent)
-                    }
-                    .accessibilityIdentifier(AppAccessibilityIDs.workspaceAgentRow(for: agent.code))
+            AppInfoTileListView(
+                state: $viewModel.agentTileListState,
+                tileAccessibilityIDProvider: { tile in
+                    AppAccessibilityIDs.workspaceAgentRow(for: tile.id)
+                },
+                onSelect: { tile in
+                    viewModel.selectAgentTile(id: tile.id)
                 }
-            }
+            )
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspaceAgentsPanel)
     }
 
-    /// Правый контейнер во всю оставшуюся ширину с `0...5` карточками-колонками (`WorkspaceTopColumnScaffoldView` с `.surfaceCard`),
-    /// использующий тот же унифицированный каркас подзаголовка и вертикального скролла, что и колонка `Agents`.
+    /// Правый контейнер во всю оставшуюся ширину с `0...5` безрамочными колонками (`WorkspaceTopColumnScaffoldView`),
+    /// использующий тот же унифицированный каркас подзаголовка и вертикального скролла со списком универсальных плиток `AppInfoTileListView`, что и колонка `Agents`.
     private var rightColumnsContainer: some View {
         let workspaceMetrics = theme.dimensions.workspace
         let columns = viewModel.activeTopColumns
@@ -82,10 +74,14 @@ public struct WorkspaceTopAreaView: View {
                             headerTitle: column.headerTitle,
                             headerSystemImage: column.headerSystemImage,
                             headerAccessibilityID: column.headerAccessibilityID,
-                            scrollViewAccessibilityID: column.scrollViewAccessibilityID,
-                            chromeStyle: .surfaceCard
+                            scrollViewAccessibilityID: column.scrollViewAccessibilityID
                         ) {
-                            Color.clear
+                            AppInfoTileListView(
+                                state: Binding(
+                                    get: { viewModel.columnTileListState(for: column) },
+                                    set: { viewModel.updateColumnTileListState($0, for: column) }
+                                )
+                            )
                         }
                         .background(
                             Color.clear
@@ -100,7 +96,6 @@ public struct WorkspaceTopAreaView: View {
             }
         }
         .padding(.horizontal, workspaceMetrics.topColumnsHorizontalPadding)
-        .padding(.bottom, workspaceMetrics.topColumnsBottomPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             Color.clear

@@ -59,6 +59,53 @@ nonisolated public enum AppAccessibilityIDs {
         "\(workspaceTopColumnScrollViewPrefix)\(index)"
     }
 
+    // MARK: - Универсальная информационная плитка (Info Tile Accessibility IDs)
+    public static let infoTilePrefix = "info.tile."
+    public static let infoTilePinPrefix = "info.tile.pin."
+    public static let infoTileGripPrefix = "info.tile.grip."
+    public static let infoTileCodePrefix = "info.tile.code."
+    public static let infoTileTitlePrefix = "info.tile.title."
+    public static let infoTileTopAccessoryPrefix = "info.tile.topAccessory."
+    public static let infoTileBottomAccessoryPrefix = "info.tile.bottomAccessory."
+    public static let infoTileTagsRowPrefix = "info.tile.tagsRow."
+    public static let infoTileTagItemPrefix = "info.tile.tag."
+
+    public static func infoTile(id: String) -> String {
+        "\(infoTilePrefix)\(id)"
+    }
+
+    public static func infoTilePin(id: String) -> String {
+        "\(infoTilePinPrefix)\(id)"
+    }
+
+    public static func infoTileGrip(id: String) -> String {
+        "\(infoTileGripPrefix)\(id)"
+    }
+
+    public static func infoTileCode(id: String) -> String {
+        "\(infoTileCodePrefix)\(id)"
+    }
+
+    public static func infoTileTitle(id: String) -> String {
+        "\(infoTileTitlePrefix)\(id)"
+    }
+
+    public static func infoTileTopAccessory(id: String) -> String {
+        "\(infoTileTopAccessoryPrefix)\(id)"
+    }
+
+    public static func infoTileBottomAccessory(id: String) -> String {
+        "\(infoTileBottomAccessoryPrefix)\(id)"
+    }
+
+    public static func infoTileTagsRow(id: String) -> String {
+        "\(infoTileTagsRowPrefix)\(id)"
+    }
+
+    public static func infoTileTagItem(tileID: String, tagID: String) -> String {
+        "\(infoTileTagItemPrefix)\(tileID).\(tagID)"
+    }
+
     // MARK: - Поток вывода сообщений агента и Композер промпта (AgentOutput & PromptComposer)
     public static let workspaceOutputScrollView = "workspace.output.scrollView"
     public static let workspaceOutputEmptyState = "workspace.output.emptyState"

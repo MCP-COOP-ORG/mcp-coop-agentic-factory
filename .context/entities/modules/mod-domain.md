@@ -5,11 +5,13 @@ title: "Pure Business Domain Layer"
 layer: "Domain"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-10-31"
+updated_at: "2026-11-01"
 superseded_by: null
 tags: ["macos", "swift", "domain", "clean-architecture"]
 source_files:
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
+  - "agentic-factory/Domain/Models/AgentActorModels.swift"
+  - "agentic-factory/Domain/Models/InfoTileDomainModels.swift"
   - "agentic-factory/Domain/Models/InspectorDomainModels.swift"
   - "agentic-factory/Domain/Models/AgentLogModels.swift"
   - "agentic-factory/Domain/Models/AgentChangeModels.swift"
@@ -24,8 +26,8 @@ relations:
 # Module: `Domain` (`module:domain`)
 
 ## Responsibility
-Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`SpeechTranscribing`).
+Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentActorTag`, `InfoTileSyntaxTokens`, `InfoTilePinMode`, `InfoTileTopAccessory`, `InfoTileBottomAccessory`, `InfoTileTagItem`, `InfoTilePresentable`, `InfoTileEntity`, `InfoTileListState`, `AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`SpeechTranscribing`).
 
 ## Strict Boundary Invariants
 * **Zero UI Coupling:** Files inside `Domain/` MUST ONLY import `Foundation` (never `SwiftUI` or `AppKit`).
-* **Dependency Rule:** `Features` depend on `Domain`; `Domain` depends on nothing outside standard library / `Foundation`.
+* **Dependency Rule:** `Features` and `Core` depend on `Domain`; `Domain` depends on nothing outside standard library / `Foundation`.
