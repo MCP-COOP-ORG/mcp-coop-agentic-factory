@@ -2,7 +2,7 @@
 //  WorkspaceViewModelTests.swift
 //  agentic-factoryTests
 //  Features/Workspace/ViewModels
-//  Модульные тесты WorkspaceViewModel: заголовок Workspace/Agents, переключатель вкладок (Pipeline / Harness / Context), сплит 70%/30%, 30%/70%, 250pt Agents, переменные колонок (0...5: Pipeline=3, Harness=3, Context=1), бейдж на разделителе и граф сессий агентов с сохранением черновика промпта и истории
+//  Модульные тесты WorkspaceViewModel: заголовок Workspace/Agents, переключатель вкладок (Pipeline / Harness / Context), сплит 70%/30%, 30%/70%, 250pt Agents, переменные и дескрипторы колонок (0...5: Pipeline = Hooks/MCP/Models, Harness = Rules & Skills/MCP/Hooks, Context = Context), бейдж на разделителе и граф сессий агентов с сохранением черновика промпта и истории
 //
 
 import CoreGraphics
@@ -13,8 +13,8 @@ import Testing
 @MainActor
 struct WorkspaceViewModelTests {
 
-    @Test("Returns persistent localized Workspace and Agents titles across English and Russian locales")
-    func persistentWorkspaceAndAgentsTitles() {
+    @Test("Returns persistent localized Workspace and Agents titles while keeping Pipeline, Harness, and Context column titles non-translatable")
+    func persistentWorkspaceAndAgentsTitlesAndNonTranslatableColumnHeaders() {
         let languageManager = LanguageManager.shared
         let previousLanguage = languageManager.currentLanguage
         defer { languageManager.currentLanguage = previousLanguage }
@@ -24,13 +24,24 @@ struct WorkspaceViewModelTests {
         languageManager.currentLanguage = .english
         #expect(viewModel.title == "Workspace")
         #expect(viewModel.agentsHeaderTitle == "Agents")
+        #expect(WorkspaceTopColumnKind.hooks.headerTitle == "Hooks")
+        #expect(WorkspaceTopColumnKind.mcp.headerTitle == "MCP")
+        #expect(WorkspaceTopColumnKind.models.headerTitle == "Models")
+        #expect(WorkspaceTopColumnKind.rulesAndSkills.headerTitle == "Rules / Skills")
+        #expect(WorkspaceTopColumnKind.context.headerTitle == "Context")
 
         languageManager.currentLanguage = .russian
         #expect(viewModel.title == "Рабочая область")
         #expect(viewModel.agentsHeaderTitle == "Агенты")
+        // Заголовки колонок в Pipeline, Harness и Context являются непереводимыми техническими терминами
+        #expect(WorkspaceTopColumnKind.hooks.headerTitle == "Hooks")
+        #expect(WorkspaceTopColumnKind.mcp.headerTitle == "MCP")
+        #expect(WorkspaceTopColumnKind.models.headerTitle == "Models")
+        #expect(WorkspaceTopColumnKind.rulesAndSkills.headerTitle == "Rules / Skills")
+        #expect(WorkspaceTopColumnKind.context.headerTitle == "Context")
     }
 
-    @Test("Initializes with Pipeline, Harness, Context tabs, icons, column count variables (3, 3, 1), and defaults to Pipeline")
+    @Test("Initializes with Pipeline, Harness, Context tabs, icons via AppSegmentedTabItem witness, column descriptors (Pipeline: Hooks/MCP/Models, Harness: Rules & Skills/MCP/Hooks, Context: Context), and defaults to Pipeline")
     func defaultTabsAndInitialSelection() {
         let viewModel = WorkspaceViewModel()
 
@@ -42,15 +53,52 @@ struct WorkspaceViewModelTests {
         #expect(WorkspaceTopTab.pipeline.systemImage == AppSymbols.tabPipeline)
         #expect(WorkspaceTopTab.harness.systemImage == AppSymbols.tabHarness)
         #expect(WorkspaceTopTab.context.systemImage == AppSymbols.tabContext)
+
+        // Проверка через протокольный witness AppSegmentedTabItem (исключает возврат дефолтного nil)
+        let segmentedItems: [any AppSegmentedTabItem] = WorkspaceTopTab.allCases
+        #expect(segmentedItems.map(\.systemImage) == [
+            AppSymbols.tabPipeline,
+            AppSymbols.tabHarness,
+            AppSymbols.tabContext
+        ])
+
         #expect(WorkspaceTopTab.pipeline.accessibilityID == AppAccessibilityIDs.workspaceTabPipeline)
         #expect(WorkspaceTopTab.harness.accessibilityID == AppAccessibilityIDs.workspaceTabHarness)
         #expect(WorkspaceTopTab.context.accessibilityID == AppAccessibilityIDs.workspaceTabContext)
+
+        // Канонические виды колонок для каждой секции верхней области Workspace
+        #expect(WorkspaceTopTab.pipeline.defaultColumnKinds == [.hooks, .mcp, .models])
+        #expect(WorkspaceTopTab.harness.defaultColumnKinds == [.rulesAndSkills, .mcp, .hooks])
+        #expect(WorkspaceTopTab.context.defaultColumnKinds == [.context])
 
         // Переменные количества колонок по умолчанию: pipelineColumnCount = 3, harnessColumnCount = 3, contextColumnCount = 1
         #expect(viewModel.pipelineColumnCount == 3)
         #expect(viewModel.harnessColumnCount == 3)
         #expect(viewModel.contextColumnCount == 1)
         #expect(viewModel.activeTopColumnCount == 3)
+
+        let pipelineColumns = viewModel.columns(for: .pipeline)
+        #expect(pipelineColumns.map(\.kind) == [.hooks, .mcp, .models])
+        #expect(pipelineColumns.map(\.headerTitle) == ["Hooks", "MCP", "Models"])
+        #expect(pipelineColumns.map(\.headerSystemImage) == [
+            AppSymbols.workspaceColumnHooks,
+            AppSymbols.workspaceColumnMCP,
+            AppSymbols.workspaceColumnModels
+        ])
+
+        let harnessColumns = viewModel.columns(for: .harness)
+        #expect(harnessColumns.map(\.kind) == [.rulesAndSkills, .mcp, .hooks])
+        #expect(harnessColumns.map(\.headerTitle) == ["Rules / Skills", "MCP", "Hooks"])
+        #expect(harnessColumns.map(\.headerSystemImage) == [
+            AppSymbols.workspaceColumnRulesAndSkills,
+            AppSymbols.workspaceColumnMCP,
+            AppSymbols.workspaceColumnHooks
+        ])
+
+        let contextColumns = viewModel.columns(for: .context)
+        #expect(contextColumns.map(\.kind) == [.context])
+        #expect(contextColumns.map(\.headerTitle) == ["Context"])
+        #expect(contextColumns.map(\.headerSystemImage) == [AppSymbols.workspaceColumnContext])
     }
 
     @Test("Switches selected tab and triggers onTabSelected callback only when tab changes")
@@ -69,11 +117,13 @@ struct WorkspaceViewModelTests {
         viewModel.selectTab(.harness)
         #expect(viewModel.selectedTab == .harness)
         #expect(viewModel.activeTopColumnCount == 3)
+        #expect(viewModel.activeTopColumns.map(\.kind) == [.rulesAndSkills, .mcp, .hooks])
         #expect(callbackHistory == [.harness])
 
         viewModel.selectTab(.context)
         #expect(viewModel.selectedTab == .context)
         #expect(viewModel.activeTopColumnCount == 1)
+        #expect(viewModel.activeTopColumns.map(\.kind) == [.context])
         #expect(callbackHistory == [.harness, .context])
     }
 
@@ -198,9 +248,13 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.columnCount(for: .pipeline) == 5)
         #expect(viewModel.columnCount(for: .harness) == 0)
         #expect(viewModel.columnCount(for: .context) == 4)
+        #expect(viewModel.columns(for: .pipeline).count == 5)
+        #expect(viewModel.columns(for: .pipeline).map(\.kind) == [.hooks, .mcp, .models, nil, nil])
+        #expect(viewModel.columns(for: .harness).isEmpty)
 
         viewModel.pipelineColumnCount = 2
         #expect(viewModel.columnCount(for: .pipeline) == 2)
+        #expect(viewModel.columns(for: .pipeline).map(\.kind) == [.hooks, .mcp])
 
         viewModel.harnessColumnCount = -3
         #expect(viewModel.harnessColumnCount == 0)
@@ -214,7 +268,7 @@ struct WorkspaceViewModelTests {
         let viewModel = WorkspaceViewModel()
         let dimensions = ThemeDimensions.standard
 
-        let wideAvailableWidth: CGFloat = 750 + dimensions.dividerThickness
+        let wideAvailableWidth: CGFloat = 750 + dimensions.common.dividerThickness
         let wideSplit = viewModel.topAreaWidths(
             forAvailableWidth: wideAvailableWidth,
             dimensions: dimensions
@@ -222,7 +276,7 @@ struct WorkspaceViewModelTests {
         #expect(wideSplit.agentsWidth == 250)
         #expect(wideSplit.contentWidth == 500)
 
-        let narrowAvailableWidth: CGFloat = 150 + dimensions.dividerThickness
+        let narrowAvailableWidth: CGFloat = 150 + dimensions.common.dividerThickness
         let narrowSplit = viewModel.topAreaWidths(
             forAvailableWidth: narrowAvailableWidth,
             dimensions: dimensions
@@ -237,15 +291,15 @@ struct WorkspaceViewModelTests {
         let dimensions = ThemeDimensions.standard
 
         // При широком окне (totalWidth = 1024, usableWidth = 1000): 70% = 700pt, 30% = 300pt
-        let wideTotalWidth: CGFloat = 1000 + dimensions.workspaceColumnSpacing
+        let wideTotalWidth: CGFloat = 1000 + dimensions.workspace.columnSpacing
         let wideWidths = viewModel.columnWidths(forTotalWidth: wideTotalWidth, dimensions: dimensions)
         #expect(wideWidths.workspaceWidth == 700)
         #expect(wideWidths.auxiliaryWidth == 300)
 
         // При узком окне (usableWidth = 500 -> 30% = 150pt < 200pt): колонка Inspector удерживает minWidth = 200pt, воркспейс = 300pt
-        let narrowTotalWidth: CGFloat = 500 + dimensions.workspaceColumnSpacing
+        let narrowTotalWidth: CGFloat = 500 + dimensions.workspace.columnSpacing
         let narrowWidths = viewModel.columnWidths(forTotalWidth: narrowTotalWidth, dimensions: dimensions)
-        #expect(narrowWidths.auxiliaryWidth == dimensions.inspectorColumnMinWidth)
+        #expect(narrowWidths.auxiliaryWidth == dimensions.inspector.columnMinWidth)
         #expect(narrowWidths.workspaceWidth == 300)
     }
 
@@ -255,21 +309,21 @@ struct WorkspaceViewModelTests {
         let dimensions = ThemeDimensions.standard
 
         // При высокой колонке (usableHeight = 1000): верх 30% = 300pt, низ 70% = 700pt
-        let tallAvailableHeight: CGFloat = 1000 + dimensions.dividerThickness
+        let tallAvailableHeight: CGFloat = 1000 + dimensions.common.dividerThickness
         let tallHeights = viewModel.sectionHeights(forAvailableHeight: tallAvailableHeight, dimensions: dimensions)
         #expect(tallHeights.topHeight == 300)
         #expect(tallHeights.bottomHeight == 700)
 
         // При средней высоте (usableHeight = 600 -> 30% = 180pt < 220pt): верх удерживает minHeight = 220pt, низ = 380pt
-        let mediumAvailableHeight: CGFloat = 600 + dimensions.dividerThickness
+        let mediumAvailableHeight: CGFloat = 600 + dimensions.common.dividerThickness
         let mediumHeights = viewModel.sectionHeights(forAvailableHeight: mediumAvailableHeight, dimensions: dimensions)
-        #expect(mediumHeights.topHeight == dimensions.workspaceTopMinHeight)
+        #expect(mediumHeights.topHeight == dimensions.workspace.topMinHeight)
         #expect(mediumHeights.bottomHeight == 380)
 
         // При минимальной высоте (usableHeight = 450 < 220 + 300): верх = 220pt, низ = 300pt
-        let compactAvailableHeight: CGFloat = 450 + dimensions.dividerThickness
+        let compactAvailableHeight: CGFloat = 450 + dimensions.common.dividerThickness
         let compactHeights = viewModel.sectionHeights(forAvailableHeight: compactAvailableHeight, dimensions: dimensions)
-        #expect(compactHeights.topHeight == dimensions.workspaceTopMinHeight)
+        #expect(compactHeights.topHeight == dimensions.workspace.topMinHeight)
         #expect(compactHeights.bottomHeight == 300)
     }
 }

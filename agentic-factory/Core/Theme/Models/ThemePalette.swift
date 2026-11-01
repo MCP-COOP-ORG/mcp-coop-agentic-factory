@@ -2,7 +2,7 @@
 //  ThemePalette.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
-//  Строго типизированные дизайн-токены: цвета, геометрия и типографика (Zero Magic Numbers)
+//  Строго типизированные дизайн-токены: цвета, модульно декомпозированная геометрия (0 байт на стеке) и типографика (Zero Magic Numbers)
 //
 
 import SwiftUI
@@ -43,347 +43,321 @@ public protocol ThemePalette: Sendable {
 }
 
 /// Единые геометрические метрики и отступы интерфейса (Zero Magic Numbers).
-/// Стандартизированы под нативную сетку macOS Human Interface Guidelines.
+/// Декомпозированы на логические доменные подструктуры (`Common`, `Sidebar`, `Workspace`, `Prompt`, `Inspector`, `Settings`, `Preview`),
+/// хранящиеся в статической памяти процесса. Сама структура `ThemeDimensions` не содержит хранимых полей (`0 байт` на стеке),
+/// что исключает копирование сотен байт при передаче через экзистенциальный контейнер `any ThemePalette` и SwiftUI Environment.
 public struct ThemeDimensions: Sendable {
     /// Каноническая ширина левого контейнера списка агентов в верхней секции `WorkspaceView` (`250pt`).
     nonisolated public static let defaultWorkspaceAgentsPanelWidth: CGFloat = 250
 
-    // MARK: - Базовые линии и разделители
-    public let dividerThickness: CGFloat
+    // MARK: - 1. Базовые общие метрики (Common)
+    public struct Common: Sendable {
+        public let dividerThickness: CGFloat = 1
+        public let buttonCornerRadius: CGFloat = 6
+        public let windowCornerRadius: CGFloat = 12
+        public let iconButtonHoverPadding: CGFloat = 4
+        public let iconGroupSpacing: CGFloat = 2
+        public let scrollFadeMaxContainerRatio: CGFloat = 0.45
+        public let layoutSubpixelThreshold: CGFloat = 0.5
 
-    // MARK: - Боковая панель (Sidebar: Expanded & Compact Mini-Rail)
-    public let sidebarMinWidth: CGFloat
-    public let sidebarIdealWidth: CGFloat
-    /// Ширина свёрнутой узкой полоски (Mini-Rail) с вертикальным рядом иконок.
-    public let sidebarCompactWidth: CGFloat
-    public let sidebarTopPadding: CGFloat
-    public let sidebarFooterVerticalPadding: CGFloat
-    /// Единый горизонтальный отступ контейнера сайдбара слева и справа.
-    public let sidebarHorizontalPadding: CGFloat
-    /// Вертикальный интервал между основными блоками сайдбара.
-    public let sidebarBlockSpacing: CGFloat
-    /// Интервал внутри раскрытой секции.
-    public let sidebarSectionContentSpacing: CGFloat
-
-    // MARK: - Выравнивание строк, заголовков и кнопок в сайдбаре
-    /// Внутренний горизонтальный отступ строки/заголовка, обеспечивающий единую вертикальную ось иконок и текста.
-    public let sidebarRowInnerHorizontalPadding: CGFloat
-    public let sidebarRowVerticalPadding: CGFloat
-    public let sidebarRowIconTextSpacing: CGFloat
-    public let sectionHeaderVerticalPadding: CGFloat
-    public let sectionHeaderChevronSpacing: CGFloat
-
-    // MARK: - Иконочные кнопки и компактный ряд (Icon Buttons & Rail)
-    /// Внутренний отступ минималистичной иконки для мягкого ховер-прямоугольника.
-    public let iconButtonHoverPadding: CGFloat
-    /// Расстояние между соседними иконочными кнопками в заголовке секции и тулбаре.
-    public let iconGroupSpacing: CGFloat
-    /// Вертикальный интервал между иконками в компактном режиме (Mini-Rail).
-    public let compactRailItemSpacing: CGFloat
-    /// Ширина короткого горизонтального разделителя внутри Mini-Rail.
-    public let compactRailDividerWidth: CGFloat
-    public let compactRailDividerVerticalPadding: CGFloat
-
-    // MARK: - Радиусы скругления (Corner Radii)
-    public let buttonCornerRadius: CGFloat
-    public let windowCornerRadius: CGFloat
-    public let settingsCornerRadius: CGFloat
-
-    // MARK: - Основная рабочая сцена (Workspace & Inspector: 70% / 30% по горизонтали и 30% / 70% по вертикали)
-    /// Доля ширины панели инспектора (`Inspector`: 30%, центральная `Workspace` занимает оставшиеся 70%).
-    public let inspectorColumnRatio: CGFloat
-    /// Минимальная ширина панели инспектора (`Inspector`: 200pt).
-    public let inspectorColumnMinWidth: CGFloat
-    /// Горизонтальный внутренний отступ шапки сортировки внутри карточки инспектора (`10pt`).
-    public let inspectorSortHeaderHorizontalPadding: CGFloat
-    /// Вертикальный внутренний отступ шапки сортировки внутри карточки инспектора (`10pt`).
-    public let inspectorSortHeaderVerticalPadding: CGFloat
-    /// Внутренний горизонтальный отступ списка элементов внутри вкладки инспектора (`10pt`).
-    public let inspectorListHorizontalPadding: CGFloat
-    /// Внутренний вертикальный отступ списка элементов внутри вкладки инспектора сверху и снизу (`10pt`).
-    public let inspectorListVerticalPadding: CGFloat
-    /// Вертикальный интервал между карточками логов/элементов в списке инспектора (`8pt`).
-    public let inspectorListVerticalSpacing: CGFloat
-    /// Радиус скругления карточки отдельной записи лога или папки в инспекторе (`8pt`).
-    public let inspectorLogRowCornerRadius: CGFloat
-    /// Горизонтальный внутренний отступ карточки отдельной записи лога или папки (`10pt`).
-    public let inspectorLogRowHorizontalPadding: CGFloat
-    /// Вертикальный внутренний отступ карточки отдельной записи лога или папки (`8pt`).
-    public let inspectorLogRowVerticalPadding: CGFloat
-    /// Горизонтальный интервал между иконкой, текстом и счётчиками в строке инспектора (`6pt`).
-    public let inspectorLogRowItemSpacing: CGFloat
-    /// Компактный вертикальный внутренний отступ строки изменённого файла внутри карточки папки (`6pt`).
-    public let inspectorChangesFileRowVerticalPadding: CGFloat
-    /// Фиксированная ширина слота иконки папки в шапке группы `Changes` (`14pt`).
-    public let inspectorChangesFileIconWidth: CGFloat
-    /// Ширина слота буквенного бейджа статуса файла (`A` / `M` / `D`, 18pt шрифт) в стиле Xcode (`22pt`).
-    public let inspectorChangesStatusBadgeIconWidth: CGFloat
-    /// Высота мягкой градиентной маски затухания краёв скролла внутри вкладок инспектора (`18pt`).
-    public let inspectorListScrollFadeHeight: CGFloat
-    /// Фиксированная одинаковая ширина каждой ячейки-кнопки в иконочной капсуле сортировки (`34pt`).
-    public let segmentedSortIconSlotWidth: CGFloat
-    /// Фиксированная одинаковая высота каждой ячейки-кнопки в иконочной капсуле сортировки (`24pt`).
-    public let segmentedSortIconSlotHeight: CGFloat
-    /// Внешний отступ рабочей сцены главного экрана.
-    public let workspacePadding: CGFloat
-    /// Горизонтальный интервал между колонкой `Workspace` (70%) и колонкой `Inspector` (30%).
-    public let workspaceColumnSpacing: CGFloat
-    /// Вертикальный интервал от заголовка колонки до её контейнера.
-    public let workspaceHeaderBottomSpacing: CGFloat
-    /// Доля высоты верхней области внутри `WorkspaceView` (максимум 30%, нижняя занимает 70%).
-    public let workspaceTopHeightRatio: CGFloat
-    /// Минимальная высота верхней области `WorkspaceView` (220pt).
-    public let workspaceTopMinHeight: CGFloat
-    /// Минимальная высота нижней области `WorkspaceView` (300pt).
-    public let workspaceBottomMinHeight: CGFloat
-    /// Фиксированная ширина левого контейнера списка агентов в верхней секции `WorkspaceView` (`250pt`).
-    public var workspaceAgentsPanelWidth: CGFloat { Self.defaultWorkspaceAgentsPanelWidth }
-    /// Внутренний горизонтальный отступ компактного заголовка `Agents` с иконкой в левом контейнере (`12pt`).
-    public var workspaceAgentsHeaderHorizontalPadding: CGFloat { sidebarHorizontalPadding }
-    /// Верхний внутренний отступ компактного заголовка `Agents` в левом контейнере (`10pt`).
-    public var workspaceAgentsHeaderTopPadding: CGFloat { sidebarTopPadding }
-    /// Нижний отступ компактного заголовка `Agents` до списка агентов (`6pt`).
-    public var workspaceAgentsHeaderBottomPadding: CGFloat { sidebarRowVerticalPadding }
-    /// Интервал между иконкой и текстом компактного заголовка `Agents` (`6pt`).
-    public var workspaceAgentsHeaderIconSpacing: CGFloat { inspectorLogRowItemSpacing }
-    /// Горизонтальный внутренний отступ списка агентов в левом контейнере (`8pt`).
-    public var workspaceAgentsListHorizontalPadding: CGFloat { sidebarRowInnerHorizontalPadding }
-    /// Нижний внутренний отступ списка агентов в левом контейнере (`8pt`).
-    public var workspaceAgentsListBottomPadding: CGFloat { sidebarFooterVerticalPadding }
-    /// Вертикальный интервал между строками агентов в левом контейнере (`2pt`).
-    public var workspaceAgentsRowSpacing: CGFloat { iconGroupSpacing }
-    /// Горизонтальный интервал между карточками-колонками (`0...5`) в правой верхней секции `WorkspaceTopAreaView` (`12pt`).
-    public var workspaceTopColumnsSpacing: CGFloat { sidebarHorizontalPadding }
-    /// Горизонтальный отступ контейнера карточек-колонок (`0...5`) от вертикального разделителя и правого края (`12pt`).
-    public var workspaceTopColumnsHorizontalPadding: CGFloat { sidebarHorizontalPadding }
-    /// Нижний отступ контейнера карточек-колонок (`0...5`) от горизонтального разделителя секций (`12pt`).
-    public var workspaceTopColumnsBottomPadding: CGFloat { sidebarHorizontalPadding }
-    /// Горизонтальный отступ вокруг бейджа активного агента (`[MA]`, `[SA-1]`) посередине горизонтального разделителя секций (`8pt`).
-    public var workspaceSectionDividerBadgeHorizontalPadding: CGFloat { sidebarRowInnerHorizontalPadding }
-
-    // MARK: - Область вывода текста диалога агента (Workspace Agent Output Stream)
-    /// Вертикальный отступ области вывода текста сверху (от разделителя секций) и снизу (до `PromptComposerView`) (`30pt`).
-    public let workspaceOutputVerticalSpacing: CGFloat
-    /// Вертикальный интервал между сообщениями в ленте вывода диалога агента (`16pt`).
-    public let workspaceOutputMessageSpacing: CGFloat
-    /// Межстрочный интервал текста внутри сообщений диалога агента (`4pt`).
-    public let workspaceOutputLineSpacing: CGFloat
-    /// Внутренний горизонтальный отступ плашки сообщения пользователя в ленте диалога (`12pt`).
-    public let workspaceOutputUserBubbleHorizontalPadding: CGFloat
-    /// Внутренний вертикальный отступ плашки сообщения пользователя в ленте диалога (`8pt`).
-    public let workspaceOutputUserBubbleVerticalPadding: CGFloat
-    /// Радиус скругления плашки сообщения пользователя в ленте диалога (`10pt`).
-    public let workspaceOutputUserBubbleCornerRadius: CGFloat
-    /// Высота мягкой градиентной маски затухания краёв скролла в области вывода текста (`24pt`).
-    public let workspaceOutputScrollFadeHeight: CGFloat
-    /// Высота мягкой градиентной маски затухания краёв скролла внутри поля ввода `PromptComposer` (`14pt`).
-    public let workspacePromptScrollFadeHeight: CGFloat
-    /// Максимальная доля высоты контейнера, которую может занимать одна градиентная маска скролла (`0.45`).
-    public let scrollFadeMaxContainerRatio: CGFloat
-
-    // MARK: - Композер ввода текста агента внизу Workspace (Agent Prompt Composer)
-    /// Начальная (минимальная) общая высота карточки композера ввода текста (`100pt`).
-    public let workspacePromptMinHeight: CGFloat
-    /// Максимальная общая высота карточки композера ввода текста при расширении снизу вверх (`180pt`).
-    public let workspacePromptMaxHeight: CGFloat
-    /// Минимальная высота текстового поля композера (`52pt`, чтобы общая высота карточки на старте составляла `100pt`).
-    public let workspacePromptMinInputHeight: CGFloat
-    /// Радиус скругления карточки композера ввода промпта (`14pt`).
-    public let workspacePromptCornerRadius: CGFloat
-    /// Внутренний горизонтальный отступ карточки композера (`14pt`).
-    public let workspacePromptHorizontalPadding: CGFloat
-    /// Верхний внутренний отступ текстовой области от верхнего края карточки (`10pt`).
-    public let workspacePromptTopPadding: CGFloat
-    /// Нижний внутренний отступ панели управления от нижнего края карточки (`6pt`).
-    public let workspacePromptBottomPadding: CGFloat
-    /// Правый внутренний отступ панели управления от правого края карточки (`8pt`).
-    public let workspacePromptTrailingPadding: CGFloat
-    /// Интервал между текстовой областью и нижней панелью управления, а также между кнопками внутри неё (`6pt`).
-    public let workspacePromptControlsSpacing: CGFloat
-    /// Диаметр круглой кнопки отправки промпта в правом нижнем углу композера (`26pt`).
-    public let workspacePromptSendButtonSize: CGFloat
-    /// Ширина правой зоны кнопок управления (микрофон + отправка) в нижней панели композера (`80pt`).
-    public let workspacePromptTrailingButtonsHitWidth: CGFloat
-    /// Порог чувствительности пересчёта геометрии (субпиксельный допуск `0.5pt`).
-    public let layoutSubpixelThreshold: CGFloat
-
-    /// Суммарная высота нижней панели и вертикальных отступов карточки композера вокруг `<textarea>`.
-    public var workspacePromptReservedChromeHeight: CGFloat {
-        workspacePromptTopPadding
-            + workspacePromptBottomPadding
-            + workspacePromptControlsSpacing
-            + workspacePromptSendButtonSize
+        public static let standard = Common()
     }
 
-    /// Высота нижней зоны карточки под текстовым полем `<textarea>` (интервал + кнопки + нижний отступ).
-    public var workspacePromptBottomChromeHeight: CGFloat {
-        workspacePromptBottomPadding
-            + workspacePromptControlsSpacing
-            + workspacePromptSendButtonSize
+    // MARK: - 2. Боковая панель (Sidebar & Mini-Rail)
+    public struct Sidebar: Sendable {
+        public let minWidth: CGFloat = 240
+        public let idealWidth: CGFloat = 300
+        public let compactWidth: CGFloat = 52
+        public let topPadding: CGFloat = 10
+        public let footerVerticalPadding: CGFloat = 8
+        public let horizontalPadding: CGFloat = 12
+        public let blockSpacing: CGFloat = 12
+        public let sectionContentSpacing: CGFloat = 4
+        public let rowInnerHorizontalPadding: CGFloat = 8
+        public let rowVerticalPadding: CGFloat = 6
+        public let rowIconTextSpacing: CGFloat = 8
+        public let sectionHeaderVerticalPadding: CGFloat = 2
+        public let sectionHeaderChevronSpacing: CGFloat = 5
+        public let compactRailItemSpacing: CGFloat = 8
+        public let compactRailDividerWidth: CGFloat = 24
+        public let compactRailDividerVerticalPadding: CGFloat = 4
+
+        public static let standard = Sidebar()
     }
 
-    /// Максимальная высота текстовой области `<textarea>` внутри карточки композера (`132pt`).
-    public var workspacePromptMaxInputHeight: CGFloat {
-        max(
-            workspacePromptMinInputHeight,
-            workspacePromptMaxHeight - workspacePromptReservedChromeHeight
-        )
+    // MARK: - 3. Рабочая область и унифицированные колонки (Workspace & Top Columns)
+    public struct Workspace: Sendable {
+        public let padding: CGFloat = 24
+        public let columnSpacing: CGFloat = 24
+        public let headerBottomSpacing: CGFloat = 16
+        public let topHeightRatio: CGFloat = 0.30
+        public let topMinHeight: CGFloat = 220
+        public let bottomMinHeight: CGFloat = 300
+        public let agentsPanelWidth: CGFloat = ThemeDimensions.defaultWorkspaceAgentsPanelWidth
+
+        /// Единые метрики шапки и скролла для всех колонок верхней области (`Agents`, `Pipeline`, `Harness`, `Context`).
+        public let topColumnHeaderHorizontalPadding: CGFloat = 12
+        public let topColumnHeaderTopPadding: CGFloat = 10
+        public let topColumnHeaderBottomPadding: CGFloat = 6
+        public let topColumnHeaderIconSpacing: CGFloat = 6
+        public let topColumnContentHorizontalPadding: CGFloat = 8
+        public let topColumnContentBottomPadding: CGFloat = 8
+        public let topColumnRowSpacing: CGFloat = 2
+        public let topColumnScrollFadeHeight: CGFloat = 16
+
+        public let topColumnsSpacing: CGFloat = 12
+        public let topColumnsHorizontalPadding: CGFloat = 12
+        public let topColumnsBottomPadding: CGFloat = 12
+        public let sectionDividerBadgeHorizontalPadding: CGFloat = 8
+
+        public let outputVerticalSpacing: CGFloat = 30
+        public let outputMessageSpacing: CGFloat = 16
+        public let outputLineSpacing: CGFloat = 4
+        public let outputUserBubbleHorizontalPadding: CGFloat = 12
+        public let outputUserBubbleVerticalPadding: CGFloat = 8
+        public let outputUserBubbleCornerRadius: CGFloat = 10
+        public let outputScrollFadeHeight: CGFloat = 24
+
+        public static let standard = Workspace()
     }
 
-    // MARK: - Модальное окно настроек и общие компоненты (Settings Modal & Pickers)
-    public let settingsParentScale: CGFloat
-    public let settingsLeftColumnRatio: CGFloat
-    public let settingsMinWidth: CGFloat
-    public let settingsMinHeight: CGFloat
-    public let settingsHeaderHorizontalPadding: CGFloat
-    public let settingsHeaderTopPadding: CGFloat
-    public let settingsHeaderBottomPadding: CGFloat
-    public let settingsContentPadding: CGFloat
-    public let settingsContentSpacing: CGFloat
-    /// Вертикальный интервал между подгруппами (`Settings`, `Projects`, `Not in Project`) в левой колонке настроек.
-    public let settingsSidebarGroupSpacing: CGFloat
-    /// Нижний отступ от заголовка подгруппы до её списка пунктов в левой колонке настроек.
-    public let settingsSidebarGroupHeaderBottomPadding: CGFloat
-    /// Горизонтальный отступ слева для вложенных пунктов внутри подгруппы настроек (визуальная иерархия относительно заголовка).
-    public let settingsSidebarGroupItemsLeadingIndent: CGFloat
-    /// Вертикальный интервал между пунктами навигации в левой колонке настроек.
-    public let settingsSidebarItemSpacing: CGFloat
-    /// Вертикальный интервал между заголовком раздела и его подзаголовком.
-    public let settingsHeaderSubtitleSpacing: CGFloat
-    /// Вертикальный интервал между заголовком секции настроек и карточкой.
-    public let settingsSectionTitleSpacing: CGFloat
-    /// Внутренний горизонтальный отступ строки внутри карточки настроек.
-    public let settingsCardRowHorizontalPadding: CGFloat
-    /// Внутренний вертикальный отступ строки внутри карточки настроек.
-    public let settingsCardRowVerticalPadding: CGFloat
-    /// Радиус скругления карточки группы настроек и выделенных контейнеров.
-    public let settingsCardCornerRadius: CGFloat
-    /// Внутренний отступ вокруг сегментированных переключателей (`AppSegmentedTabPicker` и `ThemeModePickerView`).
-    public let segmentedPickerPadding: CGFloat
+    // MARK: - 4. Композер ввода промпта агента (Prompt Composer)
+    public struct Prompt: Sendable {
+        public let minHeight: CGFloat = 100
+        public let maxHeight: CGFloat = 180
+        public let minInputHeight: CGFloat = 52
+        public let cornerRadius: CGFloat = 14
+        public let horizontalPadding: CGFloat = 14
+        public let topPadding: CGFloat = 10
+        public let bottomPadding: CGFloat = 6
+        public let trailingPadding: CGFloat = 8
+        public let controlsSpacing: CGFloat = 6
+        public let sendButtonSize: CGFloat = 26
+        public let trailingButtonsHitWidth: CGFloat = 80
+        public let scrollFadeHeight: CGFloat = 14
 
-    // MARK: - Размеры для SwiftUI Previews
-    public let previewSidebarHeight: CGFloat
-    public let previewParentWindowSize: CGSize
+        public var reservedChromeHeight: CGFloat {
+            topPadding + bottomPadding + controlsSpacing + sendButtonSize
+        }
 
-    public static let standard = ThemeDimensions(
-        dividerThickness: 1,
-        sidebarMinWidth: 240,
-        sidebarIdealWidth: 300,
-        sidebarCompactWidth: 52,
-        sidebarTopPadding: 10,
-        sidebarFooterVerticalPadding: 8,
-        sidebarHorizontalPadding: 12,
-        sidebarBlockSpacing: 12,
-        sidebarSectionContentSpacing: 4,
-        sidebarRowInnerHorizontalPadding: 8,
-        sidebarRowVerticalPadding: 6,
-        sidebarRowIconTextSpacing: 8,
-        sectionHeaderVerticalPadding: 2,
-        sectionHeaderChevronSpacing: 5,
-        iconButtonHoverPadding: 4,
-        iconGroupSpacing: 2,
-        compactRailItemSpacing: 8,
-        compactRailDividerWidth: 24,
-        compactRailDividerVerticalPadding: 4,
-        buttonCornerRadius: 6,
-        windowCornerRadius: 12,
-        settingsCornerRadius: 12,
-        inspectorColumnRatio: 0.30,
-        inspectorColumnMinWidth: 200,
-        inspectorSortHeaderHorizontalPadding: 10,
-        inspectorSortHeaderVerticalPadding: 10,
-        inspectorListHorizontalPadding: 10,
-        inspectorListVerticalPadding: 10,
-        inspectorListVerticalSpacing: 8,
-        inspectorLogRowCornerRadius: 8,
-        inspectorLogRowHorizontalPadding: 10,
-        inspectorLogRowVerticalPadding: 8,
-        inspectorLogRowItemSpacing: 6,
-        inspectorChangesFileRowVerticalPadding: 6,
-        inspectorChangesFileIconWidth: 14,
-        inspectorChangesStatusBadgeIconWidth: 22,
-        inspectorListScrollFadeHeight: 18,
-        segmentedSortIconSlotWidth: 34,
-        segmentedSortIconSlotHeight: 24,
-        workspacePadding: 24,
-        workspaceColumnSpacing: 24,
-        workspaceHeaderBottomSpacing: 16,
-        workspaceTopHeightRatio: 0.30,
-        workspaceTopMinHeight: 220,
-        workspaceBottomMinHeight: 300,
-        workspaceOutputVerticalSpacing: 30,
-        workspaceOutputMessageSpacing: 16,
-        workspaceOutputLineSpacing: 4,
-        workspaceOutputUserBubbleHorizontalPadding: 12,
-        workspaceOutputUserBubbleVerticalPadding: 8,
-        workspaceOutputUserBubbleCornerRadius: 10,
-        workspaceOutputScrollFadeHeight: 24,
-        workspacePromptScrollFadeHeight: 14,
-        scrollFadeMaxContainerRatio: 0.45,
-        workspacePromptMinHeight: 100,
-        workspacePromptMaxHeight: 180,
-        workspacePromptMinInputHeight: 52,
-        workspacePromptCornerRadius: 14,
-        workspacePromptHorizontalPadding: 14,
-        workspacePromptTopPadding: 10,
-        workspacePromptBottomPadding: 6,
-        workspacePromptTrailingPadding: 8,
-        workspacePromptControlsSpacing: 6,
-        workspacePromptSendButtonSize: 26,
-        workspacePromptTrailingButtonsHitWidth: 80,
-        layoutSubpixelThreshold: 0.5,
-        settingsParentScale: 0.80,
-        settingsLeftColumnRatio: 0.20,
-        settingsMinWidth: 640,
-        settingsMinHeight: 440,
-        settingsHeaderHorizontalPadding: 16,
-        settingsHeaderTopPadding: 16,
-        settingsHeaderBottomPadding: 12,
-        settingsContentPadding: 24,
-        settingsContentSpacing: 20,
-        settingsSidebarGroupSpacing: 16,
-        settingsSidebarGroupHeaderBottomPadding: 6,
-        settingsSidebarGroupItemsLeadingIndent: 8,
-        settingsSidebarItemSpacing: 4,
-        settingsHeaderSubtitleSpacing: 6,
-        settingsSectionTitleSpacing: 8,
-        settingsCardRowHorizontalPadding: 16,
-        settingsCardRowVerticalPadding: 12,
-        settingsCardCornerRadius: 10,
-        segmentedPickerPadding: 3,
-        previewSidebarHeight: 500,
-        previewParentWindowSize: CGSize(width: 1000, height: 700)
-    )
+        public var bottomChromeHeight: CGFloat {
+            bottomPadding + controlsSpacing + sendButtonSize
+        }
+
+        public var maxInputHeight: CGFloat {
+            max(minInputHeight, maxHeight - reservedChromeHeight)
+        }
+
+        public static let standard = Prompt()
+    }
+
+    // MARK: - 5. Панель инспектора (Inspector: Logs / Changes / Artifacts)
+    public struct Inspector: Sendable {
+        public let columnRatio: CGFloat = 0.30
+        public let columnMinWidth: CGFloat = 200
+        public let sortHeaderHorizontalPadding: CGFloat = 10
+        public let sortHeaderVerticalPadding: CGFloat = 10
+        public let listHorizontalPadding: CGFloat = 10
+        public let listVerticalPadding: CGFloat = 10
+        public let listVerticalSpacing: CGFloat = 8
+        public let logRowCornerRadius: CGFloat = 8
+        public let logRowHorizontalPadding: CGFloat = 10
+        public let logRowVerticalPadding: CGFloat = 8
+        public let logRowItemSpacing: CGFloat = 6
+        public let changesFileRowVerticalPadding: CGFloat = 6
+        public let changesFileIconWidth: CGFloat = 14
+        public let changesStatusBadgeIconWidth: CGFloat = 22
+        public let listScrollFadeHeight: CGFloat = 18
+        public let segmentedSortIconSlotWidth: CGFloat = 34
+        public let segmentedSortIconSlotHeight: CGFloat = 24
+
+        public static let standard = Inspector()
+    }
+
+    // MARK: - 6. Модальное окно настроек и переключатели (Settings & Pickers)
+    public struct Settings: Sendable {
+        public let cornerRadius: CGFloat = 12
+        public let parentScale: CGFloat = 0.80
+        public let leftColumnRatio: CGFloat = 0.20
+        public let minWidth: CGFloat = 640
+        public let minHeight: CGFloat = 440
+        public let headerHorizontalPadding: CGFloat = 16
+        public let headerTopPadding: CGFloat = 16
+        public let headerBottomPadding: CGFloat = 12
+        public let contentPadding: CGFloat = 24
+        public let contentSpacing: CGFloat = 20
+        public let sidebarGroupSpacing: CGFloat = 16
+        public let sidebarGroupHeaderBottomPadding: CGFloat = 6
+        public let sidebarGroupItemsLeadingIndent: CGFloat = 8
+        public let sidebarItemSpacing: CGFloat = 4
+        public let headerSubtitleSpacing: CGFloat = 6
+        public let sectionTitleSpacing: CGFloat = 8
+        public let cardRowHorizontalPadding: CGFloat = 16
+        public let cardRowVerticalPadding: CGFloat = 12
+        public let cardCornerRadius: CGFloat = 10
+        public let segmentedPickerPadding: CGFloat = 3
+
+        public static let standard = Settings()
+    }
+
+    // MARK: - 7. Размеры для SwiftUI Previews (Preview)
+    public struct Preview: Sendable {
+        public let sidebarHeight: CGFloat = 500
+        public let parentWindowSize = CGSize(width: 1000, height: 700)
+
+        public static let standard = Preview()
+    }
+
+    // MARK: - Доменные пространства имён (Zero-Allocation Accessors)
+    public var common: Common { .standard }
+    public var sidebar: Sidebar { .standard }
+    public var workspace: Workspace { .standard }
+    public var prompt: Prompt { .standard }
+    public var inspector: Inspector { .standard }
+    public var settings: Settings { .standard }
+    public var preview: Preview { .standard }
+
+    public init() {}
+
+    public static let standard = ThemeDimensions()
+
+    // MARK: - Прозрачные прокси-свойства для обратной совместимости (Zero Stack Overhead)
+    public var dividerThickness: CGFloat { common.dividerThickness }
+    public var buttonCornerRadius: CGFloat { common.buttonCornerRadius }
+    public var windowCornerRadius: CGFloat { common.windowCornerRadius }
+    public var iconButtonHoverPadding: CGFloat { common.iconButtonHoverPadding }
+    public var iconGroupSpacing: CGFloat { common.iconGroupSpacing }
+    public var scrollFadeMaxContainerRatio: CGFloat { common.scrollFadeMaxContainerRatio }
+    public var layoutSubpixelThreshold: CGFloat { common.layoutSubpixelThreshold }
+
+    public var sidebarMinWidth: CGFloat { sidebar.minWidth }
+    public var sidebarIdealWidth: CGFloat { sidebar.idealWidth }
+    public var sidebarCompactWidth: CGFloat { sidebar.compactWidth }
+    public var sidebarTopPadding: CGFloat { sidebar.topPadding }
+    public var sidebarFooterVerticalPadding: CGFloat { sidebar.footerVerticalPadding }
+    public var sidebarHorizontalPadding: CGFloat { sidebar.horizontalPadding }
+    public var sidebarBlockSpacing: CGFloat { sidebar.blockSpacing }
+    public var sidebarSectionContentSpacing: CGFloat { sidebar.sectionContentSpacing }
+    public var sidebarRowInnerHorizontalPadding: CGFloat { sidebar.rowInnerHorizontalPadding }
+    public var sidebarRowVerticalPadding: CGFloat { sidebar.rowVerticalPadding }
+    public var sidebarRowIconTextSpacing: CGFloat { sidebar.rowIconTextSpacing }
+    public var sectionHeaderVerticalPadding: CGFloat { sidebar.sectionHeaderVerticalPadding }
+    public var sectionHeaderChevronSpacing: CGFloat { sidebar.sectionHeaderChevronSpacing }
+    public var compactRailItemSpacing: CGFloat { sidebar.compactRailItemSpacing }
+    public var compactRailDividerWidth: CGFloat { sidebar.compactRailDividerWidth }
+    public var compactRailDividerVerticalPadding: CGFloat { sidebar.compactRailDividerVerticalPadding }
+
+    public var inspectorColumnRatio: CGFloat { inspector.columnRatio }
+    public var inspectorColumnMinWidth: CGFloat { inspector.columnMinWidth }
+    public var inspectorSortHeaderHorizontalPadding: CGFloat { inspector.sortHeaderHorizontalPadding }
+    public var inspectorSortHeaderVerticalPadding: CGFloat { inspector.sortHeaderVerticalPadding }
+    public var inspectorListHorizontalPadding: CGFloat { inspector.listHorizontalPadding }
+    public var inspectorListVerticalPadding: CGFloat { inspector.listVerticalPadding }
+    public var inspectorListVerticalSpacing: CGFloat { inspector.listVerticalSpacing }
+    public var inspectorLogRowCornerRadius: CGFloat { inspector.logRowCornerRadius }
+    public var inspectorLogRowHorizontalPadding: CGFloat { inspector.logRowHorizontalPadding }
+    public var inspectorLogRowVerticalPadding: CGFloat { inspector.logRowVerticalPadding }
+    public var inspectorLogRowItemSpacing: CGFloat { inspector.logRowItemSpacing }
+    public var inspectorChangesFileRowVerticalPadding: CGFloat { inspector.changesFileRowVerticalPadding }
+    public var inspectorChangesFileIconWidth: CGFloat { inspector.changesFileIconWidth }
+    public var inspectorChangesStatusBadgeIconWidth: CGFloat { inspector.changesStatusBadgeIconWidth }
+    public var inspectorListScrollFadeHeight: CGFloat { inspector.listScrollFadeHeight }
+    public var segmentedSortIconSlotWidth: CGFloat { inspector.segmentedSortIconSlotWidth }
+    public var segmentedSortIconSlotHeight: CGFloat { inspector.segmentedSortIconSlotHeight }
+
+    public var workspacePadding: CGFloat { workspace.padding }
+    public var workspaceColumnSpacing: CGFloat { workspace.columnSpacing }
+    public var workspaceHeaderBottomSpacing: CGFloat { workspace.headerBottomSpacing }
+    public var workspaceTopHeightRatio: CGFloat { workspace.topHeightRatio }
+    public var workspaceTopMinHeight: CGFloat { workspace.topMinHeight }
+    public var workspaceBottomMinHeight: CGFloat { workspace.bottomMinHeight }
+    public var workspaceAgentsPanelWidth: CGFloat { workspace.agentsPanelWidth }
+
+    public var workspaceTopColumnHeaderHorizontalPadding: CGFloat { workspace.topColumnHeaderHorizontalPadding }
+    public var workspaceTopColumnHeaderTopPadding: CGFloat { workspace.topColumnHeaderTopPadding }
+    public var workspaceTopColumnHeaderBottomPadding: CGFloat { workspace.topColumnHeaderBottomPadding }
+    public var workspaceTopColumnHeaderIconSpacing: CGFloat { workspace.topColumnHeaderIconSpacing }
+    public var workspaceTopColumnContentHorizontalPadding: CGFloat { workspace.topColumnContentHorizontalPadding }
+    public var workspaceTopColumnContentBottomPadding: CGFloat { workspace.topColumnContentBottomPadding }
+    public var workspaceTopColumnRowSpacing: CGFloat { workspace.topColumnRowSpacing }
+    public var workspaceTopColumnScrollFadeHeight: CGFloat { workspace.topColumnScrollFadeHeight }
+
+    public var workspaceTopColumnsSpacing: CGFloat { workspace.topColumnsSpacing }
+    public var workspaceTopColumnsHorizontalPadding: CGFloat { workspace.topColumnsHorizontalPadding }
+    public var workspaceTopColumnsBottomPadding: CGFloat { workspace.topColumnsBottomPadding }
+    public var workspaceSectionDividerBadgeHorizontalPadding: CGFloat { workspace.sectionDividerBadgeHorizontalPadding }
+
+    public var workspaceOutputVerticalSpacing: CGFloat { workspace.outputVerticalSpacing }
+    public var workspaceOutputMessageSpacing: CGFloat { workspace.outputMessageSpacing }
+    public var workspaceOutputLineSpacing: CGFloat { workspace.outputLineSpacing }
+    public var workspaceOutputUserBubbleHorizontalPadding: CGFloat { workspace.outputUserBubbleHorizontalPadding }
+    public var workspaceOutputUserBubbleVerticalPadding: CGFloat { workspace.outputUserBubbleVerticalPadding }
+    public var workspaceOutputUserBubbleCornerRadius: CGFloat { workspace.outputUserBubbleCornerRadius }
+    public var workspaceOutputScrollFadeHeight: CGFloat { workspace.outputScrollFadeHeight }
+
+    public var workspacePromptScrollFadeHeight: CGFloat { prompt.scrollFadeHeight }
+    public var workspacePromptMinHeight: CGFloat { prompt.minHeight }
+    public var workspacePromptMaxHeight: CGFloat { prompt.maxHeight }
+    public var workspacePromptMinInputHeight: CGFloat { prompt.minInputHeight }
+    public var workspacePromptCornerRadius: CGFloat { prompt.cornerRadius }
+    public var workspacePromptHorizontalPadding: CGFloat { prompt.horizontalPadding }
+    public var workspacePromptTopPadding: CGFloat { prompt.topPadding }
+    public var workspacePromptBottomPadding: CGFloat { prompt.bottomPadding }
+    public var workspacePromptTrailingPadding: CGFloat { prompt.trailingPadding }
+    public var workspacePromptControlsSpacing: CGFloat { prompt.controlsSpacing }
+    public var workspacePromptSendButtonSize: CGFloat { prompt.sendButtonSize }
+    public var workspacePromptTrailingButtonsHitWidth: CGFloat { prompt.trailingButtonsHitWidth }
+    public var workspacePromptReservedChromeHeight: CGFloat { prompt.reservedChromeHeight }
+    public var workspacePromptBottomChromeHeight: CGFloat { prompt.bottomChromeHeight }
+    public var workspacePromptMaxInputHeight: CGFloat { prompt.maxInputHeight }
+
+    public var settingsCornerRadius: CGFloat { settings.cornerRadius }
+    public var settingsParentScale: CGFloat { settings.parentScale }
+    public var settingsLeftColumnRatio: CGFloat { settings.leftColumnRatio }
+    public var settingsMinWidth: CGFloat { settings.minWidth }
+    public var settingsMinHeight: CGFloat { settings.minHeight }
+    public var settingsHeaderHorizontalPadding: CGFloat { settings.headerHorizontalPadding }
+    public var settingsHeaderTopPadding: CGFloat { settings.headerTopPadding }
+    public var settingsHeaderBottomPadding: CGFloat { settings.headerBottomPadding }
+    public var settingsContentPadding: CGFloat { settings.contentPadding }
+    public var settingsContentSpacing: CGFloat { settings.contentSpacing }
+    public var settingsSidebarGroupSpacing: CGFloat { settings.sidebarGroupSpacing }
+    public var settingsSidebarGroupHeaderBottomPadding: CGFloat { settings.sidebarGroupHeaderBottomPadding }
+    public var settingsSidebarGroupItemsLeadingIndent: CGFloat { settings.sidebarGroupItemsLeadingIndent }
+    public var settingsSidebarItemSpacing: CGFloat { settings.sidebarItemSpacing }
+    public var settingsHeaderSubtitleSpacing: CGFloat { settings.headerSubtitleSpacing }
+    public var settingsSectionTitleSpacing: CGFloat { settings.sectionTitleSpacing }
+    public var settingsCardRowHorizontalPadding: CGFloat { settings.cardRowHorizontalPadding }
+    public var settingsCardRowVerticalPadding: CGFloat { settings.cardRowVerticalPadding }
+    public var settingsCardCornerRadius: CGFloat { settings.cardCornerRadius }
+    public var segmentedPickerPadding: CGFloat { settings.segmentedPickerPadding }
+
+    public var previewSidebarHeight: CGFloat { preview.sidebarHeight }
+    public var previewParentWindowSize: CGSize { preview.parentWindowSize }
 }
 
-/// Семантическая шкала шрифтов приложения на основе системных стилей macOS.
+/// Семантическая шкала шрифтов приложения на основе системных стилей macOS (`0 байт` на стеке).
 public struct ThemeTypography: Sendable {
-    public let windowTitle: Font
-    public let pageTitle: Font
-    public let sectionHeader: Font
-    public let body: Font
-    public let chevron: Font
+    public var windowTitle: Font { .headline }
+    public var pageTitle: Font { .title2.weight(.semibold) }
+    public var sectionHeader: Font { .subheadline.weight(.medium) }
+    public var body: Font { .body }
+    public var chevron: Font { .caption2.weight(.semibold) }
     /// Моноширинный полужирный шрифт для префикса роли агента (`[MA]:`, `[SA-1]:`) и счётчиков диффа (`+N` / `-M`).
-    public let logActorBadge: Font
+    public var logActorBadge: Font { .caption.monospaced().weight(.semibold) }
     /// Компактный читаемый шрифт для текста сообщения или имени файла внутри карточки инспектора.
-    public let logMessage: Font
+    public var logMessage: Font { .subheadline }
     /// Шрифт `18pt` специально для буквенных бейджей статуса файла (`A` / `M` / `D`) в стиле Xcode (остальные иконки не затронуты).
-    public let changeStatusBadgeIcon: Font
+    public var changeStatusBadgeIcon: Font { .system(size: 18, weight: .medium) }
 
-    public static let standard = ThemeTypography(
-        windowTitle: .headline,
-        pageTitle: .title2.weight(.semibold),
-        sectionHeader: .subheadline.weight(.medium),
-        body: .body,
-        chevron: .caption2.weight(.semibold),
-        logActorBadge: .caption.monospaced().weight(.semibold),
-        logMessage: .subheadline,
-        changeStatusBadgeIcon: .system(size: 18, weight: .medium)
-    )
+    public init() {}
+
+    public static let standard = ThemeTypography()
 }
 
+// MARK: - Значения по умолчанию для всех палитр
 public extension ThemePalette {
-    var statusBadgeCutout: Color { .white }
+    var statusBadgeCutout: Color { surfaceWindow }
     var dimensions: ThemeDimensions { .standard }
     var typography: ThemeTypography { .standard }
 }

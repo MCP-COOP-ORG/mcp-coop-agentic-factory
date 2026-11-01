@@ -2,14 +2,15 @@
 //  AppAccessibilityIDs.swift
 //  MCP Coop: Agentic Factory
 //  Core/Accessibility
-//  Стабильные идентификаторы элементов интерфейса для Accessibility и UI-тестирования (XCUITest)
+//  Единый реестр идентификаторов доступности (Accessibility Identifiers) для UI-автоматизации и VoiceOver
 //
 
 import Foundation
 
-/// Стабильные идентификаторы элементов для UI-тестирования (XCUITest) и Accessibility.
-/// Не зависят от локализации и визуальной темы оформления.
-public enum AppAccessibilityIDs: Sendable {
+/// Строго типизированные константы идентификаторов для UI-тестирования (`XCUITest`) и систем доступности macOS.
+/// Исключает «магические строки» в View-компонентах и тестах.
+nonisolated public enum AppAccessibilityIDs {
+    // MARK: - Тулбар и Боковая панель (Toolbar & Sidebar)
     public static let toggleSidebarButton = "toolbar.toggleSidebar"
     public static let moveSidebarButton = "toolbar.moveSidebar"
 
@@ -21,40 +22,49 @@ public enum AppAccessibilityIDs: Sendable {
     public static let projectsSectionHeader = "sidebar.section.projects"
     public static let conversationsSectionHeader = "sidebar.section.conversations"
 
-    // MARK: - Основная рабочая сцена (Workspace & Inspector)
+    // MARK: - Основная рабочая сцена (Workspace & Top Area: Agents + Pipeline / Harness / Context)
     public static let workspaceTitle = "workspace.title"
     public static let workspaceTopTabPicker = "workspace.top.tabPicker"
     public static let workspaceTabPipeline = "workspace.tab.pipeline"
     public static let workspaceTabHarness = "workspace.tab.harness"
     public static let workspaceTabContext = "workspace.tab.context"
+
     public static let workspaceTopArea = "workspace.top.area"
     public static let workspaceAgentsPanel = "workspace.top.agentsPanel"
     public static let workspaceAgentsHeader = "workspace.top.agentsHeader"
+    public static let workspaceAgentsScrollView = "workspace.top.agentsScrollView"
     public static let workspaceAgentsPanelDivider = "workspace.top.agentsDivider"
-    public static let workspaceAgentRowPrefix = "workspace.top.agent."
     public static let workspaceTopColumnsContainer = "workspace.top.columnsContainer"
     public static let workspaceTopColumnPrefix = "workspace.top.column."
+    public static let workspaceTopColumnHeaderPrefix = "workspace.top.column.header."
+    public static let workspaceTopColumnScrollViewPrefix = "workspace.top.column.scrollView."
+
     public static let workspaceSectionDivider = "workspace.section.divider"
     public static let workspaceSectionDividerAgentBadge = "workspace.section.divider.agentBadge"
     public static let workspaceBottomArea = "workspace.bottom.area"
 
-    /// Детерминированный идентификатор строки агента в левой панели `Agents` (`workspace.top.agent.MA`, `workspace.top.agent.SA-1` и т.д.).
     public static func workspaceAgentRow(for code: String) -> String {
-        "\(workspaceAgentRowPrefix)\(code)"
+        "workspace.top.agent.\(code)"
     }
 
-    /// Детерминированный идентификатор колонки в правой части верхней секции `Workspace` (`workspace.top.column.0` и т.д.).
     public static func workspaceTopColumn(index: Int) -> String {
         "\(workspaceTopColumnPrefix)\(index)"
     }
 
-    // MARK: - Область вывода текста диалога агента (Workspace Agent Output Stream)
+    public static func workspaceTopColumnHeader(index: Int) -> String {
+        "\(workspaceTopColumnHeaderPrefix)\(index)"
+    }
+
+    public static func workspaceTopColumnScrollView(index: Int) -> String {
+        "\(workspaceTopColumnScrollViewPrefix)\(index)"
+    }
+
+    // MARK: - Поток вывода сообщений агента и Композер промпта (AgentOutput & PromptComposer)
     public static let workspaceOutputScrollView = "workspace.output.scrollView"
     public static let workspaceOutputEmptyState = "workspace.output.emptyState"
     public static let workspaceOutputMessageList = "workspace.output.messageList"
     public static let workspaceOutputMessagePrefix = "workspace.output.message."
 
-    // MARK: - Композер ввода промпта агента внизу Workspace
     public static let workspacePromptContainer = "workspace.prompt.container"
     public static let workspacePromptInput = "workspace.prompt.input"
     public static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
@@ -62,13 +72,14 @@ public enum AppAccessibilityIDs: Sendable {
     public static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
     public static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
-    // MARK: - Панель инспектора и модульные вкладки (Inspector: Logs / Changes / Artifacts)
+    // MARK: - Правая колонка инспектора (Inspector)
     public static let inspectorTabPicker = "inspector.tabPicker"
     public static let inspectorTabLogs = "inspector.tab.logs"
     public static let inspectorTabChanges = "inspector.tab.changes"
     public static let inspectorTabArtifacts = "inspector.tab.artifacts"
     public static let inspectorContainer = "inspector.container"
 
+    // MARK: - Вкладка Инспектора «Logs» (AgentLogs)
     public static let inspectorLogsSortBar = "inspector.logs.sortBar"
     public static let inspectorLogsSortAll = "inspector.logs.sort.all"
     public static let inspectorLogsSortSuccess = "inspector.logs.sort.success"
@@ -83,6 +94,7 @@ public enum AppAccessibilityIDs: Sendable {
     public static let inspectorLogsRowWarning = "inspector.logs.row.warning"
     public static let inspectorLogsRowError = "inspector.logs.row.error"
 
+    // MARK: - Вкладка Инспектора «Changes» (AgentChanges)
     public static let inspectorChangesSortBar = "inspector.changes.sortBar"
     public static let inspectorChangesSortAll = "inspector.changes.sort.all"
     public static let inspectorChangesSortAdded = "inspector.changes.sort.added"
@@ -96,6 +108,7 @@ public enum AppAccessibilityIDs: Sendable {
     public static let inspectorChangesRowModified = "inspector.changes.row.modified"
     public static let inspectorChangesRowDeleted = "inspector.changes.row.deleted"
 
+    // MARK: - Вкладка Инспектора «Artifacts» (AgentArtifacts)
     public static let inspectorArtifactsSortBar = "inspector.artifacts.sortBar"
     public static let inspectorArtifactsSortAll = "inspector.artifacts.sort.all"
     public static let inspectorArtifactsSortPlan = "inspector.artifacts.sort.plan"
@@ -111,23 +124,22 @@ public enum AppAccessibilityIDs: Sendable {
     public static let inspectorArtifactsRowImage = "inspector.artifacts.row.image"
     public static let inspectorArtifactsRowAttachment = "inspector.artifacts.row.attachment"
 
+    // MARK: - Модальное окно настроек (Settings Modal)
     public static let settingsButton = "sidebar.settings"
     public static let settingsModal = "settings.modal"
     public static let settingsCloseButton = "settings.close"
 
-    // MARK: - Подгруппы бокового меню модального окна Settings
     public static let settingsGroupHeaderSettings = "settings.group.settings"
     public static let settingsGroupHeaderProjects = "settings.group.projects"
     public static let settingsGroupHeaderNotInProject = "settings.group.notInProject"
     public static let settingsGroupEmptyPlaceholder = "settings.group.emptyPlaceholder"
 
-    // MARK: - Навигация и контент модального окна Settings
     public static let settingsNavGeneral = "settings.nav.general"
     public static let settingsGeneralTitle = "settings.general.title"
 
     public static let settingsNavAppearance = "settings.nav.appearance"
     public static let settingsAppearanceTitle = "settings.appearance.title"
-    public static let settingsThemePicker = "settings.appearance.themePicker"
+    public static let settingsThemePicker = "settings.theme.picker"
     public static let settingsThemeSystemButton = "settings.theme.system"
     public static let settingsThemeLightButton = "settings.theme.light"
     public static let settingsThemeWarmGraphiteButton = "settings.theme.warmGraphite"

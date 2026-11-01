@@ -19,6 +19,7 @@ public struct AppTruncatedTextView: View {
     public var highlightedSuffixColor: Color?
     public var tooltipText: String?
     public var accessibilityID: String?
+    public var expandsToFullWidth: Bool
 
     @Environment(\.theme) private var theme
     @State private var availableWidth: CGFloat = .zero
@@ -32,7 +33,8 @@ public struct AppTruncatedTextView: View {
         highlightedSuffix: String? = nil,
         highlightedSuffixColor: Color? = nil,
         tooltipText: String? = nil,
-        accessibilityID: String? = nil
+        accessibilityID: String? = nil,
+        expandsToFullWidth: Bool = true
     ) {
         self.text = text
         self.font = font
@@ -42,6 +44,7 @@ public struct AppTruncatedTextView: View {
         self.highlightedSuffixColor = highlightedSuffixColor
         self.tooltipText = tooltipText
         self.accessibilityID = accessibilityID
+        self.expandsToFullWidth = expandsToFullWidth
     }
 
     /// Возвращает `true`, если текст реально усечён многоточием и не помещается в доступную ширину.
@@ -85,14 +88,13 @@ public struct AppTruncatedTextView: View {
 
     public var body: some View {
         Group {
-            if let accessibilityID {
-                styledText
-                    .accessibilityIdentifier(accessibilityID)
+            if expandsToFullWidth {
+                identifiedText
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                styledText
+                identifiedText
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { newWidth in
@@ -112,6 +114,17 @@ public struct AppTruncatedTextView: View {
                 }
         )
         .help(activeTooltip)
+    }
+
+    @ViewBuilder
+    private var identifiedText: some View {
+        if let accessibilityID {
+            styledText
+                .accessibilityLabel(text)
+                .accessibilityIdentifier(accessibilityID)
+        } else {
+            styledText
+        }
     }
 
     private var styledText: some View {

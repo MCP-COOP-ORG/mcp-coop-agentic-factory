@@ -2,7 +2,7 @@
 //  WorkspaceViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/ViewModels
-//  Оркестрация графа состояния рабочей области (Workspace): список агентов, изолированные сессии агентов с сохранением вкладок/вывода/черновиков промпта, переменные количества колонок (0...5) и геометрия сплитов (Clean Architecture / SOLID / DRY / KISS)
+//  Оркестрация графа состояния рабочей области (Workspace): список агентов, изолированные сессии агентов с сохранением вкладок/вывода/черновиков промпта, переменные количества и дескрипторы колонок (0...5) и геометрия сплитов (Clean Architecture / SOLID / DRY / KISS)
 //
 
 import CoreGraphics
@@ -15,7 +15,10 @@ import Observation
 /// 3. Изолированные в оперативной памяти сессии агентов (`WorkspaceAgentSession`):
 ///    - у каждого агента запоминается своя последняя открытая вкладка (`Pipeline / Harness / Context`), причём при запуске приложения у всех открыта `.pipeline`;
 ///    - у каждого агента сохраняется собственный поток сообщений (`AgentOutputViewModel`) и черновик ввода (`PromptComposerViewModel`).
-/// 4. Переменные количества колонок (`0...5`) в правой части верхней секции: `pipelineColumnCount`, `harnessColumnCount`, `contextColumnCount`.
+/// 4. Переменные количества (`0...5`) и типизированные дескрипторы колонок (`WorkspaceTopColumnDescriptor`) в правой части верхней секции:
+///    - `Pipeline`: `Hooks`, `MCP`, `Models`;
+///    - `Harness`: `Rules / Skills`, `MCP`, `Hooks`;
+///    - `Context`: `Context`.
 /// 5. Геометрия разбиений: `70% Workspace / 30% Inspector`, `30% Top / 70% Bottom` и `250pt Agents / Remaining Right Columns`.
 @Observable
 @MainActor
@@ -29,38 +32,36 @@ public final class WorkspaceViewModel {
     /// Допустимый диапазон количества колонок (`0...5`) в правой части верхней секции `Workspace`.
     nonisolated public static let columnCountRange: ClosedRange<Int> = minColumnCount...maxColumnCount
 
-    /// Количество колонок по умолчанию для секции `Pipeline` (`3`).
-    nonisolated public static let defaultPipelineColumnCount: Int = 3
-    /// Количество колонок по умолчанию для секции `Harness` (`3`).
-    nonisolated public static let defaultHarnessColumnCount: Int = 3
-    /// Количество колонок по умолчанию для секции `Context` (`1`).
-    nonisolated public static let defaultContextColumnCount: Int = 1
+    /// Количество колонок по умолчанию для секции `Pipeline` (`3`: `Hooks`, `MCP`, `Models`).
+    nonisolated public static let defaultPipelineColumnCount: Int = WorkspaceTopTab.pipeline.defaultColumnKinds.count
+    /// Количество колонок по умолчанию для секции `Harness` (`3`: `Rules / Skills`, `MCP`, `Hooks`).
+    nonisolated public static let defaultHarnessColumnCount: Int = WorkspaceTopTab.harness.defaultColumnKinds.count
+    /// Количество колонок по умолчанию для секции `Context` (`1`: `Context`).
+    nonisolated public static let defaultContextColumnCount: Int = WorkspaceTopTab.context.defaultColumnKinds.count
 
     /// Ограничивает произвольное число колонок допустимым диапазоном `0...5`.
     nonisolated public static func clampColumnCount(_ count: Int) -> Int {
         min(max(count, columnCountRange.lowerBound), columnCountRange.upperBound)
     }
 
-    private var rawPipelineColumnCount: Int
-    private var rawHarnessColumnCount: Int
-    private var rawContextColumnCount: Int
+    private var columnCountsByTab: [WorkspaceTopTab: Int]
 
     /// Количество колонок (`0...5`) для секции `Pipeline`.
     public var pipelineColumnCount: Int {
-        get { rawPipelineColumnCount }
-        set { rawPipelineColumnCount = Self.clampColumnCount(newValue) }
+        get { columnCount(for: .pipeline) }
+        set { configureColumnCount(newValue, for: .pipeline) }
     }
 
     /// Количество колонок (`0...5`) для секции `Harness`.
     public var harnessColumnCount: Int {
-        get { rawHarnessColumnCount }
-        set { rawHarnessColumnCount = Self.clampColumnCount(newValue) }
+        get { columnCount(for: .harness) }
+        set { configureColumnCount(newValue, for: .harness) }
     }
 
     /// Количество колонок (`0...5`) для секции `Context`.
     public var contextColumnCount: Int {
-        get { rawContextColumnCount }
-        set { rawContextColumnCount = Self.clampColumnCount(newValue) }
+        get { columnCount(for: .context) }
+        set { configureColumnCount(newValue, for: .context) }
     }
 
     // MARK: - Состояние агентов и их сессий
@@ -115,6 +116,11 @@ public final class WorkspaceViewModel {
         columnCount(for: selectedTab)
     }
 
+    /// Типизированные дескрипторы колонок для текущей активной вкладки (`Pipeline`, `Harness`, `Context`).
+    public var activeTopColumns: [WorkspaceTopColumnDescriptor] {
+        columns(for: selectedTab)
+    }
+
     public init(
         availableAgents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
         initialAgent: AgentActorTag = .mainAgent,
@@ -145,9 +151,11 @@ public final class WorkspaceViewModel {
         self.sessionsByAgent = initialSessions
         self.onTabSelected = onTabSelected
         self.onAgentSelected = onAgentSelected
-        self.rawPipelineColumnCount = Self.clampColumnCount(pipelineColumnCount)
-        self.rawHarnessColumnCount = Self.clampColumnCount(harnessColumnCount)
-        self.rawContextColumnCount = Self.clampColumnCount(contextColumnCount)
+        self.columnCountsByTab = [
+            .pipeline: Self.clampColumnCount(pipelineColumnCount),
+            .harness: Self.clampColumnCount(harnessColumnCount),
+            .context: Self.clampColumnCount(contextColumnCount)
+        ]
     }
 
     /// Возвращает сессию для указанного агента, если он зарегистрирован в рабочей области.
@@ -192,27 +200,30 @@ public final class WorkspaceViewModel {
         }
     }
 
-    /// Возвращает количество колонок (`0...5`) из переменной соответствующей вкладки.
+    /// Возвращает количество колонок (`0...5`) для указанной вкладки верхней секции.
     public func columnCount(for tab: WorkspaceTopTab) -> Int {
-        switch tab {
-        case .pipeline:
-            return pipelineColumnCount
-        case .harness:
-            return harnessColumnCount
-        case .context:
-            return contextColumnCount
-        }
+        columnCountsByTab[tab] ?? Self.clampColumnCount(tab.defaultColumnKinds.count)
     }
 
-    /// Программно изменяет переменную количества колонок (`0...5`) для указанной вкладки верхней секции.
+    /// Программно изменяет количество колонок (`0...5`) для указанной вкладки верхней секции.
     public func configureColumnCount(_ count: Int, for tab: WorkspaceTopTab) {
-        switch tab {
-        case .pipeline:
-            pipelineColumnCount = count
-        case .harness:
-            harnessColumnCount = count
-        case .context:
-            contextColumnCount = count
+        columnCountsByTab[tab] = Self.clampColumnCount(count)
+    }
+
+    /// Возвращает упорядоченные дескрипторы колонок (`0..<columnCount(for: tab)`) для указанной вкладки верхней секции.
+    public func columns(for tab: WorkspaceTopTab) -> [WorkspaceTopColumnDescriptor] {
+        let count = columnCount(for: tab)
+        guard count > 0 else {
+            return []
+        }
+        let defaultKinds = tab.defaultColumnKinds
+        return (0..<count).map { index in
+            let kind = index < defaultKinds.count ? defaultKinds[index] : nil
+            return WorkspaceTopColumnDescriptor(
+                index: index,
+                tab: tab,
+                kind: kind
+            )
         }
     }
 
@@ -221,11 +232,13 @@ public final class WorkspaceViewModel {
         forTotalWidth totalWidth: CGFloat,
         dimensions: ThemeDimensions
     ) -> (workspaceWidth: CGFloat, auxiliaryWidth: CGFloat) {
-        let usableWidth = max(0, totalWidth - dimensions.workspaceColumnSpacing)
-        let rawAuxiliaryWidth = (usableWidth * dimensions.inspectorColumnRatio).rounded(.down)
+        let workspaceMetrics = dimensions.workspace
+        let inspectorMetrics = dimensions.inspector
+        let usableWidth = max(0, totalWidth - workspaceMetrics.columnSpacing)
+        let rawAuxiliaryWidth = (usableWidth * inspectorMetrics.columnRatio).rounded(.down)
         let auxiliaryWidth = min(
             usableWidth,
-            max(dimensions.inspectorColumnMinWidth, rawAuxiliaryWidth)
+            max(inspectorMetrics.columnMinWidth, rawAuxiliaryWidth)
         )
         let workspaceWidth = max(0, usableWidth - auxiliaryWidth)
         return (workspaceWidth, auxiliaryWidth)
@@ -236,18 +249,19 @@ public final class WorkspaceViewModel {
         forAvailableHeight availableHeight: CGFloat,
         dimensions: ThemeDimensions
     ) -> (topHeight: CGFloat, bottomHeight: CGFloat) {
-        let usableHeight = max(0, availableHeight - dimensions.dividerThickness)
-        let unclampedTop = (usableHeight * dimensions.workspaceTopHeightRatio).rounded(.down)
+        let workspaceMetrics = dimensions.workspace
+        let usableHeight = max(0, availableHeight - dimensions.common.dividerThickness)
+        let unclampedTop = (usableHeight * workspaceMetrics.topHeightRatio).rounded(.down)
         let maxTopAllowingBottomMin = max(
-            dimensions.workspaceTopMinHeight,
-            usableHeight - dimensions.workspaceBottomMinHeight
+            workspaceMetrics.topMinHeight,
+            usableHeight - workspaceMetrics.bottomMinHeight
         )
         let topHeight = max(
-            dimensions.workspaceTopMinHeight,
+            workspaceMetrics.topMinHeight,
             min(unclampedTop, maxTopAllowingBottomMin)
         )
         let bottomHeight = max(
-            dimensions.workspaceBottomMinHeight,
+            workspaceMetrics.bottomMinHeight,
             usableHeight - topHeight
         )
         return (topHeight, bottomHeight)
@@ -258,8 +272,8 @@ public final class WorkspaceViewModel {
         forAvailableWidth availableWidth: CGFloat,
         dimensions: ThemeDimensions
     ) -> (agentsWidth: CGFloat, contentWidth: CGFloat) {
-        let usableWidth = max(0, availableWidth - dimensions.dividerThickness)
-        let agentsWidth = min(dimensions.workspaceAgentsPanelWidth, usableWidth)
+        let usableWidth = max(0, availableWidth - dimensions.common.dividerThickness)
+        let agentsWidth = min(dimensions.workspace.agentsPanelWidth, usableWidth)
         let contentWidth = max(0, usableWidth - agentsWidth)
         return (agentsWidth, contentWidth)
     }

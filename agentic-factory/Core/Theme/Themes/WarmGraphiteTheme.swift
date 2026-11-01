@@ -33,9 +33,5 @@ public struct WarmGraphiteTheme: ThemePalette {
     public let borderSubtle   = Color.white.opacity(0.10)
     public let divider        = Color(red: 58/255, green: 60/255, blue: 54/255) // #3A3C36
 
-    // Метрики и типографика
-    public let dimensions: ThemeDimensions = .standard
-    public let typography: ThemeTypography = .standard
-
     public init() {}
 }

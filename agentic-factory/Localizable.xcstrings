@@ -1,16 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ %@ %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ %3$lld"
-          }
-        }
-      }
-    },
     "inspector.artifacts.title" : {
       "comment" : "Title for the Artifacts tab in the Inspector column",
       "extractionState" : "manual",

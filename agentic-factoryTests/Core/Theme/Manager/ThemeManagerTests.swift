@@ -2,7 +2,7 @@
 //  ThemeManagerTests.swift
 //  agentic-factoryTests
 //  Core/Theme/Manager
-//  Модульные тесты менеджера тем (ThemeManager)
+//  Модульные тесты менеджера тем (ThemeManager) и декомпозиции метрик ThemePalette / ThemeDimensions
 //
 //  Created by Виталий Шпаковский on 29/10/2026.
 //
@@ -64,5 +64,24 @@ struct ThemeManagerTests {
             let restoredManager = ThemeManager(profileStore: store, initialSystemColorScheme: .dark)
             #expect(restoredManager.currentType == .light)
         }
+    }
+
+    @Test("Decomposes ThemeDimensions and ThemeTypography into zero-byte facades backed by static domain sub-structs")
+    func themeDimensionsZeroByteFacadeAndSubdomains() {
+        #expect(MemoryLayout<ThemeDimensions>.size == 0)
+        #expect(MemoryLayout<ThemeTypography>.size == 0)
+
+        let palette: any ThemePalette = WarmGraphiteTheme()
+        let dimensions = palette.dimensions
+
+        #expect(dimensions.common.dividerThickness == dimensions.dividerThickness)
+        #expect(dimensions.sidebar.idealWidth == dimensions.sidebarIdealWidth)
+        #expect(dimensions.workspace.agentsPanelWidth == dimensions.workspaceAgentsPanelWidth)
+        #expect(dimensions.workspace.topColumnsSpacing == dimensions.workspaceTopColumnsSpacing)
+        #expect(dimensions.workspace.topColumnHeaderBottomPadding == dimensions.workspaceTopColumnHeaderBottomPadding)
+        #expect(dimensions.prompt.minHeight == dimensions.workspacePromptMinHeight)
+        #expect(dimensions.inspector.columnMinWidth == dimensions.inspectorColumnMinWidth)
+        #expect(dimensions.settings.minWidth == dimensions.settingsMinWidth)
+        #expect(dimensions.preview.sidebarHeight == dimensions.previewSidebarHeight)
     }
 }

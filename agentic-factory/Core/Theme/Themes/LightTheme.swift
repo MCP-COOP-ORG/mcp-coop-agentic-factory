@@ -33,9 +33,5 @@ public struct LightTheme: ThemePalette {
     public let borderSubtle   = Color.black.opacity(0.10)
     public let divider        = Color.black.opacity(0.08)
 
-    // Метрики и типографика
-    public let dimensions: ThemeDimensions = .standard
-    public let typography: ThemeTypography = .standard
-
     public init() {}
 }

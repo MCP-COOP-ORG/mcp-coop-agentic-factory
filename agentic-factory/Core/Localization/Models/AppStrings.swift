@@ -245,11 +245,18 @@ public enum AppStrings {
         )
     }
 
-    // MARK: Вкладки верхней секции рабочей области (Workspace Top Tabs)
+    // MARK: Вкладки и колонки верхней секции рабочей области (Workspace Top Tabs & Columns)
     /// Технические названия вкладок верхней секции рабочей области (единые на всех языках).
     nonisolated public static let workspaceTabPipeline = "Pipeline"
     nonisolated public static let workspaceTabHarness = "Harness"
     nonisolated public static let workspaceTabContext = "Context"
+
+    /// Непереводимые технические названия подзаголовков колонок в `Pipeline`, `Harness` и `Context` (единые на всех языках).
+    nonisolated public static let workspaceColumnHooks = "Hooks"
+    nonisolated public static let workspaceColumnMCP = "MCP"
+    nonisolated public static let workspaceColumnModels = "Models"
+    nonisolated public static let workspaceColumnRulesAndSkills = "Rules / Skills"
+    nonisolated public static let workspaceColumnContext = "Context"
 
     // MARK: Верхняя панель действий сайдбара (Sidebar Actions)
     public static var newConversationTitle: String {

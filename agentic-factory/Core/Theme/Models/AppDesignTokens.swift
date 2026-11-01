@@ -2,120 +2,167 @@
 //  AppDesignTokens.swift
 //  MCP Coop: Agentic Factory
 //  Core/Theme/Models
-//  Визуальные дизайн-токены приложения: иконки SF Symbols, системные URI, нативные настройки macOS и кривые анимаций (Zero Magic Strings / Numbers)
+//  Централизованный каталог дизайн-токенов: SF Symbols, анимации и непрозрачности (Zero Magic Strings & Numbers)
+//
+//  Created by Виталий Шпаковский on 29/10/2026.
 //
 
+import Foundation
 import SwiftUI
 
-/// Строго типизированные системные иконки SF Symbols.
-public enum AppSymbols: Sendable {
-    public static let sidebarLeading = "sidebar.left"
-    public static let sidebarTrailing = "sidebar.right"
+// MARK: - SF Symbols (Zero Magic Strings)
+/// Единый каталог системных иконок SF Symbols, используемых в интерфейсе приложения.
+nonisolated public enum AppSymbols {
+    // MARK: Боковая панель и Навигация (Sidebar & Navigation)
+    public static let sidebarLeft = "sidebar.left"
+    public static let sidebarRight = "sidebar.right"
+    public static let sidebarLeading = "sidebar.leading"
+    public static let sidebarTrailing = "sidebar.trailing"
     public static let moveSidebarToLeading = "rectangle.lefthalf.inset.filled.arrow.left"
     public static let moveSidebarToTrailing = "rectangle.righthalf.inset.filled.arrow.right"
-
-    public static let newConversation = "square.and.pencil"
+    public static let newConversation = "plus.bubble"
+    public static let plus = "plus"
     public static let search = "magnifyingglass"
+    public static let clearSearch = "xmark.circle.fill"
     public static let clearText = "xmark.circle.fill"
-    public static let close = "xmark"
-
-    public static let chevronRight = "chevron.right"
     public static let filter = "line.3.horizontal.decrease"
     public static let newFolder = "folder.badge.plus"
-    public static let plus = "plus"
-
+    public static let projects = "folder"
     public static let folder = "folder"
-    public static let folderCollapsed = "folder.fill"
-    public static let workspace = "square.grid.2x2"
-    public static let agents = "cpu"
+    public static let folderFill = "folder.fill"
+    public static let folderCollapsed = "folder"
+    public static let folderExpanded = "folder.fill"
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
+    public static let close = "xmark"
+    public static let closeModal = "xmark"
 
-    // Иконки вкладок верхней секции рабочей области (Workspace Top Tabs)
+    // MARK: Центральная рабочая область (Workspace)
+    public static let workspace = "square.split.2x2"
+    public static let agents = "brain.head.profile"
     public static let tabPipeline = "point.3.connected.trianglepath.dotted"
     public static let tabHarness = "wrench.and.screwdriver"
     public static let tabContext = "square.stack.3d.up"
 
-    // Иконки композера ввода промпта агента (Workspace Prompt Composer)
-    public static let promptVoiceInput = "mic"
-    public static let promptVoiceRecording = "waveform"
-    public static let promptVoicePermissionDenied = "mic.slash"
-    public static let promptSend = "arrow.right"
+    /// Иконки подзаголовков колонок в `Pipeline` (`Hooks`, `MCP`, `Models`), `Harness` (`Rules / Skills`, `MCP`, `Hooks`) и `Context` (`Context`).
+    public static let workspaceColumnHooks = "link"
+    public static let workspaceColumnMCP = "server.rack"
+    public static let workspaceColumnModels = "cpu.fill"
+    public static let workspaceColumnRulesAndSkills = "slider.horizontal.3"
+    public static let workspaceColumnContext = "square.stack.3d.up"
 
-    // Иконки вкладок панели инспектора (Inspector Tabs: Logs / Changes / Artifacts)
-    public static let tabLogs = "list.bullet.rectangle"
-    public static let tabChanges = "plus.forwardslash.minus"
-    public static let tabArtifacts = "cube.box"
+    // MARK: Вкладки инспектора (Inspector Tabs)
+    public static let tabLogs = "text.alignleft"
+    public static let tabChanges = "arrow.triangle.branch"
+    public static let tabArtifacts = "shippingbox"
+    public static let inspectorLogs = "text.alignleft"
+    public static let inspectorChanges = "arrow.triangle.branch"
+    public static let inspectorArtifacts = "shippingbox"
 
-    // Иконки капсульной панели сортировки и фильтрации инспектора (Inspector Sort & Scope Bar)
-    public static let sortResetAll = "circle.grid.2x2"
-
-    public static let logSuccess = "checkmark.diamond"
-    public static let logInfo = "info.circle"
-    public static let logWarning = "exclamationmark.triangle"
-    public static let logError = "xmark.octagon"
-
-    // Нативные иконки статусов изменений в стиле Xcode Source Control (A залитый / M контурный / D залитый)
+    // MARK: Сортировка и фильтрация инспектора (Inspector Sort & Filter Icons)
+    public static let sortResetAll = "square.grid.2x2"
+    public static let sortFilterAll = "square.grid.2x2"
+    public static let sortChronological = "clock.arrow.trianglehead.counterclockwise.rotate.90"
+    public static let sortAgentRole = "cpu"
+    public static let logSuccess = "checkmark.circle.fill"
+    public static let logInfo = "info.circle.fill"
+    public static let logWarning = "exclamationmark.triangle.fill"
+    public static let logError = "xmark.octagon.fill"
+    public static let logStatusSuccess = "checkmark.circle.fill"
+    public static let logStatusInfo = "info.circle.fill"
+    public static let logStatusWarning = "exclamationmark.triangle.fill"
+    public static let logStatusError = "exclamationmark.octagon.fill"
     public static let changeAdded = "a.square.fill"
     public static let changeModified = "m.square"
     public static let changeDeleted = "d.square.fill"
+    public static let changeKindAdded = "a.square.fill"
+    public static let changeKindModified = "m.square"
+    public static let changeKindDeleted = "d.square.fill"
+    public static let changedFileDocument = "doc.text"
 
-    // Нативные иконки категорий артефактов ИИ-агента (Plans / Walkthroughs / Images / Attached Files)
+    // MARK: Артефакты агента (Agent Artifacts Icons)
     public static let artifactPlan = "map"
     public static let artifactWalkthrough = "text.badge.checkmark"
     public static let artifactImage = "photo.on.rectangle"
     public static let artifactAttachment = "paperclip"
+    public static let artifactKindPlan = "map"
+    public static let artifactKindWalkthrough = "text.badge.checkmark"
+    public static let artifactKindImage = "photo.on.rectangle"
+    public static let artifactKindAttachedFile = "paperclip"
 
-    // Иконки режимов темы оформления (Settings -> Appearance)
-    public static let themeSystem = "display"
-    public static let themeLight = "sun.max"
-    public static let themeDark = "moon"
+    // MARK: Поле ввода промпта агента (Workspace Prompt Composer)
+    public static let promptVoiceInput = "mic"
+    public static let promptVoiceRecording = "stop.circle.fill"
+    public static let promptVoicePermissionDenied = "mic.slash.fill"
+    public static let promptSend = "arrow.up"
+
+    // MARK: Секции настроек (Settings Sections)
+    public static let settingsGeneral = "slider.horizontal.3"
+    public static let settingsAppearance = "paintbrush"
+    public static let settingsProjects = "folder"
+    public static let settingsConversations = "bubble.left.and.bubble.right"
+
+    // MARK: Режимы темы оформления (Theme Modes)
+    public static let themeSystem = "circle.lefthalf.filled"
+    public static let themeDark = "moon.stars.fill"
+    public static let themeWarmGraphite = "moon.stars.fill"
+    public static let themeLight = "sun.max.fill"
+
+    // MARK: Шевроны раскрывающихся списков (Disclosure Chevrons)
+    public static let chevronDown = "chevron.down"
+    public static let chevronRight = "chevron.right"
 }
 
-/// Строго типизированные системные URL-схемы macOS (Zero Magic Strings).
-public enum AppSystemURLs: Sendable {
-    /// Прямая ссылка на раздел «Конфиденциальность и безопасность -> Микрофон» в Системных настройках macOS.
+// MARK: - Системные URL-адреса macOS (Zero Magic URLs)
+/// Канонические deep-link URL системных настроек macOS.
+nonisolated public enum AppSystemURLs {
+    /// Открывает раздел «Конфиденциальность и безопасность -> Микрофон» в Системных настройках macOS.
     public static let microphonePrivacySettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
 }
 
-/// Системные ключи и параметры нативного поведения macOS AppKit (Zero Magic Strings / Numbers).
-public enum AppSystemDefaults: Sendable {
-    /// Системный ключ AppKit для управления задержкой перед появлением нативных тултипов (`.help(...)`) в миллисекундах.
+// MARK: - Настройки нативных всплывающих подсказок macOS (NSUserDefaults Tooltip Keys)
+/// Системные ключи и тайминги `NSUserDefaults` для ускоренного показа нативных тултипов (`.help(...)`) во всём приложении.
+nonisolated public enum AppSystemDefaults {
+    /// Системный ключ AppKit задержки перед появлением тултипа (в миллисекундах).
     public static let initialToolTipDelayKey = "NSInitialToolTipDelay"
-    /// Задержка показа нативного тултипа для всего приложения: `700 мс`.
-    public static let initialToolTipDelayMilliseconds: Int = 700
+    /// Ускоренная задержка появления тултипа (`120 мс` вместо системных `1000 мс`).
+    public static let initialToolTipDelayMilliseconds: Int = 120
 }
 
-/// Единые кривые и длительности анимаций приложения (Zero Magic Numbers).
-public enum AppAnimations: Sendable {
-    /// Плавная пружинная анимация переключения панелей и секций.
-    public static let sidebarTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
-    /// Быстрая анимация очистки поля ввода и микровзаимодействий.
-    public static let microInteraction: Animation = .easeInOut(duration: 0.15)
-    /// Плавная анимация появления, удаления и фильтрации карточек в потоке инспектора (`Logs` / `Changes` / `Artifacts`).
-    public static let logListTransition: Animation = .snappy(duration: 0.22, extraBounce: 0)
-    /// Пульсирующая анимация индикатора активной записи голосового ввода.
+// MARK: - Анимации и тайминги переходов (Zero Magic Numbers)
+/// Единые параметры анимаций и геометрических трансформаций для всего приложения.
+public enum AppAnimations {
+    /// Плавная пружинная анимация раскрытия/сворачивания боковой панели и секций.
+    public static let sidebarTransition: Animation = .spring(response: 0.25, dampingFraction: 0.85)
+    /// Плавная анимация раскрытия/сворачивания секций сайдбара.
+    public static let sectionToggle: Animation = .spring(response: 0.24, dampingFraction: 0.86)
+    /// Быстрая анимация микро-взаимодействий (hover, появление кнопки очистки, смена таба).
+    public static let microInteraction: Animation = .easeInOut(duration: 0.14)
+    /// Анимация наведения курсора (hover) на кнопки и строки.
+    public static let hoverTransition: Animation = .easeInOut(duration: 0.12)
+    /// Плавная анимация фильтрации и перестроения списка карточек в инспекторе.
+    public static let logListTransition: Animation = .snappy(duration: 0.20, extraBounce: 0.0)
+    /// Плавная анимация пульсации индикатора записи голоса.
     public static let voicePulse: Animation = .easeInOut(duration: 0.85).repeatForever(autoreverses: true)
-    /// Базовый масштаб кольца индикатора записи в покое.
+    public static let voiceRingMinOpacity: Double = 0.25
+    public static let voiceRingMaxOpacity: Double = 0.70
     public static let voiceRingBaseScale: CGFloat = 1.0
-    /// Максимальный масштаб пульсирующего кольца активной записи.
-    public static let voiceRingExpandedScale: CGFloat = 1.24
-    /// Прозрачность кольца индикатора записи в фазе расширения.
-    public static let voiceRingMinOpacity: Double = 0.18
-    /// Прозрачность кольца индикатора записи в начальной фазе.
-    public static let voiceRingMaxOpacity: Double = 0.45
-    /// Угол поворота шеврона в закрытом состоянии.
+    public static let voiceRingExpandedScale: CGFloat = 1.32
+
+    /// Угол поворота шеврона в свёрнутом состоянии (`0°` — вправо или вниз в зависимости от базовой иконки).
     public static let chevronCollapsedDegrees: Double = 0
-    /// Угол поворота шеврона в раскрытом состоянии.
+    /// Угол поворота шеврона в развёрнутом состоянии (`90°` для `chevron.right`, `-90°` для `chevron.down`).
     public static let chevronExpandedDegrees: Double = 90
-    /// Непрозрачность цветной статусной иконки в невыбранном состоянии (в покое).
-    public static let statusIconInactiveOpacity: Double = 0.72
-    /// Непрозрачность цветной статусной иконки в выбранном состоянии или при наведении курсора.
-    public static let statusIconActiveOpacity: Double = 1.0
-    /// Непрозрачность тонкого цветного бордера карточки лога в покое.
-    public static let logRowBorderIdleOpacity: Double = 0.48
-    /// Непрозрачность тонкого цветного бордера карточки лога при наведении курсора (`onHover`).
-    public static let logRowBorderHoverOpacity: Double = 0.88
-    /// Начальный масштаб карточки в инспекторе при анимации появления/исчезновения (`fade + slide + scale`).
+    public static let chevronCollapsedRotationDegrees: Double = -90
+
+    /// Коэффициент масштабирования при появлении/скрытии модального окна настроек и строк инспектора.
+    public static let modalScaleTransition: CGFloat = 0.96
     public static let logRowTransitionScale: CGFloat = 0.98
+
+    /// Непрозрачность статус-иконок и бейджей при обычном состоянии и при наведении курсора (hover).
+    public static let statusIconInactiveOpacity: Double = 0.72
+    public static let statusIconActiveOpacity: Double = 1.0
+    public static let logRowBorderIdleOpacity: Double = 0.24
+    public static let logRowBorderHoverOpacity: Double = 0.56
+    public static let logCopyFeedbackDurationNanoseconds: UInt64 = 1_200_000_000
 }

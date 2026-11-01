@@ -29,13 +29,14 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
     }
 
     public var body: some View {
-        GeometryReader { sceneGeo in
+        let workspaceMetrics = theme.dimensions.workspace
+        return GeometryReader { sceneGeo in
             let widths = viewModel.columnWidths(
                 forTotalWidth: sceneGeo.size.width,
                 dimensions: theme.dimensions
             )
 
-            HStack(alignment: .top, spacing: theme.dimensions.workspaceColumnSpacing) {
+            HStack(alignment: .top, spacing: workspaceMetrics.columnSpacing) {
                 if isMirrored {
                     auxiliaryColumn(widths.auxiliaryWidth)
                     WorkspaceView(
@@ -52,7 +53,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(theme.dimensions.workspacePadding)
+        .padding(workspaceMetrics.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             theme.surfaceContent
@@ -92,7 +93,8 @@ public struct WorkspaceView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: theme.dimensions.workspaceHeaderBottomSpacing) {
+        let workspaceMetrics = theme.dimensions.workspace
+        return VStack(alignment: .leading, spacing: workspaceMetrics.headerBottomSpacing) {
             workspaceHeaderBar
 
             GeometryReader { columnGeo in
@@ -106,7 +108,7 @@ public struct WorkspaceView: View {
                     WorkspaceTopAreaView(viewModel: viewModel)
                         .frame(maxWidth: .infinity)
                         .frame(
-                            minHeight: theme.dimensions.workspaceTopMinHeight,
+                            minHeight: workspaceMetrics.topMinHeight,
                             idealHeight: heights.topHeight,
                             maxHeight: heights.topHeight
                         )
@@ -123,7 +125,7 @@ public struct WorkspaceView: View {
                     .id(viewModel.selectedAgent)
                     .frame(maxWidth: .infinity)
                     .frame(
-                        minHeight: theme.dimensions.workspaceBottomMinHeight,
+                        minHeight: workspaceMetrics.bottomMinHeight,
                         idealHeight: heights.bottomHeight,
                         maxHeight: heights.bottomHeight,
                         alignment: .bottom

@@ -8,7 +8,7 @@
 import Foundation
 
 /// Вкладки верхнего сегментированного переключателя в центральной рабочей области (`WorkspaceView`).
-public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable {
+public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSegmentedTabItem {
     case pipeline
     case harness
     case context
@@ -28,8 +28,9 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// SF Symbol иконка вкладки из дизайн-токенов.
-    public var systemImage: String {
+    /// SF Symbol иконка вкладки из дизайн-токенов (соответствует требованию `String?` протокола `AppSegmentedTabItem`,
+    /// чтобы в `AppSegmentedTabPicker` отображались иконки наравне с `InspectorTab`).
+    public var systemImage: String? {
         switch self {
         case .pipeline:
             AppSymbols.tabPipeline
@@ -51,6 +52,19 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable {
             AppAccessibilityIDs.workspaceTabContext
         }
     }
-}
 
-extension WorkspaceTopTab: AppSegmentedTabItem {}
+    /// Канонический набор колонок по умолчанию для каждой вкладки верхней секции `Workspace`:
+    /// - `Pipeline`: `[.hooks, .mcp, .models]` (для отображения рантайм-состояния агента);
+    /// - `Harness`: `[.rulesAndSkills, .mcp, .hooks]` (для отображения доступных и инжектированных команд/ресурсов харнеса);
+    /// - `Context`: `[.context]` (одиночная колонка контекста с подзаголовком `Context`).
+    nonisolated public var defaultColumnKinds: [WorkspaceTopColumnKind] {
+        switch self {
+        case .pipeline:
+            [.hooks, .mcp, .models]
+        case .harness:
+            [.rulesAndSkills, .mcp, .hooks]
+        case .context:
+            [.context]
+        }
+    }
+}
