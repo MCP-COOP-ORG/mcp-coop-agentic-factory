@@ -41,15 +41,10 @@ struct SidebarProjectRowView: View {
                 viewModel.toggleProjectExpansion(projectID: projectItem.id)
             } label: {
                 HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
-                    Image(systemName: AppSymbols.folder)
-                        .font(theme.typography.body)
-                        .imageScale(.medium)
-                        .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                        .frame(
-                            width: theme.dimensions.sidebar.iconSlotSize,
-                            height: theme.dimensions.sidebar.iconSlotSize,
-                            alignment: .center
-                        )
+                    AppSidebarIconSlotView(
+                        systemImage: AppSymbols.folder,
+                        foregroundStyle: isHovered ? theme.textPrimary : theme.textSecondary
+                    )
 
                     AppTruncatedTextView(
                         projectItem.name,
@@ -63,52 +58,31 @@ struct SidebarProjectRowView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier(
-                AppAccessibilityIDs.sidebarProjectRow(id: projectIDString)
-            )
+            .accessibilityIdentifier(AppAccessibilityIDs.sidebarProjectRow(id: projectIDString))
 
             if isHovered {
                 HStack(spacing: theme.dimensions.iconGroupSpacing) {
                     AppIconMenu(
                         systemImage: AppSymbols.moreActions,
-                        tooltip: AppStrings.sidebarProjectMoreActionsTooltip,
-                        controlSize: .regular,
-                        imageScale: .medium
+                        tooltip: AppStrings.sidebarProjectMoreActionsTooltip
                     ) {
                         projectMenuContent
                     }
-                    .accessibilityIdentifier(
-                        AppAccessibilityIDs.sidebarProjectMoreButton(id: projectIDString)
-                    )
+                    .accessibilityIdentifier(AppAccessibilityIDs.sidebarProjectMoreButton(id: projectIDString))
 
                     AppIconButton(
                         systemImage: AppSymbols.plus,
-                        tooltip: AppStrings.sidebarProjectNewConversationTooltip,
-                        controlSize: .regular,
-                        imageScale: .medium
+                        tooltip: AppStrings.sidebarProjectNewConversationTooltip
                     ) {
                         viewModel.createNewConversation(in: projectItem.config)
                     }
-                    .accessibilityIdentifier(
-                        AppAccessibilityIDs.sidebarProjectNewChatButton(id: projectIDString)
-                    )
+                    .accessibilityIdentifier(AppAccessibilityIDs.sidebarProjectNewChatButton(id: projectIDString))
                 }
             }
         }
-        .frame(height: theme.dimensions.sidebar.rowContentHeight)
-        .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
-        .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
-        .background(
-            RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
-                .fill(isHovered ? theme.surfaceHover : Color.clear)
-        )
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .contextMenu {
-            projectMenuContent
-        }
+        .sidebarInteractiveRowChrome(isHighlighted: isHovered)
+        .onHover { isHovered = $0 }
+        .contextMenu { projectMenuContent }
     }
 
     // MARK: - Вложенный список разговоров и папка Archived (N) внутри проекта (AC-3)
@@ -119,19 +93,12 @@ struct SidebarProjectRowView: View {
                 Text(AppStrings.sidebarProjectEmptyConversations)
                     .font(theme.typography.body)
                     .foregroundStyle(theme.textMuted)
-                    .frame(height: theme.dimensions.sidebar.rowContentHeight, alignment: .leading)
-                    .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
-                    .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier(
-                        AppAccessibilityIDs.sidebarProjectEmptyConversations(id: projectIDString)
-                    )
+                    .sidebarInteractiveRowChrome(isHighlighted: false)
+                    .accessibilityIdentifier(AppAccessibilityIDs.sidebarProjectEmptyConversations(id: projectIDString))
             } else {
                 ForEach(projectItem.conversations) { conversation in
-                    SidebarConversationRowView(
-                        item: conversation,
-                        viewModel: viewModel
-                    )
+                    SidebarConversationRowView(item: conversation, viewModel: viewModel)
                 }
 
                 SidebarArchivedGroupView(

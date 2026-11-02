@@ -37,6 +37,19 @@ struct SidebarViewModelTests {
     private static let renamedChatTitle = "  Renamed Seatbelt Chat  "
     private static let expectedTrimmedRenamedTitle = "Renamed Seatbelt Chat"
     private static let searchSeatbeltQuery = "seatbelt"
+    private static let alphaUpdatedOffset: TimeInterval = -300
+    private static let betaUpdatedOffset: TimeInterval = -60
+    private static let nestedSessionOffset: TimeInterval = -10
+    private static let recentScratchOffset: TimeInterval = -20
+    private static let pinnedScratchOffset: TimeInterval = -600
+    private static let archivedScratchOffset: TimeInterval = -5
+    private static let justNowOffset: TimeInterval = -15
+    private static let elevenMinutesOffset: TimeInterval = -660
+    private static let fourHoursOffset: TimeInterval = -14_400
+    private static let fourDaysOffset: TimeInterval = -345_600
+    private static let expectedElevenMinutesText = "11m"
+    private static let expectedFourHoursText = "4h"
+    private static let expectedFourDaysText = "4d"
 
     @Test("Toggles sidebar mode, placement, search focus, and section expansion")
     func toggleModePlacementAndSearch() {
@@ -76,12 +89,12 @@ struct SidebarViewModelTests {
         let alphaProject = ProjectResourceConfig(
             name: Self.alphaProjectName,
             rootDirectoryURL: alphaURL,
-            updatedAt: now.addingTimeInterval(-300)
+            updatedAt: now.addingTimeInterval(Self.alphaUpdatedOffset)
         )
         let betaProject = ProjectResourceConfig(
             name: Self.betaProjectName,
             rootDirectoryURL: betaURL,
-            updatedAt: now.addingTimeInterval(-60)
+            updatedAt: now.addingTimeInterval(Self.betaUpdatedOffset)
         )
 
         let nestedSessionID = UUID()
@@ -93,7 +106,7 @@ struct SidebarViewModelTests {
         let nestedManifest = AgentSessionManifest(
             sessionID: nestedSessionID,
             title: Self.nestedProjectChatTitle,
-            updatedAt: now.addingTimeInterval(-10),
+            updatedAt: now.addingTimeInterval(Self.nestedSessionOffset),
             authority: nestedAuthority,
             projectID: alphaProject.id
         )
@@ -102,7 +115,7 @@ struct SidebarViewModelTests {
         let recentScratchManifest = AgentSessionManifest(
             sessionID: recentScratchID,
             title: Self.recentScratchTitle,
-            updatedAt: now.addingTimeInterval(-20),
+            updatedAt: now.addingTimeInterval(Self.recentScratchOffset),
             authority: WorkspaceAuthority(sessionID: recentScratchID, mode: .scratch(sessionID: recentScratchID), rootDirectoryURL: alphaURL)
         )
 
@@ -110,7 +123,7 @@ struct SidebarViewModelTests {
         let pinnedScratchManifest = AgentSessionManifest(
             sessionID: pinnedScratchID,
             title: Self.pinnedScratchTitle,
-            updatedAt: now.addingTimeInterval(-600),
+            updatedAt: now.addingTimeInterval(Self.pinnedScratchOffset),
             authority: WorkspaceAuthority(sessionID: pinnedScratchID, mode: .scratch(sessionID: pinnedScratchID), rootDirectoryURL: alphaURL),
             isPinned: true
         )
@@ -119,7 +132,7 @@ struct SidebarViewModelTests {
         let archivedScratchManifest = AgentSessionManifest(
             sessionID: archivedScratchID,
             title: Self.archivedScratchTitle,
-            updatedAt: now.addingTimeInterval(-5),
+            updatedAt: now.addingTimeInterval(Self.archivedScratchOffset),
             authority: WorkspaceAuthority(sessionID: archivedScratchID, mode: .scratch(sessionID: archivedScratchID), rootDirectoryURL: alphaURL),
             isArchived: true
         )
@@ -207,9 +220,9 @@ struct SidebarViewModelTests {
         #expect(renamedPair?.1 == Self.expectedTrimmedRenamedTitle)
 
         let refDate = Date()
-        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(-15), relativeTo: refDate) == AppStrings.sidebarTimeJustNow)
-        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(-660), relativeTo: refDate) == "11m")
-        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(-14_400), relativeTo: refDate) == "4h")
-        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(-345_600), relativeTo: refDate) == "4d")
+        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(Self.justNowOffset), relativeTo: refDate) == AppStrings.sidebarTimeJustNow)
+        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(Self.elevenMinutesOffset), relativeTo: refDate) == Self.expectedElevenMinutesText)
+        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(Self.fourHoursOffset), relativeTo: refDate) == Self.expectedFourHoursText)
+        #expect(SidebarRelativeTimeFormatter.format(from: refDate.addingTimeInterval(Self.fourDaysOffset), relativeTo: refDate) == Self.expectedFourDaysText)
     }
 }

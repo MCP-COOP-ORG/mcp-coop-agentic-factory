@@ -35,6 +35,7 @@ struct SessionCatalogServiceTests {
     private static let customRenamedTitle = "Custom Pinned Title"
     private static let secondPromptLine = "Follow-up prompt that must not overwrite custom title"
     private static let largePayloadChar = "Z"
+    private static let samplePromptPreview = "preview"
     private static let extraBlobBytes = 512
 
     @Test("AC-2: ProjectConfigStore deduplicates by canonical root path, updates timestamp, and deletes config without removing user folder")
@@ -112,7 +113,7 @@ struct SessionCatalogServiceTests {
         let promptEvent = AgentSessionEvent(
             sessionID: legacyID,
             actorTag: .mainAgent,
-            payload: .userPromptSubmitted(promptPreview: "preview", blobReference: blobRef)
+            payload: .userPromptSubmitted(promptPreview: Self.samplePromptPreview, blobReference: blobRef)
         )
         try await store.appendEvent(promptEvent)
 

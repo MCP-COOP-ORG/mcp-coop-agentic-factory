@@ -3,13 +3,15 @@
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Components
 //  Универсальный переиспользуемый заголовок секции сайдбара (Projects / Conversations)
+//  Навигация для ИИ (Related Files):
+//  - Корневое представление сайдбара: Features/Sidebar/Views/SidebarView.swift
+//  - Иконочные кнопки действий секции: Core/Components/AppIconButton.swift
 //
 
 import SwiftUI
 
 /// Единый нативный заголовок секции с названием, шевроном раскрытия `>` сразу после текста
-/// и произвольным набором кнопок действий справа (DRY / SRP).
-/// Не зависит от глобального состояния или `FocusedValues` — вся координация передаётся через замыкание `onHeaderTap`.
+/// и произвольным набором кнопок действий справа (`DRY` / `SRP`).
 struct SidebarSectionHeader<TrailingActions: View>: View {
     let title: String
     @Binding var isExpanded: Bool
@@ -22,7 +24,6 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
 
     var body: some View {
         HStack(spacing: theme.dimensions.sidebarSectionContentSpacing) {
-            // Левая кнопка: Заголовок секции + шеврон сразу после названия
             Button {
                 onHeaderTap?()
                 withAnimation(AppAnimations.sidebarTransition) {
@@ -49,15 +50,10 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(headerAccessibilityID)
-            .onHover { hovering in
-                withAnimation(AppAnimations.microInteraction) {
-                    isHeaderHovered = hovering
-                }
-            }
+            .onHover { isHeaderHovered = $0 }
 
             Spacer(minLength: theme.dimensions.sidebarSectionContentSpacing)
 
-            // Правая группа кнопок действий секции с единым интервалом theme.dimensions.iconGroupSpacing
             HStack(spacing: theme.dimensions.iconGroupSpacing) {
                 trailingActions()
             }
@@ -75,13 +71,11 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
             AppIconButton(
                 systemImage: AppSymbols.filter,
                 tooltip: AppStrings.filterProjectsTooltip,
-                controlSize: .small,
                 action: {}
             )
             AppIconButton(
                 systemImage: AppSymbols.newFolder,
                 tooltip: AppStrings.newProjectTooltip,
-                controlSize: .small,
                 action: {}
             )
         }
@@ -90,7 +84,6 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
             AppIconButton(
                 systemImage: AppSymbols.plus,
                 tooltip: AppStrings.newConversationTooltip,
-                controlSize: .small,
                 action: {}
             )
         }

@@ -2,14 +2,42 @@
 //  SidebarActionRowButton.swift
 //  MCP Coop: Agentic Factory
 //  Core/Components
-//  Единая переиспользуемая кнопка-строка навигации для главного сайдбара и бокового меню настроек (DRY / KISS)
+//  Единая переиспользуемая кнопка-строка навигации и общий модификатор хрома интерактивной строки сайдбара (DRY / KISS / Zero Layout Jump)
+//  Навигация для ИИ (Related Files):
+//  - Иконочная кнопка и слот 24×24pt: Core/Components/AppIconButton.swift
+//  - Строки проектов, разговоров и архива: Features/Sidebar/Components/SidebarProjectRowView.swift, Features/Sidebar/Components/SidebarConversationRowView.swift, Features/Sidebar/Components/SidebarArchivedGroupView.swift
 //
 
 import SwiftUI
 
-/// Универсальная адаптивная кнопка-строка навигации без стеклянной обводки (DRY):
-/// - В развёрнутом режиме (`isCompact == false`) занимает всю ширину колонки с поддержкой `isSelected` и `isHovered`,
-///   опциональной иконкой `systemImage` и показом тултипа только если текст строки не помещается (или если задана подсказка с шорткатом, отличная от `title`).
+/// Общий модификатор геометрии и ховер-окаёмки интерактивной строки сайдбара (`rowContentHeight = 24pt`, единые отступы и `surfaceHover`).
+private struct SidebarInteractiveRowChromeModifier: ViewModifier {
+    let isHighlighted: Bool
+
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: theme.dimensions.sidebar.rowContentHeight)
+            .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
+            .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
+            .background(
+                RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
+                    .fill(isHighlighted ? theme.surfaceHover : Color.clear)
+            )
+            .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    /// Применяет фиксированную высоту и ховер-фон строки сайдбара (`100% DRY` между всеми типами строк `Sidebar` и `Settings`).
+    func sidebarInteractiveRowChrome(isHighlighted: Bool) -> some View {
+        modifier(SidebarInteractiveRowChromeModifier(isHighlighted: isHighlighted))
+    }
+}
+
+/// Универсальная адаптивная кнопка-строка навигации без стеклянной обводки (`DRY`):
+/// - В развёрнутом режиме (`isCompact == false`) занимает всю ширину колонки с поддержкой `isSelected` и `isHovered`.
 /// - В компактной полоске (`isCompact == true`) отображает только иконку с тултипом.
 struct SidebarActionRowButton: View {
     let title: String
@@ -26,8 +54,6 @@ struct SidebarActionRowButton: View {
         isHovered || isSelected
     }
 
-    /// Если в развёрнутом режиме передан `tooltip` с горячей клавишей (например, `"New Conversation (⌘N)"`), отличный от `title`,
-    /// показываем его на кнопке; если `tooltip` совпадает с `title` или пустой — тултип покажется автоматически через `AppTruncatedTextView` только при усечении текста.
     private var explicitShortcutTooltip: String {
         guard !tooltip.isEmpty, tooltip != title else {
             return ""
@@ -50,14 +76,10 @@ struct SidebarActionRowButton: View {
             Button(action: action) {
                 HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
                     if let systemImage {
-                        Image(systemName: systemImage)
-                            .font(theme.typography.body)
-                            .imageScale(.medium)
-                            .frame(
-                                width: theme.dimensions.sidebar.iconSlotSize,
-                                height: theme.dimensions.sidebar.iconSlotSize,
-                                alignment: .center
-                            )
+                        AppSidebarIconSlotView(
+                            systemImage: systemImage,
+                            foregroundStyle: isHighlighted ? theme.textPrimary : theme.textSecondary
+                        )
                     }
                     AppTruncatedTextView(
                         title,
@@ -67,23 +89,13 @@ struct SidebarActionRowButton: View {
                         tooltipText: tooltip.isEmpty ? title : tooltip
                     )
                 }
-                .frame(height: theme.dimensions.sidebar.rowContentHeight)
-                .foregroundStyle(isHighlighted ? theme.textPrimary : theme.textSecondary)
-                .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
-                .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
-                        .fill(isHighlighted ? theme.surfaceHover : Color.clear)
-                )
-                .contentShape(Rectangle())
+                .sidebarInteractiveRowChrome(isHighlighted: isHighlighted)
             }
             .buttonStyle(.plain)
             .controlSize(.large)
             .help(explicitShortcutTooltip)
-            .onHover { hovering in
-                isHovered = hovering
-            }
+            .onHover { isHovered = $0 }
         }
     }
 }

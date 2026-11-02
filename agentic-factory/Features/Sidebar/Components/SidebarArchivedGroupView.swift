@@ -34,10 +34,7 @@ struct SidebarArchivedGroupView: View {
                 if isExpanded {
                     VStack(alignment: .leading, spacing: theme.dimensions.sidebarSectionContentSpacing) {
                         ForEach(archivedConversations) { conversation in
-                            SidebarConversationRowView(
-                                item: conversation,
-                                viewModel: viewModel
-                            )
+                            SidebarConversationRowView(item: conversation, viewModel: viewModel)
                         }
                     }
                     .padding(.leading, theme.dimensions.sidebar.projectChildrenLeadingIndent)
@@ -49,15 +46,10 @@ struct SidebarArchivedGroupView: View {
     private var archiveFolderHeaderRow: some View {
         Button(action: onToggleExpand) {
             HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
-                Image(systemName: AppSymbols.archive)
-                    .font(theme.typography.body)
-                    .imageScale(.medium)
-                    .foregroundStyle(isHovered ? theme.textPrimary : theme.textMuted)
-                    .frame(
-                        width: theme.dimensions.sidebar.iconSlotSize,
-                        height: theme.dimensions.sidebar.iconSlotSize,
-                        alignment: .center
-                    )
+                AppSidebarIconSlotView(
+                    systemImage: AppSymbols.archive,
+                    foregroundStyle: isHovered ? theme.textPrimary : theme.textMuted
+                )
 
                 AppTruncatedTextView(
                     folderTitle,
@@ -80,20 +72,11 @@ struct SidebarArchivedGroupView: View {
 
                 Spacer(minLength: .zero)
             }
-            .frame(height: theme.dimensions.sidebar.rowContentHeight)
-            .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
-            .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
-                    .fill(isHovered ? theme.surfaceHover : Color.clear)
-            )
-            .contentShape(Rectangle())
+            .sidebarInteractiveRowChrome(isHighlighted: isHovered)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(accessibilityID)
-        .onHover { hovering in
-            isHovered = hovering
-        }
+        .onHover { isHovered = $0 }
     }
 }

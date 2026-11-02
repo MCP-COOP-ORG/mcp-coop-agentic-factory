@@ -249,15 +249,10 @@ public final class WorkspaceRuntimeCoordinator {
             manifest.updatedAt = Date()
         }
         if updated?.isArchived == true, activeSessionID == id {
-            let allManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
-            if let nextActive = allManifests.first(where: { !$0.isArchived && $0.sessionID != id }) {
-                _ = try? await switchToSession(
-                    sessionID: nextActive.sessionID,
-                    activeHookTileIDs: activeHookTileIDs
-                )
-            } else {
-                _ = try? await startNewSession(activeHookTileIDs: activeHookTileIDs)
-            }
+            await activateNextAvailableOrStartScratchSession(
+                excludingSessionID: id,
+                activeHookTileIDs: activeHookTileIDs
+            )
         } else {
             await refreshSidebarCatalog()
         }
@@ -276,15 +271,10 @@ public final class WorkspaceRuntimeCoordinator {
         let wasActiveSession = (activeSessionID == id)
         try? await kernel.deleteSession(sessionID: id)
         if wasActiveSession {
-            let remainingManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
-            if let nextManifest = remainingManifests.first(where: { !$0.isArchived }) ?? remainingManifests.first {
-                _ = try? await switchToSession(
-                    sessionID: nextManifest.sessionID,
-                    activeHookTileIDs: activeHookTileIDs
-                )
-            } else {
-                _ = try? await startNewSession(activeHookTileIDs: activeHookTileIDs)
-            }
+            await activateNextAvailableOrStartScratchSession(
+                excludingSessionID: id,
+                activeHookTileIDs: activeHookTileIDs
+            )
         } else {
             await refreshSidebarCatalog()
         }
@@ -308,6 +298,21 @@ public final class WorkspaceRuntimeCoordinator {
     }
 
     // MARK: - Приватные помощники синхронизации состояния
+
+    private func activateNextAvailableOrStartScratchSession(
+        excludingSessionID: UUID? = nil,
+        activeHookTileIDs: [String]
+    ) async {
+        let allManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
+        if let nextActive = allManifests.first(where: { !$0.isArchived && $0.sessionID != excludingSessionID }) {
+            _ = try? await switchToSession(
+                sessionID: nextActive.sessionID,
+                activeHookTileIDs: activeHookTileIDs
+            )
+        } else {
+            _ = try? await startNewSession(activeHookTileIDs: activeHookTileIDs)
+        }
+    }
 
     private func replaySessionStateAndRefreshCatalog(for sessionID: UUID) async {
         let history = (try? await catalogService.loadConversationHistory(sessionID: sessionID)) ?? [:]

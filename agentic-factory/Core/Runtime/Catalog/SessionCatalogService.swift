@@ -37,14 +37,22 @@ nonisolated public struct SessionCatalogService: Sendable {
 
     /// Регистрирует новую папку проекта или обновляет `updatedAt` существующего паспорта при совпадении канонического пути (`AC-2`).
     @discardableResult
-    public func registerOrUpdateProject(at directoryURL: URL) throws -> ProjectResourceConfig {
+    public func registerOrUpdateProject(
+        at directoryURL: URL,
+        preferredID: UUID? = nil,
+        capabilities: WorkspaceCapability = .defaultProjectCapabilities
+    ) throws -> ProjectResourceConfig {
         let canonicalURL = directoryURL.resolvingSymlinksInPath().standardizedFileURL
         if var existing = try projectConfigStore.findProjectConfig(matchingRootPath: canonicalURL.path) {
             existing.updatedAt = Date()
             try projectConfigStore.saveProjectConfig(existing)
             return existing
         }
-        let created = ProjectResourceConfig(rootDirectoryURL: canonicalURL)
+        let created = ProjectResourceConfig(
+            id: preferredID ?? UUID(),
+            rootDirectoryURL: canonicalURL,
+            capabilities: capabilities
+        )
         try projectConfigStore.saveProjectConfig(created)
         return created
     }

@@ -86,7 +86,6 @@ public struct ThemeDimensions: Sendable {
         public let projectChildrenLeadingIndent: CGFloat = 18
         public let rowTrailingAccessorySpacing: CGFloat = 4
         public let unreadIndicatorDotSize: CGFloat = 6
-        public let pinnedIndicatorIconSize: CGFloat = 13
         public let compactRailItemSpacing: CGFloat = 8
         public let compactRailDividerWidth: CGFloat = 24
         public let compactRailDividerVerticalPadding: CGFloat = 4

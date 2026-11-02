@@ -74,17 +74,8 @@ struct SidebarConversationRowView: View {
                 trailingStatusOrActions
             }
         }
-        .frame(height: theme.dimensions.sidebar.rowContentHeight)
-        .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
-        .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
-        .background(
-            RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
-                .fill(isHighlighted ? theme.surfaceHover : Color.clear)
-        )
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            isHovered = hovering
-        }
+        .sidebarInteractiveRowChrome(isHighlighted: isHighlighted)
+        .onHover { isHovered = $0 }
         .contextMenu { conversationMenuContent }
     }
 
@@ -96,9 +87,7 @@ struct SidebarConversationRowView: View {
             HStack(spacing: theme.dimensions.iconGroupSpacing) {
                 AppIconMenu(
                     systemImage: AppSymbols.moreActions,
-                    tooltip: AppStrings.sidebarConversationMoreActionsTooltip,
-                    controlSize: .regular,
-                    imageScale: .medium
+                    tooltip: AppStrings.sidebarConversationMoreActionsTooltip
                 ) {
                     conversationMenuContent
                 }
@@ -107,8 +96,6 @@ struct SidebarConversationRowView: View {
                 AppIconButton(
                     systemImage: item.isPinned ? AppSymbols.tilePinFilled : AppSymbols.tilePinOutline,
                     tooltip: item.isPinned ? AppStrings.sidebarConversationUnpin : AppStrings.sidebarConversationPin,
-                    controlSize: .regular,
-                    imageScale: .medium,
                     symbolRotationDegrees: item.isPinned
                         ? AppAnimations.tilePinnedTiltDegrees
                         : AppAnimations.tileUnpinnedTiltDegrees
@@ -119,9 +106,7 @@ struct SidebarConversationRowView: View {
 
                 AppIconButton(
                     systemImage: item.isArchived ? AppSymbols.unarchive : AppSymbols.archive,
-                    tooltip: item.isArchived ? AppStrings.sidebarConversationUnarchive : AppStrings.sidebarConversationArchive,
-                    controlSize: .regular,
-                    imageScale: .medium
+                    tooltip: item.isArchived ? AppStrings.sidebarConversationUnarchive : AppStrings.sidebarConversationArchive
                 ) {
                     viewModel.toggleArchiveConversation(id: item.id)
                 }
@@ -131,16 +116,11 @@ struct SidebarConversationRowView: View {
         } else {
             HStack(spacing: theme.dimensions.iconGroupSpacing) {
                 if item.isPinned {
-                    Image(systemName: AppSymbols.tilePinFilled)
-                        .font(theme.typography.body)
-                        .imageScale(.medium)
-                        .foregroundStyle(theme.textSecondary.opacity(AppAnimations.tilePinPinnedGrayOpacity))
-                        .rotationEffect(.degrees(AppAnimations.tilePinnedTiltDegrees))
-                        .frame(
-                            width: theme.dimensions.sidebar.iconSlotSize,
-                            height: theme.dimensions.sidebar.iconSlotSize,
-                            alignment: .center
-                        )
+                    AppSidebarIconSlotView(
+                        systemImage: AppSymbols.tilePinFilled,
+                        foregroundStyle: theme.textSecondary.opacity(AppAnimations.tilePinPinnedGrayOpacity),
+                        rotationDegrees: AppAnimations.tilePinnedTiltDegrees
+                    )
                 }
 
                 Text(item.relativeTimeText)

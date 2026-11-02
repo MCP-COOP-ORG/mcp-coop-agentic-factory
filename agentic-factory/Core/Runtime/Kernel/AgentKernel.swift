@@ -424,18 +424,11 @@ public actor AgentKernel {
         preferredProjectID: UUID? = nil
     ) -> UUID? {
         guard !authority.mode.isScratch else { return nil }
-        if var existing = try? projectConfigStore.findProjectConfig(matchingRootPath: authority.rootDirectoryPath) {
-            existing.updatedAt = Date()
-            try? projectConfigStore.saveProjectConfig(existing)
-            return existing.id
-        }
-        let config = ProjectResourceConfig(
-            id: preferredProjectID ?? authority.sessionID,
-            rootDirectoryURL: authority.rootDirectoryURL,
+        return try? catalogService.registerOrUpdateProject(
+            at: authority.rootDirectoryURL,
+            preferredID: preferredProjectID ?? authority.sessionID,
             capabilities: authority.capabilities
-        )
-        try? projectConfigStore.saveProjectConfig(config)
-        return config.id
+        ).id
     }
 
     private func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {

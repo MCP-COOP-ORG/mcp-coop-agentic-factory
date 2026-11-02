@@ -89,8 +89,6 @@ struct SidebarView: View {
                 AppIconMenu(
                     systemImage: AppSymbols.filter,
                     tooltip: AppStrings.filterProjectsTooltip,
-                    controlSize: .regular,
-                    imageScale: .medium,
                     isActive: viewModel.projectFilterState.showArchived
                 ) {
                     ForEach(SidebarProjectSortOrder.allCases) { sortOrder in
@@ -118,8 +116,6 @@ struct SidebarView: View {
                 AppIconButton(
                     systemImage: AppSymbols.newFolder,
                     tooltip: AppStrings.newProjectTooltip,
-                    controlSize: .regular,
-                    imageScale: .medium,
                     action: viewModel.createNewProject
                 )
                 .accessibilityIdentifier(AppAccessibilityIDs.newProjectButton)
@@ -144,8 +140,6 @@ struct SidebarView: View {
                 AppIconButton(
                     systemImage: AppSymbols.plus,
                     tooltip: AppStrings.newConversationTooltip,
-                    controlSize: .regular,
-                    imageScale: .medium,
                     action: viewModel.createNewConversation
                 )
                 .accessibilityIdentifier(AppAccessibilityIDs.sectionConversationsNewButton)
