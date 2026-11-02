@@ -48,6 +48,16 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let inlineBlobThresholdBytes: Int = 65_536
     /// Максимальная длина текстового превью при выносе крупного блоба.
     public static let previewMaxCharacters: Int = 256
+    /// Максимальная длина автоматически формируемого заголовка сессии по первому промпту (`AC-6`).
+    public static let sessionAutoTitleMaxCharacters: Int = 48
+    /// Количество секунд в одной минуте для расчёта компактного относительного времени (`AC-6`).
+    public static let secondsPerMinute: Int = 60
+    /// Количество минут в одном часе для расчёта компактного относительного времени (`AC-6`).
+    public static let minutesPerHour: Int = 60
+    /// Количество часов в одних сутках для расчёта компактного относительного времени (`AC-6`).
+    public static let hoursPerDay: Int = 24
+    /// Количество суток в одной неделе для расчёта компактного относительного времени (`AC-6`).
+    public static let daysPerWeek: Int = 7
     /// Таймаут по умолчанию для изолированного процесса или хука (`10 000 мс`).
     public static let defaultProcessTimeoutMilliseconds: Int = SandboxCommandSpec.defaultTimeoutMilliseconds
     /// Ёмкость кольцевого буфера подписчиков `AgentEventBus` (`256` событий — `AC-8`).

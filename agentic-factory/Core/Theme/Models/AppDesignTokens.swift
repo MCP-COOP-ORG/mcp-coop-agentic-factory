@@ -28,6 +28,17 @@ nonisolated public enum AppSymbols {
     public static let conversations = "bubble.left.and.bubble.right"
     public static let settings = "gearshape"
     public static let close = "xmark"
+    public static let moreActions = "ellipsis"
+    public static let archive = "archivebox"
+    public static let unarchive = "tray.and.arrow.up"
+    public static let delete = "trash"
+    public static let rename = "pencil"
+    public static let copy = "doc.on.doc"
+    public static let markUnread = "bubble.left.and.exclamationmark.bubble.right"
+    public static let markRead = "checkmark.bubble"
+    public static let revealInFinder = "folder.badge.gearshape"
+    public static let moveToProject = "folder.badge.plus"
+    public static let checkmark = "checkmark"
 
     // MARK: Центральная рабочая область (Workspace)
     public static let workspace = "square.split.2x2"

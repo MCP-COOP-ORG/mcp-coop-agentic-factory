@@ -21,11 +21,13 @@ nonisolated public protocol ScratchWorkspaceProviding: Sendable {
     func cleanupEmptyScratchDirectoryIfNeeded(for authority: WorkspaceAuthority) -> Bool
 }
 
-/// Контракт персистентного хранения паспортов подключённых проектов (`~/.mcp-coop/config/projects/<id>.json` — `AC-1`).
+/// Контракт персистентного хранения паспортов подключённых проектов (`~/.mcp-coop/config/projects/<id>.json` — `AC-1`, `AC-2`).
 nonisolated public protocol ProjectConfigStoring: Sendable {
     func saveProjectConfig(_ config: ProjectResourceConfig) throws
     func loadProjectConfig(id: UUID) throws -> ProjectResourceConfig?
     func loadAllProjectConfigs() throws -> [ProjectResourceConfig]
+    func deleteProjectConfig(id: UUID) throws
+    func findProjectConfig(matchingRootPath canonicalPath: String) throws -> ProjectResourceConfig?
 }
 
 /// Контракт канонизации путей и защиты границ рабочей области от выхода за пределы корня (`../../`),
@@ -111,6 +113,12 @@ nonisolated public protocol SessionEventStoring: Sendable {
     /// Загружает манифест существующей сессии.
     func loadManifest(sessionID: UUID) async throws -> AgentSessionManifest?
 
+    /// Загружает все манифесты сессий из `~/.mcp-coop/sessions/`, отсортированные по закреплению (`isPinned`) и дате обновления (`updatedAt`).
+    func loadAllManifests() async throws -> [AgentSessionManifest]
+
+    /// Удаляет директорию сессии `<sessionsRootURL>/<sessionID.uuidString>` с диска.
+    func deleteSession(sessionID: UUID) async throws
+
     /// Дописывает событие в конец файла `events-<agentCode>.jsonl` (`O(1) append-only`).
     func appendEvent(_ event: AgentSessionEvent) async throws
 
@@ -119,6 +127,9 @@ nonisolated public protocol SessionEventStoring: Sendable {
 
     /// Сохраняет крупный текстовый блок (`> 64 KB`) в `blobs/<sha256>.blob` или возвращает `nil`, если размер меньше порога.
     func offloadBlobIfNeeded(text: String, sessionID: UUID) async throws -> SessionBlobReference?
+
+    /// Загружает полный текст вынесенного блоба (`> 64 KB`) по ссылке `reference` или возвращает `nil`, если блоб недоступен.
+    func loadBlobText(reference: SessionBlobReference, sessionID: UUID) async throws -> String?
 }
 
 // MARK: - AC-8: CQRS-контракт подписчика личной базы знаний пользователя

@@ -42,4 +42,6 @@ public enum AppShortcuts: Sendable {
     public static let newConversationKey: KeyEquivalent = "n"
     public static let searchKey: KeyEquivalent = "f"
     public static let settingsKey: KeyEquivalent = ","
+    public static let pinConversationKey: KeyEquivalent = "p"
+    public static let archiveConversationKey: KeyEquivalent = "a"
 }

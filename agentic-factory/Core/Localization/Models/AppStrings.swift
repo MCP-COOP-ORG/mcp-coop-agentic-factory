@@ -406,6 +406,222 @@ public enum AppStrings {
         )
     }
 
+    public static var sidebarProjectEmptyConversations: String {
+        LanguageManager.shared.localized(
+            "sidebar.projects.emptyConversations",
+            defaultValue: "No conversations yet",
+            comment: "Muted placeholder shown inside an expanded project folder when it has no conversations"
+        )
+    }
+
+    public static var sidebarFilterSortByRecent: String {
+        LanguageManager.shared.localized(
+            "sidebar.filter.sortByRecent",
+            defaultValue: "Sort by Recent",
+            comment: "Menu option in the Projects filter menu to sort projects by recent activity"
+        )
+    }
+
+    public static var sidebarFilterSortByName: String {
+        LanguageManager.shared.localized(
+            "sidebar.filter.sortByName",
+            defaultValue: "Sort by Name",
+            comment: "Menu option in the Projects filter menu to sort projects alphabetically by name"
+        )
+    }
+
+    public static var sidebarFilterShowArchived: String {
+        LanguageManager.shared.localized(
+            "sidebar.filter.showArchived",
+            defaultValue: "Show Archived",
+            comment: "Toggle option in the Projects filter menu to show or hide archived conversations"
+        )
+    }
+
+    // MARK: Контекстное меню и быстрые действия папки проекта (Sidebar Project Actions)
+    public static var sidebarProjectNewConversationTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.newConversationTooltip",
+            defaultValue: "New Conversation in Project",
+            comment: "Tooltip for the + button on a hovered project row in the sidebar"
+        )
+    }
+
+    public static var sidebarProjectMoreActionsTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.moreActionsTooltip",
+            defaultValue: "Project Actions",
+            comment: "Tooltip for the more actions (...) button on a hovered project row"
+        )
+    }
+
+    public static var sidebarProjectCopyName: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.copyName",
+            defaultValue: "Copy Project Name",
+            comment: "Context menu action to copy the project folder name"
+        )
+    }
+
+    public static var sidebarProjectCopyPath: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.copyPath",
+            defaultValue: "Copy Project Path",
+            comment: "Context menu action to copy the full canonical project folder path"
+        )
+    }
+
+    public static var sidebarProjectSettings: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.settings",
+            defaultValue: "Project Settings",
+            comment: "Context menu action to open Settings for the selected project"
+        )
+    }
+
+    public static var sidebarProjectRevealInFinder: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.revealInFinder",
+            defaultValue: "Reveal in Finder",
+            comment: "Context menu action to reveal the project folder in macOS Finder"
+        )
+    }
+
+    public static var sidebarProjectDelete: String {
+        LanguageManager.shared.localized(
+            "sidebar.project.delete",
+            defaultValue: "Delete Project",
+            comment: "Context menu action to remove the project from the sidebar list"
+        )
+    }
+
+    // MARK: Контекстное меню и быстрые действия разговора (Sidebar Conversation Actions)
+    public static var sidebarConversationMoreActionsTooltip: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.moreActionsTooltip",
+            defaultValue: "Conversation Actions",
+            comment: "Tooltip for the more actions (...) button on a hovered conversation row"
+        )
+    }
+
+    public static var sidebarConversationRename: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.rename",
+            defaultValue: "Rename",
+            comment: "Context menu action to rename a conversation"
+        )
+    }
+
+    public static var sidebarConversationPin: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.pin",
+            defaultValue: "Pin",
+            comment: "Context menu action and tooltip to pin a conversation"
+        )
+    }
+
+    public static var sidebarConversationUnpin: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.unpin",
+            defaultValue: "Unpin",
+            comment: "Context menu action and tooltip to unpin a conversation"
+        )
+    }
+
+    public static var sidebarConversationMarkUnread: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.markUnread",
+            defaultValue: "Mark Unread",
+            comment: "Context menu action to mark a conversation as unread"
+        )
+    }
+
+    public static var sidebarConversationMarkRead: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.markRead",
+            defaultValue: "Mark Read",
+            comment: "Context menu action to mark an unread conversation as read"
+        )
+    }
+
+    public static var sidebarConversationCopyMenu: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.copyMenu",
+            defaultValue: "Copy",
+            comment: "Submenu title for copying conversation attributes"
+        )
+    }
+
+    public static var sidebarConversationCopyName: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.copyName",
+            defaultValue: "Conversation Name",
+            comment: "Submenu action to copy the conversation title"
+        )
+    }
+
+    public static var sidebarConversationCopyID: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.copyID",
+            defaultValue: "Conversation ID",
+            comment: "Submenu action to copy the conversation UUID"
+        )
+    }
+
+    public static var sidebarConversationCopyProjectName: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.copyProjectName",
+            defaultValue: "Project Name",
+            comment: "Submenu action to copy the associated project name"
+        )
+    }
+
+    public static var sidebarConversationMoveToProjectMenu: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.moveToProjectMenu",
+            defaultValue: "Move to Project",
+            comment: "Submenu title to promote a standalone Scratch conversation into a connected project folder"
+        )
+    }
+
+    public static var sidebarConversationArchive: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.archive",
+            defaultValue: "Archive",
+            comment: "Context menu action and tooltip to archive a conversation"
+        )
+    }
+
+    public static var sidebarConversationUnarchive: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.unarchive",
+            defaultValue: "Unarchive",
+            comment: "Context menu action and tooltip to unarchive a conversation"
+        )
+    }
+
+    public static var sidebarConversationDelete: String {
+        LanguageManager.shared.localized(
+            "sidebar.conversation.delete",
+            defaultValue: "Delete",
+            comment: "Context menu action to permanently delete a conversation"
+        )
+    }
+
+    // MARK: Компактные метки относительного времени (Sidebar Relative Time)
+    public static var sidebarTimeJustNow: String {
+        LanguageManager.shared.localized(
+            "sidebar.time.now",
+            defaultValue: "now",
+            comment: "Compact relative time label for less than 1 minute ago"
+        )
+    }
+
+    nonisolated public static let sidebarTimeMinutesSuffix = "m"
+    nonisolated public static let sidebarTimeHoursSuffix = "h"
+    nonisolated public static let sidebarTimeDaysSuffix = "d"
+    nonisolated public static let sidebarTimeWeeksSuffix = "w"
+
     // MARK: Настройки (Settings)
     public static var settingsTitle: String {
         LanguageManager.shared.localized(
@@ -495,6 +711,14 @@ public enum AppStrings {
             "settings.conversations.subtitle",
             defaultValue: "Configure standalone conversation defaults and history retention.",
             comment: "Subtitle description on the standalone Conversations settings page"
+        )
+    }
+
+    public static var settingsProjectSubtitle: String {
+        LanguageManager.shared.localized(
+            "settings.project.subtitle",
+            defaultValue: "Configure workspace capabilities, sandbox boundaries, and project rules.",
+            comment: "Subtitle description on a connected project's settings page"
         )
     }
 

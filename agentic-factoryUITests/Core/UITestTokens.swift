@@ -52,6 +52,11 @@ enum UITestTokens {
 
         static let projectsSectionHeader = "sidebar.section.projects"
         static let conversationsSectionHeader = "sidebar.section.conversations"
+        static let projectsFilterButton = "sidebar.projects.filterButton"
+        static let newProjectButton = "sidebar.projects.newButton"
+        static let sectionConversationsNewButton = "sidebar.conversations.newButton"
+        static let projectRowPrefix = "sidebar.project.row."
+        static let conversationRowPrefix = "sidebar.conversation.row."
 
         // MARK: Центральная рабочая область (Workspace & Top Area: Agents + Pipeline / Harness / Context)
         static let workspaceTitle = "workspace.title"

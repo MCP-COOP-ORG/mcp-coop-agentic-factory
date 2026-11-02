@@ -66,13 +66,54 @@ public actor JSONLSessionEventStore: SessionEventStoring {
 
     /// Загружает манифест существующей сессии или возвращает `nil`, если `manifest.json` ещё не создан.
     public func loadManifest(sessionID: UUID) async throws -> AgentSessionManifest? {
-        let targetURL = sessionDirectoryURL(for: sessionID)
-            .appendingPathComponent(SandboxTokens.sessionManifestFileName, isDirectory: false)
+        let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
+        let targetURL = directoryURL.appendingPathComponent(SandboxTokens.sessionManifestFileName, isDirectory: false)
         guard FileManager.default.fileExists(atPath: targetURL.path) else {
             return nil
         }
         let data = try Data(contentsOf: targetURL)
         return try decoder.decode(AgentSessionManifest.self, from: data)
+    }
+
+    /// Загружает все манифесты сессий из `<sessionsRootURL>`, отсортированные по закреплению (`isPinned`) и времени обновления (`updatedAt` по убыванию).
+    public func loadAllManifests() async throws -> [AgentSessionManifest] {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: sessionsRootURL.path) else {
+            return []
+        }
+        let directoryURLs = try fileManager.contentsOfDirectory(
+            at: sessionsRootURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )
+        var manifests: [AgentSessionManifest] = []
+        for directoryURL in directoryURLs {
+            let manifestURL = directoryURL.appendingPathComponent(
+                SandboxTokens.sessionManifestFileName,
+                isDirectory: false
+            )
+            guard fileManager.fileExists(atPath: manifestURL.path),
+                  let data = try? Data(contentsOf: manifestURL),
+                  let manifest = try? decoder.decode(AgentSessionManifest.self, from: data) else {
+                continue
+            }
+            manifests.append(manifest)
+        }
+        return manifests.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned {
+                return lhs.isPinned && !rhs.isPinned
+            }
+            return lhs.updatedAt > rhs.updatedAt
+        }
+    }
+
+    /// Удаляет директорию сессии `<sessionsRootURL>/<sessionID.uuidString>` с диска, если она существует.
+    public func deleteSession(sessionID: UUID) async throws {
+        let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
+        guard FileManager.default.fileExists(atPath: directoryURL.path) else {
+            return
+        }
+        try FileManager.default.removeItem(at: directoryURL)
     }
 
     // MARK: - SessionEventStoring: Append-Only журнал событий по каждому агенту (AC-7)
@@ -123,6 +164,19 @@ public actor JSONLSessionEventStore: SessionEventStoring {
     public func offloadBlobIfNeeded(text: String, sessionID: UUID) async throws -> SessionBlobReference? {
         let directoryURL = try ensureSessionDirectory(for: sessionID)
         return try blobStore.offloadIfNeeded(text: text, sessionDirectoryURL: directoryURL)
+    }
+
+    /// Загружает полный текст вынесенного блоба (`> 64 KB`) по ссылке `reference` или возвращает `nil`, если файл блоба отсутствует на диске (`AC-5`, `AC-7`).
+    public func loadBlobText(reference: SessionBlobReference, sessionID: UUID) async throws -> String? {
+        let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
+        let blobURL = blobStore.blobFileURL(for: reference.sha256Hex, sessionDirectoryURL: directoryURL)
+        guard FileManager.default.fileExists(atPath: blobURL.path) else {
+            return nil
+        }
+        return try blobStore.loadBlobText(
+            reference: reference,
+            sessionDirectoryURL: sessionDirectoryURL(for: sessionID)
+        )
     }
 
     // MARK: - Приватные помощники

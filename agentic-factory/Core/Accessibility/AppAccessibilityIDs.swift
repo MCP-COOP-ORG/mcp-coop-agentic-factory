@@ -21,6 +21,54 @@ nonisolated public enum AppAccessibilityIDs {
 
     public static let projectsSectionHeader = "sidebar.section.projects"
     public static let conversationsSectionHeader = "sidebar.section.conversations"
+    public static let projectsFilterButton = "sidebar.projects.filterButton"
+    public static let newProjectButton = "sidebar.projects.newButton"
+    public static let sectionConversationsNewButton = "sidebar.conversations.newButton"
+    public static let projectsEmptyConversationsPrefix = "sidebar.project.empty."
+    public static let projectRowPrefix = "sidebar.project.row."
+    public static let projectRowMorePrefix = "sidebar.project.more."
+    public static let projectRowNewChatPrefix = "sidebar.project.newChat."
+    public static let conversationRowPrefix = "sidebar.conversation.row."
+    public static let conversationRowRenameFieldPrefix = "sidebar.conversation.renameField."
+    public static let conversationRowMorePrefix = "sidebar.conversation.more."
+    public static let conversationRowPinPrefix = "sidebar.conversation.pin."
+    public static let conversationRowArchivePrefix = "sidebar.conversation.archive."
+
+    public static func sidebarProjectRow(id: String) -> String {
+        "\(projectRowPrefix)\(id)"
+    }
+
+    public static func sidebarProjectEmptyConversations(id: String) -> String {
+        "\(projectsEmptyConversationsPrefix)\(id)"
+    }
+
+    public static func sidebarProjectMoreButton(id: String) -> String {
+        "\(projectRowMorePrefix)\(id)"
+    }
+
+    public static func sidebarProjectNewChatButton(id: String) -> String {
+        "\(projectRowNewChatPrefix)\(id)"
+    }
+
+    public static func sidebarConversationRow(id: String) -> String {
+        "\(conversationRowPrefix)\(id)"
+    }
+
+    public static func sidebarConversationRenameField(id: String) -> String {
+        "\(conversationRowRenameFieldPrefix)\(id)"
+    }
+
+    public static func sidebarConversationMoreButton(id: String) -> String {
+        "\(conversationRowMorePrefix)\(id)"
+    }
+
+    public static func sidebarConversationPinButton(id: String) -> String {
+        "\(conversationRowPinPrefix)\(id)"
+    }
+
+    public static func sidebarConversationArchiveButton(id: String) -> String {
+        "\(conversationRowArchivePrefix)\(id)"
+    }
 
     // MARK: - Основная рабочая сцена (Workspace & Top Area: Agents + Pipeline / Harness / Context)
     public static let workspaceTitle = "workspace.title"
@@ -194,4 +242,14 @@ nonisolated public enum AppAccessibilityIDs {
 
     public static let settingsNavConversations = "settings.nav.conversations"
     public static let settingsConversationsTitle = "settings.conversations.title"
+    public static let settingsNavProjectPrefix = "settings.nav.project."
+    public static let settingsProjectTitlePrefix = "settings.project.title."
+
+    public static func settingsNavProject(id: String) -> String {
+        "\(settingsNavProjectPrefix)\(id)"
+    }
+
+    public static func settingsProjectTitle(id: String) -> String {
+        "\(settingsProjectTitlePrefix)\(id)"
+    }
 }

@@ -81,6 +81,10 @@ public struct ThemeDimensions: Sendable {
         public let rowIconTextSpacing: CGFloat = 8
         public let sectionHeaderVerticalPadding: CGFloat = 2
         public let sectionHeaderChevronSpacing: CGFloat = 5
+        public let projectChildrenLeadingIndent: CGFloat = 18
+        public let rowTrailingAccessorySpacing: CGFloat = 4
+        public let unreadIndicatorDotSize: CGFloat = 6
+        public let pinnedIndicatorIconSize: CGFloat = 10
         public let compactRailItemSpacing: CGFloat = 8
         public let compactRailDividerWidth: CGFloat = 24
         public let compactRailDividerVerticalPadding: CGFloat = 4
@@ -399,6 +403,8 @@ public struct ThemeTypography: Sendable {
     public var sectionHeader: Font { .subheadline.weight(.medium) }
     public var body: Font { .body }
     public var chevron: Font { .caption2.weight(.semibold) }
+    /// Компактный моноширинный шрифт относительного времени (`11m`, `4h`, `4d`) справа в строках разговоров сайдбара.
+    public var sidebarRelativeTime: Font { .caption.monospacedDigit() }
     /// Моноширинный полужирный шрифт для префикса роли агента (`[MA]:`, `[SA-1]:`) и счётчиков диффа (`+N` / `-M`).
     public var logActorBadge: Font { .caption.monospaced().weight(.semibold) }
     /// Компактный читаемый шрифт для текста сообщения или имени файла внутри карточки инспектора.

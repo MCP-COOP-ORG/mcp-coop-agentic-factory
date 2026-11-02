@@ -160,8 +160,27 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
     public var updatedAt: Date
     public var authority: WorkspaceAuthority
     public var activeAgentCodes: [String]
+    public var projectID: UUID?
+    public var isPinned: Bool
+    public var isArchived: Bool
+    public var isUnread: Bool
+    public var isCustomTitle: Bool
 
     public var id: UUID { sessionID }
+
+    private enum CodingKeys: String, CodingKey {
+        case sessionID
+        case title
+        case createdAt
+        case updatedAt
+        case authority
+        case activeAgentCodes
+        case projectID
+        case isPinned
+        case isArchived
+        case isUnread
+        case isCustomTitle
+    }
 
     public init(
         sessionID: UUID,
@@ -169,7 +188,12 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         authority: WorkspaceAuthority,
-        activeAgentCodes: [String] = [AgentActorTag.mainAgent.code]
+        activeAgentCodes: [String] = [AgentActorTag.mainAgent.code],
+        projectID: UUID? = nil,
+        isPinned: Bool = false,
+        isArchived: Bool = false,
+        isUnread: Bool = false,
+        isCustomTitle: Bool = false
     ) {
         self.sessionID = sessionID
         self.title = title
@@ -177,5 +201,26 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
         self.updatedAt = updatedAt
         self.authority = authority
         self.activeAgentCodes = activeAgentCodes
+        self.projectID = projectID
+        self.isPinned = isPinned
+        self.isArchived = isArchived
+        self.isUnread = isUnread
+        self.isCustomTitle = isCustomTitle
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessionID = try container.decode(UUID.self, forKey: .sessionID)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.createdAt = try container.decode(Date.self, forKey: .createdAt)
+        self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        self.authority = try container.decode(WorkspaceAuthority.self, forKey: .authority)
+        self.activeAgentCodes = try container.decodeIfPresent([String].self, forKey: .activeAgentCodes)
+            ?? [AgentActorTag.mainAgent.code]
+        self.projectID = try container.decodeIfPresent(UUID.self, forKey: .projectID)
+        self.isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+        self.isUnread = try container.decodeIfPresent(Bool.self, forKey: .isUnread) ?? false
+        self.isCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .isCustomTitle) ?? false
     }
 }

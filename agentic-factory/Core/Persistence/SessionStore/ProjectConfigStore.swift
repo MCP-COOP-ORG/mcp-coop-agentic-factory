@@ -64,4 +64,28 @@ nonisolated public struct ProjectConfigStore: ProjectConfigStoring, Sendable {
             }
             .sorted { $0.updatedAt > $1.updatedAt }
     }
+
+    /// Удаляет паспорт проекта `<id>.json` из `~/.mcp-coop/config/projects/` без затрагивания рабочей папки пользователя на диске (`AC-2`).
+    public func deleteProjectConfig(id: UUID) throws {
+        let fileURL = configFileURL(for: id)
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return
+        }
+        try FileManager.default.removeItem(at: fileURL)
+    }
+
+    /// Ищет зарегистрированный проект по каноническому пути корневой папки (`AC-2`).
+    public func findProjectConfig(matchingRootPath canonicalPath: String) throws -> ProjectResourceConfig? {
+        let normalizedTargetPath = Self.normalizedDirectoryPath(canonicalPath)
+        return try loadAllProjectConfigs().first { config in
+            Self.normalizedDirectoryPath(config.rootDirectoryPath) == normalizedTargetPath
+        }
+    }
+
+    private static func normalizedDirectoryPath(_ path: String) -> String {
+        URL(fileURLWithPath: path, isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+    }
 }

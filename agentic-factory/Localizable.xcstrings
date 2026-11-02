@@ -685,6 +685,330 @@
         }
       }
     },
+    "settings.project.subtitle" : {
+      "comment" : "Subtitle description on a connected project's settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure workspace capabilities, sandbox boundaries, and project rules."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте полномочия рабочей области, границы песочницы и правила проекта."
+          }
+        }
+      }
+    },
+    "sidebar.conversation.archive" : {
+      "comment" : "Context menu action and tooltip to archive a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В архив"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.copyID" : {
+      "comment" : "Submenu action to copy the conversation UUID",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation ID"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID диалога"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.copyMenu" : {
+      "comment" : "Submenu title for copying conversation attributes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.copyName" : {
+      "comment" : "Submenu action to copy the conversation title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation Name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название диалога"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.copyProjectName" : {
+      "comment" : "Submenu action to copy the associated project name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project Name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название проекта"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.delete" : {
+      "comment" : "Context menu action to permanently delete a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.markRead" : {
+      "comment" : "Context menu action to mark an unread conversation as read",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark Read"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить прочитанным"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.markUnread" : {
+      "comment" : "Context menu action to mark a conversation as unread",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark Unread"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить непрочитанным"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.moreActionsTooltip" : {
+      "comment" : "Tooltip for the more actions (...) button on a hovered conversation row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation Actions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия с диалогом"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.moveToProjectMenu" : {
+      "comment" : "Submenu title to promote a standalone Scratch conversation into a connected project folder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Project"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить в проект"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.pin" : {
+      "comment" : "Context menu action and tooltip to pin a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.rename" : {
+      "comment" : "Context menu action to rename a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.unarchive" : {
+      "comment" : "Context menu action and tooltip to unarchive a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unarchive"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернуть из архива"
+          }
+        }
+      }
+    },
+    "sidebar.conversation.unpin" : {
+      "comment" : "Context menu action and tooltip to unpin a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить"
+          }
+        }
+      }
+    },
+    "sidebar.filter.showArchived" : {
+      "comment" : "Toggle option in the Projects filter menu to show or hide archived conversations",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Archived"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать архивные"
+          }
+        }
+      }
+    },
+    "sidebar.filter.sortByName" : {
+      "comment" : "Menu option in the Projects filter menu to sort projects alphabetically by name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by Name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сортировать по имени"
+          }
+        }
+      }
+    },
+    "sidebar.filter.sortByRecent" : {
+      "comment" : "Menu option in the Projects filter menu to sort projects by recent activity",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by Recent"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сортировать по активности"
+          }
+        }
+      }
+    },
     "sidebar.newConversation.title" : {
       "comment" : "Title for the New Conversation primary action button in the sidebar",
       "extractionState" : "manual",
@@ -717,6 +1041,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новый диалог ⌘N"
+          }
+        }
+      }
+    },
+    "sidebar.project.copyName" : {
+      "comment" : "Context menu action to copy the project folder name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Project Name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать имя проекта"
+          }
+        }
+      }
+    },
+    "sidebar.project.copyPath" : {
+      "comment" : "Context menu action to copy the full canonical project folder path",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Project Path"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать путь проекта"
+          }
+        }
+      }
+    },
+    "sidebar.project.delete" : {
+      "comment" : "Context menu action to remove the project from the sidebar list",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Project"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить проект"
+          }
+        }
+      }
+    },
+    "sidebar.project.moreActionsTooltip" : {
+      "comment" : "Tooltip for the more actions (...) button on a hovered project row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project Actions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия с проектом"
+          }
+        }
+      }
+    },
+    "sidebar.project.newConversationTooltip" : {
+      "comment" : "Tooltip for the + button on a hovered project row in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation in Project"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый диалог в проекте"
+          }
+        }
+      }
+    },
+    "sidebar.project.revealInFinder" : {
+      "comment" : "Context menu action to reveal the project folder in macOS Finder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reveal in Finder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать в Finder"
+          }
+        }
+      }
+    },
+    "sidebar.project.settings" : {
+      "comment" : "Context menu action to open Settings for the selected project",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project Settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки проекта"
+          }
+        }
+      }
+    },
+    "sidebar.projects.emptyConversations" : {
+      "comment" : "Muted placeholder shown inside an expanded project folder when it has no conversations",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No conversations yet"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока нет диалогов"
           }
         }
       }
@@ -843,6 +1311,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проекты"
+          }
+        }
+      }
+    },
+    "sidebar.time.now" : {
+      "comment" : "Compact relative time label for less than 1 minute ago",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сейчас"
           }
         }
       }
