@@ -10,7 +10,7 @@ import Foundation
 /// Тип операции над файлом рабочей области, выполненной ИИ-агентом (Clean Architecture Domain Layer).
 /// Порядок кейсов задаёт канонический порядок кнопок в капсуле сортировки после кнопки «Все» (`All`):
 /// `Added` -> `Modified` -> `Deleted`.
-public enum AgentChangeKind: String, CaseIterable, Identifiable, Sendable {
+nonisolated public enum AgentChangeKind: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
     /// Новый созданный файл (`+N` зелёным).
     case added
     /// Изменённый существующий файл (`+N` зелёным и `-M` красным).

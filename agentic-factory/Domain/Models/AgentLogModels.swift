@@ -9,7 +9,7 @@ import Foundation
 
 /// Категории (уровни важности) записей в потоке логов агента (`Logs`).
 /// Чистая доменная модель без привязки к UI-фреймворкам (`SwiftUI` / `AppKit`).
-public enum AgentLogLevel: String, Sendable, Equatable, CaseIterable, Identifiable {
+nonisolated public enum AgentLogLevel: String, Sendable, Equatable, Hashable, Codable, CaseIterable, Identifiable {
     /// Успешно завершённый шаг пайплайна или инструментальная проверка.
     case success
     /// Информационное событие выполнения задачи.

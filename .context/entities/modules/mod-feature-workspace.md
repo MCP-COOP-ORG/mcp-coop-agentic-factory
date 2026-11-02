@@ -32,6 +32,8 @@ relations:
   - type: "DEPENDS_ON"
     target: "module:core.components"
   - type: "DEPENDS_ON"
+    target: "module:core.runtime"
+  - type: "DEPENDS_ON"
     target: "module:feature.inspector"
   - type: "DEPENDS_ON"
     target: "module:feature.agent-output"
@@ -39,6 +41,8 @@ relations:
     target: "module:feature.prompt-composer"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-11-02.runtime-sandbox-architecture"
 ---
 
 # Module: `Features.Workspace` (`module:feature.workspace`)

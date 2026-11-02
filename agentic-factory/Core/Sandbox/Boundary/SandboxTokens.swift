@@ -1,0 +1,265 @@
+//
+//  SandboxTokens.swift
+//  MCP Coop: Agentic Factory
+//  Core/Sandbox/Boundary
+//  Единый реестр системных констант, лимитов, путей и ключей окружения для песочницы, границ файловой системы и хранилища сессий (Zero Magic Numbers & Strings / Sendable / DRY)
+//
+
+import CryptoKit
+import Foundation
+
+/// Централизованный реестр непереводимых системных констант, числовых порогов и общих инфраструктурных утилит песочницы (`AC-1 .. AC-10` / 100% DRY).
+nonisolated public enum SandboxTokens: Sendable {
+    // MARK: - Иерархия скрытого профиля ~/.mcp-coop/ по отраслевому стандарту (AC-1, AC-4, AC-7)
+
+    public static let pathSeparator = "/"
+    public static let userProfileRootFolderName = ".mcp-coop"
+    public static let configFolderName = "config"
+    public static let projectsFolderName = "projects"
+    public static let pluginsFolderName = "plugins"
+    public static let logsFolderName = "logs"
+    public static let sandboxFolderName = "sandbox"
+    public static let profilesFolderName = "profiles"
+    public static let scratchFolderName = "scratch"
+    public static let worktreesFolderName = "worktrees"
+    public static let sessionsFolderName = "sessions"
+    public static let blobsFolderName = "blobs"
+    public static let sandboxHomeSubfolderName = ".sandbox-home"
+    public static let contextDirectoryName = ".context"
+    public static let contextIndexFileName = "index.md"
+    public static let configFileName = "config.json"
+    public static let mcpConfigFileName = "mcp_config.json"
+
+    // MARK: - Форматы имён файлов сессий и блобов (AC-7)
+
+    public static let sessionManifestFileName = "manifest.json"
+    public static let agentEventsFilePrefix = "events-"
+    public static let jsonFileExtension = "json"
+    public static let jsonlFileExtension = "jsonl"
+    public static let blobFileExtension = "blob"
+    public static let newlineByte: UInt8 = 0x0A
+    public static let tempDirectoryPrefix = "mcp-coop-session-"
+
+    // MARK: - Права доступа и числовые лимиты (Zero Magic Numbers)
+
+    /// Строгие POSIX-права `0o700` (`rwx------`) для `Scratch` и сессионных папок (`AC-1`).
+    public static let ownerOnlyDirectoryPermissions: Int = 0o700
+    /// Порог размера текста (`64 KB`), свыше которого данные выносятся в `blobs/<sha256>.blob` (`AC-7`).
+    public static let inlineBlobThresholdBytes: Int = 65_536
+    /// Максимальная длина текстового превью при выносе крупного блоба.
+    public static let previewMaxCharacters: Int = 256
+    /// Таймаут по умолчанию для изолированного процесса или хука (`10 000 мс`).
+    public static let defaultProcessTimeoutMilliseconds: Int = SandboxCommandSpec.defaultTimeoutMilliseconds
+    /// Ёмкость кольцевого буфера подписчиков `AgentEventBus` (`256` событий — `AC-8`).
+    public static let eventBusBufferCapacity: Int = 256
+
+    private static let millisecondsPerSecond: Int64 = 1_000
+    private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
+    private static let hexDigits: [Character] = Array("0123456789abcdef")
+    private static let highNibbleShift: UInt8 = 4
+    private static let lowNibbleMask: UInt8 = 0x0F
+    private static let hexCharactersPerByte: Int = 2
+
+    // MARK: - Системные бинарники и Seatbelt (AC-4, AC-5)
+
+    public static let sandboxExecBinaryPath = "/usr/bin/sandbox-exec"
+    public static let gitBinaryPath = "/usr/bin/git"
+    public static let seatbeltProfileFlag = "-p"
+
+    /// Разрешённые системные директории только для чтения (`file-read*`) внутри `Seatbelt`-профиля (`AC-5`).
+    public static let seatbeltReadOnlySystemSubpaths: [String] = [
+        "/System",
+        "/usr/lib",
+        "/usr/bin",
+        "/bin",
+        "/sbin",
+        "/usr/share",
+        "/private/var/db/timezone",
+        "/private/etc",
+        "/private/var/select",
+        "/Library/Preferences",
+        "/Library/Developer",
+        "/Applications/Xcode.app",
+        "/opt/homebrew",
+        "/usr/local",
+        "/dev"
+    ]
+
+    // MARK: - Стерильное окружение дочерних процессов (AC-6: Clean ENV)
+
+    public static let envKeyPath = "PATH"
+    public static let envKeyLang = "LANG"
+    public static let envKeyHome = "HOME"
+    public static let envKeyTmpdir = "TMPDIR"
+    public static let envKeyWorkspaceRoot = "MCP_COOP_WORKSPACE_ROOT"
+    public static let envKeyAgentTag = "MCP_COOP_AGENT_TAG"
+    public static let envKeySessionID = "MCP_COOP_SESSION_ID"
+    public static let envKeyIsScratch = "MCP_COOP_IS_SCRATCH"
+
+    public static let defaultSafePathValue = "/opt/homebrew/bin:/usr/local/bin:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    public static let defaultLocaleValue = "en_US.UTF-8"
+    public static let booleanTrueLiteral = "true"
+    public static let booleanFalseLiteral = "false"
+
+    /// Формирует имя файла журнала событий для указанного агента (`events-MA.jsonl`, `events-SA-1.jsonl`).
+    public static func eventsFileName(for actorTag: AgentActorTag) -> String {
+        "\(agentEventsFilePrefix)\(actorTag.code).\(jsonlFileExtension)"
+    }
+
+    // MARK: - Каноническая иерархия ~/.mcp-coop/ и общие утилиты песочницы (100% DRY)
+
+    /// Возвращает корневую скрытую директорию профиля `~/.mcp-coop`.
+    public static func userProfileRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        homeDirectoryURL.appendingPathComponent(userProfileRootFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию конфигурации `~/.mcp-coop/config`.
+    public static func configRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(configFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию паспортов проектов `~/.mcp-coop/config/projects`.
+    public static func projectsConfigRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(projectsFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию плагинов `~/.mcp-coop/config/plugins`.
+    public static func pluginsConfigRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(pluginsFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию системных логов `~/.mcp-coop/logs`.
+    public static func logsRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(logsFolderName, isDirectory: true)
+    }
+
+    /// Возвращает корневую директорию контура песочницы `~/.mcp-coop/sandbox`.
+    public static func sandboxRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(sandboxFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию профилей Seatbelt `~/.mcp-coop/sandbox/profiles`.
+    public static func sandboxProfilesRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(profilesFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию эфемерных `Scratch`-сессий `~/.mcp-coop/sandbox/scratch`.
+    public static func scratchRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(scratchFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию изолированных рабочих деревьев саб-агентов `~/.mcp-coop/sandbox/worktrees`.
+    public static func worktreesRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(worktreesFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию хранения истории сессий `~/.mcp-coop/sessions`.
+    public static func sessionsRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(sessionsFolderName, isDirectory: true)
+    }
+
+    /// Гарантированно инициализирует полную структуру директорий `~/.mcp-coop/` с правами `0o700`.
+    public static func bootstrapUserProfileHierarchy(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        using fileManager: FileManager = .default
+    ) throws {
+        let directories: [URL] = [
+            userProfileRootURL(homeDirectoryURL: homeDirectoryURL),
+            configRootURL(homeDirectoryURL: homeDirectoryURL),
+            projectsConfigRootURL(homeDirectoryURL: homeDirectoryURL),
+            pluginsConfigRootURL(homeDirectoryURL: homeDirectoryURL),
+            logsRootURL(homeDirectoryURL: homeDirectoryURL),
+            sandboxRootURL(homeDirectoryURL: homeDirectoryURL),
+            sandboxProfilesRootURL(homeDirectoryURL: homeDirectoryURL),
+            scratchRootURL(homeDirectoryURL: homeDirectoryURL),
+            worktreesRootURL(homeDirectoryURL: homeDirectoryURL),
+            sessionsRootURL(homeDirectoryURL: homeDirectoryURL)
+        ]
+        for directoryURL in directories {
+            try ensureOwnerOnlyDirectory(at: directoryURL, using: fileManager)
+        }
+    }
+
+    /// Создаёт директорию (включая промежуточные) и принудительно устанавливает строгие POSIX-права `0o700` (`rwx------` — `AC-1`, `AC-7`).
+    public static func ensureOwnerOnlyDirectory(
+        at directoryURL: URL,
+        using fileManager: FileManager = .default
+    ) throws {
+        try fileManager.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: ownerOnlyDirectoryPermissions]
+        )
+        try fileManager.setAttributes(
+            [.posixPermissions: ownerOnlyDirectoryPermissions],
+            ofItemAtPath: directoryURL.path
+        )
+    }
+
+    /// Проверяет, лежит ли канонический путь `candidatePath` внутри канонического корня `rootPath` (`AC-2`).
+    public static func isSubpath(_ candidatePath: String, withinRoot rootPath: String) -> Bool {
+        if candidatePath == rootPath {
+            return true
+        }
+        if rootPath == pathSeparator {
+            return candidatePath.hasPrefix(pathSeparator)
+        }
+        let normalizedPrefix = rootPath.hasSuffix(pathSeparator) ? rootPath : "\(rootPath)\(pathSeparator)"
+        return candidatePath.hasPrefix(normalizedPrefix)
+    }
+
+    /// Вычисляет криптографический `SHA-256` дайджест в нижнем шестнадцатеричном регистре (`AC-7`, `AC-9`).
+    public static func sha256Hex(for data: Data) -> String {
+        let digest = SHA256.hash(data: data)
+        var characters: [Character] = []
+        characters.reserveCapacity(SHA256.byteCount * hexCharactersPerByte)
+        for byte in digest {
+            let highIndex = Int(byte >> highNibbleShift)
+            let lowIndex = Int(byte & lowNibbleMask)
+            characters.append(hexDigits[highIndex])
+            characters.append(hexDigits[lowIndex])
+        }
+        return String(characters)
+    }
+
+    /// Вычисляет длительность между двумя моментами `ContinuousClock.Instant` в целых миллисекундах.
+    public static func elapsedMilliseconds(
+        from start: ContinuousClock.Instant,
+        to end: ContinuousClock.Instant
+    ) -> Int {
+        let components = start.duration(to: end).components
+        return max(
+            0,
+            Int(components.seconds * millisecondsPerSecond + components.attoseconds / attosecondsPerMillisecond)
+        )
+    }
+}

@@ -555,4 +555,37 @@ public enum AppStrings {
             comment: "Display name for the Russian language option in settings"
         )
     }
+
+    // MARK: Ядро рантайма, песочница и хук SessionStart (Runtime Kernel & Sandbox Telemetry)
+    public static var runtimeSessionStartScratchVerified: String {
+        LanguageManager.shared.localized(
+            "runtime.sessionStart.scratchVerified",
+            defaultValue: "SessionStart hook verified isolated Scratch sandbox (0700) and Seatbelt deny-default policy",
+            comment: "Log message emitted when BuiltInSessionStartHook verifies a standalone Scratch session"
+        )
+    }
+
+    public static var runtimeSessionStartProjectVerified: String {
+        LanguageManager.shared.localized(
+            "runtime.sessionStart.projectVerified",
+            defaultValue: "SessionStart hook verified project workspace boundary and protected path locks (.git/hooks, .agents, .env)",
+            comment: "Log message emitted when BuiltInSessionStartHook verifies a project folder session"
+        )
+    }
+
+    public static var runtimeHookExternalBlockedDigest: String {
+        LanguageManager.shared.localized(
+            "runtime.hook.externalBlockedDigest",
+            defaultValue: "Blocked untrusted external hook script: SHA-256 digest is not approved in profile security manifest",
+            comment: "Error/warning log emitted when an external hook script fails SHA-256 verification"
+        )
+    }
+
+    public static var runtimeOfflinePromptAcknowledged: String {
+        LanguageManager.shared.localized(
+            "runtime.prompt.offlineProcessed",
+            defaultValue: "Offline AgentKernel recorded prompt in append-only JSONL store inside sandboxed boundary",
+            comment: "Info log emitted when AgentKernel processes a user prompt in offline mode"
+        )
+    }
 }

@@ -12,6 +12,11 @@ import Foundation
 public protocol AppProfileStoring: AnyObject {
     var themeType: ThemeType { get set }
     var language: AppLanguage { get set }
+    var trustedHookDigests: Set<String> { get set }
+    var lastActiveSessionID: UUID? { get set }
+    var autoCleanEmptyScratchSessions: Bool { get set }
+    func isHookDigestTrusted(_ sha256Hex: String) -> Bool
+    func trustHookDigest(_ sha256Hex: String)
     func resetToDefaults()
 }
 
@@ -20,11 +25,15 @@ public protocol AppProfileStoring: AnyObject {
 @MainActor
 public final class AppProfileStore: AppProfileStoring {
     public static let shared = AppProfileStore()
+    public static let defaultAutoCleanEmptyScratchSessions = true
 
     /// Типизированные ключи профиля настроек (Zero Magic Strings).
     public enum StorageKey: String, CaseIterable, Sendable {
         case themeType = "app.profile.themeType"
         case language = "app.profile.language"
+        case trustedHookDigests = "app.profile.trustedHookDigests"
+        case lastActiveSessionID = "app.profile.lastActiveSessionID"
+        case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
     }
 
     private let userDefaults: UserDefaults
@@ -43,6 +52,60 @@ public final class AppProfileStore: AppProfileStoring {
     public var language: AppLanguage {
         get { value(forKey: .language, default: .system) }
         set { setValue(newValue, forKey: .language) }
+    }
+
+    /// Реестр доверенных SHA-256 дайджестов внешних скриптов хуков (`AC-9`).
+    public var trustedHookDigests: Set<String> {
+        get {
+            let stored = userDefaults.stringArray(forKey: StorageKey.trustedHookDigests.rawValue) ?? []
+            return Set(stored.map { $0.lowercased() })
+        }
+        set {
+            let normalized = newValue.map { $0.lowercased() }.sorted()
+            userDefaults.set(normalized, forKey: StorageKey.trustedHookDigests.rawValue)
+        }
+    }
+
+    /// Проверяет, входит ли указанный SHA-256 дайджест в реестр доверенных скриптов.
+    public func isHookDigestTrusted(_ sha256Hex: String) -> Bool {
+        trustedHookDigests.contains(sha256Hex.lowercased())
+    }
+
+    /// Добавляет SHA-256 дайджест скрипта хука в реестр доверенных.
+    public func trustHookDigest(_ sha256Hex: String) {
+        var current = trustedHookDigests
+        current.insert(sha256Hex.lowercased())
+        trustedHookDigests = current
+    }
+
+    /// Идентификатор последней активной сессии для автоматического восстановления при перезапуске приложения.
+    public var lastActiveSessionID: UUID? {
+        get {
+            guard let raw = userDefaults.string(forKey: StorageKey.lastActiveSessionID.rawValue) else {
+                return nil
+            }
+            return UUID(uuidString: raw)
+        }
+        set {
+            if let newValue {
+                userDefaults.set(newValue.uuidString, forKey: StorageKey.lastActiveSessionID.rawValue)
+            } else {
+                userDefaults.removeObject(forKey: StorageKey.lastActiveSessionID.rawValue)
+            }
+        }
+    }
+
+    /// Флаг автоматического удаления пустых `Scratch`-папок (без промптов и пользовательских файлов) при закрытии сессии.
+    public var autoCleanEmptyScratchSessions: Bool {
+        get {
+            guard userDefaults.object(forKey: StorageKey.autoCleanEmptyScratchSessions.rawValue) != nil else {
+                return Self.defaultAutoCleanEmptyScratchSessions
+            }
+            return userDefaults.bool(forKey: StorageKey.autoCleanEmptyScratchSessions.rawValue)
+        }
+        set {
+            userDefaults.set(newValue, forKey: StorageKey.autoCleanEmptyScratchSessions.rawValue)
+        }
     }
 
     /// Сбрасывает все сохранённые настройки профиля к системным значениям по умолчанию.

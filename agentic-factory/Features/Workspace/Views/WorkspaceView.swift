@@ -15,13 +15,15 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
 
     @Environment(\.theme) private var theme
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
-    @State private var viewModel = WorkspaceViewModel()
+    @State private var viewModel: WorkspaceViewModel
 
     public init(
         isMirrored: Bool = false,
+        viewModel: WorkspaceViewModel? = nil,
         @ViewBuilder auxiliaryColumn: @escaping (CGFloat) -> AuxiliaryColumn
     ) {
         self.isMirrored = isMirrored
+        self._viewModel = State(initialValue: viewModel ?? WorkspaceViewModel())
         self.auxiliaryColumn = auxiliaryColumn
     }
 

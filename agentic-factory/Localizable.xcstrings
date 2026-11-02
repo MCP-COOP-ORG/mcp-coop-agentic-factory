@@ -415,6 +415,78 @@
         }
       }
     },
+    "runtime.hook.externalBlockedDigest" : {
+      "comment" : "Error/warning log emitted when an external hook script fails SHA-256 verification",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked untrusted external hook script: SHA-256 digest is not approved in profile security manifest"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокирован недоверенный внешний скрипт хука: SHA-256 хэш не одобрен в манифесте безопасности профиля"
+          }
+        }
+      }
+    },
+    "runtime.prompt.offlineProcessed" : {
+      "comment" : "Info log emitted when AgentKernel processes a user prompt in offline mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline AgentKernel recorded prompt in append-only JSONL store inside sandboxed boundary"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оффлайн-ядро AgentKernel записало промпт в append-only JSONL хранилище внутри изолированной границы"
+          }
+        }
+      }
+    },
+    "runtime.sessionStart.projectVerified" : {
+      "comment" : "Log message emitted when BuiltInSessionStartHook verifies a project folder session",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SessionStart hook verified project workspace boundary and protected path locks (.git/hooks, .agents, .env)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хук SessionStart верифицировал границу папки проекта и блокировку защищённых путей (.git/hooks, .agents, .env)"
+          }
+        }
+      }
+    },
+    "runtime.sessionStart.scratchVerified" : {
+      "comment" : "Log message emitted when BuiltInSessionStartHook verifies a standalone Scratch session",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SessionStart hook verified isolated Scratch sandbox (0700) and Seatbelt deny-default policy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хук SessionStart верифицировал изолированную Scratch-песочницу (0700) и политику Seatbelt deny-default"
+          }
+        }
+      }
+    },
     "settings.appearance.languageLabel" : {
       "comment" : "Label for the interface language dropdown row in Appearance settings",
       "extractionState" : "manual",

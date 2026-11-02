@@ -23,6 +23,7 @@ public final class WorkspaceAgentSession: Identifiable {
     private var columnTilesByTabAndKind: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]]
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
+    public var onPromptSubmitted: ((AgentActorTag, String) -> Void)?
 
     public var id: String { actorTag.id }
 
@@ -34,6 +35,14 @@ public final class WorkspaceAgentSession: Identifiable {
         tabState.selectedTab
     }
 
+    /// Возвращает упорядоченный список уникальных идентификаторов плиток хуков (`Pipeline -> Hooks` и `Harness -> Hooks`) для передачи в `AgentHookPayload`.
+    public var activeHookTileIDs: [String] {
+        let pipelineHooks = tileListState(for: .pipeline, kind: .hooks).items.map(\.id)
+        let harnessHooks = tileListState(for: .harness, kind: .hooks).items.map(\.id)
+        var seen: Set<String> = []
+        return (pipelineHooks + harnessHooks).filter { seen.insert($0).inserted }
+    }
+
     public init(
         actorTag: AgentActorTag,
         availableTabs: [WorkspaceTopTab] = WorkspaceTopTab.allCases,
@@ -41,7 +50,8 @@ public final class WorkspaceAgentSession: Identifiable {
         columnTilesByTabAndKind: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]]? = nil,
         outputViewModel: AgentOutputViewModel? = nil,
         promptComposerViewModel: PromptComposerViewModel? = nil,
-        onTabSelected: ((WorkspaceTopTab) -> Void)? = nil
+        onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
+        onPromptSubmitted: ((AgentActorTag, String) -> Void)? = nil
     ) {
         self.actorTag = actorTag
         self.tabState = SegmentedTabState(
@@ -56,11 +66,15 @@ public final class WorkspaceAgentSession: Identifiable {
         let resolvedPromptComposerViewModel = promptComposerViewModel ?? PromptComposerViewModel()
         self.outputViewModel = resolvedOutputViewModel
         self.promptComposerViewModel = resolvedPromptComposerViewModel
+        self.onPromptSubmitted = onPromptSubmitted
 
         let existingSubmitHandler = resolvedPromptComposerViewModel.onSubmitPrompt
-        resolvedPromptComposerViewModel.onSubmitPrompt = { [weak resolvedOutputViewModel] submittedPrompt in
+        resolvedPromptComposerViewModel.onSubmitPrompt = { [weak self, weak resolvedOutputViewModel] submittedPrompt in
             resolvedOutputViewModel?.appendUserPrompt(submittedPrompt)
             existingSubmitHandler?(submittedPrompt)
+            if let self {
+                self.onPromptSubmitted?(self.actorTag, submittedPrompt)
+            }
         }
     }
 

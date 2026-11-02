@@ -10,7 +10,7 @@ import Foundation
 /// Категория артефакта, сгенерированного или прикреплённого в ходе работы ИИ-агента (Clean Architecture Domain Layer).
 /// Порядок кейсов задаёт канонический порядок кнопок в капсуле сортировки после кнопки «Все» (`All`)
 /// и порядок групп в списке: `Plans` -> `Walkthroughs` -> `Images` -> `Attached Files`.
-public enum AgentArtifactKind: String, CaseIterable, Identifiable, Sendable {
+nonisolated public enum AgentArtifactKind: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
     /// Архитектурный план реализации (`implementation_plan.md` и др.).
     case plan
     /// Отчёт о проделанной работе и верификации (`walkthrough.md` и др.).

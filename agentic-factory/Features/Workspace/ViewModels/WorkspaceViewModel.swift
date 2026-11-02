@@ -75,6 +75,8 @@ public final class WorkspaceViewModel {
 
     public var onTabSelected: ((WorkspaceTopTab) -> Void)?
     public var onAgentSelected: ((AgentActorTag) -> Void)?
+    /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`).
+    public var onPromptSubmitted: ((AgentActorTag, String, [String]) -> Void)?
 
     public var title: String { AppStrings.workspaceTitle }
     public var agentsHeaderTitle: String { AppStrings.workspaceAgentsTitle }
@@ -168,6 +170,15 @@ public final class WorkspaceViewModel {
             .harness: Self.clampColumnCount(harnessColumnCount),
             .context: Self.clampColumnCount(contextColumnCount)
         ]
+
+        for session in initialSessions.values {
+            let existingHandler = session.onPromptSubmitted
+            session.onPromptSubmitted = { [weak self, weak session] actorTag, submittedPrompt in
+                existingHandler?(actorTag, submittedPrompt)
+                let hookTileIDs = session?.activeHookTileIDs ?? []
+                self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs)
+            }
+        }
     }
 
     /// Возвращает сессию для указанного агента, если он зарегистрирован в рабочей области.

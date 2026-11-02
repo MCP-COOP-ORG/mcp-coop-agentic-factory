@@ -9,7 +9,12 @@ updated_at: "2026-11-02"
 superseded_by: null
 tags: ["macos", "swift", "domain", "clean-architecture"]
 source_files:
+  - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
+  - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/AgentSessionEventModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/SandboxExecutionModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/WorkspaceAuthorityModels.swift"
   - "agentic-factory/Domain/Models/AgentActorModels.swift"
   - "agentic-factory/Domain/Models/InfoTileDomainModels.swift"
   - "agentic-factory/Domain/Models/InspectorDomainModels.swift"
@@ -20,14 +25,18 @@ source_files:
   - "agentic-factory/Domain/Models/ConversationMessageModels.swift"
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
 relations:
+  - type: "EXPOSES"
+    target: "contract:runtime.sandbox"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-11-02.runtime-sandbox-architecture"
 ---
 
 # Module: `Domain` (`module:domain`)
 
 ## Responsibility
-Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentActorTag`, `InfoTileSyntaxTokens`, `InfoTilePinMode`, `InfoTileTopAccessory`, `InfoTileBottomAccessory`, `InfoTileTagItem`, `InfoTilePresentable`, `InfoTileEntity`, `InfoTileListState`, `AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`SpeechTranscribing`).
+Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentActorTag`, `WorkspaceAuthority`, `ProtectedPathPolicy`, `ProjectResourceConfig`, `SandboxCommandSpec`, `SandboxExecutionResult`, `SandboxExecutionError`, `AgentHookDescriptor`, `AgentHookPayload`, `AgentHookDecision`, `AgentSessionEvent`, `SessionBlobReference`, `SubagentContextSlice`, `AgentSessionManifest`, `InfoTileSyntaxTokens`, `InfoTilePinMode`, `InfoTileTopAccessory`, `InfoTileBottomAccessory`, `InfoTileTagItem`, `InfoTilePresentable`, `InfoTileEntity`, `InfoTileListState`, `AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`RuntimeContracts` [`ScratchWorkspaceProviding`, `ProjectConfigStoring`, `WorkspaceBoundaryValidating`, `WorkspaceSnapshotting`, `SandboxExecuting`, `AgentHookDispatching`, `SessionEventStoring`, `KnowledgeBaseIndexingSink`], `SpeechTranscribing`).
 
 ## Strict Boundary Invariants
 * **Zero UI Coupling:** Files inside `Domain/` MUST ONLY import `Foundation` (never `SwiftUI` or `AppKit`).

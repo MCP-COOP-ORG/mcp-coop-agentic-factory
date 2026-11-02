@@ -97,6 +97,7 @@ extension AgentChangeKind: InspectorSortCriterion {
     }
 
     /// Единый переиспользуемый рендерер иконки статуса изменения файла в стиле Xcode Source Control (`A` / `M` / `D`, `18pt`) для строк списка (100% DRY).
+    @MainActor
     public func styledStatusIcon(
         in theme: any ThemePalette,
         opacity: Double = AppAnimations.statusIconActiveOpacity

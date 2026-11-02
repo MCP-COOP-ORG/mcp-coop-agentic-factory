@@ -1,12 +1,36 @@
 ---
-id: mod-feature-inspector
-type: module
-status: active
-created: 2026-10-29
-updated: 2026-11-02
-author: agent
-tags: [swiftui, inspector, logs, changes, artifacts, domain, sort]
-depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, mod-core-components, mod-feature-agent-logs, mod-feature-agent-changes, mod-feature-agent-artifacts]
+id: "module:feature.inspector"
+entityType: "Module"
+title: "Features.Inspector — Auxiliary 30% Inspection Column (Logs / Changes / Artifacts)"
+layer: "Features"
+status: "active"
+valid_from: "2026-10-29"
+updated_at: "2026-11-02"
+superseded_by: null
+tags: ["macos", "swift", "swiftui", "inspector", "logs", "changes", "artifacts", "domain", "sort"]
+source_files:
+  - "agentic-factory/Features/Inspector/Models/InspectorTab.swift"
+  - "agentic-factory/Features/Inspector/ViewModels/InspectorViewModel.swift"
+  - "agentic-factory/Features/Inspector/Views/InspectorView.swift"
+relations:
+  - type: "DEPENDS_ON"
+    target: "module:domain"
+  - type: "DEPENDS_ON"
+    target: "module:core.theme"
+  - type: "DEPENDS_ON"
+    target: "module:core.localization"
+  - type: "DEPENDS_ON"
+    target: "module:core.accessibility"
+  - type: "DEPENDS_ON"
+    target: "module:core.components"
+  - type: "DEPENDS_ON"
+    target: "module:feature.agent-logs"
+  - type: "DEPENDS_ON"
+    target: "module:feature.agent-changes"
+  - type: "DEPENDS_ON"
+    target: "module:feature.agent-artifacts"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-10-29.foundation-architecture"
 ---
 
 # Inspector Feature (`Features/Inspector` & `Domain/Models`)

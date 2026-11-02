@@ -1,0 +1,139 @@
+//
+//  RuntimeContracts.swift
+//  MCP Coop: Agentic Factory
+//  Domain/Contracts
+//  Чистые доменные контракты ядра рантайма, файловой границы, песочницы процессов, диспетчера хуков, JSONL-хранилища и индексатора личной базы знаний (SDD AC-1..AC-10 / Clean Architecture / DIP / Sendable)
+//
+
+import Foundation
+
+// MARK: - AC-1, AC-2, AC-3: Контракты провайдера Scratch-сессий, паспортов проектов и валидации файловой границы
+
+/// Контракт подготовки, повышения (`promote`) и очистки изолированных `Scratch`-директорий (`~/.mcp-coop/sandbox/scratch/<sessionID>` — `AC-1`).
+nonisolated public protocol ScratchWorkspaceProviding: Sendable {
+    func provisionScratchWorkspace(sessionID: UUID) throws(SandboxExecutionError) -> WorkspaceAuthority
+    func promoteScratchToProject(
+        authority: WorkspaceAuthority,
+        targetProjectURL: URL,
+        bookmarkData: Data?
+    ) throws(SandboxExecutionError) -> WorkspaceAuthority
+    @discardableResult
+    func cleanupEmptyScratchDirectoryIfNeeded(for authority: WorkspaceAuthority) -> Bool
+}
+
+/// Контракт персистентного хранения паспортов подключённых проектов (`~/.mcp-coop/config/projects/<id>.json` — `AC-1`).
+nonisolated public protocol ProjectConfigStoring: Sendable {
+    func saveProjectConfig(_ config: ProjectResourceConfig) throws
+    func loadProjectConfig(id: UUID) throws -> ProjectResourceConfig?
+    func loadAllProjectConfigs() throws -> [ProjectResourceConfig]
+}
+
+/// Контракт канонизации путей и защиты границ рабочей области от выхода за пределы корня (`../../`),
+/// симлинк-побегов и записи в защищённые пути (`.git/hooks`, `.git/config`, `.agents`, `.env*` — `AC-2`, `AC-3`).
+nonisolated public protocol WorkspaceBoundaryValidating: Sendable {
+    /// Разрешает симлинки, канонизирует путь и проверяет допустимость операции `intent` внутри `authority`.
+    func validatePath(
+        _ candidateURL: URL,
+        intent: WorkspaceAccessIntent,
+        authority: WorkspaceAuthority
+    ) throws(SandboxExecutionError) -> URL
+}
+
+// MARK: - AC-4: Контракт изоляции файловых снапшотов для саб-агентов (git worktree / APFS clonefile)
+
+/// Дескриптор изолированной рабочей копии для саб-агента (`[SA-1..3]`).
+nonisolated public struct IsolatedWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable {
+    public enum Mechanism: String, Sendable, Equatable, Hashable, Codable {
+        case gitWorktree
+        case apfsCopyOnWrite
+    }
+
+    public let sessionID: UUID
+    public let actorTag: AgentActorTag
+    public let snapshotDirectoryPath: String
+    public let mechanism: Mechanism
+
+    public var snapshotDirectoryURL: URL {
+        URL(fileURLWithPath: snapshotDirectoryPath, isDirectory: true)
+    }
+
+    public init(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        snapshotDirectoryURL: URL,
+        mechanism: Mechanism
+    ) {
+        self.sessionID = sessionID
+        self.actorTag = actorTag
+        self.snapshotDirectoryPath = snapshotDirectoryURL.path
+        self.mechanism = mechanism
+    }
+}
+
+/// Контракт создания и очистки изолированных рабочих копий для параллельных саб-агентов (`AC-4`).
+nonisolated public protocol WorkspaceSnapshotting: Sendable {
+    func createSnapshot(
+        for actorTag: AgentActorTag,
+        authority: WorkspaceAuthority
+    ) async throws(SandboxExecutionError) -> IsolatedWorkspaceSnapshot
+
+    func removeSnapshot(_ snapshot: IsolatedWorkspaceSnapshot) async throws(SandboxExecutionError)
+}
+
+// MARK: - AC-5, AC-6: Контракт двухуровневой песочницы исполнения процессов
+
+/// Контракт изолированного запуска дочерних процессов (`Seatbelt` + точка расширения `Micro-VM` — `AC-5`, `AC-6`).
+nonisolated public protocol SandboxExecuting: Sendable {
+    func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult
+}
+
+// MARK: - AC-9: Контракт диспетчера двойного контура хуков
+
+/// Контракт прогона цепочки активных хуков (`Built-in Swift` + `SHA-256 Verified External Script` — `AC-9`).
+nonisolated public protocol AgentHookDispatching: Sendable {
+    func dispatch(
+        payload: AgentHookPayload,
+        authority: WorkspaceAuthority,
+        customHooks: [AgentHookDescriptor]
+    ) async throws(SandboxExecutionError) -> [AgentHookDecision]
+}
+
+// MARK: - AC-7: Контракт персистентного Append-Only JSONL хранилища сессий
+
+/// Контракт записи и чтения событий сессии с разделением файлов по каждому агенту (`events-<agentCode>.jsonl` — `AC-7`).
+nonisolated public protocol SessionEventStoring: Sendable {
+    /// Инициализирует или обновляет `manifest.json` сессии на диске.
+    func saveManifest(_ manifest: AgentSessionManifest) async throws
+
+    /// Загружает манифест существующей сессии.
+    func loadManifest(sessionID: UUID) async throws -> AgentSessionManifest?
+
+    /// Дописывает событие в конец файла `events-<agentCode>.jsonl` (`O(1) append-only`).
+    func appendEvent(_ event: AgentSessionEvent) async throws
+
+    /// Загружает упорядоченную историю событий конкретного агента в рамках сессии (для детерминированного Replay).
+    func loadEvents(sessionID: UUID, actorTag: AgentActorTag) async throws -> [AgentSessionEvent]
+
+    /// Сохраняет крупный текстовый блок (`> 64 KB`) в `blobs/<sha256>.blob` или возвращает `nil`, если размер меньше порога.
+    func offloadBlobIfNeeded(text: String, sessionID: UUID) async throws -> SessionBlobReference?
+}
+
+// MARK: - AC-8: CQRS-контракт подписчика личной базы знаний пользователя
+
+/// Точка расширения (`CQRS Sink`) для будущей персональной базы знаний пользователя (`SQLite FTS5 / Vector / Graph DB` — `AC-8`).
+/// Позволяет индексировать события из `AgentEventBus` в фоновом режиме без изменения ядра `AgentKernel` и `JSONLSessionEventStore`.
+nonisolated public struct KnowledgeBaseIndexingSink: Sendable {
+    public let id: String
+    public let onEvent: @Sendable (AgentSessionEvent) async -> Void
+
+    public init(
+        id: String,
+        onEvent: @escaping @Sendable (AgentSessionEvent) async -> Void
+    ) {
+        self.id = id
+        self.onEvent = onEvent
+    }
+}

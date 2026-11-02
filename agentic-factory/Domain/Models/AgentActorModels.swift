@@ -10,7 +10,7 @@ import Foundation
 /// Роль и идентификатор ИИ-агента в фабрике:
 /// главный агент-оркестратор (`[MA]`) или выделенный саб-агент (`[SA-N]`).
 /// Переиспользуется как в сессиях `Workspace`, так и в общем потоке `AgentLogs` (100% DRY).
-public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable {
+nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable, Codable {
     /// Главный агент-оркестратор (`Main Agent` -> `[MA]`).
     case mainAgent
     /// Выделенный саб-агент с порядковым индексом (`Sub-Agent` -> `[SA-1]`, `[SA-2]` и т.д.).

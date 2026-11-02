@@ -53,6 +53,9 @@ private struct RootSplitView: View {
     @Environment(\.theme) private var theme
     @Bindable var sidebarViewModel: SidebarViewModel
     @Binding var showSettings: Bool
+    @State private var workspaceViewModel = WorkspaceViewModel()
+    @State private var inspectorViewModel = InspectorViewModel()
+    @State private var runtimeCoordinator = WorkspaceRuntimeCoordinator()
 
     var body: some View {
 #if os(macOS)
@@ -121,8 +124,47 @@ private struct RootSplitView: View {
 
     /// Основная рабочая сцена (70% `Workspace` / 30% `Inspector`), координируемая на уровне `App` без связывания фич напрямую.
     private var workspaceScene: some View {
-        WorkspaceSplitView(isMirrored: sidebarViewModel.placement.isTrailing) { inspectorWidth in
-            InspectorView(width: inspectorWidth)
+        WorkspaceSplitView(
+            isMirrored: sidebarViewModel.placement.isTrailing,
+            viewModel: workspaceViewModel
+        ) { inspectorWidth in
+            InspectorView(
+                width: inspectorWidth,
+                viewModel: inspectorViewModel
+            )
+        }
+        .onAppear(perform: bindRuntimeCoordinator)
+    }
+
+    /// Связывает координатор рантайма `WorkspaceRuntimeCoordinator` с инспектором логов, сайдбаром и отправкой промптов (`AC-10`).
+    private func bindRuntimeCoordinator() {
+        let inspectorVM = inspectorViewModel
+        let workspaceVM = workspaceViewModel
+        let coordinator = runtimeCoordinator
+
+        coordinator.onLogRecordEmitted = { [weak inspectorVM] record in
+            inspectorVM?.logsViewModel.appendEntry(
+                level: record.level,
+                actorTag: record.actorTag,
+                message: record.message
+            )
+        }
+        sidebarViewModel.onCreateNewConversation = { [weak coordinator, weak workspaceVM] in
+            guard let coordinator else { return }
+            let hookTileIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task {
+                _ = try? await coordinator.startNewSession(activeHookTileIDs: hookTileIDs)
+            }
+        }
+        workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs in
+            guard let coordinator else { return }
+            Task {
+                _ = try? await coordinator.submitPrompt(
+                    prompt,
+                    actorTag: actorTag,
+                    activeHookTileIDs: hookTileIDs
+                )
+            }
         }
     }
 

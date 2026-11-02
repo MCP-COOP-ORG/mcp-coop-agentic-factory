@@ -1,0 +1,407 @@
+//
+//  AgentKernel.swift
+//  MCP Coop: Agentic Factory
+//  Core/Runtime/Kernel
+//  Изолированный актор оффлайн-ядра рантайма агента (AgentKernel): детерминированный конечный автомат состояний, инициализация Scratch/Project сессии, прогон двойного контура хуков (SessionStart / UserPromptSubmit), запись в Append-Only JSONL и публикация телеметрии в AgentEventBus (AC-1..AC-10 / Clean Architecture / Swift 6 Actor)
+//
+
+import Foundation
+
+/// Ошибки конечного автомата ядра рантайма `AgentKernel` (`AC-10`).
+nonisolated public enum AgentKernelError: Error, Sendable, Equatable {
+    case invalidStateTransition(current: String, expected: String)
+    case sessionAlreadyInProjectMode(sessionID: UUID)
+}
+
+/// Центральный актор оффлайн-рантайма агента (`AC-1 .. AC-10`).
+/// Координирует жизненный цикл сессии без единой зависимости от `SwiftUI` или `AppKit`:
+/// 1. Управляет конечным автоматом состояний (`uninitialized -> bootstrappingSession -> ready <-> executingTurn -> terminated`) с защитой от гонок при `await` (`Actor Reentrancy Guard`).
+/// 2. При старте сессии без папки создаёт изолированную `Scratch`-директорию (`0o700` — `AC-1`).
+/// 3. Прогоняет цепочку хуков `SessionStart` и `UserPromptSubmit` через `AgentHookDispatching` (`AC-9`).
+/// 4. Персистентно записывает события в `SessionEventStoring` (`events-<agentCode>.jsonl` + `blobs/<sha256>.blob` — `AC-7`) и транслирует их в `AgentEventBus` (`AC-8`, `AC-10`).
+public actor AgentKernel {
+    nonisolated public enum State: Sendable, Equatable {
+        public static let uninitializedLabel = "uninitialized"
+        public static let bootstrappingLabel = "bootstrappingSession"
+        public static let readyLabel = "ready"
+        public static let executingTurnLabel = "executingTurn"
+        public static let terminatedLabel = "terminated"
+
+        case uninitialized
+        case bootstrappingSession(UUID)
+        case ready(WorkspaceAuthority)
+        case executingTurn(WorkspaceAuthority)
+        case terminated
+
+        public var activeAuthority: WorkspaceAuthority? {
+            switch self {
+            case let .ready(authority), let .executingTurn(authority): return authority
+            case .uninitialized, .bootstrappingSession, .terminated: return nil
+            }
+        }
+
+        public var label: String {
+            switch self {
+            case .uninitialized: return Self.uninitializedLabel
+            case .bootstrappingSession: return Self.bootstrappingLabel
+            case .ready: return Self.readyLabel
+            case .executingTurn: return Self.executingTurnLabel
+            case .terminated: return Self.terminatedLabel
+            }
+        }
+    }
+
+    private let scratchProvider: any ScratchWorkspaceProviding
+    private let snapshotService: any WorkspaceSnapshotting
+    private let sandboxExecutor: any SandboxExecuting
+    private let hookDispatcher: any AgentHookDispatching
+    private let sessionStore: any SessionEventStoring
+    private let projectConfigStore: any ProjectConfigStoring
+    public nonisolated let eventBus: AgentEventBus
+
+    public private(set) var state: State = .uninitialized
+    public private(set) var currentManifest: AgentSessionManifest?
+    public private(set) var activeSnapshotsByAgent: [AgentActorTag: IsolatedWorkspaceSnapshot] = [:]
+
+    public init(
+        scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
+        snapshotService: any WorkspaceSnapshotting = WorkspaceSnapshotService(),
+        sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
+        hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
+        sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
+        projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
+        eventBus: AgentEventBus = AgentEventBus()
+    ) {
+        self.scratchProvider = scratchProvider
+        self.snapshotService = snapshotService
+        self.sandboxExecutor = sandboxExecutor
+        self.hookDispatcher = hookDispatcher
+        self.sessionStore = sessionStore
+        self.projectConfigStore = projectConfigStore
+        self.eventBus = eventBus
+    }
+
+    // MARK: - Инициализация сессии и прогон SessionStart (AC-1, AC-7, AC-9, AC-10)
+
+    /// Восстанавливает последнюю активную сессию по `preferredSessionID` из `manifest.json` (если она существует на диске),
+    /// либо инициализирует новую `Scratch`-сессию.
+    @discardableResult
+    public func restoreOrBootstrapSession(
+        preferredSessionID: UUID?,
+        title: String? = nil,
+        activeHookTileIDs: [String] = [],
+        customHooks: [AgentHookDescriptor] = []
+    ) async throws -> WorkspaceAuthority {
+        if let preferredSessionID,
+           let savedManifest = try? await sessionStore.loadManifest(sessionID: preferredSessionID),
+           FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path) {
+            return try await bootstrapSession(
+                sessionID: savedManifest.sessionID,
+                title: savedManifest.title,
+                authority: savedManifest.authority,
+                activeHookTileIDs: activeHookTileIDs,
+                customHooks: customHooks
+            )
+        }
+        return try await bootstrapSession(
+            sessionID: preferredSessionID ?? UUID(),
+            title: title,
+            activeHookTileIDs: activeHookTileIDs,
+            customHooks: customHooks
+        )
+    }
+
+    /// Запускает новую или восстанавливает существующую сессию агента, прогоняя контур хуков `SessionStart`.
+    @discardableResult
+    public func bootstrapSession(
+        sessionID: UUID = UUID(),
+        title: String? = nil,
+        authority: WorkspaceAuthority? = nil,
+        activeHookTileIDs: [String] = [],
+        customHooks: [AgentHookDescriptor] = [],
+        autoCleanPreviousEmptyScratch: Bool = true
+    ) async throws -> WorkspaceAuthority {
+        let previousAuthority = state.activeAuthority
+        switch state {
+        case .bootstrappingSession, .executingTurn, .terminated:
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.uninitializedLabel)
+        case .uninitialized, .ready:
+            break
+        }
+
+        let targetSessionID = authority?.sessionID ?? sessionID
+        if autoCleanPreviousEmptyScratch,
+           let previousAuthority,
+           previousAuthority.sessionID != targetSessionID {
+            await cleanupEmptyScratchSessionIfUnused(authority: previousAuthority)
+        }
+        state = .bootstrappingSession(targetSessionID)
+
+        do {
+            let resolvedAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
+            if !resolvedAuthority.mode.isScratch {
+                persistProjectConfigIfNeeded(for: resolvedAuthority)
+            }
+            let resolvedTitle: String
+            if let title {
+                resolvedTitle = title
+            } else {
+                resolvedTitle = await MainActor.run { AppStrings.newConversationTitle }
+            }
+            let manifest = AgentSessionManifest(
+                sessionID: resolvedAuthority.sessionID,
+                title: resolvedTitle,
+                authority: resolvedAuthority,
+                activeAgentCodes: AgentActorTag.defaultWorkspaceAgents.map(\.code)
+            )
+            try await sessionStore.saveManifest(manifest)
+            currentManifest = manifest
+
+            try await recordAndPublish(
+                sessionID: resolvedAuthority.sessionID,
+                actorTag: .mainAgent,
+                payload: .sessionStarted(authority: resolvedAuthority)
+            )
+
+            _ = try await dispatchAndRecordHooks(
+                eventKind: .sessionStart,
+                authority: resolvedAuthority,
+                actorTag: .mainAgent,
+                activeHookTileIDs: activeHookTileIDs,
+                customHooks: customHooks
+            )
+
+            state = .ready(resolvedAuthority)
+            return resolvedAuthority
+        } catch {
+            state = .uninitialized
+            throw error
+        }
+    }
+
+    // MARK: - Обработка пользовательского промпта в оффлайн-ядре (AC-7, AC-9, AC-10)
+
+    /// Принимает пользовательский промпт, прогоняет контур `UserPromptSubmit`, выносит крупные блобы (`> 64 KB`)
+    /// и сохраняет события в `events-<agentCode>.jsonl` с трансляцией в `Inspector -> Logs`.
+    @discardableResult
+    public func submitUserPrompt(
+        _ prompt: String,
+        actorTag: AgentActorTag = .mainAgent,
+        activeHookTileIDs: [String] = [],
+        customHooks: [AgentHookDescriptor] = []
+    ) async throws -> [AgentHookDecision] {
+        let authority: WorkspaceAuthority
+        switch state {
+        case .uninitialized:
+            authority = try await bootstrapSession(activeHookTileIDs: activeHookTileIDs, customHooks: customHooks)
+        case let .ready(activeAuthority):
+            authority = activeAuthority
+        case .bootstrappingSession, .executingTurn, .terminated:
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+
+        state = .executingTurn(authority)
+        defer {
+            if case .executingTurn = state { state = .ready(authority) }
+        }
+
+        let decisions = try await dispatchAndRecordHooks(
+            eventKind: .userPromptSubmit,
+            authority: authority,
+            actorTag: actorTag,
+            activeHookTileIDs: activeHookTileIDs,
+            userPrompt: prompt,
+            customHooks: customHooks
+        )
+        guard decisions.allSatisfy(\.isAllowed) else { return decisions }
+
+        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: prompt, sessionID: authority.sessionID)
+        let preview = prompt.count <= SandboxTokens.previewMaxCharacters
+            ? prompt
+            : String(prompt.prefix(SandboxTokens.previewMaxCharacters))
+
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .userPromptSubmitted(promptPreview: preview, blobReference: blobRef)
+        )
+
+        let offlineLogMessage = await MainActor.run { AppStrings.runtimeOfflinePromptAcknowledged }
+        let logRecord = AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: offlineLogMessage)
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .logEmitted(record: logRecord)
+        )
+        return decisions
+    }
+
+    // MARK: - Изоляция контекста и файлового снапшота для Саб-Агента (AC-4, AC-8)
+
+    /// Создаёт изолированный срез контекста `SubagentContextSlice` (без истории чата родителя) и опциональный файловый снапшот (`git worktree` / `APFS CoW`).
+    public func spawnSubagentSlice(
+        targetSubagentTag: AgentActorTag,
+        taskGoal: String,
+        allowedRelativePaths: [String] = [],
+        createIsolatedSnapshot: Bool = true
+    ) async throws -> SubagentContextSlice {
+        guard let authority = state.activeAuthority else {
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+
+        var snapshotPath: String?
+        if createIsolatedSnapshot {
+            let snapshot = try await snapshotService.createSnapshot(for: targetSubagentTag, authority: authority)
+            activeSnapshotsByAgent[targetSubagentTag] = snapshot
+            snapshotPath = snapshot.snapshotDirectoryPath
+        }
+
+        let parentSpawnEventID = UUID()
+        let contextSlice = SubagentContextSlice(
+            parentSessionID: authority.sessionID,
+            parentEventID: parentSpawnEventID,
+            parentActorTag: .mainAgent,
+            targetSubagentTag: targetSubagentTag,
+            taskGoal: taskGoal,
+            allowedRelativePaths: allowedRelativePaths,
+            isolatedWorktreePath: snapshotPath
+        )
+
+        let parentEvent = AgentSessionEvent(
+            id: parentSpawnEventID,
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            payload: .subagentSpawned(contextSlice: contextSlice)
+        )
+        try await sessionStore.appendEvent(parentEvent)
+        await eventBus.publish(parentEvent)
+
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: targetSubagentTag,
+            payload: .subagentSpawned(contextSlice: contextSlice)
+        )
+        return contextSlice
+    }
+
+    // MARK: - Повышение Scratch-сессии до проектной папки (AC-1)
+
+    @discardableResult
+    public func promoteCurrentScratchSession(
+        to targetProjectURL: URL,
+        bookmarkData: Data? = nil
+    ) async throws -> WorkspaceAuthority {
+        guard let currentAuthority = state.activeAuthority else {
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+        guard currentAuthority.mode.isScratch else {
+            throw AgentKernelError.sessionAlreadyInProjectMode(sessionID: currentAuthority.sessionID)
+        }
+
+        let promotedAuthority = try scratchProvider.promoteScratchToProject(
+            authority: currentAuthority,
+            targetProjectURL: targetProjectURL,
+            bookmarkData: bookmarkData
+        )
+        _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: currentAuthority)
+        persistProjectConfigIfNeeded(for: promotedAuthority)
+        state = .ready(promotedAuthority)
+
+        if var manifest = currentManifest {
+            manifest.authority = promotedAuthority
+            manifest.updatedAt = Date()
+            try await sessionStore.saveManifest(manifest)
+            currentManifest = manifest
+        }
+
+        try await recordAndPublish(
+            sessionID: promotedAuthority.sessionID,
+            actorTag: .mainAgent,
+            payload: .sessionStarted(authority: promotedAuthority)
+        )
+        return promotedAuthority
+    }
+
+    public func shutdown(autoCleanEmptyScratch: Bool = true) async {
+        let currentAuthority = state.activeAuthority
+        for snapshot in activeSnapshotsByAgent.values {
+            try? await snapshotService.removeSnapshot(snapshot)
+        }
+        activeSnapshotsByAgent.removeAll()
+        if autoCleanEmptyScratch, let currentAuthority {
+            await cleanupEmptyScratchSessionIfUnused(authority: currentAuthority)
+        }
+        state = .terminated
+    }
+
+    // MARK: - Внутренние хелперы записи событий и прогона хуков (100% DRY)
+
+    private func persistProjectConfigIfNeeded(for authority: WorkspaceAuthority) {
+        guard !authority.mode.isScratch else { return }
+        let config = ProjectResourceConfig(
+            id: authority.sessionID,
+            rootDirectoryURL: authority.rootDirectoryURL,
+            capabilities: authority.capabilities
+        )
+        try? projectConfigStore.saveProjectConfig(config)
+    }
+
+    private func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {
+        guard authority.mode.isScratch else { return }
+        let events = (try? await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .mainAgent)) ?? []
+        let hasUserPrompts = events.contains { event in
+            if case .userPromptSubmitted = event.payload { return true }
+            return false
+        }
+        guard !hasUserPrompts else { return }
+        _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: authority)
+    }
+
+    private func dispatchAndRecordHooks(
+        eventKind: AgentHookEventKind,
+        authority: WorkspaceAuthority,
+        actorTag: AgentActorTag,
+        activeHookTileIDs: [String],
+        userPrompt: String? = nil,
+        customHooks: [AgentHookDescriptor]
+    ) async throws -> [AgentHookDecision] {
+        let payload = AgentHookPayload(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            eventKind: eventKind,
+            workspaceAuthority: authority,
+            activeHookTileIDs: activeHookTileIDs,
+            userPrompt: userPrompt
+        )
+        let clock = ContinuousClock()
+        let startInstant = clock.now
+        let decisions = try await hookDispatcher.dispatch(payload: payload, authority: authority, customHooks: customHooks)
+        let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
+
+        for decision in decisions {
+            try await recordAndPublish(
+                sessionID: authority.sessionID,
+                actorTag: actorTag,
+                payload: .hookExecuted(decision: decision, durationMilliseconds: durationMs)
+            )
+            for logRecord in decision.emittedLogs {
+                try await recordAndPublish(
+                    sessionID: authority.sessionID,
+                    actorTag: logRecord.actorTag,
+                    payload: .logEmitted(record: logRecord)
+                )
+            }
+        }
+        return decisions
+    }
+
+    private func recordAndPublish(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        payload: AgentSessionEventPayload
+    ) async throws {
+        let event = AgentSessionEvent(sessionID: sessionID, actorTag: actorTag, payload: payload)
+        try await sessionStore.appendEvent(event)
+        await eventBus.publish(event)
+    }
+}

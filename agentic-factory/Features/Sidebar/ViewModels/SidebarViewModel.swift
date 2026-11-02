@@ -30,7 +30,12 @@ public final class SidebarViewModel: SidebarCommandHandling {
     /// Текст поискового запроса по разговорам и проектам.
     public var searchQuery: String = ""
 
-    public init() {}
+    /// Колбэк создания новой сессии разговора (`New Conversation ⌘N`), вызываемый в `createNewConversation()`.
+    public var onCreateNewConversation: (() -> Void)?
+
+    public init(onCreateNewConversation: (() -> Void)? = nil) {
+        self.onCreateNewConversation = onCreateNewConversation
+    }
 
     /// Плавно переключает сайдбар между полным списком (300pt) и узкой полоской с иконками (52pt).
     public func toggleSidebarMode() {
@@ -90,10 +95,10 @@ public final class SidebarViewModel: SidebarCommandHandling {
 
     // MARK: - Точки расширения для будущей бизнес-логики
 
-    /// Создание нового разговора (UI-хук для будущей логики).
+    /// Создание нового разговора (делегирует запуск новой сессии в `WorkspaceRuntimeCoordinator`).
     public func createNewConversation() {
         unfocusSearch()
-        // Будет подключено на этапе реализации логики диалогов
+        onCreateNewConversation?()
     }
 
     /// Создание нового проекта / папки (UI-хук для будущей логики).

@@ -121,7 +121,7 @@ nonisolated public enum AppSystemDefaults {
 
 // MARK: - Анимации и тайминги переходов (Zero Magic Numbers)
 /// Единые параметры анимаций и геометрических трансформаций для всего приложения.
-public enum AppAnimations {
+nonisolated public enum AppAnimations: Sendable {
     /// Плавная пружинная анимация раскрытия/сворачивания боковой панели и секций.
     public static let sidebarTransition: Animation = .spring(response: 0.25, dampingFraction: 0.85)
     /// Быстрая анимация микро-взаимодействий (hover, появление кнопки очистки, смена таба).
