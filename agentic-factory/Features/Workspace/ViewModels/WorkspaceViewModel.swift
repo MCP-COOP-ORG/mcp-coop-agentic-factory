@@ -27,11 +27,11 @@ public final class WorkspaceViewModel {
     // MARK: - Константы и переменные количества колонок (0...5) для каждой секции верхней области Workspace
 
     /// Минимально допустимое количество колонок в правой верхней секции `Workspace` (`0`).
-    nonisolated public static let minColumnCount: Int = 0
+    nonisolated public static let minColumnCount: Int = ThemeDimensions.Workspace.minTopColumnCount
     /// Максимально допустимое количество колонок в правой верхней секции `Workspace` (`5`).
-    nonisolated public static let maxColumnCount: Int = 5
+    nonisolated public static let maxColumnCount: Int = ThemeDimensions.Workspace.maxTopColumnCount
     /// Допустимый диапазон количества колонок (`0...5`) в правой части верхней секции `Workspace`.
-    nonisolated public static let columnCountRange: ClosedRange<Int> = minColumnCount...maxColumnCount
+    nonisolated public static let columnCountRange: ClosedRange<Int> = ThemeDimensions.Workspace.topColumnCountRange
 
     /// Количество колонок по умолчанию для секции `Pipeline` (`3`: `Hooks`, `MCP`, `Models`).
     nonisolated public static let defaultPipelineColumnCount: Int = WorkspaceTopTab.pipeline.defaultColumnKinds.count
@@ -324,79 +324,8 @@ public final class WorkspaceViewModel {
     // MARK: - Канонические плитки агентов по умолчанию (Agents Column Default Tiles)
 
     nonisolated public static func makeDefaultAgentTiles(
-        for agents: [AgentActorTag]
+        for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
     ) -> [InfoTileEntity] {
-        let subAgentCount = agents.filter {
-            if case .subAgent = $0 { return true }
-            return false
-        }.count
-
-        return agents.map { agent in
-            switch agent {
-            case .mainAgent:
-                return InfoTileEntity(
-                    id: agent.id,
-                    codeBadge: agent.bracketedBadge,
-                    title: agent.defaultRoleTitle,
-                    pinMode: agent.defaultPinMode,
-                    isActive: true,
-                    topAccessory: .activityRing(
-                        activeCount: subAgentCount > 0 ? subAgentCount : nil,
-                        isSpinning: true
-                    ),
-                    bottomAccessory: .info,
-                    tags: [
-                        InfoTileTagItem(
-                            id: "skills",
-                            label: "Skills",
-                            count: 4,
-                            detailItems: [
-                                "Clean Architecture",
-                                "macOS 26 Liquid Glass",
-                                "Swift 6 Concurrency",
-                                "Context Memory Sync"
-                            ]
-                        ),
-                        InfoTileTagItem(
-                            id: "mcp",
-                            label: "MCP",
-                            count: 3,
-                            detailItems: ["xcode-tools", "git-workspace", "fs-indexer"]
-                        )
-                    ]
-                )
-
-            case let .subAgent(index):
-                let isFirstSubAgent = index == 1
-                return InfoTileEntity(
-                    id: agent.id,
-                    codeBadge: agent.bracketedBadge,
-                    title: agent.defaultRoleTitle,
-                    pinMode: agent.defaultPinMode,
-                    isActive: isFirstSubAgent,
-                    topAccessory: .activityRing(
-                        activeCount: nil,
-                        isSpinning: isFirstSubAgent
-                    ),
-                    bottomAccessory: .info,
-                    tags: [
-                        InfoTileTagItem(
-                            id: "skills",
-                            label: "Skills",
-                            count: isFirstSubAgent ? 3 : 2,
-                            detailItems: isFirstSubAgent
-                                ? ["Domain Modeling", "SOLID Audit", "Dependency Graph"]
-                                : ["SwiftUI Layout", "XCUITest Verification"]
-                        ),
-                        InfoTileTagItem(
-                            id: "mcp",
-                            label: "MCP",
-                            count: 2,
-                            detailItems: ["xcode-tools", "git-workspace"]
-                        )
-                    ]
-                )
-            }
-        }
+        WorkspaceSampleTileCatalog.makeDefaultAgentTiles(for: agents)
     }
 }

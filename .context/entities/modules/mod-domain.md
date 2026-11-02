@@ -5,7 +5,7 @@ title: "Pure Business Domain Layer"
 layer: "Domain"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-01"
+updated_at: "2026-11-02"
 superseded_by: null
 tags: ["macos", "swift", "domain", "clean-architecture"]
 source_files:
@@ -13,6 +13,7 @@ source_files:
   - "agentic-factory/Domain/Models/AgentActorModels.swift"
   - "agentic-factory/Domain/Models/InfoTileDomainModels.swift"
   - "agentic-factory/Domain/Models/InspectorDomainModels.swift"
+  - "agentic-factory/Domain/Models/InspectorSampleCatalogs.swift"
   - "agentic-factory/Domain/Models/AgentLogModels.swift"
   - "agentic-factory/Domain/Models/AgentChangeModels.swift"
   - "agentic-factory/Domain/Models/AgentArtifactModels.swift"

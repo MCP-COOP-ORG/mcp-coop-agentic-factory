@@ -42,7 +42,7 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
         HStack(alignment: .bottom, spacing: theme.dimensions.workspacePromptControlsSpacing) {
             leadingContent
 
-            Spacer(minLength: 0)
+            Spacer(minLength: .zero)
 
             trailingContent
 
@@ -58,6 +58,8 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
             )
             .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptSendButton)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAccessoryBar)
     }
 }
 
@@ -267,7 +269,7 @@ private struct PromptCircularActionButton<BackgroundDecoration: View>: View {
         )
     }
     .padding(theme.dimensions.workspacePadding)
-    .frame(width: 400)
+    .frame(width: theme.dimensions.sidebarIdealWidth)
     .background(theme.surfaceSidebar)
     .appTheme(theme)
 }

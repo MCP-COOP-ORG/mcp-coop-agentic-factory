@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%lld" : {
-
-    },
     "inspector.artifacts.title" : {
       "comment" : "Title for the Artifacts tab in the Inspector column",
       "extractionState" : "manual",
@@ -743,7 +740,7 @@
       }
     },
     "sidebar.section.conversations.title" : {
-      "comment" : "Title of the Conversations section in the sidebar",
+      "comment" : "Title of the Conversations section in the sidebar and settings",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -761,7 +758,7 @@
       }
     },
     "sidebar.section.projects.title" : {
-      "comment" : "Title of the Projects section in the sidebar",
+      "comment" : "Title of the Projects section in the sidebar and settings",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

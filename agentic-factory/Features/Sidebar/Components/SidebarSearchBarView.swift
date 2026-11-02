@@ -6,9 +6,6 @@
 //
 
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// Постоянно открытый инпут поиска (фильтр-сито) в сайдбаре.
 /// Выровнен по левому и правому краям с кнопкой `New Conversation` и секциями `Projects` / `Conversations`.
@@ -56,9 +53,7 @@ struct SidebarSearchBarView: View {
     /// Принудительно снимает фокус с текстового поля, включая сброс `firstResponder` у `NSWindow`.
     private func clearWindowFieldFocus() {
         isFieldFocused = false
-        #if os(macOS)
-        NSApp.keyWindow?.makeFirstResponder(nil)
-        #endif
+        AppWindowFocus.resignKeyWindowFirstResponder()
     }
 
     @ViewBuilder

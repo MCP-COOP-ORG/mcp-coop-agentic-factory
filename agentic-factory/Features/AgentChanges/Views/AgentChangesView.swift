@@ -27,7 +27,7 @@ public struct AgentChangesView: View {
             let isExpanded = viewModel.isDirectoryExpanded(group.directoryPath)
 
             InspectorCollapsibleGroupView(
-                systemImage: isExpanded ? AppSymbols.folder : AppSymbols.folderCollapsed,
+                systemImage: AppSymbols.folder,
                 title: group.directoryPath,
                 titleTruncationMode: .middle,
                 isExpanded: isExpanded,

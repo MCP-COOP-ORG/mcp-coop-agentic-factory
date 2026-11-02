@@ -6,6 +6,19 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+/// Единый навигационный хелпер снятия фокуса ввода (`firstResponder`) с активного окна macOS (DRY).
+@MainActor
+public enum AppWindowFocus {
+    public static func resignKeyWindowFirstResponder() {
+#if os(macOS)
+        NSApp.keyWindow?.makeFirstResponder(nil)
+#endif
+    }
+}
 
 /// Абстрактный протокол управления навигацией и поиском активного окна.
 /// Позволяет слою `Core` и командам меню macOS не зависеть от конкретной реализации `SidebarViewModel`.

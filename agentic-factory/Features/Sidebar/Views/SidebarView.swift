@@ -37,7 +37,7 @@ struct SidebarView: View {
                     viewModel.unfocusSearch()
                 }
 
-            VStack(spacing: 0) {
+            VStack(spacing: .zero) {
                 if viewModel.mode.isCompact {
                     compactMiniRailContent
                 } else {
@@ -91,10 +91,6 @@ struct SidebarView: View {
                             )
                         }
                         .accessibilityIdentifier(AppAccessibilityIDs.projectsSectionHeader)
-
-                        if viewModel.isProjectsExpanded {
-                            EmptyView()
-                        }
                     }
 
                     // Секция Conversations
@@ -113,10 +109,6 @@ struct SidebarView: View {
                             )
                         }
                         .accessibilityIdentifier(AppAccessibilityIDs.conversationsSectionHeader)
-
-                        if viewModel.isConversationsExpanded {
-                            EmptyView()
-                        }
                     }
                 }
                 .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
@@ -125,8 +117,8 @@ struct SidebarView: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                let maxScrollOffset = max(0, geometry.contentSize.height - geometry.containerSize.height)
-                return max(0, geometry.contentOffset.y - maxScrollOffset)
+                let maxScrollOffset = max(.zero, geometry.contentSize.height - geometry.containerSize.height)
+                return max(.zero, geometry.contentOffset.y - maxScrollOffset)
             } action: { _, newOverscroll in
                 upwardOverscrollOffset = newOverscroll
             }
@@ -182,7 +174,7 @@ struct SidebarView: View {
                 )
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: .zero)
         }
         .padding(.top, theme.dimensions.sidebarTopPadding)
         .frame(maxWidth: .infinity)
@@ -192,32 +184,17 @@ struct SidebarView: View {
 
     /// Нижняя панель с кнопкой настроек (выровнена по тому же `theme.dimensions.sidebarHorizontalPadding`).
     private var footerToolbar: some View {
-        HStack {
-            if viewModel.mode.isCompact {
-                Spacer(minLength: 0)
-                SidebarActionRowButton(
-                    title: AppStrings.settingsTitle,
-                    systemImage: AppSymbols.settings,
-                    tooltip: AppStrings.settingsTooltip,
-                    isCompact: true,
-                    action: onOpenSettings
-                )
-                .accessibilityIdentifier(AppAccessibilityIDs.settingsButton)
-                .keyboardShortcut(AppShortcuts.settingsKey, modifiers: .command)
-                Spacer(minLength: 0)
-            } else {
-                SidebarActionRowButton(
-                    title: AppStrings.settingsTitle,
-                    systemImage: AppSymbols.settings,
-                    tooltip: AppStrings.settingsTooltip,
-                    isCompact: false,
-                    action: onOpenSettings
-                )
-                .accessibilityIdentifier(AppAccessibilityIDs.settingsButton)
-                .keyboardShortcut(AppShortcuts.settingsKey, modifiers: .command)
-            }
-        }
-        .padding(.horizontal, viewModel.mode.isCompact ? 0 : theme.dimensions.sidebarHorizontalPadding)
+        SidebarActionRowButton(
+            title: AppStrings.settingsTitle,
+            systemImage: AppSymbols.settings,
+            tooltip: AppStrings.settingsTooltip,
+            isCompact: viewModel.mode.isCompact,
+            action: onOpenSettings
+        )
+        .accessibilityIdentifier(AppAccessibilityIDs.settingsButton)
+        .keyboardShortcut(AppShortcuts.settingsKey, modifiers: .command)
+        .frame(maxWidth: .infinity, alignment: viewModel.mode.isCompact ? .center : .leading)
+        .padding(.horizontal, viewModel.mode.isCompact ? .zero : theme.dimensions.sidebarHorizontalPadding)
         .padding(.vertical, theme.dimensions.sidebarFooterVerticalPadding)
     }
 }

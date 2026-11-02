@@ -99,4 +99,12 @@ public extension View {
     func appTheme(_ theme: any ThemePalette) -> some View {
         environment(\.theme, theme)
     }
+
+    /// Единый модификатор окружения темы, локали и цветовой схемы для корневых и модальных представлений (`100% DRY`).
+    func appAppearanceEnvironment(palette: any ThemePalette, locale: Locale) -> some View {
+        self
+            .appTheme(palette)
+            .environment(\.locale, locale)
+            .preferredColorScheme(palette.colorScheme)
+    }
 }

@@ -36,23 +36,11 @@ public struct AgentOutputView: View {
             .scrollIndicators(.automatic)
             .textSelection(.enabled)
             .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputScrollView)
-            .onScrollGeometryChange(
-                for: ScrollEdgeFadeState.self,
-                of: { geometry in
-                    ScrollEdgeFadeState.calculate(
-                        contentOffsetY: max(0, geometry.contentOffset.y + geometry.contentInsets.top),
-                        contentHeight: geometry.contentSize.height,
-                        viewportHeight: geometry.containerSize.height,
-                        threshold: dimensions.layoutSubpixelThreshold
-                    )
-                },
-                action: { _, newState in
-                    viewModel.updateScrollFadeState(newState)
-                }
-            )
-            .appScrollEdgeFade(
+            .appScrollEdgeFadeTracking(
                 state: viewModel.scrollFadeState,
-                fadeHeight: dimensions.workspaceOutputScrollFadeHeight
+                fadeHeight: dimensions.workspaceOutputScrollFadeHeight,
+                threshold: dimensions.layoutSubpixelThreshold,
+                onStateChange: viewModel.updateScrollFadeState
             )
             .onChange(of: viewModel.lastMessageID) { _, newLastID in
                 guard let newLastID else { return }

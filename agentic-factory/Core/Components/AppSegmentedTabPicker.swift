@@ -2,13 +2,13 @@
 //  AppSegmentedTabPicker.swift
 //  MCP Coop: Agentic Factory
 //  Core/Components
-//  Универсальный тематический сегментированный переключатель вкладок и капсульной сортировки, единая модель состояния, компонент иконки и заглушки (SOLID / Open-Closed / DRY)
+//  Универсальный тематический сегментированный переключатель вкладок и капсульной сортировки, единая модель состояния и компонент иконки (SOLID / Open-Closed / DRY)
 //
 
 import SwiftUI
 
 /// Единый переиспользуемый компонент рендеринга SF Symbol с поддержкой одноцветного и палитрового (`.palette`) режимов (100% DRY).
-/// Исключает дублирование логики `symbolRenderingMode(.palette)` между `AppSegmentedTabButton`, `AppTabPlaceholderView` и `AgentChangeKind.styledStatusIcon`.
+/// Исключает дублирование логики `symbolRenderingMode(.palette)` между `AppSegmentedTabButton` и `AgentChangeKind.styledStatusIcon`.
 public struct AppPaletteSymbolView: View {
     public let systemImage: String
     public let font: Font
@@ -453,36 +453,6 @@ public struct AppSegmentedTabPicker<Item: AppSegmentedTabItem>: View {
                 Capsule()
                     .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
             )
-    }
-}
-
-/// Унифицированное представление-заглушка активной вкладки (иконка + заголовок по центру секции) (DRY).
-public struct AppTabPlaceholderView<Item: AppSegmentedTabItem>: View {
-    public let tab: Item
-
-    @Environment(\.theme) private var theme
-
-    public init(tab: Item) {
-        self.tab = tab
-    }
-
-    public var body: some View {
-        HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
-            if let systemImage = tab.systemImage {
-                AppPaletteSymbolView(
-                    systemImage: systemImage,
-                    font: theme.typography.windowTitle,
-                    primaryCutoutColor: tab.symbolPrimaryCutoutColor(in: theme),
-                    symbolColor: tab.symbolColor(in: theme) ?? theme.textSecondary
-                )
-            }
-
-            Text(tab.title)
-                .font(theme.typography.windowTitle)
-                .foregroundStyle(theme.textSecondary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 }
 

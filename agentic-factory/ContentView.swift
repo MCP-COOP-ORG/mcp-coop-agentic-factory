@@ -36,14 +36,10 @@ struct ContentView: View {
                     themeManager: themeManager,
                     languageManager: languageManager
                 )
-                .appTheme(activePalette)
-                .environment(\.locale, activeLocale)
-                .preferredColorScheme(activePalette.colorScheme)
+                .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
             }
         }
-        .appTheme(activePalette)
-        .environment(\.locale, activeLocale)
-        .preferredColorScheme(activePalette.colorScheme)
+        .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
         .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
     }
 }

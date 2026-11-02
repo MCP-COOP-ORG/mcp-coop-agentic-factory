@@ -424,7 +424,7 @@ struct AppInfoTileView<Item: InfoTilePresentable>: View {
                 }
 
                 if let activeCount {
-                    Text("\(max(0, activeCount))")
+                    Text(verbatim: String(max(0, activeCount)))
                         .font(theme.typography.tileActivityCounter)
                         .foregroundStyle(isSpinning ? theme.statusInfo : theme.textSecondary)
                         .lineLimit(1)
@@ -468,7 +468,7 @@ struct AppInfoTileView<Item: InfoTilePresentable>: View {
                 orbitRotationDegrees = AppAnimations.tileActivityFullRotationDegrees
             }
         } else {
-            withAnimation(.linear(duration: 0)) {
+            withAnimation(AppAnimations.instantReset) {
                 orbitRotationDegrees = 0
             }
         }

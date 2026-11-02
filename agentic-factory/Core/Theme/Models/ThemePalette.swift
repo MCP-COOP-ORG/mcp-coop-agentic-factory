@@ -54,7 +54,6 @@ public struct ThemeDimensions: Sendable {
     public struct Common: Sendable {
         public let dividerThickness: CGFloat = 1
         public let buttonCornerRadius: CGFloat = 6
-        public let windowCornerRadius: CGFloat = 12
         public let iconButtonHoverPadding: CGFloat = 4
         public let iconGroupSpacing: CGFloat = 2
         public let scrollFadeMaxContainerRatio: CGFloat = 0.45
@@ -89,6 +88,13 @@ public struct ThemeDimensions: Sendable {
 
     // MARK: - 3. Рабочая область и унифицированные колонки (Workspace & Top Columns)
     public struct Workspace: Sendable {
+        /// Минимально допустимое количество колонок в правой верхней секции `Workspace` (`0`).
+        nonisolated public static let minTopColumnCount: Int = 0
+        /// Максимально допустимое количество колонок в правой верхней секции `Workspace` (`5`).
+        nonisolated public static let maxTopColumnCount: Int = 5
+        /// Допустимый диапазон количества колонок (`0...5`) в правой части верхней секции `Workspace`.
+        nonisolated public static let topColumnCountRange: ClosedRange<Int> = minTopColumnCount...maxTopColumnCount
+
         public let padding: CGFloat = 24
         public let columnSpacing: CGFloat = 24
         public let headerBottomSpacing: CGFloat = 16
@@ -104,12 +110,10 @@ public struct ThemeDimensions: Sendable {
         public let topColumnHeaderIconSpacing: CGFloat = 6
         public let topColumnContentHorizontalPadding: CGFloat = 8
         public let topColumnContentBottomPadding: CGFloat = 8
-        public let topColumnRowSpacing: CGFloat = 6
         public let topColumnScrollFadeHeight: CGFloat = 16
 
         public let topColumnsSpacing: CGFloat = 12
         public let topColumnsHorizontalPadding: CGFloat = 12
-        public let topColumnsBottomPadding: CGFloat = 12
         public let sectionDividerBadgeHorizontalPadding: CGFloat = 8
 
         public let outputVerticalSpacing: CGFloat = 30
@@ -160,7 +164,6 @@ public struct ThemeDimensions: Sendable {
         public let contactShadowYOffset: CGFloat = 1
         public let dragShadowRadius: CGFloat = 14
         public let dragShadowYOffset: CGFloat = 6
-        public let autoScrollEdgeZoneHeight: CGFloat = 28
 
         nonisolated public init() {}
         nonisolated public static let standard = Tile()
@@ -274,13 +277,11 @@ public struct ThemeDimensions: Sendable {
     // MARK: - Прозрачные прокси-свойства для обратной совместимости (Zero Stack Overhead)
     public var dividerThickness: CGFloat { common.dividerThickness }
     public var buttonCornerRadius: CGFloat { common.buttonCornerRadius }
-    public var windowCornerRadius: CGFloat { common.windowCornerRadius }
     public var iconButtonHoverPadding: CGFloat { common.iconButtonHoverPadding }
     public var iconGroupSpacing: CGFloat { common.iconGroupSpacing }
     public var scrollFadeMaxContainerRatio: CGFloat { common.scrollFadeMaxContainerRatio }
     public var layoutSubpixelThreshold: CGFloat { common.layoutSubpixelThreshold }
 
-    public var sidebarMinWidth: CGFloat { sidebar.minWidth }
     public var sidebarIdealWidth: CGFloat { sidebar.idealWidth }
     public var sidebarCompactWidth: CGFloat { sidebar.compactWidth }
     public var sidebarTopPadding: CGFloat { sidebar.topPadding }
@@ -297,7 +298,6 @@ public struct ThemeDimensions: Sendable {
     public var compactRailDividerWidth: CGFloat { sidebar.compactRailDividerWidth }
     public var compactRailDividerVerticalPadding: CGFloat { sidebar.compactRailDividerVerticalPadding }
 
-    public var inspectorColumnRatio: CGFloat { inspector.columnRatio }
     public var inspectorColumnMinWidth: CGFloat { inspector.columnMinWidth }
     public var inspectorSortHeaderHorizontalPadding: CGFloat { inspector.sortHeaderHorizontalPadding }
     public var inspectorSortHeaderVerticalPadding: CGFloat { inspector.sortHeaderVerticalPadding }
@@ -318,23 +318,11 @@ public struct ThemeDimensions: Sendable {
     public var workspacePadding: CGFloat { workspace.padding }
     public var workspaceColumnSpacing: CGFloat { workspace.columnSpacing }
     public var workspaceHeaderBottomSpacing: CGFloat { workspace.headerBottomSpacing }
-    public var workspaceTopHeightRatio: CGFloat { workspace.topHeightRatio }
-    public var workspaceTopMinHeight: CGFloat { workspace.topMinHeight }
-    public var workspaceBottomMinHeight: CGFloat { workspace.bottomMinHeight }
     public var workspaceAgentsPanelWidth: CGFloat { workspace.agentsPanelWidth }
 
-    public var workspaceTopColumnHeaderHorizontalPadding: CGFloat { workspace.topColumnHeaderHorizontalPadding }
-    public var workspaceTopColumnHeaderTopPadding: CGFloat { workspace.topColumnHeaderTopPadding }
     public var workspaceTopColumnHeaderBottomPadding: CGFloat { workspace.topColumnHeaderBottomPadding }
-    public var workspaceTopColumnHeaderIconSpacing: CGFloat { workspace.topColumnHeaderIconSpacing }
-    public var workspaceTopColumnContentHorizontalPadding: CGFloat { workspace.topColumnContentHorizontalPadding }
-    public var workspaceTopColumnContentBottomPadding: CGFloat { workspace.topColumnContentBottomPadding }
-    public var workspaceTopColumnRowSpacing: CGFloat { workspace.topColumnRowSpacing }
-    public var workspaceTopColumnScrollFadeHeight: CGFloat { workspace.topColumnScrollFadeHeight }
 
     public var workspaceTopColumnsSpacing: CGFloat { workspace.topColumnsSpacing }
-    public var workspaceTopColumnsHorizontalPadding: CGFloat { workspace.topColumnsHorizontalPadding }
-    public var workspaceTopColumnsBottomPadding: CGFloat { workspace.topColumnsBottomPadding }
     public var workspaceSectionDividerBadgeHorizontalPadding: CGFloat { workspace.sectionDividerBadgeHorizontalPadding }
 
     public var workspaceOutputVerticalSpacing: CGFloat { workspace.outputVerticalSpacing }
@@ -406,7 +394,6 @@ public struct ThemeTypography: Sendable {
     public var tileActivityCounter: Font { .system(size: 9, weight: .bold, design: .rounded) }
     public var tileTag: Font { .caption.weight(.regular) }
     public var tilePinIcon: Font { .system(size: 10, weight: .semibold) }
-    public var tileGripIcon: Font { .system(size: 9, weight: .regular) }
     public var tileAccessoryIcon: Font { .system(size: 13, weight: .medium) }
 
     public init() {}

@@ -36,8 +36,9 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
     }
 
     var body: some View {
-        let workspaceMetrics = theme.dimensions.workspace
-        VStack(alignment: .leading, spacing: 0) {
+        let dimensions = theme.dimensions
+        let workspaceMetrics = dimensions.workspace
+        VStack(alignment: .leading, spacing: .zero) {
             if let headerTitle, let headerAccessibilityID {
                 AppColumnHeaderView(
                     title: headerTitle,
@@ -60,18 +61,10 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
             .scrollIndicators(.automatic)
             .accessibilityIdentifier(scrollViewAccessibilityID)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .onScrollGeometryChange(
-                for: ScrollEdgeFadeState.self,
-                of: { geometry in
-                    ScrollEdgeFadeState.calculate(from: geometry)
-                },
-                action: { _, newState in
-                    scrollFadeState = newState
-                }
-            )
-            .appScrollEdgeFade(
-                state: scrollFadeState,
-                fadeHeight: workspaceMetrics.topColumnScrollFadeHeight
+            .appScrollEdgeFadeTracking(
+                state: $scrollFadeState,
+                fadeHeight: workspaceMetrics.topColumnScrollFadeHeight,
+                threshold: dimensions.common.layoutSubpixelThreshold
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

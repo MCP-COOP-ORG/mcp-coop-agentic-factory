@@ -31,7 +31,7 @@ struct SettingsModalView: View {
             let leftWidth = totalWidth * theme.dimensions.settingsLeftColumnRatio
             let rightWidth = totalWidth - leftWidth
 
-            HStack(spacing: 0) {
+            HStack(spacing: .zero) {
                 // Левая колонка навигации по подгруппам (20% — поверхность сайдбара)
                 settingsSidebar(width: leftWidth)
 
@@ -109,7 +109,7 @@ struct SettingsModalView: View {
     // MARK: - Правая колонка выбранного раздела
 
     private func settingsDetailColumn(width: CGFloat) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: .zero) {
             // Верхний бар с унифицированной нативной кнопкой закрытия
             HStack {
                 Spacer()

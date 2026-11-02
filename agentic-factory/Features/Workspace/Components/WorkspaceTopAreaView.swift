@@ -24,7 +24,7 @@ public struct WorkspaceTopAreaView: View {
 
     public var body: some View {
         let workspaceMetrics = theme.dimensions.workspace
-        return HStack(spacing: 0) {
+        return HStack(spacing: .zero) {
             agentsLeftContainer
                 .frame(width: workspaceMetrics.agentsPanelWidth)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -108,6 +108,6 @@ public struct WorkspaceTopAreaView: View {
         if let headerTitle = column.headerTitle {
             return "\(viewModel.selectedAgent.bracketedBadge) \(viewModel.selectedTab.title) \(headerTitle)"
         }
-        return "\(viewModel.selectedAgent.bracketedBadge) \(viewModel.selectedTab.title) \(column.index + 1)"
+        return "\(viewModel.selectedAgent.bracketedBadge) \(viewModel.selectedTab.title) \(column.displayColumnNumber)"
     }
 }

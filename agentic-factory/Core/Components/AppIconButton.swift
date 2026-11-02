@@ -59,28 +59,24 @@ struct AppIconButton: View {
     @ViewBuilder
     private var nativeGlassButton: some View {
         if #available(macOS 26.0, iOS 26.0, *) {
-            Button(action: action) {
-                Label(tooltip, systemImage: systemImage)
-                    .labelStyle(.iconOnly)
-                    .imageScale(resolvedImageScale)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .controlSize(resolvedControlSize)
-            .help(tooltip)
+            baseCircularIconButton
+                .buttonStyle(.glass)
         } else {
-            Button(action: action) {
-                Label(tooltip, systemImage: systemImage)
-                    .labelStyle(.iconOnly)
-                    .imageScale(resolvedImageScale)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .controlSize(resolvedControlSize)
-            .help(tooltip)
+            baseCircularIconButton
+                .buttonStyle(.bordered)
         }
+    }
+
+    private var baseCircularIconButton: some View {
+        Button(action: action) {
+            Label(tooltip, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .imageScale(resolvedImageScale)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonBorderShape(.circle)
+        .controlSize(resolvedControlSize)
+        .help(tooltip)
     }
 
     /// Нативная минималистичная кнопка с компактным ховером на базе единого токена `theme.dimensions.iconButtonHoverPadding`.

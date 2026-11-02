@@ -3,7 +3,7 @@ id: mod-core-components
 type: module
 status: active
 created: 2026-10-29
-updated: 2026-11-01
+updated: 2026-11-02
 author: agent
 tags: [swiftui, components, design-system, dry, liquid-glass]
 depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, module:domain]
@@ -13,6 +13,7 @@ source_files:
   - "agentic-factory/Core/Components/AppIconButton.swift"
   - "agentic-factory/Core/Components/AppInfoTileListView.swift"
   - "agentic-factory/Core/Components/AppInfoTileView.swift"
+  - "agentic-factory/Core/Components/AppInspectorScaffoldPrimitives.swift"
   - "agentic-factory/Core/Components/AppScrollEdgeFadeModifier.swift"
   - "agentic-factory/Core/Components/AppSegmentedTabPicker.swift"
   - "agentic-factory/Core/Components/AppSurfaceCardView.swift"
@@ -31,15 +32,15 @@ A collection of reusable, stateless (or minimally stateful) SwiftUI components t
 - **`AppIconButton`**: Minimalist icon-only button with hover background pill (`iconButtonHoverPadding`) and localized tooltip (`.help(...)`).
 - **`AppInfoTileView<Item: InfoTilePresentable>` & `AppFlowLayout`**: Universal 3D Convex Liquid Glass Bento tile used across `Agents`, `Hooks`, `MCP`, `Models`, `Rules / Skills`, and `Context`. Features a convex glass dome highlight, inner bevel crest, dual shadow, canonical pin control (`45°` gray filled `pin.fill` when pinned, `0°` vertical outline `pin` when unpinned), native `2×3` grip dots matrix, single-line truncated title with auto-tooltip via `AppTruncatedTextView`, always-visible top-right activity ring / accessory slot, bottom-right `i` info button, and wrapping plain-text tags with individual native tooltips via `AppFlowLayout`.
 - **`AppInfoTileListView<Item: InfoTilePresentable>`**: Vertically draggable tile list bound to `InfoTileListState<Item>` with spring reorder physics (`AppAnimations.tileReorderSpring`), locked top zone protection (`.pinnedLocked`), and drag-freeze protection against background activity jumps.
-- **`AppScrollEdgeFadeModifier`**: Reusable view modifier (`.appScrollEdgeFade(...)`) that renders subtle top/bottom linear gradient masks when scrollable content overflows vertically.
+- **`AppScrollEdgeFadeModifier`**: Reusable view modifier (`.appScrollEdgeFade(...)` and `.appScrollEdgeFadeTracking(...)`) that tracks vertical `ScrollView` geometry and renders subtle top/bottom linear gradient masks when scrollable content overflows vertically.
+- **`AppInspectorScaffoldPrimitives`**: Shared Inspector stream/group contracts (`InspectorSortCriterion`, `InspectorTabViewModelDelegating`, `InspectorStreamTabViewModelDelegating`, `InspectorCollapsibleGroupTabViewModelDelegating`, `InspectorGroupExpansionState`, `InspectorTabFeatureViewModel`) and UI primitives (`InspectorTabScaffoldView`, `InspectorItemStreamListView`, `InspectorCollapsibleGroupView`, `InspectorFileNameTextView`, `.inspectorInteractiveFileRowChrome(isHovered:)`) promoted to `Core/Components` so `AgentLogs`, `AgentChanges`, and `AgentArtifacts` remain decoupled from `Features/Inspector`.
 - **`AppSegmentedTabPicker`, `AppPaletteSymbolView`, `SegmentedTabState` & `AppSortState`**:
-  - `AppPaletteSymbolView`: Unified SF Symbol renderer supporting both monochrome and `.palette` cutout rendering (`primaryCutoutColor`, `symbolColor`, `font`) across `AppSegmentedTabButton`, `AppTabPlaceholderView`, and `AgentChangeKind.styledStatusIcon`.
+  - `AppPaletteSymbolView`: Unified SF Symbol renderer supporting both monochrome and `.palette` cutout rendering (`primaryCutoutColor`, `symbolColor`, `font`) across `AppSegmentedTabButton` and `AgentChangeKind.styledStatusIcon`.
   - `AppSegmentedTabItem`: Protocol for enum-driven tab items (`title`, `systemImage`, `tooltip`, `accessibilityID`, `symbolColor(in:)`, `symbolPrimaryCutoutColor(in:)`, `customSymbolFont(in:)`).
   - `AppSegmentedPickerConfig`: Value-type configuration (`labelStyle: .iconAndTitle | .iconOnly | .titleOnly`, `distribution: .compact | .equalWidth`, `showsTooltips: Bool`) with presets `.standard`, `.sortBarIconOnly`, and `.sortBarIconAndTitle`.
   - `AppSortCriterion`, `AppSortOption<Criterion>`, & `AppSortState<Criterion>`: Generic capsule sort/filter state machine built on `SegmentedTabState` that guarantees the leading item is always `.reset` (`All / Reset Sort` with `AppSymbols.sortResetAll`), followed by domain criteria.
   - `SegmentedTabState<Tab>`: Generic state machine handling available tabs, active selection, fallback on reconfiguration, and selection callbacks.
   - `AppSegmentedTabPicker<Item>`: Capsule-shaped segmented control with smooth `matchedGeometryEffect` thumb transitions, equal-width or compact distribution, and optional tooltips.
-  - `AppTabPlaceholderView<Item>`: Centered icon + title placeholder view for active tabs and sort states.
 - **`AppSurfaceCardView`**: Rounded container card (`settingsCardCornerRadius`) with a 1pt subtle border (`borderSubtle`).
 - **`AppTruncatedTextView`**: Universal single-line truncated text component (`.tail` or `.middle`) that measures `intrinsicWidth` vs `availableWidth` via `onGeometryChange` and attaches a native macOS `.help(...)` tooltip **only when the text is actually truncated**.
 - **`SidebarActionRowButton`**: Unified interactive row used across the main sidebar and settings navigation, using `AppTruncatedTextView` so tooltips appear only when labels are truncated.

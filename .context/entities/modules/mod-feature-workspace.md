@@ -5,13 +5,14 @@ title: "Features.Workspace — Central Workspace Column (70%), Top Tab Switcher 
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-01"
+updated_at: "2026-11-02"
 superseded_by: null
 tags: ["macos", "swift", "swiftui", "workspace", "split-view", "tabs", "columns", "info-tiles", "view-model", "observable"]
 source_files:
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopTab.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopColumn.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceAgentSession.swift"
+  - "agentic-factory/Features/Workspace/Models/WorkspaceSampleTileCatalog.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceTopColumnScaffoldView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceTopAreaView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceSectionDividerView.swift"

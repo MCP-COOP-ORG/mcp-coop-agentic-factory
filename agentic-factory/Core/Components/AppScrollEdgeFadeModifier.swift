@@ -104,4 +104,40 @@ public extension View {
     ) -> some View {
         modifier(AppScrollEdgeFadeModifier(state: state, fadeHeight: fadeHeight))
     }
+
+    /// Отслеживает геометрию вертикального `ScrollView` и автоматически накладывает градиентную маску затухания краёв (`100% DRY`).
+    func appScrollEdgeFadeTracking(
+        state: ScrollEdgeFadeState,
+        fadeHeight: CGFloat,
+        threshold: CGFloat? = nil,
+        onStateChange: @escaping (ScrollEdgeFadeState) -> Void
+    ) -> some View {
+        self
+            .onScrollGeometryChange(
+                for: ScrollEdgeFadeState.self,
+                of: { geometry in
+                    ScrollEdgeFadeState.calculate(from: geometry, threshold: threshold)
+                },
+                action: { _, newState in
+                    onStateChange(newState)
+                }
+            )
+            .appScrollEdgeFade(state: state, fadeHeight: fadeHeight)
+    }
+
+    /// Binding-перегрузка для локального `@State private var scrollFadeState: ScrollEdgeFadeState` (`WorkspaceTopColumnScaffoldView`).
+    func appScrollEdgeFadeTracking(
+        state: Binding<ScrollEdgeFadeState>,
+        fadeHeight: CGFloat,
+        threshold: CGFloat? = nil
+    ) -> some View {
+        appScrollEdgeFadeTracking(
+            state: state.wrappedValue,
+            fadeHeight: fadeHeight,
+            threshold: threshold,
+            onStateChange: { newState in
+                state.wrappedValue = newState
+            }
+        )
+    }
 }

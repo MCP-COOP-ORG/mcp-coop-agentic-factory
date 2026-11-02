@@ -58,12 +58,18 @@ public enum WorkspaceTopColumnKind: String, Sendable, Equatable, Hashable, CaseI
 /// Дескриптор конкретной колонки в правой верхней секции `WorkspaceTopAreaView`.
 /// Связывает позиционный индекс (`0..<5`), вкладку (`Pipeline / Harness / Context`) и бизнес-роль колонки (`WorkspaceTopColumnKind`).
 public struct WorkspaceTopColumnDescriptor: Identifiable, Sendable, Equatable, Hashable {
+    nonisolated public static let unassignedSlotIDToken = "slot"
+
     public let index: Int
     public let tab: WorkspaceTopTab
     public let kind: WorkspaceTopColumnKind?
 
     nonisolated public var id: String {
-        "\(tab.rawValue).\(index).\(kind?.rawValue ?? "slot")"
+        "\(tab.rawValue).\(index).\(kind?.rawValue ?? Self.unassignedSlotIDToken)"
+    }
+
+    nonisolated public var displayColumnNumber: Int {
+        index + 1
     }
 
     nonisolated public var headerTitle: String? {

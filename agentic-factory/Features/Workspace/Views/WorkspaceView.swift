@@ -6,9 +6,6 @@
 //
 
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// Корневой сплит-контейнер рабочей сцены (70% `Workspace` / 30% `AuxiliaryColumn` с `minWidth = 200pt`).
 /// При переносе сайдбара на правую сторону (`isMirrored == true`) зеркально меняет колонки местами.
@@ -62,9 +59,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                 .onTapGesture {
                     sidebarCommandHandler?.unfocusSearch()
                     viewModel.activePromptComposerViewModel.unfocus()
-#if os(macOS)
-                    NSApp.keyWindow?.makeFirstResponder(nil)
-#endif
+                    AppWindowFocus.resignKeyWindowFirstResponder()
                 }
         )
     }
@@ -103,7 +98,7 @@ public struct WorkspaceView: View {
                     dimensions: theme.dimensions
                 )
 
-                VStack(spacing: 0) {
+                VStack(spacing: .zero) {
                     // Верхняя область Workspace: максимум 30% высоты, минимум 220pt (слева 250pt Agents + 1pt линия + справа 0...5 карточек-колонок)
                     WorkspaceTopAreaView(viewModel: viewModel)
                         .frame(maxWidth: .infinity)
@@ -117,7 +112,7 @@ public struct WorkspaceView: View {
                     WorkspaceSectionDividerView(agentBadge: viewModel.activeAgentBadge)
 
                     // Нижняя область Workspace: 70% высоты (минимум 300pt), привязанная по графу к активной сессии агента (с сохранением истории и черновика промпта)
-                    VStack(spacing: 0) {
+                    VStack(spacing: .zero) {
                         AgentOutputView(viewModel: viewModel.activeOutputViewModel)
 
                         PromptComposerView(viewModel: viewModel.activePromptComposerViewModel)
@@ -165,8 +160,15 @@ public struct WorkspaceView: View {
 }
 
 #Preview {
-    WorkspaceSplitView { inspectorWidth in
-        InspectorView(width: inspectorWidth)
+    let theme = WarmGraphiteTheme()
+    return WorkspaceSplitView { auxiliaryWidth in
+        AppSurfaceCardView(
+            surfaceColor: theme.surfaceSidebar,
+            expandsVertically: true
+        ) {
+            Color.clear
+        }
+        .frame(width: auxiliaryWidth)
     }
-    .appTheme(WarmGraphiteTheme())
+    .appTheme(theme)
 }

@@ -21,7 +21,7 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
 
     /// Вычисляемый правый отступ, компенсирующий внутренний ховер-паддинг правой иконочной кнопки.
     private var trailingEdgePadding: CGFloat {
-        max(0, theme.dimensions.sidebarRowInnerHorizontalPadding - theme.dimensions.iconButtonHoverPadding)
+        max(.zero, theme.dimensions.sidebarRowInnerHorizontalPadding - theme.dimensions.iconButtonHoverPadding)
     }
 
     var body: some View {
@@ -39,8 +39,7 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
                         .foregroundStyle(isHeaderHovered ? theme.textPrimary : theme.textSecondary)
 
                     Image(systemName: AppSymbols.chevronRight)
-                        .imageScale(.small)
-                        .fontWeight(.semibold)
+                        .font(theme.typography.chevron)
                         .foregroundStyle(isHeaderHovered ? theme.textSecondary : theme.textMuted)
                         .rotationEffect(
                             .degrees(
@@ -54,7 +53,9 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
             }
             .buttonStyle(.plain)
             .onHover { hovering in
-                isHeaderHovered = hovering
+                withAnimation(AppAnimations.microInteraction) {
+                    isHeaderHovered = hovering
+                }
             }
 
             Spacer(minLength: theme.dimensions.sidebarSectionContentSpacing)

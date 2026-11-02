@@ -8,8 +8,8 @@
 import SwiftUI
 
 /// Управляет выбранным разделом и структурой подгрупп внутри модального окна `SettingsModalView`.
-@MainActor
 @Observable
+@MainActor
 public final class SettingsViewModel {
     /// Активный раздел настроек (по умолчанию `.general` — первый пункт подгруппы `Settings`).
     public var selectedSection: SettingsSection

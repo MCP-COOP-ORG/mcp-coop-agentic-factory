@@ -9,8 +9,8 @@ import SwiftUI
 
 /// Управляет состоянием боковой панели: режимом ширины (Expanded 300pt / Mini-Rail 52pt),
 /// стороной размещения (слева / справа), раскрытием секций и состоянием фокуса и текста поиска.
-@MainActor
 @Observable
+@MainActor
 public final class SidebarViewModel: SidebarCommandHandling {
     /// Текущий режим отображения сайдбара (развёрнутый 300pt или узкая полоска 52pt).
     public var mode: SidebarMode = .expanded

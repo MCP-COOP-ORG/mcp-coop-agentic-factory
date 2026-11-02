@@ -11,6 +11,12 @@ import AppKit
 
 /// Конфигурация геометрии и порогов нативного текстового редактора промпта из дизайн-токенов темы (`ThemeDimensions`).
 public struct PromptEditorMetrics: Sendable {
+    nonisolated public static let symmetricInsetMultiplier: CGFloat = 2
+
+    public static var defaultBodyNSFont: NSFont {
+        NSFont.preferredFont(forTextStyle: .body)
+    }
+
     public let minHeight: CGFloat
     public let maxHeight: CGFloat
     public let topCardPadding: CGFloat
@@ -91,9 +97,10 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         scrollView.contentView.postsBoundsChangedNotifications = true
 
         let textView = PromptAutoGrowingTextView(
-            frame: NSRect(x: 0, y: 0, width: 0, height: metrics.minHeight)
+            frame: NSRect(x: .zero, y: .zero, width: .zero, height: metrics.minHeight)
         )
         textView.minHeight = metrics.minHeight
+        textView.subpixelThreshold = metrics.subpixelThreshold
         textView.delegate = context.coordinator
         textView.drawsBackground = false
         textView.isRichText = false
@@ -103,7 +110,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
-        textView.minSize = NSSize(width: 0, height: metrics.minHeight)
+        textView.minSize = NSSize(width: .zero, height: metrics.minHeight)
         textView.maxSize = NSSize(
             width: CGFloat.greatestFiniteMagnitude,
             height: CGFloat.greatestFiniteMagnitude
@@ -113,11 +120,11 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
         textView.textContainer?.containerSize = NSSize(
-            width: 0,
+            width: .zero,
             height: CGFloat.greatestFiniteMagnitude
         )
-        textView.textContainer?.lineFragmentPadding = 0
-        textView.font = NSFont.preferredFont(forTextStyle: .body)
+        textView.textContainer?.lineFragmentPadding = .zero
+        textView.font = PromptEditorMetrics.defaultBodyNSFont
         textView.textColor = NSColor(textColor)
         textView.insertionPointColor = NSColor(textColor)
         textView.textContainerInset = .zero
@@ -159,6 +166,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         }
 
         textView.minHeight = metrics.minHeight
+        textView.subpixelThreshold = metrics.subpixelThreshold
         textView.textColor = NSColor(textColor)
         textView.insertionPointColor = NSColor(textColor)
         textView.placeholderString = placeholder
@@ -188,10 +196,10 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             return nil
         }
 
-        if let proposedWidth = proposal.width, proposedWidth > 0, proposedWidth.isFinite {
-            let insetWidth = textView.textContainerInset.width * 2
-            let targetWidth = max(1, proposedWidth - insetWidth)
-            let currentWidth = textView.textContainer?.containerSize.width ?? 0
+        if let proposedWidth = proposal.width, proposedWidth > .zero, proposedWidth.isFinite {
+            let insetWidth = textView.textContainerInset.width * PromptEditorMetrics.symmetricInsetMultiplier
+            let targetWidth = max(metrics.subpixelThreshold, proposedWidth - insetWidth)
+            let currentWidth = textView.textContainer?.containerSize.width ?? .zero
             if abs(currentWidth - targetWidth) > metrics.subpixelThreshold {
                 textView.frame.size.width = targetWidth
                 textView.textContainer?.containerSize = NSSize(
@@ -219,7 +227,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         weak var textView: PromptAutoGrowingTextView?
         weak var scrollView: PromptAutoGrowingScrollView?
         var isProgrammaticUpdate: Bool = false
-        private var lastReportedHeight: CGFloat = 0
+        private var lastReportedHeight: CGFloat = .zero
         private var lastReportedFadeState: ScrollEdgeFadeState = .hidden
         private var boundsObserver: NSObjectProtocol?
 
@@ -319,7 +327,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             guard let scrollView, let textView else {
                 return
             }
-            let offsetY = max(0, scrollView.contentView.bounds.origin.y)
+            let offsetY = max(.zero, scrollView.contentView.bounds.origin.y)
             let contentHeight = max(textView.calculatedTextHeight, textView.frame.height)
             let viewportHeight = scrollView.contentView.bounds.height
             let newState = ScrollEdgeFadeState.calculate(
@@ -376,7 +384,7 @@ public final class PromptAutoGrowingScrollView: NSScrollView {
                 textView.frame.size.height = targetHeight
             }
             if abs(textView.frame.size.width - contentSize.width) > metrics.subpixelThreshold,
-               contentSize.width > 0 {
+               contentSize.width > .zero {
                 textView.frame.size.width = contentSize.width
             }
         }
@@ -414,7 +422,7 @@ public final class PromptAutoGrowingScrollView: NSScrollView {
             let fullCardRect = NSRect(
                 x: self.bounds.minX - horizontalInset,
                 y: self.bounds.minY - topInset,
-                width: self.bounds.width + (horizontalInset * 2),
+                width: self.bounds.width + (horizontalInset * PromptEditorMetrics.symmetricInsetMultiplier),
                 height: self.bounds.height + topInset + bottomInset
             )
 
@@ -457,6 +465,7 @@ public final class PromptAutoGrowingScrollView: NSScrollView {
 @MainActor
 final class PromptAutoGrowingTextView: NSTextView {
     var minHeight: CGFloat = ThemeDimensions.standard.workspacePromptMinInputHeight
+    var subpixelThreshold: CGFloat = ThemeDimensions.Common.standard.layoutSubpixelThreshold
     var placeholderString: String = "" {
         didSet {
             if oldValue != placeholderString {
@@ -474,7 +483,7 @@ final class PromptAutoGrowingTextView: NSTextView {
     var onEscapePressed: (() -> Void)?
     var onFirstResponderChange: ((Bool) -> Void)?
     var onHeightChange: ((CGFloat) -> Void)?
-    private var lastInvalidatedTextHeight: CGFloat = 0
+    private var lastInvalidatedTextHeight: CGFloat = .zero
 
     /// Вычисленная высота текста на основе текущего `layoutManager.usedRect(for: textContainer)`.
     var calculatedTextHeight: CGFloat {
@@ -484,12 +493,12 @@ final class PromptAutoGrowingTextView: NSTextView {
         layoutManager.ensureLayout(for: textContainer)
         let usedHeight = layoutManager.usedRect(for: textContainer).height
         let lineHeight = layoutManager.defaultLineHeight(
-            for: font ?? NSFont.preferredFont(forTextStyle: .body)
+            for: font ?? PromptEditorMetrics.defaultBodyNSFont
         )
         let rawHeight = string.isEmpty
             ? max(minHeight, lineHeight)
             : max(minHeight, lineHeight, usedHeight)
-        return ceil(rawHeight + (textContainerInset.height * 2))
+        return ceil(rawHeight + (textContainerInset.height * PromptEditorMetrics.symmetricInsetMultiplier))
     }
 
     override var intrinsicContentSize: NSSize {
@@ -511,7 +520,7 @@ final class PromptAutoGrowingTextView: NSTextView {
     override func layout() {
         super.layout()
         let currentHeight = calculatedTextHeight
-        if abs(currentHeight - lastInvalidatedTextHeight) > ThemeDimensions.Common.standard.layoutSubpixelThreshold {
+        if abs(currentHeight - lastInvalidatedTextHeight) > subpixelThreshold {
             lastInvalidatedTextHeight = currentHeight
             onHeightChange?(currentHeight)
         }
@@ -525,7 +534,7 @@ final class PromptAutoGrowingTextView: NSTextView {
         }
 
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: font ?? NSFont.preferredFont(forTextStyle: .body),
+            .font: font ?? PromptEditorMetrics.defaultBodyNSFont,
             .foregroundColor: placeholderTextColor
         ]
         let drawingBounds = bounds.insetBy(
