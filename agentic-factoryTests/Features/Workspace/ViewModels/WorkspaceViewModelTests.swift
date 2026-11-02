@@ -211,19 +211,23 @@ struct WorkspaceViewModelTests {
     func defaultTileCatalogDomainInvariants() {
         let viewModel = WorkspaceViewModel()
 
-        // 1. В колонке Agents [MA] и [SA-1] активны, а у [MA] счётчик активных саб-агентов равен 3
+        // 1. В колонке Agents активен только [MA] (счётчик саб-агентов = 3); у [SA-1] предупреждение, у [SA-2] ошибка, у [SA-3] покой
         let agentTiles = viewModel.agentTileListState.items
         #expect(agentTiles.count == 4)
+        #expect(agentTiles.allSatisfy { $0.kind == .agent })
         #expect(agentTiles[0].codeBadge == "[MA]")
         #expect(agentTiles[0].pinMode == .pinnedLocked)
         #expect(agentTiles[0].isActive == true)
         #expect(agentTiles[0].topAccessory == .activityRing(activeCount: 3, isSpinning: true))
         #expect(agentTiles[1].codeBadge == "[SA-1]")
-        #expect(agentTiles[1].isActive == true)
+        #expect(agentTiles[1].isActive == false)
+        #expect(agentTiles[1].topAccessory == .status(.warning))
         #expect(agentTiles[2].codeBadge == "[SA-2]")
         #expect(agentTiles[2].isActive == false)
+        #expect(agentTiles[2].topAccessory == .status(.error))
         #expect(agentTiles[3].codeBadge == "[SA-3]")
         #expect(agentTiles[3].isActive == false)
+        #expect(agentTiles[3].topAccessory == .activityRing(activeCount: nil, isSpinning: false))
 
         // 2. В правой части (Pipeline / Harness / Context) ни одна плитка не может иметь isActive == true
         let session = viewModel.activeSession
@@ -248,6 +252,81 @@ struct WorkspaceViewModelTests {
         for modelTile in modelTiles {
             #expect(modelTile.tags.allSatisfy { $0.label != "Role" && $0.valueText != "Orchestration" })
         }
+    }
+
+    @Test("Assigns tile kinds per column and gives every non-agent tile an add (+) accessory with unique tag categories")
+    func tileKindsAndAddAccessoriesPerColumn() {
+        let viewModel = WorkspaceViewModel()
+        let session = viewModel.activeSession
+        let expectedKinds: [(WorkspaceTopTab, WorkspaceTopColumnKind, InfoTileKind)] = [
+            (.pipeline, .hooks, .hook),
+            (.pipeline, .mcp, .mcp),
+            (.pipeline, .models, .model),
+            (.harness, .rulesAndSkills, .skill),
+            (.harness, .mcp, .mcp),
+            (.harness, .hooks, .hook),
+            (.context, .context, .context)
+        ]
+
+        for (tab, column, expectedKind) in expectedKinds {
+            let tiles = session.tileListState(for: tab, kind: column).items
+            #expect(!tiles.isEmpty)
+            for tile in tiles {
+                #expect(tile.kind == expectedKind)
+                #expect(tile.topAccessory == .icon(systemName: AppSymbols.plus))
+                #expect(Set(tile.tags.map(\.id)).count == tile.tags.count)
+                #expect(tile.tags.allSatisfy { $0.id == $0.category.rawValue })
+            }
+        }
+    }
+
+    @Test("Formats column count suffix and maps tile statuses to the shared log icons")
+    func countSuffixAndStatusStyle() {
+        #expect(InfoTileSyntaxTokens.formatCountSuffix(3) == "(3)")
+        #expect(InfoTileSyntaxTokens.formatCountSuffix(-1) == "(0)")
+        #expect(InfoTileStatus.warning.systemImage == AppSymbols.logWarning)
+        #expect(InfoTileStatus.error.systemImage == AppSymbols.logError)
+    }
+
+    @Test("InfoTileEntity state copies preserve kind, tags and badge while updating pin and activity")
+    func entityCopiesPreserveIdentity() {
+        let tile = InfoTileEntity(
+            id: "tile",
+            codeBadge: "A",
+            kind: .hook,
+            title: "Title",
+            tags: [InfoTileTagItem(category: .scripts, label: "Scripts", count: 2)]
+        )
+
+        let pinned = tile.withPinMode(.configurable(isPinned: true))
+        #expect(pinned.pinMode == .configurable(isPinned: true))
+        #expect(pinned.kind == .hook)
+        #expect(pinned.codeBadge == "[A]")
+        #expect(pinned.tags == tile.tags)
+
+        let active = tile.withActivity(isActive: true)
+        #expect(active.isActive == true)
+        #expect(active.topAccessory == .activityRing(activeCount: nil, isSpinning: true))
+
+        let statusTile = InfoTileEntity(id: "status", title: "Status", topAccessory: .status(.error), tags: [])
+        #expect(statusTile.withActivity(isActive: true).topAccessory == .status(.error))
+    }
+
+    @Test("topMinHeight is derived from tile tokens and fits exactly the configured number of tiles")
+    func topMinHeightFitsConfiguredTiles() {
+        let workspace = ThemeDimensions.standard.workspace
+        let tile = ThemeDimensions.standard.tile
+        let count = CGFloat(workspace.topVisibleTileCount)
+
+        let header = workspace.topColumnHeaderTopPadding
+            + workspace.topColumnHeaderContentHeight
+            + workspace.topColumnHeaderBottomPadding
+        let list = count * tile.tileHeight
+            + (count - 1) * tile.listSpacing
+            + 2 * tile.listVerticalInset
+
+        #expect(workspace.topVisibleTileCount == 3)
+        #expect(workspace.topMinHeight == header + list + workspace.topColumnContentBottomPadding)
     }
 
     @Test("Verifies InfoTileListState pin zones, locked [MA] protection, activity promotion, and drag-and-drop freeze")
@@ -277,11 +356,21 @@ struct WorkspaceViewModelTests {
         state.setActivity(for: "SA-1", isActive: true)
         #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-2", "SA-1"])
 
-        // 5. Попытка перетащить плитку на индекс 0 ([MA]) ограничивается позицией сразу после .pinnedLocked (индекс 1)
-        #expect(state.moveDraggedItem(to: "MA") == true)
-        #expect(state.items.map(\.id) == ["MA", "SA-2", "SA-3", "SA-1"])
+        // 5. Незакреплённую плитку нельзя поставить выше закреплённых: целевой индекс зажимается границей своей зоны (индекс 2) -> порядок не меняется
+        #expect(state.moveDraggedItem(to: "MA") == false)
+        #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-2", "SA-1"])
+
+        // 6. Внутри своей зоны незакреплённая плитка двигается свободно
+        #expect(state.moveDraggedItem(to: "SA-1") == true)
+        #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-1", "SA-2"])
         state.endDrag()
         #expect(state.isDragging == false)
+
+        // 7. Закреплённую плитку нельзя утащить в зону незакреплённых
+        #expect(state.beginDrag(id: "SA-3") == true)
+        #expect(state.moveDraggedItem(to: "SA-2") == false)
+        #expect(state.items.map(\.id) == ["MA", "SA-3", "SA-1", "SA-2"])
+        state.endDrag()
     }
 
     @Test("Preserves unsent PromptComposer draft and AgentOutput messages independently for each agent")
@@ -386,24 +475,24 @@ struct WorkspaceViewModelTests {
         #expect(narrowWidths.workspaceWidth == 300)
     }
 
-    @Test("Computes 30% / 70% vertical split inside Workspace and enforces 220pt top / 300pt bottom minimum heights")
+    @Test("Top area snugly fits exactly three tiles (topMinHeight) and bottom takes the rest with a 300pt minimum")
     func sectionHeightProportionsAndMinClamp() {
         let viewModel = WorkspaceViewModel()
         let dimensions = ThemeDimensions.standard
 
-        // При высокой колонке (usableHeight = 1000): верх 30% = 300pt, низ 70% = 700pt
+        // При высокой колонке (usableHeight = 1000): верх впритык под 3 плитки, низ = остаток
         let tallAvailableHeight: CGFloat = 1000 + dimensions.common.dividerThickness
         let tallHeights = viewModel.sectionHeights(forAvailableHeight: tallAvailableHeight, dimensions: dimensions)
-        #expect(tallHeights.topHeight == 300)
-        #expect(tallHeights.bottomHeight == 700)
+        #expect(tallHeights.topHeight == dimensions.workspace.topMinHeight)
+        #expect(tallHeights.bottomHeight == 1000 - dimensions.workspace.topMinHeight)
 
-        // При средней высоте (usableHeight = 600 -> 30% = 180pt < 220pt): верх удерживает minHeight = 220pt, низ = 380pt
+        // При средней высоте (usableHeight = 600): верх = topMinHeight, низ = остаток
         let mediumAvailableHeight: CGFloat = 600 + dimensions.common.dividerThickness
         let mediumHeights = viewModel.sectionHeights(forAvailableHeight: mediumAvailableHeight, dimensions: dimensions)
         #expect(mediumHeights.topHeight == dimensions.workspace.topMinHeight)
-        #expect(mediumHeights.bottomHeight == 380)
+        #expect(mediumHeights.bottomHeight == 600 - dimensions.workspace.topMinHeight)
 
-        // При минимальной высоте (usableHeight = 450 < 220 + 300): верх = 220pt, низ = 300pt
+        // При минимальной высоте (usableHeight = 450 < topMinHeight + 300): верх = topMinHeight, низ = 300pt
         let compactAvailableHeight: CGFloat = 450 + dimensions.common.dividerThickness
         let compactHeights = viewModel.sectionHeights(forAvailableHeight: compactAvailableHeight, dimensions: dimensions)
         #expect(compactHeights.topHeight == dimensions.workspace.topMinHeight)

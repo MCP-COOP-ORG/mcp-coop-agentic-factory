@@ -108,6 +108,14 @@ public enum AppStrings {
         )
     }
 
+    public static var tileAddTooltip: String {
+        LanguageManager.shared.localized(
+            "tile.add.tooltip",
+            defaultValue: "Add",
+            comment: "Tooltip for the top-right add (+) button on an info tile"
+        )
+    }
+
     public static var tileInfoTooltip: String {
         LanguageManager.shared.localized(
             "tile.info.tooltip",

@@ -47,6 +47,18 @@ nonisolated public enum AppSymbols {
     public static let tilePinFilled = "pin.fill"
     public static let tilePinOutline = "pin"
     public static let tileInfo = "info.circle"
+    // Иконки чипов-тегов
+    public static let tileTagSkills = "bolt.fill"
+    public static let tileTagMCP = "server.rack"
+    public static let tileTagScripts = "terminal.fill"
+    public static let tileTagEvents = "bell.fill"
+    public static let tileTagCommands = "command"
+    public static let tileTagResources = "shippingbox.fill"
+    public static let tileTagTokens = "number"
+    public static let tileTagRules = "checklist"
+    public static let tileTagSuites = "checkmark.seal.fill"
+    public static let tileTagFiles = "doc.text.fill"
+    public static let tileTagModules = "square.stack.3d.up.fill"
 
     // MARK: Вкладки инспектора (Inspector Tabs)
     public static let tabLogs = "text.alignleft"
@@ -151,35 +163,26 @@ public enum AppAnimations {
     public static let tilePinUnpinnedOutlineOpacity: Double = 0.38
     public static let tilePinHoverOpacity: Double = 0.95
 
-    /// Оптические слои объёмной стеклянной линзы (3D Convex Liquid Glass)
-    public static let tileGlassFillOpacity: Double = 0.32
-    public static let tileGlassHoverFillOpacity: Double = 0.48
-    public static let tileGlassSelectedFillOpacity: Double = 0.64
-    public static let tileGlassTopDomeLightOpacity: Double = 0.16
-    public static let tileGlassHoverTopDomeLightOpacity: Double = 0.22
-    public static let tileGlassSelectedTopDomeLightOpacity: Double = 0.26
-    public static let tileGlassMidClearOpacity: Double = 0.03
-    public static let tileGlassBottomDepthShadeOpacity: Double = 0.28
-    public static let tileGlassInnerTopCrestOpacity: Double = 0.38
-    public static let tileGlassHoverInnerTopCrestOpacity: Double = 0.46
-    public static let tileGlassSelectedInnerTopCrestOpacity: Double = 0.58
-    public static let tileGlassOuterRimTopOpacity: Double = 0.32
-    public static let tileGlassHoverOuterRimTopOpacity: Double = 0.43
-    public static let tileGlassOuterRimMidOpacity: Double = 0.10
-    public static let tileGlassOuterRimBottomOpacity: Double = 0.22
-    public static let tileGlassSelectedRimOpacity: Double = 0.72
-    public static let tileGlassDomeMidStopLocation: CGFloat = 0.46
-    public static let tileGlassInnerBevelClearStopLocation: CGFloat = 0.38
-    public static let tileGlassOuterRimMidStopLocation: CGFloat = 0.52
-    public static let tileSoftHairlineCenterOpacity: Double = 0.14
-    public static let tileSoftHairlineEdgeOpacity: Double = 0.01
+    /// Плоский стиль плитки (flat surface + 1pt border + accent bar)
+    public static let tileSelectedTintOpacity: Double = 0.09
+    public static let tileHoverTintOpacity: Double = 0.08
+    public static let tileHoverBorderOpacity: Double = 0.65
+    public static let tileActiveBorderOpacity: Double = 0.45
+    public static let tileSelectedBorderOpacity: Double = 0.75
+    public static let tileDraggingBorderOpacity: Double = 0.95
+    public static let tileRailIdleFillOpacity: Double = 0.10
+    public static let tileRailHoverFillOpacity: Double = 0.24
+    public static let tileRailActiveFillOpacity: Double = 0.28
+    public static let tileChipFillOpacity: Double = 0.10
+    public static let tileChipBorderOpacity: Double = 0.22
+    public static let tileChipHoverFillOpacity: Double = 0.20
+    public static let tileChipHoverBorderOpacity: Double = 0.55
+    public static let tileCodeBadgeFillOpacity: Double = 0.14
     public static let tileGripIdleOpacity: Double = 0.40
     public static let tileGripHoverOpacity: Double = 0.82
+    public static let tileAddHoverScale: CGFloat = 1.12
     public static let tileActivityTrackOpacity: Double = 0.30
     public static let tileActivityIdleRingOpacity: Double = 0.26
-    public static let tileAmbientShadowOpacity: Double = 0.36
-    public static let tileContactShadowOpacity: Double = 0.24
-    public static let tileDragShadowOpacity: Double = 0.48
 
     /// Угол поворота шеврона в свёрнутом состоянии (`0°` — вправо или вниз в зависимости от базовой иконки).
     public static let chevronCollapsedDegrees: Double = 0

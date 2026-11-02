@@ -287,22 +287,14 @@ public final class WorkspaceViewModel {
         return (workspaceWidth, auxiliaryWidth)
     }
 
-    /// Вычисляет высоты верхней (максимум 30%, минимум `220pt`) и нижней (70%, минимум `300pt`) областей внутри `WorkspaceView`.
+    /// Вычисляет высоты верхней (впритык под `topVisibleTileCount` плиток без скролла, `topMinHeight`) и нижней (всё остальное, минимум `300pt`) областей внутри `WorkspaceView`.
     public func sectionHeights(
         forAvailableHeight availableHeight: CGFloat,
         dimensions: ThemeDimensions
     ) -> (topHeight: CGFloat, bottomHeight: CGFloat) {
         let workspaceMetrics = dimensions.workspace
         let usableHeight = max(0, availableHeight - dimensions.common.dividerThickness)
-        let unclampedTop = (usableHeight * workspaceMetrics.topHeightRatio).rounded(.down)
-        let maxTopAllowingBottomMin = max(
-            workspaceMetrics.topMinHeight,
-            usableHeight - workspaceMetrics.bottomMinHeight
-        )
-        let topHeight = max(
-            workspaceMetrics.topMinHeight,
-            min(unclampedTop, maxTopAllowingBottomMin)
-        )
+        let topHeight = workspaceMetrics.topMinHeight
         let bottomHeight = max(
             workspaceMetrics.bottomMinHeight,
             usableHeight - topHeight

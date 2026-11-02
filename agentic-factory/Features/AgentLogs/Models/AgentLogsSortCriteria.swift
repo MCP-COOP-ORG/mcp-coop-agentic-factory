@@ -28,19 +28,6 @@ extension AgentLogLevel: InspectorSortCriterion {
         }
     }
 
-    public var systemImage: String {
-        switch self {
-        case .success:
-            return AppSymbols.logSuccess
-        case .info:
-            return AppSymbols.logInfo
-        case .warning:
-            return AppSymbols.logWarning
-        case .error:
-            return AppSymbols.logError
-        }
-    }
-
     public var accessibilityID: String {
         switch self {
         case .success:
@@ -51,20 +38,6 @@ extension AgentLogLevel: InspectorSortCriterion {
             return AppAccessibilityIDs.inspectorLogsSortWarning
         case .error:
             return AppAccessibilityIDs.inspectorLogsSortError
-        }
-    }
-
-    /// Возвращает семантический цвет статуса лога из текущей темы (`WarmGraphiteTheme` / `LightTheme`).
-    public func statusColor(in theme: any ThemePalette) -> Color {
-        switch self {
-        case .success:
-            return theme.statusSuccess
-        case .info:
-            return theme.statusInfo
-        case .warning:
-            return theme.statusWarning
-        case .error:
-            return theme.statusError
         }
     }
 

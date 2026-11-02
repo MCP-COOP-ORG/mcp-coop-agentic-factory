@@ -65,6 +65,8 @@ enum UITestTokens {
         static let workspaceAgentsHeader = "workspace.top.agentsHeader"
         static let workspaceAgentsScrollView = "workspace.top.agentsScrollView"
         static let workspaceAgentsPanelDivider = "workspace.top.agentsDivider"
+        static let infoTileTopAccessoryPrefix = "info.tile.topAccessory."
+        static let infoTileTagItemPrefix = "info.tile.tag."
         static let workspaceAgentMain = "workspace.top.agent.MA"
         static let workspaceAgentSub1 = "workspace.top.agent.SA-1"
         static let workspaceAgentSub2 = "workspace.top.agent.SA-2"
@@ -214,6 +216,14 @@ enum UITestTokens {
     }
 
     /// Канонические русские заголовки (`ru`) для проверки переключения языка в UI-тестах.
+    /// Идентификаторы и подписи образцовых плиток каталога (`WorkspaceSampleTileCatalog`).
+    enum SampleTiles {
+        static let agentCodes: [String] = ["MA", "SA-1", "SA-2", "SA-3"]
+        static let pipelinePreToolHookTileID = "MA_pipeline_hook_pre_tool"
+        static let scriptsTagID = "scripts"
+        static let preToolScriptsChipLabel = "Scripts (2)"
+    }
+
     enum RussianTitles {
         static let general = "Основные"
         static let appearance = "Внешний вид"

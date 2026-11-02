@@ -30,6 +30,9 @@ public protocol ThemePalette: Sendable {
     var statusInfo: Color { get }
     var statusWarning: Color { get }
     var statusError: Color { get }
+    /// Акцентные цвета типов сущностей плитки (`hook`, `model`), не пересекающиеся с семантикой статусов.
+    var accentViolet: Color { get }
+    var accentTeal: Color { get }
     /// Контрастный цвет внутреннего выреза буквы на залитых статусных бейджах (`a.square.fill`, `d.square.fill`).
     var statusBadgeCutout: Color { get }
 
@@ -98,8 +101,20 @@ public struct ThemeDimensions: Sendable {
         public let padding: CGFloat = 24
         public let columnSpacing: CGFloat = 24
         public let headerBottomSpacing: CGFloat = 16
-        public let topHeightRatio: CGFloat = 0.30
-        public let topMinHeight: CGFloat = 220
+        /// Высота текстовой части компактного заголовка колонки (`Agents`, `Hooks`, ...).
+        public let topColumnHeaderContentHeight: CGFloat = 11
+        /// Сколько плиток должно целиком помещаться в верхней области без скролла.
+        public let topVisibleTileCount: Int = 3
+        /// Минимальная высота верхней области: заголовок + `topVisibleTileCount` плиток с зазорами и отступами списка (вычисляется из токенов плитки).
+        public var topMinHeight: CGFloat {
+            let tile = Tile.standard
+            let header = topColumnHeaderTopPadding + topColumnHeaderContentHeight + topColumnHeaderBottomPadding
+            let count = CGFloat(topVisibleTileCount)
+            let list = count * tile.tileHeight
+                + (count - 1) * tile.listSpacing
+                + 2 * tile.listVerticalInset
+            return header + list + topColumnContentBottomPadding
+        }
         public let bottomMinHeight: CGFloat = 300
         public let agentsPanelWidth: CGFloat = ThemeDimensions.defaultWorkspaceAgentsPanelWidth
 
@@ -108,12 +123,14 @@ public struct ThemeDimensions: Sendable {
         public let topColumnHeaderTopPadding: CGFloat = 10
         public let topColumnHeaderBottomPadding: CGFloat = 6
         public let topColumnHeaderIconSpacing: CGFloat = 6
-        public let topColumnContentHorizontalPadding: CGFloat = 8
+        public let topColumnContentHorizontalPadding: CGFloat = 6
+        /// Ширина зарезервированной полосы индикатора скролла у правого края колонки: индикатор стоит ровно посередине зазора, по `5pt` до плиток с каждой стороны.
+        public let topColumnScrollIndicatorWidth: CGFloat = 10
         public let topColumnContentBottomPadding: CGFloat = 8
         public let topColumnScrollFadeHeight: CGFloat = 16
 
-        public let topColumnsSpacing: CGFloat = 12
-        public let topColumnsHorizontalPadding: CGFloat = 12
+        public let topColumnsSpacing: CGFloat = 0
+        public let topColumnsHorizontalPadding: CGFloat = 5
         public let sectionDividerBadgeHorizontalPadding: CGFloat = 8
 
         public let outputVerticalSpacing: CGFloat = 30
@@ -128,42 +145,43 @@ public struct ThemeDimensions: Sendable {
         nonisolated public static let standard = Workspace()
     }
 
-    // MARK: - 3b. Универсальная информационная плитка (Liquid Glass Bento Info Tile)
+    // MARK: - 3b. Универсальная информационная плитка (Flat Info Tile)
     public struct Tile: Sendable {
-        public let cornerRadius: CGFloat = 12
-        public let listSpacing: CGFloat = 9
+        public let cornerRadius: CGFloat = 10
+        /// Единая фиксированная высота плитки (верхний ряд + разделитель + нижний ряд).
+        public let tileHeight: CGFloat = 58
+        public let listSpacing: CGFloat = 8
         public let listVerticalInset: CGFloat = 4
-        public let listHorizontalInset: CGFloat = 2
+        public let listHorizontalInset: CGFloat = 0
         public let controlRailWidth: CGFloat = 24
         public let controlRailVerticalPadding: CGFloat = 7
         public let controlRailItemSpacing: CGFloat = 6
-        public let railHairlineVerticalInset: CGFloat = 9
-        public let rowHairlineHorizontalInset: CGFloat = 10
+        /// Подъём иконки булавки вверх относительно центрированной группы рейки.
+        public let pinLiftOffset: CGFloat = 6
         public let gripDotSize: CGFloat = 2.5
         public let gripDotSpacing: CGFloat = 2.6
         public let gripColumns: Int = 2
         public let gripRows: Int = 3
         public let rowHorizontalPadding: CGFloat = 10
-        public let topRowVerticalPadding: CGFloat = 8
-        public let bottomRowVerticalPadding: CGFloat = 6
         public let topRowItemSpacing: CGFloat = 6
         public let bottomRowItemSpacing: CGFloat = 6
         public let activityRingSize: CGFloat = 16
         public let activityRingStrokeWidth: CGFloat = 1.5
         public let activityIdleDotSize: CGFloat = 3.5
         public let accessorySlotSize: CGFloat = 16
-        public let tagHorizontalSpacing: CGFloat = 4
-        public let tagVerticalSpacing: CGFloat = 3
-        public let rimBorderWidth: CGFloat = 1.15
-        public let innerBevelInset: CGFloat = 0.8
-        public let selectedGlowStartRadius: CGFloat = 2
-        public let selectedGlowEndRadius: CGFloat = 180
-        public let ambientShadowRadius: CGFloat = 8
-        public let ambientShadowYOffset: CGFloat = 4
-        public let contactShadowRadius: CGFloat = 2
-        public let contactShadowYOffset: CGFloat = 1
-        public let dragShadowRadius: CGFloat = 14
-        public let dragShadowYOffset: CGFloat = 6
+        public let tagHorizontalSpacing: CGFloat = 5
+        public let tagVerticalSpacing: CGFloat = 4
+        public let chipHorizontalPadding: CGFloat = 5
+        public let chipIconSize: CGFloat = 12
+        public let chipHeight: CGFloat = 18
+        public let chipCornerRadius: CGFloat = 6
+        public let chipContentSpacing: CGFloat = 3
+        public let codeBadgeHorizontalPadding: CGFloat = 5
+        public let codeBadgeVerticalPadding: CGFloat = 1
+        public let codeBadgeCornerRadius: CGFloat = 5
+        public let borderWidth: CGFloat = 1
+        public let draggingDashLength: CGFloat = 4
+        public let draggingDashGap: CGFloat = 3
 
         nonisolated public init() {}
         nonisolated public static let standard = Tile()
@@ -389,10 +407,13 @@ public struct ThemeTypography: Sendable {
     public var changeStatusBadgeIcon: Font { .system(size: 18, weight: .medium) }
 
     // MARK: - Типографика универсальной плитки (Info Tile Typography)
-    public var tileCodeBadge: Font { .caption.monospaced().weight(.semibold) }
+    public var tileCodeBadge: Font { .caption2.monospaced().weight(.semibold) }
     public var tileTitle: Font { .subheadline.weight(.semibold) }
     public var tileActivityCounter: Font { .system(size: 9, weight: .bold, design: .rounded) }
-    public var tileTag: Font { .caption.weight(.regular) }
+    public var tileTag: Font { .caption2.weight(.regular) }
+    public var tileChipValue: Font { .caption2.weight(.bold) }
+    public var tileChipIcon: Font { .system(size: 10, weight: .semibold) }
+    public var tileStatusGlyph: Font { .system(size: 8, weight: .bold) }
     public var tilePinIcon: Font { .system(size: 10, weight: .semibold) }
     public var tileAccessoryIcon: Font { .system(size: 13, weight: .medium) }
 

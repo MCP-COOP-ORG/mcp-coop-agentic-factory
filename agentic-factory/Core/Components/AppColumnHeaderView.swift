@@ -25,6 +25,7 @@ public struct AppColumnHeaderView<TrailingContent: View>: View {
     private let systemImage: String?
     private let style: Style
     private let alignment: Alignment
+    private let count: Int?
     private let titleAccessibilityID: String
     private let trailingContent: TrailingContent
 
@@ -33,6 +34,7 @@ public struct AppColumnHeaderView<TrailingContent: View>: View {
         systemImage: String? = nil,
         style: Style = .columnTitle,
         alignment: Alignment = .center,
+        count: Int? = nil,
         titleAccessibilityID: String,
         @ViewBuilder trailingContent: () -> TrailingContent
     ) {
@@ -40,6 +42,7 @@ public struct AppColumnHeaderView<TrailingContent: View>: View {
         self.systemImage = systemImage
         self.style = style
         self.alignment = alignment
+        self.count = count
         self.titleAccessibilityID = titleAccessibilityID
         self.trailingContent = trailingContent()
     }
@@ -86,6 +89,14 @@ public struct AppColumnHeaderView<TrailingContent: View>: View {
                     expandsToFullWidth: false
                 )
 
+                if let count, count > 0 {
+                    Text(verbatim: InfoTileSyntaxTokens.formatCountSuffix(count))
+                        .font(theme.typography.sectionHeader)
+                        .foregroundStyle(theme.textMuted)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+
                 trailingContent
             }
             .frame(maxWidth: .infinity, alignment: alignment)
@@ -100,6 +111,7 @@ public extension AppColumnHeaderView where TrailingContent == EmptyView {
         systemImage: String? = nil,
         style: Style = .columnTitle,
         alignment: Alignment = .center,
+        count: Int? = nil,
         titleAccessibilityID: String
     ) {
         self.init(
@@ -107,6 +119,7 @@ public extension AppColumnHeaderView where TrailingContent == EmptyView {
             systemImage: systemImage,
             style: style,
             alignment: alignment,
+            count: count,
             titleAccessibilityID: titleAccessibilityID
         ) {
             EmptyView()

@@ -28,6 +28,8 @@ public struct LightTheme: ThemePalette {
     public let statusInfo     = Color(red: 28/255, green: 116/255, blue: 218/255)  // #1C74DA (насыщенный лазурно-синий)
     public let statusWarning  = Color(red: 204/255, green: 132/255, blue: 14/255)  // #CC840E (тёплая охра/янтарь)
     public let statusError    = Color(red: 214/255, green: 54/255, blue: 48/255)   // #D63630 (кардинально-красный)
+    public let accentViolet   = Color(red: 109/255, green: 79/255, blue: 214/255)  // #6D4FD6 (глубокий фиолетовый)
+    public let accentTeal     = Color(red: 13/255, green: 148/255, blue: 136/255)  // #0D9488 (глубокая бирюза)
 
     // Границы и разделители
     public let borderSubtle   = Color.black.opacity(0.10)

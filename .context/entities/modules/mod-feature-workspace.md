@@ -1,7 +1,7 @@
 ---
 id: "module:feature.workspace"
 entityType: "Module"
-title: "Features.Workspace — Central Workspace Column (70%), Top Tab Switcher (Pipeline/Harness/Context), Unified Borderless Top Columns with 3D Liquid Glass Info Tiles, and 30%/70% Vertical Split"
+title: "Features.Workspace — Central Workspace Column (70%), Top Tab Switcher (Pipeline/Harness/Context), Unified Borderless Top Columns with Flat Info Tiles, and Snug-Top / Flexible-Bottom Vertical Split"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
@@ -46,7 +46,7 @@ relations:
 ## Responsibility
 Provides the central workspace column (`WorkspaceView`, 70% horizontal width) and the root horizontal split coordinator (`WorkspaceSplitView`, 70% `WorkspaceView` / 30% `InspectorView` with a minimum `200pt` width on `InspectorView`). Inside `WorkspaceView`, it renders:
 1. Unified header bar (persistent `Workspace` title on the left + centered `AppSegmentedTabPicker` for `Pipeline`, `Harness`, `Context` with SF Symbol icons).
-2. Top 30% content section (`WorkspaceTopAreaView`, `minHeight: 220pt`) split horizontally (without a vertical divider line) into:
+2. Top content section (`WorkspaceTopAreaView`, height = `topMinHeight` computed from tile tokens: snugly fits 3 tiles without scroll) split horizontally (without a vertical divider line) into:
    - Left borderless `Agents` panel (`250pt`, `WorkspaceTopColumnScaffoldView`) featuring a centered `.compactSection` header (`Agents`) and vertically scrollable `AppInfoTileListView` with 4 default agents (`[MA]` Orchestrator locked at top, `[SA-1]` Architect, `[SA-2]` Developer, `[SA-3]` Reviewer). Only agent tiles can have `isActive == true`.
    - Right multi-column area (`0...5` borderless columns) using the exact same `WorkspaceTopColumnScaffoldView` geometry and `AppInfoTileListView`:
      - `Pipeline`: 3 columns (`Hooks` with 5 tiles, `MCP` with 3 tiles, `Models` with `[Decision]`, `[Thinking]`, `[Light]` tiles).

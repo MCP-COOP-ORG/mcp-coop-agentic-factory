@@ -28,6 +28,8 @@ public struct WarmGraphiteTheme: ThemePalette {
     public let statusInfo     = Color(red: 94/255, green: 168/255, blue: 248/255) // #5EA8F8 (небесно-стальной синий)
     public let statusWarning  = Color(red: 238/255, green: 182/255, blue: 72/255) // #EEB648 (тёплый янтарный)
     public let statusError    = Color(red: 242/255, green: 100/255, blue: 92/255) // #F2645C (кораллово-красный)
+    public let accentViolet   = Color(red: 167/255, green: 139/255, blue: 250/255) // #A78BFA (мягкий фиолетовый)
+    public let accentTeal     = Color(red: 45/255, green: 212/255, blue: 191/255)  // #2DD4BF (бирюзовый)
 
     // Границы и разделители
     public let borderSubtle   = Color.white.opacity(0.10)

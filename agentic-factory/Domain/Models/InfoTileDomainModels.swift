@@ -2,7 +2,7 @@
 //  InfoTileDomainModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models
-//  Чистые доменные модели и стейт-машина универсальной информационной плитки (Agents, Hooks, Skills, MCP, Models, Context): синтаксические токены, режим закрепления (Pin), верхний/нижний слоты, текстовые теги с тултипами и динамическая сортировка с заморозкой при Drag-and-Drop без зависимости от SwiftUI (Clean Architecture / SOLID / DRY / Zero Magic)
+//  Чистые доменные модели и стейт-машина универсальной информационной плитки (Agents, Hooks, Skills, MCP, Models, Context): синтаксические токены, тип сущности (Kind), режим закрепления (Pin), верхний/нижний слоты, чипы-теги с категориями и тултипами и динамическая сортировка с заморозкой при Drag-and-Drop без зависимости от SwiftUI (Clean Architecture / SOLID / DRY / Zero Magic)
 //
 
 import Foundation
@@ -15,7 +15,6 @@ nonisolated public enum InfoTileSyntaxTokens: Sendable {
     public static let tagCountOpeningParenthesis = "("
     public static let tagCountClosingParenthesis = ")"
     public static let tagValueColon = ":"
-    public static let tagSeparator = "·"
     public static let tooltipBulletPrefix = "• "
     public static let tooltipLineSeparator = "\n"
 
@@ -36,6 +35,11 @@ nonisolated public enum InfoTileSyntaxTokens: Sendable {
             return ""
         }
         return "\(codeOpeningBracket)\(cleanCore)\(codeClosingBracket)"
+    }
+
+    /// Форматирует счётчик элементов колонки в скобках: `3` -> `"(3)"`.
+    public static func formatCountSuffix(_ count: Int) -> String {
+        "\(tagCountOpeningParenthesis)\(max(0, count))\(tagCountClosingParenthesis)"
     }
 
     /// Форматирует чисто текстовый тег второй строки: `"Skills (3)"`, `"Tokens: 128K"` или `"Flutter"`.
@@ -69,6 +73,18 @@ nonisolated public enum InfoTileSyntaxTokens: Sendable {
             .map { "\(tooltipBulletPrefix)\($0)" }
             .joined(separator: tooltipLineSeparator)
     }
+}
+
+// MARK: - Тип сущности плитки (Kind)
+/// Тип сущности, определяющий иконку и акцентный цвет плитки (визуальная идентификация без чтения текста).
+nonisolated public enum InfoTileKind: String, Sendable, Equatable, Hashable, CaseIterable {
+    case agent
+    case hook
+    case mcp
+    case model
+    case skill
+    case context
+    case generic
 }
 
 // MARK: - Режим закрепления плитки в списке (Pin Mode - AC-5)
@@ -130,6 +146,29 @@ nonisolated public enum InfoTilePinMode: Sendable, Equatable, Hashable {
     }
 }
 
+// MARK: - Статус выполнения плитки (Status)
+/// Статус, отображаемый кольцом с иконкой в правом верхнем слоте плитки (без зависимости от домена логов).
+nonisolated public enum InfoTileStatus: String, Sendable, Equatable, Hashable, CaseIterable {
+    case warning
+    case error
+}
+
+// MARK: - Категория тега плитки (Tag Category)
+/// Категория чипа-тега второй строки: единственный источник идентификатора тега и ключа его иконки (Single Source of Truth).
+nonisolated public enum InfoTileTagCategory: String, Sendable, Equatable, Hashable, CaseIterable {
+    case skills
+    case mcp
+    case scripts
+    case events
+    case commands
+    case resources
+    case tokens
+    case rules
+    case suites
+    case files
+    case modules
+}
+
 // MARK: - Правый верхний слот плитки (Top-Right Accessory - AC-1, AC-7)
 /// Конфигурация правого верхнего слота в первом ряду плитки.
 nonisolated public enum InfoTileTopAccessory: Sendable, Equatable, Hashable {
@@ -139,6 +178,8 @@ nonisolated public enum InfoTileTopAccessory: Sendable, Equatable, Hashable {
     case activityRing(activeCount: Int? = nil, isSpinning: Bool = false)
     /// Произвольная иконка действия или статуса (например, `+`, `checkmark`, `bolt.fill`), задаваемая через имя SF Symbol.
     case icon(systemName: String)
+    /// Статус выполнения (`warning` / `error`): кольцо цвета статуса и иконка статуса внутри.
+    case status(InfoTileStatus)
 }
 
 // MARK: - Правый нижний слот плитки (Bottom-Right Accessory - AC-8)
@@ -152,34 +193,37 @@ nonisolated public enum InfoTileBottomAccessory: Sendable, Equatable, Hashable {
     case icon(systemName: String)
 }
 
-// MARK: - Элемент текстового тега второй строки (Plain-Text Tag Item - AC-8)
-/// Чисто текстовый тег второй строки плитки (без рамок и капсул) с индивидуальным нативным тултипом списка входящих элементов.
+// MARK: - Элемент чипа-тега второй строки (Tag Chip Item - AC-8)
+/// Чип-тег второй строки плитки: категория (иконка), подпись и значение (число или текст); название и список входящих элементов показываются в тултипе.
 nonisolated public struct InfoTileTagItem: Identifiable, Sendable, Equatable, Hashable {
-    public let id: String
-    /// Название категории или технологии (например, `"Skills"`, `"MCP"`, `"Hooks"`, `"Tokens"`).
+    /// Категория тега: определяет идентификатор и иконку.
+    public let category: InfoTileTagCategory
+    /// Название категории для тултипа и VoiceOver (например, `"Skills"`, `"Tokens"`).
     public let label: String
-    /// Опциональное количество элементов в категории (например, `3` -> `"Skills (3)"`).
+    /// Опциональное количество элементов в категории (например, `3`).
     public let count: Int?
-    /// Опциональное строковое значение (например, `"128K"` -> `"Tokens: 128K"`).
+    /// Опциональное строковое значение (например, `"128K"`).
     public let valueText: String?
-    /// Детальный список элементов для отображения в нативном тултипе при наведении курсора на этот тег.
+    /// Детальный список элементов для нативного тултипа чипа.
     public let detailItems: [String]
 
+    public var id: String { category.rawValue }
+
     public init(
-        id: String,
+        category: InfoTileTagCategory,
         label: String,
         count: Int? = nil,
         valueText: String? = nil,
         detailItems: [String] = []
     ) {
-        self.id = id
+        self.category = category
         self.label = label
         self.count = count.map { max(0, $0) }
         self.valueText = valueText
         self.detailItems = detailItems
     }
 
-    /// Отформатированная строка тега для отображения во втором ряду плитки без внутренних таблеток.
+    /// Полная текстовая форма (`"Skills (3)"`, `"Tokens: 128K"`) для тултипа и VoiceOver.
     public var formattedText: String {
         InfoTileSyntaxTokens.formatTagText(
             label: label,
@@ -199,6 +243,8 @@ nonisolated public struct InfoTileTagItem: Identifiable, Sendable, Equatable, Ha
 nonisolated public protocol InfoTilePresentable: Identifiable, Sendable, Equatable where ID: Hashable & Sendable {
     /// Короткий код сущности в квадратных скобках (`[MA]`, `[SA-1]`, `[MCP]`, `[HOOK]`, `[SKILL]`, `[LLM]`).
     var codeBadge: String? { get }
+    /// Тип сущности (иконка и акцентный цвет плитки).
+    var kind: InfoTileKind { get }
     /// Полное название сущности (`Orchestrator`, `Flutter`, `Claude 3.7 Sonnet`, `Pre-Commit Lint`).
     var title: String { get }
     /// Режим закрепления плитки (`.none`, `.pinnedLocked`, `.configurable(isPinned:)`).
@@ -209,7 +255,7 @@ nonisolated public protocol InfoTilePresentable: Identifiable, Sendable, Equatab
     var topAccessory: InfoTileTopAccessory { get }
     /// Правый нижний слот под спиннером (кнопка `i` для попапа с инфой или кастомная иконка).
     var bottomAccessory: InfoTileBottomAccessory { get }
-    /// Список текстовых тегов второй строки (от 1 до бесконечности, с авто-переносом и тултипами).
+    /// Список чипов-тегов второй строки (с авто-переносом и тултипами).
     var tags: [InfoTileTagItem] { get }
 
     /// Возвращает копию сущности с обновлённым режимом закрепления (`pinMode`).
@@ -223,16 +269,18 @@ nonisolated public protocol InfoTilePresentable: Identifiable, Sendable, Equatab
 nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
     public let id: String
     public let codeBadge: String?
+    public let kind: InfoTileKind
     public let title: String
-    public let pinMode: InfoTilePinMode
-    public let isActive: Bool
-    public let topAccessory: InfoTileTopAccessory
+    public private(set) var pinMode: InfoTilePinMode
+    public private(set) var isActive: Bool
+    public private(set) var topAccessory: InfoTileTopAccessory
     public let bottomAccessory: InfoTileBottomAccessory
     public let tags: [InfoTileTagItem]
 
     public init(
         id: String,
         codeBadge: String? = nil,
+        kind: InfoTileKind = .generic,
         title: String,
         pinMode: InfoTilePinMode = .configurable(isPinned: false),
         isActive: Bool = false,
@@ -242,6 +290,7 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
     ) {
         self.id = id
         self.codeBadge = codeBadge.map { InfoTileSyntaxTokens.formatBracketedCode($0) }
+        self.kind = kind
         self.title = title
         self.pinMode = pinMode
         self.isActive = isActive
@@ -250,17 +299,15 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         self.tags = tags
     }
 
+    /// Единая точка копирования с изменением полей состояния (без дублирования полного инициализатора).
+    private func copy(_ mutate: (inout InfoTileEntity) -> Void) -> InfoTileEntity {
+        var duplicate = self
+        mutate(&duplicate)
+        return duplicate
+    }
+
     public func withPinMode(_ newPinMode: InfoTilePinMode) -> InfoTileEntity {
-        InfoTileEntity(
-            id: id,
-            codeBadge: codeBadge,
-            title: title,
-            pinMode: newPinMode,
-            isActive: isActive,
-            topAccessory: topAccessory,
-            bottomAccessory: bottomAccessory,
-            tags: tags
-        )
+        copy { $0.pinMode = newPinMode }
     }
 
     public func withActivity(
@@ -276,16 +323,10 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
             resolvedTopAccessory = self.topAccessory
         }
 
-        return InfoTileEntity(
-            id: id,
-            codeBadge: codeBadge,
-            title: title,
-            pinMode: pinMode,
-            isActive: isActive,
-            topAccessory: resolvedTopAccessory,
-            bottomAccessory: bottomAccessory,
-            tags: tags
-        )
+        return copy {
+            $0.isActive = isActive
+            $0.topAccessory = resolvedTopAccessory
+        }
     }
 }
 
@@ -388,7 +429,8 @@ nonisolated public struct InfoTileListState<Item: InfoTilePresentable>: Sendable
 
     /// Перемещает перетаскиваемую плитку на позицию целевой плитки (`targetID`) с соблюдением границ зон:
     /// - ни одна плитка не может встать выше `.pinnedLocked` (`[MA]`);
-    /// - если перетаскиваемая плитка не закреплена, а её перетаскивают внутри незакреплённой зоны, она свободно меняет порядок (даже обходя активные плитки согласно `AC-4`).
+    /// - закреплённая плитка меняет порядок только внутри зоны закреплённых, незакреплённая — только внутри зоны незакреплённых (даже обходя активные плитки согласно `AC-4`);
+    /// - между зонами плитка переходит только через переключение булавки.
     public mutating func moveDraggedItem(to targetID: Item.ID) -> Bool {
         guard let currentDraggedID = draggedID,
               currentDraggedID != targetID,
@@ -402,8 +444,14 @@ nonisolated public struct InfoTileListState<Item: InfoTilePresentable>: Sendable
             return false
         }
 
+        // Зоны списка: [locked] [pinned] [unpinned]. Плитка двигается только внутри своей зоны.
         let lockedCount = items.prefix(while: { $0.pinMode.isLocked }).count
-        let clampedToIndex = max(lockedCount, rawToIndex)
+        let pinnedCount = items.dropFirst(lockedCount).prefix(while: { $0.pinMode.isPinned }).count
+        let pinnedEnd = lockedCount + pinnedCount
+        let zone: ClosedRange<Int> = draggedItem.pinMode.isPinned
+            ? lockedCount...max(lockedCount, pinnedEnd - 1)
+            : pinnedEnd...max(pinnedEnd, items.count - 1)
+        let clampedToIndex = min(max(zone.lowerBound, rawToIndex), zone.upperBound)
         guard fromIndex != clampedToIndex else {
             return false
         }

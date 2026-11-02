@@ -43,6 +43,7 @@ public struct WorkspaceTopAreaView: View {
         WorkspaceTopColumnScaffoldView(
             headerTitle: viewModel.agentsHeaderTitle,
             headerSystemImage: AppSymbols.agents,
+            headerCount: viewModel.agentTileListState.items.count,
             headerAccessibilityID: AppAccessibilityIDs.workspaceAgentsHeader,
             scrollViewAccessibilityID: AppAccessibilityIDs.workspaceAgentsScrollView
         ) {
@@ -73,6 +74,7 @@ public struct WorkspaceTopAreaView: View {
                         WorkspaceTopColumnScaffoldView(
                             headerTitle: column.headerTitle,
                             headerSystemImage: column.headerSystemImage,
+                            headerCount: viewModel.columnTileListState(for: column).items.count,
                             headerAccessibilityID: column.headerAccessibilityID,
                             scrollViewAccessibilityID: column.scrollViewAccessibilityID
                         ) {

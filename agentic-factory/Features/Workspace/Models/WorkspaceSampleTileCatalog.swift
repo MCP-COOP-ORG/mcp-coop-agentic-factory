@@ -9,32 +9,21 @@ import Foundation
 
 /// Канонический каталог стартовых наборов информационных плиток (`InfoTileEntity`) для колонки `Agents` и правых колонок `Pipeline / Harness / Context`.
 public enum WorkspaceSampleTileCatalog {
-    // MARK: - Идентификаторы и заголовки тегов
+    // MARK: - Заголовки тегов (идентификатор и иконка берутся из `InfoTileTagCategory`)
 
     private enum TagTokens {
-        nonisolated static let skillsID = "skills"
         nonisolated static let skillsLabel = "Skills"
-        nonisolated static let mcpID = "mcp"
         nonisolated static let mcpLabel = "MCP"
-        nonisolated static let scriptsID = "scripts"
         nonisolated static let scriptsLabel = "Scripts"
-        nonisolated static let eventsID = "events"
         nonisolated static let eventsLabel = "Events"
-        nonisolated static let commandsID = "commands"
         nonisolated static let commandsLabel = "Commands"
-        nonisolated static let resourcesID = "resources"
         nonisolated static let schemasLabel = "Schemas"
-        nonisolated static let tokensID = "tokens"
         nonisolated static let tokensLabel = "Tokens"
         nonisolated static let sizeLabel = "Size"
-        nonisolated static let rulesID = "rules"
         nonisolated static let rulesLabel = "Rules"
         nonisolated static let specsLabel = "Specs"
-        nonisolated static let suitesID = "suites"
         nonisolated static let suitesLabel = "Suites"
-        nonisolated static let filesID = "files"
         nonisolated static let docsLabel = "Docs"
-        nonisolated static let modulesID = "modules"
         nonisolated static let modulesLabel = "Modules"
     }
 
@@ -42,6 +31,16 @@ public enum WorkspaceSampleTileCatalog {
 
     private enum AgentSampleTokens {
         nonisolated static let primarySubAgentIndex = 1
+
+        /// Демонстрационные статусы саб-агентов: `SA-1` — предупреждение, `SA-2` — ошибка, остальные — покой.
+        nonisolated static let warningSubAgentIndex = 1
+        nonisolated static let errorSubAgentIndex = 2
+
+        nonisolated static func sampleStatusAccessory(forSubAgentIndex index: Int) -> InfoTileTopAccessory {
+            if index == warningSubAgentIndex { return .status(.warning) }
+            if index == errorSubAgentIndex { return .status(.error) }
+            return .activityRing(activeCount: nil, isSpinning: false)
+        }
         nonisolated static let mainAgentSkillsCount = 4
         nonisolated static let mainAgentMCPCount = 3
         nonisolated static let primarySubAgentSkillsCount = 3
@@ -132,6 +131,7 @@ public enum WorkspaceSampleTileCatalog {
                 return InfoTileEntity(
                     id: agent.id,
                     codeBadge: agent.bracketedBadge,
+                    kind: .agent,
                     title: agent.defaultRoleTitle,
                     pinMode: agent.defaultPinMode,
                     isActive: true,
@@ -142,13 +142,13 @@ public enum WorkspaceSampleTileCatalog {
                     bottomAccessory: .info,
                     tags: [
                         InfoTileTagItem(
-                            id: TagTokens.skillsID,
+                            category: .skills,
                             label: TagTokens.skillsLabel,
                             count: AgentSampleTokens.mainAgentSkillsCount,
                             detailItems: AgentSampleTokens.mainAgentSkillDetails
                         ),
                         InfoTileTagItem(
-                            id: TagTokens.mcpID,
+                            category: .mcp,
                             label: TagTokens.mcpLabel,
                             count: AgentSampleTokens.mainAgentMCPCount,
                             detailItems: AgentSampleTokens.mainAgentMCPDetails
@@ -161,17 +161,15 @@ public enum WorkspaceSampleTileCatalog {
                 return InfoTileEntity(
                     id: agent.id,
                     codeBadge: agent.bracketedBadge,
+                    kind: .agent,
                     title: agent.defaultRoleTitle,
                     pinMode: agent.defaultPinMode,
-                    isActive: isFirstSubAgent,
-                    topAccessory: .activityRing(
-                        activeCount: nil,
-                        isSpinning: isFirstSubAgent
-                    ),
+                    isActive: false,
+                    topAccessory: AgentSampleTokens.sampleStatusAccessory(forSubAgentIndex: index),
                     bottomAccessory: .info,
                     tags: [
                         InfoTileTagItem(
-                            id: TagTokens.skillsID,
+                            category: .skills,
                             label: TagTokens.skillsLabel,
                             count: isFirstSubAgent
                                 ? AgentSampleTokens.primarySubAgentSkillsCount
@@ -181,7 +179,7 @@ public enum WorkspaceSampleTileCatalog {
                                 : AgentSampleTokens.secondarySubAgentSkillDetails
                         ),
                         InfoTileTagItem(
-                            id: TagTokens.mcpID,
+                            category: .mcp,
                             label: TagTokens.mcpLabel,
                             count: AgentSampleTokens.subAgentMCPCount,
                             detailItems: AgentSampleTokens.subAgentMCPDetails
@@ -195,20 +193,21 @@ public enum WorkspaceSampleTileCatalog {
     // MARK: - Генерация плиток правых колонок (Pipeline / Harness / Context)
 
     nonisolated private static func makeInactiveColumnTile(
+        kind: InfoTileKind,
         id: String,
         codeBadge: String? = nil,
         title: String,
         isPinned: Bool = false,
-        topAccessory: InfoTileTopAccessory = .activityRing(activeCount: nil, isSpinning: false),
         tags: [InfoTileTagItem]
     ) -> InfoTileEntity {
         InfoTileEntity(
             id: id,
             codeBadge: codeBadge,
+            kind: kind,
             title: title,
             pinMode: .configurable(isPinned: isPinned),
             isActive: false,
-            topAccessory: topAccessory,
+            topAccessory: .icon(systemName: AppSymbols.plus),
             bottomAccessory: .info,
             tags: tags
         )
@@ -218,22 +217,22 @@ public enum WorkspaceSampleTileCatalog {
         for actorTag: AgentActorTag
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         let prefix = actorTag.code
-        let addAccessory = InfoTileTopAccessory.icon(systemName: AppSymbols.plus)
 
         let pipelineHooks = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_pipeline_hook_pre_tool",
                 title: ColumnSampleTokens.preToolHookTitle,
                 isPinned: true,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["validate_schema.sh", "check_sandbox.py"]
                     ),
                     InfoTileTagItem(
-                        id: TagTokens.eventsID,
+                        category: .events,
                         label: TagTokens.eventsLabel,
                         count: ColumnSampleTokens.tripleCount,
                         detailItems: ["before_tool_call", "before_bash", "before_write"]
@@ -241,11 +240,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_pipeline_hook_post_build",
                 title: ColumnSampleTokens.postBuildHookTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["xcodebuild_verify.sh", "swiftlint_strict.sh"]
@@ -253,11 +253,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_pipeline_hook_context_sync",
                 title: ColumnSampleTokens.contextSyncHookTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.singleCount,
                         detailItems: ["sync_context_memory.sh"]
@@ -265,11 +266,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_pipeline_hook_secret_scanner",
                 title: ColumnSampleTokens.secretScannerHookTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["scan_env_tokens.py", "verify_gitignore.sh"]
@@ -277,11 +279,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_pipeline_hook_audit_logger",
                 title: ColumnSampleTokens.auditLoggerHookTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.singleCount,
                         detailItems: ["append_session_audit.sh"]
@@ -292,17 +295,18 @@ public enum WorkspaceSampleTileCatalog {
 
         let pipelineMCP = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .mcp,
                 id: "\(prefix)_pipeline_mcp_xcode",
                 title: ColumnSampleTokens.xcodeMCPTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.commandsID,
+                        category: .commands,
                         label: TagTokens.commandsLabel,
                         count: ColumnSampleTokens.sixCount,
                         detailItems: ["BuildProject", "RunAllTests", "XcodeRead", "XcodeWrite", "XcodeGrep", "XcodeGlob"]
                     ),
                     InfoTileTagItem(
-                        id: TagTokens.resourcesID,
+                        category: .resources,
                         label: TagTokens.schemasLabel,
                         count: ColumnSampleTokens.xcodeSchemasCount,
                         detailItems: ["BuildProject.json", "RunAllTests.json", "StringCatalogEdit.json"]
@@ -310,11 +314,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .mcp,
                 id: "\(prefix)_pipeline_mcp_git",
                 title: ColumnSampleTokens.gitMCPTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.commandsID,
+                        category: .commands,
                         label: TagTokens.commandsLabel,
                         count: ColumnSampleTokens.quadCount,
                         detailItems: ["git_status", "git_diff", "git_log", "git_branch"]
@@ -322,11 +327,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .mcp,
                 id: "\(prefix)_pipeline_mcp_filesystem",
                 title: ColumnSampleTokens.fsMCPTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.commandsID,
+                        category: .commands,
                         label: TagTokens.commandsLabel,
                         count: ColumnSampleTokens.tripleCount,
                         detailItems: ["read_tree", "search_symbols", "stat_file"]
@@ -337,13 +343,14 @@ public enum WorkspaceSampleTileCatalog {
 
         let pipelineModels = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .model,
                 id: "\(prefix)_pipeline_model_decision",
                 codeBadge: ColumnSampleTokens.decisionModelBadge,
                 title: ColumnSampleTokens.decisionModelTitle,
                 isPinned: true,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.tokensID,
+                        category: .tokens,
                         label: TagTokens.tokensLabel,
                         valueText: ColumnSampleTokens.decisionModelTokensValue,
                         detailItems: ["Max Context: 200,000 tokens", "Output Limit: 32,000 tokens"]
@@ -351,12 +358,13 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .model,
                 id: "\(prefix)_pipeline_model_thinking",
                 codeBadge: ColumnSampleTokens.thinkingModelBadge,
                 title: ColumnSampleTokens.thinkingModelTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.tokensID,
+                        category: .tokens,
                         label: TagTokens.tokensLabel,
                         valueText: ColumnSampleTokens.thinkingModelTokensValue,
                         detailItems: ["Max Context: 1,000,000 tokens", "Deep Reasoning Chain"]
@@ -364,12 +372,13 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .model,
                 id: "\(prefix)_pipeline_model_light",
                 codeBadge: ColumnSampleTokens.lightModelBadge,
                 title: ColumnSampleTokens.lightModelTitle,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.tokensID,
+                        category: .tokens,
                         label: TagTokens.tokensLabel,
                         valueText: ColumnSampleTokens.lightModelTokensValue,
                         detailItems: ["Fast Indexing & Quick Lookups"]
@@ -380,13 +389,13 @@ public enum WorkspaceSampleTileCatalog {
 
         let harnessRulesAndSkills = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .skill,
                 id: "\(prefix)_harness_skill_clean_arch",
                 title: ColumnSampleTokens.cleanArchSkillTitle,
                 isPinned: true,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.rulesID,
+                        category: .rules,
                         label: TagTokens.rulesLabel,
                         count: ColumnSampleTokens.fiveCount,
                         detailItems: ["Zero Magic Numbers", "Domain Pure Foundation", "100% DRY", "Strict Sendable", "MVVM + Observation"]
@@ -394,12 +403,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .skill,
                 id: "\(prefix)_harness_skill_liquid_glass",
                 title: ColumnSampleTokens.liquidGlassSkillTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.rulesID,
+                        category: .rules,
                         label: TagTokens.specsLabel,
                         count: ColumnSampleTokens.tripleCount,
                         detailItems: ["Bento Zero Nested Borders", "UltraThinMaterial Specular", "Spring Reorder Physics"]
@@ -407,12 +416,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .skill,
                 id: "\(prefix)_harness_skill_testing",
                 title: ColumnSampleTokens.testingSkillTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.suitesID,
+                        category: .suites,
                         label: TagTokens.suitesLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["agentic-factoryTests", "agentic-factoryUITests"]
@@ -423,12 +432,12 @@ public enum WorkspaceSampleTileCatalog {
 
         let harnessMCP = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .mcp,
                 id: "\(prefix)_harness_mcp_xcode",
                 title: ColumnSampleTokens.xcodeMCPTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.commandsID,
+                        category: .commands,
                         label: TagTokens.commandsLabel,
                         count: ColumnSampleTokens.sixCount,
                         detailItems: ["BuildProject", "RunAllTests", "XcodeRead", "XcodeWrite", "XcodeGrep", "XcodeGlob"]
@@ -436,12 +445,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .mcp,
                 id: "\(prefix)_harness_mcp_git",
                 title: ColumnSampleTokens.gitMCPTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.commandsID,
+                        category: .commands,
                         label: TagTokens.commandsLabel,
                         count: ColumnSampleTokens.quadCount,
                         detailItems: ["git_status", "git_diff", "git_log", "git_branch"]
@@ -452,12 +461,12 @@ public enum WorkspaceSampleTileCatalog {
 
         let harnessHooks = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_harness_hook_pre_commit",
                 title: ColumnSampleTokens.preCommitHookTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["check_formatting.sh", "verify_localizations.sh"]
@@ -465,12 +474,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_harness_hook_context_guard",
                 title: ColumnSampleTokens.contextGuardHookTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.singleCount,
                         detailItems: ["validate_context_links.sh"]
@@ -478,12 +487,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_harness_hook_pre_tool",
                 title: ColumnSampleTokens.preToolHookTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["validate_schema.sh", "check_sandbox.py"]
@@ -491,12 +500,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_harness_hook_post_build",
                 title: ColumnSampleTokens.postBuildHookTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["xcodebuild_verify.sh", "swiftlint_strict.sh"]
@@ -504,12 +513,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .hook,
                 id: "\(prefix)_harness_hook_secret_scanner",
                 title: ColumnSampleTokens.secretScannerHookTitle,
-                topAccessory: addAccessory,
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.scriptsID,
+                        category: .scripts,
                         label: TagTokens.scriptsLabel,
                         count: ColumnSampleTokens.pairCount,
                         detailItems: ["scan_env_tokens.py", "verify_gitignore.sh"]
@@ -520,19 +529,19 @@ public enum WorkspaceSampleTileCatalog {
 
         let contextTiles = InfoTileListState(items: [
             makeInactiveColumnTile(
+                kind: .context,
                 id: "\(prefix)_context_architecture",
                 title: ColumnSampleTokens.contextArchitectureTitle,
                 isPinned: true,
-                topAccessory: .activityRing(activeCount: ColumnSampleTokens.quadCount, isSpinning: false),
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.filesID,
+                        category: .files,
                         label: TagTokens.docsLabel,
                         count: ColumnSampleTokens.quadCount,
                         detailItems: [".context/index.md", ".context/architecture/overview.md", ".context/features/workspace-inspector-layout.md", ".context/decisions/tech-stack.md"]
                     ),
                     InfoTileTagItem(
-                        id: TagTokens.tokensID,
+                        category: .tokens,
                         label: TagTokens.sizeLabel,
                         valueText: ColumnSampleTokens.contextArchitectureTokensValue,
                         detailItems: ["18,400 tokens indexed in active memory"]
@@ -540,12 +549,12 @@ public enum WorkspaceSampleTileCatalog {
                 ]
             ),
             makeInactiveColumnTile(
+                kind: .context,
                 id: "\(prefix)_context_session_memory",
                 title: ColumnSampleTokens.contextSessionMemoryTitle,
-                topAccessory: .activityRing(activeCount: ColumnSampleTokens.tripleCount, isSpinning: false),
                 tags: [
                     InfoTileTagItem(
-                        id: TagTokens.modulesID,
+                        category: .modules,
                         label: TagTokens.modulesLabel,
                         count: ColumnSampleTokens.tripleCount,
                         detailItems: ["Domain/Models", "Core/Components", "Features/Workspace"]

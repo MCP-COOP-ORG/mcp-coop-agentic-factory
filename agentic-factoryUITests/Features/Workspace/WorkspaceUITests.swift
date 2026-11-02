@@ -12,7 +12,7 @@ import XCTest
 final class WorkspaceUITests: BaseUITestCase {
 
     /// Проверяет, что в шапке рабочей области (`Workspace`) расположен 3-вкладочный пикер (`Pipeline`, `Harness`, `Context`),
-    /// под шапкой отображается верхняя область (30%, min 220pt), разделённая по горизонтали без вертикальной разделительной линии на:
+    /// под шапкой отображается верхняя область (высота под 3 плитки), разделённая по горизонтали без вертикальной разделительной линии на:
     /// 1) левую безрамочную панель `Agents` (`250pt`) с центрированным компактным заголовком, вертикальным `ScrollView` и списком агентов (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`),
     /// 2) правый контейнер безрамочных колонок в том же едином каркасе (`Pipeline` = 3 колонки `Hooks`, `MCP`, `Models`; `Harness` = 3 колонки `Rules / Skills`, `MCP`, `Hooks`; `Context` = 1 колонка с центрированным подзаголовком `Context`),
     /// далее горизонтальная линия `1pt` с бейджем выбранного агента посередине и нижняя область (70%, min 300pt),
@@ -41,7 +41,7 @@ final class WorkspaceUITests: BaseUITestCase {
         XCTAssertTrue(harnessTabButton.exists, "Кнопка вкладки Harness должна существовать")
         XCTAssertTrue(contextTabButton.exists, "Кнопка вкладки Context должна существовать")
 
-        XCTAssertTrue(workspaceTopArea.exists, "Верхняя область Workspace (30%, min 220pt) должна отображаться")
+        XCTAssertTrue(workspaceTopArea.exists, "Верхняя область Workspace (высота под 3 плитки) должна отображаться")
         XCTAssertTrue(sectionDivider.exists, "Горизонтальная линия-разделитель 1pt между секциями должна отображаться")
         XCTAssertTrue(dividerAgentBadge.exists, "Посередине горизонтального разделителя должен отображаться бейдж активного агента")
         XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
@@ -173,5 +173,33 @@ final class WorkspaceUITests: BaseUITestCase {
         XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabContext)
         XCTAssertFalse(column1.exists, "При возврате на [SA-1] должен восстановиться таб Context с 1 колонкой")
         XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnContext)
+    }
+
+    /// Проверяет, что у каждой плитки агента есть слот статуса, у плиток правых колонок — кнопка добавления `+`,
+    /// а нижний ряд содержит чип-тег с полной подписью для VoiceOver.
+    @MainActor
+    func testInfoTilesShowStatusSlotsAddButtonsAndTagChips() throws {
+        let app = launchApp()
+
+        let mainAgentRow = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentMain].firstMatch
+        XCTAssertTrue(
+            mainAgentRow.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
+            "Плитка агента [MA] должна отображаться после запуска"
+        )
+
+        for code in UITestTokens.SampleTiles.agentCodes {
+            let statusSlot = app.descendants(matching: .any)[UITestTokens.IDs.infoTileTopAccessoryPrefix + code].firstMatch
+            XCTAssertTrue(statusSlot.exists, "У плитки агента \(code) должен отображаться слот статуса")
+        }
+
+        let tileID = UITestTokens.SampleTiles.pipelinePreToolHookTileID
+        let addButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + tileID].firstMatch
+        XCTAssertTrue(addButton.exists, "У плитки хука в правой колонке должна быть кнопка добавления +")
+
+        let scriptsChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + tileID + "." + UITestTokens.SampleTiles.scriptsTagID
+        ].firstMatch
+        XCTAssertTrue(scriptsChip.exists, "Чип-тег Scripts должен отображаться в нижнем ряду плитки хука")
+        XCTAssertEqual(scriptsChip.label, UITestTokens.SampleTiles.preToolScriptsChipLabel)
     }
 }

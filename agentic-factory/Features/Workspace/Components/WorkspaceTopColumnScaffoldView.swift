@@ -17,6 +17,7 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
 
     private let headerTitle: String?
     private let headerSystemImage: String?
+    private let headerCount: Int?
     private let headerAccessibilityID: String?
     private let scrollViewAccessibilityID: String
     private let content: Content
@@ -24,12 +25,14 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
     init(
         headerTitle: String? = nil,
         headerSystemImage: String? = nil,
+        headerCount: Int? = nil,
         headerAccessibilityID: String? = nil,
         scrollViewAccessibilityID: String,
         @ViewBuilder content: () -> Content
     ) {
         self.headerTitle = headerTitle
         self.headerSystemImage = headerSystemImage
+        self.headerCount = headerCount
         self.headerAccessibilityID = headerAccessibilityID
         self.scrollViewAccessibilityID = scrollViewAccessibilityID
         self.content = content()
@@ -45,8 +48,10 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
                     systemImage: headerSystemImage,
                     style: .compactSection,
                     alignment: .center,
+                    count: headerCount,
                     titleAccessibilityID: headerAccessibilityID
                 )
+                .frame(height: workspaceMetrics.topColumnHeaderContentHeight)
                 .padding(.horizontal, workspaceMetrics.topColumnHeaderHorizontalPadding)
                 .padding(.top, workspaceMetrics.topColumnHeaderTopPadding)
                 .padding(.bottom, workspaceMetrics.topColumnHeaderBottomPadding)
@@ -55,7 +60,12 @@ struct WorkspaceTopColumnScaffoldView<Content: View>: View {
             ScrollView(.vertical) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, workspaceMetrics.topColumnContentHorizontalPadding)
+                    .padding(.leading, workspaceMetrics.topColumnContentHorizontalPadding)
+                    .padding(
+                        .trailing,
+                        workspaceMetrics.topColumnContentHorizontalPadding
+                            + workspaceMetrics.topColumnScrollIndicatorWidth
+                    )
                     .padding(.bottom, workspaceMetrics.topColumnContentBottomPadding)
             }
             .scrollIndicators(.automatic)
