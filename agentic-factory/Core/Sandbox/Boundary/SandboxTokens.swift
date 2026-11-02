@@ -105,6 +105,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let envKeyAgentTag = "MCP_COOP_AGENT_TAG"
     public static let envKeySessionID = "MCP_COOP_SESSION_ID"
     public static let envKeyIsScratch = "MCP_COOP_IS_SCRATCH"
+    public static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
+    public static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
 
     public static let defaultSafePathValue = "/opt/homebrew/bin:/usr/local/bin:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     public static let defaultLocaleValue = "en_US.UTF-8"
@@ -118,11 +120,16 @@ nonisolated public enum SandboxTokens: Sendable {
 
     // MARK: - Каноническая иерархия ~/.mcp-coop/ и общие утилиты песочницы (100% DRY)
 
-    /// Возвращает корневую скрытую директорию профиля `~/.mcp-coop`.
+    /// Возвращает корневую скрытую директорию профиля `~/.mcp-coop` (или переопределённый путь из `MCP_COOP_PROFILE_ROOT` для изолированных UI-тестов).
     public static func userProfileRootURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
-        homeDirectoryURL.appendingPathComponent(userProfileRootFolderName, isDirectory: true)
+        if homeDirectoryURL == FileManager.default.homeDirectoryForCurrentUser,
+           let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride],
+           !overridePath.isEmpty {
+            return URL(fileURLWithPath: overridePath, isDirectory: true)
+        }
+        return homeDirectoryURL.appendingPathComponent(userProfileRootFolderName, isDirectory: true)
     }
 
     /// Возвращает директорию конфигурации `~/.mcp-coop/config`.

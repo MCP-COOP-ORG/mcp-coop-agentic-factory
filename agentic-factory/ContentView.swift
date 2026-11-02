@@ -20,13 +20,8 @@ struct ContentView: View {
     @State private var showSettings: Bool = false
     @State private var requestedSettingsSection: SettingsSection = .general
 
-    private var activePalette: any ThemePalette {
-        themeManager.activePalette
-    }
-
-    private var activeLocale: Locale {
-        languageManager.activeLocale
-    }
+    private var activePalette: any ThemePalette { themeManager.activePalette }
+    private var activeLocale: Locale { languageManager.activeLocale }
 
     var body: some View {
         GeometryReader { windowProxy in
@@ -113,20 +108,15 @@ private struct RootSplitView: View {
             .sharedBackgroundVisibility(.hidden)
         }
 #else
-        NavigationStack {
-            sidebarColumn
-        }
+        NavigationStack { sidebarColumn }
 #endif
     }
 
     private var sidebarColumn: some View {
-        SidebarView(
-            viewModel: sidebarViewModel,
-            onOpenSettings: {
-                requestedSettingsSection = .general
-                showSettings = true
-            }
-        )
+        SidebarView(viewModel: sidebarViewModel) {
+            requestedSettingsSection = .general
+            showSettings = true
+        }
     }
 
     private var workspaceScene: some View {
@@ -134,10 +124,7 @@ private struct RootSplitView: View {
             isMirrored: sidebarViewModel.placement.isTrailing,
             viewModel: workspaceViewModel
         ) { inspectorWidth in
-            InspectorView(
-                width: inspectorWidth,
-                viewModel: inspectorViewModel
-            )
+            InspectorView(width: inspectorWidth, viewModel: inspectorViewModel)
         }
         .onAppear(perform: bindRuntimeCoordinator)
     }
@@ -159,31 +146,26 @@ private struct RootSplitView: View {
             workspaceVM?.replaceConversationMessages(history)
         }
         sidebarVM.onCreateNewConversation = { [weak coordinator, weak workspaceVM] in
-            guard let coordinator else { return }
-            let hookTileIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
-            Task { _ = try? await coordinator.startNewSession(activeHookTileIDs: hookTileIDs) }
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { _ = try? await coordinator?.startNewSession(activeHookTileIDs: hookIDs) }
         }
         sidebarVM.onAddProjectFolder = { [weak coordinator] folderURL in
-            guard let coordinator else { return }
-            Task { _ = try? await coordinator.registerProjectFolder(at: folderURL) }
+            Task { _ = try? await coordinator?.registerProjectFolder(at: folderURL) }
         }
         sidebarVM.onDeleteProject = { [weak coordinator] projectID in
-            guard let coordinator else { return }
-            Task { try? await coordinator.removeProject(id: projectID) }
+            Task { try? await coordinator?.removeProject(id: projectID) }
         }
         sidebarVM.onOpenProjectSettings = { project in
             requestedSettingsSection = .project(project)
             showSettings = true
         }
         sidebarVM.onCreateNewProjectConversation = { [weak coordinator, weak workspaceVM] project in
-            guard let coordinator else { return }
-            let hookTileIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
-            Task { _ = try? await coordinator.startNewProjectSession(for: project, activeHookTileIDs: hookTileIDs) }
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { _ = try? await coordinator?.startNewProjectSession(for: project, activeHookTileIDs: hookIDs) }
         }
         sidebarVM.onSelectConversation = { [weak coordinator, weak workspaceVM] sessionID in
-            guard let coordinator else { return }
-            let hookTileIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
-            Task { _ = try? await coordinator.switchToSession(sessionID: sessionID, activeHookTileIDs: hookTileIDs) }
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { _ = try? await coordinator?.switchToSession(sessionID: sessionID, activeHookTileIDs: hookIDs) }
         }
         sidebarVM.onRenameConversation = { [weak coordinator] sessionID, newTitle in
             Task { await coordinator?.renameSession(id: sessionID, newTitle: newTitle) }
@@ -198,12 +180,12 @@ private struct RootSplitView: View {
             Task { await coordinator?.toggleUnreadSession(id: sessionID) }
         }
         sidebarVM.onDeleteConversation = { [weak coordinator, weak workspaceVM] sessionID in
-            let hookTileIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
-            Task { await coordinator?.deleteSession(id: sessionID, activeHookTileIDs: hookTileIDs) }
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { await coordinator?.deleteSession(id: sessionID, activeHookTileIDs: hookIDs) }
         }
         sidebarVM.onPromoteConversationToProject = { [weak coordinator, weak workspaceVM] sessionID, project in
-            let hookTileIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
-            Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookTileIDs) }
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
         }
         workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs in
             Task { _ = try? await coordinator?.submitPrompt(prompt, actorTag: actorTag, activeHookTileIDs: hookTileIDs) }
@@ -212,7 +194,6 @@ private struct RootSplitView: View {
     }
 
     private var verticalDivider: some View {
-        AppDivider(.vertical)
-            .ignoresSafeArea()
+        AppDivider(.vertical).ignoresSafeArea()
     }
 }

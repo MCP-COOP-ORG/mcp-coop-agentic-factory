@@ -3,6 +3,9 @@
 //  MCP Coop: Agentic Factory
 //  Core/System
 //  Адаптер системной интеграции macOS (выбор папки проекта через NSOpenPanel, показ в Finder через NSWorkspace, копирование в NSPasteboard) за чистым контрактом WorkspaceSystemIntegrating без утечки AppKit во ViewModels и тесты (AC-1 / Clean Architecture / DIP / @MainActor)
+//  Навигация для ИИ (Related Files):
+//  - Токены окружения и песочницы: Core/Sandbox/Boundary/SandboxTokens.swift
+//  - Стейт-машина сайдбара: Features/Sidebar/ViewModels/SidebarViewModel.swift
 //
 
 import Foundation
@@ -30,6 +33,12 @@ public struct MacOSWorkspaceSystemService: WorkspaceSystemIntegrating {
     public init() {}
 
     public func pickProjectDirectory() -> URL? {
+        if let testOverridePath = ProcessInfo.processInfo.environment[SandboxTokens.envKeyTestPickProjectPath],
+           !testOverridePath.isEmpty {
+            return URL(fileURLWithPath: testOverridePath, isDirectory: true)
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+        }
         #if os(macOS)
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

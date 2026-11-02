@@ -15,72 +15,32 @@ import SwiftUI
 /// Единая строка разговора для секций `Projects` (вложенный уровень) и `Conversations` (`AC-3`, `AC-6`, `AC-7`).
 struct SidebarConversationRowView: View {
     let item: SidebarConversationItem
-    let availableProjects: [ProjectResourceConfig]
-    let isRenaming: Bool
-    @Binding var renameDraftText: String
-    let onSelect: () -> Void
-    let onBeginRename: () -> Void
-    let onCommitRename: () -> Void
-    let onCancelRename: () -> Void
-    let onTogglePin: () -> Void
-    let onToggleArchive: () -> Void
-    let onToggleUnread: () -> Void
-    let onCopyName: () -> Void
-    let onCopyID: () -> Void
-    let onCopyProjectName: () -> Void
-    let onMoveToProject: (ProjectResourceConfig) -> Void
-    let onDelete: () -> Void
+    @Bindable var viewModel: SidebarViewModel
 
     @Environment(\.theme) private var theme
     @State private var isHovered = false
     @FocusState private var isRenameFieldFocused: Bool
 
-    init(
-        item: SidebarConversationItem,
-        @Bindable viewModel: SidebarViewModel
-    ) {
-        self.item = item
-        self.availableProjects = viewModel.projects
-        self.isRenaming = (viewModel.renamingSessionID == item.id)
-        self._renameDraftText = $viewModel.renameDraftText
-        self.onSelect = { viewModel.selectConversation(id: item.id) }
-        self.onBeginRename = { viewModel.beginRenamingConversation(item) }
-        self.onCommitRename = { viewModel.commitRenameConversation() }
-        self.onCancelRename = { viewModel.cancelRenameConversation() }
-        self.onTogglePin = { viewModel.togglePinConversation(id: item.id) }
-        self.onToggleArchive = { viewModel.toggleArchiveConversation(id: item.id) }
-        self.onToggleUnread = { viewModel.toggleUnreadConversation(id: item.id) }
-        self.onCopyName = { viewModel.copyConversationName(item) }
-        self.onCopyID = { viewModel.copyConversationID(item) }
-        self.onCopyProjectName = { viewModel.copyConversationProjectName(item) }
-        self.onMoveToProject = { project in
-            viewModel.moveConversationToProject(conversationID: item.id, project: project)
-        }
-        self.onDelete = { viewModel.deleteConversation(id: item.id) }
-    }
-
-    private var isHighlighted: Bool {
-        isHovered || item.isSelected || isRenaming
-    }
+    private var itemIDString: String { item.id.uuidString }
+    private var isRenaming: Bool { viewModel.renamingSessionID == item.id }
+    private var isHighlighted: Bool { isHovered || item.isSelected || isRenaming }
 
     var body: some View {
         HStack(spacing: theme.dimensions.sidebar.rowTrailingAccessorySpacing) {
             if isRenaming {
-                TextField(item.title, text: $renameDraftText)
+                TextField(item.title, text: $viewModel.renameDraftText)
                     .textFieldStyle(.plain)
                     .font(theme.typography.body)
                     .foregroundStyle(theme.textPrimary)
                     .focused($isRenameFieldFocused)
-                    .onSubmit(onCommitRename)
-                    .onExitCommand(perform: onCancelRename)
-                    .accessibilityIdentifier(
-                        AppAccessibilityIDs.sidebarConversationRenameField(id: item.id.uuidString)
-                    )
-                    .onAppear {
-                        isRenameFieldFocused = true
-                    }
+                    .onSubmit(viewModel.commitRenameConversation)
+                    .onExitCommand(perform: viewModel.cancelRenameConversation)
+                    .accessibilityIdentifier(AppAccessibilityIDs.sidebarConversationRenameField(id: itemIDString))
+                    .onAppear { isRenameFieldFocused = true }
             } else {
-                Button(action: onSelect) {
+                Button {
+                    viewModel.selectConversation(id: item.id)
+                } label: {
                     HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
                         if item.isUnread {
                             Circle()
@@ -103,9 +63,7 @@ struct SidebarConversationRowView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier(
-                    AppAccessibilityIDs.sidebarConversationRow(id: item.id.uuidString)
-                )
+                .accessibilityIdentifier(AppAccessibilityIDs.sidebarConversationRow(id: itemIDString))
 
                 trailingStatusOrActions
             }
@@ -118,13 +76,9 @@ struct SidebarConversationRowView: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(AppAnimations.hoverTransition) {
-                isHovered = hovering
-            }
+            withAnimation(AppAnimations.hoverTransition) { isHovered = hovering }
         }
-        .contextMenu {
-            conversationMenuContent
-        }
+        .contextMenu { conversationMenuContent }
     }
 
     // MARK: - Правая часть строки: время в покое или 3 быстрые кнопки при ховере (AC-6)
@@ -141,33 +95,29 @@ struct SidebarConversationRowView: View {
                 ) {
                     conversationMenuContent
                 }
-                .accessibilityIdentifier(
-                    AppAccessibilityIDs.sidebarConversationMoreButton(id: item.id.uuidString)
-                )
+                .accessibilityIdentifier(AppAccessibilityIDs.sidebarConversationMoreButton(id: itemIDString))
 
                 AppIconButton(
                     systemImage: item.isPinned ? AppSymbols.tilePinFilled : AppSymbols.tilePinOutline,
                     tooltip: item.isPinned ? AppStrings.sidebarConversationUnpin : AppStrings.sidebarConversationPin,
                     controlSize: .small,
                     imageScale: .small,
-                    isActive: item.isPinned,
-                    action: onTogglePin
-                )
-                .accessibilityIdentifier(
-                    AppAccessibilityIDs.sidebarConversationPinButton(id: item.id.uuidString)
-                )
+                    isActive: item.isPinned
+                ) {
+                    viewModel.togglePinConversation(id: item.id)
+                }
+                .accessibilityIdentifier(AppAccessibilityIDs.sidebarConversationPinButton(id: itemIDString))
 
                 AppIconButton(
                     systemImage: item.isArchived ? AppSymbols.unarchive : AppSymbols.archive,
                     tooltip: item.isArchived ? AppStrings.sidebarConversationUnarchive : AppStrings.sidebarConversationArchive,
                     controlSize: .small,
                     imageScale: .small,
-                    isActive: item.isArchived,
-                    action: onToggleArchive
-                )
-                .accessibilityIdentifier(
-                    AppAccessibilityIDs.sidebarConversationArchiveButton(id: item.id.uuidString)
-                )
+                    isActive: item.isArchived
+                ) {
+                    viewModel.toggleArchiveConversation(id: item.id)
+                }
+                .accessibilityIdentifier(AppAccessibilityIDs.sidebarConversationArchiveButton(id: itemIDString))
             }
         } else {
             HStack(spacing: theme.dimensions.sidebar.rowTrailingAccessorySpacing) {
@@ -188,11 +138,15 @@ struct SidebarConversationRowView: View {
 
     @ViewBuilder
     private var conversationMenuContent: some View {
-        Button(action: onBeginRename) {
+        Button {
+            viewModel.beginRenamingConversation(item)
+        } label: {
             Label(AppStrings.sidebarConversationRename, systemImage: AppSymbols.rename)
         }
 
-        Button(action: onTogglePin) {
+        Button {
+            viewModel.togglePinConversation(id: item.id)
+        } label: {
             Label(
                 item.isPinned ? AppStrings.sidebarConversationUnpin : AppStrings.sidebarConversationPin,
                 systemImage: item.isPinned ? AppSymbols.tilePinFilled : AppSymbols.tilePinOutline
@@ -200,7 +154,9 @@ struct SidebarConversationRowView: View {
         }
         .keyboardShortcut(AppShortcuts.pinConversationKey, modifiers: [.command, .option])
 
-        Button(action: onToggleUnread) {
+        Button {
+            viewModel.toggleUnreadConversation(id: item.id)
+        } label: {
             Label(
                 item.isUnread ? AppStrings.sidebarConversationMarkRead : AppStrings.sidebarConversationMarkUnread,
                 systemImage: item.isUnread ? AppSymbols.markRead : AppSymbols.markUnread
@@ -210,20 +166,20 @@ struct SidebarConversationRowView: View {
         Divider()
 
         Menu {
-            Button(AppStrings.sidebarConversationCopyName, action: onCopyName)
-            Button(AppStrings.sidebarConversationCopyID, action: onCopyID)
+            Button(AppStrings.sidebarConversationCopyName) { viewModel.copyConversationName(item) }
+            Button(AppStrings.sidebarConversationCopyID) { viewModel.copyConversationID(item) }
             if item.projectName != nil {
-                Button(AppStrings.sidebarConversationCopyProjectName, action: onCopyProjectName)
+                Button(AppStrings.sidebarConversationCopyProjectName) { viewModel.copyConversationProjectName(item) }
             }
         } label: {
             Label(AppStrings.sidebarConversationCopyMenu, systemImage: AppSymbols.copy)
         }
 
-        if item.isScratch, !availableProjects.isEmpty {
+        if item.isScratch, !viewModel.projects.isEmpty {
             Menu {
-                ForEach(availableProjects) { project in
+                ForEach(viewModel.projects) { project in
                     Button(project.name) {
-                        onMoveToProject(project)
+                        viewModel.moveConversationToProject(conversationID: item.id, project: project)
                     }
                 }
             } label: {
@@ -233,7 +189,9 @@ struct SidebarConversationRowView: View {
 
         Divider()
 
-        Button(action: onToggleArchive) {
+        Button {
+            viewModel.toggleArchiveConversation(id: item.id)
+        } label: {
             Label(
                 item.isArchived ? AppStrings.sidebarConversationUnarchive : AppStrings.sidebarConversationArchive,
                 systemImage: item.isArchived ? AppSymbols.unarchive : AppSymbols.archive
@@ -241,7 +199,9 @@ struct SidebarConversationRowView: View {
         }
         .keyboardShortcut(AppShortcuts.archiveConversationKey, modifiers: [.command, .option])
 
-        Button(role: .destructive, action: onDelete) {
+        Button(role: .destructive) {
+            viewModel.deleteConversation(id: item.id)
+        } label: {
             Label(AppStrings.sidebarConversationDelete, systemImage: AppSymbols.delete)
         }
     }

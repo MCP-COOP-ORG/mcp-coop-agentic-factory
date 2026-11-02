@@ -3,6 +3,10 @@
 //  MCP Coop: Agentic Factory
 //  Core/Persistence/SessionStore
 //  Акторное Append-Only хранилище истории сессий в формате JSONL с физическим разделением журналов по каждому агенту (events-MA.jsonl, events-SA-1.jsonl) и выносом блобов > 64 KB (AC-7 / Actor Isolation / Event Sourcing / Zero Magic)
+//  Навигация для ИИ (Related Files):
+//  - Доменные модели событий и манифеста: Domain/Models/Runtime/AgentSessionEventModels.swift
+//  - Хранилище крупных блобов (> 64 KB): Core/Persistence/SessionStore/SessionBlobStore.swift
+//  - Сервис каталога и реплея истории: Core/Runtime/Catalog/SessionCatalogService.swift
 //
 
 import Foundation
@@ -175,7 +179,7 @@ public actor JSONLSessionEventStore: SessionEventStoring {
         }
         return try blobStore.loadBlobText(
             reference: reference,
-            sessionDirectoryURL: sessionDirectoryURL(for: sessionID)
+            sessionDirectoryURL: directoryURL
         )
     }
 

@@ -3,6 +3,9 @@
 //  MCP Coop: Agentic Factory
 //  Core/Persistence/SessionStore
 //  Хранилище паспортов подключённых проектов в ~/.mcp-coop/config/projects/<id>.json с правами 0o700 по отраслевому стандарту (AC-1 / Sendable / Zero Magic)
+//  Навигация для ИИ (Related Files):
+//  - Доменная модель проекта: Domain/Models/Runtime/WorkspaceAuthorityModels.swift
+//  - Сервис каталога проектов и сессий: Core/Runtime/Catalog/SessionCatalogService.swift
 //
 
 import Foundation

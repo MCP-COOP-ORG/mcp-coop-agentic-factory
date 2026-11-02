@@ -31,9 +31,7 @@ struct SidebarView: View {
             theme.surfaceSidebar
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    viewModel.unfocusSearch()
-                }
+                .onTapGesture(perform: viewModel.unfocusSearch)
 
             VStack(spacing: .zero) {
                 if viewModel.mode.isCompact {
@@ -76,9 +74,7 @@ struct SidebarView: View {
             .clipped()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
-            .onTapGesture {
-                viewModel.unfocusSearch()
-            }
+            .onTapGesture(perform: viewModel.unfocusSearch)
         }
     }
 
@@ -96,7 +92,25 @@ struct SidebarView: View {
                     imageScale: .medium,
                     isActive: viewModel.projectFilterState.showArchived
                 ) {
-                    projectsFilterMenuContent
+                    ForEach(SidebarProjectSortOrder.allCases) { sortOrder in
+                        Button {
+                            viewModel.selectProjectSortOrder(sortOrder)
+                        } label: {
+                            if viewModel.projectFilterState.sortOrder == sortOrder {
+                                Label(sortOrder.title, systemImage: AppSymbols.checkmark)
+                            } else {
+                                Text(sortOrder.title)
+                            }
+                        }
+                    }
+                    Divider()
+                    Button(action: viewModel.toggleShowArchived) {
+                        if viewModel.projectFilterState.showArchived {
+                            Label(AppStrings.sidebarFilterShowArchived, systemImage: AppSymbols.checkmark)
+                        } else {
+                            Text(AppStrings.sidebarFilterShowArchived)
+                        }
+                    }
                 }
                 .accessibilityIdentifier(AppAccessibilityIDs.projectsFilterButton)
 
@@ -113,38 +127,8 @@ struct SidebarView: View {
 
             if viewModel.isProjectsExpanded {
                 ForEach(viewModel.filteredProjectItems) { projectItem in
-                    SidebarProjectRowView(
-                        projectItem: projectItem,
-                        viewModel: viewModel
-                    )
+                    SidebarProjectRowView(projectItem: projectItem, viewModel: viewModel)
                 }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var projectsFilterMenuContent: some View {
-        ForEach(SidebarProjectSortOrder.allCases) { sortOrder in
-            Button {
-                viewModel.selectProjectSortOrder(sortOrder)
-            } label: {
-                if viewModel.projectFilterState.sortOrder == sortOrder {
-                    Label(sortOrder.title, systemImage: AppSymbols.checkmark)
-                } else {
-                    Text(sortOrder.title)
-                }
-            }
-        }
-
-        Divider()
-
-        Button {
-            viewModel.toggleShowArchived()
-        } label: {
-            if viewModel.projectFilterState.showArchived {
-                Label(AppStrings.sidebarFilterShowArchived, systemImage: AppSymbols.checkmark)
-            } else {
-                Text(AppStrings.sidebarFilterShowArchived)
             }
         }
     }
@@ -169,10 +153,7 @@ struct SidebarView: View {
 
             if viewModel.isConversationsExpanded {
                 ForEach(viewModel.filteredStandaloneConversations) { conversation in
-                    SidebarConversationRowView(
-                        item: conversation,
-                        viewModel: viewModel
-                    )
+                    SidebarConversationRowView(item: conversation, viewModel: viewModel)
                 }
             }
         }
