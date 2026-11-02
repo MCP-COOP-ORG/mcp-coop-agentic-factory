@@ -2,15 +2,18 @@
 //  SettingsSectionTests.swift
 //  agentic-factoryTests
 //  Features/Settings/Models
-//  Модульные тесты подгрупп и разделов настроек (SettingsSidebarGroupKind / SettingsSection)
+//  Модульные тесты подгрупп и разделов настроек, включая динамические разделы подключённых проектов (SettingsSidebarGroupKind / SettingsSection — AC-8)
 //
 
+import Foundation
 import Testing
 @testable import MCP_Coop_Agentic_Factory
 
 @Suite("SettingsSection Tests")
 @MainActor
 struct SettingsSectionTests {
+    private static let sampleProjectPath = "/tmp/sample-project"
+    private static let sampleProjectName = "sample-project"
 
     @Test("Provides localized titles and accessibility identifiers for all sidebar group kinds")
     func groupKindProperties() {
@@ -29,7 +32,7 @@ struct SettingsSectionTests {
         #expect(SettingsSidebarGroupKind.notInProject.headerAccessibilityID == AppAccessibilityIDs.settingsGroupHeaderNotInProject)
     }
 
-    @Test("Provides localized titles, subtitles, group assignments, and accessibility identifiers for all sections")
+    @Test("Provides localized titles, subtitles, group assignments, and accessibility identifiers for static and dynamic project sections")
     func sectionProperties() {
         #expect(SettingsSection.allCases == [.general, .appearance, .conversations])
 
@@ -53,5 +56,16 @@ struct SettingsSectionTests {
         #expect(SettingsSection.conversations.subtitle == AppStrings.settingsConversationsSubtitle)
         #expect(SettingsSection.conversations.navigationAccessibilityID == AppAccessibilityIDs.settingsNavConversations)
         #expect(SettingsSection.conversations.pageTitleAccessibilityID == AppAccessibilityIDs.settingsConversationsTitle)
+
+        let projectConfig = ProjectResourceConfig(
+            name: Self.sampleProjectName,
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleProjectPath, isDirectory: true)
+        )
+        let projectSection = SettingsSection.project(projectConfig)
+        #expect(projectSection.group == .projects)
+        #expect(projectSection.title == Self.sampleProjectName)
+        #expect(projectSection.subtitle == AppStrings.settingsProjectSubtitle)
+        #expect(projectSection.navigationAccessibilityID == AppAccessibilityIDs.settingsNavProject(id: projectConfig.id.uuidString))
+        #expect(projectSection.pageTitleAccessibilityID == AppAccessibilityIDs.settingsProjectTitle(id: projectConfig.id.uuidString))
     }
 }

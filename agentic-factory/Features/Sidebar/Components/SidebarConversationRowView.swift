@@ -2,17 +2,16 @@
 //  SidebarConversationRowView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Components
-//  Переиспользуемая строка разговора в сайдбаре: используется идентично внутри папок проектов и в секции Conversations, поддерживает ховер-действия (•••, Pin, Archive), inline-переименование и контекстное меню (AC-3, AC-5, AC-6, AC-7 / DRY / SRP / Zero Magic)
+//  Переиспользуемая строка разговора в сайдбаре со строго фиксированной высотой (без скачков при hover), наклоном булавки Pin на 45° как у агентов и единым размером иконок (AC-3, AC-5, AC-6, AC-7 / DRY / SRP / Zero Magic)
 //  Навигация для ИИ (Related Files):
 //  - Строка папки проекта: Features/Sidebar/Components/SidebarProjectRowView.swift
-//  - Модели элементов сайдбара: Features/Sidebar/Models/SidebarItemModels.swift
+//  - Подгруппа архива: Features/Sidebar/Components/SidebarArchivedGroupView.swift
 //  - Стейт-машина сайдбара: Features/Sidebar/ViewModels/SidebarViewModel.swift
-//  - Корневое представление: Features/Sidebar/Views/SidebarView.swift
 //
 
 import SwiftUI
 
-/// Единая строка разговора для секций `Projects` (вложенный уровень) и `Conversations` (`AC-3`, `AC-6`, `AC-7`).
+/// Единая строка разговора для секций `Projects`, `Conversations` и подгруппы `Archived (N)` (`AC-3`, `AC-6`, `AC-7`).
 struct SidebarConversationRowView: View {
     let item: SidebarConversationItem
     @Bindable var viewModel: SidebarViewModel
@@ -24,6 +23,13 @@ struct SidebarConversationRowView: View {
     private var itemIDString: String { item.id.uuidString }
     private var isRenaming: Bool { viewModel.renamingSessionID == item.id }
     private var isHighlighted: Bool { isHovered || item.isSelected || isRenaming }
+
+    private var titleForegroundColor: Color {
+        if isHighlighted || item.isUnread {
+            return theme.textPrimary
+        }
+        return item.isArchived ? theme.textMuted : theme.textSecondary
+    }
 
     var body: some View {
         HStack(spacing: theme.dimensions.sidebar.rowTrailingAccessorySpacing) {
@@ -54,12 +60,12 @@ struct SidebarConversationRowView: View {
                         AppTruncatedTextView(
                             item.title,
                             font: theme.typography.body,
-                            foregroundStyle: isHighlighted || item.isUnread ? theme.textPrimary : theme.textSecondary,
+                            foregroundStyle: titleForegroundColor,
                             truncationMode: .tail,
                             tooltipText: item.title
                         )
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -68,6 +74,7 @@ struct SidebarConversationRowView: View {
                 trailingStatusOrActions
             }
         }
+        .frame(height: theme.dimensions.sidebar.rowContentHeight)
         .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
         .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
         .background(
@@ -76,12 +83,12 @@ struct SidebarConversationRowView: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(AppAnimations.hoverTransition) { isHovered = hovering }
+            isHovered = hovering
         }
         .contextMenu { conversationMenuContent }
     }
 
-    // MARK: - Правая часть строки: время в покое или 3 быстрые кнопки при ховере (AC-6)
+    // MARK: - Правая часть строки: время и наклонённый Pin (45°) в покое или 3 кнопки при ховере (AC-6)
 
     @ViewBuilder
     private var trailingStatusOrActions: some View {
@@ -90,8 +97,8 @@ struct SidebarConversationRowView: View {
                 AppIconMenu(
                     systemImage: AppSymbols.moreActions,
                     tooltip: AppStrings.sidebarConversationMoreActionsTooltip,
-                    controlSize: .small,
-                    imageScale: .small
+                    controlSize: .regular,
+                    imageScale: .medium
                 ) {
                     conversationMenuContent
                 }
@@ -100,9 +107,11 @@ struct SidebarConversationRowView: View {
                 AppIconButton(
                     systemImage: item.isPinned ? AppSymbols.tilePinFilled : AppSymbols.tilePinOutline,
                     tooltip: item.isPinned ? AppStrings.sidebarConversationUnpin : AppStrings.sidebarConversationPin,
-                    controlSize: .small,
-                    imageScale: .small,
-                    isActive: item.isPinned
+                    controlSize: .regular,
+                    imageScale: .medium,
+                    symbolRotationDegrees: item.isPinned
+                        ? AppAnimations.tilePinnedTiltDegrees
+                        : AppAnimations.tileUnpinnedTiltDegrees
                 ) {
                     viewModel.togglePinConversation(id: item.id)
                 }
@@ -111,26 +120,37 @@ struct SidebarConversationRowView: View {
                 AppIconButton(
                     systemImage: item.isArchived ? AppSymbols.unarchive : AppSymbols.archive,
                     tooltip: item.isArchived ? AppStrings.sidebarConversationUnarchive : AppStrings.sidebarConversationArchive,
-                    controlSize: .small,
-                    imageScale: .small,
-                    isActive: item.isArchived
+                    controlSize: .regular,
+                    imageScale: .medium
                 ) {
                     viewModel.toggleArchiveConversation(id: item.id)
                 }
                 .accessibilityIdentifier(AppAccessibilityIDs.sidebarConversationArchiveButton(id: itemIDString))
             }
+            .frame(height: theme.dimensions.sidebar.rowContentHeight, alignment: .center)
         } else {
-            HStack(spacing: theme.dimensions.sidebar.rowTrailingAccessorySpacing) {
+            HStack(spacing: theme.dimensions.iconGroupSpacing) {
                 if item.isPinned {
                     Image(systemName: AppSymbols.tilePinFilled)
-                        .font(.system(size: theme.dimensions.sidebar.pinnedIndicatorIconSize))
-                        .foregroundStyle(theme.textMuted)
+                        .font(theme.typography.body)
+                        .imageScale(.medium)
+                        .foregroundStyle(theme.textSecondary.opacity(AppAnimations.tilePinPinnedGrayOpacity))
+                        .rotationEffect(.degrees(AppAnimations.tilePinnedTiltDegrees))
+                        .frame(
+                            width: theme.dimensions.sidebar.iconSlotSize,
+                            height: theme.dimensions.sidebar.iconSlotSize,
+                            alignment: .center
+                        )
                 }
 
                 Text(item.relativeTimeText)
                     .font(theme.typography.sidebarRelativeTime)
                     .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(height: theme.dimensions.sidebar.rowContentHeight, alignment: .center)
             }
+            .frame(height: theme.dimensions.sidebar.rowContentHeight, alignment: .center)
         }
     }
 

@@ -33,6 +33,12 @@ nonisolated public enum AppAccessibilityIDs {
     public static let conversationRowMorePrefix = "sidebar.conversation.more."
     public static let conversationRowPinPrefix = "sidebar.conversation.pin."
     public static let conversationRowArchivePrefix = "sidebar.conversation.archive."
+    public static let standaloneArchivedFolderButton = "sidebar.conversations.archivedFolder"
+    public static let projectArchivedFolderPrefix = "sidebar.project.archivedFolder."
+
+    public static func sidebarProjectArchivedFolder(id: String) -> String {
+        "\(projectArchivedFolderPrefix)\(id)"
+    }
 
     public static func sidebarProjectRow(id: String) -> String {
         "\(projectRowPrefix)\(id)"

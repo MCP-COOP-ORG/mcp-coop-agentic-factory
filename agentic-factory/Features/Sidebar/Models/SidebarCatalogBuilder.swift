@@ -2,7 +2,7 @@
 //  SidebarCatalogBuilder.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Models
-//  Чистый построитель двухуровневого дерева Projects и списка автономных Conversations с реактивным поиском (⌘F), фильтрацией архива и сортировкой (AC-3, AC-9, SRP / 100% DRY)
+//  Чистый построитель двухуровневого дерева Projects, списка автономных Conversations и свёрнутых по умолчанию папок Archived (N) с реактивным поиском (⌘F) и сортировкой (AC-3, AC-9, SRP / 100% DRY)
 //  Навигация для ИИ (Related Files):
 //  - Модели элементов сайдбара: Features/Sidebar/Models/SidebarItemModels.swift
 //  - Стейт-машина сайдбара: Features/Sidebar/ViewModels/SidebarViewModel.swift
@@ -10,29 +10,34 @@
 
 import Foundation
 
+/// Результат построения каталога `Sidebar` (`Projects` + активные и архивные `Conversations`).
+public struct SidebarBuiltCatalog: Equatable, Sendable {
+    public let projectItems: [SidebarProjectItem]
+    public let standaloneConversations: [SidebarConversationItem]
+    public let archivedStandaloneConversations: [SidebarConversationItem]
+    public let isStandaloneArchivedExpanded: Bool
+}
+
 /// Чистый `@MainActor` построитель представления каталога `Sidebar` (`Projects` + `Conversations`).
-/// Инкапсулирует сопоставление сессий с проектами, фильтрацию архивных чатов, поиск `⌘F` и сортировку (`SRP`).
 @MainActor
 public enum SidebarCatalogBuilder {
-    /// Строит отфильтрованное и отсортированное дерево проектов и список автономных (`Scratch`) разговоров.
     public static func buildCatalog(
         projects: [ProjectResourceConfig],
         manifests: [AgentSessionManifest],
         activeSessionID: UUID?,
         expandedProjectIDs: Set<UUID>,
+        expandedArchivedProjectIDs: Set<UUID> = [],
+        isStandaloneArchivedExpanded: Bool = false,
         filterState: SidebarProjectFilterState,
         searchQuery: String,
         referenceDate: Date = Date()
-    ) -> (projectItems: [SidebarProjectItem], standaloneConversations: [SidebarConversationItem]) {
+    ) -> SidebarBuiltCatalog {
         let normalizedQuery = searchQuery.trimmedNonEmpty?.lowercased()
-        let visibleManifests = manifests.filter { manifest in
-            filterState.showArchived || !manifest.isArchived || manifest.sessionID == activeSessionID
-        }
 
         var manifestsByProjectID: [UUID: [AgentSessionManifest]] = [:]
         var unassignedManifests: [AgentSessionManifest] = []
 
-        for manifest in visibleManifests {
+        for manifest in manifests {
             if let matchedProject = matchingProject(for: manifest, in: projects) {
                 manifestsByProjectID[matchedProject.id, default: []].append(manifest)
             } else {
@@ -48,8 +53,8 @@ public enum SidebarCatalogBuilder {
 
         var builtProjects: [SidebarProjectItem] = []
         for project in sortedProjects {
-            let allNestedManifests = sortManifests(manifestsByProjectID[project.id] ?? [])
-            let allNestedItems = allNestedManifests.map { manifest in
+            let projectManifests = sortManifests(manifestsByProjectID[project.id] ?? [])
+            let allProjectItems = projectManifests.map { manifest in
                 makeConversationItem(
                     from: manifest,
                     project: project,
@@ -57,27 +62,31 @@ public enum SidebarCatalogBuilder {
                     referenceDate: referenceDate
                 )
             }
+            let activeNested = allProjectItems.filter { !$0.isArchived }
+            let archivedNested = allProjectItems.filter(\.isArchived)
 
             if let query = normalizedQuery {
                 let projectMatchesDirectly = project.name.lowercased().contains(query)
                     || project.rootDirectoryPath.lowercased().contains(query)
-                let matchingNestedItems = allNestedItems.filter { item in
-                    item.title.lowercased().contains(query)
-                }
+                let matchingActive = activeNested.filter { $0.title.lowercased().contains(query) }
+                let matchingArchived = archivedNested.filter { $0.title.lowercased().contains(query) }
 
-                guard projectMatchesDirectly || !matchingNestedItems.isEmpty else {
+                guard projectMatchesDirectly || !matchingActive.isEmpty || !matchingArchived.isEmpty else {
                     continue
                 }
 
-                let displayedConversations = matchingNestedItems.isEmpty
-                    ? allNestedItems
-                    : matchingNestedItems
-                let shouldExpand = !matchingNestedItems.isEmpty || expandedProjectIDs.contains(project.id)
+                let displayedActive = projectMatchesDirectly && matchingActive.isEmpty ? activeNested : matchingActive
+                let displayedArchived = projectMatchesDirectly && matchingArchived.isEmpty ? archivedNested : matchingArchived
+                let shouldExpandProject = !matchingActive.isEmpty || !matchingArchived.isEmpty || expandedProjectIDs.contains(project.id)
+                let shouldExpandArchive = !matchingArchived.isEmpty || filterState.showArchived || expandedArchivedProjectIDs.contains(project.id)
+
                 builtProjects.append(
                     SidebarProjectItem(
                         config: project,
-                        isExpanded: shouldExpand,
-                        conversations: displayedConversations
+                        isExpanded: shouldExpandProject,
+                        conversations: displayedActive,
+                        archivedConversations: displayedArchived,
+                        isArchivedExpanded: shouldExpandArchive
                     )
                 )
             } else {
@@ -85,27 +94,38 @@ public enum SidebarCatalogBuilder {
                     SidebarProjectItem(
                         config: project,
                         isExpanded: expandedProjectIDs.contains(project.id),
-                        conversations: allNestedItems
+                        conversations: activeNested,
+                        archivedConversations: archivedNested,
+                        isArchivedExpanded: filterState.showArchived || expandedArchivedProjectIDs.contains(project.id)
                     )
                 )
             }
         }
 
-        let sortedStandalone = sortManifests(unassignedManifests)
-            .map { manifest in
-                makeConversationItem(
-                    from: manifest,
-                    project: nil,
-                    activeSessionID: activeSessionID,
-                    referenceDate: referenceDate
-                )
-            }
-            .filter { item in
-                guard let query = normalizedQuery else { return true }
-                return item.title.lowercased().contains(query)
-            }
+        let allStandalone = sortManifests(unassignedManifests).map { manifest in
+            makeConversationItem(
+                from: manifest,
+                project: nil,
+                activeSessionID: activeSessionID,
+                referenceDate: referenceDate
+            )
+        }
+        let filteredStandalone = allStandalone.filter { item in
+            guard let query = normalizedQuery else { return true }
+            return item.title.lowercased().contains(query)
+        }
+        let activeStandalone = filteredStandalone.filter { !$0.isArchived }
+        let archivedStandalone = filteredStandalone.filter(\.isArchived)
+        let shouldExpandStandaloneArchive = filterState.showArchived
+            || isStandaloneArchivedExpanded
+            || (normalizedQuery != nil && !archivedStandalone.isEmpty)
 
-        return (projectItems: builtProjects, standaloneConversations: sortedStandalone)
+        return SidebarBuiltCatalog(
+            projectItems: builtProjects,
+            standaloneConversations: activeStandalone,
+            archivedStandaloneConversations: archivedStandalone,
+            isStandaloneArchivedExpanded: shouldExpandStandaloneArchive
+        )
     }
 
     /// Определяет, к какому зарегистрированному проекту относится манифест сессии (по `projectID` или каноническому `rootDirectoryPath`).
@@ -122,8 +142,6 @@ public enum SidebarCatalogBuilder {
         }
         return projects.first { $0.rootDirectoryPath == manifest.authority.rootDirectoryPath }
     }
-
-    // MARK: - Приватные хелперы сортировки и маппинга
 
     private static func sortManifests(_ manifests: [AgentSessionManifest]) -> [AgentSessionManifest] {
         manifests.sorted { lhs, rhs in
@@ -160,7 +178,7 @@ public enum SidebarCatalogBuilder {
         for project: ProjectResourceConfig,
         manifests: [AgentSessionManifest]
     ) -> Date {
-        let latestNested = manifests.map(\.updatedAt).max() ?? project.updatedAt
+        let latestNested = manifests.filter { !$0.isArchived }.map(\.updatedAt).max() ?? project.updatedAt
         return max(project.updatedAt, latestNested)
     }
 
@@ -174,10 +192,7 @@ public enum SidebarCatalogBuilder {
             id: manifest.sessionID,
             title: manifest.title,
             updatedAt: manifest.updatedAt,
-            relativeTimeText: SidebarRelativeTimeFormatter.format(
-                from: manifest.updatedAt,
-                relativeTo: referenceDate
-            ),
+            relativeTimeText: SidebarRelativeTimeFormatter.format(from: manifest.updatedAt, relativeTo: referenceDate),
             isPinned: manifest.isPinned,
             isArchived: manifest.isArchived,
             isUnread: manifest.isUnread,

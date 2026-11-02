@@ -13,16 +13,12 @@ import SwiftUI
 struct SidebarSectionHeader<TrailingActions: View>: View {
     let title: String
     @Binding var isExpanded: Bool
+    var headerAccessibilityID: String = ""
     var onHeaderTap: (() -> Void)? = nil
     @ViewBuilder let trailingActions: () -> TrailingActions
 
     @Environment(\.theme) private var theme
     @State private var isHeaderHovered = false
-
-    /// Вычисляемый правый отступ, компенсирующий внутренний ховер-паддинг правой иконочной кнопки.
-    private var trailingEdgePadding: CGFloat {
-        max(.zero, theme.dimensions.sidebarRowInnerHorizontalPadding - theme.dimensions.iconButtonHoverPadding)
-    }
 
     var body: some View {
         HStack(spacing: theme.dimensions.sidebarSectionContentSpacing) {
@@ -52,6 +48,7 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(headerAccessibilityID)
             .onHover { hovering in
                 withAnimation(AppAnimations.microInteraction) {
                     isHeaderHovered = hovering
@@ -65,8 +62,8 @@ struct SidebarSectionHeader<TrailingActions: View>: View {
                 trailingActions()
             }
         }
-        .padding(.leading, theme.dimensions.sidebarRowInnerHorizontalPadding)
-        .padding(.trailing, trailingEdgePadding)
+        .frame(height: theme.dimensions.sidebar.rowContentHeight)
+        .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
         .padding(.vertical, theme.dimensions.sectionHeaderVerticalPadding)
     }
 }

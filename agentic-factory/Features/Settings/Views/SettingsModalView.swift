@@ -27,15 +27,15 @@ struct SettingsModalView: View {
         parentSize: CGSize,
         initialSection: SettingsSection = .general,
         projects: [ProjectResourceConfig] = [],
-        themeManager: ThemeManager = .shared,
-        languageManager: LanguageManager = .shared
+        themeManager: ThemeManager? = nil,
+        languageManager: LanguageManager? = nil
     ) {
         self._isPresented = isPresented
         self.parentSize = parentSize
         self.initialSection = initialSection
         self.projects = projects
-        self.themeManager = themeManager
-        self.languageManager = languageManager
+        self.themeManager = themeManager ?? .shared
+        self.languageManager = languageManager ?? .shared
         self._viewModel = State(
             initialValue: SettingsViewModel(
                 initialSection: initialSection,

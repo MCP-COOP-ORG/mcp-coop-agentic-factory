@@ -440,6 +440,10 @@ public actor AgentKernel {
 
     private func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {
         guard authority.mode.isScratch else { return }
+        if let manifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID),
+           manifest.isArchived || manifest.isPinned || manifest.isCustomTitle {
+            return
+        }
         let events = (try? await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .mainAgent)) ?? []
         let hasUserPrompts = events.contains { event in
             if case .userPromptSubmitted = event.payload { return true }

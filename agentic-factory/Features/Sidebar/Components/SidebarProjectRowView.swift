@@ -2,17 +2,16 @@
 //  SidebarProjectRowView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Components
-//  Строка папки подключённого проекта в секции Projects: раскрытие вложенного списка разговоров, быстрые кнопки на ховере (•••, +) и контекстное меню папки (AC-3, AC-4, AC-8 / DRY / SRP / Zero Magic)
+//  Строка папки подключённого проекта в секции Projects со статичной высотой при hover, единым размером иконок, вложенным списком разговоров и свёрнутой по умолчанию папкой Archived (N) (AC-3, AC-4, AC-8 / DRY / SRP / Zero Magic)
 //  Навигация для ИИ (Related Files):
 //  - Вложенная строка разговора: Features/Sidebar/Components/SidebarConversationRowView.swift
-//  - Модели элементов сайдбара: Features/Sidebar/Models/SidebarItemModels.swift
+//  - Подгруппа архива: Features/Sidebar/Components/SidebarArchivedGroupView.swift
 //  - Стейт-машина сайдбара: Features/Sidebar/ViewModels/SidebarViewModel.swift
-//  - Корневое представление: Features/Sidebar/Views/SidebarView.swift
 //
 
 import SwiftUI
 
-/// Строка папки проекта в секции `Projects` с раскрывающимся списком вложенных разговоров (`AC-3`, `AC-4`, `AC-8`).
+/// Строка папки проекта в секции `Projects` с раскрывающимся списком разговоров и папкой `Archived (N)` (`AC-3`, `AC-4`, `AC-8`).
 struct SidebarProjectRowView: View {
     let projectItem: SidebarProjectItem
     @Bindable var viewModel: SidebarViewModel
@@ -34,7 +33,7 @@ struct SidebarProjectRowView: View {
         }
     }
 
-    // MARK: - Заголовок папки проекта с быстрыми действиями на ховере (••• и +)
+    // MARK: - Заголовок папки проекта со статичной высотой rowContentHeight и ховер-действиями (••• и +)
 
     private var projectFolderHeaderRow: some View {
         HStack(spacing: theme.dimensions.sidebar.rowTrailingAccessorySpacing) {
@@ -43,8 +42,14 @@ struct SidebarProjectRowView: View {
             } label: {
                 HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
                     Image(systemName: AppSymbols.folder)
+                        .font(theme.typography.body)
                         .imageScale(.medium)
                         .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
+                        .frame(
+                            width: theme.dimensions.sidebar.iconSlotSize,
+                            height: theme.dimensions.sidebar.iconSlotSize,
+                            alignment: .center
+                        )
 
                     AppTruncatedTextView(
                         projectItem.name,
@@ -54,7 +59,7 @@ struct SidebarProjectRowView: View {
                         tooltipText: projectItem.rootDirectoryPath
                     )
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -67,8 +72,8 @@ struct SidebarProjectRowView: View {
                     AppIconMenu(
                         systemImage: AppSymbols.moreActions,
                         tooltip: AppStrings.sidebarProjectMoreActionsTooltip,
-                        controlSize: .small,
-                        imageScale: .small
+                        controlSize: .regular,
+                        imageScale: .medium
                     ) {
                         projectMenuContent
                     }
@@ -79,8 +84,8 @@ struct SidebarProjectRowView: View {
                     AppIconButton(
                         systemImage: AppSymbols.plus,
                         tooltip: AppStrings.sidebarProjectNewConversationTooltip,
-                        controlSize: .small,
-                        imageScale: .small
+                        controlSize: .regular,
+                        imageScale: .medium
                     ) {
                         viewModel.createNewConversation(in: projectItem.config)
                     }
@@ -90,6 +95,7 @@ struct SidebarProjectRowView: View {
                 }
             }
         }
+        .frame(height: theme.dimensions.sidebar.rowContentHeight)
         .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
         .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
         .background(
@@ -98,23 +104,22 @@ struct SidebarProjectRowView: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(AppAnimations.hoverTransition) {
-                isHovered = hovering
-            }
+            isHovered = hovering
         }
         .contextMenu {
             projectMenuContent
         }
     }
 
-    // MARK: - Вложенный список разговоров внутри папки проекта (AC-3)
+    // MARK: - Вложенный список разговоров и папка Archived (N) внутри проекта (AC-3)
 
     private var expandedProjectChildren: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.sidebarSectionContentSpacing) {
-            if projectItem.conversations.isEmpty {
+            if projectItem.conversations.isEmpty && projectItem.archivedConversations.isEmpty {
                 Text(AppStrings.sidebarProjectEmptyConversations)
                     .font(theme.typography.body)
                     .foregroundStyle(theme.textMuted)
+                    .frame(height: theme.dimensions.sidebar.rowContentHeight, alignment: .leading)
                     .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
                     .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,6 +133,14 @@ struct SidebarProjectRowView: View {
                         viewModel: viewModel
                     )
                 }
+
+                SidebarArchivedGroupView(
+                    archivedConversations: projectItem.archivedConversations,
+                    isExpanded: projectItem.isArchivedExpanded,
+                    accessibilityID: AppAccessibilityIDs.sidebarProjectArchivedFolder(id: projectIDString),
+                    onToggleExpand: { viewModel.toggleProjectArchivedExpansion(projectID: projectItem.id) },
+                    viewModel: viewModel
+                )
             }
         }
         .padding(.leading, theme.dimensions.sidebar.projectChildrenLeadingIndent)

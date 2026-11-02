@@ -87,12 +87,14 @@ public struct SidebarConversationItem: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Неизменяемая модель строки папки проекта второго уровня с вложенными разговорами (`AC-3`, `AC-8`).
+/// Неизменяемая модель строки папки проекта второго уровня с вложенными активными и архивными разговорами (`AC-3`, `AC-8`).
 public struct SidebarProjectItem: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let config: ProjectResourceConfig
     public let isExpanded: Bool
     public let conversations: [SidebarConversationItem]
+    public let archivedConversations: [SidebarConversationItem]
+    public let isArchivedExpanded: Bool
 
     public var name: String { config.name }
     public var rootDirectoryPath: String { config.rootDirectoryPath }
@@ -101,12 +103,16 @@ public struct SidebarProjectItem: Identifiable, Equatable, Sendable {
         id: UUID? = nil,
         config: ProjectResourceConfig,
         isExpanded: Bool,
-        conversations: [SidebarConversationItem]
+        conversations: [SidebarConversationItem],
+        archivedConversations: [SidebarConversationItem] = [],
+        isArchivedExpanded: Bool = false
     ) {
         self.id = id ?? config.id
         self.config = config
         self.isExpanded = isExpanded
         self.conversations = conversations
+        self.archivedConversations = archivedConversations
+        self.isArchivedExpanded = isArchivedExpanded
     }
 }
 

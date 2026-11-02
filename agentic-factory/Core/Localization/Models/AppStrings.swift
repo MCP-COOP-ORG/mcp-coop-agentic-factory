@@ -438,6 +438,18 @@ public enum AppStrings {
         )
     }
 
+    public static var sidebarArchivedFolderBaseTitle: String {
+        LanguageManager.shared.localized(
+            "sidebar.archived.folderTitle",
+            defaultValue: "Archived",
+            comment: "Title of the collapsible Archived conversations folder in the sidebar"
+        )
+    }
+
+    public static func sidebarArchivedFolderTitle(count: Int) -> String {
+        "\(sidebarArchivedFolderBaseTitle) (\(count))"
+    }
+
     // MARK: Контекстное меню и быстрые действия папки проекта (Sidebar Project Actions)
     public static var sidebarProjectNewConversationTooltip: String {
         LanguageManager.shared.localized(

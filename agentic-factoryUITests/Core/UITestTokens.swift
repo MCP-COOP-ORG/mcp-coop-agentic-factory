@@ -12,6 +12,10 @@ enum UITestTokens {
     /// Аргумент запуска приложения для принудительной установки английской локали (`en`) в UI-тестах,
     /// чтобы проверки текстов не зависели от системного языка macOS на машине разработчика или CI.
     static let launchArguments: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
+    static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
+    static let isolatedProfileTempPrefix = "mcp-coop-uitest-profile-"
+    static let sampleProjectFolderName = "mcp-coop-sample-project"
 
     /// Стандартные таймауты ожидания появления и скрытия элементов в XCUITest.
     static let launchWaitTimeout: TimeInterval = 5.0
@@ -37,6 +41,7 @@ enum UITestTokens {
 
         static let outputVerticalSpacing: Double = 30.0
         static let outputVerticalSpacingTolerance: Double = 8.0
+        static let sidebarRowHoverHeightTolerance: Double = 0.5
     }
 
     /// Идентификаторы доступности (`accessibilityIdentifier`), зеркалирующие `AppAccessibilityIDs`.
@@ -55,8 +60,16 @@ enum UITestTokens {
         static let projectsFilterButton = "sidebar.projects.filterButton"
         static let newProjectButton = "sidebar.projects.newButton"
         static let sectionConversationsNewButton = "sidebar.conversations.newButton"
+        static let standaloneArchivedFolderButton = "sidebar.conversations.archivedFolder"
         static let projectRowPrefix = "sidebar.project.row."
+        static let projectRowMorePrefix = "sidebar.project.more."
+        static let projectRowNewChatPrefix = "sidebar.project.newChat."
+        static let projectArchivedFolderPrefix = "sidebar.project.archivedFolder."
         static let conversationRowPrefix = "sidebar.conversation.row."
+        static let conversationRowRenameFieldPrefix = "sidebar.conversation.renameField."
+        static let conversationRowMorePrefix = "sidebar.conversation.more."
+        static let conversationRowPinPrefix = "sidebar.conversation.pin."
+        static let conversationRowArchivePrefix = "sidebar.conversation.archive."
 
         // MARK: Центральная рабочая область (Workspace & Top Area: Agents + Pipeline / Harness / Context)
         static let workspaceTitle = "workspace.title"

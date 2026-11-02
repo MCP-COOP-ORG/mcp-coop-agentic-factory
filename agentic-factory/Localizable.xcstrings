@@ -955,6 +955,24 @@
         }
       }
     },
+    "sidebar.archived.folderTitle" : {
+      "comment" : "Title of the collapsible Archived conversations folder in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archived"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Архив"
+          }
+        }
+      }
+    },
     "sidebar.filter.showArchived" : {
       "comment" : "Toggle option in the Projects filter menu to show or hide archived conversations",
       "extractionState" : "manual",

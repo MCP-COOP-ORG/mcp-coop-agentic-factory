@@ -2,11 +2,11 @@
 //  SidebarView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Views
-//  Главный контейнер боковой панели с поддержкой Expanded (300pt), Mini-Rail (52pt), двухуровневого дерева Projects и списка Conversations (AC-1..AC-10)
+//  Главный контейнер боковой панели с поддержкой Expanded (300pt), Mini-Rail (52pt), двухуровневого дерева Projects, списка Conversations и свёрнутой по умолчанию папки Archived (N) (AC-1..AC-10)
 //  Навигация для ИИ (Related Files):
 //  - Стейт-машина сайдбара: Features/Sidebar/ViewModels/SidebarViewModel.swift
 //  - Строка папки проекта: Features/Sidebar/Components/SidebarProjectRowView.swift
-//  - Строка разговора: Features/Sidebar/Components/SidebarConversationRowView.swift
+//  - Строка разговора и папка архива: Features/Sidebar/Components/SidebarConversationRowView.swift, Features/Sidebar/Components/SidebarArchivedGroupView.swift
 //  - Заголовок секции: Features/Sidebar/Components/SidebarSectionHeader.swift
 //
 
@@ -83,12 +83,13 @@ struct SidebarView: View {
             SidebarSectionHeader(
                 title: SidebarSectionKind.projects.title,
                 isExpanded: $viewModel.isProjectsExpanded,
+                headerAccessibilityID: AppAccessibilityIDs.projectsSectionHeader,
                 onHeaderTap: viewModel.unfocusSearch
             ) {
                 AppIconMenu(
                     systemImage: AppSymbols.filter,
                     tooltip: AppStrings.filterProjectsTooltip,
-                    controlSize: .small,
+                    controlSize: .regular,
                     imageScale: .medium,
                     isActive: viewModel.projectFilterState.showArchived
                 ) {
@@ -117,13 +118,12 @@ struct SidebarView: View {
                 AppIconButton(
                     systemImage: AppSymbols.newFolder,
                     tooltip: AppStrings.newProjectTooltip,
-                    controlSize: .small,
+                    controlSize: .regular,
                     imageScale: .medium,
                     action: viewModel.createNewProject
                 )
                 .accessibilityIdentifier(AppAccessibilityIDs.newProjectButton)
             }
-            .accessibilityIdentifier(AppAccessibilityIDs.projectsSectionHeader)
 
             if viewModel.isProjectsExpanded {
                 ForEach(viewModel.filteredProjectItems) { projectItem in
@@ -138,23 +138,31 @@ struct SidebarView: View {
             SidebarSectionHeader(
                 title: SidebarSectionKind.conversations.title,
                 isExpanded: $viewModel.isConversationsExpanded,
+                headerAccessibilityID: AppAccessibilityIDs.conversationsSectionHeader,
                 onHeaderTap: viewModel.unfocusSearch
             ) {
                 AppIconButton(
                     systemImage: AppSymbols.plus,
                     tooltip: AppStrings.newConversationTooltip,
-                    controlSize: .small,
+                    controlSize: .regular,
                     imageScale: .medium,
                     action: viewModel.createNewConversation
                 )
                 .accessibilityIdentifier(AppAccessibilityIDs.sectionConversationsNewButton)
             }
-            .accessibilityIdentifier(AppAccessibilityIDs.conversationsSectionHeader)
 
             if viewModel.isConversationsExpanded {
                 ForEach(viewModel.filteredStandaloneConversations) { conversation in
                     SidebarConversationRowView(item: conversation, viewModel: viewModel)
                 }
+
+                SidebarArchivedGroupView(
+                    archivedConversations: viewModel.filteredArchivedStandaloneConversations,
+                    isExpanded: viewModel.isEffectiveStandaloneArchivedExpanded,
+                    accessibilityID: AppAccessibilityIDs.standaloneArchivedFolderButton,
+                    onToggleExpand: viewModel.toggleStandaloneArchivedExpansion,
+                    viewModel: viewModel
+                )
             }
         }
     }

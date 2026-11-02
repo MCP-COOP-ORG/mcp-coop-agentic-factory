@@ -242,12 +242,25 @@ public final class WorkspaceRuntimeCoordinator {
     }
 
     /// Переключает архивный статус (`Archive / Unarchive`) сессии (`AC-6`, `AC-7`).
-    public func toggleArchiveSession(id: UUID) async {
-        _ = try? await kernel.updateSessionManifest(sessionID: id) { manifest in
+    /// Если архивируется текущая активная сессия, переключается на следующую неархивную сессию или создаёт новую `Scratch`-сессию.
+    public func toggleArchiveSession(id: UUID, activeHookTileIDs: [String] = []) async {
+        let updated = try? await kernel.updateSessionManifest(sessionID: id) { manifest in
             manifest.isArchived.toggle()
             manifest.updatedAt = Date()
         }
-        await refreshSidebarCatalog()
+        if updated?.isArchived == true, activeSessionID == id {
+            let allManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
+            if let nextActive = allManifests.first(where: { !$0.isArchived && $0.sessionID != id }) {
+                _ = try? await switchToSession(
+                    sessionID: nextActive.sessionID,
+                    activeHookTileIDs: activeHookTileIDs
+                )
+            } else {
+                _ = try? await startNewSession(activeHookTileIDs: activeHookTileIDs)
+            }
+        } else {
+            await refreshSidebarCatalog()
+        }
     }
 
     /// Переключает статус непрочитанности (`Mark Unread / Read`) сессии (`AC-7`).

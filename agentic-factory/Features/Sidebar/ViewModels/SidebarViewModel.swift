@@ -2,7 +2,7 @@
 //  SidebarViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/ViewModels
-//  Единая стейт-машина боковой панели: управление шириной, размещением, двухуровневым деревом Projects, списком Conversations, поиском (⌘F), фильтрацией и контекстными действиями без импорта AppKit (AC-1..AC-10 / Clean Architecture / @Observable)
+//  Единая стейт-машина боковой панели: управление шириной, размещением, двухуровневым деревом Projects, списком Conversations, свёрнутыми по умолчанию папками Archived (N), поиском (⌘F), фильтрацией и контекстными действиями без импорта AppKit (AC-1..AC-10 / Clean Architecture / @Observable)
 //  Навигация для ИИ (Related Files):
 //  - Модели элементов сайдбара: Features/Sidebar/Models/SidebarItemModels.swift
 //  - Строитель каталога и поиска: Features/Sidebar/Models/SidebarCatalogBuilder.swift
@@ -11,8 +11,8 @@
 
 import SwiftUI
 
-/// Управляет состоянием боковой панели: режимом ширины (`Expanded 300pt` / `Mini-Rail 52pt`),
-/// стороной размещения, деревом `Projects`, списком `Conversations`, поиском `⌘F` и контекстными меню (`AC-1..AC-10`).
+/// Управляет состоянием боковой панели (`Expanded 300pt` / `Mini-Rail 52pt`),
+/// деревом `Projects`, списком `Conversations`, свёрнутыми по умолчанию папками `Archived (N)`, поиском `⌘F` и контекстными меню (`AC-1..AC-10`).
 @Observable
 @MainActor
 public final class SidebarViewModel: SidebarCommandHandling {
@@ -29,6 +29,10 @@ public final class SidebarViewModel: SidebarCommandHandling {
     public private(set) var sessionManifests: [AgentSessionManifest] = []
     public private(set) var activeSessionID: UUID?
     public var expandedProjectIDs: Set<UUID> = []
+    /// Раскрытые папки `Archived (N)` внутри проектов (всегда свёрнуты по умолчанию при открытии приложения).
+    public var expandedArchivedProjectIDs: Set<UUID> = []
+    /// Раскрыта ли папка `Archived (N)` в секции `Conversations` (всегда `false` по умолчанию при открытии приложения).
+    public var isStandaloneArchivedExpanded: Bool = false
     public var projectFilterState = SidebarProjectFilterState()
     public var renamingSessionID: UUID?
     public var renameDraftText: String = ""
@@ -56,13 +60,17 @@ public final class SidebarViewModel: SidebarCommandHandling {
 
     public var filteredProjectItems: [SidebarProjectItem] { builtCatalog.projectItems }
     public var filteredStandaloneConversations: [SidebarConversationItem] { builtCatalog.standaloneConversations }
+    public var filteredArchivedStandaloneConversations: [SidebarConversationItem] { builtCatalog.archivedStandaloneConversations }
+    public var isEffectiveStandaloneArchivedExpanded: Bool { builtCatalog.isStandaloneArchivedExpanded }
 
-    private var builtCatalog: (projectItems: [SidebarProjectItem], standaloneConversations: [SidebarConversationItem]) {
+    private var builtCatalog: SidebarBuiltCatalog {
         SidebarCatalogBuilder.buildCatalog(
             projects: projects,
             manifests: sessionManifests,
             activeSessionID: activeSessionID,
             expandedProjectIDs: expandedProjectIDs,
+            expandedArchivedProjectIDs: expandedArchivedProjectIDs,
+            isStandaloneArchivedExpanded: isStandaloneArchivedExpanded,
             filterState: projectFilterState,
             searchQuery: searchQuery
         )
@@ -105,7 +113,7 @@ public final class SidebarViewModel: SidebarCommandHandling {
         }
     }
 
-    // MARK: - Синхронизация каталога и действия с проектами (AC-2, AC-3, AC-8, AC-9)
+    // MARK: - Синхронизация каталога, папок проектов и папок Archived (N)
 
     public func applyCatalog(projects: [ProjectResourceConfig], manifests: [AgentSessionManifest], activeSessionID: UUID?) {
         let previousIDs = Set(self.projects.map(\.id))
@@ -139,11 +147,30 @@ public final class SidebarViewModel: SidebarCommandHandling {
         }
     }
 
+    public func toggleProjectArchivedExpansion(projectID: UUID) {
+        withAnimation(AppAnimations.microInteraction) {
+            if expandedArchivedProjectIDs.contains(projectID) {
+                expandedArchivedProjectIDs.remove(projectID)
+            } else {
+                expandedArchivedProjectIDs.insert(projectID)
+            }
+        }
+    }
+
+    public func toggleStandaloneArchivedExpansion() {
+        withAnimation(AppAnimations.microInteraction) {
+            isStandaloneArchivedExpanded.toggle()
+        }
+    }
+
     public func selectProjectSortOrder(_ sortOrder: SidebarProjectSortOrder) {
         withAnimation(AppAnimations.microInteraction) { projectFilterState.sortOrder = sortOrder }
     }
     public func toggleShowArchived() {
-        withAnimation(AppAnimations.microInteraction) { projectFilterState.showArchived.toggle() }
+        withAnimation(AppAnimations.microInteraction) {
+            projectFilterState.showArchived.toggle()
+            isStandaloneArchivedExpanded = projectFilterState.showArchived
+        }
     }
     public func createNewConversation(in project: ProjectResourceConfig) {
         unfocusSearch()
@@ -158,7 +185,11 @@ public final class SidebarViewModel: SidebarCommandHandling {
     public func revealProjectInFinder(_ project: ProjectResourceConfig) {
         resolvedSystemService.revealInFinder(url: URL(fileURLWithPath: project.rootDirectoryPath, isDirectory: true))
     }
-    public func deleteProject(id: UUID) { expandedProjectIDs.remove(id); onDeleteProject?(id) }
+    public func deleteProject(id: UUID) {
+        expandedProjectIDs.remove(id)
+        expandedArchivedProjectIDs.remove(id)
+        onDeleteProject?(id)
+    }
 
     // MARK: - Действия со строками разговоров (AC-5, AC-6, AC-7)
 

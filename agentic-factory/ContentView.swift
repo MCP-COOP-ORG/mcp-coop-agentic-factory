@@ -173,8 +173,9 @@ private struct RootSplitView: View {
         sidebarVM.onTogglePinConversation = { [weak coordinator] sessionID in
             Task { await coordinator?.togglePinSession(id: sessionID) }
         }
-        sidebarVM.onToggleArchiveConversation = { [weak coordinator] sessionID in
-            Task { await coordinator?.toggleArchiveSession(id: sessionID) }
+        sidebarVM.onToggleArchiveConversation = { [weak coordinator, weak workspaceVM] sessionID in
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { await coordinator?.toggleArchiveSession(id: sessionID, activeHookTileIDs: hookIDs) }
         }
         sidebarVM.onToggleUnreadConversation = { [weak coordinator] sessionID in
             Task { await coordinator?.toggleUnreadSession(id: sessionID) }

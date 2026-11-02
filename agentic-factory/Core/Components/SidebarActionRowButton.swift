@@ -51,7 +51,13 @@ struct SidebarActionRowButton: View {
                 HStack(spacing: theme.dimensions.sidebarRowIconTextSpacing) {
                     if let systemImage {
                         Image(systemName: systemImage)
+                            .font(theme.typography.body)
                             .imageScale(.medium)
+                            .frame(
+                                width: theme.dimensions.sidebar.iconSlotSize,
+                                height: theme.dimensions.sidebar.iconSlotSize,
+                                alignment: .center
+                            )
                     }
                     AppTruncatedTextView(
                         title,
@@ -61,6 +67,7 @@ struct SidebarActionRowButton: View {
                         tooltipText: tooltip.isEmpty ? title : tooltip
                     )
                 }
+                .frame(height: theme.dimensions.sidebar.rowContentHeight)
                 .foregroundStyle(isHighlighted ? theme.textPrimary : theme.textSecondary)
                 .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
                 .padding(.vertical, theme.dimensions.sidebarRowVerticalPadding)
