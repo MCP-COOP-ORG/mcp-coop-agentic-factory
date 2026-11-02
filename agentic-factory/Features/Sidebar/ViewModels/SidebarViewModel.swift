@@ -2,114 +2,197 @@
 //  SidebarViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/ViewModels
-//  Единая стейт-машина боковой панели (Clean Architecture / @Observable / Без зависимостей от AppKit)
+//  Единая стейт-машина боковой панели: управление шириной, размещением, двухуровневым деревом Projects, списком Conversations, поиском (⌘F), фильтрацией и контекстными действиями без импорта AppKit (AC-1..AC-10 / Clean Architecture / @Observable)
+//  Навигация для ИИ (Related Files):
+//  - Модели элементов сайдбара: Features/Sidebar/Models/SidebarItemModels.swift
+//  - Строитель каталога и поиска: Features/Sidebar/Models/SidebarCatalogBuilder.swift
+//  - Корневое представление: Features/Sidebar/Views/SidebarView.swift
 //
 
 import SwiftUI
 
-/// Управляет состоянием боковой панели: режимом ширины (Expanded 300pt / Mini-Rail 52pt),
-/// стороной размещения (слева / справа), раскрытием секций и состоянием фокуса и текста поиска.
+/// Управляет состоянием боковой панели: режимом ширины (`Expanded 300pt` / `Mini-Rail 52pt`),
+/// стороной размещения, деревом `Projects`, списком `Conversations`, поиском `⌘F` и контекстными меню (`AC-1..AC-10`).
 @Observable
 @MainActor
 public final class SidebarViewModel: SidebarCommandHandling {
-    /// Текущий режим отображения сайдбара (развёрнутый 300pt или узкая полоска 52pt).
+    private let systemService: (any WorkspaceSystemIntegrating)?
+
     public var mode: SidebarMode = .expanded
-
-    /// Текущая сторона размещения сайдбара (слева `.leading` или справа `.trailing`).
     public var placement: SidebarPlacement = .leading
-
-    /// Состояние раскрытия секции «Projects».
     public var isProjectsExpanded: Bool = true
-
-    /// Состояние раскрытия секции «Conversations».
     public var isConversationsExpanded: Bool = true
-
-    /// Флаг активного фокуса поля поиска (синхронизирован со SwiftUI `@FocusState`).
     public var isSearchFocused: Bool = false
-
-    /// Текст поискового запроса по разговорам и проектам.
     public var searchQuery: String = ""
 
-    /// Колбэк создания новой сессии разговора (`New Conversation ⌘N`), вызываемый в `createNewConversation()`.
-    public var onCreateNewConversation: (() -> Void)?
+    public private(set) var projects: [ProjectResourceConfig] = []
+    public private(set) var sessionManifests: [AgentSessionManifest] = []
+    public private(set) var activeSessionID: UUID?
+    public var expandedProjectIDs: Set<UUID> = []
+    public var projectFilterState = SidebarProjectFilterState()
+    public var renamingSessionID: UUID?
+    public var renameDraftText: String = ""
 
-    public init(onCreateNewConversation: (() -> Void)? = nil) {
+    public var onCreateNewConversation: (() -> Void)?
+    public var onAddProjectFolder: ((URL) -> Void)?
+    public var onDeleteProject: ((UUID) -> Void)?
+    public var onOpenProjectSettings: ((ProjectResourceConfig) -> Void)?
+    public var onCreateNewProjectConversation: ((ProjectResourceConfig) -> Void)?
+    public var onSelectConversation: ((UUID) -> Void)?
+    public var onRenameConversation: ((UUID, String) -> Void)?
+    public var onTogglePinConversation: ((UUID) -> Void)?
+    public var onToggleArchiveConversation: ((UUID) -> Void)?
+    public var onToggleUnreadConversation: ((UUID) -> Void)?
+    public var onDeleteConversation: ((UUID) -> Void)?
+    public var onPromoteConversationToProject: ((UUID, ProjectResourceConfig) -> Void)?
+
+    public init(
+        systemService: (any WorkspaceSystemIntegrating)? = nil,
+        onCreateNewConversation: (() -> Void)? = nil
+    ) {
+        self.systemService = systemService
         self.onCreateNewConversation = onCreateNewConversation
     }
 
-    /// Плавно переключает сайдбар между полным списком (300pt) и узкой полоской с иконками (52pt).
+    public var filteredProjectItems: [SidebarProjectItem] { builtCatalog.projectItems }
+    public var filteredStandaloneConversations: [SidebarConversationItem] { builtCatalog.standaloneConversations }
+
+    private var builtCatalog: (projectItems: [SidebarProjectItem], standaloneConversations: [SidebarConversationItem]) {
+        SidebarCatalogBuilder.buildCatalog(
+            projects: projects,
+            manifests: sessionManifests,
+            activeSessionID: activeSessionID,
+            expandedProjectIDs: expandedProjectIDs,
+            filterState: projectFilterState,
+            searchQuery: searchQuery
+        )
+    }
+
+    private var resolvedSystemService: any WorkspaceSystemIntegrating {
+        systemService ?? MacOSWorkspaceSystemService()
+    }
+
+    // MARK: - Управление геометрией и поиском (⌘⌃S, ⌘⇧S, ⌘F)
+
     public func toggleSidebarMode() {
         withAnimation(AppAnimations.sidebarTransition) {
-            if mode == .expanded {
-                unfocusSearch()
-                mode = .compact
-            } else {
-                mode = .expanded
-            }
+            if mode == .expanded { unfocusSearch(); mode = .compact } else { mode = .expanded }
         }
     }
-
-    /// Плавно меняет сторону размещения сайдбара (слева <-> справа).
     public func toggleSidebarPlacement() {
-        withAnimation(AppAnimations.sidebarTransition) {
-            placement.toggle()
-        }
+        withAnimation(AppAnimations.sidebarTransition) { placement.toggle() }
     }
-
-    /// Ставит фокус в поле поиска (по ⌘F или клику на иконку лупы в свёрнутой полоске).
-    /// Если сайдбар был свёрнут в полоску — сначала разворачивает его.
     public func focusSearch() {
         withAnimation(AppAnimations.sidebarTransition) {
-            if mode == .compact {
-                mode = .expanded
-            }
+            if mode == .compact { mode = .expanded }
             isSearchFocused = true
         }
     }
-
-    /// Снимает фокус с поля поиска (чистое управление состоянием через связку с `@FocusState`).
     public func unfocusSearch() {
         guard isSearchFocused else { return }
         isSearchFocused = false
     }
-
-    /// Очищает введённый текст внутри инпута поиска.
     public func clearSearchQuery() {
-        withAnimation(AppAnimations.microInteraction) {
-            searchQuery = ""
-        }
+        withAnimation(AppAnimations.microInteraction) { searchQuery = "" }
     }
-
-    /// Разворачивает сайдбар из компактной полоски и фокусируется на выбранной секции.
     public func expandAndShowSection(_ section: SidebarSectionKind) {
         withAnimation(AppAnimations.sidebarTransition) {
             mode = .expanded
             switch section {
-            case .projects:
-                isProjectsExpanded = true
-            case .conversations:
-                isConversationsExpanded = true
+            case .projects: isProjectsExpanded = true
+            case .conversations: isConversationsExpanded = true
             }
         }
     }
 
-    // MARK: - Точки расширения для будущей бизнес-логики
+    // MARK: - Синхронизация каталога и действия с проектами (AC-2, AC-3, AC-8, AC-9)
 
-    /// Создание нового разговора (делегирует запуск новой сессии в `WorkspaceRuntimeCoordinator`).
-    public func createNewConversation() {
-        unfocusSearch()
-        onCreateNewConversation?()
+    public func applyCatalog(projects: [ProjectResourceConfig], manifests: [AgentSessionManifest], activeSessionID: UUID?) {
+        let previousIDs = Set(self.projects.map(\.id))
+        for project in projects where !previousIDs.contains(project.id) {
+            expandedProjectIDs.insert(project.id)
+        }
+        if let activeSessionID,
+           let activeManifest = manifests.first(where: { $0.sessionID == activeSessionID }),
+           let matchedProject = SidebarCatalogBuilder.matchingProject(for: activeManifest, in: projects) {
+            expandedProjectIDs.insert(matchedProject.id)
+        }
+        self.projects = projects
+        self.sessionManifests = manifests
+        self.activeSessionID = activeSessionID
     }
 
-    /// Создание нового проекта / папки (UI-хук для будущей логики).
+    public func createNewConversation() { unfocusSearch(); onCreateNewConversation?() }
+
     public func createNewProject() {
         unfocusSearch()
-        // Будет подключено на этапе реализации логики проектов
+        guard let onAddProjectFolder, let selectedURL = resolvedSystemService.pickProjectDirectory() else { return }
+        isProjectsExpanded = true
+        onAddProjectFolder(selectedURL)
     }
 
-    /// Открытие фильтрации проектов (UI-хук для будущей логики).
-    public func toggleProjectFilter() {
+    public func toggleProjectFilter() { unfocusSearch(); toggleShowArchived() }
+
+    public func toggleProjectExpansion(projectID: UUID) {
+        withAnimation(AppAnimations.microInteraction) {
+            if expandedProjectIDs.contains(projectID) { expandedProjectIDs.remove(projectID) } else { expandedProjectIDs.insert(projectID) }
+        }
+    }
+
+    public func selectProjectSortOrder(_ sortOrder: SidebarProjectSortOrder) {
+        withAnimation(AppAnimations.microInteraction) { projectFilterState.sortOrder = sortOrder }
+    }
+    public func toggleShowArchived() {
+        withAnimation(AppAnimations.microInteraction) { projectFilterState.showArchived.toggle() }
+    }
+    public func createNewConversation(in project: ProjectResourceConfig) {
         unfocusSearch()
-        // Будет подключено на этапе реализации фильтрации
+        isProjectsExpanded = true
+        expandedProjectIDs.insert(project.id)
+        onCreateNewProjectConversation?(project)
+    }
+
+    public func copyProjectName(_ project: ProjectResourceConfig) { resolvedSystemService.copyToPasteboard(project.name) }
+    public func copyProjectPath(_ project: ProjectResourceConfig) { resolvedSystemService.copyToPasteboard(project.rootDirectoryPath) }
+    public func openProjectSettings(_ project: ProjectResourceConfig) { unfocusSearch(); onOpenProjectSettings?(project) }
+    public func revealProjectInFinder(_ project: ProjectResourceConfig) {
+        resolvedSystemService.revealInFinder(url: URL(fileURLWithPath: project.rootDirectoryPath, isDirectory: true))
+    }
+    public func deleteProject(id: UUID) { expandedProjectIDs.remove(id); onDeleteProject?(id) }
+
+    // MARK: - Действия со строками разговоров (AC-5, AC-6, AC-7)
+
+    public func selectConversation(id: UUID) {
+        unfocusSearch()
+        if renamingSessionID != nil, renamingSessionID != id { cancelRenameConversation() }
+        onSelectConversation?(id)
+    }
+
+    public func beginRenamingConversation(_ item: SidebarConversationItem) { renamingSessionID = item.id; renameDraftText = item.title }
+    public func cancelRenameConversation() { renamingSessionID = nil; renameDraftText = "" }
+
+    public func commitRenameConversation() {
+        guard let sessionID = renamingSessionID else { return }
+        let trimmed = renameDraftText.trimmedNonEmpty
+        cancelRenameConversation()
+        if let trimmed { onRenameConversation?(sessionID, trimmed) }
+    }
+
+    public func togglePinConversation(id: UUID) { onTogglePinConversation?(id) }
+    public func toggleArchiveConversation(id: UUID) { onToggleArchiveConversation?(id) }
+    public func toggleUnreadConversation(id: UUID) { onToggleUnreadConversation?(id) }
+    public func copyConversationName(_ item: SidebarConversationItem) { resolvedSystemService.copyToPasteboard(item.title) }
+    public func copyConversationID(_ item: SidebarConversationItem) { resolvedSystemService.copyToPasteboard(item.id.uuidString) }
+    public func copyConversationProjectName(_ item: SidebarConversationItem) {
+        guard let projectName = item.projectName else { return }
+        resolvedSystemService.copyToPasteboard(projectName)
+    }
+    public func moveConversationToProject(conversationID: UUID, project: ProjectResourceConfig) {
+        expandedProjectIDs.insert(project.id)
+        onPromoteConversationToProject?(conversationID, project)
+    }
+    public func deleteConversation(id: UUID) {
+        if renamingSessionID == id { cancelRenameConversation() }
+        onDeleteConversation?(id)
     }
 }
