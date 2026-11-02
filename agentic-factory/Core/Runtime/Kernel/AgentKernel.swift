@@ -3,6 +3,9 @@
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Kernel
 //  Изолированный актор оффлайн-ядра рантайма агента (AgentKernel): детерминированный конечный автомат состояний, инициализация Scratch/Project сессии, прогон двойного контура хуков (SessionStart / UserPromptSubmit), запись в Append-Only JSONL и публикация телеметрии в AgentEventBus (AC-1..AC-10 / Clean Architecture / Swift 6 Actor)
+//  Навигация для ИИ (Related Files):
+//  - Каталог проектов, манифестов сессий и JSONL Replay -> Core/Runtime/Catalog/SessionCatalogService.swift
+//  - Координация с @MainActor UI -> Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift
 //
 
 import Foundation
@@ -57,6 +60,7 @@ public actor AgentKernel {
     private let hookDispatcher: any AgentHookDispatching
     private let sessionStore: any SessionEventStoring
     private let projectConfigStore: any ProjectConfigStoring
+    public nonisolated let catalogService: SessionCatalogService
     public nonisolated let eventBus: AgentEventBus
 
     public private(set) var state: State = .uninitialized
@@ -78,6 +82,11 @@ public actor AgentKernel {
         self.hookDispatcher = hookDispatcher
         self.sessionStore = sessionStore
         self.projectConfigStore = projectConfigStore
+        self.catalogService = SessionCatalogService(
+            projectConfigStore: projectConfigStore,
+            sessionStore: sessionStore,
+            scratchProvider: scratchProvider
+        )
         self.eventBus = eventBus
     }
 
@@ -99,6 +108,7 @@ public actor AgentKernel {
                 sessionID: savedManifest.sessionID,
                 title: savedManifest.title,
                 authority: savedManifest.authority,
+                projectID: savedManifest.projectID,
                 activeHookTileIDs: activeHookTileIDs,
                 customHooks: customHooks
             )
@@ -117,6 +127,7 @@ public actor AgentKernel {
         sessionID: UUID = UUID(),
         title: String? = nil,
         authority: WorkspaceAuthority? = nil,
+        projectID: UUID? = nil,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = [],
         autoCleanPreviousEmptyScratch: Bool = true
@@ -139,20 +150,32 @@ public actor AgentKernel {
 
         do {
             let resolvedAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
-            if !resolvedAuthority.mode.isScratch {
-                persistProjectConfigIfNeeded(for: resolvedAuthority)
-            }
+            let existingManifest = try? await sessionStore.loadManifest(sessionID: resolvedAuthority.sessionID)
+            let resolvedProjectID = persistProjectConfigIfNeeded(
+                for: resolvedAuthority,
+                preferredProjectID: projectID ?? existingManifest?.projectID
+            )
             let resolvedTitle: String
             if let title {
                 resolvedTitle = title
+            } else if let existingTitle = existingManifest?.title {
+                resolvedTitle = existingTitle
             } else {
                 resolvedTitle = await MainActor.run { AppStrings.newConversationTitle }
             }
+            let now = Date()
             let manifest = AgentSessionManifest(
                 sessionID: resolvedAuthority.sessionID,
                 title: resolvedTitle,
+                createdAt: existingManifest?.createdAt ?? now,
+                updatedAt: now,
                 authority: resolvedAuthority,
-                activeAgentCodes: AgentActorTag.defaultWorkspaceAgents.map(\.code)
+                activeAgentCodes: existingManifest?.activeAgentCodes ?? AgentActorTag.defaultWorkspaceAgents.map(\.code),
+                projectID: projectID ?? existingManifest?.projectID ?? resolvedProjectID,
+                isPinned: existingManifest?.isPinned ?? false,
+                isArchived: existingManifest?.isArchived ?? false,
+                isUnread: existingManifest?.isUnread ?? false,
+                isCustomTitle: existingManifest?.isCustomTitle ?? false
             )
             try await sessionStore.saveManifest(manifest)
             currentManifest = manifest
@@ -225,6 +248,17 @@ public actor AgentKernel {
             actorTag: actorTag,
             payload: .userPromptSubmitted(promptPreview: preview, blobReference: blobRef)
         )
+
+        let fallbackManifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID)
+        if var manifest = currentManifest ?? fallbackManifest {
+            manifest.updatedAt = Date()
+            if !manifest.isCustomTitle, let autoTitle = makeAutoTitle(from: prompt) {
+                manifest.title = autoTitle
+                manifest.isCustomTitle = true
+            }
+            try await sessionStore.saveManifest(manifest)
+            currentManifest = manifest
+        }
 
         let offlineLogMessage = await MainActor.run { AppStrings.runtimeOfflinePromptAcknowledged }
         let logRecord = AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: offlineLogMessage)
@@ -304,11 +338,12 @@ public actor AgentKernel {
             bookmarkData: bookmarkData
         )
         _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: currentAuthority)
-        persistProjectConfigIfNeeded(for: promotedAuthority)
+        let resolvedProjectID = persistProjectConfigIfNeeded(for: promotedAuthority)
         state = .ready(promotedAuthority)
 
         if var manifest = currentManifest {
             manifest.authority = promotedAuthority
+            manifest.projectID = resolvedProjectID
             manifest.updatedAt = Date()
             try await sessionStore.saveManifest(manifest)
             currentManifest = manifest
@@ -334,16 +369,73 @@ public actor AgentKernel {
         state = .terminated
     }
 
-    // MARK: - Внутренние хелперы записи событий и прогона хуков (100% DRY)
+    // MARK: - Синхронизация состояния активной сессии с SessionCatalogService (AC-5, AC-7)
 
-    private func persistProjectConfigIfNeeded(for authority: WorkspaceAuthority) {
-        guard !authority.mode.isScratch else { return }
+    /// Атомарно обновляет метаданные сессии через `catalogService` и синхронизирует `currentManifest`, если изменена активная сессия.
+    @discardableResult
+    public func updateSessionManifest(
+        sessionID: UUID,
+        mutate: @Sendable (inout AgentSessionManifest) -> Void
+    ) async throws -> AgentSessionManifest? {
+        let updated = try await catalogService.updateSessionManifest(sessionID: sessionID, mutate: mutate)
+        if let updated, currentManifest?.sessionID == sessionID {
+            currentManifest = updated
+        }
+        return updated
+    }
+
+    /// Полностью удаляет сессию с диска через `catalogService` и сбрасывает состояние актора, если удалена активная сессия.
+    public func deleteSession(sessionID: UUID) async throws {
+        try await catalogService.deleteSessionFromDisk(sessionID: sessionID)
+        if currentManifest?.sessionID == sessionID {
+            currentManifest = nil
+            state = .uninitialized
+        }
+    }
+
+    /// Перемещает `Scratch`-сессию (активную или фоновую) в выбранный проект (`Move to Project` — `AC-7`).
+    @discardableResult
+    public func promoteSessionToProject(
+        sessionID: UUID,
+        targetProject: ProjectResourceConfig
+    ) async throws -> AgentSessionManifest? {
+        if state.activeAuthority?.sessionID == sessionID,
+           state.activeAuthority?.mode.isScratch == true {
+            let targetProjectURL = URL(fileURLWithPath: targetProject.rootDirectoryPath, isDirectory: true)
+            _ = try await promoteCurrentScratchSession(to: targetProjectURL)
+            return try await updateSessionManifest(sessionID: sessionID) { manifest in
+                manifest.projectID = targetProject.id
+                manifest.updatedAt = Date()
+            }
+        }
+        let promoted = try await catalogService.promoteStoredSessionToProject(
+            sessionID: sessionID,
+            targetProject: targetProject
+        )
+        if let promoted, currentManifest?.sessionID == sessionID {
+            currentManifest = promoted
+        }
+        return promoted
+    }
+
+    @discardableResult
+    private func persistProjectConfigIfNeeded(
+        for authority: WorkspaceAuthority,
+        preferredProjectID: UUID? = nil
+    ) -> UUID? {
+        guard !authority.mode.isScratch else { return nil }
+        if var existing = try? projectConfigStore.findProjectConfig(matchingRootPath: authority.rootDirectoryPath) {
+            existing.updatedAt = Date()
+            try? projectConfigStore.saveProjectConfig(existing)
+            return existing.id
+        }
         let config = ProjectResourceConfig(
-            id: authority.sessionID,
+            id: preferredProjectID ?? authority.sessionID,
             rootDirectoryURL: authority.rootDirectoryURL,
             capabilities: authority.capabilities
         )
         try? projectConfigStore.saveProjectConfig(config)
+        return config.id
     }
 
     private func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {
@@ -354,7 +446,25 @@ public actor AgentKernel {
             return false
         }
         guard !hasUserPrompts else { return }
-        _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: authority)
+        let didCleanDirectory = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: authority)
+        if didCleanDirectory {
+            try? await sessionStore.deleteSession(sessionID: authority.sessionID)
+        }
+    }
+
+    private func makeAutoTitle(from prompt: String) -> String? {
+        let firstNonEmptyLine = prompt
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+        guard let firstNonEmptyLine else {
+            return nil
+        }
+        if firstNonEmptyLine.count <= SandboxTokens.sessionAutoTitleMaxCharacters {
+            return firstNonEmptyLine
+        }
+        return String(firstNonEmptyLine.prefix(SandboxTokens.sessionAutoTitleMaxCharacters))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func dispatchAndRecordHooks(
