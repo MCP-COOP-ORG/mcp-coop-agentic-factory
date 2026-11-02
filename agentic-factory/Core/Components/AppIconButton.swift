@@ -2,7 +2,11 @@
 //  AppIconButton.swift
 //  MCP Coop: Agentic Factory
 //  Core/Components
-//  Универсальная переиспользуемая иконочная кнопка на базе нативных системных размеров macOS (ControlSize + Image.Scale)
+//  Универсальная переиспользуемая иконочная кнопка и иконочное меню на базе нативных системных размеров macOS (ControlSize + Image.Scale)
+//  Навигация для ИИ (Related Files):
+//  - Строка навигации сайдбара: Core/Components/SidebarActionRowButton.swift
+//  - Шапка секции сайдбара: Features/Sidebar/Components/SidebarSectionHeader.swift
+//  - Строки проектов и разговоров: Features/Sidebar/Components/SidebarProjectRowView.swift, Features/Sidebar/Components/SidebarConversationRowView.swift
 //
 
 import SwiftUI
@@ -95,6 +99,42 @@ struct AppIconButton: View {
         }
         .buttonStyle(.plain)
         .controlSize(resolvedControlSize)
+        .help(tooltip)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+    }
+}
+
+/// Нативная минималистичная иконочная кнопка-меню (`NSMenu`) в едином визуальном стиле с `AppIconButton` (`DRY`).
+struct AppIconMenu<MenuContent: View>: View {
+    let systemImage: String
+    let tooltip: String
+    var controlSize: ControlSize = .small
+    var imageScale: Image.Scale = .medium
+    var isActive: Bool = false
+    @ViewBuilder let content: () -> MenuContent
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
+
+    var body: some View {
+        Menu {
+            content()
+        } label: {
+            Image(systemName: systemImage)
+                .imageScale(imageScale)
+                .foregroundStyle(isHovered || isActive ? theme.textPrimary : theme.textSecondary)
+                .padding(theme.dimensions.iconButtonHoverPadding)
+                .background(
+                    RoundedRectangle(cornerRadius: theme.dimensions.buttonCornerRadius, style: .continuous)
+                        .fill(isHovered || isActive ? theme.surfaceHover : Color.clear)
+                )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .controlSize(controlSize)
         .help(tooltip)
         .onHover { hovering in
             isHovered = hovering

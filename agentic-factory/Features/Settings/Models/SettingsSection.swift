@@ -2,13 +2,15 @@
 //  SettingsSection.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings/Models
-//  Типизированные модели подгрупп и разделов модального окна настроек (SOLID / Open-Closed / Zero Magic Strings)
+//  Типизированные модели подгрупп и разделов модального окна настроек с поддержкой динамических проектов (AC-8 / SOLID / Open-Closed / Zero Magic Strings)
+//  Навигация для ИИ (Related Files):
+//  - Стейт-машина настроек: Features/Settings/ViewModels/SettingsViewModel.swift
+//  - Модальное окно настроек: Features/Settings/Views/SettingsModalView.swift
 //
 
 import Foundation
 
 /// Типы подгрупп в левой колонке навигации модального окна настроек.
-/// Для добавления новой подгруппы достаточно добавить новый `case` в это перечисление.
 public enum SettingsSidebarGroupKind: String, CaseIterable, Identifiable, Sendable {
     case settings
     case projects
@@ -55,11 +57,35 @@ public struct SettingsSidebarGroup: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Разделы навигации в левой колонке модального окна настроек.
-public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
+/// Разделы навигации в левой колонке модального окна настроек (`AC-8`).
+public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Sendable {
     case general
     case appearance
     case conversations
+    case project(ProjectResourceConfig)
+
+    private static let generalRawValue = "general"
+    private static let appearanceRawValue = "appearance"
+    private static let conversationsRawValue = "conversations"
+    private static let projectRawValuePrefix = "project."
+
+    /// Статические разделы по умолчанию (без динамических проектов).
+    public static var allCases: [SettingsSection] {
+        [.general, .appearance, .conversations]
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .general:
+            return Self.generalRawValue
+        case .appearance:
+            return Self.appearanceRawValue
+        case .conversations:
+            return Self.conversationsRawValue
+        case let .project(config):
+            return "\(Self.projectRawValuePrefix)\(config.id.uuidString)"
+        }
+    }
 
     public var id: String { rawValue }
 
@@ -68,6 +94,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general, .appearance:
             return .settings
+        case .project:
+            return .projects
         case .conversations:
             return .notInProject
         }
@@ -83,6 +111,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
             return AppStrings.settingsAppearanceTitle
         case .conversations:
             return AppStrings.conversationsSectionTitle
+        case let .project(config):
+            return config.name
         }
     }
 
@@ -96,6 +126,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
             return AppStrings.settingsAppearanceSubtitle
         case .conversations:
             return AppStrings.settingsConversationsSubtitle
+        case .project:
+            return AppStrings.settingsProjectSubtitle
         }
     }
 
@@ -108,6 +140,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
             return AppAccessibilityIDs.settingsNavAppearance
         case .conversations:
             return AppAccessibilityIDs.settingsNavConversations
+        case let .project(config):
+            return AppAccessibilityIDs.settingsNavProject(id: config.id.uuidString)
         }
     }
 
@@ -120,6 +154,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
             return AppAccessibilityIDs.settingsAppearanceTitle
         case .conversations:
             return AppAccessibilityIDs.settingsConversationsTitle
+        case let .project(config):
+            return AppAccessibilityIDs.settingsProjectTitle(id: config.id.uuidString)
         }
     }
 }

@@ -2,25 +2,24 @@
 //  SidebarView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Sidebar/Views
-//  Главный контейнер боковой панели с поддержкой Expanded (300pt) и Mini-Rail (52pt)
+//  Главный контейнер боковой панели с поддержкой Expanded (300pt), Mini-Rail (52pt), двухуровневого дерева Projects и списка Conversations (AC-1..AC-10)
+//  Навигация для ИИ (Related Files):
+//  - Стейт-машина сайдбара: Features/Sidebar/ViewModels/SidebarViewModel.swift
+//  - Строка папки проекта: Features/Sidebar/Components/SidebarProjectRowView.swift
+//  - Строка разговора: Features/Sidebar/Components/SidebarConversationRowView.swift
+//  - Заголовок секции: Features/Sidebar/Components/SidebarSectionHeader.swift
 //
 
 import SwiftUI
 
-/// Боковая панель навигации.
-/// Поддерживает два режима:
-/// 1. `.expanded` (300pt) — строго унифицированная сетка с единым горизонтальным отступом `sidebarHorizontalPadding`
-///    и одинаковым вертикальным шагом `sidebarBlockSpacing` между `New Conversation`, `Search`, `Projects` и `Conversations`.
-/// 2. `.compact` (52pt) — узкая полоска, где остаются только иконки с тултипами, включая настройки внизу.
+/// Боковая панель навигации (`Expanded 300pt` и `Mini-Rail 52pt`).
 struct SidebarView: View {
     @Bindable var viewModel: SidebarViewModel
     let onOpenSettings: () -> Void
 
     @Environment(\.theme) private var theme
-    /// Компенсация упругого скролла вверх (`overscroll > 0`), чтобы секции не уезжали под капсулу `Search`.
     @State private var upwardOverscrollOffset: CGFloat = .zero
 
-    /// Вычисляемая ширина сайдбара на основе дизайн-токенов темы (300pt или 52pt).
     private var currentWidth: CGFloat {
         viewModel.mode.isCompact
             ? theme.dimensions.sidebarCompactWidth
@@ -29,7 +28,6 @@ struct SidebarView: View {
 
     var body: some View {
         ZStack {
-            // Клик по свободному фону сайдбара (вне ScrollView) снимает фокус с инпута поиска
             theme.surfaceSidebar
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
@@ -44,10 +42,7 @@ struct SidebarView: View {
                     expandedSidebarContent
                 }
 
-                // Горизонтальный разделитель над футером настроек
                 AppDivider(.horizontal)
-
-                // Нижний футер с адаптивной кнопкой Settings
                 footerToolbar
             }
         }
@@ -56,9 +51,6 @@ struct SidebarView: View {
 
     // MARK: - Expanded Mode (Полный сайдбар 300pt)
 
-    /// Контент развёрнутого сайдбара:
-    /// Все 4 элемента (`New Conversation`, `Search`, `Projects`, `Conversations`) выровнены по единым краям
-    /// (`sidebarHorizontalPadding` + `sidebarRowInnerHorizontalPadding`) и разделены одинаковым вертикальным шагом `sidebarBlockSpacing`.
     private var expandedSidebarContent: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.sidebarBlockSpacing) {
             SidebarTopBarView(viewModel: viewModel)
@@ -67,49 +59,8 @@ struct SidebarView: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: theme.dimensions.sidebarBlockSpacing) {
-                    // Секция Projects
-                    VStack(alignment: .leading, spacing: theme.dimensions.sidebarSectionContentSpacing) {
-                        SidebarSectionHeader(
-                            title: SidebarSectionKind.projects.title,
-                            isExpanded: $viewModel.isProjectsExpanded,
-                            onHeaderTap: viewModel.unfocusSearch
-                        ) {
-                            AppIconButton(
-                                systemImage: AppSymbols.filter,
-                                tooltip: AppStrings.filterProjectsTooltip,
-                                controlSize: .small,
-                                imageScale: .medium,
-                                action: viewModel.toggleProjectFilter
-                            )
-
-                            AppIconButton(
-                                systemImage: AppSymbols.newFolder,
-                                tooltip: AppStrings.newProjectTooltip,
-                                controlSize: .small,
-                                imageScale: .medium,
-                                action: viewModel.createNewProject
-                            )
-                        }
-                        .accessibilityIdentifier(AppAccessibilityIDs.projectsSectionHeader)
-                    }
-
-                    // Секция Conversations
-                    VStack(alignment: .leading, spacing: theme.dimensions.sidebarSectionContentSpacing) {
-                        SidebarSectionHeader(
-                            title: SidebarSectionKind.conversations.title,
-                            isExpanded: $viewModel.isConversationsExpanded,
-                            onHeaderTap: viewModel.unfocusSearch
-                        ) {
-                            AppIconButton(
-                                systemImage: AppSymbols.plus,
-                                tooltip: AppStrings.newConversationTooltip,
-                                controlSize: .small,
-                                imageScale: .medium,
-                                action: viewModel.createNewConversation
-                            )
-                        }
-                        .accessibilityIdentifier(AppAccessibilityIDs.conversationsSectionHeader)
-                    }
+                    projectsSectionView
+                    conversationsSectionView
                 }
                 .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
                 .padding(.bottom, theme.dimensions.sidebarBlockSpacing)
@@ -131,9 +82,104 @@ struct SidebarView: View {
         }
     }
 
-    // MARK: - Compact Mode (Узкая полоска с иконками 52pt)
+    private var projectsSectionView: some View {
+        VStack(alignment: .leading, spacing: theme.dimensions.sidebarSectionContentSpacing) {
+            SidebarSectionHeader(
+                title: SidebarSectionKind.projects.title,
+                isExpanded: $viewModel.isProjectsExpanded,
+                onHeaderTap: viewModel.unfocusSearch
+            ) {
+                AppIconMenu(
+                    systemImage: AppSymbols.filter,
+                    tooltip: AppStrings.filterProjectsTooltip,
+                    controlSize: .small,
+                    imageScale: .medium,
+                    isActive: viewModel.projectFilterState.showArchived
+                ) {
+                    projectsFilterMenuContent
+                }
+                .accessibilityIdentifier(AppAccessibilityIDs.projectsFilterButton)
 
-    /// Контент свёрнутой полоски: кнопки быстрого доступа и иконки секций в едином минималистичном стиле.
+                AppIconButton(
+                    systemImage: AppSymbols.newFolder,
+                    tooltip: AppStrings.newProjectTooltip,
+                    controlSize: .small,
+                    imageScale: .medium,
+                    action: viewModel.createNewProject
+                )
+                .accessibilityIdentifier(AppAccessibilityIDs.newProjectButton)
+            }
+            .accessibilityIdentifier(AppAccessibilityIDs.projectsSectionHeader)
+
+            if viewModel.isProjectsExpanded {
+                ForEach(viewModel.filteredProjectItems) { projectItem in
+                    SidebarProjectRowView(
+                        projectItem: projectItem,
+                        viewModel: viewModel
+                    )
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var projectsFilterMenuContent: some View {
+        ForEach(SidebarProjectSortOrder.allCases) { sortOrder in
+            Button {
+                viewModel.selectProjectSortOrder(sortOrder)
+            } label: {
+                if viewModel.projectFilterState.sortOrder == sortOrder {
+                    Label(sortOrder.title, systemImage: AppSymbols.checkmark)
+                } else {
+                    Text(sortOrder.title)
+                }
+            }
+        }
+
+        Divider()
+
+        Button {
+            viewModel.toggleShowArchived()
+        } label: {
+            if viewModel.projectFilterState.showArchived {
+                Label(AppStrings.sidebarFilterShowArchived, systemImage: AppSymbols.checkmark)
+            } else {
+                Text(AppStrings.sidebarFilterShowArchived)
+            }
+        }
+    }
+
+    private var conversationsSectionView: some View {
+        VStack(alignment: .leading, spacing: theme.dimensions.sidebarSectionContentSpacing) {
+            SidebarSectionHeader(
+                title: SidebarSectionKind.conversations.title,
+                isExpanded: $viewModel.isConversationsExpanded,
+                onHeaderTap: viewModel.unfocusSearch
+            ) {
+                AppIconButton(
+                    systemImage: AppSymbols.plus,
+                    tooltip: AppStrings.newConversationTooltip,
+                    controlSize: .small,
+                    imageScale: .medium,
+                    action: viewModel.createNewConversation
+                )
+                .accessibilityIdentifier(AppAccessibilityIDs.sectionConversationsNewButton)
+            }
+            .accessibilityIdentifier(AppAccessibilityIDs.conversationsSectionHeader)
+
+            if viewModel.isConversationsExpanded {
+                ForEach(viewModel.filteredStandaloneConversations) { conversation in
+                    SidebarConversationRowView(
+                        item: conversation,
+                        viewModel: viewModel
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: - Compact Mode & Footer (52pt Mini-Rail)
+
     private var compactMiniRailContent: some View {
         VStack(spacing: theme.dimensions.compactRailItemSpacing) {
             SidebarActionRowButton(
@@ -157,20 +203,16 @@ struct SidebarView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.compactSearchButton)
             .keyboardShortcut(AppShortcuts.searchKey, modifiers: .command)
 
-            // Компактный разделитель между действиями и секциями
             AppDivider(.horizontal, length: theme.dimensions.compactRailDividerWidth)
                 .padding(.vertical, theme.dimensions.compactRailDividerVerticalPadding)
 
-            // Иконки секций Projects и Conversations со стандартным масштабом .large
             ForEach(SidebarSectionKind.allCases) { section in
                 AppIconButton(
                     systemImage: section.systemImage,
                     tooltip: section.tooltip,
                     controlSize: .large,
                     imageScale: .large,
-                    action: {
-                        viewModel.expandAndShowSection(section)
-                    }
+                    action: { viewModel.expandAndShowSection(section) }
                 )
             }
 
@@ -180,9 +222,6 @@ struct SidebarView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Footer Toolbar
-
-    /// Нижняя панель с кнопкой настроек (выровнена по тому же `theme.dimensions.sidebarHorizontalPadding`).
     private var footerToolbar: some View {
         SidebarActionRowButton(
             title: AppStrings.settingsTitle,
@@ -197,20 +236,4 @@ struct SidebarView: View {
         .padding(.horizontal, viewModel.mode.isCompact ? .zero : theme.dimensions.sidebarHorizontalPadding)
         .padding(.vertical, theme.dimensions.sidebarFooterVerticalPadding)
     }
-}
-
-#Preview("Expanded Sidebar (300pt)") {
-    let theme = WarmGraphiteTheme()
-    return SidebarView(viewModel: SidebarViewModel(), onOpenSettings: {})
-        .appTheme(theme)
-        .frame(height: theme.dimensions.previewSidebarHeight)
-}
-
-#Preview("Compact Mini-Rail (52pt)") {
-    let theme = WarmGraphiteTheme()
-    let vm = SidebarViewModel()
-    vm.mode = .compact
-    return SidebarView(viewModel: vm, onOpenSettings: {})
-        .appTheme(theme)
-        .frame(height: theme.dimensions.previewSidebarHeight)
 }

@@ -2,7 +2,10 @@
 //  SettingsViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings/ViewModels
-//  Стейт-машина навигации по подгруппам и разделам модального окна настроек (@Observable / Clean Architecture)
+//  Стейт-машина навигации по подгруппам и разделам модального окна настроек с поддержкой динамических проектов (AC-8 / @Observable / Clean Architecture)
+//  Навигация для ИИ (Related Files):
+//  - Модели разделов и групп: Features/Settings/Models/SettingsSection.swift
+//  - Модальное окно настроек: Features/Settings/Views/SettingsModalView.swift
 //
 
 import SwiftUI
@@ -14,19 +17,27 @@ public final class SettingsViewModel {
     /// Активный раздел настроек (по умолчанию `.general` — первый пункт подгруппы `Settings`).
     public var selectedSection: SettingsSection
 
+    /// Зарегистрированные папки проектов для динамического отображения в подгруппе `Projects` (`AC-8`).
+    public var projects: [ProjectResourceConfig]
+
     /// Упорядоченный список подгрупп бокового меню настроек (`Settings`, `Projects`, `Not in Project`).
-    /// Автоматически группирует все разделы по `SettingsSidebarGroupKind.allCases` (Open-Closed Principle).
+    /// Автоматически группирует все статические и проектные разделы по `SettingsSidebarGroupKind.allCases` (Open-Closed Principle).
     public var sidebarGroups: [SettingsSidebarGroup] {
-        SettingsSidebarGroupKind.allCases.map { groupKind in
+        let allSections = SettingsSection.allCases + projects.map(SettingsSection.project)
+        return SettingsSidebarGroupKind.allCases.map { groupKind in
             SettingsSidebarGroup(
                 kind: groupKind,
-                sections: SettingsSection.allCases.filter { $0.group == groupKind }
+                sections: allSections.filter { $0.group == groupKind }
             )
         }
     }
 
-    public init(initialSection: SettingsSection = .general) {
+    public init(
+        initialSection: SettingsSection = .general,
+        projects: [ProjectResourceConfig] = []
+    ) {
         self.selectedSection = initialSection
+        self.projects = projects
     }
 
     /// Переключает активный раздел настроек с плавной анимацией.

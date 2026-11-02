@@ -3,6 +3,10 @@
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/ViewModels
 //  Оркестрация графа состояния рабочей области (Workspace): список плиток агентов с Drag-and-Drop и Pin, изолированные сессии агентов с сохранением вкладок/плиток колонок/вывода/черновиков промпта, переменные количества и дескрипторы колонок (0...5) и геометрия сплитов (Clean Architecture / SOLID / DRY / KISS)
+//  Навигация для ИИ (Related Files):
+//  - Сессия агента: Features/Workspace/Models/WorkspaceAgentSession.swift
+//  - Поток вывода сообщений: Features/AgentOutput/ViewModels/AgentOutputViewModel.swift
+//  - Координатор рантайма: Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift
 //
 
 import CoreGraphics
@@ -184,6 +188,23 @@ public final class WorkspaceViewModel {
     /// Возвращает сессию для указанного агента, если он зарегистрирован в рабочей области.
     public func session(for agent: AgentActorTag) -> WorkspaceAgentSession? {
         sessionsByAgent[agent]
+    }
+
+    /// Полностью заменяет историю вывода сообщений (`AgentOutputViewModel`) во всех сессиях агентов
+    /// при переключении или создании разговора в `Sidebar` (`AC-5`).
+    public func replaceConversationMessages(_ messagesByAgent: [AgentActorTag: [ConversationMessage]]) {
+        for agent in availableAgents {
+            guard let session = sessionsByAgent[agent] else { continue }
+            session.outputViewModel.clearMessages()
+            let restoredMessages = messagesByAgent[agent] ?? []
+            for message in restoredMessages {
+                session.outputViewModel.appendMessage(
+                    role: message.role,
+                    text: message.text,
+                    isStreaming: message.isStreaming
+                )
+            }
+        }
     }
 
     /// Возвращает состояние списка плиток для указанной колонки текущей активной вкладки выбранного агента.

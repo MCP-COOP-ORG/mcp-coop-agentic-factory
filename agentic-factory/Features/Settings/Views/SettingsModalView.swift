@@ -2,7 +2,10 @@
 //  SettingsModalView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings/Views
-//  Адаптивное модальное окно настроек на базе дизайн-токенов ThemePalette (Zero Magic Numbers / Strings)
+//  Адаптивное модальное окно настроек на базе дизайн-токенов ThemePalette (AC-8 / Zero Magic Numbers & Strings)
+//  Навигация для ИИ (Related Files):
+//  - Модели разделов и групп: Features/Settings/Models/SettingsSection.swift
+//  - Стейт-машина настроек: Features/Settings/ViewModels/SettingsViewModel.swift
 //
 
 import SwiftUI
@@ -11,11 +14,35 @@ import SwiftUI
 struct SettingsModalView: View {
     @Binding var isPresented: Bool
     let parentSize: CGSize
-    var themeManager: ThemeManager = .shared
-    var languageManager: LanguageManager = .shared
+    let initialSection: SettingsSection
+    let projects: [ProjectResourceConfig]
+    let themeManager: ThemeManager
+    let languageManager: LanguageManager
 
     @Environment(\.theme) private var theme
-    @State private var viewModel = SettingsViewModel()
+    @State private var viewModel: SettingsViewModel
+
+    init(
+        isPresented: Binding<Bool>,
+        parentSize: CGSize,
+        initialSection: SettingsSection = .general,
+        projects: [ProjectResourceConfig] = [],
+        themeManager: ThemeManager = .shared,
+        languageManager: LanguageManager = .shared
+    ) {
+        self._isPresented = isPresented
+        self.parentSize = parentSize
+        self.initialSection = initialSection
+        self.projects = projects
+        self.themeManager = themeManager
+        self.languageManager = languageManager
+        self._viewModel = State(
+            initialValue: SettingsViewModel(
+                initialSection: initialSection,
+                projects: projects
+            )
+        )
+    }
 
     private var targetWidth: CGFloat {
         max(theme.dimensions.settingsMinWidth, parentSize.width * theme.dimensions.settingsParentScale)
@@ -32,13 +59,8 @@ struct SettingsModalView: View {
             let rightWidth = totalWidth - leftWidth
 
             HStack(spacing: .zero) {
-                // Левая колонка навигации по подгруппам (20% — поверхность сайдбара)
                 settingsSidebar(width: leftWidth)
-
-                // Вертикальный разделитель
                 AppDivider(.vertical)
-
-                // Правая колонка выбранного раздела (80% — основная поверхность контента)
                 settingsDetailColumn(width: rightWidth)
             }
         }
@@ -51,6 +73,12 @@ struct SettingsModalView: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.settingsModal)
+        .onChange(of: projects) { _, newProjects in
+            viewModel.projects = newProjects
+        }
+        .onChange(of: initialSection) { _, newSection in
+            viewModel.selectSection(newSection)
+        }
     }
 
     // MARK: - Левая колонка подгрупп навигации
@@ -72,14 +100,12 @@ struct SettingsModalView: View {
 
     private func settingsSidebarGroupView(_ group: SettingsSidebarGroup) -> some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarGroupHeaderBottomPadding) {
-            // Заголовок подгруппы приглушённым семантическим цветом (textMuted) без дополнительного сдвига
             Text(group.kind.title)
                 .font(theme.typography.sectionHeader)
                 .foregroundStyle(theme.textMuted)
                 .padding(.horizontal, theme.dimensions.sidebarRowInnerHorizontalPadding)
                 .accessibilityIdentifier(group.kind.headerAccessibilityID)
 
-            // Вложенные пункты подгруппы со сдвигом слева (settingsSidebarGroupItemsLeadingIndent = 8pt)
             VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarItemSpacing) {
                 if group.sections.isEmpty {
                     Text(AppStrings.emptyGroupPlaceholder)
@@ -110,7 +136,6 @@ struct SettingsModalView: View {
 
     private func settingsDetailColumn(width: CGFloat) -> some View {
         VStack(spacing: .zero) {
-            // Верхний бар с унифицированной нативной кнопкой закрытия
             HStack {
                 Spacer()
                 AppIconButton(
@@ -127,7 +152,6 @@ struct SettingsModalView: View {
             .padding(.top, theme.dimensions.settingsHeaderTopPadding)
             .padding(.bottom, theme.dimensions.settingsHeaderBottomPadding)
 
-            // Единый прокручиваемый контейнер выбранного раздела (централизованная шапка + контент секции)
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: theme.dimensions.settingsContentSpacing) {
                     SettingsPageHeaderView(section: viewModel.selectedSection)
@@ -146,7 +170,7 @@ struct SettingsModalView: View {
     @ViewBuilder
     private var sectionContentView: some View {
         switch viewModel.selectedSection {
-        case .general, .conversations:
+        case .general, .conversations, .project:
             GeneralSettingsView()
         case .appearance:
             AppearanceSettingsView(
@@ -155,13 +179,4 @@ struct SettingsModalView: View {
             )
         }
     }
-}
-
-#Preview {
-    let theme = WarmGraphiteTheme()
-    return SettingsModalView(
-        isPresented: .constant(true),
-        parentSize: theme.dimensions.previewParentWindowSize
-    )
-    .appTheme(theme)
 }
