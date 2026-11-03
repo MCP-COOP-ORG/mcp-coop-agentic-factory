@@ -321,10 +321,7 @@ public final class WorkspaceViewModel {
             session.updateTileListState(modelsState, for: .pipeline, kind: .models)
         }
 
-        let subAgentCount = availableAgents.filter {
-            if case .subAgent = $0 { return true }
-            return false
-        }.count
+        let subAgentCount = availableAgents.filter(\.isSubAgent).count
         let activeCount: Int? = (actorTag == .mainAgent && subAgentCount > 0) ? subAgentCount : nil
         let agentAccessory: InfoTileTopAccessory
         if isStreaming {

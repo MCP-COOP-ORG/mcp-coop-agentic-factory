@@ -238,10 +238,7 @@ public actor AgentKernel {
         )
         guard decisions.allSatisfy(\.isAllowed) else { return decisions }
 
-        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: prompt, sessionID: authority.sessionID)
-        let preview = prompt.count <= SandboxTokens.previewMaxCharacters
-            ? prompt
-            : String(prompt.prefix(SandboxTokens.previewMaxCharacters))
+        let (preview, blobRef) = try await prepareOffloadedTextPayload(prompt, sessionID: authority.sessionID)
 
         try await recordAndPublish(
             sessionID: authority.sessionID,
@@ -249,16 +246,7 @@ public actor AgentKernel {
             payload: .userPromptSubmitted(promptPreview: preview, blobReference: blobRef)
         )
 
-        let fallbackManifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID)
-        if var manifest = currentManifest ?? fallbackManifest {
-            manifest.updatedAt = Date()
-            if !manifest.isCustomTitle, let autoTitle = makeAutoTitle(from: prompt) {
-                manifest.title = autoTitle
-                manifest.isCustomTitle = true
-            }
-            try await sessionStore.saveManifest(manifest)
-            currentManifest = manifest
-        }
+        try await touchSessionManifestTimestamp(sessionID: authority.sessionID, autoTitleFromPrompt: prompt)
 
         let offlineLogMessage = await MainActor.run { AppStrings.runtimeOfflinePromptAcknowledged }
         let logRecord = AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: offlineLogMessage)
@@ -282,10 +270,7 @@ public actor AgentKernel {
             throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
         }
 
-        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: responseText, sessionID: authority.sessionID)
-        let preview = responseText.count <= SandboxTokens.previewMaxCharacters
-            ? responseText
-            : String(responseText.prefix(SandboxTokens.previewMaxCharacters))
+        let (preview, blobRef) = try await prepareOffloadedTextPayload(responseText, sessionID: authority.sessionID)
 
         try await recordAndPublish(
             sessionID: authority.sessionID,
@@ -293,12 +278,7 @@ public actor AgentKernel {
             payload: .agentResponseEmitted(responsePreview: preview, blobReference: blobRef)
         )
 
-        let fallbackManifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID)
-        if var manifest = currentManifest ?? fallbackManifest {
-            manifest.updatedAt = Date()
-            try await sessionStore.saveManifest(manifest)
-            currentManifest = manifest
-        }
+        try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
     }
 
     /// Записывает диагностическое событие рантайма (`info`, `warning`, `success`, `error`) в `events-<agentCode>.jsonl`
@@ -317,6 +297,34 @@ public actor AgentKernel {
             actorTag: actorTag,
             payload: .logEmitted(record: logRecord)
         )
+    }
+
+    private func prepareOffloadedTextPayload(
+        _ text: String,
+        sessionID: UUID
+    ) async throws -> (preview: String, blobRef: SessionBlobReference?) {
+        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: text, sessionID: sessionID)
+        let preview = text.count <= SandboxTokens.previewMaxCharacters
+            ? text
+            : String(text.prefix(SandboxTokens.previewMaxCharacters))
+        return (preview, blobRef)
+    }
+
+    private func touchSessionManifestTimestamp(
+        sessionID: UUID,
+        autoTitleFromPrompt prompt: String? = nil
+    ) async throws {
+        let fallbackManifest = try? await sessionStore.loadManifest(sessionID: sessionID)
+        guard var manifest = currentManifest ?? fallbackManifest else {
+            return
+        }
+        manifest.updatedAt = Date()
+        if let prompt, !manifest.isCustomTitle, let autoTitle = makeAutoTitle(from: prompt) {
+            manifest.title = autoTitle
+            manifest.isCustomTitle = true
+        }
+        try await sessionStore.saveManifest(manifest)
+        currentManifest = manifest
     }
 
     // MARK: - Изоляция контекста и файлового снапшота для Саб-Агента (AC-4, AC-8)

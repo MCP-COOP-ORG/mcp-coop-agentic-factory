@@ -38,6 +38,14 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
 
     nonisolated public var id: String { code }
 
+    /// Признак того, что роль принадлежит выделенному саб-агенту (`[SA-N]`).
+    nonisolated public var isSubAgent: Bool {
+        if case .subAgent = self {
+            return true
+        }
+        return false
+    }
+
     /// Короткий код агента без скобок (`MA` или `SA-1`).
     nonisolated public var code: String {
         switch self {

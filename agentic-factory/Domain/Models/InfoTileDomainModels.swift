@@ -15,6 +15,7 @@ nonisolated public enum InfoTileSyntaxTokens: Sendable {
     public static let tagCountOpeningParenthesis = "("
     public static let tagCountClosingParenthesis = ")"
     public static let tagValueColon = ":"
+    public static let metadataBulletSeparator = " • "
     public static let tooltipBulletPrefix = "• "
     public static let tooltipLineSeparator = "\n"
 
@@ -327,14 +328,6 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         return copy {
             $0.isActive = isActive
             $0.topAccessory = resolvedTopAccessory
-        }
-    }
-
-    /// Возвращает копию плитки с обновлённым заголовком и списком чипов-тегов (AC-1: динамическое имя модели и чип fallback).
-    public func withContent(title: String, tags: [InfoTileTagItem]) -> InfoTileEntity {
-        copy {
-            $0.title = title
-            $0.tags = tags
         }
     }
 }

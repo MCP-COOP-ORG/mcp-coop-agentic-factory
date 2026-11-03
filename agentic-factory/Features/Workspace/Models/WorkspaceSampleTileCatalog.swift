@@ -22,7 +22,6 @@ public enum WorkspaceSampleTileCatalog {
         nonisolated static let eventsLabel = "Events"
         nonisolated static let commandsLabel = "Commands"
         nonisolated static let schemasLabel = "Schemas"
-        nonisolated static let tokensLabel = "Tokens"
         nonisolated static let sizeLabel = "Size"
         nonisolated static let rulesLabel = "Rules"
         nonisolated static let specsLabel = "Specs"
@@ -114,10 +113,7 @@ public enum WorkspaceSampleTileCatalog {
     nonisolated public static func makeDefaultAgentTiles(
         for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
     ) -> [InfoTileEntity] {
-        let subAgentCount = agents.filter {
-            if case .subAgent = $0 { return true }
-            return false
-        }.count
+        let subAgentCount = agents.filter(\.isSubAgent).count
 
         return agents.map { agent in
             switch agent {

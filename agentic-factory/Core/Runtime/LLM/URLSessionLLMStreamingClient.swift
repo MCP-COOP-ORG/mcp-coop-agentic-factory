@@ -44,6 +44,32 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
     private static let userRole = "user"
     private static let assistantRole = "assistant"
     private static let systemRole = "system"
+    private static let defaultStreamErrorModelTitle = "LLM"
+    private static let nonHTTPResponseErrorMessage = "Invalid non-HTTP response from server."
+    private static let unknownOpenAISSEErrorMessage = "Unknown LLM SSE stream error"
+    private static let unknownAnthropicSSEErrorMessage = "Unknown Anthropic SSE stream error"
+
+    private enum JSONKeys {
+        static let error = "error"
+        static let message = "message"
+        static let detail = "detail"
+        static let code = "code"
+        static let type = "type"
+        static let choices = "choices"
+        static let delta = "delta"
+        static let content = "content"
+        static let text = "text"
+    }
+
+    private enum HTTPStatus {
+        static let successRange = 200...299
+        static let unauthorized = 401
+        static let paymentRequired = 402
+        static let forbidden = 403
+        static let tooManyRequests = 429
+        static let defaultServerError = 500
+        static let serverErrorRange = 500...599
+    }
 
     // MARK: - Зависимости
 
@@ -60,8 +86,7 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let cleanKey = request.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !cleanKey.isEmpty else {
+                    guard let cleanKey = request.apiKey.trimmedNonEmpty else {
                         throw LLMRuntimeError.missingAPIKey(modelTitle: request.model.title)
                     }
 
@@ -75,10 +100,10 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
                     let (bytes, response) = try await session.bytes(for: urlRequest)
 
                     guard let httpResponse = response as? HTTPURLResponse else {
-                        throw LLMRuntimeError.networkFailure(message: "Invalid non-HTTP response from server.")
+                        throw LLMRuntimeError.networkFailure(message: Self.nonHTTPResponseErrorMessage)
                     }
 
-                    guard (200...299).contains(httpResponse.statusCode) else {
+                    guard HTTPStatus.successRange.contains(httpResponse.statusCode) else {
                         let error = try await parseHTTPError(
                             httpResponse: httpResponse,
                             bytes: bytes,
@@ -115,8 +140,7 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         _ line: String,
         wireProtocol: LLMWireProtocolKind
     ) throws(LLMRuntimeError) -> String? {
-        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty || trimmed.hasPrefix(commentPrefix) {
+        guard let trimmed = line.trimmedNonEmpty, !trimmed.hasPrefix(commentPrefix) else {
             return nil
         }
 
@@ -124,11 +148,7 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         let payload: String
         if trimmed.hasPrefix(sseDataPrefix) {
             let rawPayload = trimmed.dropFirst(sseDataPrefix.count)
-            if rawPayload.hasPrefix(" ") {
-                payload = String(rawPayload.dropFirst())
-            } else {
-                payload = String(rawPayload)
-            }
+            payload = rawPayload.hasPrefix(" ") ? String(rawPayload.dropFirst()) : String(rawPayload)
         } else if trimmed.hasPrefix(sseEventPrefix) {
             // Служебные строки framing-событий (например, "event: content_block_delta") не несут текста
             return nil
@@ -146,33 +166,27 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         }
 
         // Проверяем наличие ошибки в теле SSE-сообщения
-        if let errorDict = json["error"] as? [String: Any] {
-            let message = (errorDict["message"] as? String) ?? "Unknown LLM SSE stream error"
-            let code = errorDict["code"] as? Int ?? 500
-            if code == 401 || code == 403 {
-                throw .authenticationFailed(modelTitle: "LLM", message: message)
-            } else if code == 429 || code == 402 {
-                throw .rateLimitedOrQuotaExhausted(statusCode: code, message: message)
-            } else {
-                throw .serverError(statusCode: code, message: message)
-            }
+        if let errorDict = json[JSONKeys.error] as? [String: Any] {
+            let message = (errorDict[JSONKeys.message] as? String) ?? unknownOpenAISSEErrorMessage
+            let code = (errorDict[JSONKeys.code] as? Int) ?? HTTPStatus.defaultServerError
+            throw mapStatusCodeToError(code, modelTitle: defaultStreamErrorModelTitle, message: message)
         }
 
-        if let type = json["type"] as? String, type == "error" {
-            let message = (json["message"] as? String) ?? "Unknown Anthropic SSE stream error"
-            throw .serverError(statusCode: 500, message: message)
+        if let type = json[JSONKeys.type] as? String, type == JSONKeys.error {
+            let message = (json[JSONKeys.message] as? String) ?? unknownAnthropicSSEErrorMessage
+            throw .serverError(statusCode: HTTPStatus.defaultServerError, message: message)
         }
 
         switch wireProtocol {
         case .openAICompatible:
-            if let choices = json["choices"] as? [[String: Any]], let firstChoice = choices.first {
-                if let delta = firstChoice["delta"] as? [String: Any],
-                   let content = delta["content"] as? String,
+            if let choices = json[JSONKeys.choices] as? [[String: Any]], let firstChoice = choices.first {
+                if let delta = firstChoice[JSONKeys.delta] as? [String: Any],
+                   let content = delta[JSONKeys.content] as? String,
                    !content.isEmpty {
                     return content
                 }
-                if let message = firstChoice["message"] as? [String: Any],
-                   let content = message["content"] as? String,
+                if let message = firstChoice[JSONKeys.message] as? [String: Any],
+                   let content = message[JSONKeys.content] as? String,
                    !content.isEmpty {
                     return content
                 }
@@ -180,8 +194,8 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
             return nil
 
         case .anthropicMessages:
-            if let delta = json["delta"] as? [String: Any],
-               let text = delta["text"] as? String,
+            if let delta = json[JSONKeys.delta] as? [String: Any],
+               let text = delta[JSONKeys.text] as? String,
                !text.isEmpty {
                 return text
             }
@@ -210,13 +224,16 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
             }
 
             var messagesPayload: [OpenAIChatPayload.Message] = []
-            if let systemPrompt = request.systemPrompt?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !systemPrompt.isEmpty {
+            if let systemPrompt = request.systemPrompt?.trimmedNonEmpty {
                 messagesPayload.append(OpenAIChatPayload.Message(role: Self.systemRole, content: systemPrompt))
             }
             for message in request.messages {
-                let role = (message.role == .user) ? Self.userRole : Self.assistantRole
-                messagesPayload.append(OpenAIChatPayload.Message(role: role, content: message.content))
+                messagesPayload.append(
+                    OpenAIChatPayload.Message(
+                        role: Self.wireRole(for: message.role),
+                        content: message.content
+                    )
+                )
             }
 
             let payload = OpenAIChatPayload(
@@ -230,25 +247,45 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
             urlRequest.setValue(apiKey, forHTTPHeaderField: Self.anthropicAPIKeyHeader)
             urlRequest.setValue(Self.anthropicVersionValue, forHTTPHeaderField: Self.anthropicVersionHeader)
 
-            let cleanSystem = request.systemPrompt?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let systemPromptValue = (cleanSystem?.isEmpty == false) ? cleanSystem : nil
-
             let messagesPayload = request.messages.map { message in
-                let role = (message.role == .user) ? Self.userRole : Self.assistantRole
-                return AnthropicChatPayload.Message(role: role, content: message.content)
+                AnthropicChatPayload.Message(
+                    role: Self.wireRole(for: message.role),
+                    content: message.content
+                )
             }
 
             let payload = AnthropicChatPayload(
                 model: request.model.modelIdentifier,
                 maxTokens: Self.anthropicMaxTokens,
                 stream: true,
-                system: systemPromptValue,
+                system: request.systemPrompt?.trimmedNonEmpty,
                 messages: messagesPayload
             )
             urlRequest.httpBody = try JSONEncoder().encode(payload)
         }
 
         return urlRequest
+    }
+
+    private static func wireRole(for role: ConversationMessageRole) -> String {
+        role == .user ? userRole : assistantRole
+    }
+
+    private static func mapStatusCodeToError(
+        _ statusCode: Int,
+        modelTitle: String,
+        message: String
+    ) -> LLMRuntimeError {
+        switch statusCode {
+        case HTTPStatus.unauthorized, HTTPStatus.forbidden:
+            return .authenticationFailed(modelTitle: modelTitle, message: message)
+        case HTTPStatus.paymentRequired, HTTPStatus.tooManyRequests:
+            return .rateLimitedOrQuotaExhausted(statusCode: statusCode, message: message)
+        case HTTPStatus.serverErrorRange:
+            return .serverError(statusCode: statusCode, message: message)
+        default:
+            return .networkFailure(message: "HTTP \(statusCode): \(message)")
+        }
     }
 
     // MARK: - Обработка HTTP-ошибок (4xx, 5xx)
@@ -278,18 +315,7 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
 
         let extractedMessage = extractErrorMessage(from: errorBody)
         let message = extractedMessage ?? (errorBody.isEmpty ? HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode) : errorBody)
-
-        let statusCode = httpResponse.statusCode
-        switch statusCode {
-        case 401, 403:
-            return .authenticationFailed(modelTitle: modelTitle, message: message)
-        case 402, 429:
-            return .rateLimitedOrQuotaExhausted(statusCode: statusCode, message: message)
-        case 500...599:
-            return .serverError(statusCode: statusCode, message: message)
-        default:
-            return .networkFailure(message: "HTTP \(statusCode): \(message)")
-        }
+        return Self.mapStatusCodeToError(httpResponse.statusCode, modelTitle: modelTitle, message: message)
     }
 
     private func extractErrorMessage(from body: String) -> String? {
@@ -298,25 +324,19 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
             return nil
         }
 
-        if let errorDict = json["error"] as? [String: Any] {
-            if let message = errorDict["message"] as? String, !message.isEmpty {
+        if let errorDict = json[JSONKeys.error] as? [String: Any] {
+            if let message = (errorDict[JSONKeys.message] as? String)?.trimmedNonEmpty {
                 return message
             }
-            if let detail = errorDict["detail"] as? String, !detail.isEmpty {
+            if let detail = (errorDict[JSONKeys.detail] as? String)?.trimmedNonEmpty {
                 return detail
             }
         }
 
-        if let message = json["message"] as? String, !message.isEmpty {
-            return message
-        }
-
-        if let detail = json["detail"] as? String, !detail.isEmpty {
-            return detail
-        }
-
-        if let errorString = json["error"] as? String, !errorString.isEmpty {
-            return errorString
+        for key in [JSONKeys.message, JSONKeys.detail, JSONKeys.error] {
+            if let value = (json[key] as? String)?.trimmedNonEmpty {
+                return value
+            }
         }
 
         return nil

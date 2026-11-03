@@ -24,13 +24,12 @@ struct ModelsSettingsView: View {
     @State private var apiKeyText: String = ""
     @State private var selectedTag: AgentModelModuleKind = .thinking
     @State private var isDefaultToggle: Bool = false
-    @FocusState private var isProviderFieldFocused: Bool
 
     private var canSaveModel: Bool {
-        !titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !providerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !modelIDText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !apiKeyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        titleText.trimmedNonEmpty != nil
+            && providerText.trimmedNonEmpty != nil
+            && modelIDText.trimmedNonEmpty != nil
+            && apiKeyText.trimmedNonEmpty != nil
     }
 
     var body: some View {
@@ -136,7 +135,6 @@ struct ModelsSettingsView: View {
             SettingsRowView(title: AppStrings.settingsModelsFieldProviderLabel) {
                 TextField(AppStrings.settingsModelsFieldProviderPlaceholder, text: $providerText)
                     .textFieldStyle(.roundedBorder)
-                    .focused($isProviderFieldFocused)
                     .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsProviderField)
             }
 
@@ -182,15 +180,19 @@ struct ModelsSettingsView: View {
     }
 
     private func saveNewModel() {
-        guard canSaveModel else { return }
+        guard let title = titleText.trimmedNonEmpty,
+              let provider = providerText.trimmedNonEmpty,
+              let modelIdentifier = modelIDText.trimmedNonEmpty,
+              let key = apiKeyText.trimmedNonEmpty else {
+            return
+        }
         let descriptor = LLMModelDescriptor(
-            title: titleText.trimmingCharacters(in: .whitespacesAndNewlines),
-            provider: providerText.trimmingCharacters(in: .whitespacesAndNewlines),
-            modelIdentifier: modelIDText.trimmingCharacters(in: .whitespacesAndNewlines),
+            title: title,
+            provider: provider,
+            modelIdentifier: modelIdentifier,
             recommendedTag: selectedTag,
             isDefault: isDefaultToggle
         )
-        let key = apiKeyText.trimmingCharacters(in: .whitespacesAndNewlines)
         onSaveModel?(descriptor, key)
 
         // Очищаем форму после успешного добавления

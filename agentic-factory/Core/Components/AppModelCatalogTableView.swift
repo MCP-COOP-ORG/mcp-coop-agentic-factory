@@ -138,7 +138,7 @@ public struct AppModelCatalogTableView<TrailingAccessory: View>: View {
                     }
                 }
 
-                Text("\(model.provider) • \(model.modelIdentifier)")
+                Text("\(model.provider)\(InfoTileSyntaxTokens.metadataBulletSeparator)\(model.modelIdentifier)")
                     .font(theme.typography.logMessage)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)

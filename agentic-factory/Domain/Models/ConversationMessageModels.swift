@@ -36,8 +36,8 @@ public struct ConversationMessage: Identifiable, Sendable, Equatable {
 }
 
 public extension String {
-    /// Возвращает текст без крайних пробелов и переносов строк (`DRY` для `PromptComposer` и `AgentOutput`).
-    var trimmedNonEmpty: String? {
+    /// Возвращает текст без крайних пробелов и переносов строк (`DRY` для `Domain`, `Core` и `Features`).
+    nonisolated var trimmedNonEmpty: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }

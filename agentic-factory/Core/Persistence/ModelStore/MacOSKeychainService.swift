@@ -105,24 +105,14 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
             return
         }
 
-        let account = modelID.uuidString
-
         // Удаляем предыдущую запись, если она уже существовала
-        let deleteQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: account
-        ]
+        let deleteQuery = baseKeychainQuery(for: modelID)
         SecItemDelete(deleteQuery as CFDictionary)
 
         // Добавляем новую запись с флагом kSecAttrAccessibleAfterFirstUnlock
-        let addQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: account,
-            kSecValueData as String: Data(apiKey.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
-        ]
+        var addQuery = deleteQuery
+        addQuery[kSecValueData as String] = Data(apiKey.utf8)
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
 
         let status = SecItemAdd(addQuery as CFDictionary, nil)
         guard status == errSecSuccess else {
@@ -136,14 +126,9 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
             return try fallbackInMemoryStore.loadAPIKey(forModelID: modelID)
         }
 
-        let account = modelID.uuidString
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
+        var query = baseKeychainQuery(for: modelID)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
 
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
@@ -170,18 +155,20 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
             return
         }
 
-        let account = modelID.uuidString
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: account
-        ]
-
+        let query = baseKeychainQuery(for: modelID)
         let status = SecItemDelete(query as CFDictionary)
         if status == errSecItemNotFound || status == errSecSuccess {
             return
         }
 
         throw KeychainError.osStatusError(status, message: "Failed to delete API key from macOS Keychain")
+    }
+
+    private func baseKeychainQuery(for modelID: UUID) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: serviceName,
+            kSecAttrAccount as String: modelID.uuidString
+        ]
     }
 }

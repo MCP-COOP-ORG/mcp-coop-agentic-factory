@@ -117,24 +117,18 @@ public final class WorkspaceRuntimeCoordinator {
     /// Сохраняет или обновляет модель в `models.json`, записывает API-ключ в `Keychain` и уведомляет UI (`AC-2`, `AC-3`).
     public func saveModel(_ descriptor: LLMModelDescriptor, apiKey: String) {
         try? keychainStore.saveAPIKey(apiKey, forModelID: descriptor.id)
-        modelCatalogConfiguration.upsertModel(descriptor)
-        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
-        onModelCatalogDidChange?(modelCatalogConfiguration)
+        mutateModelCatalog { $0.upsertModel(descriptor) }
     }
 
     /// Назначает указанную модель глобальной моделью по умолчанию (`Default` — `AC-3`).
     public func setDefaultModel(id: UUID) {
-        modelCatalogConfiguration.setDefaultModel(id: id)
-        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
-        onModelCatalogDidChange?(modelCatalogConfiguration)
+        mutateModelCatalog { $0.setDefaultModel(id: id) }
     }
 
     /// Удаляет модель из `models.json`, очищает её ключ из `Keychain` и удаляет ссылки из всех цепочек модулей (`AC-2`, `AC-3`).
     public func deleteModel(id: UUID) {
         try? keychainStore.deleteAPIKey(forModelID: id)
-        modelCatalogConfiguration.removeModel(id: id)
-        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
-        onModelCatalogDidChange?(modelCatalogConfiguration)
+        mutateModelCatalog { $0.removeModel(id: id) }
     }
 
     /// Включает или выключает модель в цепочке фолбэка указанного агента и когнитивного модуля (`[THK]`, `[DEC]`, `[EXC]` — `AC-4`).
@@ -144,12 +138,13 @@ public final class WorkspaceRuntimeCoordinator {
         for actorTag: AgentActorTag,
         module: AgentModelModuleKind
     ) {
-        modelCatalogConfiguration.setModelEnabled(
-            isEnabled,
-            modelID: modelID,
-            for: actorTag,
-            module: module
-        )
+        mutateModelCatalog {
+            $0.setModelEnabled(isEnabled, modelID: modelID, for: actorTag, module: module)
+        }
+    }
+
+    private func mutateModelCatalog(_ mutate: (inout LLMModelCatalogConfiguration) -> Void) {
+        mutate(&modelCatalogConfiguration)
         try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
         onModelCatalogDidChange?(modelCatalogConfiguration)
     }

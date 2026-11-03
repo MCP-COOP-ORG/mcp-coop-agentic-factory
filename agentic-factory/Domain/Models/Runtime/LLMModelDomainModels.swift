@@ -20,6 +20,8 @@ nonisolated public enum AgentModelModuleKind: String, CaseIterable, Identifiable
 
     public var id: String { rawValue }
 
+    private static let tileIDInfix = "_pipeline_model_"
+
     /// Код модуля в квадратных скобках для UI-плитки (`[THK]`, `[DEC]`, `[EXC]`).
     public var bracketedBadge: String {
         InfoTileSyntaxTokens.formatBracketedCode(rawValue)
@@ -38,14 +40,14 @@ nonisolated public enum AgentModelModuleKind: String, CaseIterable, Identifiable
 
     /// Генерирует детерминированный ID плитки модуля для конкретного агента (`"MA_pipeline_model_thk"`).
     public func tileID(for actorTag: AgentActorTag) -> String {
-        "\(actorTag.code)_pipeline_model_\(rawValue.lowercased())"
+        "\(actorTag.code)\(Self.tileIDInfix)\(rawValue.lowercased())"
     }
 
     /// Восстанавливает тип когнитивного модуля по ID плитки (например, `"MA_pipeline_model_thk"` -> `.thinking`).
     public static func moduleKind(fromTileID tileID: String) -> AgentModelModuleKind? {
         let normalizedID = tileID.lowercased()
         for kind in allCases {
-            let suffix = "_pipeline_model_\(kind.rawValue.lowercased())"
+            let suffix = "\(tileIDInfix)\(kind.rawValue.lowercased())"
             if normalizedID.hasSuffix(suffix) {
                 return kind
             }
@@ -77,7 +79,7 @@ nonisolated public enum LLMWireProtocolKind: String, Sendable, Equatable, Hashab
     case anthropicMessages
 }
 
-// MARK: - AC-5: Резолвер канонических эндпоинтов и сетевых протоколов
+// MARK: - AC-5: Резолвер канонических эндпоинтов и сетевых протоколов (OCP / DRY / Zero Magic)
 
 /// Утилита разрешения URL-эндпоинта и протокола обмена по названию провайдера или прямому URL.
 nonisolated public enum LLMProviderEndpointResolver: Sendable {
@@ -89,26 +91,53 @@ nonisolated public enum LLMProviderEndpointResolver: Sendable {
     public static let groqChatCompletionsURLString = "https://api.groq.com/openai/v1/chat/completions"
     public static let mistralChatCompletionsURLString = "https://api.mistral.ai/v1/chat/completions"
 
-    private static let defaultChatCompletionsPath = "/v1/chat/completions"
-    private static let anthropicMessagesPath = "/v1/messages"
+    private enum Tokens {
+        static let httpSchemePrefix = "http://"
+        static let httpsSchemePrefix = "https://"
+        static let rootPath = "/"
+        static let defaultChatCompletionsPath = "/v1/chat/completions"
+        static let anthropicMessagesPath = "/v1/messages"
+        static let anthropicKeyword = "anthropic"
+
+        static let openRouterKey = "openrouter"
+        static let openAIKey = "openai"
+        static let anthropicKey = "anthropic"
+        static let googleGeminiKey = "google gemini"
+        static let geminiAliasKey = "gemini"
+        static let googleAliasKey = "google"
+        static let deepSeekKey = "deepseek"
+        static let groqKey = "groq"
+        static let mistralKey = "mistral"
+    }
+
+    private static let canonicalEndpointsByAlias: [String: (urlString: String, wireProtocol: LLMWireProtocolKind)] = [
+        Tokens.openRouterKey: (openRouterChatCompletionsURLString, .openAICompatible),
+        Tokens.openAIKey: (openAIChatCompletionsURLString, .openAICompatible),
+        Tokens.anthropicKey: (anthropicMessagesURLString, .anthropicMessages),
+        Tokens.googleGeminiKey: (googleGeminiOpenAICompatibleURLString, .openAICompatible),
+        Tokens.geminiAliasKey: (googleGeminiOpenAICompatibleURLString, .openAICompatible),
+        Tokens.googleAliasKey: (googleGeminiOpenAICompatibleURLString, .openAICompatible),
+        Tokens.deepSeekKey: (deepSeekChatCompletionsURLString, .openAICompatible),
+        Tokens.groqKey: (groqChatCompletionsURLString, .openAICompatible),
+        Tokens.mistralKey: (mistralChatCompletionsURLString, .openAICompatible)
+    ]
 
     /// Разрешает эндпоинт и протокол по имени провайдера или прямому HTTP(S) URL.
     public static func resolve(provider: String) throws(LLMRuntimeError) -> (endpointURL: URL, wireProtocol: LLMWireProtocolKind) {
-        let trimmed = provider.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+        guard let trimmed = provider.trimmedNonEmpty else {
             throw .invalidEndpoint(provider: provider)
         }
 
         let lowercased = trimmed.lowercased()
 
         // Прямой ввод кастомного URL (например, Ollama, vLLM, локальный прокси или кастомный gateway)
-        if lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") {
+        if lowercased.hasPrefix(Tokens.httpSchemePrefix) || lowercased.hasPrefix(Tokens.httpsSchemePrefix) {
             guard var components = URLComponents(string: trimmed), let host = components.host, !host.isEmpty else {
                 throw .invalidEndpoint(provider: provider)
             }
-            let isAnthropic = host.contains("anthropic") || components.path.contains("anthropic")
-            if components.path.isEmpty || components.path == "/" {
-                components.path = isAnthropic ? anthropicMessagesPath : defaultChatCompletionsPath
+            let isAnthropic = host.contains(Tokens.anthropicKeyword) || components.path.contains(Tokens.anthropicKeyword)
+            if components.path.isEmpty || components.path == Tokens.rootPath {
+                components.path = isAnthropic ? Tokens.anthropicMessagesPath : Tokens.defaultChatCompletionsPath
             }
             guard let resolvedURL = components.url else {
                 throw .invalidEndpoint(provider: provider)
@@ -117,57 +146,25 @@ nonisolated public enum LLMProviderEndpointResolver: Sendable {
             return (endpointURL: resolvedURL, wireProtocol: protocolKind)
         }
 
-        // Сопоставление с известными пресетами и провайдерами
-        switch lowercased {
-        case "openrouter":
-            guard let url = URL(string: openRouterChatCompletionsURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
+        // Декларативное сопоставление по таблице канонических провайдеров (с фолбэком на шлюз OpenRouter)
+        let descriptor = canonicalEndpointsByAlias[lowercased]
+            ?? (urlString: openRouterChatCompletionsURLString, wireProtocol: .openAICompatible)
+        return try makeEndpoint(
+            urlString: descriptor.urlString,
+            wireProtocol: descriptor.wireProtocol,
+            provider: provider
+        )
+    }
 
-        case "openai":
-            guard let url = URL(string: openAIChatCompletionsURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
-
-        case "anthropic":
-            guard let url = URL(string: anthropicMessagesURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .anthropicMessages)
-
-        case "google gemini", "gemini", "google":
-            guard let url = URL(string: googleGeminiOpenAICompatibleURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
-
-        case "deepseek":
-            guard let url = URL(string: deepSeekChatCompletionsURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
-
-        case "groq":
-            guard let url = URL(string: groqChatCompletionsURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
-
-        case "mistral":
-            guard let url = URL(string: mistralChatCompletionsURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
-
-        default:
-            // Для любого другого пользовательского имени по умолчанию используется совместимый OpenRouter шлюз
-            guard let url = URL(string: openRouterChatCompletionsURLString) else {
-                throw .invalidEndpoint(provider: provider)
-            }
-            return (endpointURL: url, wireProtocol: .openAICompatible)
+    private static func makeEndpoint(
+        urlString: String,
+        wireProtocol: LLMWireProtocolKind,
+        provider: String
+    ) throws(LLMRuntimeError) -> (endpointURL: URL, wireProtocol: LLMWireProtocolKind) {
+        guard let url = URL(string: urlString) else {
+            throw .invalidEndpoint(provider: provider)
         }
+        return (endpointURL: url, wireProtocol: wireProtocol)
     }
 }
 
