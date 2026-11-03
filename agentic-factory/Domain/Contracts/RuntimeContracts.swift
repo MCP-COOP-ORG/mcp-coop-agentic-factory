@@ -149,7 +149,13 @@ nonisolated public struct KnowledgeBaseIndexingSink: Sendable {
     }
 }
 
-// MARK: - AC-2, AC-5: Контракты каталога моделей, Keychain-хранилища ключей и потокового клиента
+// MARK: - AC-2, AC-3, AC-5: Контракты каталога моделей, манифестов агентов, Keychain-хранилища ключей и потокового клиента
+
+/// Контракт персистентного хранения конфигурации каталога манифестов агентов (`~/.mcp-coop/config/agents.json` — `AC-3`).
+nonisolated public protocol AgentCatalogStoring: Sendable {
+    func loadCatalogConfiguration() throws -> AgentCatalogConfiguration
+    func saveCatalogConfiguration(_ configuration: AgentCatalogConfiguration) throws
+}
 
 /// Контракт персистентного хранения конфигурации каталога моделей и цепочек модулей агентов (`~/.mcp-coop/config/models.json` — `AC-2`).
 nonisolated public protocol LLMModelCatalogStoring: Sendable {

@@ -30,6 +30,7 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let configFileName = "config.json"
     public static let mcpConfigFileName = "mcp_config.json"
     public static let modelsConfigFileName = "models.json"
+    public static let agentsConfigFileName = "agents.json"
     public static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
 
     // MARK: - Форматы имён файлов сессий и блобов (AC-7)
@@ -156,6 +157,14 @@ nonisolated public enum SandboxTokens: Sendable {
     ) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL)
             .appendingPathComponent(modelsConfigFileName, isDirectory: false)
+    }
+
+    /// Возвращает путь к файлу конфигурации агентов `~/.mcp-coop/config/agents.json` (`AC-3`).
+    public static func agentsConfigFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(agentsConfigFileName, isDirectory: false)
     }
 
     /// Возвращает директорию плагинов `~/.mcp-coop/config/plugins`.
@@ -288,5 +297,38 @@ nonisolated public enum SandboxTokens: Sendable {
             0,
             Int(components.seconds * millisecondsPerSecond + components.attoseconds / attosecondsPerMillisecond)
         )
+    }
+
+    // MARK: - Универсальная сериализация JSON-конфигураций (AC-2, AC-3)
+
+    /// Универсальный метод десериализации JSON-конфигурации из указанного файла.
+    /// Если файл не существует, возвращает дефолтное значение `defaultValue()`.
+    public static func loadJSONConfig<T: Decodable>(
+        from fileURL: URL,
+        defaultValue: @autoclosure () -> T
+    ) throws -> T {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return defaultValue()
+        }
+
+        let data = try Data(contentsOf: fileURL)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(T.self, from: data)
+    }
+
+    /// Универсальный метод сериализации JSON-конфигурации в файл с гарантией прав `0o700` на родительскую директорию.
+    public static func saveJSONConfig<T: Encodable>(
+        _ value: T,
+        to fileURL: URL,
+        inDirectory directoryURL: URL
+    ) throws {
+        try ensureOwnerOnlyDirectory(at: directoryURL)
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(value)
+        try data.write(to: fileURL, options: .atomic)
     }
 }

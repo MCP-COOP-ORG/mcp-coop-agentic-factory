@@ -259,11 +259,17 @@ nonisolated public protocol InfoTilePresentable: Identifiable, Sendable, Equatab
     var bottomAccessory: InfoTileBottomAccessory { get }
     /// Список чипов-тегов второй строки (с авто-переносом и тултипами).
     var tags: [InfoTileTagItem] { get }
+    /// Опциональный детальный текст тултипа для кнопки `i` (`bottomAccessory == .info` — AC-4).
+    var infoTooltip: String? { get }
 
     /// Возвращает копию сущности с обновлённым режимом закрепления (`pinMode`).
     func withPinMode(_ newPinMode: InfoTilePinMode) -> Self
     /// Возвращает копию сущности с обновлённым статусом активности и верхним слотом.
     func withActivity(isActive: Bool, topAccessory: InfoTileTopAccessory?) -> Self
+}
+
+extension InfoTilePresentable {
+    nonisolated public var infoTooltip: String? { nil }
 }
 
 // MARK: - Универсальная доменная сущность плитки (InfoTileEntity)
@@ -278,6 +284,7 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
     public private(set) var topAccessory: InfoTileTopAccessory
     public let bottomAccessory: InfoTileBottomAccessory
     public private(set) var tags: [InfoTileTagItem]
+    public let infoTooltip: String?
 
     public init(
         id: String,
@@ -288,7 +295,8 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         isActive: Bool = false,
         topAccessory: InfoTileTopAccessory = .activityRing(activeCount: nil, isSpinning: false),
         bottomAccessory: InfoTileBottomAccessory = .info,
-        tags: [InfoTileTagItem]
+        tags: [InfoTileTagItem],
+        infoTooltip: String? = nil
     ) {
         self.id = id
         self.codeBadge = codeBadge.map { InfoTileSyntaxTokens.formatBracketedCode($0) }
@@ -299,6 +307,7 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         self.topAccessory = topAccessory
         self.bottomAccessory = bottomAccessory
         self.tags = tags
+        self.infoTooltip = infoTooltip
     }
 
     /// Единая точка копирования с изменением полей состояния (без дублирования полного инициализатора).

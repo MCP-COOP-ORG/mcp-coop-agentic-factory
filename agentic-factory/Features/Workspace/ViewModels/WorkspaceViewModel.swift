@@ -82,8 +82,9 @@ public final class WorkspaceViewModel {
     /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`).
     public var onPromptSubmitted: ((AgentActorTag, String, [String]) -> Void)?
 
-    // MARK: - Конфигурация каталога моделей и активный поповер модуля (AC-1..AC-4)
+    // MARK: - Конфигурация каталогов агентов и моделей и активный поповер модуля (AC-1..AC-4)
 
+    public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
     public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
     public var activeModelPopoverModule: AgentModelModuleKind? = nil
 
@@ -238,7 +239,21 @@ public final class WorkspaceViewModel {
         activeSession.updateTileListState(newState, for: column.tab, kind: kind)
     }
 
-    // MARK: - Управление моделями и поповером модулей (AC-1..AC-4)
+    // MARK: - Управление каталогом агентов, моделями и поповером модулей (AC-1..AC-4)
+
+    /// Применяет обновлённую конфигурацию каталога агентов (`agents.json`) к списку плиток колонки `Agents` с сохранением пинов и статуса активности (`AC-1`, `AC-4`).
+    public func applyAgentCatalogConfiguration(_ configuration: AgentCatalogConfiguration) {
+        agentCatalogConfiguration = configuration
+        let freshTiles = WorkspaceSampleTileCatalog.makeDefaultAgentTiles(
+            for: availableAgents,
+            catalog: configuration
+        )
+        agentTileListState = Self.mergeRuntimeTileState(
+            freshTiles: freshTiles,
+            preservingFrom: agentTileListState,
+            fallbackSelectedID: selectedAgent.id
+        )
+    }
 
     /// Применяет обновлённую конфигурацию каталога моделей LLM ко всем сессиям агентов рабочей области (AC-1, AC-4).
     public func applyModelCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) {
@@ -247,7 +262,6 @@ public final class WorkspaceViewModel {
         for agent in availableAgents {
             guard let session = sessionsByAgent[agent] else { continue }
             let currentTileState = session.tileListState(for: .pipeline, kind: .models)
-            let currentTileMap = Dictionary(uniqueKeysWithValues: currentTileState.items.map { ($0.id, $0) })
             let freshTiles = WorkspaceSampleTileCatalog.makeModelModuleTiles(
                 for: agent,
                 catalog: configuration,
@@ -256,21 +270,34 @@ public final class WorkspaceViewModel {
                 primarySuffix: AppStrings.workspaceModelPrimarySuffix,
                 fallbackSuffix: AppStrings.workspaceModelFallbackSuffix
             )
-            let mergedTiles = freshTiles.map { tile -> InfoTileEntity in
-                guard let existing = currentTileMap[tile.id] else { return tile }
-                var merged = tile
-                if case .configurable = tile.pinMode, case .configurable = existing.pinMode {
-                    merged = merged.withPinMode(existing.pinMode)
-                }
-                merged = merged.withActivity(isActive: existing.isActive, topAccessory: existing.topAccessory)
-                return merged
-            }
-            let updatedTileState = InfoTileListState(
-                items: mergedTiles,
-                selectedID: currentTileState.selectedID
+            let updatedTileState = Self.mergeRuntimeTileState(
+                freshTiles: freshTiles,
+                preservingFrom: currentTileState
             )
             session.updateTileListState(updatedTileState, for: .pipeline, kind: .models)
         }
+    }
+
+    /// Единый хелпер слияния свежесгенерированных плиток с текущим рантайм-состоянием списка (сохраняет пользовательские булавки `.configurable` и статус активности без дублирования циклов — `100% DRY`).
+    nonisolated private static func mergeRuntimeTileState(
+        freshTiles: [InfoTileEntity],
+        preservingFrom currentState: InfoTileListState<InfoTileEntity>,
+        fallbackSelectedID: String? = nil
+    ) -> InfoTileListState<InfoTileEntity> {
+        let currentTileMap = Dictionary(uniqueKeysWithValues: currentState.items.map { ($0.id, $0) })
+        let mergedTiles = freshTiles.map { tile -> InfoTileEntity in
+            guard let existing = currentTileMap[tile.id] else { return tile }
+            var merged = tile
+            if case .configurable = tile.pinMode, case .configurable = existing.pinMode {
+                merged = merged.withPinMode(existing.pinMode)
+            }
+            merged = merged.withActivity(isActive: existing.isActive, topAccessory: existing.topAccessory)
+            return merged
+        }
+        return InfoTileListState(
+            items: mergedTiles,
+            selectedID: currentState.selectedID ?? fallbackSelectedID
+        )
     }
 
     /// Обрабатывает нажатие на верхний слот плитки (`+`) в колонке.
@@ -483,8 +510,9 @@ public final class WorkspaceViewModel {
     // MARK: - Канонические плитки агентов по умолчанию (Agents Column Default Tiles)
 
     nonisolated public static func makeDefaultAgentTiles(
-        for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+        for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
+        catalog: AgentCatalogConfiguration = .defaultOrchestratorConfiguration()
     ) -> [InfoTileEntity] {
-        WorkspaceSampleTileCatalog.makeDefaultAgentTiles(for: agents)
+        WorkspaceSampleTileCatalog.makeDefaultAgentTiles(for: agents, catalog: catalog)
     }
 }

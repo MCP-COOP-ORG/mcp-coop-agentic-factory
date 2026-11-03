@@ -24,6 +24,7 @@ public final class WorkspaceRuntimeCoordinator {
     public var catalogService: SessionCatalogService { kernel.catalogService }
     private let profileStore: any AppProfileStoring
     private let modelCatalogStore: any LLMModelCatalogStoring
+    private let agentCatalogStore: any AgentCatalogStoring
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
     private let telemetrySinkID: String
@@ -44,6 +45,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Текущая конфигурация каталога моделей LLM и цепочек фолбэка (`~/.mcp-coop/config/models.json` — `AC-2`).
     public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
+
+    /// Текущая конфигурация каталога манифестов агентов (`~/.mcp-coop/config/agents.json` — `AC-2`, `AC-3`).
+    public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
 
     /// Накопленные за время жизни координатора записи логов рантайма.
     public private(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
@@ -66,6 +70,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации конфигурации каталога моделей и цепочек модулей с `WorkspaceViewModel` (`AC-1..AC-4`).
     public var onModelCatalogDidChange: ((LLMModelCatalogConfiguration) -> Void)?
 
+    /// Колбэк синхронизации каталога агентов с представлением рабочей области (`AC-3`).
+    public var onAgentCatalogDidChange: ((AgentCatalogConfiguration) -> Void)?
+
     /// Колбэк изменения статуса потоковой генерации ответа для агента (`actorTag`, `isStreaming`, `failureStatus` — `AC-8`).
     public var onStreamingStateChanged: ((AgentActorTag, Bool, InfoTileStatus?) -> Void)?
 
@@ -84,6 +91,7 @@ public final class WorkspaceRuntimeCoordinator {
         kernel: AgentKernel = AgentKernel(),
         profileStore: (any AppProfileStoring)? = nil,
         modelCatalogStore: any LLMModelCatalogStoring = ModelCatalogStore(),
+        agentCatalogStore: any AgentCatalogStoring = AgentCatalogStore(),
         keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
@@ -91,9 +99,11 @@ public final class WorkspaceRuntimeCoordinator {
         self.kernel = kernel
         self.profileStore = profileStore ?? AppProfileStore.shared
         self.modelCatalogStore = modelCatalogStore
+        self.agentCatalogStore = agentCatalogStore
         self.keychainStore = keychainStore
         self.llmClient = llmClient
         self.modelCatalogConfiguration = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        self.agentCatalogConfiguration = (try? agentCatalogStore.loadCatalogConfiguration()) ?? .defaultOrchestratorConfiguration()
         self.onLogRecordEmitted = onLogRecordEmitted
         self.telemetrySinkID = "\(Self.telemetrySinkIDPrefix)\(UUID().uuidString)"
 
@@ -104,6 +114,14 @@ public final class WorkspaceRuntimeCoordinator {
             await mainActorHandler(event)
         }
         kernel.eventBus.registerKnowledgeBaseSink(sink)
+    }
+
+    // MARK: - Управление каталогом агентов и манифестов (AC-2, AC-3)
+
+    /// Загружает конфигурацию каталога агентов из `agents.json` и синхронизирует UI (`AC-3`).
+    public func loadAgentCatalog() {
+        agentCatalogConfiguration = (try? agentCatalogStore.loadCatalogConfiguration()) ?? .defaultOrchestratorConfiguration()
+        onAgentCatalogDidChange?(agentCatalogConfiguration)
     }
 
     // MARK: - Управление каталогом моделей LLM и цепочками модулей [THK]/[DEC]/[EXC] (AC-2, AC-3, AC-4)
@@ -282,10 +300,12 @@ public final class WorkspaceRuntimeCoordinator {
                     throw LLMRuntimeError.missingAPIKey(modelTitle: model.title)
                 }
 
+                let systemPrompt = agentCatalogConfiguration.manifest(for: actorTag).systemPrompt.trimmedNonEmpty
                 let request = LLMChatRequest(
                     model: model,
                     apiKey: apiKey,
-                    messages: chatMessages
+                    messages: chatMessages,
+                    systemPrompt: systemPrompt
                 )
 
                 var accumulatedResponse = ""

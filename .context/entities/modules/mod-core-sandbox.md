@@ -17,6 +17,7 @@ source_files:
   - "agentic-factory/Core/Sandbox/Execution/CleanEnvironmentBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/SandboxProcessRunner.swift"
   - "agentic-factory/Core/Persistence/AppProfileStore.swift"
+  - "agentic-factory/Core/Persistence/AgentStore/AgentCatalogStore.swift"
   - "agentic-factory/Core/Persistence/ModelStore/ModelCatalogStore.swift"
   - "agentic-factory/Core/Persistence/ModelStore/MacOSKeychainService.swift"
   - "agentic-factory/Core/Persistence/SessionStore/AgentEventBus.swift"

@@ -34,26 +34,18 @@ nonisolated public struct ModelCatalogStore: LLMModelCatalogStoring, Sendable {
     /// Загружает текущую конфигурацию каталога моделей из `models.json`.
     /// Если файл не существует, возвращает пустую конфигурацию `LLMModelCatalogConfiguration()`.
     public func loadCatalogConfiguration() throws -> LLMModelCatalogConfiguration {
-        let fileURL = configFileURL
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            return LLMModelCatalogConfiguration()
-        }
-
-        let data = try Data(contentsOf: fileURL)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(LLMModelCatalogConfiguration.self, from: data)
+        try SandboxTokens.loadJSONConfig(
+            from: configFileURL,
+            defaultValue: LLMModelCatalogConfiguration()
+        )
     }
 
     /// Сохраняет обновлённую конфигурацию каталога моделей в `models.json` с гарантией прав `0o700` на директорию.
     public func saveCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) throws {
-        try SandboxTokens.ensureOwnerOnlyDirectory(at: configRootURL)
-
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(configuration)
-        let fileURL = configFileURL
-        try data.write(to: fileURL, options: .atomic)
+        try SandboxTokens.saveJSONConfig(
+            configuration,
+            to: configFileURL,
+            inDirectory: configRootURL
+        )
     }
 }

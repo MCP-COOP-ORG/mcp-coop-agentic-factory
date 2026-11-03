@@ -187,7 +187,7 @@ struct AppInfoTileView<Item: InfoTilePresentable>: View {
             bottomSlotButton(
                 systemName: AppSymbols.tileInfo,
                 hoverColor: theme.statusInfo,
-                tooltip: AppStrings.tileInfoTooltip
+                tooltip: item.infoTooltip ?? AppStrings.tileInfoTooltip
             )
 
         case let .icon(systemName):

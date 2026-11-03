@@ -13,6 +13,7 @@
 - [[dec-2026-11-02-runtime-sandbox-architecture]] — Offline `AgentKernel` Actor, Two-Tier Process Sandbox (`Seatbelt` + `Micro-VM` adapter), Filesystem Boundary (`Scratch 0o700`, `CVE-2026-48124` protected path locks, `git worktree` / APFS CoW snapshots), Dual-Contour Hooks (`BuiltInSessionStartHook` + `SHA-256` external script gate), and Per-Agent Append-Only `JSONL` Event Store (`AC-1 .. AC-10`).
 - [[con-sidebar-projects-conversations]] — Sidebar Projects & Conversations SDD Contract (`AC-1 .. AC-10`).
 - [[con-runtime-llm-models]] — Cognitive Model Modules (`[THK]/[DEC]/[EXC]`), User Model Catalog, Keychain & Live SSE Streaming SDD Contract (`AC-1 .. AC-9`).
+- [[con-runtime-agent-manifest]] — Default Orchestrator (`[MA]`), AAIF Agent Manifest Schema (`agents.json`), Harness Commands & System Prompt Injection SDD Contract (`AC-1 .. AC-7`).
 
 ## Core Modules (`agentic-factory/Core`)
 - [[mod-core-theme]] — Theme engine (`ThemeManager`), `ThemePalette` protocol (`statusSuccess`, `statusInfo`, `statusWarning`, `statusError`, `accentViolet`, `accentTeal`, `statusBadgeCutout`), zero-byte `ThemeDimensions` facade (`Common`, `Sidebar`, `Workspace`, `Tile`, `Prompt`, `Inspector`, `Settings`, `Preview`), zero-byte `ThemeTypography` (`changeStatusBadgeIcon = 18pt`, `sidebarRelativeTime`, Info Tile typography), `AppSymbols`, `AppAnimations` (including flat tile state tokens and 45° pin angle), `WarmGraphiteTheme`, `LightTheme`.

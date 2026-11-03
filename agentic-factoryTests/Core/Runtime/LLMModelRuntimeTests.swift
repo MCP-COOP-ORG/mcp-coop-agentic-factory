@@ -215,6 +215,70 @@ struct LLMModelRuntimeTests {
         #expect(updatedTiles[0].tags.first?.detailItems.count == 2)
     }
 
+    @Test("AC-2, AC-3, AC-4: AgentCatalogStore initializes default [MA] Orchestrator manifest in agents.json with 0o700 permissions and persists custom updates")
+    func agentCatalogStoreInitializesDefaultManifestAndPersistsUpdates() throws {
+        let tempHomeURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer { try? FileManager.default.removeItem(at: tempHomeURL) }
+
+        let catalogStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
+        let configFileURL = catalogStore.configFileURL
+        let configDirURL = catalogStore.configRootURL
+
+        // До первой загрузки файл agents.json ещё не существует
+        #expect(!FileManager.default.fileExists(atPath: configFileURL.path))
+
+        // 1. Первая загрузка автоматически инициализирует дефолтный манифест [MA] Orchestrator и сохраняет agents.json на диск (AC-2, AC-3)
+        let initialConfig = try catalogStore.loadCatalogConfiguration()
+        #expect(FileManager.default.fileExists(atPath: configFileURL.path))
+        #expect(initialConfig.schemaVersion == AgentManifestDescriptor.defaultSchemaVersion)
+        #expect(initialConfig.agents.count == 1)
+
+        let mainAgent = initialConfig.agents[0]
+        #expect(mainAgent.actorTag == .mainAgent)
+        #expect(mainAgent.name == AgentActorTag.defaultMainAgentRoleTitle)
+        #expect(mainAgent.description == AgentManifestDescriptor.defaultOrchestratorDescription)
+        #expect(mainAgent.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
+        #expect(mainAgent.capabilities.streamingSupported == true)
+        #expect(mainAgent.capabilities.subagentSpawningSupported == true)
+        #expect(mainAgent.capabilities.harnessMutationSupported == true)
+        #expect(mainAgent.capabilities.sandboxExecutionSupported == true)
+        #expect(mainAgent.boundSkills == AgentManifestDescriptor.defaultOrchestratorBoundSkills)
+        #expect(mainAgent.boundMCPServers == AgentManifestDescriptor.defaultOrchestratorBoundMCPServers)
+
+        // Проверяем наличие всех 5 базовых команд харнеса (AC-2, AC-4)
+        let commands = mainAgent.harnessCommands
+        #expect(commands.count == AgentHarnessCommandKind.allCases.count)
+        for kind in AgentHarnessCommandKind.allCases {
+            let command = commands.first(where: { $0.id == kind.rawValue })
+            #expect(command != nil)
+            #expect(command?.summary == kind.defaultSummary)
+            #expect(command?.isEnabled == true)
+        }
+
+        // Проверяем права 0o700 на родительскую директорию config (Zero Magic Tokens)
+        let dirAttributes = try FileManager.default.attributesOfItem(atPath: configDirURL.path)
+        let dirPermissions = (dirAttributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        #expect((dirPermissions & SandboxTestSupport.permissionMask) == SandboxTokens.ownerOnlyDirectoryPermissions)
+
+        // 2. Модификация и сохранение кастомного systemPrompt с проверкой Round-Trip
+        var updatedConfig = initialConfig
+        var updatedMainAgent = mainAgent
+        let customPrompt = "Custom system prompt for testing orchestrator behavior"
+        updatedMainAgent.systemPrompt = customPrompt
+        updatedConfig.upsertAgent(updatedMainAgent)
+
+        try catalogStore.saveCatalogConfiguration(updatedConfig)
+
+        // Создаём новый экземпляр store для имитации перезапуска приложения
+        let reloadedStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
+        let reloadedConfig = try reloadedStore.loadCatalogConfiguration()
+        #expect(reloadedConfig.agents.count == 1)
+        let reloadedMainAgent = reloadedConfig.manifest(for: .mainAgent)
+        #expect(reloadedMainAgent.systemPrompt == customPrompt)
+        #expect(reloadedMainAgent.name == AgentActorTag.defaultMainAgentRoleTitle)
+        #expect(reloadedMainAgent.harnessCommands.count == AgentHarnessCommandKind.allCases.count)
+    }
+
     @Test("AC-5, AC-6, AC-7, AC-8: WorkspaceRuntimeCoordinator streams via [THK], falls back on 429 error, persists response in JSONL, and replays multi-turn conversation")
     @MainActor
     func coordinatorStreamsFallbackAndPersistsMultiTurnHistory() async throws {
@@ -231,6 +295,7 @@ struct LLMModelRuntimeTests {
 
         try await AppProfileStore.withIsolatedTestStore { _, profileStore in
             let catalogStore = ModelCatalogStore(homeDirectoryURL: tempHomeURL)
+            let agentCatalogStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
             let keychainStore = InMemoryKeychainStore()
             let mockClient = MockLLMStreamingClient()
             let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
@@ -244,6 +309,7 @@ struct LLMModelRuntimeTests {
                 kernel: kernel,
                 profileStore: profileStore,
                 modelCatalogStore: catalogStore,
+                agentCatalogStore: agentCatalogStore,
                 keychainStore: keychainStore,
                 llmClient: mockClient
             )
@@ -327,6 +393,8 @@ struct LLMModelRuntimeTests {
             #expect(lastRequest?.messages[0] == LLMChatMessage(role: .user, content: Self.firstUserPrompt))
             #expect(lastRequest?.messages[1] == LLMChatMessage(role: .agent, content: Self.expectedResponseTurn1))
             #expect(lastRequest?.messages[2] == LLMChatMessage(role: .user, content: Self.secondUserPrompt))
+            #expect(mockClient.recordedRequests.first?.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
+            #expect(lastRequest?.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
 
             // Имитируем перезапуск приложения: новый координатор + новая WorkspaceViewModel полностью восстанавливают весь диалог (4 сообщения) из JSONL (AC-7)
             let restartedKernel = AgentKernel(
@@ -338,6 +406,7 @@ struct LLMModelRuntimeTests {
                 kernel: restartedKernel,
                 profileStore: profileStore,
                 modelCatalogStore: catalogStore,
+                agentCatalogStore: agentCatalogStore,
                 keychainStore: keychainStore,
                 llmClient: mockClient
             )

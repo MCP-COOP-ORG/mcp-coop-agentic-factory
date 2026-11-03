@@ -285,7 +285,7 @@ enum UITestTokens {
     /// Канонические русские заголовки (`ru`) для проверки переключения языка в UI-тестах.
     /// Идентификаторы и подписи образцовых плиток каталога (`WorkspaceSampleTileCatalog`).
     enum SampleTiles {
-        static let agentCodes: [String] = ["MA", "SA-1", "SA-2", "SA-3"]
+        static let agentCodes: [String] = ["MA"]
         static let pipelinePreToolHookTileID = "MA_pipeline_hook_pre_tool"
         static let pipelineModelThkTileID = "MA_pipeline_model_thk"
         static let pipelineModelDecTileID = "MA_pipeline_model_dec"

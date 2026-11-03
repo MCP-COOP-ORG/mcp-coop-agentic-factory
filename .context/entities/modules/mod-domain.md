@@ -12,6 +12,7 @@ source_files:
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/AgentManifestDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentSessionEventModels.swift"
   - "agentic-factory/Domain/Models/Runtime/LLMModelDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/SandboxExecutionModels.swift"

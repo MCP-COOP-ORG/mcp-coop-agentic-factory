@@ -13,12 +13,12 @@ final class WorkspaceUITests: BaseUITestCase {
 
     /// Проверяет, что в шапке рабочей области (`Workspace`) расположен 3-вкладочный пикер (`Pipeline`, `Harness`, `Context`),
     /// под шапкой отображается верхняя область (высота под 3 плитки), разделённая по горизонтали без вертикальной разделительной линии на:
-    /// 1) левую безрамочную панель `Agents` (`250pt`) с центрированным компактным заголовком, вертикальным `ScrollView` и списком агентов (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`),
+    /// 1) левую безрамочную панель `Agents` (`250pt`) с центрированным компактным заголовком, вертикальным `ScrollView` и списком агентов (по умолчанию только `[MA] Orchestrator`, AC-1),
     /// 2) правый контейнер безрамочных колонок в том же едином каркасе (`Pipeline` = 3 колонки `Hooks`, `MCP`, `Models`; `Harness` = 3 колонки `Rules / Skills`, `MCP`, `Hooks`; `Context` = 1 колонка с центрированным подзаголовком `Context`),
     /// далее горизонтальная линия `1pt` с бейджем выбранного агента посередине и нижняя область (70%, min 300pt),
-    /// а переключение агентов сохраняет выбранный таб в памяти на время сессии.
+    /// а переключение вкладок Pipeline -> Harness -> Context -> Pipeline корректно обновляет колонки для [MA].
     @MainActor
-    func testWorkspaceHeaderTabsTopSplitAndAgentSessionGraph() throws {
+    func testWorkspaceRendersHeaderThreeTabSwitcherTopAndBottomSections() throws {
         let app = launchApp()
 
         let workspaceTitle = app.staticTexts[UITestTokens.IDs.workspaceTitle].firstMatch
@@ -87,9 +87,9 @@ final class WorkspaceUITests: BaseUITestCase {
         let subAgent2Row = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentSub2].firstMatch
         let subAgent3Row = app.descendants(matching: .any)[UITestTokens.IDs.workspaceAgentSub3].firstMatch
         XCTAssertTrue(mainAgentRow.exists, "Плитка агента [MA] должна присутствовать в списке Agents")
-        XCTAssertTrue(subAgent1Row.exists, "Плитка агента [SA-1] должна присутствовать в списке Agents")
-        XCTAssertTrue(subAgent2Row.exists, "Плитка агента [SA-2] должна присутствовать в списке Agents")
-        XCTAssertTrue(subAgent3Row.exists, "Плитка агента [SA-3] должна присутствовать в списке Agents")
+        XCTAssertFalse(subAgent1Row.exists, "Демо-саб-агент [SA-1] не должен отображаться при дефолтном запуске (AC-1)")
+        XCTAssertFalse(subAgent2Row.exists, "Демо-саб-агент [SA-2] не должен отображаться при дефолтном запуске (AC-1)")
+        XCTAssertFalse(subAgent3Row.exists, "Демо-саб-агент [SA-3] не должен отображаться при дефолтном запуске (AC-1)")
 
         // Проверка безрамочных колонок и их центрированных подзаголовков в правой области:
         // Pipeline -> 3 колонки (Hooks, MCP, Models)
@@ -121,6 +121,7 @@ final class WorkspaceUITests: BaseUITestCase {
         XCTAssertTrue(columnScroll0.exists)
         XCTAssertTrue(columnScroll1.exists)
         XCTAssertTrue(columnScroll2.exists)
+        XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
 
         // Harness -> 3 колонки (Rules / Skills, MCP, Hooks) для [MA]
         harnessTabButton.click()
@@ -137,15 +138,9 @@ final class WorkspaceUITests: BaseUITestCase {
             accuracy: UITestTokens.Metrics.headerCenterAlignmentTolerance,
             "Подзаголовок 1-й колонки Harness (Rules / Skills) должен быть по центру колонки"
         )
+        XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
 
-        // Переключаемся на [SA-1]: при первом входе агент стартует с Pipeline (Hooks, MCP, Models), а бейдж на линии меняется на [SA-1]
-        subAgent1Row.click()
-        XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.subAgent1Bracketed)
-        XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabPipeline)
-        XCTAssertTrue(column2.exists, "Для [SA-1] по умолчанию открывается Pipeline с 3 колонками")
-        XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnHooks)
-
-        // Для [SA-1] выбираем Context -> 1 колонка с центрированным подзаголовком Context
+        // Context -> 1 колонка с центрированным подзаголовком Context для [MA]
         contextTabButton.click()
         XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabContext)
         XCTAssertTrue(column0.exists, "На вкладке Context должна отображаться единственная колонка")
@@ -159,20 +154,16 @@ final class WorkspaceUITests: BaseUITestCase {
             accuracy: UITestTokens.Metrics.headerCenterAlignmentTolerance,
             "Подзаголовок одиночной колонки Context должен быть по центру колонки"
         )
-
-        // Возвращаемся на [MA]: восстанавливается его последний выбранный таб Harness (3 колонки: Rules / Skills, MCP, Hooks) и бейдж [MA]
-        mainAgentRow.click()
         XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
-        XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabHarness)
-        XCTAssertTrue(column2.exists, "При возврате на [MA] должен восстановиться таб Harness с 3 колонками")
-        XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnRulesAndSkills)
 
-        // Возвращаемся на [SA-1]: восстанавливается его последний выбранный таб Context (1 колонка) и бейдж [SA-1]
-        subAgent1Row.click()
-        XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.subAgent1Bracketed)
-        XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabContext)
-        XCTAssertFalse(column1.exists, "При возврате на [SA-1] должен восстановиться таб Context с 1 колонкой")
-        XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnContext)
+        // Возврат на Pipeline -> 3 колонки (Hooks, MCP, Models) для [MA]
+        pipelineTabButton.click()
+        XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabPipeline)
+        XCTAssertTrue(column0.exists, "При возврате на вкладку Pipeline должна отображаться 1-я колонка (Hooks)")
+        XCTAssertTrue(column1.exists, "При возврате на вкладку Pipeline должна отображаться 2-я колонка (MCP)")
+        XCTAssertTrue(column2.exists, "При возврате на вкладку Pipeline должна отображаться 3-я колонка (Models)")
+        XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnHooks)
+        XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
     }
 
     /// Проверяет, что у каждой плитки агента есть слот статуса, у плиток правых колонок — кнопка добавления `+`,

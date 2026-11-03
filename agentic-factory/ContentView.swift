@@ -157,6 +157,9 @@ private struct RootSplitView: View {
         coordinator.onConversationHistoryLoaded = { [weak workspaceVM] history in
             workspaceVM?.replaceConversationMessages(history)
         }
+        coordinator.onAgentCatalogDidChange = { [weak workspaceVM] configuration in
+            workspaceVM?.applyAgentCatalogConfiguration(configuration)
+        }
         coordinator.onModelCatalogDidChange = { [weak workspaceVM] configuration in
             workspaceVM?.applyModelCatalogConfiguration(configuration)
         }
@@ -234,6 +237,7 @@ private struct RootSplitView: View {
         workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs in
             Task { _ = try? await coordinator?.submitPrompt(prompt, actorTag: actorTag, activeHookTileIDs: hookTileIDs) }
         }
+        coordinator.loadAgentCatalog()
         coordinator.loadModelCatalog()
         let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs
         Task {

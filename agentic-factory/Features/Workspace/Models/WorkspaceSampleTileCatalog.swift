@@ -33,9 +33,7 @@ public enum WorkspaceSampleTileCatalog {
     // MARK: - Константы колонки Agents
 
     private enum AgentSampleTokens {
-        nonisolated static let primarySubAgentIndex = 1
-
-        /// Демонстрационные статусы саб-агентов: `SA-1` — предупреждение, `SA-2` — ошибка, остальные — покой.
+        /// Демонстрационные статусы саб-агентов для мульти-агентного тестового набора: `SA-1` — предупреждение, `SA-2` — ошибка, остальные — покой.
         nonisolated static let warningSubAgentIndex = 1
         nonisolated static let errorSubAgentIndex = 2
 
@@ -44,36 +42,6 @@ public enum WorkspaceSampleTileCatalog {
             if index == errorSubAgentIndex { return .status(.error) }
             return .activityRing(activeCount: nil, isSpinning: false)
         }
-        nonisolated static let mainAgentSkillsCount = 4
-        nonisolated static let mainAgentMCPCount = 3
-        nonisolated static let primarySubAgentSkillsCount = 3
-        nonisolated static let secondarySubAgentSkillsCount = 2
-        nonisolated static let subAgentMCPCount = 2
-
-        nonisolated static let mainAgentSkillDetails = [
-            "Clean Architecture",
-            "macOS 26 Liquid Glass",
-            "Swift 6 Concurrency",
-            "Context Memory Sync"
-        ]
-        nonisolated static let mainAgentMCPDetails = [
-            "xcode-tools",
-            "git-workspace",
-            "fs-indexer"
-        ]
-        nonisolated static let primarySubAgentSkillDetails = [
-            "Domain Modeling",
-            "SOLID Audit",
-            "Dependency Graph"
-        ]
-        nonisolated static let secondarySubAgentSkillDetails = [
-            "SwiftUI Layout",
-            "XCUITest Verification"
-        ]
-        nonisolated static let subAgentMCPDetails = [
-            "xcode-tools",
-            "git-workspace"
-        ]
     }
 
     // MARK: - Константы правых колонок (Pipeline / Harness / Context)
@@ -108,75 +76,53 @@ public enum WorkspaceSampleTileCatalog {
         nonisolated static let xcodeSchemasCount = 38
     }
 
-    // MARK: - Генерация плиток колонки Agents
+    // MARK: - Генерация плиток колонки Agents (AC-1, AC-4)
 
     nonisolated public static func makeDefaultAgentTiles(
-        for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+        for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
+        catalog: AgentCatalogConfiguration = .defaultOrchestratorConfiguration()
     ) -> [InfoTileEntity] {
         let subAgentCount = agents.filter(\.isSubAgent).count
 
         return agents.map { agent in
+            let manifest = catalog.manifest(for: agent)
+            let tags: [InfoTileTagItem] = [
+                InfoTileTagItem(
+                    category: .skills,
+                    label: TagTokens.skillsLabel,
+                    count: manifest.boundSkills.count,
+                    detailItems: manifest.boundSkills
+                ),
+                InfoTileTagItem(
+                    category: .mcp,
+                    label: TagTokens.mcpLabel,
+                    count: manifest.boundMCPServers.count,
+                    detailItems: manifest.boundMCPServers
+                )
+            ]
+            let topAccessory: InfoTileTopAccessory
             switch agent {
             case .mainAgent:
-                return InfoTileEntity(
-                    id: agent.id,
-                    codeBadge: agent.bracketedBadge,
-                    kind: .agent,
-                    title: agent.defaultRoleTitle,
-                    pinMode: agent.defaultPinMode,
-                    isActive: true,
-                    topAccessory: .activityRing(
-                        activeCount: subAgentCount > 0 ? subAgentCount : nil,
-                        isSpinning: true
-                    ),
-                    bottomAccessory: .info,
-                    tags: [
-                        InfoTileTagItem(
-                            category: .skills,
-                            label: TagTokens.skillsLabel,
-                            count: AgentSampleTokens.mainAgentSkillsCount,
-                            detailItems: AgentSampleTokens.mainAgentSkillDetails
-                        ),
-                        InfoTileTagItem(
-                            category: .mcp,
-                            label: TagTokens.mcpLabel,
-                            count: AgentSampleTokens.mainAgentMCPCount,
-                            detailItems: AgentSampleTokens.mainAgentMCPDetails
-                        )
-                    ]
+                topAccessory = .activityRing(
+                    activeCount: subAgentCount > 0 ? subAgentCount : nil,
+                    isSpinning: false
                 )
-
             case let .subAgent(index):
-                let isFirstSubAgent = index == AgentSampleTokens.primarySubAgentIndex
-                return InfoTileEntity(
-                    id: agent.id,
-                    codeBadge: agent.bracketedBadge,
-                    kind: .agent,
-                    title: agent.defaultRoleTitle,
-                    pinMode: agent.defaultPinMode,
-                    isActive: false,
-                    topAccessory: AgentSampleTokens.sampleStatusAccessory(forSubAgentIndex: index),
-                    bottomAccessory: .info,
-                    tags: [
-                        InfoTileTagItem(
-                            category: .skills,
-                            label: TagTokens.skillsLabel,
-                            count: isFirstSubAgent
-                                ? AgentSampleTokens.primarySubAgentSkillsCount
-                                : AgentSampleTokens.secondarySubAgentSkillsCount,
-                            detailItems: isFirstSubAgent
-                                ? AgentSampleTokens.primarySubAgentSkillDetails
-                                : AgentSampleTokens.secondarySubAgentSkillDetails
-                        ),
-                        InfoTileTagItem(
-                            category: .mcp,
-                            label: TagTokens.mcpLabel,
-                            count: AgentSampleTokens.subAgentMCPCount,
-                            detailItems: AgentSampleTokens.subAgentMCPDetails
-                        )
-                    ]
-                )
+                topAccessory = AgentSampleTokens.sampleStatusAccessory(forSubAgentIndex: index)
             }
+
+            return InfoTileEntity(
+                id: agent.id,
+                codeBadge: agent.bracketedBadge,
+                kind: .agent,
+                title: manifest.name,
+                pinMode: agent.defaultPinMode,
+                isActive: agent == .mainAgent,
+                topAccessory: topAccessory,
+                bottomAccessory: .info,
+                tags: tags,
+                infoTooltip: manifest.formattedInfoTooltip()
+            )
         }
     }
 

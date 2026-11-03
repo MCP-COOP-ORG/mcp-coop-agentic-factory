@@ -52,9 +52,9 @@ relations:
 Provides the central workspace column (`WorkspaceView`, 70% horizontal width) and the root horizontal split coordinator (`WorkspaceSplitView`, 70% `WorkspaceView` / 30% `InspectorView` with a minimum `200pt` width on `InspectorView`). Inside `WorkspaceView`, it renders:
 1. Unified header bar (persistent `Workspace` title on the left + centered `AppSegmentedTabPicker` for `Pipeline`, `Harness`, `Context` with SF Symbol icons).
 2. Top content section (`WorkspaceTopAreaView`, height = `topMinHeight` computed from tile tokens: snugly fits 3 tiles without scroll) split horizontally (without a vertical divider line) into:
-   - Left borderless `Agents` panel (`250pt`, `WorkspaceTopColumnScaffoldView`) featuring a centered `.compactSection` header (`Agents`) and vertically scrollable `AppInfoTileListView` with 4 default agents (`[MA]` Orchestrator locked at top, `[SA-1]` Architect, `[SA-2]` Developer, `[SA-3]` Reviewer). Only agent tiles can have `isActive == true`.
+   - Left borderless `Agents` panel (`250pt`, `WorkspaceTopColumnScaffoldView`) featuring a centered `.compactSection` header (`Agents`) and vertically scrollable `AppInfoTileListView` with the default `[MA] Orchestrator` agent locked at top (`.pinnedLocked`, idle activity ring `isSpinning: false`, dynamic tags and `i` tooltip from `AgentManifestDescriptor` in `~/.mcp-coop/config/agents.json`). Only agent tiles can have `isActive == true`.
    - Right multi-column area (`0...5` borderless columns) using the exact same `WorkspaceTopColumnScaffoldView` geometry and `AppInfoTileListView`:
-     - `Pipeline`: 3 columns (`Hooks` with 5 tiles, `MCP` with 3 tiles, `Models` with `[Decision]`, `[Thinking]`, `[Light]` tiles).
+     - `Pipeline`: 3 columns (`Hooks` with 5 tiles, `MCP` with 3 tiles, `Models` with `[THK]`, `[DEC]`, `[EXC]` cognitive module tiles).
      - `Harness`: 3 columns (`Rules / Skills` with 3 tiles, `MCP` with 2 tiles, `Hooks` with 5 tiles).
      - `Context`: 1 column (`Context` with 2 tiles).
 3. Horizontal `1pt` `WorkspaceSectionDividerView` showing the active agent badge (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`).

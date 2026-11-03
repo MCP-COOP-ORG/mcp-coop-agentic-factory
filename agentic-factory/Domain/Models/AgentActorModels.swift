@@ -28,8 +28,13 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
     nonisolated public static let defaultSubAgent3RoleTitle = "Reviewer"
     nonisolated public static let defaultSubAgentFallbackRolePrefix = "Worker"
 
-    /// Стандартный набор агентов рабочей области по умолчанию (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`).
+    /// Стандартный набор агентов рабочей области по умолчанию: только 1 реальный агент-оркестратор `[MA]` (AC-1).
     nonisolated public static let defaultWorkspaceAgents: [AgentActorTag] = [
+        .mainAgent
+    ]
+
+    /// Образцовый отряд агентов (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`) для мульти-агентных тестов и динамического спавна (AC-1, AC-7).
+    nonisolated public static let sampleMultiAgentSquad: [AgentActorTag] = [
         .mainAgent,
         .subAgent(index: 1),
         .subAgent(index: 2),
