@@ -17,7 +17,16 @@ import Observation
 @MainActor
 public final class PromptComposerViewModel {
     /// Текст промпта, введённый пользователем (с клавиатуры и/или голосом).
-    public var promptText: String
+    public var promptText: String {
+        didSet {
+            if promptText != oldValue {
+                onPromptTextChanged?(promptText)
+            }
+        }
+    }
+
+    /// Опциональный колбэк, вызываемый при любом изменении черновика текста промпта для сохранения в слепок чата (`AC-3`).
+    public var onPromptTextChanged: ((String) -> Void)?
 
     /// Показывает, находится ли нативное текстовое поле промпта в фокусе.
     public var isFocused: Bool = false

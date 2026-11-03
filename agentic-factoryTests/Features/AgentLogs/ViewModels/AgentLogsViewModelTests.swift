@@ -11,40 +11,61 @@ import Testing
 @Suite("AgentLogsViewModel Tests", .serialized)
 @MainActor
 struct AgentLogsViewModelTests {
+    private static let expectedSampleCount = AgentLogSampleCatalog.blueprints.count
+    private static let sampleLeadingPrefixCount = 5
+    private static let sampleErrorEntryIndex = 4
+    private static let subAgentIndex1 = 1
+    private static let subAgentIndex2 = 2
+    private static let subAgentIndex3 = 3
+    private static let invalidSubAgentIndex = 0
+    private static let sampleTooltipMessage = "Indexing MCP tools"
+    private static let expectedTooltipText = "[SA-1]: Indexing MCP tools"
+    private static let whitespaceOnlyMessage = "   \n "
+    private static let firstLogMessage = "First log entry"
+    private static let secondNewestRawMessage = "  Second newest log entry  "
+    private static let secondNewestTrimmedMessage = "Second newest log entry"
+    private static let oldestRecordMessage = "Oldest session start"
+    private static let middleRecordMessage = "Middle fallback warning"
+    private static let newestRecordMessage = "Newest response completed"
 
     @Test("Formats Main Agent [MA]: and Sub-Agent [SA-N]: badges and full tooltip text")
     func actorBadgeFormattingAndTooltip() {
-        #expect(AgentActorTag.mainAgent.code == "MA")
+        #expect(AgentActorTag.mainAgent.code == AgentActorTag.mainAgentCode)
         #expect(AgentActorTag.mainAgent.formattedBadge == "[MA]:")
 
-        #expect(AgentActorTag.subAgent(index: 1).code == "SA-1")
-        #expect(AgentActorTag.subAgent(index: 1).formattedBadge == "[SA-1]:")
+        #expect(AgentActorTag.subAgent(index: Self.subAgentIndex1).code == "SA-1")
+        #expect(AgentActorTag.subAgent(index: Self.subAgentIndex1).formattedBadge == "[SA-1]:")
 
-        #expect(AgentActorTag.subAgent(index: 2).code == "SA-2")
-        #expect(AgentActorTag.subAgent(index: 2).formattedBadge == "[SA-2]:")
+        #expect(AgentActorTag.subAgent(index: Self.subAgentIndex2).code == "SA-2")
+        #expect(AgentActorTag.subAgent(index: Self.subAgentIndex2).formattedBadge == "[SA-2]:")
 
         // Защита от некорректного индекса <= 0: нормализуется к SA-1
-        #expect(AgentActorTag.subAgent(index: 0).formattedBadge == "[SA-1]:")
+        #expect(AgentActorTag.subAgent(index: Self.invalidSubAgentIndex).formattedBadge == "[SA-1]:")
 
         let entry = AgentLogEntry(
             level: .info,
-            actorTag: .subAgent(index: 1),
-            message: "Indexing MCP tools"
+            actorTag: .subAgent(index: Self.subAgentIndex1),
+            message: Self.sampleTooltipMessage
         )
-        #expect(entry.fullTooltipText == "[SA-1]: Indexing MCP tools")
+        #expect(entry.fullTooltipText == Self.expectedTooltipText)
     }
 
-    @Test("Seeds 14 mixed log entries across all 4 AgentLogLevels in top-to-bottom order and filters by sort criterion")
-    func defaultSeedEntriesAndCriterionFiltering() {
-        let viewModel = AgentLogsViewModel()
+    @Test("Starts empty by default in runtime (no hardcoded sample logs) and filters explicit entries by sort criterion (AC-4)")
+    func defaultEmptyEntriesAndCriterionFiltering() {
+        let emptyViewModel = AgentLogsViewModel()
+        #expect(emptyViewModel.isResetSelected)
+        #expect(emptyViewModel.entries.isEmpty)
+        #expect(emptyViewModel.filteredEntries.isEmpty)
 
-        // На старте в режиме All отображаются все 14 перемешанных демонстрационных логов
+        let viewModel = AgentLogsViewModel(initialEntries: AgentLogsViewModel.defaultSampleEntries())
+
+        // При передаче эксплицитного набора в режиме All отображаются все 14 записей
         #expect(viewModel.isResetSelected)
-        #expect(viewModel.entries.count == 14)
-        #expect(viewModel.filteredEntries.count == 14)
+        #expect(viewModel.entries.count == Self.expectedSampleCount)
+        #expect(viewModel.filteredEntries.count == Self.expectedSampleCount)
 
         // Первые 4 элемента имеют перемешанный порядок: [.info, .success, .warning, .info], а 5-й — .error
-        #expect(Array(viewModel.entries.prefix(5).map(\.level)) == [.info, .success, .warning, .info, .error])
+        #expect(Array(viewModel.entries.prefix(Self.sampleLeadingPrefixCount).map(\.level)) == [.info, .success, .warning, .info, .error])
 
         // Фильтрация по каждому критерию оставляет только записи выбранного уровня, сохраняя их исходные ID
         for level in AgentLogLevel.allCases {
@@ -57,56 +78,75 @@ struct AgentLogsViewModelTests {
         // Сброс на All возвращает полный список из 14 логов
         viewModel.resetSort()
         #expect(viewModel.isResetSelected)
-        #expect(viewModel.filteredEntries.count == 14)
+        #expect(viewModel.filteredEntries.count == Self.expectedSampleCount)
     }
 
-    @Test("Reactively localizes default sample log messages in English and Russian while keeping stable UUIDs")
+    @Test("Reactively localizes sample log messages in English and Russian while keeping stable UUIDs")
     func localizedDefaultSampleMessagesAndStableIDs() {
         let shared = LanguageManager.shared
         let previousLanguage = shared.currentLanguage
         defer { shared.currentLanguage = previousLanguage }
 
-        let viewModel = AgentLogsViewModel()
-
         shared.currentLanguage = .english
-        let englishEntries = viewModel.entries
-        #expect(englishEntries.count == 14)
+        let englishEntries = AgentLogsViewModel.defaultSampleEntries()
+        #expect(englishEntries.count == Self.expectedSampleCount)
         #expect(englishEntries[0].message == AppStrings.agentLogsSampleInfo)
         #expect(englishEntries[1].message == AppStrings.agentLogsSampleSuccess)
         #expect(englishEntries[2].message == AppStrings.agentLogsSampleWarning)
-        #expect(englishEntries[4].message == AppStrings.agentLogsSampleError)
+        #expect(englishEntries[Self.sampleErrorEntryIndex].message == AppStrings.agentLogsSampleError)
 
         shared.currentLanguage = .russian
-        let russianEntries = viewModel.entries
-        #expect(russianEntries.count == 14)
+        let russianEntries = AgentLogsViewModel.defaultSampleEntries()
+        #expect(russianEntries.count == Self.expectedSampleCount)
         #expect(russianEntries[0].message == AppStrings.agentLogsSampleInfo)
         #expect(russianEntries[1].message == AppStrings.agentLogsSampleSuccess)
         #expect(russianEntries[2].message == AppStrings.agentLogsSampleWarning)
-        #expect(russianEntries[4].message == AppStrings.agentLogsSampleError)
+        #expect(russianEntries[Self.sampleErrorEntryIndex].message == AppStrings.agentLogsSampleError)
         #expect(englishEntries[0].message != russianEntries[0].message)
 
         // Стабильные UUID не меняются при смене языка и фильтрации, чтобы SwiftUI анимировал только добавляемые/удаляемые строки
         #expect(englishEntries.map(\.id) == russianEntries.map(\.id))
     }
 
-    @Test("Appending new logs, ignoring empty strings, resetting to defaults, and updating scroll fade state")
-    func appendEntriesAndScrollFadeManagement() {
-        let viewModel = AgentLogsViewModel(initialEntries: [])
+    @Test("Appending new logs inserts at index 0 (Newest-First), replaceWithRuntimeRecords reverses chronological JSONL logs, and reset clears list (AC-4)")
+    func appendEntriesNewestFirstAndRuntimeRecordsReplay() {
+        let viewModel = AgentLogsViewModel()
         #expect(viewModel.entries.isEmpty)
 
         // Пустые/пробельные строки игнорируются
-        #expect(viewModel.appendEntry(level: .info, actorTag: .mainAgent, message: "   \n ") == nil)
+        #expect(viewModel.appendEntry(level: .info, actorTag: .mainAgent, message: Self.whitespaceOnlyMessage) == nil)
         #expect(viewModel.entries.isEmpty)
 
-        let added = viewModel.appendEntry(
-            level: .error,
-            actorTag: .subAgent(index: 3),
-            message: "  Tool execution failed  "
+        let first = viewModel.appendEntry(
+            level: .info,
+            actorTag: .mainAgent,
+            message: Self.firstLogMessage
         )
-        #expect(added != nil)
-        #expect(viewModel.entries.count == 1)
-        #expect(viewModel.entries.first?.message == "Tool execution failed")
-        #expect(viewModel.entries.first?.actorTag == .subAgent(index: 3))
+        let second = viewModel.appendEntry(
+            level: .error,
+            actorTag: .subAgent(index: Self.subAgentIndex3),
+            message: Self.secondNewestRawMessage
+        )
+        #expect(first != nil)
+        #expect(second != nil)
+        #expect(viewModel.entries.count == 2)
+        // Самая свежая запись всегда на самом верху (index 0)
+        #expect(viewModel.entries[0].message == Self.secondNewestTrimmedMessage)
+        #expect(viewModel.entries[0].actorTag == .subAgent(index: Self.subAgentIndex3))
+        #expect(viewModel.entries[1].message == Self.firstLogMessage)
+
+        // Реплей хронологических записей из JSONL разворачивает их (свежие наверху)
+        let chronologicalRecords = [
+            AgentRuntimeLogRecord(level: .info, actorTag: .mainAgent, message: Self.oldestRecordMessage),
+            AgentRuntimeLogRecord(level: .warning, actorTag: .mainAgent, message: Self.middleRecordMessage),
+            AgentRuntimeLogRecord(level: .success, actorTag: .mainAgent, message: Self.newestRecordMessage)
+        ]
+        viewModel.replaceWithRuntimeRecords(chronologicalRecords)
+        #expect(viewModel.entries.map(\.message) == [
+            Self.newestRecordMessage,
+            Self.middleRecordMessage,
+            Self.oldestRecordMessage
+        ])
 
         // Проверка маски скролла
         #expect(viewModel.scrollFadeState == .hidden)
@@ -114,9 +154,9 @@ struct AgentLogsViewModelTests {
         viewModel.updateScrollFadeState(activeFade)
         #expect(viewModel.scrollFadeState == activeFade)
 
-        // Возврат к дефолтным демонстрационным записям сбрасывает список к 14 логам и очищает маску скролла
+        // Сброс очищает список логов к пустому дефолтному состоянию и сбрасывает маску скролла
         viewModel.resetToDefaultEntries()
-        #expect(viewModel.entries.count == 14)
+        #expect(viewModel.entries.isEmpty)
         #expect(viewModel.scrollFadeState == .hidden)
     }
 

@@ -27,6 +27,7 @@ public final class WorkspaceRuntimeCoordinator {
     private let agentCatalogStore: any AgentCatalogStoring
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
+    private let defaultSceneStateFileURL: URL
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -49,6 +50,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Текущая конфигурация каталога манифестов агентов (`~/.mcp-coop/config/agents.json` — `AC-2`, `AC-3`).
     public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
 
+    /// Дефолтное состояние сцены (`Workspace` + `Inspector`), сохранённое на диске для восстановления кликов даже без активного чата (`AC-6`).
+    public private(set) var defaultSceneStateConfiguration = PersistedSceneStateConfiguration()
+
     /// Накопленные за время жизни координатора записи логов рантайма.
     public private(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
 
@@ -61,8 +65,11 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк доставки реконструированной истории сообщений по каждому агенту при переключении или восстановлении сессии (`AC-5`, `AC-7`).
     public var onConversationHistoryLoaded: (([AgentActorTag: [ConversationMessage]]) -> Void)?
 
-    /// Колбэк полной замены списка логов инспектора при переключении сессии (`AC-5`, `AC-7`).
+    /// Колбэк полной замены списка логов инспектора при переключении сессии (`AC-4`, `AC-5`, `AC-7`).
     public var onSessionLogsReplaced: (([AgentRuntimeLogRecord]) -> Void)?
+
+    /// Колбэк восстановления персистентных слепков состояния `Workspace` и `Inspector` выбранного чата (`AC-3`, `AC-4`, `AC-5`, `AC-6`).
+    public var onSessionSceneStateLoaded: ((SessionWorkspaceSnapshot?, SessionInspectorSnapshot?) -> Void)?
 
     /// Колбэк синхронизации каталога проектов, манифестов сессий и `activeSessionID` с `SidebarViewModel`.
     public var onSidebarCatalogDidChange: (([ProjectResourceConfig], [AgentSessionManifest], UUID?) -> Void)?
@@ -94,6 +101,7 @@ public final class WorkspaceRuntimeCoordinator {
         agentCatalogStore: any AgentCatalogStoring = AgentCatalogStore(),
         keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
+        defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
     ) {
         self.kernel = kernel
@@ -102,8 +110,10 @@ public final class WorkspaceRuntimeCoordinator {
         self.agentCatalogStore = agentCatalogStore
         self.keychainStore = keychainStore
         self.llmClient = llmClient
+        self.defaultSceneStateFileURL = defaultSceneStateFileURL
         self.modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
         self.agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
+        self.defaultSceneStateConfiguration = Self.readDefaultSceneState(from: defaultSceneStateFileURL)
         self.onLogRecordEmitted = onLogRecordEmitted
         self.telemetrySinkID = "\(Self.telemetrySinkIDPrefix)\(UUID().uuidString)"
 
@@ -168,7 +178,7 @@ public final class WorkspaceRuntimeCoordinator {
         mutateModelCatalog { $0.removeModel(id: id) }
     }
 
-    /// Включает или выключает модель в цепочке фолбэка указанного агента и когнитивного модуля (`[THK]`, `[DEC]`, `[EXC]` — `AC-4`).
+    /// Включает или выключает модель в цепочке фолбэка указанного агента и когнитивного модуля (`[THK]`, `[DEC]`, `[EXC]` — `AC-1`, `AC-2`, `AC-4`).
     public func setModelEnabled(
         _ isEnabled: Bool,
         modelID: UUID,
@@ -178,12 +188,93 @@ public final class WorkspaceRuntimeCoordinator {
         mutateModelCatalog {
             $0.setModelEnabled(isEnabled, modelID: modelID, for: actorTag, module: module)
         }
+        let updatedChains = modelCatalogConfiguration.moduleChainsByAgent
+        if defaultSceneStateConfiguration.workspaceSnapshot != nil {
+            defaultSceneStateConfiguration.workspaceSnapshot?.moduleChainsByAgent = updatedChains
+        }
+        persistSceneStateAndManifest { manifest in
+            var snapshot = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot(selectedAgentCode: actorTag.code)
+            snapshot.moduleChainsByAgent = updatedChains
+            manifest.workspaceSnapshot = snapshot
+        }
     }
 
     private func mutateModelCatalog(_ mutate: (inout LLMModelCatalogConfiguration) -> Void) {
         mutate(&modelCatalogConfiguration)
         try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
         onModelCatalogDidChange?(modelCatalogConfiguration)
+    }
+
+    // MARK: - Персистентность состояния Workspace и Inspector для каждого чата (AC-3, AC-4, AC-5, AC-6)
+
+    /// Сохраняет слепок состояния `Workspace` в `manifest.json` текущей активной сессии и в локальный кэш сцены (`AC-3`, `AC-6`).
+    public func saveActiveSessionWorkspaceSnapshot(_ snapshot: SessionWorkspaceSnapshot) {
+        var enrichedSnapshot = snapshot
+        enrichedSnapshot.moduleChainsByAgent = modelCatalogConfiguration.moduleChainsByAgent
+        defaultSceneStateConfiguration.workspaceSnapshot = enrichedSnapshot
+        persistSceneStateAndManifest { [enrichedSnapshot] manifest in
+            manifest.workspaceSnapshot = enrichedSnapshot
+        }
+    }
+
+    /// Сохраняет слепок состояния `Inspector` в `manifest.json` текущей активной сессии и в локальный кэш сцены (`AC-4`, `AC-6`).
+    public func saveActiveSessionInspectorSnapshot(_ snapshot: SessionInspectorSnapshot) {
+        defaultSceneStateConfiguration.inspectorSnapshot = snapshot
+        persistSceneStateAndManifest { manifest in
+            manifest.inspectorSnapshot = snapshot
+        }
+    }
+
+    private func persistSceneStateAndManifest(
+        _ mutateManifest: @escaping @Sendable (inout AgentSessionManifest) -> Void
+    ) {
+        Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
+        guard let sessionID = activeSessionID else {
+            return
+        }
+        Task {
+            _ = try? await kernel.updateSessionManifest(sessionID: sessionID, mutate: mutateManifest)
+        }
+    }
+
+    /// Восстанавливает при запуске приложения либо последнюю активную (или самую свежую неархивную) сессию с диска,
+    /// либо сохранённый слепок сцены `workspace-scene-state.json`, если сессий ещё нет (`AC-5`, `AC-6`).
+    public func bootstrapInitialCatalogAndSession(activeHookTileIDs: [String] = []) async {
+        projects = (try? catalogService.loadAllProjects()) ?? []
+        sessionManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
+
+        let preferredID = profileStore.lastActiveSessionID
+        let targetSessionID: UUID?
+        if let preferredID, sessionManifests.contains(where: { $0.sessionID == preferredID && !$0.isArchived }) {
+            targetSessionID = preferredID
+        } else {
+            targetSessionID = sessionManifests.first(where: { !$0.isArchived })?.sessionID
+        }
+
+        if let targetSessionID {
+            profileStore.lastActiveSessionID = targetSessionID
+            _ = try? await restoreLastOrStartSession(activeHookTileIDs: activeHookTileIDs)
+        } else {
+            if let savedChains = defaultSceneStateConfiguration.workspaceSnapshot?.moduleChainsByAgent {
+                mutateModelCatalog { $0.moduleChainsByAgent = savedChains }
+            }
+            onSessionSceneStateLoaded?(
+                defaultSceneStateConfiguration.workspaceSnapshot,
+                defaultSceneStateConfiguration.inspectorSnapshot
+            )
+            onSidebarCatalogDidChange?(projects, sessionManifests, activeSessionID)
+        }
+    }
+
+    private static func readDefaultSceneState(from fileURL: URL) -> PersistedSceneStateConfiguration {
+        (try? SandboxTokens.loadJSONConfig(
+            from: fileURL,
+            defaultValue: PersistedSceneStateConfiguration()
+        )) ?? PersistedSceneStateConfiguration()
+    }
+
+    private static func saveDefaultSceneState(_ configuration: PersistedSceneStateConfiguration, to fileURL: URL) {
+        try? SandboxTokens.saveJSONConfig(configuration, to: fileURL)
     }
 
     // MARK: - Синхронизация каталога Sidebar (Projects & Conversations)
@@ -252,6 +343,7 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> [AgentHookDecision] {
+        let wasUninitialized = (activeAuthority == nil)
         let decisions = try await kernel.submitUserPrompt(
             prompt,
             actorTag: actorTag,
@@ -261,6 +353,23 @@ public final class WorkspaceRuntimeCoordinator {
         lastHookDecisions = decisions
         if activeAuthority == nil {
             activeAuthority = await kernel.state.activeAuthority
+        }
+        if let currentSessionID = activeAuthority?.sessionID {
+            profileStore.lastActiveSessionID = currentSessionID
+            if wasUninitialized {
+                let initialWorkspace = defaultSceneStateConfiguration.workspaceSnapshot
+                let initialInspector = defaultSceneStateConfiguration.inspectorSnapshot
+                if initialWorkspace != nil || initialInspector != nil {
+                    _ = try? await kernel.updateSessionManifest(sessionID: currentSessionID) { manifest in
+                        if manifest.workspaceSnapshot == nil {
+                            manifest.workspaceSnapshot = initialWorkspace
+                        }
+                        if manifest.inspectorSnapshot == nil {
+                            manifest.inspectorSnapshot = initialInspector
+                        }
+                    }
+                }
+            }
         }
         await refreshSidebarCatalog()
 
@@ -527,6 +636,24 @@ public final class WorkspaceRuntimeCoordinator {
     }
 
     private func replaySessionStateAndRefreshCatalog(for sessionID: UUID) async {
+        let manifest = try? await catalogService.sessionStore.loadManifest(sessionID: sessionID)
+        let sessionWorkspaceSnapshot = manifest?.workspaceSnapshot
+        let sessionInspectorSnapshot = manifest?.inspectorSnapshot
+
+        let restoredChains = sessionWorkspaceSnapshot?.moduleChainsByAgent ?? [:]
+        if modelCatalogConfiguration.moduleChainsByAgent != restoredChains {
+            mutateModelCatalog { $0.moduleChainsByAgent = restoredChains }
+        } else {
+            onModelCatalogDidChange?(modelCatalogConfiguration)
+        }
+
+        defaultSceneStateConfiguration = PersistedSceneStateConfiguration(
+            workspaceSnapshot: sessionWorkspaceSnapshot,
+            inspectorSnapshot: sessionInspectorSnapshot
+        )
+        Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
+        onSessionSceneStateLoaded?(sessionWorkspaceSnapshot, sessionInspectorSnapshot)
+
         let history = (try? await catalogService.loadConversationHistory(sessionID: sessionID)) ?? [:]
         onConversationHistoryLoaded?(history)
 
@@ -548,6 +675,7 @@ public final class WorkspaceRuntimeCoordinator {
         switch event.payload {
         case let .sessionStarted(authority):
             activeAuthority = authority
+            profileStore.lastActiveSessionID = authority.sessionID
 
         case let .hookExecuted(decision, _):
             lastHookDecisions.append(decision)

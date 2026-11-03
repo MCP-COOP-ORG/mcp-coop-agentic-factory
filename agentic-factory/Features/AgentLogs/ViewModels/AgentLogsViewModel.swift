@@ -22,17 +22,17 @@ public final class AgentLogsViewModel: InspectorStreamTabViewModelDelegating {
     }
 
     public static func makeDefaultSampleItems() -> [AgentLogEntry] {
-        defaultSampleEntries()
+        []
     }
 
     /// Унифицированная модель капсульной сортировки, фильтрации и скролл-маски вкладки (`DRY`).
     public let tabViewModel: InspectorTabFeatureViewModel<AgentLogLevel>
 
-    /// Пользовательский (переопределённый или динамически накопленный) список записей логов.
-    /// Если `nil`, отображается реактивно локализуемый стартовый набор из 14 перемешанных демонстрационных записей.
+    /// Пользовательский (переопределённый или динамически накопленный) список записей логов текущей сессии.
+    /// По умолчанию пуст (`nil` -> `[]`), чтобы в рантайме отображались исключительно реальные логи активного чата (`AC-4`).
     public var customItemsStorage: [AgentLogEntry]?
 
-    /// Полный упорядоченный сверху вниз список записей логов ИИ-агента.
+    /// Полный упорядоченный по актуальности сверху вниз (`Newest-First`) список записей логов ИИ-агента.
     public var entries: [AgentLogEntry] {
         streamItems
     }
@@ -64,14 +64,20 @@ public final class AgentLogsViewModel: InspectorStreamTabViewModelDelegating {
         self.customItemsStorage = initialEntries
     }
 
-    // MARK: - Управление потоком логов
+    // MARK: - Управление потоком логов (Newest-First: свежие записи всегда наверху — AC-4)
 
     /// Заменяет текущий список записей логов на переданный массив.
     public func setEntries(_ newEntries: [AgentLogEntry]) {
         replaceStreamItems(newEntries)
     }
 
-    /// Добавляет новую запись лога в поток (сверху вниз в конец текущего списка).
+    /// Заменяет список логов хронологическими записями рантайма из `JSONL`, разворачивая их так,
+    /// чтобы самые свежие события находились вверху списка (`index 0` — `AC-4`).
+    public func replaceWithRuntimeRecords(_ records: [AgentRuntimeLogRecord]) {
+        setEntries(records.reversed().map(AgentLogEntry.init(runtimeRecord:)))
+    }
+
+    /// Добавляет новую запись лога в самое начало потока (`at: 0`), чтобы свежие логи всегда появлялись вверху без необходимости скроллить (`AC-4`).
     @discardableResult
     public func appendEntry(
         level: AgentLogLevel,
@@ -83,12 +89,12 @@ public final class AgentLogsViewModel: InspectorStreamTabViewModelDelegating {
         }
         var current = entries
         let entry = AgentLogEntry(level: level, actorTag: actorTag, message: sanitizedMessage)
-        current.append(entry)
+        current.insert(entry, at: 0)
         customItemsStorage = current
         return entry
     }
 
-    /// Сбрасывает поток логов к демонстрационному набору по умолчанию (14 перемешанных логов).
+    /// Очищает поток логов к пустому состоянию по умолчанию.
     public func resetToDefaultEntries() {
         resetStreamToDefaultItems()
     }

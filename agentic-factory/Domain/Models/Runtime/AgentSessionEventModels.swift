@@ -150,9 +150,110 @@ nonisolated public struct AgentSessionEvent: Identifiable, Sendable, Equatable, 
     }
 }
 
+// MARK: - Персистентные слепки состояния Workspace и Inspector для сессии чата (AC-2, AC-3, AC-4)
+
+/// Сериализуемый слепок состояния колонки плиток (`InfoTileListState<InfoTileEntity>`):
+/// хранит пользовательский порядок карточек (`Drag-and-Drop`), включённые булавки (`.configurable(isPinned: true)`) и выбранную карточку (`AC-3`).
+nonisolated public struct SessionTileListSnapshot: Sendable, Equatable, Hashable, Codable {
+    public var orderedTileIDs: [String]
+    public var pinnedTileIDs: [String]
+    public var selectedTileID: String?
+
+    public init(
+        orderedTileIDs: [String] = [],
+        pinnedTileIDs: [String] = [],
+        selectedTileID: String? = nil
+    ) {
+        self.orderedTileIDs = orderedTileIDs
+        self.pinnedTileIDs = pinnedTileIDs
+        self.selectedTileID = selectedTileID
+    }
+}
+
+/// Сериализуемый слепок состояния конкретного агента (`[MA]`, `[SA-1..3]`) внутри `Workspace` для данного чата (`AC-3`).
+nonisolated public struct SessionAgentWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable {
+    public var selectedTabRawValue: String
+    /// Состояние колонок по ключу `[tabRawValue: [columnKindRawValue: SessionTileListSnapshot]]`.
+    public var columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]]
+    public var promptDraftText: String
+
+    public init(
+        selectedTabRawValue: String,
+        columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]] = [:],
+        promptDraftText: String = ""
+    ) {
+        self.selectedTabRawValue = selectedTabRawValue
+        self.columnTilesByTabAndKind = columnTilesByTabAndKind
+        self.promptDraftText = promptDraftText
+    }
+}
+
+/// Полный сериализуемый слепок состояния центральной панели `Workspace`, привязанный к сессии разговора (`manifest.json` — `AC-2`, `AC-3`).
+nonisolated public struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable {
+    public var selectedAgentCode: String
+    public var agentListSnapshot: SessionTileListSnapshot?
+    public var agentsByCode: [String: SessionAgentWorkspaceSnapshot]
+    /// Изолированные для данного чата цепочки моделей `[agentCode: [moduleRawValue: [modelUUID]]]` (`AC-2`).
+    public var moduleChainsByAgent: [String: [String: [UUID]]]?
+
+    public init(
+        selectedAgentCode: String = AgentActorTag.mainAgent.code,
+        agentListSnapshot: SessionTileListSnapshot? = nil,
+        agentsByCode: [String: SessionAgentWorkspaceSnapshot] = [:],
+        moduleChainsByAgent: [String: [String: [UUID]]]? = nil
+    ) {
+        self.selectedAgentCode = selectedAgentCode
+        self.agentListSnapshot = agentListSnapshot
+        self.agentsByCode = agentsByCode
+        self.moduleChainsByAgent = moduleChainsByAgent
+    }
+}
+
+/// Полный сериализуемый слепок состояния правой панели `Inspector`, привязанный к сессии разговора (`manifest.json` — `AC-4`).
+nonisolated public struct SessionInspectorSnapshot: Sendable, Equatable, Hashable, Codable {
+    public var selectedTabRawValue: String
+    public var selectedLogCriterionRawValue: String?
+    public var selectedChangeCriterionRawValue: String?
+    public var selectedArtifactCriterionRawValue: String?
+    public var collapsedChangeDirectories: [String]
+    public var collapsedArtifactCategories: [String]
+
+    public init(
+        selectedTabRawValue: String,
+        selectedLogCriterionRawValue: String? = nil,
+        selectedChangeCriterionRawValue: String? = nil,
+        selectedArtifactCriterionRawValue: String? = nil,
+        collapsedChangeDirectories: [String] = [],
+        collapsedArtifactCategories: [String] = []
+    ) {
+        self.selectedTabRawValue = selectedTabRawValue
+        self.selectedLogCriterionRawValue = selectedLogCriterionRawValue
+        self.selectedChangeCriterionRawValue = selectedChangeCriterionRawValue
+        self.selectedArtifactCriterionRawValue = selectedArtifactCriterionRawValue
+        self.collapsedChangeDirectories = collapsedChangeDirectories
+        self.collapsedArtifactCategories = collapsedArtifactCategories
+    }
+}
+
+/// Контейнер дефолтного состояния сцены (`Workspace` + `Inspector`), сохраняемый в `~/.mcp-coop/config/workspace-scene-state.json`,
+/// если пользователь кликает по элементам интерфейса до создания или при отсутствии активной сессии (`AC-6`).
+nonisolated public struct PersistedSceneStateConfiguration: Sendable, Equatable, Hashable, Codable {
+    public var workspaceSnapshot: SessionWorkspaceSnapshot?
+    public var inspectorSnapshot: SessionInspectorSnapshot?
+
+    public init(
+        workspaceSnapshot: SessionWorkspaceSnapshot? = nil,
+        inspectorSnapshot: SessionInspectorSnapshot? = nil
+    ) {
+        self.workspaceSnapshot = workspaceSnapshot
+        self.inspectorSnapshot = inspectorSnapshot
+    }
+}
+
 // MARK: - Манифест сессии разговора на диске (manifest.json)
 
-/// Метаданные сессии разговора, хранящиеся в `Sessions/<SessionUUID>/manifest.json` для быстрого индексирования списка чатов в `Sidebar`.
+/// Метаданные сессии разговора, хранящиеся в `Sessions/<SessionUUID>/manifest.json` для быстрого индексирования списка чатов в `Sidebar`
+/// и полного восстановления состояния `Workspace` и `Inspector` данного чата (`AC-3`, `AC-4`, `AC-5`, `AC-6`).
 nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable, Codable {
     public let sessionID: UUID
     public var title: String
@@ -165,8 +266,15 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
     public var isArchived: Bool
     public var isUnread: Bool
     public var isCustomTitle: Bool
+    public var workspaceSnapshot: SessionWorkspaceSnapshot?
+    public var inspectorSnapshot: SessionInspectorSnapshot?
 
     public var id: UUID { sessionID }
+
+    /// Возвращает `true`, если пользователь сохранил кастомное состояние `Workspace` или `Inspector` в рамках этой сессии (`AC-6`).
+    public var hasCustomWorkspaceOrInspectorState: Bool {
+        workspaceSnapshot != nil || inspectorSnapshot != nil
+    }
 
     private enum CodingKeys: String, CodingKey {
         case sessionID
@@ -180,6 +288,8 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
         case isArchived
         case isUnread
         case isCustomTitle
+        case workspaceSnapshot
+        case inspectorSnapshot
     }
 
     public init(
@@ -193,7 +303,9 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
         isPinned: Bool = false,
         isArchived: Bool = false,
         isUnread: Bool = false,
-        isCustomTitle: Bool = false
+        isCustomTitle: Bool = false,
+        workspaceSnapshot: SessionWorkspaceSnapshot? = nil,
+        inspectorSnapshot: SessionInspectorSnapshot? = nil
     ) {
         self.sessionID = sessionID
         self.title = title
@@ -206,6 +318,8 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
         self.isArchived = isArchived
         self.isUnread = isUnread
         self.isCustomTitle = isCustomTitle
+        self.workspaceSnapshot = workspaceSnapshot
+        self.inspectorSnapshot = inspectorSnapshot
     }
 
     public init(from decoder: Decoder) throws {
@@ -222,5 +336,7 @@ nonisolated public struct AgentSessionManifest: Identifiable, Sendable, Equatabl
         self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
         self.isUnread = try container.decodeIfPresent(Bool.self, forKey: .isUnread) ?? false
         self.isCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .isCustomTitle) ?? false
+        self.workspaceSnapshot = try container.decodeIfPresent(SessionWorkspaceSnapshot.self, forKey: .workspaceSnapshot)
+        self.inspectorSnapshot = try container.decodeIfPresent(SessionInspectorSnapshot.self, forKey: .inspectorSnapshot)
     }
 }

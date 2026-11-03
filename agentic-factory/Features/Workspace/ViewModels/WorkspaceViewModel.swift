@@ -73,7 +73,15 @@ public final class WorkspaceViewModel {
 
     public private(set) var availableAgents: [AgentActorTag]
     public private(set) var selectedAgent: AgentActorTag
-    public var agentTileListState: InfoTileListState<InfoTileEntity>
+    private var isRestoringSnapshot: Bool = false
+    public var agentTileListState: InfoTileListState<InfoTileEntity> {
+        didSet {
+            guard !isRestoringSnapshot, !agentTileListState.isDragging, agentTileListState != oldValue else {
+                return
+            }
+            notifyWorkspaceStateChangedIfNeeded()
+        }
+    }
     private var agentsByTileID: [String: AgentActorTag]
     private var sessionsByAgent: [AgentActorTag: WorkspaceAgentSession]
 
@@ -81,6 +89,8 @@ public final class WorkspaceViewModel {
     public var onAgentSelected: ((AgentActorTag) -> Void)?
     /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`).
     public var onPromptSubmitted: ((AgentActorTag, String, [String]) -> Void)?
+    /// Вызывается при любом пользовательском изменении состояния `Workspace` (вкладка, агент, пины/порядок плиток, цепочка моделей, черновик промпта) для сохранения в `manifest.json` чата (`AC-3`).
+    public var onWorkspaceStateDidChange: ((SessionWorkspaceSnapshot) -> Void)?
 
     // MARK: - Конфигурация каталогов агентов и моделей и активный поповер модуля (AC-1..AC-4)
 
@@ -196,6 +206,9 @@ public final class WorkspaceViewModel {
                 let hookTileIDs = session?.activeHookTileIDs ?? []
                 self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs)
             }
+            session.promptComposerViewModel.onPromptTextChanged = { [weak self] _ in
+                self?.notifyWorkspaceStateChangedIfNeeded()
+            }
         }
 
         if sessionFactory == nil {
@@ -241,13 +254,81 @@ public final class WorkspaceViewModel {
         guard let kind = column.kind else {
             return
         }
+        let previousState = activeSession.tileListState(for: column.tab, kind: kind)
         activeSession.updateTileListState(newState, for: column.tab, kind: kind)
+        if !newState.isDragging && newState != previousState {
+            notifyWorkspaceStateChangedIfNeeded()
+        }
+    }
+
+    // MARK: - Слепок и восстановление состояния Workspace для сессии чата (AC-2, AC-3, AC-5, AC-6)
+
+    /// Создаёт полный сериализуемый слепок текущего состояния `Workspace` для сохранения в `manifest.json` активного чата (`AC-3`).
+    public func makeWorkspaceSnapshot() -> SessionWorkspaceSnapshot {
+        var agentSnapshots: [String: SessionAgentWorkspaceSnapshot] = [:]
+        for (agent, session) in sessionsByAgent {
+            agentSnapshots[agent.code] = session.makeSessionSnapshot()
+        }
+        return SessionWorkspaceSnapshot(
+            selectedAgentCode: selectedAgent.code,
+            agentListSnapshot: agentTileListState.makeSnapshot(),
+            agentsByCode: agentSnapshots,
+            moduleChainsByAgent: modelCatalogConfiguration.moduleChainsByAgent
+        )
+    }
+
+    /// Применяет сохранённый слепок состояния `Workspace` при переключении чата или перезапуске приложения
+    /// (либо сбрасывает к чистому дефолтному состоянию при `snapshot == nil` для нового чата — `AC-3`, `AC-5`, `AC-6`).
+    public func applyWorkspaceSnapshot(_ snapshot: SessionWorkspaceSnapshot?) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
+
+        activeModelPopoverModule = nil
+
+        if let snapshot {
+            var updatedModelCatalog = modelCatalogConfiguration
+            updatedModelCatalog.moduleChainsByAgent = snapshot.moduleChainsByAgent ?? [:]
+            modelCatalogConfiguration = updatedModelCatalog
+        } else {
+            var resetModelCatalog = modelCatalogConfiguration
+            resetModelCatalog.moduleChainsByAgent = [:]
+            modelCatalogConfiguration = resetModelCatalog
+        }
+
+        let resolvedAgent = availableAgents.first(where: { $0.code == snapshot?.selectedAgentCode })
+            ?? availableAgents[0]
+        selectedAgent = resolvedAgent
+
+        let defaultAgentTiles = Self.makeDefaultAgentTiles(
+            for: availableAgents,
+            catalog: agentCatalogConfiguration
+        )
+        agentTileListState = InfoTileListState.restoring(
+            from: snapshot?.agentListSnapshot,
+            defaultTiles: defaultAgentTiles,
+            fallbackSelectedID: resolvedAgent.id
+        )
+
+        for agent in availableAgents {
+            guard let session = sessionsByAgent[agent] else { continue }
+            let agentSnapshot = snapshot?.agentsByCode[agent.code]
+            session.applySessionSnapshot(agentSnapshot, modelCatalog: modelCatalogConfiguration)
+        }
+    }
+
+    private func notifyWorkspaceStateChangedIfNeeded() {
+        guard !isRestoringSnapshot else {
+            return
+        }
+        onWorkspaceStateDidChange?(makeWorkspaceSnapshot())
     }
 
     // MARK: - Управление каталогом агентов, моделями и поповером модулей (AC-1..AC-4)
 
     /// Применяет обновлённую конфигурацию каталога агентов (`agents.json`) к списку плиток колонки `Agents` с сохранением пинов и статуса активности (`AC-1`, `AC-4`).
     public func applyAgentCatalogConfiguration(_ configuration: AgentCatalogConfiguration) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
         agentCatalogConfiguration = configuration
         let freshTiles = WorkspaceSampleTileCatalog.makeDefaultAgentTiles(
             for: availableAgents,
@@ -262,18 +343,16 @@ public final class WorkspaceViewModel {
 
     /// Применяет обновлённую конфигурацию каталога моделей LLM ко всем сессиям агентов рабочей области (AC-1, AC-4).
     public func applyModelCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
         modelCatalogConfiguration = configuration
 
         for agent in availableAgents {
             guard let session = sessionsByAgent[agent] else { continue }
             let currentTileState = session.tileListState(for: .pipeline, kind: .models)
-            let freshTiles = WorkspaceSampleTileCatalog.makeModelModuleTiles(
+            let freshTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
                 for: agent,
-                catalog: configuration,
-                notConnectedTitle: AppStrings.workspaceModelNotConnectedTitle,
-                modelsTagLabel: AppStrings.workspaceModelTagLabel,
-                primarySuffix: AppStrings.workspaceModelPrimarySuffix,
-                fallbackSuffix: AppStrings.workspaceModelFallbackSuffix
+                catalog: configuration
             )
             let updatedTileState = Self.mergeRuntimeTileState(
                 freshTiles: freshTiles,
@@ -320,12 +399,13 @@ public final class WorkspaceViewModel {
         modelCatalogConfiguration.isModelExplicitlyEnabled(modelID, for: selectedAgent, module: module)
     }
 
-    /// Переключает активность модели в указанном модуле текущего агента (AC-4).
+    /// Переключает активность модели в указанном модуле текущего агента (AC-1, AC-2, AC-4).
     public func toggleModelInModule(modelID: UUID, isEnabled: Bool, module: AgentModelModuleKind) {
         var updatedConfig = modelCatalogConfiguration
         updatedConfig.setModelEnabled(isEnabled, modelID: modelID, for: selectedAgent, module: module)
         applyModelCatalogConfiguration(updatedConfig)
         onToggleModelInModule?(selectedAgent, module, modelID, isEnabled)
+        notifyWorkspaceStateChangedIfNeeded()
     }
 
     /// Закрывает поповер модуля и запрашивает переход в раздел «Settings -> Models» (AC-4).
@@ -342,6 +422,8 @@ public final class WorkspaceViewModel {
         isStreaming: Bool,
         failureStatus: InfoTileStatus? = nil
     ) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
         if let session = sessionsByAgent[actorTag] {
             session.promptComposerViewModel.isGeneratingResponse = isStreaming
             var modelsState = session.tileListState(for: .pipeline, kind: .models)
@@ -398,7 +480,9 @@ public final class WorkspaceViewModel {
         guard availableAgents.contains(agent) else {
             return
         }
+        isRestoringSnapshot = true
         agentTileListState.select(agent.id)
+        isRestoringSnapshot = false
         guard selectedAgent != agent else {
             return
         }
@@ -407,6 +491,7 @@ public final class WorkspaceViewModel {
         }
         selectedAgent = agent
         onAgentSelected?(selectedAgent)
+        notifyWorkspaceStateChangedIfNeeded()
     }
 
     /// Выбирает агента по идентификатору его плитки из списка `Agents`.
@@ -417,13 +502,14 @@ public final class WorkspaceViewModel {
         selectAgent(agent)
     }
 
-    /// Переключает вкладку верхней секции для текущего активного агента (сохраняется в памяти сессии этого агента).
+    /// Переключает вкладку верхней секции для текущего активного агента (сохраняется в памяти сессии этого агента и в слепке чата).
     public func selectTab(_ tab: WorkspaceTopTab) {
         let previousTab = activeSession.selectedTab
         activeSession.selectTab(tab)
         let currentTab = activeSession.selectedTab
         if currentTab != previousTab {
             onTabSelected?(currentTab)
+            notifyWorkspaceStateChangedIfNeeded()
         }
     }
 

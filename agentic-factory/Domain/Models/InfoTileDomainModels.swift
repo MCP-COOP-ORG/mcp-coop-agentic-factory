@@ -518,3 +518,54 @@ nonisolated public struct InfoTileListState<Item: InfoTilePresentable>: Sendable
         return locked + configurablePinned + unpinnedActive + unpinnedIdle
     }
 }
+
+public extension InfoTileListState where Item == InfoTileEntity {
+    /// Создаёт сериализуемый слепок пользовательского порядка карточек, булавок `.configurable` и выбранного элемента (`AC-3`, `100% DRY`).
+    nonisolated func makeSnapshot() -> SessionTileListSnapshot {
+        let orderedIDs = items.map(\.id)
+        let pinnedIDs = items.compactMap { tile -> String? in
+            if case .configurable(let isPinned) = tile.pinMode, isPinned {
+                return tile.id
+            }
+            return nil
+        }
+        return SessionTileListSnapshot(
+            orderedTileIDs: orderedIDs,
+            pinnedTileIDs: pinnedIDs,
+            selectedTileID: selectedID
+        )
+    }
+
+    /// Восстанавливает состояние колонки из сохранённого слепка `SessionTileListSnapshot` поверх базового набора плиток (`AC-3`, `100% DRY`).
+    nonisolated static func restoring(
+        from snapshot: SessionTileListSnapshot?,
+        defaultTiles: [InfoTileEntity],
+        fallbackSelectedID: String? = nil
+    ) -> InfoTileListState<InfoTileEntity> {
+        guard let snapshot else {
+            return InfoTileListState(items: defaultTiles, selectedID: fallbackSelectedID)
+        }
+        let pinnedSet = Set(snapshot.pinnedTileIDs)
+        let tilesWithRestoredPins = defaultTiles.map { tile -> InfoTileEntity in
+            guard case .configurable = tile.pinMode else {
+                return tile
+            }
+            return tile.withPinMode(.configurable(isPinned: pinnedSet.contains(tile.id)))
+        }
+        let tileMap = Dictionary(uniqueKeysWithValues: tilesWithRestoredPins.map { ($0.id, $0) })
+        var orderedTiles: [InfoTileEntity] = []
+        var seenIDs: Set<String> = []
+        for id in snapshot.orderedTileIDs {
+            if let tile = tileMap[id], seenIDs.insert(id).inserted {
+                orderedTiles.append(tile)
+            }
+        }
+        for tile in tilesWithRestoredPins where seenIDs.insert(tile.id).inserted {
+            orderedTiles.append(tile)
+        }
+        return InfoTileListState(
+            items: orderedTiles,
+            selectedID: snapshot.selectedTileID ?? fallbackSelectedID
+        )
+    }
+}

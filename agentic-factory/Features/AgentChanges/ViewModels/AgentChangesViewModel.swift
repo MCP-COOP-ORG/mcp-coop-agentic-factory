@@ -36,6 +36,9 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
     /// Состояние раскрытия/сворачивания папок по ключу `directoryPath` (по умолчанию все папки открыты).
     public var groupExpansionState = InspectorGroupExpansionState<String>()
 
+    /// Колбэк изменения состояния раскрытия/сворачивания папок для сохранения в слепок сессии (`AC-4`).
+    public var onGroupExpansionChanged: (() -> Void)?
+
     public func normalizeGroupKey(_ rawKey: String) -> String {
         InspectorFileSyntaxTokens.normalizeDirectoryPath(rawKey)
     }

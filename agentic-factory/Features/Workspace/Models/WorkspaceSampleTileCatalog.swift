@@ -188,6 +188,22 @@ public enum WorkspaceSampleTileCatalog {
         }
     }
 
+    /// Создаёт локализованный набор плиток когнитивных модулей (`[THK]`, `[DEC]`, `[EXC]`) с использованием активной локали `AppStrings` (`100% DRY`).
+    @MainActor
+    public static func makeLocalizedModelModuleTiles(
+        for actorTag: AgentActorTag,
+        catalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
+    ) -> [InfoTileEntity] {
+        makeModelModuleTiles(
+            for: actorTag,
+            catalog: catalog,
+            notConnectedTitle: AppStrings.workspaceModelNotConnectedTitle,
+            modelsTagLabel: AppStrings.workspaceModelTagLabel,
+            primarySuffix: AppStrings.workspaceModelPrimarySuffix,
+            fallbackSuffix: AppStrings.workspaceModelFallbackSuffix
+        )
+    }
+
     nonisolated public static func makeDefaultColumnTiles(
         for actorTag: AgentActorTag
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {

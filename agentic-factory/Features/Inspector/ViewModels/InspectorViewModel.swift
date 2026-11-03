@@ -15,6 +15,7 @@ import Observation
 @MainActor
 public final class InspectorViewModel {
     private var tabState: SegmentedTabState<InspectorTab>
+    private var isRestoringSnapshot: Bool = false
 
     /// Дочерняя ViewModel изолированной фичи `Features/AgentLogs`.
     public let logsViewModel: AgentLogsViewModel
@@ -22,6 +23,9 @@ public final class InspectorViewModel {
     public let changesViewModel: AgentChangesViewModel
     /// Дочерняя ViewModel изолированной фичи `Features/AgentArtifacts`.
     public let artifactsViewModel: AgentArtifactsViewModel
+
+    /// Колбэк уведомления об изменении состояния инспектора (вкладки, фильтра сортировки или свёрнутых групп) для сохранения в `manifest.json` активного чата (`AC-4`).
+    public var onInspectorStateDidChange: ((SessionInspectorSnapshot) -> Void)?
 
     /// Упорядоченный список доступных вкладок инспектора.
     public var availableTabs: [InspectorTab] {
@@ -52,18 +56,100 @@ public final class InspectorViewModel {
             initialTab: initialTab,
             onTabSelected: onTabSelected
         )
-        self.logsViewModel = logsViewModel ?? AgentLogsViewModel(pickerConfig: sortPickerConfig)
-        self.changesViewModel = changesViewModel ?? AgentChangesViewModel(pickerConfig: sortPickerConfig)
-        self.artifactsViewModel = artifactsViewModel ?? AgentArtifactsViewModel(pickerConfig: sortPickerConfig)
+        let resolvedLogsVM = logsViewModel ?? AgentLogsViewModel(pickerConfig: sortPickerConfig)
+        let resolvedChangesVM = changesViewModel ?? AgentChangesViewModel(pickerConfig: sortPickerConfig)
+        let resolvedArtifactsVM = artifactsViewModel ?? AgentArtifactsViewModel(pickerConfig: sortPickerConfig)
+        self.logsViewModel = resolvedLogsVM
+        self.changesViewModel = resolvedChangesVM
+        self.artifactsViewModel = resolvedArtifactsVM
+
+        bindChildStateObservation()
     }
 
     /// Переключает активную вкладку инспектора.
     public func selectTab(_ tab: InspectorTab) {
+        let previous = tabState.selectedTab
         tabState.select(tab)
+        if tabState.selectedTab != previous {
+            notifyInspectorStateChangedIfNeeded()
+        }
     }
 
     /// Позволяет динамически сконфигурировать набор доступных вкладок инспектора.
     public func configureTabs(_ tabs: [InspectorTab]) {
+        let previous = tabState.selectedTab
         tabState.configure(tabs)
+        if tabState.selectedTab != previous {
+            notifyInspectorStateChangedIfNeeded()
+        }
+    }
+
+    // MARK: - Снимок и восстановление состояния инспектора для сессии чата (AC-4, AC-5, AC-6)
+
+    /// Формирует полный сериализуемый слепок текущего состояния инспектора (`Logs / Changes / Artifacts`, фильтры и свёрнутые группы).
+    public func makeInspectorSnapshot() -> SessionInspectorSnapshot {
+        SessionInspectorSnapshot(
+            selectedTabRawValue: selectedTab.rawValue,
+            selectedLogCriterionRawValue: logsViewModel.activeCriterion?.rawValue,
+            selectedChangeCriterionRawValue: changesViewModel.activeCriterion?.rawValue,
+            selectedArtifactCriterionRawValue: artifactsViewModel.activeCriterion?.rawValue,
+            collapsedChangeDirectories: changesViewModel.groupExpansionState.collapsedKeys.sorted(),
+            collapsedArtifactCategories: artifactsViewModel.groupExpansionState.collapsedKeys.map(\.rawValue).sorted()
+        )
+    }
+
+    /// Применяет сохранённый слепок состояния инспектора (либо сбрасывает к чистому состоянию по умолчанию при `snapshot == nil` для нового чата).
+    public func applyInspectorSnapshot(_ snapshot: SessionInspectorSnapshot?) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
+
+        guard let snapshot else {
+            tabState.select(.logs)
+            logsViewModel.resetSort()
+            changesViewModel.resetSort()
+            changesViewModel.expandAllDirectories()
+            artifactsViewModel.resetSort()
+            artifactsViewModel.expandAllCategories()
+            return
+        }
+
+        if let restoredTab = InspectorTab(rawValue: snapshot.selectedTabRawValue) {
+            tabState.select(restoredTab)
+        } else {
+            tabState.select(.logs)
+        }
+
+        logsViewModel.restoreSortCriterion(fromRawValue: snapshot.selectedLogCriterionRawValue)
+        changesViewModel.restoreSortCriterion(fromRawValue: snapshot.selectedChangeCriterionRawValue)
+        changesViewModel.replaceCollapsedGroupKeys(Set(snapshot.collapsedChangeDirectories))
+
+        artifactsViewModel.restoreSortCriterion(fromRawValue: snapshot.selectedArtifactCriterionRawValue)
+        let collapsedKinds = Set(snapshot.collapsedArtifactCategories.compactMap(AgentArtifactKind.init(rawValue:)))
+        artifactsViewModel.replaceCollapsedGroupKeys(collapsedKinds)
+    }
+
+    private func bindChildStateObservation() {
+        logsViewModel.tabViewModel.onSortStateDidChange = { [weak self] in
+            self?.notifyInspectorStateChangedIfNeeded()
+        }
+        changesViewModel.tabViewModel.onSortStateDidChange = { [weak self] in
+            self?.notifyInspectorStateChangedIfNeeded()
+        }
+        artifactsViewModel.tabViewModel.onSortStateDidChange = { [weak self] in
+            self?.notifyInspectorStateChangedIfNeeded()
+        }
+        changesViewModel.onGroupExpansionChanged = { [weak self] in
+            self?.notifyInspectorStateChangedIfNeeded()
+        }
+        artifactsViewModel.onGroupExpansionChanged = { [weak self] in
+            self?.notifyInspectorStateChangedIfNeeded()
+        }
+    }
+
+    private func notifyInspectorStateChangedIfNeeded() {
+        guard !isRestoringSnapshot else {
+            return
+        }
+        onInspectorStateDidChange?(makeInspectorSnapshot())
     }
 }

@@ -226,41 +226,52 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         models.first(where: \.isDefault) ?? models.first
     }
 
-    /// Возвращает список явно включённых ID моделей для указанного агента и модуля (только существующие в каталоге).
-    public func explicitModelIDs(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [UUID] {
+    /// Возвращает явно сохранённый пользователем массив ID моделей для агента и модуля, либо `nil`, если модуль ещё не настраивался вручную.
+    /// Позволяет отличить ненастроенный модуль (`nil` -> авто-подстановка `defaultModel`) от явно выключенного пользователем (`.some([])` -> `Models (0)` без скрытого фолбэка — `AC-1`).
+    public func customConfiguredModelIDs(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [UUID]? {
+        guard let rawIDs = moduleChainsByAgent[actorTag.code]?[module.rawValue] else {
+            return nil
+        }
         let registeredIDs = Set(models.map(\.id))
-        let rawIDs = moduleChainsByAgent[actorTag.code]?[module.rawValue] ?? []
         return rawIDs.filter { registeredIDs.contains($0) }
     }
 
-    /// Проверяет, включена ли конкретная модель в цепочку указанного агента и модуля.
-    public func isModelExplicitlyEnabled(_ modelID: UUID, for actorTag: AgentActorTag, module: AgentModelModuleKind) -> Bool {
-        explicitModelIDs(for: actorTag, module: module).contains(modelID)
-    }
-
-    /// Разрешает упорядоченную активную цепочку моделей для выполнения запроса:
-    /// 1. Если для модуля явно выбраны модели, возвращает их в сохранённом порядке приоритета.
-    /// 2. Если явный список пуст, но есть глобальная модель по умолчанию, возвращает `[defaultModel]`.
-    /// 3. Иначе возвращает пустой список (модуль не подключён).
-    public func resolvedActiveChain(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [LLMModelDescriptor] {
-        let explicitIDs = explicitModelIDs(for: actorTag, module: module)
-        if !explicitIDs.isEmpty {
-            let modelMap = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
-            let active = explicitIDs.compactMap { modelMap[$0] }
-            if !active.isEmpty {
-                return active
-            }
+    /// Возвращает список активных ID моделей для указанного агента и модуля:
+    /// - если пользователь явно настраивал модуль (включая явное выключение всех тумблеров до `[]`), возвращает ровно этот список;
+    /// - если модуль ещё не настраивался (`nil`), возвращает `[defaultModel.id]` (при наличии модели по умолчанию в каталоге).
+    public func explicitModelIDs(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [UUID] {
+        if let customIDs = customConfiguredModelIDs(for: actorTag, module: module) {
+            return customIDs
         }
         if let defaultModel {
-            return [defaultModel]
+            return [defaultModel.id]
         }
         return []
     }
 
+    /// Проверяет, включена ли конкретная модель в активную цепочку указанного агента и модуля (`AC-1`).
+    public func isModelExplicitlyEnabled(_ modelID: UUID, for actorTag: AgentActorTag, module: AgentModelModuleKind) -> Bool {
+        explicitModelIDs(for: actorTag, module: module).contains(modelID)
+    }
+
+    /// Разрешает упорядоченную активную цепочку моделей для выполнения запроса и отображения на плитке (`AC-1`):
+    /// 1. Если для модуля явно задан список моделей (даже пустой `[]` при выключенном тумблере), возвращает ровно эти модели без скрытого фолбэка.
+    /// 2. Если модуль ещё не настраивался (`nil`), но в каталоге есть `defaultModel`, возвращает `[defaultModel]`.
+    /// 3. Иначе возвращает пустой список (`Not Connected` / `Models (0)`).
+    public func resolvedActiveChain(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [LLMModelDescriptor] {
+        let activeIDs = explicitModelIDs(for: actorTag, module: module)
+        guard !activeIDs.isEmpty else {
+            return []
+        }
+        let modelMap = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
+        return activeIDs.compactMap { modelMap[$0] }
+    }
+
     /// Добавляет или обновляет модель в каталоге с сохранением инварианта единственности дефолтной модели.
     public mutating func upsertModel(_ descriptor: LLMModelDescriptor) {
+        let wasCatalogEmpty = models.isEmpty
         var updatedDescriptor = descriptor
-        if models.isEmpty {
+        if wasCatalogEmpty {
             updatedDescriptor.isDefault = true
         }
 
@@ -279,18 +290,38 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         if !models.isEmpty && !models.contains(where: \.isDefault) {
             models[0].isDefault = true
         }
+
+        if wasCatalogEmpty {
+            moduleChainsByAgent.removeAll()
+        }
     }
 
     /// Назначает модель с указанным ID единственной моделью по умолчанию.
     public mutating func setDefaultModel(id: UUID) {
+        let previousDefaultID = defaultModel?.id
         for index in models.indices {
             models[index].isDefault = (models[index].id == id)
+        }
+        guard let previousDefaultID, previousDefaultID != id else {
+            return
+        }
+        for (agentCode, modules) in moduleChainsByAgent {
+            var updatedModules = modules
+            for (moduleRaw, chain) in modules where chain == [previousDefaultID] {
+                updatedModules[moduleRaw] = [id]
+            }
+            moduleChainsByAgent[agentCode] = updatedModules
         }
     }
 
     /// Удаляет модель из каталога и очищает ссылки на неё из цепочек всех агентов и модулей.
     public mutating func removeModel(id: UUID) {
         models.removeAll(where: { $0.id == id })
+
+        if models.isEmpty {
+            moduleChainsByAgent.removeAll()
+            return
+        }
 
         for (agentCode, modules) in moduleChainsByAgent {
             var updatedModules = modules
@@ -305,8 +336,9 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         }
     }
 
-    /// Включает или выключает модель в цепочке указанного агента и модуля.
-    /// При включении модель добавляется в конец списка (если ещё не присутствует).
+    /// Включает или выключает модель в цепочке указанного агента и модуля (`AC-1`, `AC-4`).
+    /// При первом изменении отталкивается от текущей разрешённой цепочки (`explicitModelIDs`),
+    /// поэтому выключение тумблера у `Default`-модели записывает явный пустой список `[]` (`Models (0)` / `Not Connected`).
     public mutating func setModelEnabled(
         _ isEnabled: Bool,
         modelID: UUID,
@@ -314,7 +346,7 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         module: AgentModelModuleKind
     ) {
         var agentChains = moduleChainsByAgent[actorTag.code] ?? [:]
-        var chain = agentChains[module.rawValue] ?? []
+        var chain = explicitModelIDs(for: actorTag, module: module)
 
         if isEnabled {
             if !chain.contains(modelID) {

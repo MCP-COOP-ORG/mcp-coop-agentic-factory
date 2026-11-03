@@ -151,6 +151,13 @@ private struct RootSplitView: View {
         coordinator.onLogRecordEmitted = { [weak inspectorVM] record in
             inspectorVM?.logsViewModel.appendEntry(level: record.level, actorTag: record.actorTag, message: record.message)
         }
+        coordinator.onSessionLogsReplaced = { [weak inspectorVM] records in
+            inspectorVM?.logsViewModel.replaceWithRuntimeRecords(records)
+        }
+        coordinator.onSessionSceneStateLoaded = { [weak workspaceVM, weak inspectorVM] workspaceSnapshot, inspectorSnapshot in
+            workspaceVM?.applyWorkspaceSnapshot(workspaceSnapshot)
+            inspectorVM?.applyInspectorSnapshot(inspectorSnapshot)
+        }
         coordinator.onSidebarCatalogDidChange = { [weak sidebarVM] projects, manifests, activeSessionID in
             sidebarVM?.applyCatalog(projects: projects, manifests: manifests, activeSessionID: activeSessionID)
         }
@@ -186,6 +193,12 @@ private struct RootSplitView: View {
                 for: actorTag,
                 module: module
             )
+        }
+        workspaceVM.onWorkspaceStateDidChange = { [weak coordinator] snapshot in
+            coordinator?.saveActiveSessionWorkspaceSnapshot(snapshot)
+        }
+        inspectorVM.onInspectorStateDidChange = { [weak coordinator] snapshot in
+            coordinator?.saveActiveSessionInspectorSnapshot(snapshot)
         }
         workspaceVM.onOpenModelsSettingsRequested = {
             requestedSettingsSection = .models
@@ -241,11 +254,7 @@ private struct RootSplitView: View {
         coordinator.loadModelCatalog()
         let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs
         Task {
-            if AppProfileStore.shared.lastActiveSessionID != nil {
-                _ = try? await coordinator.restoreLastOrStartSession(activeHookTileIDs: initialHookIDs)
-            } else {
-                await coordinator.refreshSidebarCatalog()
-            }
+            await coordinator.bootstrapInitialCatalogAndSession(activeHookTileIDs: initialHookIDs)
         }
     }
 

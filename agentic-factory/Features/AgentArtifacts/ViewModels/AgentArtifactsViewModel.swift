@@ -35,6 +35,9 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
     /// Состояние раскрытия/сворачивания категорий артефактов (по умолчанию все категории раскрыты).
     public var groupExpansionState = InspectorGroupExpansionState<AgentArtifactKind>()
 
+    /// Колбэк изменения состояния раскрытия/сворачивания категорий для сохранения в слепок сессии (`AC-4`).
+    public var onGroupExpansionChanged: (() -> Void)?
+
     /// Полный упорядоченный список всех файлов-артефактов текущей сессии.
     public var items: [AgentArtifactItem] {
         streamItems

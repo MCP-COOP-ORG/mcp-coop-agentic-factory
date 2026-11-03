@@ -140,4 +140,51 @@ struct InspectorViewModelTests {
         #expect(AgentArtifactKind.image.title == "Изображения")
         #expect(AgentArtifactKind.attachment.title == "Прикреплённые файлы")
     }
+
+    @Test("AC-4: Captures and restores SessionInspectorSnapshot including active tab, sort criteria, and collapsed groups")
+    func inspectorSnapshotRoundTripAndReset() {
+        let viewModel = InspectorViewModel()
+        var emittedSnapshots: [SessionInspectorSnapshot] = []
+        viewModel.onInspectorStateDidChange = { snapshot in
+            emittedSnapshots.append(snapshot)
+        }
+
+        let targetDirectory = AgentChangeSampleCatalog.changesViewsDirectory
+        viewModel.selectTab(.changes)
+        viewModel.logsViewModel.selectCriterion(.warning)
+        viewModel.changesViewModel.selectCriterion(.modified)
+        viewModel.changesViewModel.toggleDirectory(targetDirectory)
+        viewModel.artifactsViewModel.selectCriterion(.plan)
+        viewModel.artifactsViewModel.toggleCategory(.walkthrough)
+
+        #expect(!emittedSnapshots.isEmpty)
+        let captured = viewModel.makeInspectorSnapshot()
+        #expect(captured.selectedTabRawValue == InspectorTab.changes.rawValue)
+        #expect(captured.selectedLogCriterionRawValue == AgentLogLevel.warning.rawValue)
+        #expect(captured.selectedChangeCriterionRawValue == AgentChangeKind.modified.rawValue)
+        #expect(captured.selectedArtifactCriterionRawValue == AgentArtifactKind.plan.rawValue)
+        #expect(captured.collapsedChangeDirectories == [targetDirectory])
+        #expect(captured.collapsedArtifactCategories == [AgentArtifactKind.walkthrough.rawValue])
+
+        // Сброс к nil для нового чата возвращает дефолтное состояние без лишних вызовов колбэка
+        let countBeforeReset = emittedSnapshots.count
+        viewModel.applyInspectorSnapshot(nil)
+        #expect(emittedSnapshots.count == countBeforeReset)
+        #expect(viewModel.selectedTab == .logs)
+        #expect(viewModel.logsViewModel.isResetSelected)
+        #expect(viewModel.changesViewModel.isResetSelected)
+        #expect(viewModel.changesViewModel.isDirectoryExpanded(targetDirectory))
+        #expect(viewModel.artifactsViewModel.isResetSelected)
+        #expect(viewModel.artifactsViewModel.isCategoryExpanded(.walkthrough))
+
+        // Применение сохранённого слепка восстанавливает все настройки чата один-в-один
+        viewModel.applyInspectorSnapshot(captured)
+        #expect(emittedSnapshots.count == countBeforeReset)
+        #expect(viewModel.selectedTab == .changes)
+        #expect(viewModel.logsViewModel.activeCriterion == .warning)
+        #expect(viewModel.changesViewModel.activeCriterion == .modified)
+        #expect(!viewModel.changesViewModel.isDirectoryExpanded(targetDirectory))
+        #expect(viewModel.artifactsViewModel.activeCriterion == .plan)
+        #expect(!viewModel.artifactsViewModel.isCategoryExpanded(.walkthrough))
+    }
 }

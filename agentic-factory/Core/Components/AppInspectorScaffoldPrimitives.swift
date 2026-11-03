@@ -81,6 +81,14 @@ public extension InspectorTabViewModelDelegating {
         tabViewModel.resetSort()
     }
 
+    func restoreSortCriterion(fromRawValue rawValue: String?) where Criterion: RawRepresentable, Criterion.RawValue == String {
+        if let rawValue, let criterion = Criterion(rawValue: rawValue) {
+            selectCriterion(criterion)
+        } else {
+            resetSort()
+        }
+    }
+
     func configureCriteria(_ criteria: [Criterion]) {
         tabViewModel.configureCriteria(criteria)
     }
@@ -168,6 +176,11 @@ public struct InspectorGroupExpansionState<Key: Hashable & Sendable>: Sendable, 
     public mutating func expandAll() {
         collapsedKeys.removeAll()
     }
+
+    /// Заменяет множество свёрнутых ключей сохранённым набором из слепка сессии (`AC-4`).
+    public mutating func replaceCollapsedKeys(_ keys: Set<Key>) {
+        collapsedKeys = keys
+    }
 }
 
 /// Протокол вкладки инспектора с раскрывающимися группами (`Changes` — папки по `String`, `Artifacts` — категории по `AgentArtifactKind`).
@@ -175,10 +188,16 @@ public struct InspectorGroupExpansionState<Key: Hashable & Sendable>: Sendable, 
 public protocol InspectorCollapsibleGroupTabViewModelDelegating: InspectorStreamTabViewModelDelegating {
     associatedtype GroupKey: Hashable & Sendable
     var groupExpansionState: InspectorGroupExpansionState<GroupKey> { get set }
+    var onGroupExpansionChanged: (() -> Void)? { get set }
     func normalizeGroupKey(_ rawKey: GroupKey) -> GroupKey
 }
 
 public extension InspectorCollapsibleGroupTabViewModelDelegating {
+    var onGroupExpansionChanged: (() -> Void)? {
+        get { nil }
+        set {}
+    }
+
     func normalizeGroupKey(_ rawKey: GroupKey) -> GroupKey { rawKey }
 
     func isGroupExpanded(_ key: GroupKey) -> Bool {
@@ -187,16 +206,25 @@ public extension InspectorCollapsibleGroupTabViewModelDelegating {
 
     func toggleGroup(_ key: GroupKey) {
         groupExpansionState.toggle(normalizeGroupKey(key))
+        onGroupExpansionChanged?()
     }
 
     func expandAllGroups() {
         groupExpansionState.expandAll()
+        onGroupExpansionChanged?()
+    }
+
+    func replaceCollapsedGroupKeys(_ keys: Set<GroupKey>) {
+        let normalized = Set(keys.map { normalizeGroupKey($0) })
+        groupExpansionState.replaceCollapsedKeys(normalized)
+        onGroupExpansionChanged?()
     }
 
     func resetCollapsibleStreamToDefaults() {
         customItemsStorage = nil
         groupExpansionState.expandAll()
         tabViewModel.resetScrollFadeState()
+        onGroupExpansionChanged?()
     }
 }
 
@@ -214,6 +242,8 @@ public final class InspectorTabFeatureViewModel<Criterion: InspectorSortCriterio
     public let contentAccessibilityID: String
     /// Состояние градиентного затухания верхнего и нижнего краёв вертикального списка внутри вкладки инспектора.
     public private(set) var scrollFadeState: ScrollEdgeFadeState = .hidden
+    /// Дополнительный наблюдатель смены критерия сортировки для синхронизации со слепком сессии (`AC-4`).
+    public var onSortStateDidChange: (() -> Void)?
 
     /// Упорядоченный список опций капсульной панели сортировки (первая кнопка — всегда `.reset`).
     public var options: [AppSortOption<Criterion>] {
@@ -258,17 +288,29 @@ public final class InspectorTabFeatureViewModel<Criterion: InspectorSortCriterio
 
     /// Выбирает опцию в капсуле сортировки (включая `.reset`).
     public func selectSortOption(_ option: AppSortOption<Criterion>) {
+        let previous = sortState.selectedOption
         sortState.select(option)
+        if sortState.selectedOption != previous {
+            onSortStateDidChange?()
+        }
     }
 
     /// Выбирает конкретный доменный критерий сортировки/фильтрации.
     public func selectCriterion(_ criterion: Criterion) {
+        let previous = sortState.selectedOption
         sortState.selectCriterion(criterion)
+        if sortState.selectedOption != previous {
+            onSortStateDidChange?()
+        }
     }
 
     /// Сбрасывает сортировку к первой кнопке «Все» (`.reset`).
     public func resetSort() {
+        let previous = sortState.selectedOption
         sortState.reset()
+        if sortState.selectedOption != previous {
+            onSortStateDidChange?()
+        }
     }
 
     /// Динамически обновляет набор доступных критериев, сохраняя кнопку «Все» первой слева.

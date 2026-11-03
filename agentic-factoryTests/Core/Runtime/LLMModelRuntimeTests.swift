@@ -71,6 +71,97 @@ struct LLMModelRuntimeTests {
     private static let streamedChunksTurn2 = ["Second ", "turn ", "complete."]
     private static let expectedResponseTurn2 = "Second turn complete."
     private static let customOrchestratorSystemPrompt = "Custom system prompt for testing orchestrator behavior"
+    private static let sessionATitle = "Session A"
+    private static let sessionBTitle = "Session B"
+    private static let sessionAUnsentDraft = "Unsent draft in Session A"
+    private static let quotaExhaustedStatusCode = 429
+    private static let quotaExhaustedMessage = "Tokens exhausted"
+    private static let manifestPersistenceDelayMilliseconds = 50
+
+    /// Изолированный тестовый харнес координатора рантайма (`100% DRY`, `Zero Boilerplate` в интеграционных тестах).
+    @MainActor
+    private struct IsolatedCoordinatorHarness {
+        let profileStore: AppProfileStore
+        let catalogStore: ModelCatalogStore
+        let agentCatalogStore: AgentCatalogStore
+        let keychainStore: InMemoryKeychainStore
+        let mockClient: MockLLMStreamingClient
+        let sessionStore: JSONLSessionEventStore
+        let scratchRootURL: URL
+        let projectsRootURL: URL
+        let defaultSceneStateFileURL: URL
+        let coordinator: WorkspaceRuntimeCoordinator
+
+        func makeRestartedCoordinator() -> WorkspaceRuntimeCoordinator {
+            let restartedKernel = AgentKernel(
+                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+                sessionStore: sessionStore,
+                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+            )
+            return WorkspaceRuntimeCoordinator(
+                kernel: restartedKernel,
+                profileStore: profileStore,
+                modelCatalogStore: catalogStore,
+                agentCatalogStore: agentCatalogStore,
+                keychainStore: keychainStore,
+                llmClient: mockClient,
+                defaultSceneStateFileURL: defaultSceneStateFileURL
+            )
+        }
+    }
+
+    @MainActor
+    private static func withIsolatedCoordinatorHarness(
+        _ body: @MainActor (IsolatedCoordinatorHarness) async throws -> Void
+    ) async throws {
+        let tempHomeURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: testDirPrefix)
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: tempHomeURL)
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+        }
+
+        try await AppProfileStore.withIsolatedTestStore { _, profileStore in
+            let catalogStore = ModelCatalogStore(homeDirectoryURL: tempHomeURL)
+            let agentCatalogStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
+            let keychainStore = InMemoryKeychainStore()
+            let mockClient = MockLLMStreamingClient()
+            let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+            let defaultSceneStateFileURL = SandboxTokens.defaultSceneStateConfigFileURL(homeDirectoryURL: tempHomeURL)
+
+            let kernel = AgentKernel(
+                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+                sessionStore: sessionStore,
+                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+            )
+            let coordinator = WorkspaceRuntimeCoordinator(
+                kernel: kernel,
+                profileStore: profileStore,
+                modelCatalogStore: catalogStore,
+                agentCatalogStore: agentCatalogStore,
+                keychainStore: keychainStore,
+                llmClient: mockClient,
+                defaultSceneStateFileURL: defaultSceneStateFileURL
+            )
+            let harness = IsolatedCoordinatorHarness(
+                profileStore: profileStore,
+                catalogStore: catalogStore,
+                agentCatalogStore: agentCatalogStore,
+                keychainStore: keychainStore,
+                mockClient: mockClient,
+                sessionStore: sessionStore,
+                scratchRootURL: scratchRootURL,
+                projectsRootURL: projectsRootURL,
+                defaultSceneStateFileURL: defaultSceneStateFileURL,
+                coordinator: coordinator
+            )
+            try await body(harness)
+        }
+    }
 
     @Test("AC-2: ModelCatalogStore and InMemoryKeychainStore persist models, default flag invariant, module chains, and API keys")
     func modelCatalogAndKeychainRoundTrip() throws {
@@ -196,10 +287,19 @@ struct LLMModelRuntimeTests {
         config.upsertModel(secondary)
         viewModel.applyModelCatalogConfiguration(config)
 
-        // Когда явная цепочка пуста, все 3 модуля отображают Default-модель с Models (1)
+        // Когда явная цепочка ещё не менялась (nil), все 3 модуля отображают Default-модель с Models (1) и включённым тумблером (ON — AC-1)
         let defaultAppliedTiles = viewModel.activeSession.tileListState(for: .pipeline, kind: .models).items
         #expect(defaultAppliedTiles[0].title == Self.primaryTitle)
         #expect(defaultAppliedTiles[0].tags.first?.count == 1)
+        #expect(viewModel.isModelEnabledInModule(primary.id, module: .thinking) == true)
+        #expect(viewModel.isModelEnabledInModule(secondary.id, module: .thinking) == false)
+
+        // Выключение тумблера Default-модели записывает явный пустой список [] -> Not Connected и Models (0) без скрытого фолбэка (AC-1)
+        viewModel.toggleModelInModule(modelID: primary.id, isEnabled: false, module: .thinking)
+        #expect(viewModel.isModelEnabledInModule(primary.id, module: .thinking) == false)
+        let disabledTiles = viewModel.activeSession.tileListState(for: .pipeline, kind: .models).items
+        #expect(disabledTiles[0].title == AppStrings.workspaceModelNotConnectedTitle)
+        #expect(disabledTiles[0].tags.first?.count == 0)
 
         // Нажатие на + у плитки [THK] открывает поповер для модуля .thinking
         let modelsColumn = WorkspaceTopColumnDescriptor(index: 2, tab: .pipeline, kind: .models)
@@ -281,38 +381,9 @@ struct LLMModelRuntimeTests {
     @Test("AC-5, AC-6, AC-7, AC-8: WorkspaceRuntimeCoordinator streams via [THK], falls back on 429 error, persists response in JSONL, and replays multi-turn conversation")
     @MainActor
     func coordinatorStreamsFallbackAndPersistsMultiTurnHistory() async throws {
-        let tempHomeURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
-        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
-        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
-        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
-        defer {
-            try? FileManager.default.removeItem(at: tempHomeURL)
-            try? FileManager.default.removeItem(at: scratchRootURL)
-            try? FileManager.default.removeItem(at: sessionsRootURL)
-            try? FileManager.default.removeItem(at: projectsRootURL)
-        }
-
-        try await AppProfileStore.withIsolatedTestStore { _, profileStore in
-            let catalogStore = ModelCatalogStore(homeDirectoryURL: tempHomeURL)
-            let agentCatalogStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
-            let keychainStore = InMemoryKeychainStore()
-            let mockClient = MockLLMStreamingClient()
-            let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
-
-            let kernel = AgentKernel(
-                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
-                sessionStore: sessionStore,
-                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
-            )
-            let coordinator = WorkspaceRuntimeCoordinator(
-                kernel: kernel,
-                profileStore: profileStore,
-                modelCatalogStore: catalogStore,
-                agentCatalogStore: agentCatalogStore,
-                keychainStore: keychainStore,
-                llmClient: mockClient
-            )
-
+        try await Self.withIsolatedCoordinatorHarness { harness in
+            let coordinator = harness.coordinator
+            let mockClient = harness.mockClient
             let workspaceVM = WorkspaceViewModel()
             let logsVM = AgentLogsViewModel(initialEntries: [])
 
@@ -360,7 +431,10 @@ struct LLMModelRuntimeTests {
 
             // Первая модель возвращает 429 (Quota Exhausted), вторая — успешно стримит ответ по чанкам
             mockClient.setHandler(for: primaryModel.id) { _ in
-                throw LLMRuntimeError.rateLimitedOrQuotaExhausted(statusCode: 429, message: "Tokens exhausted")
+                throw LLMRuntimeError.rateLimitedOrQuotaExhausted(
+                    statusCode: Self.quotaExhaustedStatusCode,
+                    message: Self.quotaExhaustedMessage
+                )
             }
             mockClient.setHandler(for: fallbackModel.id) { _ in
                 Self.streamedChunksTurn1
@@ -396,19 +470,7 @@ struct LLMModelRuntimeTests {
             #expect(lastRequest?.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
 
             // Имитируем перезапуск приложения: новый координатор + новая WorkspaceViewModel полностью восстанавливают весь диалог (4 сообщения) из JSONL (AC-7)
-            let restartedKernel = AgentKernel(
-                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
-                sessionStore: sessionStore,
-                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
-            )
-            let restartedCoordinator = WorkspaceRuntimeCoordinator(
-                kernel: restartedKernel,
-                profileStore: profileStore,
-                modelCatalogStore: catalogStore,
-                agentCatalogStore: agentCatalogStore,
-                keychainStore: keychainStore,
-                llmClient: mockClient
-            )
+            let restartedCoordinator = harness.makeRestartedCoordinator()
             let restartedWorkspaceVM = WorkspaceViewModel()
             restartedCoordinator.onConversationHistoryLoaded = { history in
                 restartedWorkspaceVM.replaceConversationMessages(history)
@@ -421,6 +483,114 @@ struct LLMModelRuntimeTests {
             #expect(restoredMessages[1].text == Self.expectedResponseTurn1)
             #expect(restoredMessages[2].text == Self.secondUserPrompt)
             #expect(restoredMessages[3].text == Self.expectedResponseTurn2)
+        }
+    }
+
+    @Test("AC-1..AC-6: Isolates and persists Workspace & Inspector state per conversation across chat switches and app restart")
+    @MainActor
+    func perConversationWorkspaceAndInspectorPersistenceAcrossSwitchesAndRestart() async throws {
+        try await Self.withIsolatedCoordinatorHarness { harness in
+            let coordinator = harness.coordinator
+            let workspaceVM = WorkspaceViewModel()
+            let inspectorVM = InspectorViewModel()
+
+            coordinator.onModelCatalogDidChange = { config in
+                workspaceVM.applyModelCatalogConfiguration(config)
+            }
+            coordinator.onSessionSceneStateLoaded = { workspaceSnapshot, inspectorSnapshot in
+                workspaceVM.applyWorkspaceSnapshot(workspaceSnapshot)
+                inspectorVM.applyInspectorSnapshot(inspectorSnapshot)
+            }
+            coordinator.onSessionLogsReplaced = { records in
+                inspectorVM.logsViewModel.replaceWithRuntimeRecords(records)
+            }
+            workspaceVM.onToggleModelInModule = { actorTag, module, modelID, isEnabled in
+                coordinator.setModelEnabled(isEnabled, modelID: modelID, for: actorTag, module: module)
+            }
+            workspaceVM.onWorkspaceStateDidChange = { snapshot in
+                coordinator.saveActiveSessionWorkspaceSnapshot(snapshot)
+            }
+            inspectorVM.onInspectorStateDidChange = { snapshot in
+                coordinator.saveActiveSessionInspectorSnapshot(snapshot)
+            }
+
+            let defaultModel = LLMModelDescriptor(
+                title: Self.primaryTitle,
+                provider: Self.openRouterProvider,
+                modelIdentifier: Self.primaryModelID,
+                recommendedTag: .thinking,
+                isDefault: true
+            )
+            coordinator.saveModel(defaultModel, apiKey: Self.primaryAPIKey)
+
+            // 1. Запускаем Чат А и кастомизируем в нём Workspace и Inspector (без отправки промпта!)
+            let sessionAAuthority = try await coordinator.startNewSession(title: Self.sessionATitle)
+            #expect(workspaceVM.isModelEnabledInModule(defaultModel.id, module: .thinking) == true)
+
+            workspaceVM.selectTab(.harness)
+            workspaceVM.activePromptComposerViewModel.promptText = Self.sessionAUnsentDraft
+            workspaceVM.toggleModelInModule(modelID: defaultModel.id, isEnabled: false, module: .thinking)
+
+            inspectorVM.selectTab(.changes)
+            inspectorVM.changesViewModel.selectCriterion(.modified)
+            inspectorVM.changesViewModel.toggleDirectory(AgentChangeSampleCatalog.changesViewsDirectory)
+
+            // Даём фоновым Task обновления manifest.json завершиться
+            try await Task.sleep(for: .milliseconds(Self.manifestPersistenceDelayMilliseconds))
+
+            // Проверяем, что в Чате А модель в [THK] честно выключена (Models (0) / Not Connected)
+            let sessionAThkTile = workspaceVM.activeSession.tileListState(for: .pipeline, kind: .models).items[0]
+            #expect(sessionAThkTile.title == AppStrings.workspaceModelNotConnectedTitle)
+            #expect(sessionAThkTile.tags.first?.count == 0)
+
+            // 2. Создаём новый Чат Б: его Workspace и Inspector должны сброситься к чистым дефолтам с включённой Default-моделью!
+            let sessionBAuthority = try await coordinator.startNewSession(title: Self.sessionBTitle)
+            #expect(sessionBAuthority.sessionID != sessionAAuthority.sessionID)
+            #expect(workspaceVM.selectedTab == .pipeline)
+            #expect(workspaceVM.activePromptComposerViewModel.promptText.isEmpty)
+            #expect(workspaceVM.isModelEnabledInModule(defaultModel.id, module: .thinking) == true)
+            let sessionBThkTile = workspaceVM.activeSession.tileListState(for: .pipeline, kind: .models).items[0]
+            #expect(sessionBThkTile.title == Self.primaryTitle)
+            #expect(sessionBThkTile.tags.first?.count == 1)
+            #expect(inspectorVM.selectedTab == .logs)
+            #expect(inspectorVM.changesViewModel.isResetSelected)
+
+            // 3. Переключаемся обратно на Чат А (он не должен был удалиться авто-очисткой пустых Scratch-сессий, т.к. содержит слепок состояния — AC-6)
+            _ = try await coordinator.switchToSession(sessionID: sessionAAuthority.sessionID)
+            #expect(workspaceVM.selectedTab == .harness)
+            #expect(workspaceVM.activePromptComposerViewModel.promptText == Self.sessionAUnsentDraft)
+            #expect(workspaceVM.isModelEnabledInModule(defaultModel.id, module: .thinking) == false)
+            let restoredSessionAThkTile = workspaceVM.activeSession.tileListState(for: .pipeline, kind: .models).items[0]
+            #expect(restoredSessionAThkTile.title == AppStrings.workspaceModelNotConnectedTitle)
+            #expect(restoredSessionAThkTile.tags.first?.count == 0)
+            #expect(inspectorVM.selectedTab == .changes)
+            #expect(inspectorVM.changesViewModel.activeCriterion == .modified)
+            #expect(!inspectorVM.changesViewModel.isDirectoryExpanded(AgentChangeSampleCatalog.changesViewsDirectory))
+
+            // 4. Имитируем полный перезапуск приложения: новый координатор + новые ViewModel восстанавливают Чат А со всем состоянием (AC-6)
+            let restartedCoordinator = harness.makeRestartedCoordinator()
+            let restartedWorkspaceVM = WorkspaceViewModel()
+            let restartedInspectorVM = InspectorViewModel()
+            restartedCoordinator.onModelCatalogDidChange = { config in
+                restartedWorkspaceVM.applyModelCatalogConfiguration(config)
+            }
+            restartedCoordinator.onSessionSceneStateLoaded = { wsSnapshot, inspSnapshot in
+                restartedWorkspaceVM.applyWorkspaceSnapshot(wsSnapshot)
+                restartedInspectorVM.applyInspectorSnapshot(inspSnapshot)
+            }
+            restartedCoordinator.onSessionLogsReplaced = { records in
+                restartedInspectorVM.logsViewModel.replaceWithRuntimeRecords(records)
+            }
+
+            await restartedCoordinator.bootstrapInitialCatalogAndSession()
+            #expect(restartedCoordinator.activeSessionID == sessionAAuthority.sessionID)
+            #expect(restartedWorkspaceVM.selectedTab == .harness)
+            #expect(restartedWorkspaceVM.activePromptComposerViewModel.promptText == Self.sessionAUnsentDraft)
+            #expect(restartedWorkspaceVM.isModelEnabledInModule(defaultModel.id, module: .thinking) == false)
+            #expect(restartedInspectorVM.selectedTab == .changes)
+            #expect(restartedInspectorVM.changesViewModel.activeCriterion == .modified)
+            #expect(!restartedInspectorVM.changesViewModel.isDirectoryExpanded(AgentChangeSampleCatalog.changesViewsDirectory))
+            #expect(!restartedInspectorVM.logsViewModel.entries.isEmpty)
         }
     }
 }

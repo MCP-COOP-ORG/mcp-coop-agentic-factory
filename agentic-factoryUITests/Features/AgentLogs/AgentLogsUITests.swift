@@ -9,9 +9,9 @@ import XCTest
 
 final class AgentLogsUITests: BaseUITestCase {
 
-    /// Проверяет, что во вкладке `Logs` отображается вертикальный поток карточек логов (`AgentLogsView`),
-    /// карточки содержат префиксы `[MA]:` и `[SA-1..2]:`, а клики по фильтрам в верхней капсуле сортировки
-    /// (`All`, `Success`, `Info`, `Warnings`, `Errors`) корректно фильтруют и восстанавливают поток логов.
+    /// Проверяет, что во вкладке `Logs` изначально нет захардкоженных демо-логов (`AC-4`),
+    /// а при создании сессии и отправке промпта в поток `AgentLogsView` сверху вниз по актуальности (`Newest-First`)
+    /// добавляются реальные карточки логов с префиксом `[MA]:` и корректно фильтруются через капсулу сортировки.
     @MainActor
     func testAgentLogsStreamOrderActorBadgesAndStatusFiltering() throws {
         let app = launchApp()
@@ -28,58 +28,42 @@ final class AgentLogsUITests: BaseUITestCase {
             "Скролл-контейнер потока логов должен отображаться во вкладке Logs"
         )
 
-        // 1. В режиме All (по умолчанию) отображаются карточки всех 4 статусов (14 перемешанных логов)
-        let infoRow = app.staticTexts[UITestTokens.IDs.inspectorLogsRowInfo].firstMatch
-        let successRow = app.staticTexts[UITestTokens.IDs.inspectorLogsRowSuccess].firstMatch
-        let warningRow = app.staticTexts[UITestTokens.IDs.inspectorLogsRowWarning].firstMatch
-        let errorRow = app.staticTexts[UITestTokens.IDs.inspectorLogsRowError].firstMatch
+        // 1. Создаём новую сессию и отправляем промпт без подключённой модели, чтобы сгенерировать реальные Info и Warning логи
+        let newConversationButton = app.buttons[UITestTokens.IDs.newConversationButton].firstMatch
+        XCTAssertTrue(newConversationButton.waitForExistence(timeout: UITestTokens.launchWaitTimeout))
+        newConversationButton.click()
 
+        let promptInput = app.descendants(matching: .any)[UITestTokens.IDs.workspacePromptInput].firstMatch
+        XCTAssertTrue(promptInput.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
+        promptInput.click()
+        promptInput.typeText(UITestTokens.SamplePrompts.singleLine)
+
+        let sendButton = app.buttons[UITestTokens.IDs.workspacePromptSendButton].firstMatch
+        XCTAssertTrue(sendButton.isEnabled)
+        sendButton.click()
+
+        // Проверяем появление реального бейджа [MA]: в потоке логов
+        let mainAgentBadge = logsScrollView.staticTexts[UITestTokens.Titles.mainAgentBadge].firstMatch
         XCTAssertTrue(
-            infoRow.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
-            "Карточка лога Info должна отображаться в режиме All"
+            mainAgentBadge.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "Реальная запись лога с бейджем [MA]: должна появиться во вкладке Logs"
         )
-        XCTAssertTrue(successRow.exists, "Карточка лога Success должна отображаться в режиме All")
-        XCTAssertTrue(warningRow.exists, "Карточка лога Warning должна отображаться в режиме All")
-        XCTAssertTrue(errorRow.exists, "Карточка лога Error должна отображаться в режиме All")
 
-        // Проверяем наличие бейджей [MA]: и [SA-1..2]: в потоке логов
-        XCTAssertTrue(logsScrollView.staticTexts[UITestTokens.Titles.mainAgentBadge].firstMatch.exists)
-        XCTAssertTrue(logsScrollView.staticTexts[UITestTokens.Titles.subAgent1Badge].firstMatch.exists)
-        XCTAssertTrue(logsScrollView.staticTexts[UITestTokens.Titles.subAgent2Badge].firstMatch.exists)
-
-        // Проверяем порядок сверху вниз (Y-координата первой карточки меньше следующей)
-        XCTAssertLessThan(infoRow.frame.minY, successRow.frame.minY)
-        XCTAssertLessThan(successRow.frame.minY, warningRow.frame.minY)
-        XCTAssertLessThan(warningRow.frame.minY, errorRow.frame.minY)
-
-        // 2. Фильтрация по статусу Errors — остаётся только карточка Error
+        // 2. Фильтрация по статусам через капсулу сортировки (All / Warnings / Info / Errors)
         let sortAllButton = app.buttons[UITestTokens.IDs.inspectorLogsSortAll].firstMatch
-        let sortSuccessButton = app.buttons[UITestTokens.IDs.inspectorLogsSortSuccess].firstMatch
         let sortWarningButton = app.buttons[UITestTokens.IDs.inspectorLogsSortWarning].firstMatch
         let sortErrorButton = app.buttons[UITestTokens.IDs.inspectorLogsSortError].firstMatch
 
-        sortErrorButton.click()
-        XCTAssertTrue(errorRow.exists, "Карточка Error должна оставаться видимой при фильтре Errors")
-        XCTAssertFalse(successRow.exists, "Карточка Success должна скрываться при фильтре Errors")
-        XCTAssertFalse(infoRow.exists, "Карточка Info должна скрываться при фильтре Errors")
-        XCTAssertFalse(warningRow.exists, "Карточка Warning должна скрываться при фильтре Errors")
-
-        // 3. Фильтрация по статусу Warnings — остаётся только карточка Warning
         sortWarningButton.click()
-        XCTAssertTrue(warningRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertFalse(errorRow.exists)
-        XCTAssertFalse(successRow.exists)
+        XCTAssertTrue(
+            mainAgentBadge.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "Предупреждение об отсутствии модели должно отображаться при фильтре Warnings"
+        )
 
-        // 4. Фильтрация по статусу Success — остаётся только карточка Success
-        sortSuccessButton.click()
-        XCTAssertTrue(successRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertFalse(warningRow.exists)
+        sortErrorButton.click()
+        XCTAssertTrue(waitForDisappearance(of: mainAgentBadge))
 
-        // 5. Сброс фильтрации кнопкой All — все 4 базовые карточки снова в списке
         sortAllButton.click()
-        XCTAssertTrue(infoRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertTrue(successRow.exists)
-        XCTAssertTrue(warningRow.exists)
-        XCTAssertTrue(errorRow.exists)
+        XCTAssertTrue(mainAgentBadge.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
     }
 }

@@ -31,6 +31,7 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let mcpConfigFileName = "mcp_config.json"
     public static let modelsConfigFileName = "models.json"
     public static let agentsConfigFileName = "agents.json"
+    public static let defaultSceneStateConfigFileName = "workspace-scene-state.json"
     public static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
 
     // MARK: - Форматы имён файлов сессий и блобов (AC-7)
@@ -165,6 +166,14 @@ nonisolated public enum SandboxTokens: Sendable {
     ) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL)
             .appendingPathComponent(agentsConfigFileName, isDirectory: false)
+    }
+
+    /// Возвращает путь к файлу дефолтного состояния рабочей сцены `~/.mcp-coop/config/workspace-scene-state.json` (`AC-6`).
+    public static func defaultSceneStateConfigFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(defaultSceneStateConfigFileName, isDirectory: false)
     }
 
     /// Возвращает директорию плагинов `~/.mcp-coop/config/plugins`.

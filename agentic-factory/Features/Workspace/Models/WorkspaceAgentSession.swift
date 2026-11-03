@@ -107,6 +107,72 @@ public final class WorkspaceAgentSession: Identifiable {
         columnTilesByTabAndKind[tab] = tabMap
     }
 
+    // MARK: - Сериализуемый слепок и восстановление состояния агента для сессии чата (AC-3, AC-5, AC-6)
+
+    /// Создаёт сериализуемый слепок состояния агента (активная вкладка, порядок и булавки всех колонок, черновик промпта).
+    public func makeSessionSnapshot() -> SessionAgentWorkspaceSnapshot {
+        var serializedColumns: [String: [String: SessionTileListSnapshot]] = [:]
+        for tab in WorkspaceTopTab.allCases {
+            guard let kindsMap = columnTilesByTabAndKind[tab] else { continue }
+            var kindSnapshots: [String: SessionTileListSnapshot] = [:]
+            for (kind, state) in kindsMap {
+                kindSnapshots[kind.rawValue] = state.makeSnapshot()
+            }
+            serializedColumns[tab.rawValue] = kindSnapshots
+        }
+        return SessionAgentWorkspaceSnapshot(
+            selectedTabRawValue: selectedTab.rawValue,
+            columnTilesByTabAndKind: serializedColumns,
+            promptDraftText: promptComposerViewModel.promptText
+        )
+    }
+
+    /// Восстанавливает состояние агента из сохранённого слепка сессии (либо сбрасывает к чистым дефолтным значениям при `snapshot == nil` для нового чата).
+    public func applySessionSnapshot(
+        _ snapshot: SessionAgentWorkspaceSnapshot?,
+        modelCatalog: LLMModelCatalogConfiguration
+    ) {
+        let defaultColumns = Self.makeDefaultColumnTiles(for: actorTag)
+        let freshModelTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
+            for: actorTag,
+            catalog: modelCatalog
+        )
+
+        guard let snapshot else {
+            tabState.select(.pipeline)
+            var resetColumns = defaultColumns
+            var pipelineMap = resetColumns[.pipeline] ?? [:]
+            pipelineMap[.models] = InfoTileListState(items: freshModelTiles)
+            resetColumns[.pipeline] = pipelineMap
+            columnTilesByTabAndKind = resetColumns
+            promptComposerViewModel.promptText = ""
+            return
+        }
+
+        if let restoredTab = WorkspaceTopTab(rawValue: snapshot.selectedTabRawValue) {
+            tabState.select(restoredTab)
+        } else {
+            tabState.select(.pipeline)
+        }
+
+        var restoredColumns: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] = [:]
+        for (tab, kindsMap) in defaultColumns {
+            var updatedKindMap: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>] = [:]
+            let savedKindMap = snapshot.columnTilesByTabAndKind[tab.rawValue] ?? [:]
+            for (kind, defaultState) in kindsMap {
+                let baseTiles = (tab == .pipeline && kind == .models) ? freshModelTiles : defaultState.items
+                let tileSnapshot = savedKindMap[kind.rawValue]
+                updatedKindMap[kind] = InfoTileListState.restoring(
+                    from: tileSnapshot,
+                    defaultTiles: baseTiles
+                )
+            }
+            restoredColumns[tab] = updatedKindMap
+        }
+        columnTilesByTabAndKind = restoredColumns
+        promptComposerViewModel.promptText = snapshot.promptDraftText
+    }
+
     // MARK: - Канонические стартовые наборы плиток по умолчанию (Zero Magic в View / 100% DRY)
 
     nonisolated public static func makeDefaultColumnTiles(

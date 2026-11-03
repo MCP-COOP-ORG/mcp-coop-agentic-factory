@@ -102,16 +102,21 @@ public actor AgentKernel {
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
         if let preferredSessionID,
-           let savedManifest = try? await sessionStore.loadManifest(sessionID: preferredSessionID),
-           FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path) {
-            return try await bootstrapSession(
-                sessionID: savedManifest.sessionID,
-                title: savedManifest.title,
-                authority: savedManifest.authority,
-                projectID: savedManifest.projectID,
-                activeHookTileIDs: activeHookTileIDs,
-                customHooks: customHooks
-            )
+           let savedManifest = try? await sessionStore.loadManifest(sessionID: preferredSessionID) {
+            if savedManifest.authority.mode.isScratch,
+               !FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path) {
+                try? SandboxTokens.ensureOwnerOnlyDirectory(at: savedManifest.authority.rootDirectoryURL)
+            }
+            if FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path) {
+                return try await bootstrapSession(
+                    sessionID: savedManifest.sessionID,
+                    title: savedManifest.title,
+                    authority: savedManifest.authority,
+                    projectID: savedManifest.projectID,
+                    activeHookTileIDs: activeHookTileIDs,
+                    customHooks: customHooks
+                )
+            }
         }
         return try await bootstrapSession(
             sessionID: preferredSessionID ?? UUID(),
@@ -175,7 +180,9 @@ public actor AgentKernel {
                 isPinned: existingManifest?.isPinned ?? false,
                 isArchived: existingManifest?.isArchived ?? false,
                 isUnread: existingManifest?.isUnread ?? false,
-                isCustomTitle: existingManifest?.isCustomTitle ?? false
+                isCustomTitle: existingManifest?.isCustomTitle ?? false,
+                workspaceSnapshot: existingManifest?.workspaceSnapshot,
+                inspectorSnapshot: existingManifest?.inspectorSnapshot
             )
             try await sessionStore.saveManifest(manifest)
             currentManifest = manifest
@@ -491,7 +498,7 @@ public actor AgentKernel {
     private func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {
         guard authority.mode.isScratch else { return }
         if let manifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID),
-           manifest.isArchived || manifest.isPinned || manifest.isCustomTitle {
+           manifest.isArchived || manifest.isPinned || manifest.isCustomTitle || manifest.hasCustomWorkspaceOrInspectorState {
             return
         }
         let events = (try? await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .mainAgent)) ?? []

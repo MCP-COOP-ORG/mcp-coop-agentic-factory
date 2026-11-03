@@ -14,6 +14,7 @@
 - [[con-sidebar-projects-conversations]] — Sidebar Projects & Conversations SDD Contract (`AC-1 .. AC-10`).
 - [[con-runtime-llm-models]] — Cognitive Model Modules (`[THK]/[DEC]/[EXC]`), User Model Catalog, Keychain & Live SSE Streaming SDD Contract (`AC-1 .. AC-9`).
 - [[con-runtime-agent-manifest]] — Default Orchestrator (`[MA]`), AAIF Agent Manifest Schema (`agents.json`), Harness Commands & System Prompt Injection SDD Contract (`AC-1 .. AC-7`).
+- [[con-session-workspace-inspector-persistence]] — Session-Scoped `Workspace` & `Inspector` Persistence (`manifest.json`), Honest `[THK]/[DEC]/[EXC]` Model Toggle (`Models (0)` / `Not Connected` when OFF), and Newest-First Real Logs SDD Contract (`AC-1 .. AC-7`).
 
 ## Core Modules (`agentic-factory/Core`)
 - [[mod-core-theme]] — Theme engine (`ThemeManager`), `ThemePalette` protocol (`statusSuccess`, `statusInfo`, `statusWarning`, `statusError`, `accentViolet`, `accentTeal`, `statusBadgeCutout`), zero-byte `ThemeDimensions` facade (`Common`, `Sidebar`, `Workspace`, `Tile`, `Prompt`, `Inspector`, `Settings`, `Preview`), zero-byte `ThemeTypography` (`changeStatusBadgeIcon = 18pt`, `sidebarRelativeTime`, Info Tile typography), `AppSymbols`, `AppAnimations` (including flat tile state tokens and 45° pin angle), `WarmGraphiteTheme`, `LightTheme`.
