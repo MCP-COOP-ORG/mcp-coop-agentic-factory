@@ -102,8 +102,8 @@ public final class WorkspaceRuntimeCoordinator {
         self.agentCatalogStore = agentCatalogStore
         self.keychainStore = keychainStore
         self.llmClient = llmClient
-        self.modelCatalogConfiguration = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
-        self.agentCatalogConfiguration = (try? agentCatalogStore.loadCatalogConfiguration()) ?? .defaultOrchestratorConfiguration()
+        self.modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
+        self.agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
         self.onLogRecordEmitted = onLogRecordEmitted
         self.telemetrySinkID = "\(Self.telemetrySinkIDPrefix)\(UUID().uuidString)"
 
@@ -120,16 +120,35 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Загружает конфигурацию каталога агентов из `agents.json` и синхронизирует UI (`AC-3`).
     public func loadAgentCatalog() {
-        agentCatalogConfiguration = (try? agentCatalogStore.loadCatalogConfiguration()) ?? .defaultOrchestratorConfiguration()
+        agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
         onAgentCatalogDidChange?(agentCatalogConfiguration)
+    }
+
+    /// Сохраняет или обновляет манифест агента в `agents.json` и уведомляет UI (`AC-2`, `AC-3`).
+    public func upsertAgentManifest(_ manifest: AgentManifestDescriptor) {
+        mutateAgentCatalog { $0.upsertAgent(manifest) }
+    }
+
+    private func mutateAgentCatalog(_ mutate: (inout AgentCatalogConfiguration) -> Void) {
+        mutate(&agentCatalogConfiguration)
+        try? agentCatalogStore.saveCatalogConfiguration(agentCatalogConfiguration)
+        onAgentCatalogDidChange?(agentCatalogConfiguration)
+    }
+
+    private static func readAgentCatalog(from store: any AgentCatalogStoring) -> AgentCatalogConfiguration {
+        (try? store.loadCatalogConfiguration()) ?? .defaultOrchestratorConfiguration()
     }
 
     // MARK: - Управление каталогом моделей LLM и цепочками модулей [THK]/[DEC]/[EXC] (AC-2, AC-3, AC-4)
 
     /// Загружает конфигурацию каталога моделей из `models.json` и синхронизирует `WorkspaceViewModel`.
     public func loadModelCatalog() {
-        modelCatalogConfiguration = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
         onModelCatalogDidChange?(modelCatalogConfiguration)
+    }
+
+    private static func readModelCatalog(from store: any LLMModelCatalogStoring) -> LLMModelCatalogConfiguration {
+        (try? store.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
     }
 
     /// Сохраняет или обновляет модель в `models.json`, записывает API-ключ в `Keychain` и уведомляет UI (`AC-2`, `AC-3`).

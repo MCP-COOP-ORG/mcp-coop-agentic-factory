@@ -34,25 +34,15 @@ nonisolated public struct AgentCatalogStore: AgentCatalogStoring, Sendable {
     /// Загружает текущую конфигурацию каталога агентов из `agents.json`.
     /// Если файл не существует, инициализирует дефолтный манифест для `[MA] Orchestrator`, сохраняет его на диск и возвращает.
     public func loadCatalogConfiguration() throws -> AgentCatalogConfiguration {
-        let fileURL = configFileURL
-        if !FileManager.default.fileExists(atPath: fileURL.path) {
-            let defaultConfig = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
-            try? saveCatalogConfiguration(defaultConfig)
-            return defaultConfig
-        }
-
-        return try SandboxTokens.loadJSONConfig(
-            from: fileURL,
-            defaultValue: AgentCatalogConfiguration.defaultOrchestratorConfiguration()
+        try SandboxTokens.loadJSONConfig(
+            from: configFileURL,
+            defaultValue: AgentCatalogConfiguration.defaultOrchestratorConfiguration(),
+            persistDefaultIfMissing: true
         )
     }
 
     /// Сохраняет обновлённую конфигурацию каталога агентов в `agents.json` с гарантией прав `0o700` на директорию.
     public func saveCatalogConfiguration(_ configuration: AgentCatalogConfiguration) throws {
-        try SandboxTokens.saveJSONConfig(
-            configuration,
-            to: configFileURL,
-            inDirectory: configRootURL
-        )
+        try SandboxTokens.saveJSONConfig(configuration, to: configFileURL)
     }
 }

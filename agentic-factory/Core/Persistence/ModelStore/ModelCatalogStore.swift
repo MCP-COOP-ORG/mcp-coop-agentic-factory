@@ -42,10 +42,6 @@ nonisolated public struct ModelCatalogStore: LLMModelCatalogStoring, Sendable {
 
     /// Сохраняет обновлённую конфигурацию каталога моделей в `models.json` с гарантией прав `0o700` на директорию.
     public func saveCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) throws {
-        try SandboxTokens.saveJSONConfig(
-            configuration,
-            to: configFileURL,
-            inDirectory: configRootURL
-        )
+        try SandboxTokens.saveJSONConfig(configuration, to: configFileURL)
     }
 }

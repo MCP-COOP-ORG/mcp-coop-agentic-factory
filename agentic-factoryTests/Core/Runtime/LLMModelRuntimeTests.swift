@@ -70,6 +70,7 @@ struct LLMModelRuntimeTests {
     private static let expectedResponseTurn1 = "Fallback model succeeded!"
     private static let streamedChunksTurn2 = ["Second ", "turn ", "complete."]
     private static let expectedResponseTurn2 = "Second turn complete."
+    private static let customOrchestratorSystemPrompt = "Custom system prompt for testing orchestrator behavior"
 
     @Test("AC-2: ModelCatalogStore and InMemoryKeychainStore persist models, default flag invariant, module chains, and API keys")
     func modelCatalogAndKeychainRoundTrip() throws {
@@ -239,32 +240,29 @@ struct LLMModelRuntimeTests {
         #expect(mainAgent.description == AgentManifestDescriptor.defaultOrchestratorDescription)
         #expect(mainAgent.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
         #expect(mainAgent.capabilities.streamingSupported == true)
-        #expect(mainAgent.capabilities.subagentSpawningSupported == true)
-        #expect(mainAgent.capabilities.harnessMutationSupported == true)
-        #expect(mainAgent.capabilities.sandboxExecutionSupported == true)
-        #expect(mainAgent.boundSkills == AgentManifestDescriptor.defaultOrchestratorBoundSkills)
-        #expect(mainAgent.boundMCPServers == AgentManifestDescriptor.defaultOrchestratorBoundMCPServers)
-
-        // Проверяем наличие всех 5 базовых команд харнеса (AC-2, AC-4)
-        let commands = mainAgent.harnessCommands
-        #expect(commands.count == AgentHarnessCommandKind.allCases.count)
-        for kind in AgentHarnessCommandKind.allCases {
-            let command = commands.first(where: { $0.id == kind.rawValue })
-            #expect(command != nil)
-            #expect(command?.summary == kind.defaultSummary)
-            #expect(command?.isEnabled == true)
-        }
+        #expect(mainAgent.capabilities.subagentSpawningSupported == false)
+        #expect(mainAgent.capabilities.harnessMutationSupported == false)
+        #expect(mainAgent.capabilities.sandboxExecutionSupported == false)
+        #expect(mainAgent.boundSkills.isEmpty)
+        #expect(mainAgent.boundMCPServers.isEmpty)
+        #expect(mainAgent.boundHooks.isEmpty)
+        #expect(mainAgent.harnessCommands.isEmpty)
 
         // Проверяем права 0o700 на родительскую директорию config (Zero Magic Tokens)
         let dirAttributes = try FileManager.default.attributesOfItem(atPath: configDirURL.path)
         let dirPermissions = (dirAttributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
         #expect((dirPermissions & SandboxTestSupport.permissionMask) == SandboxTokens.ownerOnlyDirectoryPermissions)
 
-        // 2. Модификация и сохранение кастомного systemPrompt с проверкой Round-Trip
+        // 2. Модификация и сохранение кастомного systemPrompt и схемы команд с проверкой Round-Trip
         var updatedConfig = initialConfig
         var updatedMainAgent = mainAgent
-        let customPrompt = "Custom system prompt for testing orchestrator behavior"
-        updatedMainAgent.systemPrompt = customPrompt
+        updatedMainAgent.systemPrompt = Self.customOrchestratorSystemPrompt
+        updatedMainAgent.harnessCommands = [
+            AgentHarnessCommandDescriptor(
+                id: AgentHarnessCommandKind.spawnSubagent.rawValue,
+                summary: AgentHarnessCommandKind.spawnSubagent.defaultSummary
+            )
+        ]
         updatedConfig.upsertAgent(updatedMainAgent)
 
         try catalogStore.saveCatalogConfiguration(updatedConfig)
@@ -274,9 +272,10 @@ struct LLMModelRuntimeTests {
         let reloadedConfig = try reloadedStore.loadCatalogConfiguration()
         #expect(reloadedConfig.agents.count == 1)
         let reloadedMainAgent = reloadedConfig.manifest(for: .mainAgent)
-        #expect(reloadedMainAgent.systemPrompt == customPrompt)
+        #expect(reloadedMainAgent.systemPrompt == Self.customOrchestratorSystemPrompt)
         #expect(reloadedMainAgent.name == AgentActorTag.defaultMainAgentRoleTitle)
-        #expect(reloadedMainAgent.harnessCommands.count == AgentHarnessCommandKind.allCases.count)
+        #expect(reloadedMainAgent.harnessCommands.count == 1)
+        #expect(reloadedMainAgent.harnessCommands.first?.id == AgentHarnessCommandKind.spawnSubagent.rawValue)
     }
 
     @Test("AC-5, AC-6, AC-7, AC-8: WorkspaceRuntimeCoordinator streams via [THK], falls back on 429 error, persists response in JSONL, and replays multi-turn conversation")

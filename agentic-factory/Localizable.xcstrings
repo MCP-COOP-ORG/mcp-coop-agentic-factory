@@ -1,2328 +1,2341 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "inspector.artifacts.title": {
-      "comment": "Title for the Artifacts tab in the Inspector column",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Artifacts"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "%@%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@%3$@"
+          }
+        }
+      }
+    },
+    "inspector.artifacts.title" : {
+      "comment" : "Title for the Artifacts tab in the Inspector column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artifacts"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Артефакты"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Артефакты"
           }
         }
       }
     },
-    "inspector.changes.title": {
-      "comment": "Title for the Changes tab in the Inspector column",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes"
+    "inspector.changes.title" : {
+      "comment" : "Title for the Changes tab in the Inspector column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Изменения"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения"
           }
         }
       }
     },
-    "inspector.logs.sample.error": {
-      "comment": "Sample error log message displayed in the AgentLogs inspector feature",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API response stream timed out while awaiting tool execution acknowledgement from worker"
+    "inspector.logs.sample.error" : {
+      "comment" : "Sample error log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API response stream timed out while awaiting tool execution acknowledgement from worker"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поток ответа API превысил время ожидания при подтверждении выполнения инструмента воркером"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поток ответа API превысил время ожидания при подтверждении выполнения инструмента воркером"
           }
         }
       }
     },
-    "inspector.logs.sample.info": {
-      "comment": "Sample info log message displayed in the AgentLogs inspector feature",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indexing project context graph and resolving active MCP server tool schemas"
+    "inspector.logs.sample.info" : {
+      "comment" : "Sample info log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indexing project context graph and resolving active MCP server tool schemas"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Индексация графа контекста проекта и разрешение активных схем инструментов MCP-сервера"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Индексация графа контекста проекта и разрешение активных схем инструментов MCP-сервера"
           }
         }
       }
     },
-    "inspector.logs.sample.success": {
-      "comment": "Sample success log message displayed in the AgentLogs inspector feature",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pipeline step verified: Clean Architecture boundaries and unit tests passed without issues"
+    "inspector.logs.sample.success" : {
+      "comment" : "Sample success log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pipeline step verified: Clean Architecture boundaries and unit tests passed without issues"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шаг пайплайна проверен: границы чистой архитектуры и модульные тесты пройдены без ошибок"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шаг пайплайна проверен: границы чистой архитектуры и модульные тесты пройдены без ошибок"
           }
         }
       }
     },
-    "inspector.logs.sample.warning": {
-      "comment": "Sample warning log message displayed in the AgentLogs inspector feature",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Token budget approaching threshold (82%) — compacting intermediate subagent context"
+    "inspector.logs.sample.warning" : {
+      "comment" : "Sample warning log message displayed in the AgentLogs inspector feature",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token budget approaching threshold (82%) — compacting intermediate subagent context"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Бюджет токенов приближается к порогу (82%) — сжимаем промежуточный контекст саб-агента"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бюджет токенов приближается к порогу (82%) — сжимаем промежуточный контекст саб-агента"
           }
         }
       }
     },
-    "inspector.logs.title": {
-      "comment": "Title for the Logs tab in the Inspector column",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Logs"
+    "inspector.logs.title" : {
+      "comment" : "Title for the Logs tab in the Inspector column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Логи"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Логи"
           }
         }
       }
     },
-    "inspector.sort.all.title": {
-      "comment": "Title for the leading All / Reset sort option in the Inspector sort bar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All"
+    "inspector.sort.all.title" : {
+      "comment" : "Title for the leading All / Reset sort option in the Inspector sort bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все"
           }
         }
       }
     },
-    "inspector.sort.all.tooltip": {
-      "comment": "Tooltip for the leading All / Reset button in the Inspector sort bar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show All (Reset Sort)"
+    "inspector.sort.all.tooltip" : {
+      "comment" : "Tooltip for the leading All / Reset button in the Inspector sort bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All (Reset Sort)"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать все (Сбросить сортировку)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать все (Сбросить сортировку)"
           }
         }
       }
     },
-    "inspector.sort.artifacts.attachment": {
-      "comment": "Sort/filter criterion title for Attached files in the Artifacts inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached Files"
+    "inspector.sort.artifacts.attachment" : {
+      "comment" : "Sort/filter criterion title for Attached files in the Artifacts inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attached Files"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Прикреплённые файлы"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прикреплённые файлы"
           }
         }
       }
     },
-    "inspector.sort.artifacts.image": {
-      "comment": "Sort/filter criterion title for Images and screenshots in the Artifacts inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Images"
+    "inspector.sort.artifacts.image" : {
+      "comment" : "Sort/filter criterion title for Images and screenshots in the Artifacts inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Изображения"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изображения"
           }
         }
       }
     },
-    "inspector.sort.artifacts.plan": {
-      "comment": "Sort/filter criterion title for Implementation Plans in the Artifacts inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plans"
+    "inspector.sort.artifacts.plan" : {
+      "comment" : "Sort/filter criterion title for Implementation Plans in the Artifacts inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Планы"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы"
           }
         }
       }
     },
-    "inspector.sort.artifacts.walkthrough": {
-      "comment": "Sort/filter criterion title for Walkthrough verification reports in the Artifacts inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Walkthroughs"
+    "inspector.sort.artifacts.walkthrough" : {
+      "comment" : "Sort/filter criterion title for Walkthrough verification reports in the Artifacts inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Walkthroughs"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отчёты проверки"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отчёты проверки"
           }
         }
       }
     },
-    "inspector.sort.changes.added": {
-      "comment": "Sort/filter criterion title for Added/New files in the Changes inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Files"
+    "inspector.sort.changes.added" : {
+      "comment" : "Sort/filter criterion title for Added/New files in the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Files"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новые файлы"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новые файлы"
           }
         }
       }
     },
-    "inspector.sort.changes.deleted": {
-      "comment": "Sort/filter criterion title for Deleted files in the Changes inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deleted Files"
+    "inspector.sort.changes.deleted" : {
+      "comment" : "Sort/filter criterion title for Deleted files in the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted Files"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалённые файлы"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалённые файлы"
           }
         }
       }
     },
-    "inspector.sort.changes.modified": {
-      "comment": "Sort/filter criterion title for Modified files in the Changes inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modified Files"
+    "inspector.sort.changes.modified" : {
+      "comment" : "Sort/filter criterion title for Modified files in the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modified Files"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Изменённые файлы"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменённые файлы"
           }
         }
       }
     },
-    "inspector.sort.logs.error": {
-      "comment": "Sort/filter criterion title for Error logs in the Logs inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Errors"
+    "inspector.sort.logs.error" : {
+      "comment" : "Sort/filter criterion title for Error logs in the Logs inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errors"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибки"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибки"
           }
         }
       }
     },
-    "inspector.sort.logs.info": {
-      "comment": "Sort/filter criterion title for Info logs in the Logs inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Info"
+    "inspector.sort.logs.info" : {
+      "comment" : "Sort/filter criterion title for Info logs in the Logs inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Инфо"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инфо"
           }
         }
       }
     },
-    "inspector.sort.logs.success": {
-      "comment": "Sort/filter criterion title for Success logs in the Logs inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Success"
+    "inspector.sort.logs.success" : {
+      "comment" : "Sort/filter criterion title for Success logs in the Logs inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Success"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Успех"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Успех"
           }
         }
       }
     },
-    "inspector.sort.logs.warning": {
-      "comment": "Sort/filter criterion title for Warning logs in the Logs inspector tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warnings"
+    "inspector.sort.logs.warning" : {
+      "comment" : "Sort/filter criterion title for Warning logs in the Logs inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnings"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предупреждения"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждения"
           }
         }
       }
     },
-    "language.english.title": {
-      "comment": "Display name for the English language option in settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "English"
+    "language.english.title" : {
+      "comment" : "Display name for the English language option in settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "English"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Английский (English)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Английский (English)"
           }
         }
       }
     },
-    "language.russian.title": {
-      "comment": "Display name for the Russian language option in settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Russian (Русский)"
+    "language.russian.title" : {
+      "comment" : "Display name for the Russian language option in settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Russian (Русский)"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Русский"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Русский"
           }
         }
       }
     },
-    "language.system.title": {
-      "comment": "Display name for the system default language option in settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "System Default"
+    "language.system.title" : {
+      "comment" : "Display name for the system default language option in settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System Default"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Системный (Авто)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системный (Авто)"
           }
         }
       }
     },
-    "runtime.hook.externalBlockedDigest": {
-      "comment": "Error/warning log emitted when an external hook script fails SHA-256 verification",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blocked untrusted external hook script: SHA-256 digest is not approved in profile security manifest"
+    "runtime.hook.externalBlockedDigest" : {
+      "comment" : "Error/warning log emitted when an external hook script fails SHA-256 verification",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked untrusted external hook script: SHA-256 digest is not approved in profile security manifest"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заблокирован недоверенный внешний скрипт хука: SHA-256 хэш не одобрен в манифесте безопасности профиля"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокирован недоверенный внешний скрипт хука: SHA-256 хэш не одобрен в манифесте безопасности профиля"
           }
         }
       }
     },
-    "runtime.prompt.offlineProcessed": {
-      "comment": "Info log emitted when AgentKernel processes a user prompt in offline mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offline AgentKernel recorded prompt in append-only JSONL store inside sandboxed boundary"
+    "runtime.llm.fallbackTriggered" : {
+      "comment" : "Warning log message when an LLM request fails and fallback to next model is triggered",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model \"%@\" failed: %@. Falling back to \"%@\"…"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оффлайн-ядро AgentKernel записало промпт в append-only JSONL хранилище внутри изолированной границы"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибка модели «%@»: %@. Переключение на резервную модель «%@»…"
           }
         }
       }
     },
-    "runtime.sessionStart.projectVerified": {
-      "comment": "Log message emitted when BuiltInSessionStartHook verifies a project folder session",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SessionStart hook verified project workspace boundary and protected path locks (.git/hooks, .agents, .env)"
+    "runtime.llm.noModelConfigured" : {
+      "comment" : "Warning log when an agent prompt is sent but no model is connected to the [THK] module",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No model connected to [THK] module. Click + on the [THK] tile or open Settings -> Models to add a model."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Хук SessionStart верифицировал границу папки проекта и блокировку защищённых путей (.git/hooks, .agents, .env)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "К модулю [THK] не подключена ни одна модель. Нажмите + на плитке [THK] или откройте Настройки -> Модели."
           }
         }
       }
     },
-    "runtime.sessionStart.scratchVerified": {
-      "comment": "Log message emitted when BuiltInSessionStartHook verifies a standalone Scratch session",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SessionStart hook verified isolated Scratch sandbox (0700) and Seatbelt deny-default policy"
+    "runtime.llm.requestFailed" : {
+      "comment" : "Error log message when all LLM models fail",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLM request failed for model \"%@\": %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Хук SessionStart верифицировал изолированную Scratch-песочницу (0700) и политику Seatbelt deny-default"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сбой запроса к модели «%@»: %@"
           }
         }
       }
     },
-    "settings.appearance.languageLabel": {
-      "comment": "Label for the interface language dropdown row in Appearance settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Language"
+    "runtime.llm.requestStarted" : {
+      "comment" : "Log message when an LLM streaming request starts",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting streaming request for model \"%@\" (%@ / %@)…"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Язык"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запуск потокового запроса к модели «%@» (%@ / %@)…"
           }
         }
       }
     },
-    "settings.appearance.subtitle": {
-      "comment": "Subtitle description on the Appearance settings page",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configure the agent's visual theme and display preferences."
+    "runtime.llm.requestSucceeded" : {
+      "comment" : "Success log message when an LLM streaming response finishes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model \"%@\" successfully completed streaming response"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройте визуальную тему и параметры отображения агента."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель «%@» успешно завершила потоковый ответ"
           }
         }
       }
     },
-    "settings.appearance.themeLabel": {
-      "comment": "Label for the visual theme row in Appearance settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theme"
+    "runtime.prompt.offlineProcessed" : {
+      "comment" : "Info log emitted when AgentKernel processes a user prompt in offline mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline AgentKernel recorded prompt in append-only JSONL store inside sandboxed boundary"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тема"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оффлайн-ядро AgentKernel записало промпт в append-only JSONL хранилище внутри изолированной границы"
           }
         }
       }
     },
-    "settings.appearance.title": {
-      "comment": "Title for the Appearance settings section in sidebar and page header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appearance"
+    "runtime.sessionStart.projectVerified" : {
+      "comment" : "Log message emitted when BuiltInSessionStartHook verifies a project folder session",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SessionStart hook verified project workspace boundary and protected path locks (.git/hooks, .agents, .env)"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оформление"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хук SessionStart верифицировал границу папки проекта и блокировку защищённых путей (.git/hooks, .agents, .env)"
           }
         }
       }
     },
-    "settings.closeTooltip": {
-      "comment": "Tooltip for the button that closes the settings modal window",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close Esc"
+    "runtime.sessionStart.scratchVerified" : {
+      "comment" : "Log message emitted when BuiltInSessionStartHook verifies a standalone Scratch session",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SessionStart hook verified isolated Scratch sandbox (0700) and Seatbelt deny-default policy"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрыть Esc"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хук SessionStart верифицировал изолированную Scratch-песочницу (0700) и политику Seatbelt deny-default"
           }
         }
       }
     },
-    "settings.conversations.subtitle": {
-      "comment": "Subtitle description on the standalone Conversations settings page",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configure standalone conversation defaults and history retention."
+    "settings.appearance.languageLabel" : {
+      "comment" : "Label for the interface language dropdown row in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройте параметры отдельных диалогов и хранение истории."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Язык"
           }
         }
       }
     },
-    "settings.general.subtitle": {
-      "comment": "Subtitle description on the General settings page",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configure agent execution, queued message delivery, and permissions."
+    "settings.appearance.subtitle" : {
+      "comment" : "Subtitle description on the Appearance settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure the agent's visual theme and display preferences."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройте выполнение агента, доставку очереди сообщений и разрешения."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте визуальную тему и параметры отображения агента."
           }
         }
       }
     },
-    "settings.general.title": {
-      "comment": "Title for the General settings section in sidebar and page header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "General"
+    "settings.appearance.themeLabel" : {
+      "comment" : "Label for the visual theme row in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Общие"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тема"
           }
         }
       }
     },
-    "settings.group.notInProject.title": {
-      "comment": "Header title for the Not in Project subgroup in the settings sidebar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not in Project"
+    "settings.appearance.title" : {
+      "comment" : "Title for the Appearance settings section in sidebar and page header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вне проекта"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оформление"
           }
         }
       }
     },
-    "settings.title": {
-      "comment": "Title of the settings button and settings modal window",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings"
+    "settings.closeTooltip" : {
+      "comment" : "Tooltip for the button that closes the settings modal window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Esc"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройки"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть Esc"
           }
         }
       }
     },
-    "settings.tooltip": {
-      "comment": "Tooltip for the settings button in the sidebar footer",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings ⌘,"
+    "settings.conversations.subtitle" : {
+      "comment" : "Subtitle description on the standalone Conversations settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure standalone conversation defaults and history retention."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройки ⌘,"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте параметры отдельных диалогов и хранение истории."
           }
         }
       }
     },
-    "settings.project.subtitle": {
-      "comment": "Subtitle description on a connected project's settings page",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configure workspace capabilities, sandbox boundaries, and project rules."
+    "settings.general.subtitle" : {
+      "comment" : "Subtitle description on the General settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure agent execution, queued message delivery, and permissions."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройте полномочия рабочей области, границы песочницы и правила проекта."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте выполнение агента, доставку очереди сообщений и разрешения."
           }
         }
       }
     },
-    "sidebar.conversation.archive": {
-      "comment": "Context menu action and tooltip to archive a conversation",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archive"
+    "settings.general.title" : {
+      "comment" : "Title for the General settings section in sidebar and page header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В архив"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общие"
           }
         }
       }
     },
-    "sidebar.conversation.copyID": {
-      "comment": "Submenu action to copy the conversation UUID",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversation ID"
+    "settings.group.notInProject.title" : {
+      "comment" : "Header title for the Not in Project subgroup in the settings sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in Project"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ID диалога"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вне проекта"
           }
         }
       }
     },
-    "sidebar.conversation.copyMenu": {
-      "comment": "Submenu title for copying conversation attributes",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy"
+    "settings.models.defaultBadge" : {
+      "comment" : "Badge showing that a model is marked as default",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По умолчанию"
           }
         }
       }
     },
-    "sidebar.conversation.copyName": {
-      "comment": "Submenu action to copy the conversation title",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversation Name"
+    "settings.models.deleteTooltip" : {
+      "comment" : "Tooltip for deleting a model from the catalog",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Model"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Название диалога"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить модель"
           }
         }
       }
     },
-    "sidebar.conversation.copyProjectName": {
-      "comment": "Submenu action to copy the associated project name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Project Name"
+    "settings.models.emptyPlaceholder" : {
+      "comment" : "Placeholder shown when no models have been added to the catalog",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No models added yet. Add a model below to connect live chat."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Название проекта"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модели ещё не добавлены. Добавьте модель ниже для подключения живого чата."
           }
         }
       }
     },
-    "sidebar.conversation.delete": {
-      "comment": "Context menu action to permanently delete a conversation",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete"
+    "settings.models.field.apiKey" : {
+      "comment" : "Label for the API Key field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API Key"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-ключ"
           }
         }
       }
     },
-    "sidebar.conversation.markRead": {
-      "comment": "Context menu action to mark an unread conversation as read",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mark Read"
+    "settings.models.field.apiKeyPlaceholder" : {
+      "comment" : "Placeholder for the API Key field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sk-..."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отметить прочитанным"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sk-..."
           }
         }
       }
     },
-    "sidebar.conversation.markUnread": {
-      "comment": "Context menu action to mark a conversation as unread",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mark Unread"
+    "settings.models.field.default" : {
+      "comment" : "Label for the set as default model toggle in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set as Default Model"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отметить непрочитанным"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать по умолчанию (Default)"
           }
         }
       }
     },
-    "sidebar.conversation.moreActionsTooltip": {
-      "comment": "Tooltip for the more actions (...) button on a hovered conversation row",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversation Actions"
+    "settings.models.field.modelID" : {
+      "comment" : "Label for the Model ID field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Действия с диалогом"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель (ID)"
           }
         }
       }
     },
-    "sidebar.conversation.moveToProjectMenu": {
-      "comment": "Submenu title to promote a standalone Scratch conversation into a connected project folder",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move to Project"
+    "settings.models.field.modelIDPlaceholder" : {
+      "comment" : "Placeholder for the Model ID field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. anthropic/claude-sonnet-4.5 or gpt-4o"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить в проект"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "например, anthropic/claude-sonnet-4.5 или gpt-4o"
           }
         }
       }
     },
-    "sidebar.conversation.pin": {
-      "comment": "Context menu action and tooltip to pin a conversation",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin"
+    "settings.models.field.provider" : {
+      "comment" : "Label for the Provider field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provider"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрепить"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Провайдер"
           }
         }
       }
     },
-    "sidebar.conversation.rename": {
-      "comment": "Context menu action to rename a conversation",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename"
+    "settings.models.field.providerPlaceholder" : {
+      "comment" : "Placeholder for the Provider field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek or URL"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переименовать"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek или URL"
           }
         }
       }
     },
-    "sidebar.conversation.unarchive": {
-      "comment": "Context menu action and tooltip to unarchive a conversation",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unarchive"
+    "settings.models.field.tag" : {
+      "comment" : "Label for the recommended module tag picker in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended Module Tag"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуть из архива"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рекомендуемый модуль (Tag)"
           }
         }
       }
     },
-    "sidebar.conversation.unpin": {
-      "comment": "Context menu action and tooltip to unpin a conversation",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin"
+    "settings.models.field.title" : {
+      "comment" : "Label for the Title field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открепить"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название (Title)"
           }
         }
       }
     },
-    "sidebar.archived.folderTitle": {
-      "comment": "Title of the collapsible Archived conversations folder in the sidebar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archived"
+    "settings.models.field.titlePlaceholder" : {
+      "comment" : "Placeholder for the Title field in the add model form",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Claude Sonnet 4.5"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Архив"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "например, Claude Sonnet 4.5"
           }
         }
       }
     },
-    "sidebar.filter.showArchived": {
-      "comment": "Toggle option in the Projects filter menu to show or hide archived conversations",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Archived"
+    "settings.models.saveButton" : {
+      "comment" : "Button label to save a new or updated model",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Model"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывать архивные"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить модель"
           }
         }
       }
     },
-    "sidebar.filter.sortByName": {
-      "comment": "Menu option in the Projects filter menu to sort projects alphabetically by name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sort by Name"
+    "settings.models.section.add" : {
+      "comment" : "Section header for adding a new LLM model",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add New Model"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сортировать по имени"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить новую модель"
           }
         }
       }
     },
-    "sidebar.filter.sortByRecent": {
-      "comment": "Menu option in the Projects filter menu to sort projects by recent activity",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sort by Recent"
+    "settings.models.section.catalog" : {
+      "comment" : "Section header for the connected models catalog table in Settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected Models"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сортировать по активности"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключённые модели"
           }
         }
       }
     },
-    "sidebar.newConversation.title": {
-      "comment": "Title for the New Conversation primary action button in the sidebar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Conversation"
+    "settings.models.setDefaultTooltip" : {
+      "comment" : "Tooltip for setting a model as default",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set as Default Model"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый диалог"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сделать моделью по умолчанию"
           }
         }
       }
     },
-    "sidebar.newConversation.tooltip": {
-      "comment": "Tooltip for creating a new conversation with keyboard shortcut",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Conversation ⌘N"
+    "settings.models.subtitle" : {
+      "comment" : "Subtitle for the Models settings section",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage LLM providers, API keys, default model, and module recommendations."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый диалог ⌘N"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление провайдерами LLM, API-ключами, моделью по умолчанию и тегами модулей."
           }
         }
       }
     },
-    "sidebar.project.copyName": {
-      "comment": "Context menu action to copy the project folder name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Project Name"
+    "settings.models.title" : {
+      "comment" : "Title for the Models settings section in sidebar and page header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать имя проекта"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модели"
           }
         }
       }
     },
-    "sidebar.project.copyPath": {
-      "comment": "Context menu action to copy the full canonical project folder path",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Project Path"
+    "settings.project.subtitle" : {
+      "comment" : "Subtitle description on a connected project's settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure workspace capabilities, sandbox boundaries, and project rules."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать путь проекта"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройте полномочия рабочей области, границы песочницы и правила проекта."
           }
         }
       }
     },
-    "sidebar.project.delete": {
-      "comment": "Context menu action to remove the project from the sidebar list",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Project"
+    "settings.title" : {
+      "comment" : "Title of the settings button and settings modal window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить проект"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки"
           }
         }
       }
     },
-    "sidebar.project.moreActionsTooltip": {
-      "comment": "Tooltip for the more actions (...) button on a hovered project row",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Project Actions"
+    "settings.tooltip" : {
+      "comment" : "Tooltip for the settings button in the sidebar footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings ⌘,"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Действия с проектом"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки ⌘,"
           }
         }
       }
     },
-    "sidebar.project.newConversationTooltip": {
-      "comment": "Tooltip for the + button on a hovered project row in the sidebar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Conversation in Project"
+    "sidebar.archived.folderTitle" : {
+      "comment" : "Title of the collapsible Archived conversations folder in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archived"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый диалог в проекте"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Архив"
           }
         }
       }
     },
-    "sidebar.project.revealInFinder": {
-      "comment": "Context menu action to reveal the project folder in macOS Finder",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reveal in Finder"
+    "sidebar.conversation.archive" : {
+      "comment" : "Context menu action and tooltip to archive a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать в Finder"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В архив"
           }
         }
       }
     },
-    "sidebar.project.settings": {
-      "comment": "Context menu action to open Settings for the selected project",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Project Settings"
+    "sidebar.conversation.copyID" : {
+      "comment" : "Submenu action to copy the conversation UUID",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation ID"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройки проекта"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID диалога"
           }
         }
       }
     },
-    "sidebar.projects.emptyConversations": {
-      "comment": "Muted placeholder shown inside an expanded project folder when it has no conversations",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No conversations yet"
+    "sidebar.conversation.copyMenu" : {
+      "comment" : "Submenu title for copying conversation attributes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пока нет диалогов"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать"
           }
         }
       }
     },
-    "sidebar.projects.filterTooltip": {
-      "comment": "Tooltip for the Filter Projects button in the Projects section header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter Projects ⌘⇧F"
+    "sidebar.conversation.copyName" : {
+      "comment" : "Submenu action to copy the conversation title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation Name"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фильтр проектов ⌘⇧F"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название диалога"
           }
         }
       }
     },
-    "sidebar.projects.newTooltip": {
-      "comment": "Tooltip for the New Project button in the Projects section header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Project ⌘⇧N"
+    "sidebar.conversation.copyProjectName" : {
+      "comment" : "Submenu action to copy the associated project name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project Name"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый проект ⌘⇧N"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название проекта"
           }
         }
       }
     },
-    "sidebar.search.clearTooltip": {
-      "comment": "Tooltip for the clear search text button inside the sidebar search bar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Search"
+    "sidebar.conversation.delete" : {
+      "comment" : "Context menu action to permanently delete a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Очистить поиск"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
           }
         }
       }
     },
-    "sidebar.search.placeholder": {
-      "comment": "Placeholder text inside the sidebar search text field",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search"
+    "sidebar.conversation.markRead" : {
+      "comment" : "Context menu action to mark an unread conversation as read",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark Read"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить прочитанным"
           }
         }
       }
     },
-    "sidebar.search.tooltip": {
-      "comment": "Tooltip for focusing the search bar in the sidebar",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search Conversations ⌘F"
+    "sidebar.conversation.markUnread" : {
+      "comment" : "Context menu action to mark a conversation as unread",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark Unread"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск диалогов ⌘F"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить непрочитанным"
           }
         }
       }
     },
-    "sidebar.section.conversations.title": {
-      "comment": "Title of the Conversations section in the sidebar and settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversations"
+    "sidebar.conversation.moreActionsTooltip" : {
+      "comment" : "Tooltip for the more actions (...) button on a hovered conversation row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversation Actions"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Диалоги"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия с диалогом"
           }
         }
       }
     },
-    "sidebar.section.projects.title": {
-      "comment": "Title of the Projects section in the sidebar and settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Projects"
+    "sidebar.conversation.moveToProjectMenu" : {
+      "comment" : "Submenu title to promote a standalone Scratch conversation into a connected project folder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Project"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проекты"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить в проект"
           }
         }
       }
     },
-    "sidebar.time.now": {
-      "comment": "Compact relative time label for less than 1 minute ago",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "now"
+    "sidebar.conversation.pin" : {
+      "comment" : "Context menu action and tooltip to pin a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "сейчас"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить"
           }
         }
       }
     },
-    "theme.light.title": {
-      "comment": "Display name for the Light Minimal theme",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Light Minimal"
+    "sidebar.conversation.rename" : {
+      "comment" : "Context menu action to rename a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Светлая минималистичная"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переименовать"
           }
         }
       }
     },
-    "theme.system.title": {
-      "comment": "Display name for the System Auto theme mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "System Auto"
+    "sidebar.conversation.unarchive" : {
+      "comment" : "Context menu action and tooltip to unarchive a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unarchive"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Системная (Авто)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернуть из архива"
           }
         }
       }
     },
-    "theme.warmGraphite.displayName": {
-      "comment": "Short display name for the Warm Graphite theme palette",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warm Graphite"
+    "sidebar.conversation.unpin" : {
+      "comment" : "Context menu action and tooltip to unpin a conversation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тёплый графит"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить"
           }
         }
       }
     },
-    "theme.warmGraphite.title": {
-      "comment": "Full display name for the Warm Graphite (Dark) theme option",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warm Graphite (Dark)"
+    "sidebar.filter.showArchived" : {
+      "comment" : "Toggle option in the Projects filter menu to show or hide archived conversations",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Archived"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тёплый графит (Тёмная)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать архивные"
           }
         }
       }
     },
-    "tile.add.tooltip": {
-      "comment": "Tooltip for the top-right add (+) button on an info tile",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add"
+    "sidebar.filter.sortByName" : {
+      "comment" : "Menu option in the Projects filter menu to sort projects alphabetically by name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by Name"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сортировать по имени"
           }
         }
       }
     },
-    "tile.info.tooltip": {
-      "comment": "Tooltip for the bottom-right info (i) button on an info tile",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Details"
+    "sidebar.filter.sortByRecent" : {
+      "comment" : "Menu option in the Projects filter menu to sort projects by recent activity",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by Recent"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подробнее"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сортировать по активности"
           }
         }
       }
     },
-    "tile.pin.tooltip": {
-      "comment": "Tooltip for pinning a configurable info tile to the top of its list",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin to Top"
+    "sidebar.newConversation.title" : {
+      "comment" : "Title for the New Conversation primary action button in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрепить наверху"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый диалог"
           }
         }
       }
     },
-    "tile.pinnedLocked.tooltip": {
-      "comment": "Tooltip for a locked pinned tile such as the Main Agent [MA]",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pinned (Always on Top)"
+    "sidebar.newConversation.tooltip" : {
+      "comment" : "Tooltip for creating a new conversation with keyboard shortcut",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation ⌘N"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закреплено (всегда наверху)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый диалог ⌘N"
           }
         }
       }
     },
-    "tile.unpin.tooltip": {
-      "comment": "Tooltip for unpinning a configurable info tile",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin"
+    "sidebar.project.copyName" : {
+      "comment" : "Context menu action to copy the project folder name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Project Name"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открепить"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать имя проекта"
           }
         }
       }
     },
-    "toolbar.collapseSidebar.tooltip": {
-      "comment": "Tooltip for collapsing the sidebar into compact mini-rail mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapse Sidebar ⌘⌃S"
+    "sidebar.project.copyPath" : {
+      "comment" : "Context menu action to copy the full canonical project folder path",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Project Path"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Свернуть боковую панель ⌘⌃S"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать путь проекта"
           }
         }
       }
     },
-    "toolbar.expandSidebar.tooltip": {
-      "comment": "Tooltip for expanding the sidebar from compact mini-rail mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expand Sidebar ⌘⌃S"
+    "sidebar.project.delete" : {
+      "comment" : "Context menu action to remove the project from the sidebar list",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Project"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Развернуть боковую панель ⌘⌃S"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить проект"
           }
         }
       }
     },
-    "toolbar.moveSidebarLeft.tooltip": {
-      "comment": "Tooltip for moving the sidebar to the leading (left) edge of the window",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move Sidebar to Left ⌘⇧S"
+    "sidebar.project.moreActionsTooltip" : {
+      "comment" : "Tooltip for the more actions (...) button on a hovered project row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project Actions"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить панель влево ⌘⇧S"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия с проектом"
           }
         }
       }
     },
-    "toolbar.moveSidebarRight.tooltip": {
-      "comment": "Tooltip for moving the sidebar to the trailing (right) edge of the window",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move Sidebar to Right ⌘⇧S"
+    "sidebar.project.newConversationTooltip" : {
+      "comment" : "Tooltip for the + button on a hovered project row in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation in Project"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переместить панель вправо ⌘⇧S"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый диалог в проекте"
           }
         }
       }
     },
-    "workspace.agents.title": {
-      "comment": "Compact header title for the Agents left panel in the top Workspace area",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agents"
+    "sidebar.project.revealInFinder" : {
+      "comment" : "Context menu action to reveal the project folder in macOS Finder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reveal in Finder"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Агенты"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать в Finder"
           }
         }
       }
     },
-    "workspace.output.emptyPlaceholder": {
-      "comment": "Subtle placeholder shown in the borderless Workspace output area before any messages are sent",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent output and conversation stream will appear here"
+    "sidebar.project.settings" : {
+      "comment" : "Context menu action to open Settings for the selected project",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project Settings"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Здесь появится вывод агента и поток сообщений диалога"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки проекта"
           }
         }
       }
     },
-    "workspace.prompt.placeholder": {
-      "comment": "Placeholder text inside the agent prompt composer in the bottom Workspace area",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask anything, @ to mention, / for actions"
+    "sidebar.projects.emptyConversations" : {
+      "comment" : "Muted placeholder shown inside an expanded project folder when it has no conversations",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No conversations yet"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Спросите что угодно, @ для упоминания, / для действий"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока нет диалогов"
           }
         }
       }
     },
-    "workspace.prompt.sendTooltip": {
-      "comment": "Tooltip for the send prompt button in the Workspace prompt composer",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send Message"
+    "sidebar.projects.filterTooltip" : {
+      "comment" : "Tooltip for the Filter Projects button in the Projects section header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter Projects ⌘⇧F"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отправить сообщение"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фильтр проектов ⌘⇧F"
           }
         }
       }
     },
-    "workspace.prompt.voicePermissionDeniedTooltip": {
-      "comment": "Tooltip shown when microphone permission is denied, guiding user to open macOS System Settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone access denied — Click to open System Settings"
+    "sidebar.projects.newTooltip" : {
+      "comment" : "Tooltip for the New Project button in the Projects section header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Project ⌘⇧N"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доступ к микрофону запрещён — нажмите, чтобы открыть Настройки"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый проект ⌘⇧N"
           }
         }
       }
     },
-    "workspace.prompt.voiceStopTooltip": {
-      "comment": "Tooltip for stopping active voice recording in the Workspace prompt composer",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop Voice Input"
+    "sidebar.search.clearTooltip" : {
+      "comment" : "Tooltip for the clear search text button inside the sidebar search bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Search"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Остановить голосовой ввод"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить поиск"
           }
         }
       }
     },
-    "workspace.prompt.voiceTooltip": {
-      "comment": "Tooltip for the microphone voice input button in the Workspace prompt composer",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voice Input"
+    "sidebar.search.placeholder" : {
+      "comment" : "Placeholder text inside the sidebar search text field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Голосовой ввод"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск"
           }
         }
       }
     },
-    "workspace.title": {
-      "comment": "Persistent title for the central Workspace column",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Workspace"
+    "sidebar.search.tooltip" : {
+      "comment" : "Tooltip for focusing the search bar in the sidebar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Conversations ⌘F"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рабочая область"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск диалогов ⌘F"
           }
         }
       }
     },
-    "workspace.models.notConnected": {
-      "comment": "Display title on a model module tile when no active model is assigned",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not Connected"
+    "sidebar.section.conversations.title" : {
+      "comment" : "Title of the Conversations section in the sidebar and settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversations"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не подключена"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Диалоги"
           }
         }
       }
     },
-    "workspace.models.module.thinking": {
-      "comment": "Title for the [THK] Thinking module",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thinking"
+    "sidebar.section.projects.title" : {
+      "comment" : "Title of the Projects section in the sidebar and settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мышление"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проекты"
           }
         }
       }
     },
-    "workspace.models.module.decision": {
-      "comment": "Title for the [DEC] Decision module",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decision"
+    "sidebar.time.now" : {
+      "comment" : "Compact relative time label for less than 1 minute ago",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Решения"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сейчас"
           }
         }
       }
     },
-    "workspace.models.module.execution": {
-      "comment": "Title for the [EXC] Execution module",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Execution"
+    "theme.light.title" : {
+      "comment" : "Display name for the Light Minimal theme",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light Minimal"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Код и исполнение"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Светлая минималистичная"
           }
         }
       }
     },
-    "workspace.models.popover.subtitle": {
-      "comment": "Select active models for this module (top model is primary, others act as fallback).",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select active models for this module (top model is primary, others act as fallback)."
+    "theme.system.title" : {
+      "comment" : "Display name for the System Auto theme mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System Auto"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите активные модели для модуля (первая — основная, остальные — в очереди фолбэка)."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системная (Авто)"
           }
         }
       }
     },
-    "workspace.models.popover.addModelButton": {
-      "comment": "Button in the model module selection popover to open Settings -> Models",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Model in Settings…"
+    "theme.warmGraphite.displayName" : {
+      "comment" : "Short display name for the Warm Graphite theme palette",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm Graphite"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить модель в настройках…"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёплый графит"
           }
         }
       }
     },
-    "workspace.models.tagLabel": {
-      "comment": "Label for the models tag chip on a model module tile",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Models"
+    "theme.warmGraphite.title" : {
+      "comment" : "Full display name for the Warm Graphite (Dark) theme option",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warm Graphite (Dark)"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модели"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёплый графит (Тёмная)"
           }
         }
       }
     },
-    "workspace.models.primarySuffix": {
-      "comment": "Suffix badge or tooltip for the primary model in a module chain",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primary"
+    "tile.add.tooltip" : {
+      "comment" : "Tooltip for the top-right add (+) button on an info tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Основная"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить"
           }
         }
       }
     },
-    "workspace.models.fallbackSuffix": {
-      "comment": "Suffix badge or tooltip for fallback models in a module chain",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fallback"
+    "tile.info.tooltip" : {
+      "comment" : "Tooltip for the bottom-right info (i) button on an info tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фолбэк"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подробнее"
           }
         }
       }
     },
-    "settings.models.title": {
-      "comment": "Title for the Models settings section in sidebar and page header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Models"
+    "tile.pin.tooltip" : {
+      "comment" : "Tooltip for pinning a configurable info tile to the top of its list",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin to Top"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модели"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить наверху"
           }
         }
       }
     },
-    "settings.models.subtitle": {
-      "comment": "Subtitle for the Models settings section",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage LLM providers, API keys, default model, and module recommendations."
+    "tile.pinnedLocked.tooltip" : {
+      "comment" : "Tooltip for a locked pinned tile such as the Main Agent [MA]",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned (Always on Top)"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Управление провайдерами LLM, API-ключами, моделью по умолчанию и тегами модулей."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закреплено (всегда наверху)"
           }
         }
       }
     },
-    "settings.models.section.catalog": {
-      "comment": "Section header for the connected models catalog table in Settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected Models"
+    "tile.unpin.tooltip" : {
+      "comment" : "Tooltip for unpinning a configurable info tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подключённые модели"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить"
           }
         }
       }
     },
-    "settings.models.emptyPlaceholder": {
-      "comment": "Placeholder shown when no models have been added to the catalog",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No models added yet. Add a model below to connect live chat."
+    "toolbar.collapseSidebar.tooltip" : {
+      "comment" : "Tooltip for collapsing the sidebar into compact mini-rail mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse Sidebar ⌘⌃S"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модели ещё не добавлены. Добавьте модель ниже для подключения живого чата."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть боковую панель ⌘⌃S"
           }
         }
       }
     },
-    "settings.models.section.add": {
-      "comment": "Section header for adding a new LLM model",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add New Model"
+    "toolbar.expandSidebar.tooltip" : {
+      "comment" : "Tooltip for expanding the sidebar from compact mini-rail mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand Sidebar ⌘⌃S"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить новую модель"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Развернуть боковую панель ⌘⌃S"
           }
         }
       }
     },
-    "settings.models.field.title": {
-      "comment": "Label for the Title field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Title"
+    "toolbar.moveSidebarLeft.tooltip" : {
+      "comment" : "Tooltip for moving the sidebar to the leading (left) edge of the window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Sidebar to Left ⌘⇧S"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Название (Title)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить панель влево ⌘⇧S"
           }
         }
       }
     },
-    "settings.models.field.titlePlaceholder": {
-      "comment": "Placeholder for the Title field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "e.g. Claude Sonnet 4.5"
+    "toolbar.moveSidebarRight.tooltip" : {
+      "comment" : "Tooltip for moving the sidebar to the trailing (right) edge of the window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Sidebar to Right ⌘⇧S"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "например, Claude Sonnet 4.5"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить панель вправо ⌘⇧S"
           }
         }
       }
     },
-    "settings.models.field.provider": {
-      "comment": "Label for the Provider field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Provider"
+    "workspace.agents.title" : {
+      "comment" : "Compact header title for the Agents left panel in the top Workspace area",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Провайдер"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агенты"
           }
         }
       }
     },
-    "settings.models.field.providerPlaceholder": {
-      "comment": "Placeholder for the Provider field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek or URL"
+    "workspace.models.fallbackSuffix" : {
+      "comment" : "Suffix badge or tooltip for fallback models in a module chain",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek или URL"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фолбэк"
           }
         }
       }
     },
-    "settings.models.field.modelID": {
-      "comment": "Label for the Model ID field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model"
+    "workspace.models.module.decision" : {
+      "comment" : "Title for the [DEC] Decision module",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decision"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модель (ID)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Решения"
           }
         }
       }
     },
-    "settings.models.field.modelIDPlaceholder": {
-      "comment": "Placeholder for the Model ID field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "e.g. anthropic/claude-sonnet-4.5 or gpt-4o"
+    "workspace.models.module.execution" : {
+      "comment" : "Title for the [EXC] Execution module",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Execution"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "например, anthropic/claude-sonnet-4.5 или gpt-4o"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код и исполнение"
           }
         }
       }
     },
-    "settings.models.field.apiKey": {
-      "comment": "Label for the API Key field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key"
+    "workspace.models.module.thinking" : {
+      "comment" : "Title for the [THK] Thinking module",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thinking"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API-ключ"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мышление"
           }
         }
       }
     },
-    "settings.models.field.apiKeyPlaceholder": {
-      "comment": "Placeholder for the API Key field in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sk-..."
+    "workspace.models.notConnected" : {
+      "comment" : "Display title on a model module tile when no active model is assigned",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Connected"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sk-..."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не подключена"
           }
         }
       }
     },
-    "settings.models.field.tag": {
-      "comment": "Label for the recommended module tag picker in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recommended Module Tag"
+    "workspace.models.popover.addModelButton" : {
+      "comment" : "Button in the model module selection popover to open Settings -> Models",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Model in Settings…"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рекомендуемый модуль (Tag)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить модель в настройках…"
           }
         }
       }
     },
-    "settings.models.field.default": {
-      "comment": "Label for the set as default model toggle in the add model form",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set as Default Model"
+    "workspace.models.popover.subtitle" : {
+      "comment" : "Select active models for this module (top model is primary, others act as fallback).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select active models for this module (top model is primary, others act as fallback)."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Использовать по умолчанию (Default)"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите активные модели для модуля (первая — основная, остальные — в очереди фолбэка)."
           }
         }
       }
     },
-    "settings.models.saveButton": {
-      "comment": "Button label to save a new or updated model",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save Model"
+    "workspace.models.primarySuffix" : {
+      "comment" : "Suffix badge or tooltip for the primary model in a module chain",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primary"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сохранить модель"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Основная"
           }
         }
       }
     },
-    "settings.models.defaultBadge": {
-      "comment": "Badge showing that a model is marked as default",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Default"
+    "workspace.models.tagLabel" : {
+      "comment" : "Label for the models tag chip on a model module tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "По умолчанию"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модели"
           }
         }
       }
     },
-    "settings.models.setDefaultTooltip": {
-      "comment": "Tooltip for setting a model as default",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set as Default Model"
+    "workspace.output.emptyPlaceholder" : {
+      "comment" : "Subtle placeholder shown in the borderless Workspace output area before any messages are sent",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent output and conversation stream will appear here"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сделать моделью по умолчанию"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здесь появится вывод агента и поток сообщений диалога"
           }
         }
       }
     },
-    "settings.models.deleteTooltip": {
-      "comment": "Tooltip for deleting a model from the catalog",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Model"
+    "workspace.prompt.placeholder" : {
+      "comment" : "Placeholder text inside the agent prompt composer in the bottom Workspace area",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask anything, @ to mention, / for actions"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить модель"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спросите что угодно, @ для упоминания, / для действий"
           }
         }
       }
     },
-    "runtime.llm.noModelConfigured": {
-      "comment": "Warning log when an agent prompt is sent but no model is connected to the [THK] module",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No model connected to [THK] module. Click + on the [THK] tile or open Settings -> Models to add a model."
+    "workspace.prompt.sendTooltip" : {
+      "comment" : "Tooltip for the send prompt button in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Message"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "К модулю [THK] не подключена ни одна модель. Нажмите + на плитке [THK] или откройте Настройки -> Модели."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить сообщение"
           }
         }
       }
     },
-    "runtime.llm.requestStarted": {
-      "comment": "Log message when an LLM streaming request starts",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starting streaming request for model \"%@\" (%@ / %@)…"
+    "workspace.prompt.voicePermissionDeniedTooltip" : {
+      "comment" : "Tooltip shown when microphone permission is denied, guiding user to open macOS System Settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone access denied — Click to open System Settings"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запуск потокового запроса к модели «%@» (%@ / %@)…"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступ к микрофону запрещён — нажмите, чтобы открыть Настройки"
           }
         }
       }
     },
-    "runtime.llm.fallbackTriggered": {
-      "comment": "Warning log message when an LLM request fails and fallback to next model is triggered",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model \"%@\" failed: %@. Falling back to \"%@\"…"
+    "workspace.prompt.voiceStopTooltip" : {
+      "comment" : "Tooltip for stopping active voice recording in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Voice Input"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка модели «%@»: %@. Переключение на резервную модель «%@»…"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить голосовой ввод"
           }
         }
       }
     },
-    "runtime.llm.requestSucceeded": {
-      "comment": "Success log message when an LLM streaming response finishes",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model \"%@\" successfully completed streaming response"
+    "workspace.prompt.voiceTooltip" : {
+      "comment" : "Tooltip for the microphone voice input button in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Input"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модель «%@» успешно завершила потоковый ответ"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голосовой ввод"
           }
         }
       }
     },
-    "runtime.llm.requestFailed": {
-      "comment": "Error log message when all LLM models fail",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LLM request failed for model \"%@\": %@"
+    "workspace.title" : {
+      "comment" : "Persistent title for the central Workspace column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workspace"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сбой запроса к модели «%@»: %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рабочая область"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

@@ -142,6 +142,7 @@ public final class WorkspaceViewModel {
     public init(
         availableAgents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
         initialAgent: AgentActorTag = .mainAgent,
+        agentCatalogConfiguration: AgentCatalogConfiguration = .defaultOrchestratorConfiguration(),
         availableTabs: [WorkspaceTopTab] = Array(WorkspaceTopTab.allCases),
         initialTab: WorkspaceTopTab = .pipeline,
         pipelineColumnCount: Int = WorkspaceViewModel.defaultPipelineColumnCount,
@@ -166,10 +167,14 @@ public final class WorkspaceViewModel {
             tileMapping[agent.id] = agent
         }
 
-        let initialAgentTiles = Self.makeDefaultAgentTiles(for: resolvedAgents)
+        let initialAgentTiles = Self.makeDefaultAgentTiles(
+            for: resolvedAgents,
+            catalog: agentCatalogConfiguration
+        )
 
         self.availableAgents = resolvedAgents
         self.selectedAgent = resolvedInitialAgent
+        self.agentCatalogConfiguration = agentCatalogConfiguration
         self.agentTileListState = InfoTileListState(
             items: initialAgentTiles,
             selectedID: resolvedInitialAgent.id

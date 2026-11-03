@@ -41,7 +41,7 @@ nonisolated public enum AgentHarnessCommandKind: String, Codable, Sendable, Equa
     }
 }
 
-/// Дескриптор декларативной команды харнеса с описанием и статусом активности.
+/// Дескриптор декларативной команды харнеса с описанием и статусом активности (схема расширения на будущее).
 nonisolated public struct AgentHarnessCommandDescriptor: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let id: String
     public var summary: String
@@ -51,13 +51,6 @@ nonisolated public struct AgentHarnessCommandDescriptor: Codable, Sendable, Equa
         self.id = id
         self.summary = summary
         self.isEnabled = isEnabled
-    }
-
-    /// Стандартный набор активных команд харнеса для главного оркестратора (`[MA]`).
-    public static var defaultOrchestratorCommands: [AgentHarnessCommandDescriptor] {
-        AgentHarnessCommandKind.allCases.map {
-            AgentHarnessCommandDescriptor(id: $0.rawValue, summary: $0.defaultSummary, isEnabled: true)
-        }
     }
 }
 
@@ -72,9 +65,9 @@ nonisolated public struct AgentCapabilityFlags: Codable, Sendable, Equatable, Ha
 
     public init(
         streamingSupported: Bool = true,
-        subagentSpawningSupported: Bool = true,
-        harnessMutationSupported: Bool = true,
-        sandboxExecutionSupported: Bool = true
+        subagentSpawningSupported: Bool = false,
+        harnessMutationSupported: Bool = false,
+        sandboxExecutionSupported: Bool = false
     ) {
         self.streamingSupported = streamingSupported
         self.subagentSpawningSupported = subagentSpawningSupported
@@ -86,7 +79,7 @@ nonisolated public struct AgentCapabilityFlags: Codable, Sendable, Equatable, Ha
 // MARK: - AC-2, AC-4, AC-5: Декларативный манифест агента (AgentManifestDescriptor)
 
 /// Паспорт и декларативный манифест ИИ-агента, согласованный со спецификацией AAIF (Agent-to-Agent v1.0).
-/// Хранит метаданные, системный промпт, привязки к скиллам, MCP-серверам, хукам и список доступных команд харнеса.
+/// Хранит метаданные, системный промпт и расширяемые поля привязок (`boundSkills`, `boundMCPServers`, `boundHooks`, `harnessCommands`), которые по умолчанию пусты (`[]`), пока инструменты реально не подключены.
 nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, Identifiable {
     public static let defaultSchemaVersion = "1.0.0"
     public static let defaultVersionPrefix = "v"
@@ -94,53 +87,15 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
     public static let defaultCommandsTooltipHeader = "Commands:"
     public static let defaultOrchestratorDescription = "Lead autonomous agent orchestrating cognitive pipeline, delegating tasks to sub-agents, and managing project harness."
     public static let defaultSubAgentDescription = "Specialized sub-agent executing delegated tasks in an isolated workspace."
-    private static let primarySubAgentIndex = 1
 
     /// Дефолтный системный промпт для главного агента-оркестратора (`[MA]`).
     public static let defaultOrchestratorSystemPrompt = """
     You are [MA] Orchestrator, the central cognitive agent of MCP Coop: Agentic Factory.
-    Your role is to orchestrate complex software engineering workflows with architectural rigor:
-    1. Think deliberately before acting: inspect project context (.context/index.md), identify constraints, and formulate verifiable plans.
+    Your role is to assist the user and orchestrate software engineering workflows with architectural rigor:
+    1. Think deliberately before acting: clarify constraints and formulate verifiable plans.
     2. Maintain clean architecture, separation of concerns (SRP, DIP, DRY), strict type safety, and zero hardcoded magic tokens.
-    3. Coordinate execution across tools, MCP servers, and specialized sub-agents when parallel isolation is required.
-    4. Verify every change with automated build and test passes before finalizing tasks.
-    5. Provide concise, actionable, and structured explanations to the user.
+    3. Provide concise, actionable, and structured explanations to the user.
     """
-
-    public static let defaultOrchestratorBoundSkills: [String] = [
-        "Clean Architecture",
-        "macOS 26 Liquid Glass",
-        "Swift 6 Concurrency",
-        "Context Memory Sync"
-    ]
-
-    public static let defaultOrchestratorBoundMCPServers: [String] = [
-        "xcode-tools",
-        "git-workspace",
-        "fs-indexer"
-    ]
-
-    public static let defaultOrchestratorBoundHooks: [String] = [
-        "Pre-Tool Guard",
-        "Post-Build Verifier",
-        "Context Graph Sync"
-    ]
-
-    public static let defaultSubAgentPrimaryBoundSkills: [String] = [
-        "Domain Modeling",
-        "SOLID Audit",
-        "Dependency Graph"
-    ]
-
-    public static let defaultSubAgentSecondaryBoundSkills: [String] = [
-        "SwiftUI Layout",
-        "XCUITest Verification"
-    ]
-
-    public static let defaultSubAgentBoundMCPServers: [String] = [
-        "xcode-tools",
-        "git-workspace"
-    ]
 
     public let id: String
     public let actorTag: AgentActorTag
@@ -183,7 +138,7 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         self.updatedAt = updatedAt
     }
 
-    /// Фабрика дефолтного манифеста для указанной роли агента.
+    /// Фабрика дефолтного минимального манифеста для указанной роли агента (без фейковых привязок: `boundSkills = []`, `boundMCPServers = []`).
     public static func defaultManifest(
         for actorTag: AgentActorTag,
         updatedAt: Date = Date(timeIntervalSince1970: 0)
@@ -199,18 +154,14 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
                 description: defaultOrchestratorDescription,
                 systemPrompt: defaultOrchestratorSystemPrompt,
                 capabilities: AgentCapabilityFlags(),
-                boundSkills: defaultOrchestratorBoundSkills,
-                boundMCPServers: defaultOrchestratorBoundMCPServers,
-                boundHooks: defaultOrchestratorBoundHooks,
-                harnessCommands: AgentHarnessCommandDescriptor.defaultOrchestratorCommands,
+                boundSkills: [],
+                boundMCPServers: [],
+                boundHooks: [],
+                harnessCommands: [],
                 updatedAt: updatedAt
             )
 
-        case let .subAgent(index):
-            let boundSkills = (index == primarySubAgentIndex)
-                ? defaultSubAgentPrimaryBoundSkills
-                : defaultSubAgentSecondaryBoundSkills
-
+        case .subAgent:
             return AgentManifestDescriptor(
                 id: actorTag.id,
                 actorTag: actorTag,
@@ -218,14 +169,9 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
                 version: defaultSchemaVersion,
                 description: defaultSubAgentDescription,
                 systemPrompt: "\(actorTag.bracketedBadge) \(roleName) — \(defaultSubAgentDescription)",
-                capabilities: AgentCapabilityFlags(
-                    streamingSupported: true,
-                    subagentSpawningSupported: false,
-                    harnessMutationSupported: false,
-                    sandboxExecutionSupported: true
-                ),
-                boundSkills: boundSkills,
-                boundMCPServers: defaultSubAgentBoundMCPServers,
+                capabilities: AgentCapabilityFlags(),
+                boundSkills: [],
+                boundMCPServers: [],
                 boundHooks: [],
                 harnessCommands: [],
                 updatedAt: updatedAt

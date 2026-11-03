@@ -302,13 +302,18 @@ nonisolated public enum SandboxTokens: Sendable {
     // MARK: - Универсальная сериализация JSON-конфигураций (AC-2, AC-3)
 
     /// Универсальный метод десериализации JSON-конфигурации из указанного файла.
-    /// Если файл не существует, возвращает дефолтное значение `defaultValue()`.
-    public static func loadJSONConfig<T: Decodable>(
+    /// Если файл не существует, возвращает `defaultValue()` и при `persistDefaultIfMissing == true` сохраняет его на диск с правами `0o700`.
+    public static func loadJSONConfig<T: Codable>(
         from fileURL: URL,
-        defaultValue: @autoclosure () -> T
+        defaultValue: @autoclosure () -> T,
+        persistDefaultIfMissing: Bool = false
     ) throws -> T {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            return defaultValue()
+            let resolvedDefault = defaultValue()
+            if persistDefaultIfMissing {
+                try? saveJSONConfig(resolvedDefault, to: fileURL)
+            }
+            return resolvedDefault
         }
 
         let data = try Data(contentsOf: fileURL)
@@ -321,9 +326,10 @@ nonisolated public enum SandboxTokens: Sendable {
     public static func saveJSONConfig<T: Encodable>(
         _ value: T,
         to fileURL: URL,
-        inDirectory directoryURL: URL
+        inDirectory directoryURL: URL? = nil
     ) throws {
-        try ensureOwnerOnlyDirectory(at: directoryURL)
+        let targetDirectoryURL = directoryURL ?? fileURL.deletingLastPathComponent()
+        try ensureOwnerOnlyDirectory(at: targetDirectoryURL)
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
