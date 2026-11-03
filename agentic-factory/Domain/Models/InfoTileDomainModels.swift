@@ -167,6 +167,7 @@ nonisolated public enum InfoTileTagCategory: String, Sendable, Equatable, Hashab
     case suites
     case files
     case modules
+    case models
 }
 
 // MARK: - Правый верхний слот плитки (Top-Right Accessory - AC-1, AC-7)
@@ -270,12 +271,12 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
     public let id: String
     public let codeBadge: String?
     public let kind: InfoTileKind
-    public let title: String
+    public private(set) var title: String
     public private(set) var pinMode: InfoTilePinMode
     public private(set) var isActive: Bool
     public private(set) var topAccessory: InfoTileTopAccessory
     public let bottomAccessory: InfoTileBottomAccessory
-    public let tags: [InfoTileTagItem]
+    public private(set) var tags: [InfoTileTagItem]
 
     public init(
         id: String,
@@ -326,6 +327,14 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         return copy {
             $0.isActive = isActive
             $0.topAccessory = resolvedTopAccessory
+        }
+    }
+
+    /// Возвращает копию плитки с обновлённым заголовком и списком чипов-тегов (AC-1: динамическое имя модели и чип fallback).
+    public func withContent(title: String, tags: [InfoTileTagItem]) -> InfoTileEntity {
+        copy {
+            $0.title = title
+            $0.tags = tags
         }
     }
 }

@@ -5,13 +5,14 @@ title: "Settings Modal — General, Appearance, Dynamic Projects & Conversations
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-02"
+updated_at: "2026-11-03"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "settings", "general", "appearance", "projects", "conversations"]
+tags: ["macos", "swift", "swiftui", "settings", "general", "appearance", "models", "projects", "conversations"]
 source_files:
   - "agentic-factory/Features/Settings/Views/SettingsModalView.swift"
   - "agentic-factory/Features/Settings/Views/GeneralSettingsView.swift"
   - "agentic-factory/Features/Settings/Views/AppearanceSettingsView.swift"
+  - "agentic-factory/Features/Settings/Views/ModelsSettingsView.swift"
   - "agentic-factory/Features/Settings/Models/SettingsSection.swift"
   - "agentic-factory/Features/Settings/ViewModels/SettingsViewModel.swift"
   - "agentic-factory/Features/Settings/Components/SettingsSectionCardView.swift"

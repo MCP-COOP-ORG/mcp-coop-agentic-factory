@@ -16,6 +16,10 @@ struct SettingsModalView: View {
     let parentSize: CGSize
     let initialSection: SettingsSection
     let projects: [ProjectResourceConfig]
+    let models: [LLMModelDescriptor]
+    let onSaveModel: ((LLMModelDescriptor, String) -> Void)?
+    let onSetDefaultModel: ((UUID) -> Void)?
+    let onDeleteModel: ((UUID) -> Void)?
     let themeManager: ThemeManager
     let languageManager: LanguageManager
 
@@ -27,6 +31,10 @@ struct SettingsModalView: View {
         parentSize: CGSize,
         initialSection: SettingsSection = .general,
         projects: [ProjectResourceConfig] = [],
+        models: [LLMModelDescriptor] = [],
+        onSaveModel: ((LLMModelDescriptor, String) -> Void)? = nil,
+        onSetDefaultModel: ((UUID) -> Void)? = nil,
+        onDeleteModel: ((UUID) -> Void)? = nil,
         themeManager: ThemeManager? = nil,
         languageManager: LanguageManager? = nil
     ) {
@@ -34,6 +42,10 @@ struct SettingsModalView: View {
         self.parentSize = parentSize
         self.initialSection = initialSection
         self.projects = projects
+        self.models = models
+        self.onSaveModel = onSaveModel
+        self.onSetDefaultModel = onSetDefaultModel
+        self.onDeleteModel = onDeleteModel
         self.themeManager = themeManager ?? .shared
         self.languageManager = languageManager ?? .shared
         self._viewModel = State(
@@ -176,6 +188,13 @@ struct SettingsModalView: View {
             AppearanceSettingsView(
                 themeManager: themeManager,
                 languageManager: languageManager
+            )
+        case .models:
+            ModelsSettingsView(
+                models: models,
+                onSaveModel: onSaveModel,
+                onSetDefaultModel: onSetDefaultModel,
+                onDeleteModel: onDeleteModel
             )
         }
     }

@@ -88,6 +88,16 @@ public final class AgentOutputViewModel {
         messages[lastIndex].isStreaming = false
     }
 
+    /// Удаляет незавершённое потоковое сообщение агента при переключении на фолбэк-модель после обрыва потока (`AC-6`).
+    public func discardActiveStreamingMessageIfNeeded() {
+        guard let lastIndex = messages.indices.last,
+              messages[lastIndex].role == .agent,
+              messages[lastIndex].isStreaming else {
+            return
+        }
+        messages.remove(at: lastIndex)
+    }
+
     /// Очищает всю историю текущего потока вывода и сбрасывает маску скролла.
     public func clearMessages() {
         messages.removeAll()

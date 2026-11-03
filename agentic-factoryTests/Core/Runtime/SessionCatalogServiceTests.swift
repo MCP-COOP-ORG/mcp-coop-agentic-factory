@@ -68,6 +68,7 @@ struct SessionCatalogServiceTests {
     }
 
     @Test("AC-5 & AC-7: JSONLSessionEventStore decodes legacy manifests with safe defaults, sorts pinned first, and replays > 64 KB blobs")
+    @MainActor
     func legacyManifestDecodingAndLargeBlobReplay() async throws {
         let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)

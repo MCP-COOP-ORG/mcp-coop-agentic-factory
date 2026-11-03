@@ -23,6 +23,9 @@ public final class WorkspaceRuntimeCoordinator {
     public let kernel: AgentKernel
     public var catalogService: SessionCatalogService { kernel.catalogService }
     private let profileStore: any AppProfileStoring
+    private let modelCatalogStore: any LLMModelCatalogStoring
+    private let keychainStore: any LLMKeychainStoring
+    private let llmClient: any LLMStreamingClientProtocol
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -39,6 +42,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Манифесты всех сессий из `~/.mcp-coop/sessions/`.
     public private(set) var sessionManifests: [AgentSessionManifest] = []
 
+    /// Текущая конфигурация каталога моделей LLM и цепочек фолбэка (`~/.mcp-coop/config/models.json` — `AC-2`).
+    public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
+
     /// Накопленные за время жизни координатора записи логов рантайма.
     public private(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
 
@@ -48,24 +54,46 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк доставки новой записи лога рантайма в UI инспектора (`Inspector -> Logs`).
     public var onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)?
 
-    /// Колбэк доставки реконструированной истории сообщений по каждому агенту при переключении или восстановлении сессии (`AC-5`).
+    /// Колбэк доставки реконструированной истории сообщений по каждому агенту при переключении или восстановлении сессии (`AC-5`, `AC-7`).
     public var onConversationHistoryLoaded: (([AgentActorTag: [ConversationMessage]]) -> Void)?
 
-    /// Колбэк полной замены списка логов инспектора при переключении сессии (`AC-5`).
+    /// Колбэк полной замены списка логов инспектора при переключении сессии (`AC-5`, `AC-7`).
     public var onSessionLogsReplaced: (([AgentRuntimeLogRecord]) -> Void)?
 
     /// Колбэк синхронизации каталога проектов, манифестов сессий и `activeSessionID` с `SidebarViewModel`.
     public var onSidebarCatalogDidChange: (([ProjectResourceConfig], [AgentSessionManifest], UUID?) -> Void)?
+
+    /// Колбэк синхронизации конфигурации каталога моделей и цепочек модулей с `WorkspaceViewModel` (`AC-1..AC-4`).
+    public var onModelCatalogDidChange: ((LLMModelCatalogConfiguration) -> Void)?
+
+    /// Колбэк изменения статуса потоковой генерации ответа для агента (`actorTag`, `isStreaming`, `failureStatus` — `AC-8`).
+    public var onStreamingStateChanged: ((AgentActorTag, Bool, InfoTileStatus?) -> Void)?
+
+    /// Колбэк доставки очередного потокового SSE-фрагмента текста ответа (`actorTag`, `chunk` — `AC-5`).
+    public var onStreamingChunkEmitted: ((AgentActorTag, String) -> Void)?
+
+    /// Колбэк сброса незавершённого потокового сообщения при переключении на следующую фолбэк-модель (`AC-6`).
+    public var onStreamingPartialReset: ((AgentActorTag) -> Void)?
+
+    /// Колбэк завершения потоковой генерации (`actorTag`, `errorMessage` — `nil` при успехе или текст ошибки при отказе всех моделей — `AC-5`, `AC-8`).
+    public var onStreamingFinished: ((AgentActorTag, String?) -> Void)?
 
     private var processedEventIDs: Set<UUID> = []
 
     public init(
         kernel: AgentKernel = AgentKernel(),
         profileStore: (any AppProfileStoring)? = nil,
+        modelCatalogStore: any LLMModelCatalogStoring = ModelCatalogStore(),
+        keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
+        llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
     ) {
         self.kernel = kernel
         self.profileStore = profileStore ?? AppProfileStore.shared
+        self.modelCatalogStore = modelCatalogStore
+        self.keychainStore = keychainStore
+        self.llmClient = llmClient
+        self.modelCatalogConfiguration = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
         self.onLogRecordEmitted = onLogRecordEmitted
         self.telemetrySinkID = "\(Self.telemetrySinkIDPrefix)\(UUID().uuidString)"
 
@@ -76,6 +104,54 @@ public final class WorkspaceRuntimeCoordinator {
             await mainActorHandler(event)
         }
         kernel.eventBus.registerKnowledgeBaseSink(sink)
+    }
+
+    // MARK: - Управление каталогом моделей LLM и цепочками модулей [THK]/[DEC]/[EXC] (AC-2, AC-3, AC-4)
+
+    /// Загружает конфигурацию каталога моделей из `models.json` и синхронизирует `WorkspaceViewModel`.
+    public func loadModelCatalog() {
+        modelCatalogConfiguration = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        onModelCatalogDidChange?(modelCatalogConfiguration)
+    }
+
+    /// Сохраняет или обновляет модель в `models.json`, записывает API-ключ в `Keychain` и уведомляет UI (`AC-2`, `AC-3`).
+    public func saveModel(_ descriptor: LLMModelDescriptor, apiKey: String) {
+        try? keychainStore.saveAPIKey(apiKey, forModelID: descriptor.id)
+        modelCatalogConfiguration.upsertModel(descriptor)
+        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
+        onModelCatalogDidChange?(modelCatalogConfiguration)
+    }
+
+    /// Назначает указанную модель глобальной моделью по умолчанию (`Default` — `AC-3`).
+    public func setDefaultModel(id: UUID) {
+        modelCatalogConfiguration.setDefaultModel(id: id)
+        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
+        onModelCatalogDidChange?(modelCatalogConfiguration)
+    }
+
+    /// Удаляет модель из `models.json`, очищает её ключ из `Keychain` и удаляет ссылки из всех цепочек модулей (`AC-2`, `AC-3`).
+    public func deleteModel(id: UUID) {
+        try? keychainStore.deleteAPIKey(forModelID: id)
+        modelCatalogConfiguration.removeModel(id: id)
+        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
+        onModelCatalogDidChange?(modelCatalogConfiguration)
+    }
+
+    /// Включает или выключает модель в цепочке фолбэка указанного агента и когнитивного модуля (`[THK]`, `[DEC]`, `[EXC]` — `AC-4`).
+    public func setModelEnabled(
+        _ isEnabled: Bool,
+        modelID: UUID,
+        for actorTag: AgentActorTag,
+        module: AgentModelModuleKind
+    ) {
+        modelCatalogConfiguration.setModelEnabled(
+            isEnabled,
+            modelID: modelID,
+            for: actorTag,
+            module: module
+        )
+        try? modelCatalogStore.saveCatalogConfiguration(modelCatalogConfiguration)
+        onModelCatalogDidChange?(modelCatalogConfiguration)
     }
 
     // MARK: - Синхронизация каталога Sidebar (Projects & Conversations)
@@ -135,7 +211,8 @@ public final class WorkspaceRuntimeCoordinator {
         return resolvedAuthority
     }
 
-    /// Передаёт пользовательский промпт в `AgentKernel`, прогоняя контур `UserPromptSubmit` и записывая событие в `JSONL`.
+    /// Передаёт пользовательский промпт в `AgentKernel`, прогоняя контур `UserPromptSubmit`, записывая событие в `JSONL`
+    /// и запуская живой потоковый вывод ответа через когнитивный модуль `[THK]` с поддержкой цепочки фолбэка (`AC-5`, `AC-6`, `AC-7`, `AC-8`).
     @discardableResult
     public func submitPrompt(
         _ prompt: String,
@@ -154,7 +231,108 @@ public final class WorkspaceRuntimeCoordinator {
             activeAuthority = await kernel.state.activeAuthority
         }
         await refreshSidebarCatalog()
+
+        guard decisions.allSatisfy(\.isAllowed) else {
+            return decisions
+        }
+
+        let activeChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .thinking)
+        if !activeChain.isEmpty {
+            await executeThinkingStreamWithFallback(
+                actorTag: actorTag,
+                activeChain: activeChain,
+                fallbackPromptText: prompt
+            )
+        } else if onStreamingFinished != nil || onStreamingStateChanged != nil {
+            let noModelMessage = AppStrings.runtimeLLMNoModelConfigured
+            let logRecord = AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: noModelMessage)
+            emittedLogRecords.append(logRecord)
+            onLogRecordEmitted?(logRecord)
+            onStreamingStateChanged?(actorTag, false, .warning)
+            onStreamingFinished?(actorTag, noModelMessage)
+        }
+
         return decisions
+    }
+
+    /// Выполняет потоковый запрос к упорядоченной цепочке моделей модуля `[THK]` с автоматическим переключением на фолбэк при ошибках (`AC-5`, `AC-6`, `AC-7`, `AC-8`).
+    private func executeThinkingStreamWithFallback(
+        actorTag: AgentActorTag,
+        activeChain: [LLMModelDescriptor],
+        fallbackPromptText: String
+    ) async {
+        onStreamingStateChanged?(actorTag, true, nil)
+
+        let chatMessages: [LLMChatMessage]
+        if let sessionID = activeSessionID,
+           let history = try? await catalogService.loadConversationHistory(sessionID: sessionID, agents: [actorTag]),
+           let agentMessages = history[actorTag],
+           !agentMessages.isEmpty {
+            chatMessages = agentMessages.map { LLMChatMessage(role: $0.role, content: $0.text) }
+        } else {
+            chatMessages = [LLMChatMessage(role: .user, content: fallbackPromptText)]
+        }
+
+        for (index, model) in activeChain.enumerated() {
+            let startMessage = AppStrings.runtimeLLMRequestStarted(
+                modelTitle: model.title,
+                provider: model.provider,
+                modelID: model.modelIdentifier
+            )
+            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: startMessage)
+
+            do {
+                guard let rawKey = try keychainStore.loadAPIKey(forModelID: model.id),
+                      let apiKey = rawKey.trimmedNonEmpty else {
+                    throw LLMRuntimeError.missingAPIKey(modelTitle: model.title)
+                }
+
+                let request = LLMChatRequest(
+                    model: model,
+                    apiKey: apiKey,
+                    messages: chatMessages
+                )
+
+                var accumulatedResponse = ""
+                for try await chunk in llmClient.streamChat(request: request) {
+                    guard !chunk.isEmpty else { continue }
+                    accumulatedResponse += chunk
+                    onStreamingChunkEmitted?(actorTag, chunk)
+                }
+
+                if !accumulatedResponse.isEmpty {
+                    try await kernel.recordAgentResponse(accumulatedResponse, actorTag: actorTag)
+                }
+
+                let successMessage = AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
+                try? await kernel.emitRuntimeLog(level: .success, actorTag: actorTag, message: successMessage)
+                onStreamingStateChanged?(actorTag, false, nil)
+                onStreamingFinished?(actorTag, nil)
+                await refreshSidebarCatalog()
+                return
+            } catch {
+                onStreamingPartialReset?(actorTag)
+                let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
+
+                if canFallback, index + 1 < activeChain.count {
+                    let nextModel = activeChain[index + 1]
+                    let fallbackMessage = AppStrings.runtimeLLMFallbackTriggered(
+                        failedModel: model.title,
+                        nextModel: nextModel.title,
+                        reason: reason
+                    )
+                    try? await kernel.emitRuntimeLog(level: .warning, actorTag: actorTag, message: fallbackMessage)
+                    continue
+                } else {
+                    let failedMessage = AppStrings.runtimeLLMRequestFailed(modelTitle: model.title, reason: reason)
+                    try? await kernel.emitRuntimeLog(level: .error, actorTag: actorTag, message: failedMessage)
+                    onStreamingStateChanged?(actorTag, false, .error)
+                    onStreamingFinished?(actorTag, failedMessage)
+                    return
+                }
+            }
+        }
     }
 
     // MARK: - Управление проектами и сессиями из Sidebar (AC-2, AC-4, AC-5, AC-7, AC-8)

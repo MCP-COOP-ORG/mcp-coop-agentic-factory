@@ -5,14 +5,15 @@ title: "Pure Business Domain Layer"
 layer: "Domain"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-02"
+updated_at: "2026-11-03"
 superseded_by: null
-tags: ["macos", "swift", "domain", "clean-architecture"]
+tags: ["macos", "swift", "domain", "clean-architecture", "llm"]
 source_files:
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentSessionEventModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/LLMModelDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/SandboxExecutionModels.swift"
   - "agentic-factory/Domain/Models/Runtime/WorkspaceAuthorityModels.swift"
   - "agentic-factory/Domain/Models/AgentActorModels.swift"

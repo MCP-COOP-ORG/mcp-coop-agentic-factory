@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var themeManager = ThemeManager.shared
     @State private var languageManager = LanguageManager.shared
     @State private var sidebarViewModel = SidebarViewModel()
+    @State private var runtimeCoordinator = WorkspaceRuntimeCoordinator()
     @State private var showSettings: Bool = false
     @State private var requestedSettingsSection: SettingsSection = .general
 
@@ -27,6 +28,7 @@ struct ContentView: View {
         GeometryReader { windowProxy in
             RootSplitView(
                 sidebarViewModel: sidebarViewModel,
+                runtimeCoordinator: runtimeCoordinator,
                 showSettings: $showSettings,
                 requestedSettingsSection: $requestedSettingsSection
             )
@@ -36,6 +38,16 @@ struct ContentView: View {
                     parentSize: windowProxy.size,
                     initialSection: requestedSettingsSection,
                     projects: sidebarViewModel.projects,
+                    models: runtimeCoordinator.modelCatalogConfiguration.models,
+                    onSaveModel: { descriptor, apiKey in
+                        runtimeCoordinator.saveModel(descriptor, apiKey: apiKey)
+                    },
+                    onSetDefaultModel: { modelID in
+                        runtimeCoordinator.setDefaultModel(id: modelID)
+                    },
+                    onDeleteModel: { modelID in
+                        runtimeCoordinator.deleteModel(id: modelID)
+                    },
                     themeManager: themeManager,
                     languageManager: languageManager
                 )
@@ -53,11 +65,11 @@ struct ContentView: View {
 private struct RootSplitView: View {
     @Environment(\.theme) private var theme
     @Bindable var sidebarViewModel: SidebarViewModel
+    @Bindable var runtimeCoordinator: WorkspaceRuntimeCoordinator
     @Binding var showSettings: Bool
     @Binding var requestedSettingsSection: SettingsSection
     @State private var workspaceViewModel = WorkspaceViewModel()
     @State private var inspectorViewModel = InspectorViewModel()
-    @State private var runtimeCoordinator = WorkspaceRuntimeCoordinator()
 
     var body: some View {
 #if os(macOS)
@@ -145,6 +157,37 @@ private struct RootSplitView: View {
         coordinator.onConversationHistoryLoaded = { [weak workspaceVM] history in
             workspaceVM?.replaceConversationMessages(history)
         }
+        coordinator.onModelCatalogDidChange = { [weak workspaceVM] configuration in
+            workspaceVM?.applyModelCatalogConfiguration(configuration)
+        }
+        coordinator.onStreamingStateChanged = { [weak workspaceVM] actorTag, isStreaming, failureStatus in
+            workspaceVM?.applyStreamingState(
+                for: actorTag,
+                isStreaming: isStreaming,
+                failureStatus: failureStatus
+            )
+        }
+        coordinator.onStreamingChunkEmitted = { [weak workspaceVM] actorTag, chunk in
+            workspaceVM?.appendStreamingChunk(chunk, for: actorTag)
+        }
+        coordinator.onStreamingPartialReset = { [weak workspaceVM] actorTag in
+            workspaceVM?.resetPartialStreamingMessage(for: actorTag)
+        }
+        coordinator.onStreamingFinished = { [weak workspaceVM] actorTag, errorMessage in
+            workspaceVM?.finishStreaming(for: actorTag, errorMessage: errorMessage)
+        }
+        workspaceVM.onToggleModelInModule = { [weak coordinator] actorTag, module, modelID, isEnabled in
+            coordinator?.setModelEnabled(
+                isEnabled,
+                modelID: modelID,
+                for: actorTag,
+                module: module
+            )
+        }
+        workspaceVM.onOpenModelsSettingsRequested = {
+            requestedSettingsSection = .models
+            showSettings = true
+        }
         sidebarVM.onCreateNewConversation = { [weak coordinator, weak workspaceVM] in
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { _ = try? await coordinator?.startNewSession(activeHookTileIDs: hookIDs) }
@@ -191,7 +234,15 @@ private struct RootSplitView: View {
         workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs in
             Task { _ = try? await coordinator?.submitPrompt(prompt, actorTag: actorTag, activeHookTileIDs: hookTileIDs) }
         }
-        Task { await coordinator.refreshSidebarCatalog() }
+        coordinator.loadModelCatalog()
+        let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs
+        Task {
+            if AppProfileStore.shared.lastActiveSessionID != nil {
+                _ = try? await coordinator.restoreLastOrStartSession(activeHookTileIDs: initialHookIDs)
+            } else {
+                await coordinator.refreshSidebarCatalog()
+            }
+        }
     }
 
     private var verticalDivider: some View {

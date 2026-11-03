@@ -5,9 +5,9 @@ title: "Core Filesystem Boundary, Two-Tier Process Sandbox & Event-Sourced Sessi
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-02"
+updated_at: "2026-11-03"
 superseded_by: null
-tags: ["macos", "swift", "sandbox", "seatbelt", "worktree", "apfs", "jsonl", "event-sourcing"]
+tags: ["macos", "swift", "sandbox", "seatbelt", "worktree", "apfs", "jsonl", "event-sourcing", "keychain", "models"]
 source_files:
   - "agentic-factory/Core/Sandbox/Boundary/SandboxTokens.swift"
   - "agentic-factory/Core/Sandbox/Boundary/PathCanonicalizer.swift"
@@ -17,6 +17,8 @@ source_files:
   - "agentic-factory/Core/Sandbox/Execution/CleanEnvironmentBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/SandboxProcessRunner.swift"
   - "agentic-factory/Core/Persistence/AppProfileStore.swift"
+  - "agentic-factory/Core/Persistence/ModelStore/ModelCatalogStore.swift"
+  - "agentic-factory/Core/Persistence/ModelStore/MacOSKeychainService.swift"
   - "agentic-factory/Core/Persistence/SessionStore/AgentEventBus.swift"
   - "agentic-factory/Core/Persistence/SessionStore/SessionBlobStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/JSONLSessionEventStore.swift"

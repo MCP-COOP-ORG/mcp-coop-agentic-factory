@@ -270,6 +270,55 @@ public actor AgentKernel {
         return decisions
     }
 
+    // MARK: - Персистентная фиксация ответа модели и телеметрии LLM (AC-7, AC-8)
+
+    /// Сохраняет финальный сгенерированный ответ модели в `events-<agentCode>.jsonl` (с выносом блоба `> 64 KB` в `SessionBlobStore`),
+    /// обновляет `updatedAt` манифеста сессии и публикует событие `.agentResponseEmitted` в `AgentEventBus` (`AC-7`).
+    public func recordAgentResponse(
+        _ responseText: String,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws {
+        guard let authority = state.activeAuthority else {
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+
+        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: responseText, sessionID: authority.sessionID)
+        let preview = responseText.count <= SandboxTokens.previewMaxCharacters
+            ? responseText
+            : String(responseText.prefix(SandboxTokens.previewMaxCharacters))
+
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .agentResponseEmitted(responsePreview: preview, blobReference: blobRef)
+        )
+
+        let fallbackManifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID)
+        if var manifest = currentManifest ?? fallbackManifest {
+            manifest.updatedAt = Date()
+            try await sessionStore.saveManifest(manifest)
+            currentManifest = manifest
+        }
+    }
+
+    /// Записывает диагностическое событие рантайма (`info`, `warning`, `success`, `error`) в `events-<agentCode>.jsonl`
+    /// и транслирует его через `AgentEventBus` во вкладку `Inspector -> Logs` (`AC-8`).
+    public func emitRuntimeLog(
+        level: AgentLogLevel,
+        actorTag: AgentActorTag,
+        message: String
+    ) async throws {
+        guard let authority = state.activeAuthority else {
+            return
+        }
+        let logRecord = AgentRuntimeLogRecord(level: level, actorTag: actorTag, message: message)
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .logEmitted(record: logRecord)
+        )
+    }
+
     // MARK: - Изоляция контекста и файлового снапшота для Саб-Агента (AC-4, AC-8)
 
     /// Создаёт изолированный срез контекста `SubagentContextSlice` (без истории чата родителя) и опциональный файловый снапшот (`git worktree` / `APFS CoW`).

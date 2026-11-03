@@ -9,6 +9,10 @@ import Foundation
 
 /// Канонический каталог стартовых наборов информационных плиток (`InfoTileEntity`) для колонки `Agents` и правых колонок `Pipeline / Harness / Context`.
 public enum WorkspaceSampleTileCatalog {
+    nonisolated public static let defaultNotConnectedModelTitle = "Not Connected"
+    nonisolated public static let defaultModelsTagLabel = "Models"
+    nonisolated public static let defaultPrimaryChainSuffix = "Primary"
+    nonisolated public static let defaultFallbackChainSuffix = "Fallback"
     // MARK: - Заголовки тегов (идентификатор и иконка берутся из `InfoTileTagCategory`)
 
     private enum TagTokens {
@@ -87,16 +91,6 @@ public enum WorkspaceSampleTileCatalog {
         nonisolated static let xcodeMCPTitle = "xcode-tools"
         nonisolated static let gitMCPTitle = "git-workspace"
         nonisolated static let fsMCPTitle = "fs-indexer"
-
-        nonisolated static let decisionModelBadge = "Decision"
-        nonisolated static let decisionModelTitle = "Claude 4.6 Opus"
-        nonisolated static let decisionModelTokensValue = "200K"
-        nonisolated static let thinkingModelBadge = "Thinking"
-        nonisolated static let thinkingModelTitle = "Gemini 3.1 Pro"
-        nonisolated static let thinkingModelTokensValue = "1M"
-        nonisolated static let lightModelBadge = "Light"
-        nonisolated static let lightModelTitle = "Gemini 3.1 Flash"
-        nonisolated static let lightModelTokensValue = "1M"
 
         nonisolated static let cleanArchSkillTitle = "Clean Architecture & SOLID"
         nonisolated static let liquidGlassSkillTitle = "macOS 26 Liquid Glass UI"
@@ -211,6 +205,45 @@ public enum WorkspaceSampleTileCatalog {
             bottomAccessory: .info,
             tags: tags
         )
+    }
+
+    // MARK: - Когнитивные модули моделей ([THK] / [DEC] / [EXC] — AC-1, AC-4)
+
+    /// Создаёт тройку когнитивных модулей пайплайна агента ([THK], [DEC], [EXC])
+    /// с динамическим разрешением цепочки активных моделей из каталога конфигурации (AC-1..AC-4).
+    nonisolated public static func makeModelModuleTiles(
+        for actorTag: AgentActorTag,
+        catalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
+        notConnectedTitle: String = defaultNotConnectedModelTitle,
+        modelsTagLabel: String = defaultModelsTagLabel,
+        primarySuffix: String = defaultPrimaryChainSuffix,
+        fallbackSuffix: String = defaultFallbackChainSuffix
+    ) -> [InfoTileEntity] {
+        AgentModelModuleKind.allCases.map { moduleKind in
+            let activeChain = catalog.resolvedActiveChain(for: actorTag, module: moduleKind)
+            let tileTitle = activeChain.first?.title ?? notConnectedTitle
+            let detailItems = activeChain.enumerated().map { index, model in
+                "\(index + 1). \(model.title) (\(index == 0 ? primarySuffix : fallbackSuffix))"
+            }
+            return InfoTileEntity(
+                id: moduleKind.tileID(for: actorTag),
+                codeBadge: moduleKind.rawValue,
+                kind: .model,
+                title: tileTitle,
+                pinMode: moduleKind.defaultPinMode,
+                isActive: false,
+                topAccessory: .icon(systemName: AppSymbols.plus),
+                bottomAccessory: .info,
+                tags: [
+                    InfoTileTagItem(
+                        category: .models,
+                        label: modelsTagLabel,
+                        count: activeChain.count,
+                        detailItems: detailItems
+                    )
+                ]
+            )
+        }
     }
 
     nonisolated public static func makeDefaultColumnTiles(
@@ -341,51 +374,9 @@ public enum WorkspaceSampleTileCatalog {
             )
         ])
 
-        let pipelineModels = InfoTileListState(items: [
-            makeInactiveColumnTile(
-                kind: .model,
-                id: "\(prefix)_pipeline_model_decision",
-                codeBadge: ColumnSampleTokens.decisionModelBadge,
-                title: ColumnSampleTokens.decisionModelTitle,
-                isPinned: true,
-                tags: [
-                    InfoTileTagItem(
-                        category: .tokens,
-                        label: TagTokens.tokensLabel,
-                        valueText: ColumnSampleTokens.decisionModelTokensValue,
-                        detailItems: ["Max Context: 200,000 tokens", "Output Limit: 32,000 tokens"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .model,
-                id: "\(prefix)_pipeline_model_thinking",
-                codeBadge: ColumnSampleTokens.thinkingModelBadge,
-                title: ColumnSampleTokens.thinkingModelTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .tokens,
-                        label: TagTokens.tokensLabel,
-                        valueText: ColumnSampleTokens.thinkingModelTokensValue,
-                        detailItems: ["Max Context: 1,000,000 tokens", "Deep Reasoning Chain"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .model,
-                id: "\(prefix)_pipeline_model_light",
-                codeBadge: ColumnSampleTokens.lightModelBadge,
-                title: ColumnSampleTokens.lightModelTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .tokens,
-                        label: TagTokens.tokensLabel,
-                        valueText: ColumnSampleTokens.lightModelTokensValue,
-                        detailItems: ["Fast Indexing & Quick Lookups"]
-                    )
-                ]
-            )
-        ])
+        let pipelineModels = InfoTileListState(
+            items: makeModelModuleTiles(for: actorTag)
+        )
 
         let harnessRulesAndSkills = InfoTileListState(items: [
             makeInactiveColumnTile(

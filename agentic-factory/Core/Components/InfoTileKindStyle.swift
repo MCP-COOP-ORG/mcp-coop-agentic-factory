@@ -36,6 +36,7 @@ extension InfoTileTagCategory {
         case .suites: AppSymbols.tileTagSuites
         case .files: AppSymbols.tileTagFiles
         case .modules: AppSymbols.tileTagModules
+        case .models: AppSymbols.tileTagModels
         }
     }
 }

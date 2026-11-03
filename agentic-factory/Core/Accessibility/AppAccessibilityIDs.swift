@@ -173,6 +173,11 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
     public static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
+    // Поповер выбора моделей когнитивного модуля ([THK] / [DEC] / [EXC] — AC-4)
+    public static let workspaceModelPopover = "workspace.models.popover"
+    public static let workspaceModelPopoverHeader = "workspace.models.popover.header"
+    public static let workspaceModelPopoverAddButton = "workspace.models.popover.addButton"
+
     // MARK: - Правая колонка инспектора (Inspector)
     public static let inspectorTabPicker = "inspector.tabPicker"
     public static let inspectorTabLogs = "inspector.tab.logs"
@@ -257,5 +262,49 @@ nonisolated public enum AppAccessibilityIDs {
 
     public static func settingsProjectTitle(id: String) -> String {
         "\(settingsProjectTitlePrefix)\(id)"
+    }
+
+    // MARK: - Настройки: Модели LLM (Settings -> Models — AC-3)
+    public static let settingsNavModels = "settings.nav.models"
+    public static let settingsModelsTitle = "settings.models.title"
+    public static let settingsModelsCatalogTable = "settings.models.catalogTable"
+    public static let settingsModelsEmptyState = "settings.models.emptyState"
+    public static let settingsModelsRowPrefix = "settings.models.row."
+    public static let settingsModelsRowDefaultButtonPrefix = "settings.models.row.default."
+    public static let settingsModelsRowDeleteButtonPrefix = "settings.models.row.delete."
+    public static let settingsModelsRowTogglePrefix = "settings.models.row.toggle."
+    public static let settingsModelsTitleField = "settings.models.field.title"
+    public static let settingsModelsProviderField = "settings.models.field.provider"
+    public static let settingsModelsProviderSuggestionsBar = "settings.models.provider.suggestions"
+    public static let settingsModelsProviderSuggestionPrefix = "settings.models.provider.suggestion."
+    public static let settingsModelsModelIDField = "settings.models.field.modelID"
+    public static let settingsModelsAPIKeyField = "settings.models.field.apiKey"
+    public static let settingsModelsTagPicker = "settings.models.field.tagPicker"
+    public static let settingsModelsTagSegmentPrefix = "settings.models.tag."
+    public static let settingsModelsDefaultToggle = "settings.models.field.defaultToggle"
+    public static let settingsModelsSaveButton = "settings.models.saveButton"
+
+    public static func settingsModelsTagSegment(id: String) -> String {
+        "\(settingsModelsTagSegmentPrefix)\(id)"
+    }
+
+    public static func settingsModelsRow(id: String) -> String {
+        "\(settingsModelsRowPrefix)\(id)"
+    }
+
+    public static func settingsModelsRowDefaultButton(id: String) -> String {
+        "\(settingsModelsRowDefaultButtonPrefix)\(id)"
+    }
+
+    public static func settingsModelsRowDeleteButton(id: String) -> String {
+        "\(settingsModelsRowDeleteButtonPrefix)\(id)"
+    }
+
+    public static func settingsModelsRowToggle(id: String) -> String {
+        "\(settingsModelsRowTogglePrefix)\(id)"
+    }
+
+    public static func settingsModelsProviderSuggestion(id: String) -> String {
+        "\(settingsModelsProviderSuggestionPrefix)\(id)"
     }
 }

@@ -70,6 +70,11 @@ nonisolated public enum AppSymbols {
     public static let tileTagSuites = "checkmark.seal.fill"
     public static let tileTagFiles = "doc.text.fill"
     public static let tileTagModules = "square.stack.3d.up.fill"
+    public static let tileTagModels = "cpu"
+
+    // MARK: Модели LLM и каталог (Models Catalog & Default Star)
+    public static let modelDefaultStarFilled = "star.fill"
+    public static let modelDefaultStarOutline = "star"
 
     // MARK: Вкладки инспектора (Inspector Tabs)
     public static let tabLogs = "text.alignleft"

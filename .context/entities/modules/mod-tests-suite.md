@@ -5,13 +5,14 @@ title: "Mirrored Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-02"
+updated_at: "2026-11-03"
 superseded_by: null
-tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime"]
+tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm"]
 source_files:
   - "agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift"
   - "agentic-factoryTests/Core/Runtime/AgentKernelSessionStartTests.swift"
+  - "agentic-factoryTests/Core/Runtime/LLMModelRuntimeTests.swift"
   - "agentic-factoryTests/Core/Runtime/SessionCatalogServiceTests.swift"
   - "agentic-factoryTests/Core/Sandbox/SandboxTestSupport.swift"
   - "agentic-factoryTests/Core/Sandbox/PathCanonicalizerTests.swift"

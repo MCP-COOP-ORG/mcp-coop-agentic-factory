@@ -61,17 +61,19 @@ public struct SettingsSidebarGroup: Identifiable, Equatable, Sendable {
 public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Sendable {
     case general
     case appearance
+    case models
     case conversations
     case project(ProjectResourceConfig)
 
     private static let generalRawValue = "general"
     private static let appearanceRawValue = "appearance"
+    private static let modelsRawValue = "models"
     private static let conversationsRawValue = "conversations"
     private static let projectRawValuePrefix = "project."
 
     /// Статические разделы по умолчанию (без динамических проектов).
     public static var allCases: [SettingsSection] {
-        [.general, .appearance, .conversations]
+        [.general, .appearance, .models, .conversations]
     }
 
     public var rawValue: String {
@@ -80,6 +82,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return Self.generalRawValue
         case .appearance:
             return Self.appearanceRawValue
+        case .models:
+            return Self.modelsRawValue
         case .conversations:
             return Self.conversationsRawValue
         case let .project(config):
@@ -92,7 +96,7 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
     /// Подгруппа левого меню, к которой принадлежит данный раздел.
     public var group: SettingsSidebarGroupKind {
         switch self {
-        case .general, .appearance:
+        case .general, .appearance, .models:
             return .settings
         case .project:
             return .projects
@@ -109,6 +113,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppStrings.settingsGeneralTitle
         case .appearance:
             return AppStrings.settingsAppearanceTitle
+        case .models:
+            return AppStrings.settingsModelsTitle
         case .conversations:
             return AppStrings.conversationsSectionTitle
         case let .project(config):
@@ -124,6 +130,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppStrings.settingsGeneralSubtitle
         case .appearance:
             return AppStrings.settingsAppearanceSubtitle
+        case .models:
+            return AppStrings.settingsModelsSubtitle
         case .conversations:
             return AppStrings.settingsConversationsSubtitle
         case .project:
@@ -138,6 +146,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppAccessibilityIDs.settingsNavGeneral
         case .appearance:
             return AppAccessibilityIDs.settingsNavAppearance
+        case .models:
+            return AppAccessibilityIDs.settingsNavModels
         case .conversations:
             return AppAccessibilityIDs.settingsNavConversations
         case let .project(config):
@@ -152,6 +162,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppAccessibilityIDs.settingsGeneralTitle
         case .appearance:
             return AppAccessibilityIDs.settingsAppearanceTitle
+        case .models:
+            return AppAccessibilityIDs.settingsModelsTitle
         case .conversations:
             return AppAccessibilityIDs.settingsConversationsTitle
         case let .project(config):

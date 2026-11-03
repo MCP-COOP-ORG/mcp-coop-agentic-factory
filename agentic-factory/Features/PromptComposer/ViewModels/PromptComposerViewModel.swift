@@ -31,15 +31,18 @@ public final class PromptComposerViewModel {
     /// Доменное состояние голосового ввода (`.idle`, `.recording`, `.failed`).
     public private(set) var voiceRecordingState: VoiceRecordingState = .idle
 
+    /// Показывает, идёт ли в данный момент потоковая генерация ответа модели (блокирует повторную отправку — `AC-8`).
+    public var isGeneratingResponse: Bool = false
+
     /// Опциональный колбэк, вызываемый при отправке непустого промпта.
     public var onSubmitPrompt: ((String) -> Void)?
 
     /// Опциональный колбэк, вызываемый при нажатии кнопки голосового ввода.
     public var onVoiceInputTriggered: (() -> Void)?
 
-    /// Показывает, активна ли кнопка отправки (активна, когда в поле есть хотя бы один непробельный символ).
+    /// Показывает, активна ли кнопка отправки (активна, когда в поле есть непробельный символ и не идёт генерация ответа).
     public var canSendPrompt: Bool {
-        promptText.trimmedNonEmpty != nil
+        promptText.trimmedNonEmpty != nil && !isGeneratingResponse
     }
 
     private let speechTranscriber: any SpeechTranscribing

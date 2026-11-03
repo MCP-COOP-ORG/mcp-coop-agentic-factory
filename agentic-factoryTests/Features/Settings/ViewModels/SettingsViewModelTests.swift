@@ -20,7 +20,7 @@ struct SettingsViewModelTests {
         let viewModel = SettingsViewModel()
 
         #expect(viewModel.sidebarGroups == [
-            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance]),
+            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance, .models]),
             SettingsSidebarGroup(kind: .projects, sections: []),
             SettingsSidebarGroup(kind: .notInProject, sections: [.conversations])
         ])
@@ -35,19 +35,22 @@ struct SettingsViewModelTests {
         )
         #expect(projectViewModel.selectedSection == .project(projectConfig))
         #expect(projectViewModel.sidebarGroups == [
-            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance]),
+            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance, .models]),
             SettingsSidebarGroup(kind: .projects, sections: [.project(projectConfig)]),
             SettingsSidebarGroup(kind: .notInProject, sections: [.conversations])
         ])
     }
 
-    @Test("Defaults to General section and switches between General, Appearance, Conversations, and Project")
+    @Test("Defaults to General section and switches between General, Appearance, Models, Conversations, and Project")
     func defaultAndSelection() {
         let viewModel = SettingsViewModel()
         #expect(viewModel.selectedSection == .general)
 
         viewModel.selectSection(.appearance)
         #expect(viewModel.selectedSection == .appearance)
+
+        viewModel.selectSection(.models)
+        #expect(viewModel.selectedSection == .models)
 
         viewModel.selectSection(.conversations)
         #expect(viewModel.selectedSection == .conversations)

@@ -1,0 +1,414 @@
+//
+//  LLMModelDomainModels.swift
+//  MCP Coop: Agentic Factory
+//  Domain/Models/Runtime
+//  Чистые доменные модели когнитивных модулей ([THK], [DEC], [EXC]), каталога моделей, провайдеров, протоколов взаимодействия, цепочек фолбэка и ошибок рантайма (SDD AC-1..AC-9 / Clean Architecture / DIP / Sendable)
+//
+
+import Foundation
+
+// MARK: - AC-1: Когнитивные модули пайплайна агента ([THK], [DEC], [EXC])
+
+/// Тип когнитивного модуля в контуре пайплайна агента:
+/// - `[THK]` (Thinking / Мышление): обязательный закреплённый модуль (`.pinnedLocked`), генерирующий живые ответы агента в чат.
+/// - `[DEC]` (Decision / Решения): конфигурируемый модуль (`.configurable(isPinned: false)`) для высокоуровневых решений и планов.
+/// - `[EXC]` (Execution / Исполнение): конфигурируемый модуль (`.configurable(isPinned: false)`) для генерации кода и исполнения инструментов.
+nonisolated public enum AgentModelModuleKind: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
+    case thinking = "THK"
+    case decision = "DEC"
+    case execution = "EXC"
+
+    public var id: String { rawValue }
+
+    /// Код модуля в квадратных скобках для UI-плитки (`[THK]`, `[DEC]`, `[EXC]`).
+    public var bracketedBadge: String {
+        InfoTileSyntaxTokens.formatBracketedCode(rawValue)
+    }
+
+    /// Режим закрепления плитки модуля по умолчанию:
+    /// `[THK]` всегда заблокирован наверху списка (`.pinnedLocked`), `[DEC]` и `[EXC]` имеют настраиваемую булавку.
+    public var defaultPinMode: InfoTilePinMode {
+        switch self {
+        case .thinking:
+            return .pinnedLocked
+        case .decision, .execution:
+            return .configurable(isPinned: false)
+        }
+    }
+
+    /// Генерирует детерминированный ID плитки модуля для конкретного агента (`"MA_pipeline_model_thk"`).
+    public func tileID(for actorTag: AgentActorTag) -> String {
+        "\(actorTag.code)_pipeline_model_\(rawValue.lowercased())"
+    }
+
+    /// Восстанавливает тип когнитивного модуля по ID плитки (например, `"MA_pipeline_model_thk"` -> `.thinking`).
+    public static func moduleKind(fromTileID tileID: String) -> AgentModelModuleKind? {
+        let normalizedID = tileID.lowercased()
+        for kind in allCases {
+            let suffix = "_pipeline_model_\(kind.rawValue.lowercased())"
+            if normalizedID.hasSuffix(suffix) {
+                return kind
+            }
+        }
+        return nil
+    }
+}
+
+// MARK: - AC-3: Пресеты популярных провайдеров LLM (Top-5 Autosuggest)
+
+/// Пресеты популярных провайдеров LLM для панели автодополнения и быстрой настройки.
+nonisolated public enum LLMProviderPreset: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
+    case openRouter = "OpenRouter"
+    case openAI = "OpenAI"
+    case anthropic = "Anthropic"
+    case googleGemini = "Google Gemini"
+    case deepSeek = "DeepSeek"
+
+    public var id: String { rawValue }
+}
+
+// MARK: - AC-5: Сетевые протоколы взаимодействия с LLM (Wire Protocols)
+
+/// Протокол сетевого обмена с эндпоинтом LLM:
+/// - `.openAICompatible`: эндпоинты `POST /chat/completions` со схемой `stream: true` и форматом SSE `data: {"choices":[{"delta":{"content":"..."}}]}`.
+/// - `.anthropicMessages`: эндпоинты `POST /messages` со схемой `stream: true` и форматом SSE `event: content_block_delta`.
+nonisolated public enum LLMWireProtocolKind: String, Sendable, Equatable, Hashable, Codable {
+    case openAICompatible
+    case anthropicMessages
+}
+
+// MARK: - AC-5: Резолвер канонических эндпоинтов и сетевых протоколов
+
+/// Утилита разрешения URL-эндпоинта и протокола обмена по названию провайдера или прямому URL.
+nonisolated public enum LLMProviderEndpointResolver: Sendable {
+    public static let openRouterChatCompletionsURLString = "https://openrouter.ai/api/v1/chat/completions"
+    public static let openAIChatCompletionsURLString = "https://api.openai.com/v1/chat/completions"
+    public static let anthropicMessagesURLString = "https://api.anthropic.com/v1/messages"
+    public static let googleGeminiOpenAICompatibleURLString = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    public static let deepSeekChatCompletionsURLString = "https://api.deepseek.com/v1/chat/completions"
+    public static let groqChatCompletionsURLString = "https://api.groq.com/openai/v1/chat/completions"
+    public static let mistralChatCompletionsURLString = "https://api.mistral.ai/v1/chat/completions"
+
+    private static let defaultChatCompletionsPath = "/v1/chat/completions"
+    private static let anthropicMessagesPath = "/v1/messages"
+
+    /// Разрешает эндпоинт и протокол по имени провайдера или прямому HTTP(S) URL.
+    public static func resolve(provider: String) throws(LLMRuntimeError) -> (endpointURL: URL, wireProtocol: LLMWireProtocolKind) {
+        let trimmed = provider.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw .invalidEndpoint(provider: provider)
+        }
+
+        let lowercased = trimmed.lowercased()
+
+        // Прямой ввод кастомного URL (например, Ollama, vLLM, локальный прокси или кастомный gateway)
+        if lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") {
+            guard var components = URLComponents(string: trimmed), let host = components.host, !host.isEmpty else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            let isAnthropic = host.contains("anthropic") || components.path.contains("anthropic")
+            if components.path.isEmpty || components.path == "/" {
+                components.path = isAnthropic ? anthropicMessagesPath : defaultChatCompletionsPath
+            }
+            guard let resolvedURL = components.url else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            let protocolKind: LLMWireProtocolKind = isAnthropic ? .anthropicMessages : .openAICompatible
+            return (endpointURL: resolvedURL, wireProtocol: protocolKind)
+        }
+
+        // Сопоставление с известными пресетами и провайдерами
+        switch lowercased {
+        case "openrouter":
+            guard let url = URL(string: openRouterChatCompletionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+
+        case "openai":
+            guard let url = URL(string: openAIChatCompletionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+
+        case "anthropic":
+            guard let url = URL(string: anthropicMessagesURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .anthropicMessages)
+
+        case "google gemini", "gemini", "google":
+            guard let url = URL(string: googleGeminiOpenAICompatibleURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+
+        case "deepseek":
+            guard let url = URL(string: deepSeekChatCompletionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+
+        case "groq":
+            guard let url = URL(string: groqChatCompletionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+
+        case "mistral":
+            guard let url = URL(string: mistralChatCompletionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+
+        default:
+            // Для любого другого пользовательского имени по умолчанию используется совместимый OpenRouter шлюз
+            guard let url = URL(string: openRouterChatCompletionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, wireProtocol: .openAICompatible)
+        }
+    }
+}
+
+// MARK: - AC-2: Дескриптор модели LLM (LLMModelDescriptor)
+
+/// Паспорт подключённой пользователем модели LLM.
+nonisolated public struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, Codable {
+    public let id: UUID
+    public var title: String
+    public var provider: String
+    public var modelIdentifier: String
+    public var recommendedTag: AgentModelModuleKind
+    public var isDefault: Bool
+    public var createdAt: Date
+    public var updatedAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        provider: String,
+        modelIdentifier: String,
+        recommendedTag: AgentModelModuleKind = .thinking,
+        isDefault: Bool = false,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.title = title
+        self.provider = provider
+        self.modelIdentifier = modelIdentifier
+        self.recommendedTag = recommendedTag
+        self.isDefault = isDefault
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+// MARK: - AC-2, AC-4, AC-6: Конфигурация каталога моделей и цепочек фолбэка
+
+/// Полная конфигурация каталога подключённых моделей и активных цепочек фолбэка по агентам и когнитивным модулям.
+nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Codable {
+    /// Список всех зарегистрированных пользователем моделей.
+    public var models: [LLMModelDescriptor]
+
+    /// Привязки активных моделей: `[agentCode: [moduleKindRaw: [orderedModelUUIDs]]]`.
+    /// Порядок ID в массиве определяет приоритет: первый элемент — основная модель, последующие — цепочка фолбэка.
+    public var moduleChainsByAgent: [String: [String: [UUID]]]
+
+    public init(
+        models: [LLMModelDescriptor] = [],
+        moduleChainsByAgent: [String: [String: [UUID]]] = [:]
+    ) {
+        self.models = models
+        self.moduleChainsByAgent = moduleChainsByAgent
+    }
+
+    /// Глобальная модель по умолчанию: модель с флагом `isDefault == true` или первая модель в каталоге.
+    public var defaultModel: LLMModelDescriptor? {
+        models.first(where: \.isDefault) ?? models.first
+    }
+
+    /// Возвращает список явно включённых ID моделей для указанного агента и модуля (только существующие в каталоге).
+    public func explicitModelIDs(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [UUID] {
+        let registeredIDs = Set(models.map(\.id))
+        let rawIDs = moduleChainsByAgent[actorTag.code]?[module.rawValue] ?? []
+        return rawIDs.filter { registeredIDs.contains($0) }
+    }
+
+    /// Проверяет, включена ли конкретная модель в цепочку указанного агента и модуля.
+    public func isModelExplicitlyEnabled(_ modelID: UUID, for actorTag: AgentActorTag, module: AgentModelModuleKind) -> Bool {
+        explicitModelIDs(for: actorTag, module: module).contains(modelID)
+    }
+
+    /// Разрешает упорядоченную активную цепочку моделей для выполнения запроса:
+    /// 1. Если для модуля явно выбраны модели, возвращает их в сохранённом порядке приоритета.
+    /// 2. Если явный список пуст, но есть глобальная модель по умолчанию, возвращает `[defaultModel]`.
+    /// 3. Иначе возвращает пустой список (модуль не подключён).
+    public func resolvedActiveChain(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [LLMModelDescriptor] {
+        let explicitIDs = explicitModelIDs(for: actorTag, module: module)
+        if !explicitIDs.isEmpty {
+            let modelMap = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
+            let active = explicitIDs.compactMap { modelMap[$0] }
+            if !active.isEmpty {
+                return active
+            }
+        }
+        if let defaultModel {
+            return [defaultModel]
+        }
+        return []
+    }
+
+    /// Добавляет или обновляет модель в каталоге с сохранением инварианта единственности дефолтной модели.
+    public mutating func upsertModel(_ descriptor: LLMModelDescriptor) {
+        var updatedDescriptor = descriptor
+        if models.isEmpty {
+            updatedDescriptor.isDefault = true
+        }
+
+        if updatedDescriptor.isDefault {
+            for index in models.indices {
+                models[index].isDefault = false
+            }
+        }
+
+        if let index = models.firstIndex(where: { $0.id == updatedDescriptor.id }) {
+            models[index] = updatedDescriptor
+        } else {
+            models.append(updatedDescriptor)
+        }
+
+        if !models.isEmpty && !models.contains(where: \.isDefault) {
+            models[0].isDefault = true
+        }
+    }
+
+    /// Назначает модель с указанным ID единственной моделью по умолчанию.
+    public mutating func setDefaultModel(id: UUID) {
+        for index in models.indices {
+            models[index].isDefault = (models[index].id == id)
+        }
+    }
+
+    /// Удаляет модель из каталога и очищает ссылки на неё из цепочек всех агентов и модулей.
+    public mutating func removeModel(id: UUID) {
+        models.removeAll(where: { $0.id == id })
+
+        for (agentCode, modules) in moduleChainsByAgent {
+            var updatedModules = modules
+            for (moduleRaw, chain) in modules {
+                updatedModules[moduleRaw] = chain.filter { $0 != id }
+            }
+            moduleChainsByAgent[agentCode] = updatedModules
+        }
+
+        if !models.isEmpty && !models.contains(where: \.isDefault) {
+            models[0].isDefault = true
+        }
+    }
+
+    /// Включает или выключает модель в цепочке указанного агента и модуля.
+    /// При включении модель добавляется в конец списка (если ещё не присутствует).
+    public mutating func setModelEnabled(
+        _ isEnabled: Bool,
+        modelID: UUID,
+        for actorTag: AgentActorTag,
+        module: AgentModelModuleKind
+    ) {
+        var agentChains = moduleChainsByAgent[actorTag.code] ?? [:]
+        var chain = agentChains[module.rawValue] ?? []
+
+        if isEnabled {
+            if !chain.contains(modelID) {
+                chain.append(modelID)
+            }
+        } else {
+            chain.removeAll(where: { $0 == modelID })
+        }
+
+        agentChains[module.rawValue] = chain
+        moduleChainsByAgent[actorTag.code] = agentChains
+    }
+}
+
+// MARK: - AC-5: Доменные структуры диалога и потокового запроса
+
+/// Доменная сущность сообщения диалога для отправки в LLM.
+nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable {
+    public let role: ConversationMessageRole
+    public let content: String
+
+    public init(role: ConversationMessageRole, content: String) {
+        self.role = role
+        self.content = content
+    }
+}
+
+/// Неизменяемый запрос к клиенту потокового вывода LLM.
+nonisolated public struct LLMChatRequest: Sendable, Equatable, Hashable {
+    public let model: LLMModelDescriptor
+    public let apiKey: String
+    public let messages: [LLMChatMessage]
+    public let systemPrompt: String?
+
+    public init(
+        model: LLMModelDescriptor,
+        apiKey: String,
+        messages: [LLMChatMessage],
+        systemPrompt: String? = nil
+    ) {
+        self.model = model
+        self.apiKey = apiKey
+        self.messages = messages
+        self.systemPrompt = systemPrompt
+    }
+}
+
+// MARK: - AC-6: Ошибки рантайма взаимодействия с LLM (LLMRuntimeError)
+
+/// Ошибки взаимодействия с LLM, определяющие необходимость переключения на следующий фолбэк в цепочке (`AC-6`).
+nonisolated public enum LLMRuntimeError: Error, Sendable, Equatable, LocalizedError {
+    case noModelConfigured(module: AgentModelModuleKind)
+    case missingAPIKey(modelTitle: String)
+    case invalidEndpoint(provider: String)
+    case authenticationFailed(modelTitle: String, message: String)
+    case rateLimitedOrQuotaExhausted(statusCode: Int, message: String)
+    case serverError(statusCode: Int, message: String)
+    case networkFailure(message: String)
+
+    /// Флаг, определяющий допустимость автоматического переключения на следующую модель в цепочке фолбэка (`AC-6`).
+    /// Для `.noModelConfigured` фолбэк невозможен (`false`), для сетевых, серверных и квотных ошибок — обязателен (`true`).
+    public var shouldTriggerFallback: Bool {
+        switch self {
+        case .noModelConfigured:
+            return false
+        case .missingAPIKey,
+             .invalidEndpoint,
+             .authenticationFailed,
+             .rateLimitedOrQuotaExhausted,
+             .serverError,
+             .networkFailure:
+            return true
+        }
+    }
+
+    public var errorDescription: String? {
+        switch self {
+        case let .noModelConfigured(module):
+            return "No active model configured for module [\(module.rawValue)]."
+        case let .missingAPIKey(modelTitle):
+            return "API Key is missing in Keychain for model \"\(modelTitle)\"."
+        case let .invalidEndpoint(provider):
+            return "Invalid or unsupported LLM endpoint provider: \"\(provider)\"."
+        case let .authenticationFailed(modelTitle, message):
+            return "Authentication failed for \"\(modelTitle)\": \(message)"
+        case let .rateLimitedOrQuotaExhausted(statusCode, message):
+            return "Rate limited or quota exhausted (status \(statusCode)): \(message)"
+        case let .serverError(statusCode, message):
+            return "Provider server error (status \(statusCode)): \(message)"
+        case let .networkFailure(message):
+            return "Network connection failed: \(message)"
+        }
+    }
+}

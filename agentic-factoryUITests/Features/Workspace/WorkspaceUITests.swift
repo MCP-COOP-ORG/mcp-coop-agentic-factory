@@ -201,5 +201,25 @@ final class WorkspaceUITests: BaseUITestCase {
         ].firstMatch
         XCTAssertTrue(scriptsChip.exists, "Чип-тег Scripts должен отображаться в нижнем ряду плитки хука")
         XCTAssertEqual(scriptsChip.label, UITestTokens.SampleTiles.preToolScriptsChipLabel)
+
+        // Проверяем плитки когнитивных модулей [THK], [DEC], [EXC] в колонке Pipeline -> Models и открытие поповера по + (AC-1, AC-4)
+        let thkAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + UITestTokens.SampleTiles.pipelineModelThkTileID].firstMatch
+        let decAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + UITestTokens.SampleTiles.pipelineModelDecTileID].firstMatch
+        let excAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + UITestTokens.SampleTiles.pipelineModelExcTileID].firstMatch
+        XCTAssertTrue(thkAddButton.exists, "У плитки модуля [THK] должна быть кнопка +")
+        XCTAssertTrue(decAddButton.exists, "У плитки модуля [DEC] должна быть кнопка +")
+        XCTAssertTrue(excAddButton.exists, "У плитки модуля [EXC] должна быть кнопка +")
+
+        thkAddButton.click()
+        let modelPopover = app.descendants(matching: .any)[UITestTokens.IDs.workspaceModelPopover].firstMatch
+        XCTAssertTrue(
+            modelPopover.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "По нажатию на + у плитки [THK] должен открываться поповер выбора моделей модуля"
+        )
+        let openSettingsFromPopoverButton = app.buttons[UITestTokens.IDs.workspaceModelPopoverAddButton].firstMatch
+        XCTAssertTrue(
+            openSettingsFromPopoverButton.exists,
+            "Внизу поповера модуля должна быть кнопка перехода к добавлению модели в Settings -> Models"
+        )
     }
 }

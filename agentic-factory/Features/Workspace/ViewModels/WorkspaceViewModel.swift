@@ -82,6 +82,14 @@ public final class WorkspaceViewModel {
     /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`).
     public var onPromptSubmitted: ((AgentActorTag, String, [String]) -> Void)?
 
+    // MARK: - Конфигурация каталога моделей и активный поповер модуля (AC-1..AC-4)
+
+    public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
+    public var activeModelPopoverModule: AgentModelModuleKind? = nil
+
+    public var onToggleModelInModule: ((AgentActorTag, AgentModelModuleKind, UUID, Bool) -> Void)?
+    public var onOpenModelsSettingsRequested: (() -> Void)?
+
     public var title: String { AppStrings.workspaceTitle }
     public var agentsHeaderTitle: String { AppStrings.workspaceAgentsTitle }
 
@@ -183,6 +191,10 @@ public final class WorkspaceViewModel {
                 self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs)
             }
         }
+
+        if sessionFactory == nil {
+            applyModelCatalogConfiguration(modelCatalogConfiguration)
+        }
     }
 
     /// Возвращает сессию для указанного агента, если он зарегистрирован в рабочей области.
@@ -224,6 +236,132 @@ public final class WorkspaceViewModel {
             return
         }
         activeSession.updateTileListState(newState, for: column.tab, kind: kind)
+    }
+
+    // MARK: - Управление моделями и поповером модулей (AC-1..AC-4)
+
+    /// Применяет обновлённую конфигурацию каталога моделей LLM ко всем сессиям агентов рабочей области (AC-1, AC-4).
+    public func applyModelCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) {
+        modelCatalogConfiguration = configuration
+
+        for agent in availableAgents {
+            guard let session = sessionsByAgent[agent] else { continue }
+            let currentTileState = session.tileListState(for: .pipeline, kind: .models)
+            let currentTileMap = Dictionary(uniqueKeysWithValues: currentTileState.items.map { ($0.id, $0) })
+            let freshTiles = WorkspaceSampleTileCatalog.makeModelModuleTiles(
+                for: agent,
+                catalog: configuration,
+                notConnectedTitle: AppStrings.workspaceModelNotConnectedTitle,
+                modelsTagLabel: AppStrings.workspaceModelTagLabel,
+                primarySuffix: AppStrings.workspaceModelPrimarySuffix,
+                fallbackSuffix: AppStrings.workspaceModelFallbackSuffix
+            )
+            let mergedTiles = freshTiles.map { tile -> InfoTileEntity in
+                guard let existing = currentTileMap[tile.id] else { return tile }
+                var merged = tile
+                if case .configurable = tile.pinMode, case .configurable = existing.pinMode {
+                    merged = merged.withPinMode(existing.pinMode)
+                }
+                merged = merged.withActivity(isActive: existing.isActive, topAccessory: existing.topAccessory)
+                return merged
+            }
+            let updatedTileState = InfoTileListState(
+                items: mergedTiles,
+                selectedID: currentTileState.selectedID
+            )
+            session.updateTileListState(updatedTileState, for: .pipeline, kind: .models)
+        }
+    }
+
+    /// Обрабатывает нажатие на верхний слот плитки (`+`) в колонке.
+    /// Для колонки `Models` открывает всплывающий поповер привязки моделей к модулю [THK]/[DEC]/[EXC] (AC-4).
+    public func handleColumnTileTopAccessoryTap(_ tile: InfoTileEntity, in column: WorkspaceTopColumnDescriptor) {
+        if column.kind == .models {
+            if let moduleKind = AgentModelModuleKind.moduleKind(fromTileID: tile.id) {
+                activeModelPopoverModule = moduleKind
+            }
+        }
+    }
+
+    /// Проверяет, включена ли конкретная модель в цепочку указанного модуля для выбранного агента.
+    public func isModelEnabledInModule(_ modelID: UUID, module: AgentModelModuleKind) -> Bool {
+        modelCatalogConfiguration.isModelExplicitlyEnabled(modelID, for: selectedAgent, module: module)
+    }
+
+    /// Переключает активность модели в указанном модуле текущего агента (AC-4).
+    public func toggleModelInModule(modelID: UUID, isEnabled: Bool, module: AgentModelModuleKind) {
+        var updatedConfig = modelCatalogConfiguration
+        updatedConfig.setModelEnabled(isEnabled, modelID: modelID, for: selectedAgent, module: module)
+        applyModelCatalogConfiguration(updatedConfig)
+        onToggleModelInModule?(selectedAgent, module, modelID, isEnabled)
+    }
+
+    /// Закрывает поповер модуля и запрашивает переход в раздел «Settings -> Models» (AC-4).
+    public func requestOpenModelsSettingsFromPopover() {
+        activeModelPopoverModule = nil
+        onOpenModelsSettingsRequested?()
+    }
+
+    // MARK: - Потоковый вывод ответа LLM и живая индикация статуса на плитках (AC-5, AC-6, AC-8)
+
+    /// Обновляет индикаторы активности на плитке агента и плитке модуля `[THK]`, а также блокировку композера (`AC-8`).
+    public func applyStreamingState(
+        for actorTag: AgentActorTag,
+        isStreaming: Bool,
+        failureStatus: InfoTileStatus? = nil
+    ) {
+        if let session = sessionsByAgent[actorTag] {
+            session.promptComposerViewModel.isGeneratingResponse = isStreaming
+            var modelsState = session.tileListState(for: .pipeline, kind: .models)
+            let thkTileID = AgentModelModuleKind.thinking.tileID(for: actorTag)
+            let thkAccessory: InfoTileTopAccessory = isStreaming
+                ? .activityRing(activeCount: nil, isSpinning: true)
+                : .icon(systemName: AppSymbols.plus)
+            modelsState.setActivity(for: thkTileID, isActive: isStreaming, topAccessory: thkAccessory)
+            session.updateTileListState(modelsState, for: .pipeline, kind: .models)
+        }
+
+        let subAgentCount = availableAgents.filter {
+            if case .subAgent = $0 { return true }
+            return false
+        }.count
+        let activeCount: Int? = (actorTag == .mainAgent && subAgentCount > 0) ? subAgentCount : nil
+        let agentAccessory: InfoTileTopAccessory
+        if isStreaming {
+            agentAccessory = .activityRing(activeCount: activeCount, isSpinning: true)
+        } else if let failureStatus {
+            agentAccessory = .status(failureStatus)
+        } else {
+            agentAccessory = .activityRing(activeCount: activeCount, isSpinning: false)
+        }
+        agentTileListState.setActivity(
+            for: actorTag.id,
+            isActive: isStreaming || selectedAgent == actorTag,
+            topAccessory: agentAccessory
+        )
+    }
+
+    /// Дописывает потоковый фрагмент (`chunk`) в ленту сообщений указанного агента (`AC-5`).
+    public func appendStreamingChunk(_ chunk: String, for actorTag: AgentActorTag) {
+        sessionsByAgent[actorTag]?.outputViewModel.appendStreamingChunk(chunk)
+    }
+
+    /// Сбрасывает незавершённое потоковое сообщение агента перед переключением на фолбэк-модель (`AC-6`).
+    public func resetPartialStreamingMessage(for actorTag: AgentActorTag) {
+        sessionsByAgent[actorTag]?.outputViewModel.discardActiveStreamingMessageIfNeeded()
+    }
+
+    /// Завершает потоковый вывод ответа агента или отображает сообщение об ошибке при отказе всех моделей (`AC-5`, `AC-8`).
+    public func finishStreaming(for actorTag: AgentActorTag, errorMessage: String? = nil) {
+        guard let outputVM = sessionsByAgent[actorTag]?.outputViewModel else {
+            return
+        }
+        if let errorMessage = errorMessage?.trimmedNonEmpty {
+            outputVM.discardActiveStreamingMessageIfNeeded()
+            outputVM.appendAgentMessage(errorMessage)
+        } else {
+            outputVM.finishStreaming()
+        }
     }
 
     /// Переключает активного агента рабочей области с сохранением черновика промпта, истории вывода и выбранной вкладки предыдущего агента.

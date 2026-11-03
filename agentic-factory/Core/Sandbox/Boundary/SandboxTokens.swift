@@ -29,6 +29,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let contextIndexFileName = "index.md"
     public static let configFileName = "config.json"
     public static let mcpConfigFileName = "mcp_config.json"
+    public static let modelsConfigFileName = "models.json"
+    public static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
 
     // MARK: - Форматы имён файлов сессий и блобов (AC-7)
 
@@ -146,6 +148,14 @@ nonisolated public enum SandboxTokens: Sendable {
     ) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL)
             .appendingPathComponent(projectsFolderName, isDirectory: true)
+    }
+
+    /// Возвращает путь к файлу конфигурации моделей LLM `~/.mcp-coop/config/models.json` (`AC-2`).
+    public static func modelsConfigFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(modelsConfigFileName, isDirectory: false)
     }
 
     /// Возвращает директорию плагинов `~/.mcp-coop/config/plugins`.

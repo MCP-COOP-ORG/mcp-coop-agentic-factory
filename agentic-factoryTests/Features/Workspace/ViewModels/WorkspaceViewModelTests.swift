@@ -246,11 +246,15 @@ struct WorkspaceViewModelTests {
         #expect(pipelineHooks.allSatisfy { $0.codeBadge == nil })
         #expect(harnessHooks.allSatisfy { $0.codeBadge == nil })
 
-        // 4. В колонке Models бейджи строго [Decision], [Thinking], [Light] и нет тега Orchestration
+        // 4. В колонке Models бейджи строго [THK], [DEC], [EXC], причём [THK] закреплён наверху (.pinnedLocked), а чип второй строки имеет категорию .models
         let modelTiles = session.tileListState(for: .pipeline, kind: .models).items
-        #expect(modelTiles.map(\.codeBadge) == ["[Decision]", "[Thinking]", "[Light]"])
+        #expect(modelTiles.map(\.codeBadge) == ["[THK]", "[DEC]", "[EXC]"])
+        #expect(modelTiles[0].pinMode == .pinnedLocked)
+        #expect(modelTiles[1].pinMode == .configurable(isPinned: false))
+        #expect(modelTiles[2].pinMode == .configurable(isPinned: false))
         for modelTile in modelTiles {
-            #expect(modelTile.tags.allSatisfy { $0.label != "Role" && $0.valueText != "Orchestration" })
+            #expect(modelTile.tags.count == 1)
+            #expect(modelTile.tags.first?.category == .models)
         }
     }
 

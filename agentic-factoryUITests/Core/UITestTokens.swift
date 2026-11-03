@@ -116,6 +116,11 @@ enum UITestTokens {
         static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
         static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
+        // Поповер выбора моделей когнитивного модуля
+        static let workspaceModelPopover = "workspace.models.popover"
+        static let workspaceModelPopoverHeader = "workspace.models.popover.header"
+        static let workspaceModelPopoverAddButton = "workspace.models.popover.addButton"
+
         // MARK: Правая колонка инспектора (Inspector)
         static let inspectorTabPicker = "inspector.tabPicker"
         static let inspectorTabLogs = "inspector.tab.logs"
@@ -192,6 +197,50 @@ enum UITestTokens {
 
         static let settingsNavConversations = "settings.nav.conversations"
         static let settingsConversationsTitle = "settings.conversations.title"
+
+        // MARK: Настройки: Модели LLM
+        static let settingsNavModels = "settings.nav.models"
+        static let settingsModelsTitle = "settings.models.title"
+        static let settingsModelsCatalogTable = "settings.models.catalogTable"
+        static let settingsModelsEmptyState = "settings.models.emptyState"
+        static let settingsModelsRowPrefix = "settings.models.row."
+        static let settingsModelsRowDefaultButtonPrefix = "settings.models.row.default."
+        static let settingsModelsRowDeleteButtonPrefix = "settings.models.row.delete."
+        static let settingsModelsRowTogglePrefix = "settings.models.row.toggle."
+        static let settingsModelsTitleField = "settings.models.field.title"
+        static let settingsModelsProviderField = "settings.models.field.provider"
+        static let settingsModelsProviderSuggestionsBar = "settings.models.provider.suggestions"
+        static let settingsModelsProviderSuggestionPrefix = "settings.models.provider.suggestion."
+        static let settingsModelsModelIDField = "settings.models.field.modelID"
+        static let settingsModelsAPIKeyField = "settings.models.field.apiKey"
+        static let settingsModelsTagPicker = "settings.models.field.tagPicker"
+        static let settingsModelsTagSegmentPrefix = "settings.models.tag."
+        static let settingsModelsDefaultToggle = "settings.models.field.defaultToggle"
+        static let settingsModelsSaveButton = "settings.models.saveButton"
+
+        static func settingsModelsTagSegment(id: String) -> String {
+            "\(settingsModelsTagSegmentPrefix)\(id)"
+        }
+
+        static func settingsModelsRow(id: String) -> String {
+            "\(settingsModelsRowPrefix)\(id)"
+        }
+
+        static func settingsModelsRowDefaultButton(id: String) -> String {
+            "\(settingsModelsRowDefaultButtonPrefix)\(id)"
+        }
+
+        static func settingsModelsRowDeleteButton(id: String) -> String {
+            "\(settingsModelsRowDeleteButtonPrefix)\(id)"
+        }
+
+        static func settingsModelsRowToggle(id: String) -> String {
+            "\(settingsModelsRowTogglePrefix)\(id)"
+        }
+
+        static func settingsModelsProviderSuggestion(id: String) -> String {
+            "\(settingsModelsProviderSuggestionPrefix)\(id)"
+        }
     }
 
     /// Канонические английские заголовки (`en`) для проверок в UI-тестах.
@@ -238,7 +287,11 @@ enum UITestTokens {
     enum SampleTiles {
         static let agentCodes: [String] = ["MA", "SA-1", "SA-2", "SA-3"]
         static let pipelinePreToolHookTileID = "MA_pipeline_hook_pre_tool"
+        static let pipelineModelThkTileID = "MA_pipeline_model_thk"
+        static let pipelineModelDecTileID = "MA_pipeline_model_dec"
+        static let pipelineModelExcTileID = "MA_pipeline_model_exc"
         static let scriptsTagID = "scripts"
+        static let modelsTagID = "models"
         static let preToolScriptsChipLabel = "Scripts (2)"
     }
 
@@ -246,6 +299,7 @@ enum UITestTokens {
         static let general = "Основные"
         static let appearance = "Внешний вид"
         static let conversations = "Диалоги"
+        static let models = "Модели"
         static let settingsGroup = "Настройки"
         static let projectsGroup = "Проекты"
         static let notInProjectGroup = "Вне проектов"

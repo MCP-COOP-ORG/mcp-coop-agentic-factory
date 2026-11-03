@@ -5,15 +5,16 @@ title: "Core Offline Agent Runtime Kernel, Session Catalog Service & Dual-Contou
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-02"
+updated_at: "2026-11-03"
 superseded_by: null
-tags: ["macos", "swift", "actor", "runtime", "catalog", "hooks", "sha256", "telemetry"]
+tags: ["macos", "swift", "actor", "runtime", "catalog", "hooks", "sha256", "telemetry", "llm", "sse", "fallback"]
 source_files:
   - "agentic-factory/Core/System/WorkspaceSystemService.swift"
   - "agentic-factory/Core/Runtime/Catalog/SessionCatalogService.swift"
   - "agentic-factory/Core/Runtime/Hooks/BuiltInSessionStartHook.swift"
   - "agentic-factory/Core/Runtime/Hooks/ExternalScriptHookRunner.swift"
   - "agentic-factory/Core/Runtime/Hooks/HookPipelineDispatcher.swift"
+  - "agentic-factory/Core/Runtime/LLM/URLSessionLLMStreamingClient.swift"
   - "agentic-factory/Core/Runtime/Kernel/AgentKernel.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift"
 relations:

@@ -148,3 +148,23 @@ nonisolated public struct KnowledgeBaseIndexingSink: Sendable {
         self.onEvent = onEvent
     }
 }
+
+// MARK: - AC-2, AC-5: Контракты каталога моделей, Keychain-хранилища ключей и потокового клиента
+
+/// Контракт персистентного хранения конфигурации каталога моделей и цепочек модулей агентов (`~/.mcp-coop/config/models.json` — `AC-2`).
+nonisolated public protocol LLMModelCatalogStoring: Sendable {
+    func loadCatalogConfiguration() throws -> LLMModelCatalogConfiguration
+    func saveCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) throws
+}
+
+/// Контракт безопасного хранения API-ключей в macOS Keychain (`AC-2`).
+nonisolated public protocol LLMKeychainStoring: Sendable {
+    func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws
+    func loadAPIKey(forModelID modelID: UUID) throws -> String?
+    func deleteAPIKey(forModelID modelID: UUID) throws
+}
+
+/// Контракт клиента потокового вывода ответов LLM по протоколам SSE (`OpenAI-compatible` / `Anthropic Messages` — `AC-5`).
+nonisolated public protocol LLMStreamingClientProtocol: Sendable {
+    func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error>
+}

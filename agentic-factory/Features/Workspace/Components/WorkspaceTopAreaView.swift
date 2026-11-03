@@ -82,7 +82,31 @@ public struct WorkspaceTopAreaView: View {
                                 state: Binding(
                                     get: { viewModel.columnTileListState(for: column) },
                                     set: { viewModel.updateColumnTileListState($0, for: column) }
-                                )
+                                ),
+                                onTopAccessoryTap: { tile in
+                                    viewModel.handleColumnTileTopAccessoryTap(tile, in: column)
+                                }
+                            )
+                        }
+                        .popover(
+                            item: Binding<AgentModelModuleKind?>(
+                                get: { column.kind == .models ? viewModel.activeModelPopoverModule : nil },
+                                set: { viewModel.activeModelPopoverModule = $0 }
+                            ),
+                            arrowEdge: .bottom
+                        ) { moduleKind in
+                            WorkspaceModelModulePopoverView(
+                                module: moduleKind,
+                                models: viewModel.modelCatalogConfiguration.models,
+                                isModelEnabled: { modelID in
+                                    viewModel.isModelEnabledInModule(modelID, module: moduleKind)
+                                },
+                                onToggleModel: { modelID, isEnabled in
+                                    viewModel.toggleModelInModule(modelID: modelID, isEnabled: isEnabled, module: moduleKind)
+                                },
+                                onAddModelInSettings: {
+                                    viewModel.requestOpenModelsSettingsFromPopover()
+                                }
                             )
                         }
                         .background(

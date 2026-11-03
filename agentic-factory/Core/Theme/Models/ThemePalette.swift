@@ -146,6 +146,13 @@ public struct ThemeDimensions: Sendable {
         public let outputUserBubbleCornerRadius: CGFloat = 10
         public let outputScrollFadeHeight: CGFloat = 24
 
+        // Метрики поповера выбора активных моделей модуля ([THK] / [DEC] / [EXC] — AC-4)
+        public let modelPopoverWidth: CGFloat = 460
+        public let modelPopoverMinHeight: CGFloat = 220
+        public let modelPopoverMaxHeight: CGFloat = 380
+        public let modelPopoverPadding: CGFloat = 14
+        public let modelPopoverSectionSpacing: CGFloat = 10
+
         nonisolated public init() {}
         nonisolated public static let standard = Workspace()
     }
@@ -269,6 +276,15 @@ public struct ThemeDimensions: Sendable {
         public let cardRowVerticalPadding: CGFloat = 12
         public let cardCornerRadius: CGFloat = 10
         public let segmentedPickerPadding: CGFloat = 3
+
+        // Метрики таблицы моделей и формы добавления (AC-3)
+        public let modelTableRowVerticalPadding: CGFloat = 8
+        public let modelTableColumnSpacing: CGFloat = 10
+        public let modelFormFieldSpacing: CGFloat = 10
+        public let modelProviderChipSpacing: CGFloat = 6
+        public let modelProviderChipHorizontalPadding: CGFloat = 8
+        public let modelProviderChipVerticalPadding: CGFloat = 4
+        public let modelProviderChipCornerRadius: CGFloat = 6
 
         nonisolated public init() {}
         nonisolated public static let standard = Settings()

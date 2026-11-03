@@ -83,6 +83,41 @@ final class SettingsModalUITests: BaseUITestCase {
             "В разделе Appearance должен отображаться системный дропдаун выбора языка"
         )
 
+        // Переходим во вкладку Models в подгруппе Settings (AC-3)
+        let navModelsButton = app.buttons[UITestTokens.IDs.settingsNavModels].firstMatch
+        XCTAssertTrue(navModelsButton.exists, "В подгруппе Settings должен быть пункт Models")
+        navModelsButton.click()
+
+        let modelsTitle = app.staticTexts[UITestTokens.IDs.settingsModelsTitle].firstMatch
+        XCTAssertTrue(
+            modelsTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "После клика по Models должен отображаться заголовок раздела Models"
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)[UITestTokens.IDs.settingsModelsCatalogTable].firstMatch.exists,
+            "В разделе Models должна отображаться таблица каталога моделей"
+        )
+        XCTAssertTrue(
+            app.textFields[UITestTokens.IDs.settingsModelsTitleField].firstMatch.exists,
+            "В форме добавления модели должно быть поле Title"
+        )
+        XCTAssertTrue(
+            app.textFields[UITestTokens.IDs.settingsModelsProviderField].firstMatch.exists,
+            "В форме добавления модели должно быть поле Provider"
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)[UITestTokens.IDs.settingsModelsProviderSuggestionsBar].firstMatch.exists,
+            "Под полем Provider должна отображаться панель Top-5 пресетов провайдеров"
+        )
+        XCTAssertTrue(
+            app.textFields[UITestTokens.IDs.settingsModelsModelIDField].firstMatch.exists,
+            "В форме добавления модели должно быть поле Model ID"
+        )
+        XCTAssertTrue(
+            app.secureTextFields[UITestTokens.IDs.settingsModelsAPIKeyField].firstMatch.exists,
+            "В форме добавления модели должно быть защищённое поле API Key"
+        )
+
         // Переходим во вкладку Conversations в подгруппе Not in Project
         let navConversationsButton = app.buttons[UITestTokens.IDs.settingsNavConversations].firstMatch
         XCTAssertTrue(navConversationsButton.exists, "В подгруппе Not in Project должен быть пункт Conversations")

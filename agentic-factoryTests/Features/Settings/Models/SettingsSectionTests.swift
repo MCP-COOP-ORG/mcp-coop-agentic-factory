@@ -34,7 +34,7 @@ struct SettingsSectionTests {
 
     @Test("Provides localized titles, subtitles, group assignments, and accessibility identifiers for static and dynamic project sections")
     func sectionProperties() {
-        #expect(SettingsSection.allCases == [.general, .appearance, .conversations])
+        #expect(SettingsSection.allCases == [.general, .appearance, .models, .conversations])
 
         #expect(SettingsSection.general.id == SettingsSection.general.rawValue)
         #expect(SettingsSection.general.group == .settings)
@@ -49,6 +49,13 @@ struct SettingsSectionTests {
         #expect(SettingsSection.appearance.subtitle == AppStrings.settingsAppearanceSubtitle)
         #expect(SettingsSection.appearance.navigationAccessibilityID == AppAccessibilityIDs.settingsNavAppearance)
         #expect(SettingsSection.appearance.pageTitleAccessibilityID == AppAccessibilityIDs.settingsAppearanceTitle)
+
+        #expect(SettingsSection.models.id == SettingsSection.models.rawValue)
+        #expect(SettingsSection.models.group == .settings)
+        #expect(SettingsSection.models.title == AppStrings.settingsModelsTitle)
+        #expect(SettingsSection.models.subtitle == AppStrings.settingsModelsSubtitle)
+        #expect(SettingsSection.models.navigationAccessibilityID == AppAccessibilityIDs.settingsNavModels)
+        #expect(SettingsSection.models.pageTitleAccessibilityID == AppAccessibilityIDs.settingsModelsTitle)
 
         #expect(SettingsSection.conversations.id == SettingsSection.conversations.rawValue)
         #expect(SettingsSection.conversations.group == .notInProject)

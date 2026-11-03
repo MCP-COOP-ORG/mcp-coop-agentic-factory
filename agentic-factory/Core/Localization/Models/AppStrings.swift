@@ -299,6 +299,79 @@ public enum AppStrings {
     nonisolated public static let workspaceColumnRulesAndSkills = "Rules / Skills"
     nonisolated public static let workspaceColumnContext = "Context"
 
+    // MARK: Модули моделей пайплайна и поповер выбора ([THK] / [DEC] / [EXC] — AC-1, AC-4)
+    public static var workspaceModelNotConnectedTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.models.notConnected",
+            defaultValue: "Not Connected",
+            comment: "Display title on a model module tile when no active model is assigned"
+        )
+    }
+
+    public static var workspaceModelModuleThinkingTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.models.module.thinking",
+            defaultValue: "Thinking",
+            comment: "Title for the [THK] Thinking module"
+        )
+    }
+
+    public static var workspaceModelModuleDecisionTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.models.module.decision",
+            defaultValue: "Decision",
+            comment: "Title for the [DEC] Decision module"
+        )
+    }
+
+    public static var workspaceModelModuleExecutionTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.models.module.execution",
+            defaultValue: "Execution",
+            comment: "Title for the [EXC] Execution module"
+        )
+    }
+
+    public static var workspaceModelPopoverSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.models.popover.subtitle",
+            defaultValue: "Select active models for this module (top model is primary, others act as fallback).",
+            comment: "Subtitle in the model module selection popover explaining primary and fallback logic"
+        )
+    }
+
+    public static var workspaceModelPopoverAddModelButton: String {
+        LanguageManager.shared.localized(
+            "workspace.models.popover.addModelButton",
+            defaultValue: "Add Model in Settings…",
+            comment: "Button in the model module selection popover to open Settings -> Models"
+        )
+    }
+
+    public static var workspaceModelTagLabel: String {
+        LanguageManager.shared.localized(
+            "workspace.models.tagLabel",
+            defaultValue: "Models",
+            comment: "Label for the models tag chip on a model module tile"
+        )
+    }
+
+    public static var workspaceModelPrimarySuffix: String {
+        LanguageManager.shared.localized(
+            "workspace.models.primarySuffix",
+            defaultValue: "Primary",
+            comment: "Suffix badge or tooltip for the primary model in a module chain"
+        )
+    }
+
+    public static var workspaceModelFallbackSuffix: String {
+        LanguageManager.shared.localized(
+            "workspace.models.fallbackSuffix",
+            defaultValue: "Fallback",
+            comment: "Suffix badge or tooltip for fallback models in a module chain"
+        )
+    }
+
     // MARK: Верхняя панель действий сайдбара (Sidebar Actions)
     public static var newConversationTitle: String {
         LanguageManager.shared.localized(
@@ -767,6 +840,159 @@ public enum AppStrings {
         )
     }
 
+    // MARK: Раздел настроек «Models» (Settings -> Models — AC-3)
+    public static var settingsModelsTitle: String {
+        LanguageManager.shared.localized(
+            "settings.models.title",
+            defaultValue: "Models",
+            comment: "Title for the Models settings section in sidebar and page header"
+        )
+    }
+
+    public static var settingsModelsSubtitle: String {
+        LanguageManager.shared.localized(
+            "settings.models.subtitle",
+            defaultValue: "Manage LLM providers, API keys, default model, and module recommendations.",
+            comment: "Subtitle for the Models settings section"
+        )
+    }
+
+    public static var settingsModelsCatalogSectionTitle: String {
+        LanguageManager.shared.localized(
+            "settings.models.section.catalog",
+            defaultValue: "Connected Models",
+            comment: "Section header for the connected models catalog table in Settings"
+        )
+    }
+
+    public static var settingsModelsEmptyPlaceholder: String {
+        LanguageManager.shared.localized(
+            "settings.models.emptyPlaceholder",
+            defaultValue: "No models added yet. Add a model below to connect live chat.",
+            comment: "Placeholder shown when no models have been added to the catalog"
+        )
+    }
+
+    public static var settingsModelsAddSectionTitle: String {
+        LanguageManager.shared.localized(
+            "settings.models.section.add",
+            defaultValue: "Add New Model",
+            comment: "Section header for adding a new LLM model"
+        )
+    }
+
+    public static var settingsModelsFieldTitleLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.title",
+            defaultValue: "Title",
+            comment: "Label for the Title field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldTitlePlaceholder: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.titlePlaceholder",
+            defaultValue: "e.g. Claude Sonnet 4.5",
+            comment: "Placeholder for the Title field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldProviderLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.provider",
+            defaultValue: "Provider",
+            comment: "Label for the Provider field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldProviderPlaceholder: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.providerPlaceholder",
+            defaultValue: "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek or URL",
+            comment: "Placeholder for the Provider field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldModelIDLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.modelID",
+            defaultValue: "Model",
+            comment: "Label for the Model ID field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldModelIDPlaceholder: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.modelIDPlaceholder",
+            defaultValue: "e.g. anthropic/claude-sonnet-4.5 or gpt-4o",
+            comment: "Placeholder for the Model ID field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldAPIKeyLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.apiKey",
+            defaultValue: "API Key",
+            comment: "Label for the API Key field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldAPIKeyPlaceholder: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.apiKeyPlaceholder",
+            defaultValue: "sk-...",
+            comment: "Placeholder for the API Key field in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldTagLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.tag",
+            defaultValue: "Recommended Module Tag",
+            comment: "Label for the recommended module tag picker in the add model form"
+        )
+    }
+
+    public static var settingsModelsFieldDefaultLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.field.default",
+            defaultValue: "Set as Default Model",
+            comment: "Label for the set as default model toggle in the add model form"
+        )
+    }
+
+    public static var settingsModelsSaveButton: String {
+        LanguageManager.shared.localized(
+            "settings.models.saveButton",
+            defaultValue: "Save Model",
+            comment: "Button label to save a new or updated model"
+        )
+    }
+
+    public static var settingsModelsDefaultBadge: String {
+        LanguageManager.shared.localized(
+            "settings.models.defaultBadge",
+            defaultValue: "Default",
+            comment: "Badge showing that a model is marked as default"
+        )
+    }
+
+    public static var settingsModelsSetDefaultTooltip: String {
+        LanguageManager.shared.localized(
+            "settings.models.setDefaultTooltip",
+            defaultValue: "Set as Default Model",
+            comment: "Tooltip for setting a model as default"
+        )
+    }
+
+    public static var settingsModelsDeleteTooltip: String {
+        LanguageManager.shared.localized(
+            "settings.models.deleteTooltip",
+            defaultValue: "Delete Model",
+            comment: "Tooltip for deleting a model from the catalog"
+        )
+    }
+
     // MARK: Названия языков интерфейса (Localized Language Titles)
     public static var languageSystemTitle: String {
         LanguageManager.shared.localized(
@@ -823,5 +1049,50 @@ public enum AppStrings {
             defaultValue: "Offline AgentKernel recorded prompt in append-only JSONL store inside sandboxed boundary",
             comment: "Info log emitted when AgentKernel processes a user prompt in offline mode"
         )
+    }
+
+    // MARK: Телеметрия и логирование LLM рантайма (LLM Runtime Telemetry — AC-6, AC-8)
+    public static var runtimeLLMNoModelConfigured: String {
+        LanguageManager.shared.localized(
+            "runtime.llm.noModelConfigured",
+            defaultValue: "No model connected to [THK] module. Click + on the [THK] tile or open Settings -> Models to add a model.",
+            comment: "Warning log when an agent prompt is sent but no model is connected to the [THK] module"
+        )
+    }
+
+    public static func runtimeLLMRequestStarted(modelTitle: String, provider: String, modelID: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.llm.requestStarted",
+            defaultValue: "Starting streaming request for model \"%@\" (%@ / %@)…",
+            comment: "Log message when an LLM streaming request starts"
+        )
+        return String(format: format, modelTitle, provider, modelID)
+    }
+
+    public static func runtimeLLMFallbackTriggered(failedModel: String, nextModel: String, reason: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.llm.fallbackTriggered",
+            defaultValue: "Model \"%@\" failed: %@. Falling back to \"%@\"…",
+            comment: "Warning log message when an LLM request fails and fallback to next model is triggered"
+        )
+        return String(format: format, failedModel, reason, nextModel)
+    }
+
+    public static func runtimeLLMRequestSucceeded(modelTitle: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.llm.requestSucceeded",
+            defaultValue: "Model \"%@\" successfully completed streaming response",
+            comment: "Success log message when an LLM streaming response finishes"
+        )
+        return String(format: format, modelTitle)
+    }
+
+    public static func runtimeLLMRequestFailed(modelTitle: String, reason: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.llm.requestFailed",
+            defaultValue: "LLM request failed for model \"%@\": %@",
+            comment: "Error log message when all LLM models fail"
+        )
+        return String(format: format, modelTitle, reason)
     }
 }
