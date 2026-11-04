@@ -467,5 +467,14 @@ struct WorkspaceChangesScannerTests {
         #expect(unpushedAfterSecondCommit.unpushedCommits.first?.addedLines == Self.twoLines)
         #expect(unpushedAfterSecondCommit.unpushedCommits.first?.deletedLines == Self.oneLine)
         #expect((unpushedAfterSecondCommit.unpushedCommits.first?.shortHash.count ?? Self.zeroLines) >= AgentChangeSyntaxTokens.commitShortHashMaxLength)
+
+        // 4. Безопасный пуш через SafeGitCommandRunner.pushUnpushedCommits отправляет коммит в bare remote и очищает unpushedCommits
+        let runner = SafeGitCommandRunner()
+        let pushResult = runner.pushUnpushedCommits(in: repoURL, userHomeDirectoryURL: repoURL)
+        #expect(pushResult.output.isSuccess)
+        #expect(pushResult.branchName == branchName)
+
+        let afterSafePushResult = await scanner.scanChanges(for: authority)
+        #expect(afterSafePushResult.unpushedCommits.isEmpty)
     }
 }

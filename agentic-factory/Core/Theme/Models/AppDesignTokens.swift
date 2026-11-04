@@ -118,6 +118,7 @@ nonisolated public enum AppSymbols {
     public static let chevronDown = "chevron.down"
     public static let gitBranch = tabChanges
     public static let gitCommit = "arrow.up.circle"
+    public static let gitPush = "arrow.up.circle.fill"
     public static let worktreeSplit = "arrow.triangle.split"
     public static let scratchSandbox = "lock.shield"
 }

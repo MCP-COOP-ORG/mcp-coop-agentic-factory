@@ -157,6 +157,14 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let gitLogRecordSeparator: Character = "\u{001E}"
     public static let gitLogFieldSeparator: Character = "\u{001F}"
     public static let gitLogHeaderFieldsCount: Int = 4
+    public static let gitSubcommandPush = "push"
+    public static let gitFlagPorcelain = "--porcelain"
+    public static let gitFlagSetUpstream = "--set-upstream"
+    public static let gitDefaultRemoteOrigin = "origin"
+    public static let gitDisallowedOptionPrefix = "-"
+    public static let gitConfigProtocolAllowUser = "protocol.allow=user"
+    public static let gitConfigSafeBatchSSHCommand = "core.sshCommand=/usr/bin/ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+    public static let envKeySSHAuthSock = "SSH_AUTH_SOCK"
     public static let snapshotNameSeparator = "-"
 
     private static let millisecondsPerSecond: Int64 = 1_000

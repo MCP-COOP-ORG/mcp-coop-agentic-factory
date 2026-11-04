@@ -94,19 +94,26 @@ private struct AgentUnpushedCommitsSectionView: View {
     @Bindable var viewModel: AgentChangesViewModel
 
     @Environment(\.theme) private var theme
+    @State private var isPushButtonHovered = false
 
     var body: some View {
         let dimensions = theme.dimensions
         let inspectorMetrics = dimensions.inspector
 
         VStack(alignment: .leading, spacing: .zero) {
-            Text(AppStrings.inspectorChangesUnpushedCommitsHeader(count: viewModel.unpushedCommits.count))
-                .font(theme.typography.sectionHeader)
-                .foregroundStyle(theme.textSecondary)
-                .padding(.horizontal, dimensions.inspectorListHorizontalPadding)
-                .padding(.top, inspectorMetrics.unpushedCommitsHeaderTopPadding)
-                .padding(.bottom, inspectorMetrics.unpushedCommitsHeaderBottomPadding)
-                .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesUnpushedHeader)
+            HStack(alignment: .center, spacing: dimensions.iconGroupSpacing) {
+                Text(AppStrings.inspectorChangesUnpushedCommitsHeader(count: viewModel.unpushedCommits.count))
+                    .font(theme.typography.sectionHeader)
+                    .foregroundStyle(theme.textSecondary)
+                    .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesUnpushedHeader)
+
+                Spacer(minLength: dimensions.iconGroupSpacing)
+
+                unpushedPushButton(inspectorMetrics: inspectorMetrics)
+            }
+            .padding(.horizontal, dimensions.inspectorListHorizontalPadding)
+            .padding(.top, inspectorMetrics.unpushedCommitsHeaderTopPadding)
+            .padding(.bottom, inspectorMetrics.unpushedCommitsHeaderBottomPadding)
 
             InspectorItemStreamListView(
                 items: viewModel.unpushedCommits,
@@ -128,6 +135,54 @@ private struct AgentUnpushedCommitsSectionView: View {
         .frame(height: inspectorMetrics.unpushedCommitsSectionHeight)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesUnpushedSection)
+    }
+
+    private func unpushedPushButton(inspectorMetrics: ThemeDimensions.Inspector) -> some View {
+        let fillOpacity = isPushButtonHovered
+            ? AppAnimations.tileChipHoverFillOpacity
+            : AppAnimations.tileChipFillOpacity
+        let borderOpacity = isPushButtonHovered
+            ? AppAnimations.tileChipHoverBorderOpacity
+            : AppAnimations.tileChipBorderOpacity
+
+        return Button {
+            viewModel.requestPushUnpushedCommits()
+        } label: {
+            HStack(spacing: inspectorMetrics.unpushedPushButtonIconSpacing) {
+                if viewModel.isPushingCommits {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .frame(
+                            width: inspectorMetrics.unpushedPushButtonIconSize,
+                            height: inspectorMetrics.unpushedPushButtonIconSize
+                        )
+                } else {
+                    Image(systemName: AppSymbols.gitPush)
+                        .font(theme.typography.logActorBadge)
+                        .foregroundStyle(theme.statusWarning)
+                }
+
+                Text(AppStrings.inspectorChangesPushButtonTitle)
+                    .font(theme.typography.logActorBadge)
+                    .foregroundStyle(theme.statusWarning)
+            }
+            .padding(.horizontal, inspectorMetrics.unpushedPushButtonHorizontalPadding)
+            .padding(.vertical, inspectorMetrics.unpushedPushButtonVerticalPadding)
+            .background(
+                RoundedRectangle(cornerRadius: inspectorMetrics.unpushedPushButtonCornerRadius, style: .continuous)
+                    .fill(theme.statusWarning.opacity(fillOpacity))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: inspectorMetrics.unpushedPushButtonCornerRadius, style: .continuous)
+                    .strokeBorder(theme.statusWarning.opacity(borderOpacity), lineWidth: theme.dimensions.tile.borderWidth)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isPushingCommits)
+        .help(AppStrings.inspectorChangesPushButtonTooltip)
+        .onHover { isPushButtonHovered = $0 }
+        .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesUnpushedPushButton)
     }
 }
 

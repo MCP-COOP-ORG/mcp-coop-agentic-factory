@@ -244,6 +244,7 @@ nonisolated public enum AppAccessibilityIDs {
     public static let inspectorChangesWorkingTreeCleanLabel = "inspector.changes.workingTreeClean"
     public static let inspectorChangesUnpushedSection = "inspector.changes.unpushed.section"
     public static let inspectorChangesUnpushedHeader = "inspector.changes.unpushed.header"
+    public static let inspectorChangesUnpushedPushButton = "inspector.changes.unpushed.pushButton"
     public static let inspectorChangesUnpushedScrollView = "inspector.changes.unpushed.scrollView"
     public static let inspectorChangesUnpushedRowPrefix = "inspector.changes.unpushed.row."
 

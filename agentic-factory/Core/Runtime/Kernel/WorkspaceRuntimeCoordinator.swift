@@ -91,6 +91,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации списка незапушенных коммитов в нижней секции вкладки `Inspector -> Changes` (`AC-9`, `AC-10`).
     public var onSessionUnpushedCommitsReplaced: (([AgentUnpushedCommitItem]) -> Void)?
 
+    /// Колбэк обновления индикатора выполнения `git push` во вкладке `Inspector -> Changes`.
+    public var onGitPushStateChanged: ((Bool) -> Void)?
+
     /// Колбэк полной замены списка артефактов во вкладке `Inspector -> Artifacts` (`AC-1`, `AC-6`, `AC-7`, `AC-8`).
     public var onSessionArtifactsReplaced: (([AgentArtifactItem]) -> Void)?
 
@@ -852,6 +855,37 @@ public final class WorkspaceRuntimeCoordinator {
             actorTag: .mainAgent,
             format: Self.formatSecurityWarning
         )
+    }
+
+    /// Выполняет безопасную отправку незапушенных коммитов (`SafeGitCommandRunner.pushUnpushedCommits`) по нажатию кнопки `Push` во вкладке `Inspector -> Changes`,
+    /// записывает результат в `Inspector -> Logs` и обновляет список изменений и коммитов.
+    public func pushActiveSessionUnpushedCommits(actorTag: AgentActorTag = .mainAgent) async {
+        guard let authority = activeAuthority else {
+            return
+        }
+        onGitPushStateChanged?(true)
+        defer {
+            onGitPushStateChanged?(false)
+        }
+
+        let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let homeURL = homeDirectoryURL
+        let (branchName, pushOutput) = await Task.detached(priority: .userInitiated) {
+            SafeGitCommandRunner().pushUnpushedCommits(
+                in: rootURL,
+                userHomeDirectoryURL: homeURL
+            )
+        }.value
+
+        if pushOutput.isSuccess {
+            let successMessage = AppStrings.runtimeGitPushSucceeded(branch: branchName)
+            try? await kernel.emitRuntimeLog(level: .success, actorTag: actorTag, message: successMessage)
+            await refreshActiveSessionChanges()
+        } else {
+            let rawReason = pushOutput.stderrUTF8.isEmpty ? pushOutput.stdoutUTF8 : pushOutput.stderrUTF8
+            let errorMessage = AppStrings.runtimeGitPushFailed(reason: rawReason)
+            try? await kernel.emitRuntimeLog(level: .error, actorTag: actorTag, message: errorMessage)
+        }
     }
 
     // MARK: - Карантин артефактов сессии и + Add Context (AC-3, AC-4, AC-5, AC-6, AC-7, AC-8)

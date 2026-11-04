@@ -30,6 +30,11 @@ nonisolated public struct SafeGitCommandRunner: Sendable {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
+        public var stderrUTF8: String {
+            String(decoding: stderr, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
         public init(
             exitCode: Int32,
             stdout: Data = Data(),
@@ -93,13 +98,7 @@ nonisolated public struct SafeGitCommandRunner: Sendable {
         subcommandArguments: [String],
         in repositoryDirectoryURL: URL
     ) -> CommandOutput {
-        guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
-            return CommandOutput(exitCode: Self.failedLaunchExitCode)
-        }
-
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: SandboxTokens.gitBinaryPath)
-        process.arguments = [
+        let safetyFlags = [
             SandboxTokens.gitFlagNoOptionalLocks,
             SandboxTokens.gitFlagConfigOverride,
             SandboxTokens.gitConfigDisableFSMonitor,
@@ -109,9 +108,8 @@ nonisolated public struct SafeGitCommandRunner: Sendable {
             SandboxTokens.gitConfigCatPager,
             SandboxTokens.gitFlagRepositoryPath,
             repositoryDirectoryURL.path
-        ] + subcommandArguments
-
-        process.environment = [
+        ]
+        let environment = [
             SandboxTokens.envKeyPath: SandboxTokens.defaultSafePathValue,
             SandboxTokens.envKeyLang: SandboxTokens.defaultLocaleValue,
             SandboxTokens.envKeyHome: repositoryDirectoryURL.path,
@@ -119,6 +117,101 @@ nonisolated public struct SafeGitCommandRunner: Sendable {
             SandboxTokens.envKeyGitTerminalPrompt: SandboxTokens.gitDisabledFlagValue,
             SandboxTokens.envKeyGitConfigNoSystem: SandboxTokens.gitEnabledFlagValue
         ]
+        return executeGitProcess(
+            arguments: safetyFlags + subcommandArguments,
+            environment: environment
+        )
+    }
+
+    /// Безопасно выполняет fast-forward `git push` текущей активной ветки в удалённый репозиторий без shell-интерполяции и без флагов `--force`.
+    /// Защищает от подмены `core.sshCommand` и внешних протоколов (`protocol.allow=user`, `CVE-2026-48124`) и пробрасывает только минимальный белый список авторизации (`HOME`, `SSH_AUTH_SOCK`, `GIT_TERMINAL_PROMPT=0`).
+    public func pushUnpushedCommits(
+        in repositoryDirectoryURL: URL,
+        userHomeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> (branchName: String, output: CommandOutput) {
+        guard isGitRepository(at: repositoryDirectoryURL),
+              let branchName = detectCurrentBranch(in: repositoryDirectoryURL),
+              !branchName.isEmpty,
+              branchName != SandboxTokens.gitHeadRefLiteral,
+              !branchName.hasPrefix(SandboxTokens.gitDisallowedOptionPrefix) else {
+            return ("", CommandOutput(exitCode: Self.failedLaunchExitCode))
+        }
+
+        let upstreamCheck = runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandRevParse,
+                SandboxTokens.gitFlagAbbrevRef,
+                SandboxTokens.gitFlagSymbolicFullName,
+                SandboxTokens.gitUpstreamRefExpression
+            ],
+            in: repositoryDirectoryURL
+        )
+        let hasUpstream = upstreamCheck.isSuccess && !upstreamCheck.stdoutUTF8.isEmpty
+
+        let pushSubcommandArguments: [String]
+        if hasUpstream {
+            pushSubcommandArguments = [
+                SandboxTokens.gitSubcommandPush,
+                SandboxTokens.gitFlagPorcelain
+            ]
+        } else {
+            pushSubcommandArguments = [
+                SandboxTokens.gitSubcommandPush,
+                SandboxTokens.gitFlagPorcelain,
+                SandboxTokens.gitFlagSetUpstream,
+                SandboxTokens.gitDefaultRemoteOrigin,
+                branchName
+            ]
+        }
+
+        let safetyFlags = [
+            SandboxTokens.gitFlagNoOptionalLocks,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigDisableFSMonitor,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigDisableExternalDiff,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigCatPager,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigProtocolAllowUser,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigSafeBatchSSHCommand,
+            SandboxTokens.gitFlagRepositoryPath,
+            repositoryDirectoryURL.path
+        ]
+
+        var environment: [String: String] = [
+            SandboxTokens.envKeyPath: SandboxTokens.defaultSafePathValue,
+            SandboxTokens.envKeyLang: SandboxTokens.defaultLocaleValue,
+            SandboxTokens.envKeyHome: userHomeDirectoryURL.path,
+            SandboxTokens.envKeyTmpdir: FileManager.default.temporaryDirectory.path,
+            SandboxTokens.envKeyGitTerminalPrompt: SandboxTokens.gitDisabledFlagValue,
+            SandboxTokens.envKeyGitConfigNoSystem: SandboxTokens.gitEnabledFlagValue
+        ]
+        if let sshAuthSock = ProcessInfo.processInfo.environment[SandboxTokens.envKeySSHAuthSock],
+           !sshAuthSock.isEmpty {
+            environment[SandboxTokens.envKeySSHAuthSock] = sshAuthSock
+        }
+
+        let output = executeGitProcess(
+            arguments: safetyFlags + pushSubcommandArguments,
+            environment: environment
+        )
+        return (branchName, output)
+    }
+
+    private func executeGitProcess(
+        arguments: [String],
+        environment: [String: String]
+    ) -> CommandOutput {
+        guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
+            return CommandOutput(exitCode: Self.failedLaunchExitCode)
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: SandboxTokens.gitBinaryPath)
+        process.arguments = arguments
+        process.environment = environment
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()

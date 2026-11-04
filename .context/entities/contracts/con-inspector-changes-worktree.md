@@ -72,11 +72,12 @@ Defines the Spec-Driven Development (SDD) acceptance criteria (`AC-1 .. AC-10`) 
   - `AgentChangedFileItem` carries `actorTag` and `workspaceRootPath: String?`, and `AgentChangesViewModel` / `AgentChangedFileRowView` expose `selectedFileID: UUID?` and `onFileSelected: ((AgentChangedFileItem) -> Void)?` for the next task.
 * **`AC-8` (Clean Code, Zero Magic Tokens & Verification)**:
   - 100% centralized tokens (`SandboxTokens`, `AppSymbols`, `ThemeDimensions`, `AppStrings`, `Localizable.xcstrings`, `AppAccessibilityIDs`, `UITestTokens`), strict `Domain <- Core <- Features` boundaries, `0 errors, 0 warnings` in `BuildProject(buildForTesting: true)`, and full Unit + UI test coverage.
-* **`AC-9` (Safe Unpushed Git Commits Scanner with `+N / -M` Line Stats)**:
+* **`AC-9` (Safe Unpushed Git Commits Scanner & Controlled `git push` with `+N / -M` Line Stats)**:
   - `WorkspaceChangesScanner` populates `WorkspaceChangesScanResult.unpushedCommits: [AgentUnpushedCommitItem]` ordered newest-first (`HEAD` at top) using `SafeGitCommandRunner`.
   - Supports three Git repository states: branch with upstream (`@{u}..HEAD`), branch/worktree in a repository with remotes but no upstream (`HEAD --not --remotes`), and local-only Git repository without remotes (`HEAD`, up to `50` commits).
   - Aggregates total `addedLines` (`+N`) and `deletedLines` (`-M`) per commit from `--numstat` and shares diff-stat formatting with `AgentChangedFileItem` via `AgentDiffLineMetricsItem` (`100% DRY`).
-* **`AC-10` (Bottom `160pt` Scrollable `Unpushed Commits (N)` Section in `Inspector -> Changes`)**:
-  - When `!viewModel.unpushedCommits.isEmpty`, `AgentChangesView` renders a bottom section of fixed height `160pt` (`unpushedCommitsSectionHeight`) separated by `AppDivider(.horizontal)` with the subtitle `Unpushed Commits (N)` / `Незапушенные коммиты (N)` and a vertical `ScrollView`.
+  - `SafeGitCommandRunner.pushUnpushedCommits(in:userHomeDirectoryURL:)` executes a fast-forward-only `git push --porcelain` via `Process` (zero shell interpolation, `-c protocol.allow=user`, `-c core.sshCommand=/usr/bin/ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new`, whitelisted `SSH_AUTH_SOCK`).
+* **`AC-10` (Bottom `160pt` Scrollable `Unpushed Commits (N)` Section & Yellow `Push` Button in `Inspector -> Changes`)**:
+  - When `!viewModel.unpushedCommits.isEmpty`, `AgentChangesView` renders a bottom section of fixed height `160pt` (`unpushedCommitsSectionHeight`) separated by `AppDivider(.horizontal)` with the subtitle `Unpushed Commits (N)` / `Незапушенные коммиты (N)` on the left, a compact yellow (`statusWarning`) `Push` button (`AppSymbols.gitPush`) on the right, and a vertical `ScrollView`.
   - When `unpushedCommits.isEmpty`, the bottom section is hidden so no vertical space is wasted. When `filteredGroups.isEmpty` and `!unpushedCommits.isEmpty`, the bottom `160pt` section remains visible below the working-tree area.
   - Each commit row (`AgentUnpushedCommitRowView`) displays the commit icon (`AppSymbols.gitCommit`), 7-char monospaced `shortHash`, single-line truncated `subject` with full tooltip, and the shared `AgentDiffLineStatsPairView` (`+N / -M`).

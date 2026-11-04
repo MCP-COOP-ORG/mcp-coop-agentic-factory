@@ -271,6 +271,11 @@ public struct ThemeDimensions: Sendable {
         public let unpushedCommitsHeaderTopPadding: CGFloat = 8
         public let unpushedCommitsHeaderBottomPadding: CGFloat = 4
         public let unpushedCommitsRowSpacing: CGFloat = 2
+        public let unpushedPushButtonHorizontalPadding: CGFloat = 8
+        public let unpushedPushButtonVerticalPadding: CGFloat = 3
+        public let unpushedPushButtonIconSpacing: CGFloat = 4
+        public let unpushedPushButtonCornerRadius: CGFloat = 6
+        public let unpushedPushButtonIconSize: CGFloat = 11
         public let listScrollFadeHeight: CGFloat = 18
         public let segmentedSortIconSlotWidth: CGFloat = 34
         public let segmentedSortIconSlotHeight: CGFloat = 24

@@ -2767,6 +2767,78 @@
           }
         }
       }
+    },
+    "inspector.changes.unpushed.pushButton.title" : {
+      "comment" : "Title for the yellow Push button in the Unpushed Commits header of the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push"
+          }
+        }
+      }
+    },
+    "inspector.changes.unpushed.pushButton.tooltip" : {
+      "comment" : "Tooltip for the Push button in the Unpushed Commits section of the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push commits to remote repository"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить коммиты в удалённый репозиторий"
+          }
+        }
+      }
+    },
+    "runtime.changes.gitPush.succeeded" : {
+      "comment" : "Success log emitted when unpushed Git commits are pushed to remote",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Successfully pushed commits on branch \"%@\" to remote repository"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коммиты ветки «%@» успешно отправлены в удалённый репозиторий"
+          }
+        }
+      }
+    },
+    "runtime.changes.gitPush.failed" : {
+      "comment" : "Error log emitted when pushing unpushed Git commits fails",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git push failed: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибка git push: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

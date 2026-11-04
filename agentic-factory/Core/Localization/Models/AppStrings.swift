@@ -311,6 +311,22 @@ public enum AppStrings {
         )
     }
 
+    public static var inspectorChangesPushButtonTitle: String {
+        LanguageManager.shared.localized(
+            "inspector.changes.unpushed.pushButton.title",
+            defaultValue: "Push",
+            comment: "Title for the yellow Push button in the Unpushed Commits header of the Changes inspector tab"
+        )
+    }
+
+    public static var inspectorChangesPushButtonTooltip: String {
+        LanguageManager.shared.localized(
+            "inspector.changes.unpushed.pushButton.tooltip",
+            defaultValue: "Push commits to remote repository",
+            comment: "Tooltip for the Push button in the Unpushed Commits section of the Changes inspector tab"
+        )
+    }
+
     public static var inspectorArtifactsSortPlanTitle: String {
         LanguageManager.shared.localized(
             "inspector.sort.artifacts.plan",
@@ -1262,6 +1278,24 @@ public enum AppStrings {
             comment: "Info log emitted when session switches back to direct project checkout"
         )
         return String(format: format, path)
+    }
+
+    public static func runtimeGitPushSucceeded(branch: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.changes.gitPush.succeeded",
+            defaultValue: "Successfully pushed commits on branch \"%@\" to remote repository",
+            comment: "Success log emitted when unpushed Git commits are pushed to remote"
+        )
+        return String(format: format, branch)
+    }
+
+    public static func runtimeGitPushFailed(reason: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.changes.gitPush.failed",
+            defaultValue: "Git push failed: %@",
+            comment: "Error log emitted when pushing unpushed Git commits fails"
+        )
+        return String(format: format, reason)
     }
 
     // MARK: Карантин артефактов сессии и логи безопасности вложений (Session Artifacts Security — AC-3, AC-4, AC-6, AC-7)

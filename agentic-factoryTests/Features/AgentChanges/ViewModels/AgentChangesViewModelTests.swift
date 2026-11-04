@@ -368,8 +368,22 @@ struct AgentChangesViewModelTests {
                 == AppAccessibilityIDs.inspectorChangesUnpushedRow(commitHash: Self.firstCommitShortHash)
         )
 
+        var pushRequestCount = 0
+        viewModel.onPushUnpushedCommits = {
+            pushRequestCount += 1
+        }
+        viewModel.requestPushUnpushedCommits()
+        #expect(pushRequestCount == Self.singleFileCount)
+
+        // Пока идёт пуш (isPushingCommits == true), повторные клики игнорируются
+        viewModel.setPushingCommits(true)
+        #expect(viewModel.isPushingCommits)
+        viewModel.requestPushUnpushedCommits()
+        #expect(pushRequestCount == Self.singleFileCount)
+
         viewModel.resetToDefaultFiles()
         #expect(viewModel.unpushedCommits.isEmpty)
+        #expect(!viewModel.isPushingCommits)
         #expect(!viewModel.showsWorkingTreeCleanState)
     }
 }

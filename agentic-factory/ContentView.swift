@@ -161,6 +161,12 @@ private struct RootSplitView: View {
         coordinator.onSessionUnpushedCommitsReplaced = { [weak inspectorVM] commits in
             inspectorVM?.changesViewModel.setUnpushedCommits(commits)
         }
+        coordinator.onGitPushStateChanged = { [weak inspectorVM] isPushing in
+            inspectorVM?.changesViewModel.setPushingCommits(isPushing)
+        }
+        inspectorVM.changesViewModel.onPushUnpushedCommits = { [weak coordinator] in
+            Task { await coordinator?.pushActiveSessionUnpushedCommits() }
+        }
         coordinator.onSessionArtifactsReplaced = { [weak inspectorVM] artifacts in
             inspectorVM?.artifactsViewModel.replaceWithRuntimeArtifacts(artifacts)
         }

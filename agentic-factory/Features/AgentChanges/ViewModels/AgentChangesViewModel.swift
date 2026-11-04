@@ -48,6 +48,12 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
     /// Список незапушенных локальных коммитов Git (`HEAD` сверху) для нижней секции `160pt` (`AC-9`, `AC-10`).
     public private(set) var unpushedCommits: [AgentUnpushedCommitItem]
 
+    /// Выполняется ли в данный момент безопасная отправка незапушенных коммитов (`git push`) в удалённый репозиторий.
+    public private(set) var isPushingCommits = false
+
+    /// Колбэк нажатия кнопки `Push` в шапке секции `Unpushed Commits (N)`.
+    public var onPushUnpushedCommits: (() -> Void)?
+
     /// Состояние градиентного затухания краёв скролла для нижней секции незапушенных коммитов (`160pt`).
     public private(set) var unpushedScrollFadeState = ScrollEdgeFadeState()
 
@@ -175,6 +181,22 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         unpushedScrollFadeState = newState
     }
 
+    /// Обновляет индикатор активности отправки коммитов (`git push`).
+    public func setPushingCommits(_ isPushing: Bool) {
+        guard isPushingCommits != isPushing else {
+            return
+        }
+        isPushingCommits = isPushing
+    }
+
+    /// Инициирует безопасную отправку незапушенных коммитов в удалённый репозиторий по клику на кнопку `Push`.
+    public func requestPushUnpushedCommits() {
+        guard !isPushingCommits, !unpushedCommits.isEmpty else {
+            return
+        }
+        onPushUnpushedCommits?()
+    }
+
     /// Возвращает стабильный Accessibility ID для строки незапушенного коммита (`AC-10`).
     public func unpushedRowAccessibilityID(for commit: AgentUnpushedCommitItem) -> String {
         AppAccessibilityIDs.inspectorChangesUnpushedRow(commitHash: commit.shortHash)
@@ -213,6 +235,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
     public func resetToDefaultFiles() {
         selectedFileID = nil
         unpushedCommits = []
+        isPushingCommits = false
         unpushedScrollFadeState = ScrollEdgeFadeState()
         resetCollapsibleStreamToDefaults()
     }
