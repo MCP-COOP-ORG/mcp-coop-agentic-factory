@@ -440,21 +440,22 @@ public final class WorkspaceViewModel {
         Self.checkoutBadgeSystemImage(for: activeWorkspaceAuthority)
     }
 
+    /// Вычисляет отображаемое имя активной Git-ветки (с фолбэком на `main`) для переданного паспорта `WorkspaceAuthority` (`100% DRY`).
+    public static func resolvedBranchName(for authority: WorkspaceAuthority?) -> String {
+        if let branch = authority?.checkoutContext?.baseBranchName, !branch.isEmpty {
+            return branch
+        }
+        return SandboxTokens.gitFallbackDefaultBranchName
+    }
+
     /// Вычисляет отображаемую подпись селектора для переданного паспорта `WorkspaceAuthority` (`100% DRY`).
     public static func checkoutBadgeTitle(for authority: WorkspaceAuthority?) -> String {
         guard let authority, !authority.mode.isScratch else {
             return AppStrings.workspaceCheckoutScratchBadge
         }
-        let baseTitle: String
-        if authority.checkoutContext?.isGitRepository == true {
-            if let branch = authority.checkoutContext?.baseBranchName, !branch.isEmpty {
-                baseTitle = branch
-            } else {
-                baseTitle = SandboxTokens.gitFallbackDefaultBranchName
-            }
-        } else {
-            baseTitle = authority.projectFolderDisplayName
-        }
+        let baseTitle = authority.checkoutContext?.isGitRepository == true
+            ? resolvedBranchName(for: authority)
+            : authority.projectFolderDisplayName
         return authority.isIsolatedWorktreeActive
             ? "\(AppStrings.workspaceCheckoutWorktreeBadgePrefix)\(baseTitle)"
             : baseTitle

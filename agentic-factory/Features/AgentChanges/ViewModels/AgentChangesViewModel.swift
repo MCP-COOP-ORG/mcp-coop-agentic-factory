@@ -145,17 +145,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             guard let existing = existingMap[item.relativePath], existing.id != item.id else {
                 return item
             }
-            return AgentChangedFileItem(
-                id: existing.id,
-                directoryPath: item.directoryPath,
-                fileName: item.fileName,
-                kind: item.kind,
-                addedLines: item.addedLines,
-                deletedLines: item.deletedLines,
-                timestamp: item.timestamp,
-                actorTag: item.actorTag,
-                workspaceRootPath: item.workspaceRootPath ?? existing.workspaceRootPath
-            )
+            return existing.mergingUpdatedState(from: item)
         }
         customItemsStorage = resolvedFiles
         if let selectedFileID, !resolvedFiles.contains(where: { $0.id == selectedFileID }) {
@@ -179,30 +169,8 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             return nil
         }
 
-        let normalizedDirectory = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
-        var current = files
-
-        if let existingIndex = current.firstIndex(where: {
-            $0.directoryPath == normalizedDirectory && $0.fileName == normalizedName
-        }) {
-            let existing = current[existingIndex]
-            let updated = AgentChangedFileItem(
-                id: existing.id,
-                directoryPath: normalizedDirectory,
-                fileName: normalizedName,
-                kind: kind,
-                addedLines: addedLines,
-                deletedLines: deletedLines,
-                actorTag: actorTag,
-                workspaceRootPath: workspaceRootPath ?? existing.workspaceRootPath
-            )
-            current[existingIndex] = updated
-            customItemsStorage = current
-            return updated
-        }
-
-        let created = AgentChangedFileItem(
-            directoryPath: normalizedDirectory,
+        let candidate = AgentChangedFileItem(
+            directoryPath: directoryPath,
             fileName: normalizedName,
             kind: kind,
             addedLines: addedLines,
@@ -210,9 +178,18 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             actorTag: actorTag,
             workspaceRootPath: workspaceRootPath
         )
-        current.append(created)
+        var current = files
+
+        if let existingIndex = current.firstIndex(where: { $0.relativePath == candidate.relativePath }) {
+            let updated = current[existingIndex].mergingUpdatedState(from: candidate)
+            current[existingIndex] = updated
+            customItemsStorage = current
+            return updated
+        }
+
+        current.append(candidate)
         customItemsStorage = current
-        return created
+        return candidate
     }
 
     /// Сбрасывает список изменённых файлов и состояние раскрытия папок к значениям по умолчанию.

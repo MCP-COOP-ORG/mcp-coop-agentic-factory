@@ -12,7 +12,6 @@ import Testing
 @Suite("SafeGitCommandRunner & WorkspaceChangesScanner SDD Tests (AC-1, AC-4, AC-5)")
 struct WorkspaceChangesScannerTests {
     private static let testPrefix = "mcpcoop-changes-scanner-tests-"
-    private static let gitAddAllTarget = "."
 
     // MARK: - Имена файлов и относительные пути (Zero Magic Strings)
 
@@ -121,19 +120,9 @@ struct WorkspaceChangesScannerTests {
         try Data(Self.initialMainServiceContent.utf8).write(to: mainServiceURL)
         try Data(Self.legacyModelContent.utf8).write(to: legacyModelURL)
 
-        try SandboxTestSupport.initializeGitRepository(at: repoURL)
-        try SandboxTestSupport.runHostGit(
-            arguments: [SandboxTestSupport.gitAddSubcommand, Self.gitAddAllTarget],
-            in: repoURL
-        )
-        try SandboxTestSupport.runHostGit(
-            arguments: [
-                SandboxTestSupport.gitCommitSubcommand,
-                SandboxTestSupport.gitQuietFlag,
-                SandboxTestSupport.gitCommitMessageFlag,
-                SandboxTestSupport.initialCommitMessage
-            ],
-            in: repoURL
+        try SandboxTestSupport.initializeGitRepository(
+            at: repoURL,
+            commitAllInitialFiles: true
         )
 
         // 1. Модифицируем отслеживаемый файл (+2 / -1)

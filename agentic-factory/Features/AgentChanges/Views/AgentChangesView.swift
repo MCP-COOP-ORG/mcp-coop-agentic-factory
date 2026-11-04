@@ -40,6 +40,7 @@ public struct AgentChangesView: View {
                 AgentChangedFileRowView(
                     item: fileItem,
                     accessibilityID: viewModel.rowAccessibilityID(for: fileItem),
+                    isSelected: viewModel.selectedFileID == fileItem.id,
                     onSelect: {
                         viewModel.selectFile(fileItem)
                     }

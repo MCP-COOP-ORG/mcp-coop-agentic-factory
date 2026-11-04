@@ -56,12 +56,22 @@ nonisolated enum SandboxTestSupport {
     /// Инициализирует локальный Git-репозиторий с тестовым `user.name` / `user.email` и опциональным первым коммитом.
     static func initializeGitRepository(
         at directoryURL: URL,
-        initialTrackedFileName: String? = nil
+        initialTrackedFileName: String? = nil,
+        commitAllInitialFiles: Bool = false
     ) throws {
         try runHostGit(arguments: [gitInitSubcommand, gitQuietFlag], in: directoryURL)
         try runHostGit(arguments: [gitConfigSubcommand, gitUserEmailKey, gitUserEmailValue], in: directoryURL)
         try runHostGit(arguments: [gitConfigSubcommand, gitUserNameKey, gitUserNameValue], in: directoryURL)
-        if let initialTrackedFileName {
+        if commitAllInitialFiles {
+            try runHostGit(
+                arguments: [gitAddSubcommand, InspectorFileSyntaxTokens.rootDirectoryFallback],
+                in: directoryURL
+            )
+            try runHostGit(
+                arguments: [gitCommitSubcommand, gitQuietFlag, gitCommitMessageFlag, initialCommitMessage],
+                in: directoryURL
+            )
+        } else if let initialTrackedFileName {
             try runHostGit(arguments: [gitAddSubcommand, initialTrackedFileName], in: directoryURL)
             try runHostGit(
                 arguments: [gitCommitSubcommand, gitQuietFlag, gitCommitMessageFlag, initialCommitMessage],

@@ -700,16 +700,10 @@ public final class WorkspaceRuntimeCoordinator {
         }
         for scannedItem in scanned {
             if let existing = mergedByRelativePath[scannedItem.relativePath] {
-                mergedByRelativePath[scannedItem.relativePath] = AgentChangedFileItem(
-                    id: existing.id,
-                    directoryPath: scannedItem.directoryPath,
-                    fileName: scannedItem.fileName,
-                    kind: scannedItem.kind,
-                    addedLines: scannedItem.addedLines,
-                    deletedLines: scannedItem.deletedLines,
-                    timestamp: scannedItem.timestamp,
-                    actorTag: existing.actorTag,
-                    workspaceRootPath: workspaceRootPath
+                mergedByRelativePath[scannedItem.relativePath] = existing.mergingUpdatedState(
+                    from: scannedItem,
+                    preserveExistingActorTag: true,
+                    workspaceRootPathOverride: workspaceRootPath
                 )
             } else {
                 mergedByRelativePath[scannedItem.relativePath] = scannedItem

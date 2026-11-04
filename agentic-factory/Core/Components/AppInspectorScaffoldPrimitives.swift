@@ -678,6 +678,7 @@ public struct InspectorFileNameTextView: View, Equatable {
 /// Модификатор интерактивной строки файла внутри раскрывающейся группы инспектора (`Changes` / `Artifacts`) (`100% DRY`).
 private struct InspectorInteractiveFileRowModifier: ViewModifier {
     @Binding var isHovered: Bool
+    let isSelected: Bool
 
     @Environment(\.theme) private var theme
 
@@ -687,6 +688,7 @@ private struct InspectorInteractiveFileRowModifier: ViewModifier {
             cornerRadius: dimensions.buttonCornerRadius,
             style: .continuous
         )
+        let isHighlighted = isHovered || isSelected
 
         content
             .padding(.horizontal, dimensions.sidebarRowInnerHorizontalPadding)
@@ -694,7 +696,7 @@ private struct InspectorInteractiveFileRowModifier: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 rowShape
-                    .fill(isHovered ? theme.surfaceHover : Color.clear)
+                    .fill(isHighlighted ? theme.surfaceHover : Color.clear)
             )
             .contentShape(rowShape)
             .onHover { hovering in
@@ -706,8 +708,16 @@ private struct InspectorInteractiveFileRowModifier: ViewModifier {
 }
 
 public extension View {
-    /// Применяет единые внутренние отступы, плашку `surfaceHover` и отслеживание курсора для строки файла в инспекторе (`100% DRY`).
-    func inspectorInteractiveFileRowChrome(isHovered: Binding<Bool>) -> some View {
-        modifier(InspectorInteractiveFileRowModifier(isHovered: isHovered))
+    /// Применяет единые внутренние отступы, плашку `surfaceHover` (при наведении или выборе строки) и отслеживание курсора для строки файла в инспекторе (`100% DRY`).
+    func inspectorInteractiveFileRowChrome(
+        isHovered: Binding<Bool>,
+        isSelected: Bool = false
+    ) -> some View {
+        modifier(
+            InspectorInteractiveFileRowModifier(
+                isHovered: isHovered,
+                isSelected: isSelected
+            )
+        )
     }
 }

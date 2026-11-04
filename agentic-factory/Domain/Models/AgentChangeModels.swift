@@ -159,6 +159,25 @@ nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, In
         self.workspaceRootPath = workspaceRootPath
     }
 
+    /// Возвращает обновлённую копию записи файла, сохраняя стабильный `id` для `EquatableView` и при необходимости исходный `actorTag` или `workspaceRootPath` (`100% DRY`).
+    public func mergingUpdatedState(
+        from updated: AgentChangedFileItem,
+        preserveExistingActorTag: Bool = false,
+        workspaceRootPathOverride: String? = nil
+    ) -> AgentChangedFileItem {
+        AgentChangedFileItem(
+            id: id,
+            directoryPath: updated.directoryPath,
+            fileName: updated.fileName,
+            kind: updated.kind,
+            addedLines: updated.addedLines,
+            deletedLines: updated.deletedLines,
+            timestamp: updated.timestamp,
+            actorTag: preserveExistingActorTag ? actorTag : updated.actorTag,
+            workspaceRootPath: workspaceRootPathOverride ?? updated.workspaceRootPath ?? workspaceRootPath
+        )
+    }
+
     /// Детерминированно сортирует массив изменённых файлов в алфавитном порядке (`A -> Z`) по `relativePath` (`100% DRY` — `AC-1`).
     public static func sortDeterministically(
         _ files: [AgentChangedFileItem]

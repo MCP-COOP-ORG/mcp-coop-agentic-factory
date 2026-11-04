@@ -33,22 +33,14 @@ public struct WorkspaceCheckoutSelectorView: View {
         self.onPromoteScratchToProject = onPromoteScratchToProject
     }
 
-    /// Является ли текущая сессия эфемерной `Scratch`-песочницей вне папок проектов.
-    private var isScratchSession: Bool {
-        authority == nil || authority?.mode.isScratch == true
-    }
-
     /// Является ли подключённая папка проекта Git-репозиторием.
     private var isGitRepository: Bool {
         authority?.checkoutContext?.isGitRepository == true
     }
 
-    /// Отображаемое имя активной ветки Git (с фолбэком на `main`).
+    /// Отображаемое имя активной ветки Git (с фолбэком на `main` — `100% DRY`).
     private var resolvedBranchName: String {
-        if let branch = authority?.checkoutContext?.baseBranchName, !branch.isEmpty {
-            return branch
-        }
-        return SandboxTokens.gitFallbackDefaultBranchName
+        WorkspaceViewModel.resolvedBranchName(for: authority)
     }
 
     /// SF Symbol ведущей иконки компактной кнопки-пилюли (`AC-2`).
@@ -136,7 +128,7 @@ public struct WorkspaceCheckoutSelectorView: View {
                 Image(systemName: AppSymbols.folder)
                     .font(theme.typography.sectionHeader)
                     .foregroundStyle(theme.textSecondary)
-                    .frame(width: theme.dimensions.inspectorChangesFileIconWidth, alignment: .center)
+                    .frame(width: workspaceMetrics.checkoutPopoverIconWidth, alignment: .center)
                     .accessibilityHidden(true)
 
                 AppTruncatedTextView(
@@ -151,12 +143,11 @@ public struct WorkspaceCheckoutSelectorView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.workspaceCheckoutHeader)
 
             CheckoutPopoverOptionRowView(
-                systemImage: isGit ? AppSymbols.tabChanges : AppSymbols.folder,
+                systemImage: isGit ? AppSymbols.gitBranch : AppSymbols.folder,
                 title: isGit ? resolvedBranchName : AppStrings.workspaceCheckoutDirectFolderTitle,
                 isSelected: !isIsolated,
                 accessibilityID: AppAccessibilityIDs.workspaceCheckoutDirectOption
             ) {
-                isPopoverPresented = false
                 onSelectIsolationMode(.directCheckout)
             }
 
@@ -173,7 +164,6 @@ public struct WorkspaceCheckoutSelectorView: View {
                 isSelected: isIsolated,
                 accessibilityID: AppAccessibilityIDs.workspaceCheckoutWorktreeOption
             ) {
-                isPopoverPresented = false
                 onSelectIsolationMode(.isolatedSnapshot)
             }
         }
@@ -188,7 +178,7 @@ public struct WorkspaceCheckoutSelectorView: View {
                 Image(systemName: AppSymbols.scratchSandbox)
                     .font(theme.typography.sectionHeader)
                     .foregroundStyle(theme.textSecondary)
-                    .frame(width: theme.dimensions.inspectorChangesFileIconWidth, alignment: .center)
+                    .frame(width: workspaceMetrics.checkoutPopoverIconWidth, alignment: .center)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSubtitleSpacing) {
@@ -221,7 +211,6 @@ public struct WorkspaceCheckoutSelectorView: View {
                         title: project.name,
                         accessibilityID: AppAccessibilityIDs.workspaceCheckoutMoveToProject(id: project.id.uuidString)
                     ) {
-                        isPopoverPresented = false
                         onPromoteScratchToProject(project)
                     }
                 }
@@ -255,7 +244,7 @@ private struct CheckoutPopoverOptionRowView: View {
                 Image(systemName: systemImage)
                     .font(theme.typography.logMessage)
                     .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                    .frame(width: theme.dimensions.inspectorChangesFileIconWidth, alignment: .center)
+                    .frame(width: workspaceMetrics.checkoutPopoverIconWidth, alignment: .center)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSubtitleSpacing) {

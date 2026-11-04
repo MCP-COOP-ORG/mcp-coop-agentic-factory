@@ -99,6 +99,7 @@ private struct AgentChangedFileIdentityView: View, Equatable {
 public struct AgentChangedFileRowView: View {
     public let item: AgentChangedFileItem
     public let accessibilityID: String
+    public let isSelected: Bool
     public var onSelect: (() -> Void)?
 
     @Environment(\.theme) private var theme
@@ -107,15 +108,18 @@ public struct AgentChangedFileRowView: View {
     public init(
         item: AgentChangedFileItem,
         accessibilityID: String,
+        isSelected: Bool = false,
         onSelect: (() -> Void)? = nil
     ) {
         self.item = item
         self.accessibilityID = accessibilityID
+        self.isSelected = isSelected
         self.onSelect = onSelect
     }
 
     public var body: some View {
         let dimensions = theme.dimensions
+        let isHighlighted = isHovered || isSelected
 
         HStack(alignment: .center, spacing: dimensions.inspectorLogRowItemSpacing) {
             EquatableView(
@@ -123,7 +127,7 @@ public struct AgentChangedFileRowView: View {
                     fileName: item.fileName,
                     fileExtensionWithDot: item.fileExtensionWithDot,
                     kind: item.kind,
-                    isHovered: isHovered,
+                    isHovered: isHighlighted,
                     tooltipText: item.fullTooltipText,
                     accessibilityID: accessibilityID
                 )
@@ -147,7 +151,7 @@ public struct AgentChangedFileRowView: View {
                 )
             }
         }
-        .inspectorInteractiveFileRowChrome(isHovered: $isHovered)
+        .inspectorInteractiveFileRowChrome(isHovered: $isHovered, isSelected: isSelected)
         .onTapGesture {
             onSelect?()
         }

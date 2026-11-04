@@ -164,6 +164,7 @@ public struct ThemeDimensions: Sendable {
         public let checkoutPopoverRowVerticalPadding: CGFloat = 6
         public let checkoutPopoverSectionSpacing: CGFloat = 4
         public let checkoutPopoverSubtitleSpacing: CGFloat = 2
+        public let checkoutPopoverIconWidth: CGFloat = 14
 
         nonisolated public init() {}
         nonisolated public static let standard = Workspace()
