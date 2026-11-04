@@ -14,6 +14,8 @@ import SwiftUI
 public struct AgentChangesView: View {
     @Bindable var viewModel: AgentChangesViewModel
 
+    @Environment(\.theme) private var theme
+
     public init(viewModel: AgentChangesViewModel) {
         self.viewModel = viewModel
     }
@@ -35,7 +37,7 @@ public struct AgentChangesView: View {
 
     @ViewBuilder
     private var workingTreeChangesContent: some View {
-        if viewModel.filteredGroups.isEmpty && !viewModel.unpushedCommits.isEmpty {
+        if viewModel.showsWorkingTreeCleanState {
             VStack(spacing: .zero) {
                 Spacer(minLength: .zero)
 
@@ -84,11 +86,10 @@ public struct AgentChangesView: View {
             }
         }
     }
-
-    @Environment(\.theme) private var theme
 }
 
 /// Нижняя скроллируемая область фиксированной высоты `160pt` (`unpushedCommitsSectionHeight`) со списком незапушенных локальных коммитов (`AC-9`, `AC-10`).
+/// Переиспользует `InspectorItemStreamListView` (`100% DRY`) для скролла, анимаций и градиентной маски краёв.
 private struct AgentUnpushedCommitsSectionView: View {
     @Bindable var viewModel: AgentChangesViewModel
 
@@ -107,29 +108,21 @@ private struct AgentUnpushedCommitsSectionView: View {
                 .padding(.bottom, inspectorMetrics.unpushedCommitsHeaderBottomPadding)
                 .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesUnpushedHeader)
 
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: inspectorMetrics.unpushedCommitsRowSpacing) {
-                    ForEach(viewModel.unpushedCommits) { commit in
-                        AgentUnpushedCommitRowView(
-                            item: commit,
-                            accessibilityID: viewModel.unpushedRowAccessibilityID(for: commit)
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, dimensions.inspectorListHorizontalPadding)
-                .padding(.bottom, dimensions.inspectorListVerticalPadding)
-            }
-            .scrollIndicators(.automatic)
-            .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesUnpushedScrollView)
-            .appScrollEdgeFadeTracking(
-                state: viewModel.unpushedScrollFadeState,
-                fadeHeight: dimensions.inspectorListScrollFadeHeight,
-                threshold: dimensions.layoutSubpixelThreshold,
-                onStateChange: { newState in
+            InspectorItemStreamListView(
+                items: viewModel.unpushedCommits,
+                scrollFadeState: viewModel.unpushedScrollFadeState,
+                scrollViewAccessibilityID: AppAccessibilityIDs.inspectorChangesUnpushedScrollView,
+                itemSpacing: inspectorMetrics.unpushedCommitsRowSpacing,
+                topPadding: .zero,
+                onScrollFadeChanged: { newState in
                     viewModel.updateUnpushedScrollFadeState(newState)
                 }
-            )
+            ) { commit in
+                AgentUnpushedCommitRowView(
+                    item: commit,
+                    accessibilityID: viewModel.unpushedRowAccessibilityID(for: commit)
+                )
+            }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: inspectorMetrics.unpushedCommitsSectionHeight)

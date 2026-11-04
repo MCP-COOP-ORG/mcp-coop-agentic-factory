@@ -439,6 +439,8 @@ public struct InspectorItemStreamListView<Item: Identifiable & Equatable, RowCon
     public let items: [Item]
     public let scrollFadeState: ScrollEdgeFadeState
     public let scrollViewAccessibilityID: String
+    public let itemSpacing: CGFloat?
+    public let topPadding: CGFloat?
     public let onScrollFadeChanged: (ScrollEdgeFadeState) -> Void
     @ViewBuilder public let rowContent: (Item) -> RowContent
 
@@ -448,12 +450,16 @@ public struct InspectorItemStreamListView<Item: Identifiable & Equatable, RowCon
         items: [Item],
         scrollFadeState: ScrollEdgeFadeState,
         scrollViewAccessibilityID: String,
+        itemSpacing: CGFloat? = nil,
+        topPadding: CGFloat? = nil,
         onScrollFadeChanged: @escaping (ScrollEdgeFadeState) -> Void,
         @ViewBuilder rowContent: @escaping (Item) -> RowContent
     ) {
         self.items = items
         self.scrollFadeState = scrollFadeState
         self.scrollViewAccessibilityID = scrollViewAccessibilityID
+        self.itemSpacing = itemSpacing
+        self.topPadding = topPadding
         self.onScrollFadeChanged = onScrollFadeChanged
         self.rowContent = rowContent
     }
@@ -473,7 +479,10 @@ public struct InspectorItemStreamListView<Item: Identifiable & Equatable, RowCon
         let dimensions = theme.dimensions
 
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: dimensions.inspectorListVerticalSpacing) {
+            VStack(
+                alignment: .leading,
+                spacing: itemSpacing ?? dimensions.inspectorListVerticalSpacing
+            ) {
                 ForEach(items) { item in
                     rowContent(item)
                         .transition(rowTransition)
@@ -481,7 +490,8 @@ public struct InspectorItemStreamListView<Item: Identifiable & Equatable, RowCon
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, dimensions.inspectorListHorizontalPadding)
-            .padding(.vertical, dimensions.inspectorListVerticalPadding)
+            .padding(.top, topPadding ?? dimensions.inspectorListVerticalPadding)
+            .padding(.bottom, dimensions.inspectorListVerticalPadding)
         }
         .scrollIndicators(.automatic)
         .accessibilityIdentifier(scrollViewAccessibilityID)

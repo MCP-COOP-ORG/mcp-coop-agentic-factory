@@ -346,12 +346,14 @@ struct AgentChangesViewModelTests {
         viewModel.replaceWithRuntimeChanges([], unpushedCommits: [firstCommit, secondCommit])
         #expect(viewModel.files.isEmpty)
         #expect(viewModel.unpushedCommits.count == Self.expectedTwoCommitsCount)
+        #expect(viewModel.showsWorkingTreeCleanState)
         #expect(
             viewModel.unpushedRowAccessibilityID(for: firstCommit)
                 == AppAccessibilityIDs.inspectorChangesUnpushedRow(commitHash: Self.firstCommitShortHash)
         )
 
-        viewModel.setUnpushedCommits([])
+        viewModel.resetToDefaultFiles()
         #expect(viewModel.unpushedCommits.isEmpty)
+        #expect(!viewModel.showsWorkingTreeCleanState)
     }
 }

@@ -267,6 +267,9 @@ private struct RootSplitView: View {
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
         }
+        guard !SandboxTokens.isRunningInUnitTestProcess else {
+            return
+        }
         coordinator.loadAgentCatalog()
         coordinator.loadModelCatalog()
         let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs

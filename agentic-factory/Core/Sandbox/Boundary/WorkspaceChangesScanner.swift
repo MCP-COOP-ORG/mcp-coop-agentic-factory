@@ -192,9 +192,8 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
         ])
 
         let logOutput = gitRunner.runGit(subcommandArguments: logArguments, in: rootURL)
-        guard logOutput.isSuccess,
-              let rawLog = String(data: logOutput.stdout, encoding: .utf8),
-              !rawLog.isEmpty else {
+        let rawLog = logOutput.stdoutUTF8
+        guard logOutput.isSuccess, !rawLog.isEmpty else {
             return []
         }
 

@@ -51,6 +51,11 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
     /// Состояние градиентного затухания краёв скролла для нижней секции незапушенных коммитов (`160pt`).
     public private(set) var unpushedScrollFadeState = ScrollEdgeFadeState()
 
+    /// Отображать ли в верхней области заглушку чистого рабочего дерева (`Working tree clean`), когда все изменения закоммичены, но внизу есть незапушенные коммиты (`AC-10`).
+    public var showsWorkingTreeCleanState: Bool {
+        filteredGroups.isEmpty && !unpushedCommits.isEmpty
+    }
+
     public func normalizeGroupKey(_ rawKey: String) -> String {
         InspectorFileSyntaxTokens.normalizeDirectoryPath(rawKey)
     }
@@ -163,7 +168,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             self.selectedFileID = nil
         }
         if let newUnpushedCommits {
-            unpushedCommits = newUnpushedCommits
+            setUnpushedCommits(newUnpushedCommits)
         }
     }
 
@@ -227,9 +232,11 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         return candidate
     }
 
-    /// Сбрасывает список изменённых файлов и состояние раскрытия папок к значениям по умолчанию.
+    /// Сбрасывает список изменённых файлов, незапушенных коммитов и состояние раскрытия папок к значениям по умолчанию.
     public func resetToDefaultFiles() {
         selectedFileID = nil
+        unpushedCommits = []
+        unpushedScrollFadeState = ScrollEdgeFadeState()
         resetCollapsibleStreamToDefaults()
     }
 

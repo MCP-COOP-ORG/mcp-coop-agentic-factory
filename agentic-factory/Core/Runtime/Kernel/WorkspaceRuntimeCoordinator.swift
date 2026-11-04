@@ -110,6 +110,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
+    private var pendingWorkspaceSnapshotBySession: [UUID: SessionWorkspaceSnapshot] = [:]
+    private var pendingInspectorSnapshotBySession: [UUID: SessionInspectorSnapshot] = [:]
+    private var manifestPersistenceTask: Task<Void, Never>?
 
     public init(
         kernel: AgentKernel = AgentKernel(),
@@ -211,11 +214,14 @@ public final class WorkspaceRuntimeCoordinator {
         if defaultSceneStateConfiguration.workspaceSnapshot != nil {
             defaultSceneStateConfiguration.workspaceSnapshot?.moduleChainsByAgent = updatedChains
         }
-        persistSceneStateAndManifest { manifest in
-            var snapshot = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot(selectedAgentCode: actorTag.code)
+        if let sessionID = activeSessionID {
+            var snapshot = pendingWorkspaceSnapshotBySession[sessionID]
+                ?? defaultSceneStateConfiguration.workspaceSnapshot
+                ?? SessionWorkspaceSnapshot(selectedAgentCode: actorTag.code)
             snapshot.moduleChainsByAgent = updatedChains
-            manifest.workspaceSnapshot = snapshot
+            pendingWorkspaceSnapshotBySession[sessionID] = snapshot
         }
+        scheduleManifestSnapshotPersistence()
     }
 
     private func mutateModelCatalog(_ mutate: (inout LLMModelCatalogConfiguration) -> Void) {
@@ -231,34 +237,51 @@ public final class WorkspaceRuntimeCoordinator {
         var enrichedSnapshot = snapshot
         enrichedSnapshot.moduleChainsByAgent = modelCatalogConfiguration.moduleChainsByAgent
         defaultSceneStateConfiguration.workspaceSnapshot = enrichedSnapshot
-        persistSceneStateAndManifest { [enrichedSnapshot] manifest in
-            manifest.workspaceSnapshot = enrichedSnapshot
+        if let sessionID = activeSessionID {
+            pendingWorkspaceSnapshotBySession[sessionID] = enrichedSnapshot
         }
+        scheduleManifestSnapshotPersistence()
     }
 
     /// Сохраняет слепок состояния `Inspector` в `manifest.json` текущей активной сессии и в локальный кэш сцены (`AC-4`, `AC-6`).
     public func saveActiveSessionInspectorSnapshot(_ snapshot: SessionInspectorSnapshot) {
         defaultSceneStateConfiguration.inspectorSnapshot = snapshot
-        persistSceneStateAndManifest { manifest in
-            manifest.inspectorSnapshot = snapshot
+        if let sessionID = activeSessionID {
+            pendingInspectorSnapshotBySession[sessionID] = snapshot
         }
+        scheduleManifestSnapshotPersistence()
     }
 
-    private func persistSceneStateAndManifest(
-        _ mutateManifest: @escaping @Sendable (inout AgentSessionManifest) -> Void
-    ) {
+    private func scheduleManifestSnapshotPersistence() {
         Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
         guard let sessionID = activeSessionID else {
             return
         }
-        Task {
-            _ = try? await kernel.updateSessionManifest(sessionID: sessionID, mutate: mutateManifest)
+        let previousTask = manifestPersistenceTask
+        manifestPersistenceTask = Task { @MainActor [weak self] in
+            await previousTask?.value
+            guard let self else { return }
+            let latestWorkspace = self.pendingWorkspaceSnapshotBySession[sessionID]
+            let latestInspector = self.pendingInspectorSnapshotBySession[sessionID]
+            _ = try? await self.kernel.updateSessionManifest(sessionID: sessionID) { manifest in
+                if let latestWorkspace {
+                    manifest.workspaceSnapshot = latestWorkspace
+                }
+                if let latestInspector {
+                    manifest.inspectorSnapshot = latestInspector
+                }
+            }
         }
+    }
+
+    private func flushPendingManifestUpdates() async {
+        await manifestPersistenceTask?.value
     }
 
     /// Восстанавливает при запуске приложения либо последнюю активную (или самую свежую неархивную) сессию с диска,
     /// либо сохранённый слепок сцены `workspace-scene-state.json`, если сессий ещё нет (`AC-5`, `AC-6`).
     public func bootstrapInitialCatalogAndSession(activeHookTileIDs: [String] = []) async {
+        await flushPendingManifestUpdates()
         projects = (try? catalogService.loadAllProjects()) ?? []
         sessionManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
 
@@ -317,6 +340,7 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
+        await flushPendingManifestUpdates()
         let preferredID = profileStore.lastActiveSessionID
         let resolvedAuthority = try await kernel.restoreOrBootstrapSession(
             preferredSessionID: preferredID,
@@ -340,6 +364,9 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
+        await flushPendingManifestUpdates()
+        let wasUninitialized = (activeAuthority == nil)
+        let preSessionChains = modelCatalogConfiguration.moduleChainsByAgent
         let shouldCleanEmpty = profileStore.autoCleanEmptyScratchSessions
         let resolvedAuthority = try await kernel.bootstrapSession(
             sessionID: sessionID,
@@ -352,6 +379,18 @@ public final class WorkspaceRuntimeCoordinator {
         )
         activeAuthority = resolvedAuthority
         profileStore.lastActiveSessionID = resolvedAuthority.sessionID
+        if wasUninitialized, !preSessionChains.isEmpty {
+            var initialSnapshot = defaultSceneStateConfiguration.workspaceSnapshot
+                ?? SessionWorkspaceSnapshot(selectedAgentCode: AgentActorTag.mainAgent.code)
+            initialSnapshot.moduleChainsByAgent = preSessionChains
+            pendingWorkspaceSnapshotBySession[resolvedAuthority.sessionID] = initialSnapshot
+            _ = try? await kernel.updateSessionManifest(sessionID: resolvedAuthority.sessionID) { manifest in
+                var snapshot = manifest.workspaceSnapshot
+                    ?? SessionWorkspaceSnapshot(selectedAgentCode: AgentActorTag.mainAgent.code)
+                snapshot.moduleChainsByAgent = preSessionChains
+                manifest.workspaceSnapshot = snapshot
+            }
+        }
         await replaySessionStateAndRefreshCatalog(for: resolvedAuthority.sessionID)
         return resolvedAuthority
     }
@@ -548,6 +587,7 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
+        await flushPendingManifestUpdates()
         _ = try? await kernel.updateSessionManifest(sessionID: sessionID) { manifest in
             if manifest.isUnread {
                 manifest.isUnread = false
@@ -750,8 +790,14 @@ public final class WorkspaceRuntimeCoordinator {
 
     private func replaySessionStateAndRefreshCatalog(for sessionID: UUID) async {
         let manifest = try? await catalogService.sessionStore.loadManifest(sessionID: sessionID)
-        let sessionWorkspaceSnapshot = manifest?.workspaceSnapshot
-        let sessionInspectorSnapshot = manifest?.inspectorSnapshot
+        let sessionWorkspaceSnapshot = manifest?.workspaceSnapshot ?? pendingWorkspaceSnapshotBySession[sessionID]
+        let sessionInspectorSnapshot = manifest?.inspectorSnapshot ?? pendingInspectorSnapshotBySession[sessionID]
+        if let sessionWorkspaceSnapshot {
+            pendingWorkspaceSnapshotBySession[sessionID] = sessionWorkspaceSnapshot
+        }
+        if let sessionInspectorSnapshot {
+            pendingInspectorSnapshotBySession[sessionID] = sessionInspectorSnapshot
+        }
 
         let restoredChains = sessionWorkspaceSnapshot?.moduleChainsByAgent ?? [:]
         if modelCatalogConfiguration.moduleChainsByAgent != restoredChains {

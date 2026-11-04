@@ -9,7 +9,7 @@ import Foundation
 import Testing
 @testable import MCP_Coop_Agentic_Factory
 
-@Suite("AgentKernel & Dual-Contour Hooks SDD Tests (AC-1, AC-8, AC-9, AC-10)")
+@Suite("AgentKernel & Dual-Contour Hooks SDD Tests (AC-1, AC-8, AC-9, AC-10)", .serialized)
 struct AgentKernelSessionStartTests {
     private static let testDirPrefix = "mcpcoop-kernel-tests-"
     private static let allowHookID = "custom.hook.allow"
@@ -136,9 +136,11 @@ struct AgentKernelSessionStartTests {
     @Test("AC-10: AgentKernel transitions uninitialized -> ready, executes SessionStart hook, and streams logs into AgentLogsViewModel")
     @MainActor
     func kernelBootstrapsSessionAndStreamsLogsToInspector() async throws {
+        let tempHomeURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         defer {
+            try? FileManager.default.removeItem(at: tempHomeURL)
             try? FileManager.default.removeItem(at: scratchRootURL)
             try? FileManager.default.removeItem(at: sessionsRootURL)
         }
@@ -154,7 +156,13 @@ struct AgentKernelSessionStartTests {
         #expect(initialKernelState == .uninitialized)
 
         let logsViewModel = AgentLogsViewModel(initialEntries: [])
-        let coordinator = WorkspaceRuntimeCoordinator(kernel: kernel) { record in
+        let coordinator = WorkspaceRuntimeCoordinator(
+            kernel: kernel,
+            modelCatalogStore: ModelCatalogStore(homeDirectoryURL: tempHomeURL),
+            agentCatalogStore: AgentCatalogStore(homeDirectoryURL: tempHomeURL),
+            keychainStore: InMemoryKeychainStore(),
+            defaultSceneStateFileURL: SandboxTokens.defaultSceneStateConfigFileURL(homeDirectoryURL: tempHomeURL)
+        ) { record in
             logsViewModel.appendEntry(
                 level: record.level,
                 actorTag: record.actorTag,
@@ -259,10 +267,12 @@ struct AgentKernelSessionStartTests {
     @Test("AC-1 & AC-7: Restores last active session via AppProfileStore and auto-cleans unused empty Scratch session on switch")
     @MainActor
     func restoresLastActiveSessionAndAutoCleansEmptyScratchOnSwitch() async throws {
+        let tempHomeURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         let projectsConfigRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
         defer {
+            try? FileManager.default.removeItem(at: tempHomeURL)
             try? FileManager.default.removeItem(at: scratchRootURL)
             try? FileManager.default.removeItem(at: sessionsRootURL)
             try? FileManager.default.removeItem(at: projectsConfigRootURL)
@@ -272,6 +282,10 @@ struct AgentKernelSessionStartTests {
             let scratchProvider = ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL)
             let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
             let projectConfigStore = ProjectConfigStore(projectsRootURL: projectsConfigRootURL)
+            let modelCatalogStore = ModelCatalogStore(homeDirectoryURL: tempHomeURL)
+            let agentCatalogStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
+            let keychainStore = InMemoryKeychainStore()
+            let defaultSceneStateFileURL = SandboxTokens.defaultSceneStateConfigFileURL(homeDirectoryURL: tempHomeURL)
 
             let firstKernel = AgentKernel(
                 scratchProvider: scratchProvider,
@@ -280,7 +294,11 @@ struct AgentKernelSessionStartTests {
             )
             let firstCoordinator = WorkspaceRuntimeCoordinator(
                 kernel: firstKernel,
-                profileStore: profileStore
+                profileStore: profileStore,
+                modelCatalogStore: modelCatalogStore,
+                agentCatalogStore: agentCatalogStore,
+                keychainStore: keychainStore,
+                defaultSceneStateFileURL: defaultSceneStateFileURL
             )
 
             // 1. Создаём первую Scratch-сессию (без промптов и файлов) и переключаемся на вторую -> первая пустая папка автоматически удаляется
@@ -303,7 +321,11 @@ struct AgentKernelSessionStartTests {
             )
             let restartedCoordinator = WorkspaceRuntimeCoordinator(
                 kernel: restartedKernel,
-                profileStore: profileStore
+                profileStore: profileStore,
+                modelCatalogStore: modelCatalogStore,
+                agentCatalogStore: agentCatalogStore,
+                keychainStore: keychainStore,
+                defaultSceneStateFileURL: defaultSceneStateFileURL
             )
             let restoredAuthority = try await restartedCoordinator.restoreLastOrStartSession()
             #expect(restoredAuthority.sessionID == activeSessionAuthority.sessionID)

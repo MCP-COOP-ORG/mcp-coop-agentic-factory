@@ -13,7 +13,7 @@ import Foundation
 import Testing
 @testable import MCP_Coop_Agentic_Factory
 
-@Suite("SessionCatalogService, Stores & Kernel Catalog SDD Tests (AC-2, AC-5, AC-6, AC-7)")
+@Suite("SessionCatalogService, Stores & Kernel Catalog SDD Tests (AC-2, AC-5, AC-6, AC-7)", .serialized)
 struct SessionCatalogServiceTests {
     private static let testDirPrefix = "mcpcoop-catalog-tests-"
     private static let legacyManifestJSONTemplate = """
@@ -366,6 +366,9 @@ struct SessionCatalogServiceTests {
             let coordinator = WorkspaceRuntimeCoordinator(
                 kernel: kernel,
                 profileStore: profileStore,
+                modelCatalogStore: ModelCatalogStore(homeDirectoryURL: sceneStateRootURL),
+                agentCatalogStore: AgentCatalogStore(homeDirectoryURL: sceneStateRootURL),
+                keychainStore: InMemoryKeychainStore(),
                 changesScanner: WorkspaceChangesScanner(),
                 defaultSceneStateFileURL: sceneStateRootURL.appendingPathComponent(
                     SandboxTokens.defaultSceneStateConfigFileName

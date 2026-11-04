@@ -176,11 +176,44 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let envKeyIsScratch = "MCP_COOP_IS_SCRATCH"
     public static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
     public static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
+    public static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
+    public static let envKeyXCTestBundlePath = "XCTestBundlePath"
+    public static let unitTestDefaultProfileFolderPrefix = "mcp-coop-unittest-profile-"
 
     public static let defaultSafePathValue = "/opt/homebrew/bin:/usr/local/bin:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     public static let defaultLocaleValue = "en_US.UTF-8"
     public static let booleanTrueLiteral = "true"
     public static let booleanFalseLiteral = "false"
+
+    /// Изолированная временная директория профиля для процесса Unit-тестов, исключающая модификацию боевого `~/.mcp-coop`.
+    private static let unitTestProcessProfileRootURL: URL = {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent(
+                "\(unitTestDefaultProfileFolderPrefix)\(ProcessInfo.processInfo.processIdentifier)",
+                isDirectory: true
+            )
+    }()
+
+    /// Показывает, запущен ли текущий процесс внутри бандла модульных тестов (`XCTest` / `Swift Testing`).
+    public static var isRunningInUnitTestProcess: Bool {
+        let env = ProcessInfo.processInfo.environment
+        if let configPath = env[envKeyXCTestConfigurationFilePath], !configPath.isEmpty {
+            return true
+        }
+        if let bundlePath = env[envKeyXCTestBundlePath], !bundlePath.isEmpty {
+            return true
+        }
+        return false
+    }
+
+    /// Показывает, выполняется ли приложение в изолированном тестовом окружении (UI-тесты с `MCP_COOP_PROFILE_ROOT` или Unit-тесты).
+    public static var isRunningInIsolatedTestEnvironment: Bool {
+        if let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride],
+           !overridePath.isEmpty {
+            return true
+        }
+        return isRunningInUnitTestProcess
+    }
 
     /// Формирует имя файла журнала событий для указанного агента (`events-MA.jsonl`, `events-SA-1.jsonl`).
     public static func eventsFileName(for actorTag: AgentActorTag) -> String {
@@ -189,14 +222,18 @@ nonisolated public enum SandboxTokens: Sendable {
 
     // MARK: - Каноническая иерархия ~/.mcp-coop/ и общие утилиты песочницы (100% DRY)
 
-    /// Возвращает корневую скрытую директорию профиля `~/.mcp-coop` (или переопределённый путь из `MCP_COOP_PROFILE_ROOT` для изолированных UI-тестов).
+    /// Возвращает корневую скрытую директорию профиля `~/.mcp-coop` (или переопределённый путь для изолированных Unit/UI-тестов).
     public static func userProfileRootURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
-        if homeDirectoryURL == FileManager.default.homeDirectoryForCurrentUser,
-           let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride],
-           !overridePath.isEmpty {
-            return URL(fileURLWithPath: overridePath, isDirectory: true)
+        if homeDirectoryURL == FileManager.default.homeDirectoryForCurrentUser {
+            if let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride],
+               !overridePath.isEmpty {
+                return URL(fileURLWithPath: overridePath, isDirectory: true)
+            }
+            if isRunningInUnitTestProcess {
+                return unitTestProcessProfileRootURL
+            }
         }
         return homeDirectoryURL.appendingPathComponent(userProfileRootFolderName, isDirectory: true)
     }

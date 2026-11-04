@@ -55,7 +55,7 @@ private final class MockSpeechTranscriber: SpeechTranscribing {
     }
 }
 
-@Suite("Тестирование PromptComposerViewModel и доменного голосового ввода (Features.PromptComposer)")
+@Suite("Тестирование PromptComposerViewModel и доменного голосового ввода (Features.PromptComposer)", .serialized)
 @MainActor
 struct PromptComposerViewModelTests {
 

@@ -90,8 +90,7 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
         if let customInMemoryStore {
             self.fallbackInMemoryStore = customInMemoryStore
         } else if useInMemoryWhenProfileOverridden,
-                  let override = ProcessInfo.processInfo.environment[SandboxTokens.envKeyProfileRootOverride],
-                  !override.isEmpty {
+                  SandboxTokens.isRunningInIsolatedTestEnvironment {
             self.fallbackInMemoryStore = .shared
         } else {
             self.fallbackInMemoryStore = nil

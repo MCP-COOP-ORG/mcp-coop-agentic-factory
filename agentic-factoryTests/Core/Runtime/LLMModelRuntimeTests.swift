@@ -50,7 +50,7 @@ private final class MockLLMStreamingClient: LLMStreamingClientProtocol, Sendable
     }
 }
 
-@Suite("Cognitive Model Modules ([THK]/[DEC]/[EXC]), Catalog, SSE & Fallback SDD Tests (AC-1..AC-8)")
+@Suite("Cognitive Model Modules ([THK]/[DEC]/[EXC]), Catalog, SSE & Fallback SDD Tests (AC-1..AC-8)", .serialized)
 struct LLMModelRuntimeTests {
     private static let testDirPrefix = "mcpcoop-llm-tests-"
     private static let primaryTitle = "Claude 4.6 Sonnet"
@@ -77,6 +77,7 @@ struct LLMModelRuntimeTests {
     private static let quotaExhaustedStatusCode = 429
     private static let quotaExhaustedMessage = "Tokens exhausted"
     private static let manifestPersistenceDelayMilliseconds = 50
+    private static let fixedModelTimestamp = Date(timeIntervalSince1970: 1_700_000_000)
 
     /// Изолированный тестовый харнес координатора рантайма (`100% DRY`, `Zero Boilerplate` в интеграционных тестах).
     @MainActor
@@ -176,14 +177,18 @@ struct LLMModelRuntimeTests {
             provider: Self.openRouterProvider,
             modelIdentifier: Self.primaryModelID,
             recommendedTag: .thinking,
-            isDefault: false
+            isDefault: false,
+            createdAt: Self.fixedModelTimestamp,
+            updatedAt: Self.fixedModelTimestamp
         )
         let secondModel = LLMModelDescriptor(
             title: Self.fallbackTitle,
             provider: Self.anthropicProvider,
             modelIdentifier: Self.fallbackModelID,
             recommendedTag: .decision,
-            isDefault: true
+            isDefault: true,
+            createdAt: Self.fixedModelTimestamp,
+            updatedAt: Self.fixedModelTimestamp
         )
 
         var config = LLMModelCatalogConfiguration()
@@ -196,7 +201,7 @@ struct LLMModelRuntimeTests {
         #expect(config.defaultModel?.id == secondModel.id)
         #expect(config.models.filter(\.isDefault).count == 1)
 
-        // Включаем обе модели в цепочку модуля [THK] для [MA]
+        // Включаем обе модели в цепочку модуля [THK] для [MA] (Default secondModel уже первая в цепочке, firstModel добавляется следом)
         config.setModelEnabled(true, modelID: firstModel.id, for: .mainAgent, module: .thinking)
         config.setModelEnabled(true, modelID: secondModel.id, for: .mainAgent, module: .thinking)
 
@@ -206,7 +211,7 @@ struct LLMModelRuntimeTests {
 
         let reloadedConfig = try catalogStore.loadCatalogConfiguration()
         #expect(reloadedConfig == config)
-        #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [firstModel.id, secondModel.id])
+        #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [secondModel.id, firstModel.id])
         // Для модуля [DEC], где явный список пуст, автоматически подставляется Default-модель
         #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .decision).map(\.id) == [secondModel.id])
 
