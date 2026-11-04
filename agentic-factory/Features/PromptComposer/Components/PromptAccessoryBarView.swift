@@ -7,6 +7,42 @@
 
 import SwiftUI
 
+// MARK: - PromptContextAttachmentMode + UI Presentation
+
+/// Визуальные и локализованные атрибуты режимов прикрепления контекста (`+ Add Context`) внутри модуля `Features/PromptComposer` (без кросс-фичевой связности с `Features/AgentArtifacts`).
+extension PromptContextAttachmentMode {
+    /// Локализованный заголовок пункта меню (`Files` / `Images`).
+    @MainActor
+    public var title: String {
+        switch self {
+        case .files:
+            return AppStrings.workspacePromptAddContextFilesTitle
+        case .images:
+            return AppStrings.workspacePromptAddContextImagesTitle
+        }
+    }
+
+    /// Системная иконка SF Symbols для пункта меню.
+    public var systemImage: String {
+        switch self {
+        case .files:
+            return AppSymbols.artifactAttachment
+        case .images:
+            return AppSymbols.artifactImage
+        }
+    }
+
+    /// Идентификатор доступности для UI-тестирования.
+    public var accessibilityID: String {
+        switch self {
+        case .files:
+            return AppAccessibilityIDs.workspacePromptAddContextFilesOption
+        case .images:
+            return AppAccessibilityIDs.workspacePromptAddContextImagesOption
+        }
+    }
+}
+
 /// Изолированная нижняя панель элементов управления композера промпта (`PromptComposerView`).
 /// Спроектирована по принципу Open-Closed (OCP):
 /// - `leadingContent`: точка расширения для будущих левых элементов управления (например, кнопка `+`, выбор модели агента).
@@ -70,12 +106,14 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
     }
 }
 
-/// Кнопка `+` (`Add Context`) для прикрепления файлов и изображений в контекст промпта.
+/// Круглая кнопка `+` (`Add Context`) в левом нижнем углу композера промпта.
+/// На 100% переиспользует `PromptCircularActionButton` (единый визуальный стандарт с `PromptVoiceButton`: `26×26pt`, прозрачная в покое, `surfaceHover` при наведении/открытом поповере)
+/// и открывает унифицированный поповер (`AppPopoverHeaderView` с иконкой контекста + `AppPopoverOptionRowView` для `Files` и `Images`) в едином стиле с `WorkspaceCheckoutSelectorView` (`SOLID / OCP / 100% DRY`).
 public struct PromptAddContextMenuButton: View {
     public let onSelectMode: ((PromptContextAttachmentMode) -> Void)?
 
     @Environment(\.theme) private var theme
-    @State private var isHovered: Bool = false
+    @State private var isPopoverPresented: Bool = false
 
     public init(
         onSelectMode: ((PromptContextAttachmentMode) -> Void)? = nil
@@ -84,43 +122,46 @@ public struct PromptAddContextMenuButton: View {
     }
 
     public var body: some View {
-        Menu {
-            Section(AppStrings.workspacePromptAddContextTooltip) {
-                ForEach(PromptContextAttachmentMode.allCases) { mode in
-                    Button {
-                        onSelectMode?(mode)
-                    } label: {
-                        Label(mode.title, systemImage: mode.systemImage)
-                    }
-                    .accessibilityIdentifier(mode.accessibilityID)
-                }
+        let workspaceMetrics = theme.dimensions.workspace
+
+        PromptCircularActionButton(
+            symbolName: AppSymbols.promptAddContext,
+            tooltip: AppStrings.workspacePromptAddContextTooltip,
+            backgroundFill: { isHovered in
+                (isHovered || isPopoverPresented) ? theme.surfaceHover : .clear
+            },
+            iconForeground: { isHovered in
+                (isHovered || isPopoverPresented) ? theme.textPrimary : theme.textSecondary
+            },
+            action: {
+                isPopoverPresented.toggle()
             }
-        } label: {
-            Image(systemName: AppSymbols.promptAddContext)
-                .font(theme.typography.promptAddContextIcon)
-                .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                .frame(
-                    width: theme.dimensions.workspacePromptSendButtonSize,
-                    height: theme.dimensions.workspacePromptSendButtonSize
-                )
-                .background(
-                    Circle()
-                        .fill(isHovered ? theme.surfaceHover : theme.surfaceWindow)
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
-                )
-                .contentShape(Circle())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(AppStrings.workspacePromptAddContextTooltip)
+        )
         .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAddContextMenu)
-        .onHover { hovering in
-            withAnimation(AppAnimations.microInteraction) {
-                isHovered = hovering
+        .appActionPopover(
+            isPresented: $isPopoverPresented,
+            arrowEdge: .top,
+            accessibilityID: AppAccessibilityIDs.workspacePromptAddContextPopover
+        ) {
+            VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSectionSpacing) {
+                AppPopoverHeaderView(
+                    systemImage: AppSymbols.tabContext,
+                    title: AppStrings.workspacePromptAddContextTooltip,
+                    accessibilityID: AppAccessibilityIDs.workspacePromptAddContextHeader
+                )
+
+                AppDivider(.horizontal)
+
+                ForEach(PromptContextAttachmentMode.allCases) { mode in
+                    AppPopoverOptionRowView(
+                        systemImage: mode.systemImage,
+                        title: mode.title,
+                        accessibilityID: mode.accessibilityID
+                    ) {
+                        isPopoverPresented = false
+                        onSelectMode?(mode)
+                    }
+                }
             }
         }
     }

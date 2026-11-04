@@ -58,6 +58,15 @@ private final class MockSpeechTranscriber: SpeechTranscribing {
 @Suite("Тестирование PromptComposerViewModel и доменного голосового ввода (Features.PromptComposer)", .serialized)
 @MainActor
 struct PromptComposerViewModelTests {
+    private static let sampleAttachmentSchemaFileName = "schema.json"
+    private static let sampleAttachmentSchemaPathV1 = "/tmp/schema.json"
+    private static let sampleAttachmentSchemaPathV2 = "/tmp/schema_v2.json"
+    private static let sampleAttachmentSchemaBytesV1 = 42
+    private static let sampleAttachmentSchemaBytesV2 = 84
+    private static let sampleAttachmentImageFileName = "mockup.png"
+    private static let sampleAttachmentImagePath = "/tmp/mockup.png"
+    private static let sampleAttachmentImageBytes = 1024
+    private static let expectedTwoAttachmentsCount = 2
 
     @Test("Композер промпта по умолчанию пуст, не в фокусе, а кнопка отправки неактивна для пустой и пробельной строки")
     func promptComposerInitialAndWhitespaceValidation() {
@@ -283,32 +292,32 @@ struct PromptComposerViewModelTests {
 
         // 2. Добавление вложений включает кнопку отправки даже при пустом текстовом поле
         let schemaItem = AgentArtifactItem(
-            fileName: "schema.json",
+            fileName: Self.sampleAttachmentSchemaFileName,
             kind: .attachment,
-            artifactFilePath: "/tmp/schema.json",
-            byteCount: 42
+            artifactFilePath: Self.sampleAttachmentSchemaPathV1,
+            byteCount: Self.sampleAttachmentSchemaBytesV1
         )
         let imageItem = AgentArtifactItem(
-            fileName: "mockup.png",
+            fileName: Self.sampleAttachmentImageFileName,
             kind: .image,
-            artifactFilePath: "/tmp/mockup.png",
-            byteCount: 1024
+            artifactFilePath: Self.sampleAttachmentImagePath,
+            byteCount: Self.sampleAttachmentImageBytes
         )
         viewModel.appendPendingAttachments([schemaItem, imageItem])
-        #expect(viewModel.pendingAttachments.count == 2)
+        #expect(viewModel.pendingAttachments.count == Self.expectedTwoAttachmentsCount)
         #expect(viewModel.canSendPrompt)
 
         // 3. Повторное добавление того же файла обновляет метаданные на месте с сохранением UUID
         let updatedSchema = AgentArtifactItem(
-            fileName: "schema.json",
+            fileName: Self.sampleAttachmentSchemaFileName,
             kind: .attachment,
-            artifactFilePath: "/tmp/schema_v2.json",
-            byteCount: 84
+            artifactFilePath: Self.sampleAttachmentSchemaPathV2,
+            byteCount: Self.sampleAttachmentSchemaBytesV2
         )
         viewModel.appendPendingAttachments([updatedSchema])
-        #expect(viewModel.pendingAttachments.count == 2)
+        #expect(viewModel.pendingAttachments.count == Self.expectedTwoAttachmentsCount)
         #expect(viewModel.pendingAttachments.first?.id == schemaItem.id)
-        #expect(viewModel.pendingAttachments.first?.byteCount == 84)
+        #expect(viewModel.pendingAttachments.first?.byteCount == Self.sampleAttachmentSchemaBytesV2)
 
         // 4. Удаление чипа (×) до отправки вызывает onRemoveAttachment для очистки карантина
         viewModel.removePendingAttachment(id: schemaItem.id)

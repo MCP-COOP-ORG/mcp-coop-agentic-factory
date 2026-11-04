@@ -63,6 +63,10 @@ struct SessionCatalogServiceTests {
     private static let mutatedWorktreeFileContent = "let state = \"mutated-in-worktree\"\n"
     private static let liveDiskThreeLineContent = "line 1\nline 2\nline 3\n"
     private static let protectedEnvContent = "SECRET_TOKEN=xyz\n"
+    private static let sampleContextAttachmentFileName = "api_contract.json"
+    private static let sampleContextAttachmentJSONContent = "{\"version\":1}"
+    private static let sampleAgentPlanResponseText = "# Implementation Plan\nStep 1: Verify quarantine"
+    private static let expectedSingleArtifactCount = 1
 
     @Test("AC-2: ProjectConfigStore deduplicates by canonical root path, updates timestamp, and deletes config without removing user folder")
     func projectConfigDeduplicationAndSafeDeletion() throws {
@@ -480,12 +484,12 @@ struct SessionCatalogServiceTests {
             _ = try await coordinator.startNewSession()
 
             // 1. Прикрепляем внешний файл через coordinator.attachContextFiles
-            let contextFileURL = externalPickerDirURL.appendingPathComponent("api_contract.json")
-            try Data("{\"version\":1}".utf8).write(to: contextFileURL)
+            let contextFileURL = externalPickerDirURL.appendingPathComponent(Self.sampleContextAttachmentFileName)
+            try Data(Self.sampleContextAttachmentJSONContent.utf8).write(to: contextFileURL)
 
             let attached = await coordinator.attachContextFiles([contextFileURL], actorTag: .mainAgent)
-            #expect(attached.count == 1)
-            #expect(coordinator.activeSessionArtifacts.map(\.fileName) == ["api_contract.json"])
+            #expect(attached.count == Self.expectedSingleArtifactCount)
+            #expect(coordinator.activeSessionArtifacts.map(\.fileName) == [Self.sampleContextAttachmentFileName])
 
             // 2. Удаление чипа (×) до отправки удаляет файл из карантина и из activeSessionArtifacts
             if let firstAttached = attached.first {
@@ -498,10 +502,10 @@ struct SessionCatalogServiceTests {
 
             // 3. Авто-извлечение плана и отчёта из ответа агента записывает их в карантин и JSONL
             let extracted = try await kernel.extractAndRecordResponseArtifacts(
-                from: "# Implementation Plan\nStep 1: Verify quarantine",
+                from: Self.sampleAgentPlanResponseText,
                 actorTag: .mainAgent
             )
-            #expect(extracted.count == 1)
+            #expect(extracted.count == Self.expectedSingleArtifactCount)
             #expect(extracted.first?.kind == .plan)
             #expect(extracted.first?.fileName == AgentArtifactClassificationTokens.synthesizedPlanDefaultFileName)
             await coordinator.refreshActiveSessionArtifacts()

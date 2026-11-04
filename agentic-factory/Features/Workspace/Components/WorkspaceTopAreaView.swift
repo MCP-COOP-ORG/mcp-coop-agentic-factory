@@ -67,7 +67,7 @@ public struct WorkspaceTopAreaView: View {
         let workspaceMetrics = theme.dimensions.workspace
         let columns = viewModel.activeTopColumns
 
-        return Group {
+        return ZStack(alignment: .topLeading) {
             if !columns.isEmpty {
                 HStack(spacing: workspaceMetrics.topColumnsSpacing) {
                     ForEach(columns) { column in
@@ -114,8 +114,16 @@ public struct WorkspaceTopAreaView: View {
                         .accessibilityIdentifier(column.columnAccessibilityID)
                     }
                 }
-            } else {
+            }
+
+            if columns.count == 1 {
                 Color.clear
+                    .frame(
+                        width: theme.dimensions.dividerThickness,
+                        height: theme.dimensions.dividerThickness
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityElement(children: .ignore)
             }
         }
         .padding(.horizontal, workspaceMetrics.topColumnsHorizontalPadding)

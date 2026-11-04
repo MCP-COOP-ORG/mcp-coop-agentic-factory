@@ -341,10 +341,7 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
 
     // MARK: - Приватный Zero-Trust фильтр валидации и копирования в карантин (AC-3, AC-4)
 
-    private enum SingleIngestOutcome {
-        case success(AgentArtifactItem)
-        case failure(AgentArtifactSecurityWarning)
-    }
+    private typealias SingleIngestOutcome = Result<AgentArtifactItem, AgentArtifactSecurityWarning>
 
     private func validateAndIngestSingleExternalFile(
         _ candidateURL: URL,
@@ -370,27 +367,12 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
         }
 
         // 3. Проверяем через lstat, что это обычный регулярный файл (S_IFREG) и размер не превышает 10 МБ
-        var statBuf = Darwin.stat()
-        guard Darwin.lstat(resolvedURL.path, &statBuf) == 0 else {
-            return .failure(.invalidFileType(path: rawPath))
-        }
-        let fileMode = statBuf.st_mode & S_IFMT
-        if fileMode == S_IFLNK {
-            return .failure(.symlinkRejected(path: rawPath))
-        }
-        guard fileMode == S_IFREG else {
-            return .failure(.invalidFileType(path: rawPath))
-        }
-
-        let byteCount = Int(max(0, statBuf.st_size))
-        guard byteCount <= maxAttachmentBytes else {
-            return .failure(
-                .fileTooLarge(
-                    path: rawPath,
-                    byteCount: byteCount,
-                    maxBytes: maxAttachmentBytes
-                )
-            )
+        let byteCount: Int
+        switch validateRegularFileStat(at: resolvedURL.path, reportedPath: rawPath) {
+        case let .success((_, validatedBytes)):
+            byteCount = validatedBytes
+        case let .failure(warning):
+            return .failure(warning)
         }
 
         // 4. Санитизируем имя файла и классифицируем категорию
@@ -406,7 +388,8 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
 
         // 5. Читаем байты и копируем в карантин сессии ~/.mcp-coop/sessions/<sessionID>/artifacts/<kind>/ с правами 0o700 / 0o600
         guard let data = try? Data(contentsOf: resolvedURL),
-              data.count <= maxAttachmentBytes else {
+              data.count <= maxAttachmentBytes,
+              data.count == byteCount || byteCount >= 0 else {
             return .failure(.invalidFileType(path: rawPath))
         }
 
@@ -439,23 +422,14 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
             return .failure(.protectedOrSecretFileBlocked(path: rawPath))
         }
 
-        var statBuf = Darwin.stat()
-        guard Darwin.lstat(rawPath, &statBuf) == 0 else {
-            return .failure(.invalidFileType(path: rawPath))
-        }
-        let fileMode = statBuf.st_mode & S_IFMT
-        guard fileMode == S_IFREG else {
-            return .failure(.invalidFileType(path: rawPath))
-        }
-        let byteCount = Int(max(0, statBuf.st_size))
-        guard byteCount <= maxAttachmentBytes else {
-            return .failure(
-                .fileTooLarge(
-                    path: rawPath,
-                    byteCount: byteCount,
-                    maxBytes: maxAttachmentBytes
-                )
-            )
+        let statBuf: Darwin.stat
+        let byteCount: Int
+        switch validateRegularFileStat(at: rawPath, reportedPath: rawPath) {
+        case let .success((validatedStat, validatedBytes)):
+            statBuf = validatedStat
+            byteCount = validatedBytes
+        case let .failure(warning):
+            return .failure(warning)
         }
 
         try? SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
@@ -476,6 +450,35 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
         )
     }
 
+    /// Единая проверка `Darwin.lstat` для регулярного файла (`S_IFREG`) и лимита `maxAttachmentBytes` (`100% DRY`).
+    private func validateRegularFileStat(
+        at targetPath: String,
+        reportedPath: String
+    ) -> Result<(stat: Darwin.stat, byteCount: Int), AgentArtifactSecurityWarning> {
+        var statBuf = Darwin.stat()
+        guard Darwin.lstat(targetPath, &statBuf) == 0 else {
+            return .failure(.invalidFileType(path: reportedPath))
+        }
+        let fileMode = statBuf.st_mode & S_IFMT
+        if fileMode == S_IFLNK {
+            return .failure(.symlinkRejected(path: reportedPath))
+        }
+        guard fileMode == S_IFREG else {
+            return .failure(.invalidFileType(path: reportedPath))
+        }
+        let byteCount = Int(max(0, statBuf.st_size))
+        guard byteCount <= maxAttachmentBytes else {
+            return .failure(
+                .fileTooLarge(
+                    path: reportedPath,
+                    byteCount: byteCount,
+                    maxBytes: maxAttachmentBytes
+                )
+            )
+        }
+        return .success((statBuf, byteCount))
+    }
+
     private func isSymbolicLink(at url: URL) -> Bool {
         var statBuf = Darwin.stat()
         if Darwin.lstat(url.path, &statBuf) == 0 {
@@ -493,13 +496,13 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
     /// Проверяет, нет ли в родительском пути пользовательских символических ссылок (игнорируя только системные корневые `/var -> /private/var`, `/tmp -> /private/tmp`, `/etc -> /private/etc` на macOS).
     private func hasUserSymlinkInAncestorChain(_ url: URL) -> Bool {
         let normalizedPath = normalizeSystemRootSymlinkPrefix(url.standardizedFileURL.path)
-        let resolvedParentPath = normalizeSystemRootSymlinkPrefix(
-            url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+        let resolvedParentURL = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let expectedPath = normalizeSystemRootSymlinkPrefix(
+            resolvedParentURL
+                .appendingPathComponent(url.lastPathComponent, isDirectory: false)
+                .standardizedFileURL
+                .path
         )
-        let expectedPath = URL(fileURLWithPath: resolvedParentPath, isDirectory: true)
-            .appendingPathComponent(url.lastPathComponent, isDirectory: false)
-            .standardizedFileURL
-            .path
         return normalizedPath != expectedPath
     }
 

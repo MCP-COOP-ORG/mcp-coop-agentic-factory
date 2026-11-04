@@ -23,8 +23,7 @@ public final class WorkspaceAgentSession: Identifiable {
     private var columnTilesByTabAndKind: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]]
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
-    public var onPromptSubmitted: ((AgentActorTag, String) -> Void)?
-    public var onPromptSubmittedWithAttachments: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
+    public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
     public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
 
@@ -54,7 +53,7 @@ public final class WorkspaceAgentSession: Identifiable {
         outputViewModel: AgentOutputViewModel? = nil,
         promptComposerViewModel: PromptComposerViewModel? = nil,
         onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
-        onPromptSubmitted: ((AgentActorTag, String) -> Void)? = nil
+        onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)? = nil
     ) {
         self.actorTag = actorTag
         self.tabState = SegmentedTabState(
@@ -78,8 +77,7 @@ public final class WorkspaceAgentSession: Identifiable {
             resolvedOutputViewModel?.appendUserPrompt(submittedPrompt)
             existingSubmitHandler?(submittedPrompt)
             if let self {
-                self.onPromptSubmitted?(self.actorTag, submittedPrompt)
-                self.onPromptSubmittedWithAttachments?(self.actorTag, submittedPrompt, submittedAttachments)
+                self.onPromptSubmitted?(self.actorTag, submittedPrompt, submittedAttachments)
             }
         }
         resolvedPromptComposerViewModel.onRequestAddContext = { [weak self] mode in

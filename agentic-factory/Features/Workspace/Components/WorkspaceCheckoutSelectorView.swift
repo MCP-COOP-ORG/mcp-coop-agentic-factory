@@ -96,13 +96,12 @@ public struct WorkspaceCheckoutSelectorView: View {
                 isPillHovered = hovering
             }
         }
-        .popover(isPresented: $isPopoverPresented, arrowEdge: .top) {
+        .appActionPopover(
+            isPresented: $isPopoverPresented,
+            arrowEdge: .top,
+            accessibilityID: AppAccessibilityIDs.workspaceCheckoutPopover
+        ) {
             popoverContent
-                .frame(width: workspaceMetrics.checkoutPopoverWidth)
-                .padding(workspaceMetrics.checkoutPopoverPadding)
-                .background(theme.surfaceContent)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AppAccessibilityIDs.workspaceCheckoutPopover)
         }
     }
 
@@ -124,25 +123,13 @@ public struct WorkspaceCheckoutSelectorView: View {
         let isIsolated = authority.isIsolatedWorktreeActive
 
         return VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSectionSpacing) {
-            HStack(alignment: .center, spacing: workspaceMetrics.checkoutPillItemSpacing) {
-                Image(systemName: AppSymbols.folder)
-                    .font(theme.typography.sectionHeader)
-                    .foregroundStyle(theme.textSecondary)
-                    .frame(width: workspaceMetrics.checkoutPopoverIconWidth, alignment: .center)
-                    .accessibilityHidden(true)
+            AppPopoverHeaderView(
+                systemImage: AppSymbols.folder,
+                title: authority.projectFolderDisplayName,
+                accessibilityID: AppAccessibilityIDs.workspaceCheckoutHeader
+            )
 
-                AppTruncatedTextView(
-                    authority.projectFolderDisplayName,
-                    font: theme.typography.sectionHeader,
-                    foregroundStyle: theme.textSecondary
-                )
-            }
-            .padding(.horizontal, workspaceMetrics.checkoutPopoverRowHorizontalPadding)
-            .padding(.vertical, workspaceMetrics.checkoutPopoverRowVerticalPadding)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(AppAccessibilityIDs.workspaceCheckoutHeader)
-
-            CheckoutPopoverOptionRowView(
+            AppPopoverOptionRowView(
                 systemImage: isGit ? AppSymbols.gitBranch : AppSymbols.folder,
                 title: isGit ? resolvedBranchName : AppStrings.workspaceCheckoutDirectFolderTitle,
                 isSelected: !isIsolated,
@@ -153,7 +140,7 @@ public struct WorkspaceCheckoutSelectorView: View {
 
             AppDivider(.horizontal)
 
-            CheckoutPopoverOptionRowView(
+            AppPopoverOptionRowView(
                 systemImage: AppSymbols.worktreeSplit,
                 title: isGit
                     ? AppStrings.workspaceCheckoutNewWorktreeTitle
@@ -174,28 +161,12 @@ public struct WorkspaceCheckoutSelectorView: View {
         let workspaceMetrics = theme.dimensions.workspace
 
         return VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSectionSpacing) {
-            HStack(alignment: .top, spacing: workspaceMetrics.checkoutPillItemSpacing) {
-                Image(systemName: AppSymbols.scratchSandbox)
-                    .font(theme.typography.sectionHeader)
-                    .foregroundStyle(theme.textSecondary)
-                    .frame(width: workspaceMetrics.checkoutPopoverIconWidth, alignment: .center)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSubtitleSpacing) {
-                    Text(AppStrings.workspaceCheckoutScratchHeader)
-                        .font(theme.typography.sectionHeader)
-                        .foregroundStyle(theme.textPrimary)
-
-                    Text(AppStrings.workspaceCheckoutScratchSubtitle)
-                        .font(theme.typography.tileTag)
-                        .foregroundStyle(theme.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.horizontal, workspaceMetrics.checkoutPopoverRowHorizontalPadding)
-            .padding(.vertical, workspaceMetrics.checkoutPopoverRowVerticalPadding)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(AppAccessibilityIDs.workspaceCheckoutHeader)
+            AppPopoverHeaderView(
+                systemImage: AppSymbols.scratchSandbox,
+                title: AppStrings.workspaceCheckoutScratchHeader,
+                subtitle: AppStrings.workspaceCheckoutScratchSubtitle,
+                accessibilityID: AppAccessibilityIDs.workspaceCheckoutHeader
+            )
 
             if !availableProjects.isEmpty {
                 AppDivider(.horizontal)
@@ -206,7 +177,7 @@ public struct WorkspaceCheckoutSelectorView: View {
                     .padding(.horizontal, workspaceMetrics.checkoutPopoverRowHorizontalPadding)
 
                 ForEach(availableProjects) { project in
-                    CheckoutPopoverOptionRowView(
+                    AppPopoverOptionRowView(
                         systemImage: AppSymbols.folder,
                         title: project.name,
                         accessibilityID: AppAccessibilityIDs.workspaceCheckoutMoveToProject(id: project.id.uuidString)
@@ -214,76 +185,6 @@ public struct WorkspaceCheckoutSelectorView: View {
                         onPromoteScratchToProject(project)
                     }
                 }
-            }
-        }
-    }
-}
-
-// MARK: - Переиспользуемая интерактивная строка опции поповера (100% DRY / AttributeGraph Node)
-
-private struct CheckoutPopoverOptionRowView: View {
-    let systemImage: String
-    let title: String
-    var subtitle: String? = nil
-    var isSelected: Bool = false
-    let accessibilityID: String
-    let action: () -> Void
-
-    @Environment(\.theme) private var theme
-    @State private var isHovered = false
-
-    var body: some View {
-        let workspaceMetrics = theme.dimensions.workspace
-        let rowShape = RoundedRectangle(
-            cornerRadius: theme.dimensions.buttonCornerRadius,
-            style: .continuous
-        )
-
-        Button(action: action) {
-            HStack(alignment: .center, spacing: workspaceMetrics.checkoutPillItemSpacing) {
-                Image(systemName: systemImage)
-                    .font(theme.typography.logMessage)
-                    .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                    .frame(width: workspaceMetrics.checkoutPopoverIconWidth, alignment: .center)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: workspaceMetrics.checkoutPopoverSubtitleSpacing) {
-                    Text(title)
-                        .font(theme.typography.body)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(theme.typography.tileTag)
-                            .foregroundStyle(theme.textMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Spacer(minLength: .zero)
-
-                if isSelected {
-                    Image(systemName: AppSymbols.checkmark)
-                        .font(theme.typography.tileTitle)
-                        .foregroundStyle(theme.textPrimary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, workspaceMetrics.checkoutPopoverRowHorizontalPadding)
-            .padding(.vertical, workspaceMetrics.checkoutPopoverRowVerticalPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                rowShape
-                    .fill(isHovered ? theme.surfaceHover : Color.clear)
-            )
-            .contentShape(rowShape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(accessibilityID)
-        .onHover { hovering in
-            withAnimation(AppAnimations.microInteraction) {
-                isHovered = hovering
             }
         }
     }

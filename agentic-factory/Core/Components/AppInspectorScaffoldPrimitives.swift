@@ -173,6 +173,15 @@ public extension InspectorStreamTabViewModelDelegating where Item: InspectorRunt
             selectedItemID = nil
         }
     }
+
+    /// Единый алгоритм upsert элемента в поток вкладки инспектора (`Changes`, `Artifacts`) по `runtimeIdentityKey` с сохранением `UUID` (`100% DRY`).
+    @discardableResult
+    func upsertRuntimeItem(_ candidate: Item) -> Item {
+        var current = streamItems
+        let updated = current.upsertRuntimeItem(candidate)
+        customItemsStorage = current
+        return updated
+    }
 }
 
 /// Обобщённое состояние раскрытия/сворачивания групп инспектора (`Changes` — папки по `String`, `Artifacts` — категории по `AgentArtifactKind`) (`100% DRY`).

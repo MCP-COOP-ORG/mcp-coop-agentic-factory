@@ -71,32 +71,27 @@ public struct AppScrollEdgeFadeModifier: ViewModifier {
         self.fadeHeight = fadeHeight
     }
 
-    @ViewBuilder
     public func body(content: Content) -> some View {
-        if state.showTopFade || state.showBottomFade {
-            content.mask {
-                GeometryReader { proxy in
-                    let totalHeight = max(1, proxy.size.height)
-                    let maxAllowedFade = totalHeight * theme.dimensions.common.scrollFadeMaxContainerRatio
-                    let clampedFade = min(max(0, fadeHeight), maxAllowedFade)
-                    let topFraction = state.showTopFade ? (clampedFade / totalHeight) : 0
-                    let bottomFraction = state.showBottomFade ? (clampedFade / totalHeight) : 0
+        content.mask {
+            GeometryReader { proxy in
+                let totalHeight = max(1, proxy.size.height)
+                let maxAllowedFade = totalHeight * theme.dimensions.common.scrollFadeMaxContainerRatio
+                let clampedFade = min(max(0, fadeHeight), maxAllowedFade)
+                let topFraction = state.showTopFade ? (clampedFade / totalHeight) : 0
+                let bottomFraction = state.showBottomFade ? (clampedFade / totalHeight) : 0
 
-                    LinearGradient(
-                        stops: [
-                            .init(color: state.showTopFade ? .clear : .black, location: 0),
-                            .init(color: .black, location: topFraction),
-                            .init(color: .black, location: max(topFraction, 1.0 - bottomFraction)),
-                            .init(color: state.showBottomFade ? .clear : .black, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .animation(AppAnimations.microInteraction, value: state)
-                }
+                LinearGradient(
+                    stops: [
+                        .init(color: state.showTopFade ? .clear : .black, location: 0),
+                        .init(color: .black, location: topFraction),
+                        .init(color: .black, location: max(topFraction, 1.0 - bottomFraction)),
+                        .init(color: state.showBottomFade ? .clear : .black, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .animation(AppAnimations.microInteraction, value: state)
             }
-        } else {
-            content
         }
     }
 }

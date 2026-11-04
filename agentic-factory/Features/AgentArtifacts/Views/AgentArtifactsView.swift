@@ -58,7 +58,7 @@ public struct AgentArtifactsView: View {
 #Preview {
     let theme = WarmGraphiteTheme()
     return AgentArtifactsView(
-        viewModel: AgentArtifactsViewModel(items: AgentArtifactViewModelPreviewCatalog.items)
+        viewModel: AgentArtifactsViewModel(initialItems: AgentArtifactsViewModel.defaultSampleItems())
     )
     .frame(
         width: theme.dimensions.sidebarIdealWidth,
@@ -66,11 +66,4 @@ public struct AgentArtifactsView: View {
     )
     .background(theme.surfaceSidebar)
     .appTheme(theme)
-}
-
-private enum AgentArtifactViewModelPreviewCatalog {
-    @MainActor
-    static var items: [AgentArtifactItem] {
-        AgentArtifactsViewModel.defaultSampleItems()
-    }
 }

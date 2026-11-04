@@ -466,7 +466,6 @@ public struct ThemeTypography: Sendable {
     public var tileAccessoryIcon: Font { .system(size: 13, weight: .medium) }
 
     // MARK: - Типографика композера промпта и плашек вложений (+ Add Context)
-    public var promptAddContextIcon: Font { .system(size: 12, weight: .semibold) }
     public var attachmentChipCategoryIcon: Font { .system(size: 11, weight: .medium) }
     public var attachmentChipRemoveIcon: Font { .system(size: 9, weight: .bold) }
 

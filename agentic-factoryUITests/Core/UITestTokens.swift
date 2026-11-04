@@ -113,6 +113,8 @@ enum UITestTokens {
         static let workspacePromptInput = "workspace.prompt.input"
         static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
         static let workspacePromptAddContextMenu = "workspace.prompt.addContext.menu"
+        static let workspacePromptAddContextPopover = "workspace.prompt.addContext.popover"
+        static let workspacePromptAddContextHeader = "workspace.prompt.addContext.header"
         static let workspacePromptAddContextFilesOption = "workspace.prompt.addContext.files"
         static let workspacePromptAddContextImagesOption = "workspace.prompt.addContext.images"
         static let workspacePromptAttachmentsBar = "workspace.prompt.attachmentsBar"

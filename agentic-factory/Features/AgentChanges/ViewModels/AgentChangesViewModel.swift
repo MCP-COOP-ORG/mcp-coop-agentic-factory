@@ -205,18 +205,8 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             actorTag: actorTag,
             workspaceRootPath: workspaceRootPath
         )
-        var current = files
 
-        if let existingIndex = current.firstIndex(where: { $0.relativePath == candidate.relativePath }) {
-            let updated = current[existingIndex].mergingUpdatedState(from: candidate)
-            current[existingIndex] = updated
-            customItemsStorage = current
-            return updated
-        }
-
-        current.append(candidate)
-        customItemsStorage = current
-        return candidate
+        return upsertRuntimeItem(candidate)
     }
 
     /// Сбрасывает список изменённых файлов, незапушенных коммитов и состояние раскрытия папок к значениям по умолчанию.

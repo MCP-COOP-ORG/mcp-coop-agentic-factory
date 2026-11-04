@@ -82,7 +82,7 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
         contentAccessibilityID: String? = nil,
         pickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
         initialCriterion: AgentArtifactKind? = nil,
-        items: [AgentArtifactItem]? = nil,
+        initialItems: [AgentArtifactItem]? = nil,
         onSortChanged: ((AppSortOption<AgentArtifactKind>) -> Void)? = nil
     ) {
         self.tabViewModel = InspectorTabFeatureViewModel(
@@ -94,7 +94,7 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
             initialCriterion: initialCriterion,
             onSortChanged: onSortChanged
         )
-        self.customItemsStorage = items
+        self.customItemsStorage = initialItems
     }
 
     // MARK: - Раскрытие и сворачивание групп категорий
@@ -180,17 +180,7 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
             sha256Hex: sha256Hex
         )
 
-        var current = items
-        if let existingIndex = current.firstIndex(where: { $0.runtimeIdentityKey == candidate.runtimeIdentityKey }) {
-            let updated = current[existingIndex].mergingRuntimeState(from: candidate)
-            current[existingIndex] = updated
-            customItemsStorage = current
-            return updated
-        }
-
-        current.append(candidate)
-        customItemsStorage = current
-        return candidate
+        return upsertRuntimeItem(candidate)
     }
 
     /// Сбрасывает список артефактов к демонстрационному набору по умолчанию и раскрывает все категории.

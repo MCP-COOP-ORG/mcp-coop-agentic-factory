@@ -170,6 +170,8 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspacePromptInput = "workspace.prompt.input"
     public static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
     public static let workspacePromptAddContextMenu = "workspace.prompt.addContext.menu"
+    public static let workspacePromptAddContextPopover = "workspace.prompt.addContext.popover"
+    public static let workspacePromptAddContextHeader = "workspace.prompt.addContext.header"
     public static let workspacePromptAddContextFilesOption = "workspace.prompt.addContext.files"
     public static let workspacePromptAddContextImagesOption = "workspace.prompt.addContext.images"
     public static let workspacePromptAttachmentsBar = "workspace.prompt.attachmentsBar"

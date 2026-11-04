@@ -23,6 +23,20 @@ nonisolated public protocol InspectorRuntimeSyncableItem: InspectorCriterionAsso
     func mergingRuntimeState(from updated: Self) -> Self
 }
 
+nonisolated public extension Array where Element: InspectorRuntimeSyncableItem {
+    /// Единый алгоритм добавления или обновления элемента по `runtimeIdentityKey` с сохранением стабильного `UUID` (`100% DRY`).
+    @discardableResult
+    mutating func upsertRuntimeItem(_ candidate: Element) -> Element {
+        if let existingIndex = firstIndex(where: { $0.runtimeIdentityKey == candidate.runtimeIdentityKey }) {
+            let updated = self[existingIndex].mergingRuntimeState(from: candidate)
+            self[existingIndex] = updated
+            return updated
+        }
+        append(candidate)
+        return candidate
+    }
+}
+
 /// Единые синтаксические токены и нормализация путей/имён файлов для вкладок инспектора (`Changes` / `Artifacts`) (Zero Magic Strings / DRY).
 nonisolated public enum InspectorFileSyntaxTokens: Sendable {
     public static let pathSeparatorCharacter: Character = "/"

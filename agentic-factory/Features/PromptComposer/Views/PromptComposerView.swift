@@ -96,8 +96,7 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                     trailingAccessory
                 }
             )
-            .padding(.leading, theme.dimensions.workspacePromptHorizontalPadding)
-            .padding(.trailing, theme.dimensions.workspacePromptTrailingPadding)
+            .padding(.horizontal, theme.dimensions.workspacePromptTrailingPadding)
             .padding(.bottom, theme.dimensions.workspacePromptBottomPadding)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)

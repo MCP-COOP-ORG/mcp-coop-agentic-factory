@@ -147,11 +147,7 @@ public final class PromptComposerViewModel {
     public func appendPendingAttachments(_ items: [AgentArtifactItem]) {
         guard !items.isEmpty else { return }
         for item in items {
-            if let existingIndex = pendingAttachments.firstIndex(where: { $0.runtimeIdentityKey == item.runtimeIdentityKey }) {
-                pendingAttachments[existingIndex] = pendingAttachments[existingIndex].mergingRuntimeState(from: item)
-            } else {
-                pendingAttachments.append(item)
-            }
+            pendingAttachments.upsertRuntimeItem(item)
         }
     }
 

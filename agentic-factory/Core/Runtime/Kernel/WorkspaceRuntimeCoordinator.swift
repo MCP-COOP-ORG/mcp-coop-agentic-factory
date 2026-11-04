@@ -758,12 +758,12 @@ public final class WorkspaceRuntimeCoordinator {
         onSessionChangesReplaced?(mergedFiles)
         onSessionUnpushedCommitsReplaced?(scanResult.unpushedCommits)
 
-        var emittedSet = emittedSecurityWarningsBySession[authority.sessionID] ?? []
-        for warning in scanResult.securityWarnings where emittedSet.insert(warning).inserted {
-            let warningMessage = Self.formatSecurityWarning(warning)
-            try? await kernel.emitRuntimeLog(level: .warning, actorTag: .mainAgent, message: warningMessage)
-        }
-        emittedSecurityWarningsBySession[authority.sessionID] = emittedSet
+        emittedSecurityWarningsBySession[authority.sessionID] = await emitDeduplicatedSecurityWarnings(
+            scanResult.securityWarnings,
+            alreadyEmitted: emittedSecurityWarningsBySession[authority.sessionID] ?? [],
+            actorTag: .mainAgent,
+            format: Self.formatSecurityWarning
+        )
     }
 
     // MARK: - Карантин артефактов сессии и + Add Context (AC-3, AC-4, AC-5, AC-6, AC-7, AC-8)
@@ -865,15 +865,30 @@ public final class WorkspaceRuntimeCoordinator {
         sessionID: UUID,
         actorTag: AgentActorTag
     ) async {
+        emittedArtifactWarningsBySession[sessionID] = await emitDeduplicatedSecurityWarnings(
+            warnings,
+            alreadyEmitted: emittedArtifactWarningsBySession[sessionID] ?? [],
+            actorTag: actorTag,
+            format: Self.formatArtifactSecurityWarning
+        )
+    }
+
+    /// Обобщённый дедуплицированный эмиттер предупреждений безопасности (`.warning` в `Inspector -> Logs`) без дублирования циклов (`100% DRY`).
+    private func emitDeduplicatedSecurityWarnings<Warning: Hashable>(
+        _ warnings: [Warning],
+        alreadyEmitted: Set<Warning>,
+        actorTag: AgentActorTag = .mainAgent,
+        format: (Warning) -> String
+    ) async -> Set<Warning> {
         guard !warnings.isEmpty else {
-            return
+            return alreadyEmitted
         }
-        var emittedSet = emittedArtifactWarningsBySession[sessionID] ?? []
+        var emittedSet = alreadyEmitted
         for warning in warnings where emittedSet.insert(warning).inserted {
-            let warningMessage = Self.formatArtifactSecurityWarning(warning)
+            let warningMessage = format(warning)
             try? await kernel.emitRuntimeLog(level: .warning, actorTag: actorTag, message: warningMessage)
         }
-        emittedArtifactWarningsBySession[sessionID] = emittedSet
+        return emittedSet
     }
 
     private static func formatArtifactSecurityWarning(_ warning: AgentArtifactSecurityWarning) -> String {

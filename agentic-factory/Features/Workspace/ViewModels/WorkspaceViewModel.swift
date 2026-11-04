@@ -87,10 +87,8 @@ public final class WorkspaceViewModel {
 
     public var onTabSelected: ((WorkspaceTopTab) -> Void)?
     public var onAgentSelected: ((AgentActorTag) -> Void)?
-    /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`).
-    public var onPromptSubmitted: ((AgentActorTag, String, [String]) -> Void)?
-    /// Вызывается при отправке промпта вместе с прикреплёнными артефактами контекста (`actorTag`, `prompt`, `activeHookTileIDs`, `attachments` — `AC-6`).
-    public var onPromptSubmittedWithAttachments: ((AgentActorTag, String, [String], [AgentArtifactItem]) -> Void)?
+    /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`, `attachments` — `AC-6`).
+    public var onPromptSubmitted: ((AgentActorTag, String, [String], [AgentArtifactItem]) -> Void)?
     /// Вызывается при запросе прикрепления файлов или изображений (`+ Add Context` — `AC-5`).
     public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     /// Вызывается при удалении пользователем чипа вложения (`×`) до отправки промпта (`AC-6`).
@@ -215,16 +213,10 @@ public final class WorkspaceViewModel {
 
         for session in initialSessions.values {
             let existingHandler = session.onPromptSubmitted
-            session.onPromptSubmitted = { [weak self, weak session] actorTag, submittedPrompt in
-                existingHandler?(actorTag, submittedPrompt)
+            session.onPromptSubmitted = { [weak self, weak session] actorTag, submittedPrompt, attachments in
+                existingHandler?(actorTag, submittedPrompt, attachments)
                 let hookTileIDs = session?.activeHookTileIDs ?? []
-                self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs)
-            }
-            let existingAttachmentsHandler = session.onPromptSubmittedWithAttachments
-            session.onPromptSubmittedWithAttachments = { [weak self, weak session] actorTag, submittedPrompt, attachments in
-                existingAttachmentsHandler?(actorTag, submittedPrompt, attachments)
-                let hookTileIDs = session?.activeHookTileIDs ?? []
-                self?.onPromptSubmittedWithAttachments?(actorTag, submittedPrompt, hookTileIDs, attachments)
+                self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs, attachments)
             }
             session.onRequestAttachContext = { [weak self] actorTag, mode in
                 self?.onRequestAttachContext?(actorTag, mode)

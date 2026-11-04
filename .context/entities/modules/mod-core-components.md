@@ -15,6 +15,7 @@ source_files:
   - "agentic-factory/Core/Components/AppInfoTileView.swift"
   - "agentic-factory/Core/Components/AppInspectorScaffoldPrimitives.swift"
   - "agentic-factory/Core/Components/AppModelCatalogTableView.swift"
+  - "agentic-factory/Core/Components/AppPopoverPrimitives.swift"
   - "agentic-factory/Core/Components/AppScrollEdgeFadeModifier.swift"
   - "agentic-factory/Core/Components/AppSegmentedTabPicker.swift"
   - "agentic-factory/Core/Components/AppSurfaceCardView.swift"
@@ -36,6 +37,7 @@ A collection of reusable, stateless (or minimally stateful) SwiftUI components t
 - **`AppInfoTileListView<Item: InfoTilePresentable>`**: Vertically draggable tile list bound to `InfoTileListState<Item>` with spring reorder physics (`AppAnimations.tileReorderSpring`), locked top zone protection (`.pinnedLocked`), and drag-freeze protection against background activity jumps.
 - **`AppScrollEdgeFadeModifier`**: Reusable view modifier (`.appScrollEdgeFade(...)` and `.appScrollEdgeFadeTracking(...)`) that tracks vertical `ScrollView` geometry and renders subtle top/bottom linear gradient masks when scrollable content overflows vertically.
 - **`AppInspectorScaffoldPrimitives`**: Shared Inspector stream/group contracts (`InspectorSortCriterion`, `InspectorTabViewModelDelegating`, `InspectorStreamTabViewModelDelegating` with `replaceWithRuntimeItems(_:selectedItemID:)`, `InspectorCollapsibleGroupTabViewModelDelegating`, `InspectorGroupExpansionState`, `InspectorTabFeatureViewModel`) and UI primitives (`InspectorTabScaffoldView`, `InspectorItemStreamListView`, `InspectorCollapsibleGroupView`, `InspectorFileNameTextView`, `.inspectorInteractiveFileRowChrome(isHovered:isSelected:)`, `.inspectorFileRowContextMenu(filePath:onRevealInFinder:onCopyPath:)`) promoted to `Core/Components` so `AgentLogs`, `AgentChanges`, and `AgentArtifacts` remain decoupled from `Features/Inspector`.
+- **`AppPopoverPrimitives`**: Shared popover header (`AppPopoverHeaderView`), interactive option row (`AppPopoverOptionRowView`), and container modifier (`.appActionPopover(...)`) reused across `WorkspaceCheckoutSelectorView` and `PromptAddContextMenuButton` (`100% DRY`).
 - **`AppSegmentedTabPicker`, `AppPaletteSymbolView`, `SegmentedTabState` & `AppSortState`**:
   - `AppPaletteSymbolView`: Unified SF Symbol renderer supporting both monochrome and `.palette` cutout rendering (`primaryCutoutColor`, `symbolColor`, `font`) across `AppSegmentedTabButton` and `AgentChangeKind.styledStatusIcon`.
   - `AppSegmentedTabItem`: Protocol for enum-driven tab items (`title`, `systemImage`, `tooltip`, `accessibilityID`, `symbolColor(in:)`, `symbolPrimaryCutoutColor(in:)`, `customSymbolFont(in:)`).

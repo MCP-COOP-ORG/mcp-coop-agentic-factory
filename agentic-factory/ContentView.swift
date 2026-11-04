@@ -266,7 +266,7 @@ private struct RootSplitView: View {
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
         }
-        workspaceVM.onPromptSubmittedWithAttachments = { [weak coordinator] actorTag, prompt, hookTileIDs, attachments in
+        workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs, attachments in
             Task {
                 _ = try? await coordinator?.submitPrompt(
                     prompt,

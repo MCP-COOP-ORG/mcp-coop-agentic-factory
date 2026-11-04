@@ -143,10 +143,16 @@ final class WorkspaceUITests: BaseUITestCase {
         // Context -> 1 колонка с центрированным подзаголовком Context для [MA]
         contextTabButton.click()
         XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabContext)
-        XCTAssertTrue(column0.exists, "На вкладке Context должна отображаться единственная колонка")
+        XCTAssertTrue(
+            columnHeader0.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "На вкладке Context должен отображаться центрированный подзаголовок Context"
+        )
+        XCTAssertTrue(
+            column0.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "На вкладке Context должна отображаться единственная колонка"
+        )
         XCTAssertFalse(column1.exists, "На вкладке Context 2-я колонка должна отсутствовать")
         XCTAssertFalse(column2.exists, "На вкладке Context 3-я колонка должна отсутствовать")
-        XCTAssertTrue(columnHeader0.exists, "На вкладке Context должен отображаться центрированный подзаголовок Context")
         XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnContext)
         XCTAssertEqual(
             columnHeader0.frame.midX,

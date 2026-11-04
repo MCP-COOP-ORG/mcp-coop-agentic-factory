@@ -19,7 +19,7 @@ nonisolated public enum PromptContextAttachmentMode: String, CaseIterable, Ident
 }
 
 /// Типизированное предупреждение безопасности при попытке прикрепить или инжестить файл в карантин `SessionArtifactStore` (`AC-4`).
-nonisolated public enum AgentArtifactSecurityWarning: Sendable, Equatable, Hashable, Codable {
+nonisolated public enum AgentArtifactSecurityWarning: Error, Sendable, Equatable, Hashable, Codable {
     /// Отклонена символическая ссылка (`lstat` / `isSymbolicLink == true`) для защиты от `Symlink Escape` (`CVE-2026-48124`).
     case symlinkRejected(path: String)
     /// Заблокирована попытка прикрепить файл секретов или защищённый системный путь (`.env*`, `.ssh`, `*.pem`, `*.key`, `.git/config`).

@@ -2,17 +2,16 @@
 //  AgentArtifactsUITests.swift
 //  agentic-factoryUITests
 //  Features/AgentArtifacts
-//  Изолированные UI-тесты фичи навигации по артефактам ИИ-агента (AgentArtifacts): раскрытые по умолчанию группы категорий сортировки (Plans, Walkthroughs, Images, Attached Files), строки файлов без левых иконок, сворачивание групп и фильтрация (SRP / SOLID)
+//  Изолированные UI-тесты фичи навигации по артефактам ИИ-агента (AgentArtifacts): честное пустое состояние без фейковых моков в свежей Scratch-сессии (AC-1), капсула сортировки (All, Plans, Walkthroughs, Images, Attached Files) и скролл-контейнер (SRP / SOLID)
 //
 
 import XCTest
 
 final class AgentArtifactsUITests: BaseUITestCase {
 
-    /// Проверяет, что во вкладке `Artifacts` отображается вертикальный поток групп категорий (`AgentArtifactsView`),
-    /// все 4 категории (`Plans`, `Walkthroughs`, `Images`, `Attached Files`) раскрыты по умолчанию,
-    /// внутри отображаются строки файлов-артефактов, клик по шапке категории сворачивает/разворачивает её файлы,
-    /// а верхняя капсула сортировки фильтрует список по выбранной категории.
+    /// Проверяет, что во вкладке `Artifacts` отображается капсульная панель фильтрации (`All`, `Plans`, `Walkthroughs`, `Images`, `Attached Files`)
+    /// и скролл-контейнер (`inspectorArtifactsScrollView`), переключение всех кнопок сортировки работает штатно,
+    /// а в чистой стартовой `Scratch`-сессии отсутствуют фейковые демо-моки (`AC-1`).
     @MainActor
     func testAgentArtifactsCategoryGroupsFileRowsCollapseAndFiltering() throws {
         let app = launchApp()
@@ -36,7 +35,7 @@ final class AgentArtifactsUITests: BaseUITestCase {
             "Скролл-контейнер групп артефактов должен отображаться во вкладке Artifacts"
         )
 
-        // 1. Все 4 категории открыты по умолчанию: проверяем наличие шапок категорий и строк файлов-артефактов
+        // 1. В чистой стартовой Scratch-сессии фейковые демо-группы и строки моков НЕ должны отображаться (AC-1)
         let planGroupHeader = app.buttons[UITestTokens.IDs.inspectorArtifactsGroupPlan].firstMatch
         let walkthroughGroupHeader = app.buttons[UITestTokens.IDs.inspectorArtifactsGroupWalkthrough].firstMatch
         let imageGroupHeader = app.buttons[UITestTokens.IDs.inspectorArtifactsGroupImage].firstMatch
@@ -47,57 +46,42 @@ final class AgentArtifactsUITests: BaseUITestCase {
         let imageRow = app.staticTexts[UITestTokens.IDs.inspectorArtifactsRowImage].firstMatch
         let attachmentRow = app.staticTexts[UITestTokens.IDs.inspectorArtifactsRowAttachment].firstMatch
 
-        XCTAssertTrue(planGroupHeader.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertTrue(walkthroughGroupHeader.exists)
-        XCTAssertTrue(imageGroupHeader.exists)
-        XCTAssertTrue(attachmentGroupHeader.exists)
+        XCTAssertFalse(planGroupHeader.exists, "Демо-шапка Plans не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(walkthroughGroupHeader.exists, "Демо-шапка Walkthroughs не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(imageGroupHeader.exists, "Демо-шапка Images не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(attachmentGroupHeader.exists, "Демо-шапка Attached Files не должна отображаться в чистой рантайм-сессии (AC-1)")
 
-        XCTAssertTrue(planRow.exists, "Строка файла плана (Plans) должна быть видна в открытой по умолчанию группе")
-        XCTAssertTrue(walkthroughRow.exists, "Строка файла отчёта (Walkthroughs) должна быть видна в открытой по умолчанию группе")
-        XCTAssertTrue(imageRow.exists, "Строка файла изображения (Images) должна быть видна в открытой по умолчанию группе")
-        XCTAssertTrue(attachmentRow.exists, "Строка прикреплённого файла (Attached Files) должна быть видна в открытой по умолчанию группе")
+        XCTAssertFalse(planRow.exists, "Фейковая строка плана не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(walkthroughRow.exists, "Фейковая строка отчёта не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(imageRow.exists, "Фейковая строка изображения не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(attachmentRow.exists, "Фейковая строка вложения не должна отображаться в чистой рантайм-сессии (AC-1)")
 
-        // 2. Сворачивание и разворачивание первой группы (Plans) по клику на её шапку
-        planGroupHeader.click()
-        XCTAssertFalse(planRow.exists, "После клика по шапке категории Plans вложенные файлы этой группы должны скрываться")
-        XCTAssertTrue(walkthroughRow.exists, "Файлы других категорий должны оставаться открытыми")
-
-        planGroupHeader.click()
-        XCTAssertTrue(
-            planRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
-            "Повторный клик по шапке категории Plans должен снова раскрывать её файлы"
-        )
-
-        // 3. Фильтрация по категориям в верхней капсуле сортировки (Plans / Walkthroughs / Images / Attached Files / All)
+        // 2. Переключение всех кнопок фильтрации в верхней капсуле сортировки (Plans / Walkthroughs / Images / Attached Files / All)
         let sortAllButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortAll].firstMatch
         let sortPlanButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortPlan].firstMatch
         let sortWalkthroughButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortWalkthrough].firstMatch
         let sortImageButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortImage].firstMatch
         let sortAttachmentButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortAttachment].firstMatch
 
-        sortWalkthroughButton.click()
-        XCTAssertTrue(walkthroughRow.exists, "При фильтре Walkthroughs должна отображаться строка отчёта")
-        XCTAssertFalse(planRow.exists, "При фильтре Walkthroughs файлы других категорий должны скрываться")
-        XCTAssertFalse(imageRow.exists)
-        XCTAssertFalse(attachmentRow.exists)
+        XCTAssertTrue(sortAllButton.exists, "Кнопка сброса фильтра All должна отображаться в капсуле Artifacts")
+        XCTAssertTrue(sortPlanButton.exists, "Кнопка фильтра Plans должна отображаться в капсуле Artifacts")
+        XCTAssertTrue(sortWalkthroughButton.exists, "Кнопка фильтра Walkthroughs должна отображаться в капсуле Artifacts")
+        XCTAssertTrue(sortImageButton.exists, "Кнопка фильтра Images должна отображаться в капсуле Artifacts")
+        XCTAssertTrue(sortAttachmentButton.exists, "Кнопка фильтра Attached Files должна отображаться в капсуле Artifacts")
 
-        sortImageButton.click()
-        XCTAssertTrue(imageRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertFalse(planRow.exists)
+        sortWalkthroughButton.click()
         XCTAssertFalse(walkthroughRow.exists)
 
-        sortAttachmentButton.click()
-        XCTAssertTrue(attachmentRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
+        sortImageButton.click()
         XCTAssertFalse(imageRow.exists)
 
-        sortPlanButton.click()
-        XCTAssertTrue(planRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
+        sortAttachmentButton.click()
         XCTAssertFalse(attachmentRow.exists)
 
+        sortPlanButton.click()
+        XCTAssertFalse(planRow.exists)
+
         sortAllButton.click()
-        XCTAssertTrue(planRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertTrue(walkthroughRow.exists)
-        XCTAssertTrue(imageRow.exists)
-        XCTAssertTrue(attachmentRow.exists)
+        XCTAssertTrue(artifactsScrollView.exists)
     }
 }
