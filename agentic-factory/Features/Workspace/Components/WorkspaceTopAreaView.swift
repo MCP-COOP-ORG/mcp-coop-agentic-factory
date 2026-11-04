@@ -109,12 +109,9 @@ public struct WorkspaceTopAreaView: View {
                                 }
                             )
                         }
-                        .background(
-                            Color.clear
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(columnAccessibilityLabel(for: column))
-                                .accessibilityIdentifier(column.columnAccessibilityID)
-                        )
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(columnAccessibilityLabel(for: column))
+                        .accessibilityIdentifier(column.columnAccessibilityID)
                     }
                 }
             } else {
@@ -123,11 +120,8 @@ public struct WorkspaceTopAreaView: View {
         }
         .padding(.horizontal, workspaceMetrics.topColumnsHorizontalPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            Color.clear
-                .accessibilityElement(children: .ignore)
-                .accessibilityIdentifier(AppAccessibilityIDs.workspaceTopColumnsContainer)
-        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceTopColumnsContainer)
     }
 
     private func columnAccessibilityLabel(for column: WorkspaceTopColumnDescriptor) -> String {

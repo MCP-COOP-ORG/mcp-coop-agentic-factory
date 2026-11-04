@@ -19,6 +19,7 @@ final class AgentOutputUITests: BaseUITestCase {
 
         let sectionDivider = app.descendants(matching: .any)[UITestTokens.IDs.workspaceSectionDivider].firstMatch
         let outputScrollView = app.descendants(matching: .any)[UITestTokens.IDs.workspaceOutputScrollView].firstMatch
+        let checkoutSelectorButton = app.buttons[UITestTokens.IDs.workspaceCheckoutSelectorButton].firstMatch
         let promptContainer = app.descendants(matching: .any)[UITestTokens.IDs.workspacePromptContainer].firstMatch
         let promptInput = app.textViews[UITestTokens.IDs.workspacePromptInput].firstMatch
         let sendButton = app.buttons[UITestTokens.IDs.workspacePromptSendButton].firstMatch
@@ -28,11 +29,12 @@ final class AgentOutputUITests: BaseUITestCase {
             "Скроллируемая безрамочная область вывода текста должна отображаться в нижней секции Workspace"
         )
         XCTAssertTrue(sectionDivider.exists, "Разделитель секций Workspace должен существовать")
+        XCTAssertTrue(checkoutSelectorButton.exists, "Кнопка селектора ветки / Worktree должна существовать под областью вывода")
         XCTAssertTrue(promptContainer.exists, "Контейнер PromptComposer должен существовать под областью вывода")
 
-        // Проверяем вертикальные отступы ~30pt сверху (от разделителя) и снизу (до PromptComposer)
+        // Проверяем вертикальные отступы ~30pt сверху (от разделителя) и снизу (до селектора ветки перед PromptComposer)
         let topGap = outputScrollView.frame.minY - sectionDivider.frame.maxY
-        let bottomGap = promptContainer.frame.minY - outputScrollView.frame.maxY
+        let bottomGap = checkoutSelectorButton.frame.minY - outputScrollView.frame.maxY
 
         XCTAssertEqual(
             topGap,
@@ -44,7 +46,7 @@ final class AgentOutputUITests: BaseUITestCase {
             bottomGap,
             UITestTokens.Metrics.outputVerticalSpacing,
             accuracy: UITestTokens.Metrics.outputVerticalSpacingTolerance,
-            "Отступ снизу от окна вывода текста до PromptComposer должен составлять ~30pt"
+            "Отступ снизу от окна вывода текста до селектора ветки над PromptComposer должен составлять ~30pt"
         )
 
         // До отправки промпта отображается плейсхолдер пустого потока

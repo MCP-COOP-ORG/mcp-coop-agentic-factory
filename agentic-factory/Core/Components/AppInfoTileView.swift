@@ -33,17 +33,6 @@ struct AppInfoTileView<Item: InfoTilePresentable>: View {
         tileAccessibilityID ?? AppAccessibilityIDs.infoTile(id: tileStringID)
     }
 
-    private var tileAccessibilityLabel: String {
-        if let codeBadge = item.codeBadge, !codeBadge.isEmpty {
-            return "\(codeBadge) \(item.title)"
-        }
-        return item.title
-    }
-
-    private var tileAccessibilityValue: String {
-        item.codeBadge ?? item.title
-    }
-
     private var kindAccent: Color {
         item.kind.accentColor(in: theme)
     }
@@ -62,9 +51,6 @@ struct AppInfoTileView<Item: InfoTilePresentable>: View {
             }
             .trackHover($isHovered)
             .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
-            .accessibilityLabel(tileAccessibilityLabel)
-            .accessibilityValue(tileAccessibilityValue)
             .accessibilityIdentifier(resolvedTileAccessibilityID)
     }
 

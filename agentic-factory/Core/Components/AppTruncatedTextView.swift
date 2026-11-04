@@ -101,17 +101,19 @@ public struct AppTruncatedTextView: View {
             availableWidth = newWidth
         }
         .background(
-            Text(text)
-                .font(font)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .hidden()
-                .accessibilityHidden(true)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.width
-                } action: { newIntrinsicWidth in
-                    intrinsicWidth = newIntrinsicWidth
-                }
+            GeometryReader { _ in
+                Text(text)
+                    .font(font)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width
+                    } action: { newIntrinsicWidth in
+                        intrinsicWidth = newIntrinsicWidth
+                    }
+            }
         )
         .help(activeTooltip)
     }
