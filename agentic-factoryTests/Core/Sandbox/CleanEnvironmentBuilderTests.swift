@@ -20,6 +20,17 @@ struct CleanEnvironmentBuilderTests {
     private static let allowedCustomFlagKey = "MCP_COOP_FEATURE_FLAG"
     private static let allowedCustomFlagValue = "enabled"
     private static let maliciousHomeOverride = "/Users/attacker"
+    private static let testPrefix = "mcpcoop-clean-env-git-"
+    private static let expectedGitUserName = "Shpakowski"
+    private static let expectedGitUserEmail = "v.shpakowski@gmail.com"
+    private static let spoofedGitAuthorName = "SpoofedAttacker"
+    private static let sampleGitConfigContent = """
+    [core]
+        editor = vim
+    [user]
+        name = Shpakowski
+        email = v.shpakowski@gmail.com
+    """
 
     @Test("AC-6: Builds sterile environment, strips secret keys, and blocks overriding HOME/PATH")
     func buildsSterileEnvironmentWithoutSecrets() {
@@ -63,5 +74,44 @@ struct CleanEnvironmentBuilderTests {
 
         // Безопасные пользовательские флаги проходят фильтр
         #expect(env[Self.allowedCustomFlagKey] == Self.allowedCustomFlagValue)
+    }
+
+    @Test("AC-6: Propagates user.name and user.email from ~/.gitconfig into GIT_AUTHOR_* and GIT_COMMITTER_* while keeping HOME isolated and blocking spoofing")
+    func propagatesGitUserIdentityFromGlobalGitConfigWithoutExposingHome() throws {
+        let fakeHomeURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testPrefix)
+        let workspaceURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testPrefix)
+        let tempURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: fakeHomeURL)
+            try? FileManager.default.removeItem(at: workspaceURL)
+            try? FileManager.default.removeItem(at: tempURL)
+        }
+
+        let globalGitConfigURL = fakeHomeURL.appendingPathComponent(SandboxTokens.globalGitConfigFileName)
+        try Data(Self.sampleGitConfigContent.utf8).write(to: globalGitConfigURL)
+
+        let sessionID = UUID()
+        let authority = WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: workspaceURL.path),
+            rootDirectoryURL: workspaceURL
+        )
+
+        let builder = CleanEnvironmentBuilder(userHomeDirectoryURL: fakeHomeURL)
+        let env = builder.buildEnvironment(
+            for: authority,
+            actorTag: .mainAgent,
+            sessionTempDirectoryURL: tempURL,
+            additionalEnvironment: [
+                SandboxTokens.envKeyGitAuthorName: Self.spoofedGitAuthorName
+            ]
+        )
+
+        let expectedSandboxHome = "\(authority.rootDirectoryPath)/\(SandboxTokens.sandboxHomeSubfolderName)"
+        #expect(env[SandboxTokens.envKeyHome] == expectedSandboxHome)
+        #expect(env[SandboxTokens.envKeyGitAuthorName] == Self.expectedGitUserName)
+        #expect(env[SandboxTokens.envKeyGitCommitterName] == Self.expectedGitUserName)
+        #expect(env[SandboxTokens.envKeyGitAuthorEmail] == Self.expectedGitUserEmail)
+        #expect(env[SandboxTokens.envKeyGitCommitterEmail] == Self.expectedGitUserEmail)
     }
 }

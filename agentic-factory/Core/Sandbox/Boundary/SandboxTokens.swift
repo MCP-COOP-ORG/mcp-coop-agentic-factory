@@ -103,8 +103,14 @@ nonisolated public enum SandboxTokens: Sendable {
     // MARK: - Безопасные аргументы и ключи окружения Git (2026 Safe Git Scanner — AC-4)
 
     public static let gitDirectoryName = ".git"
+    public static let globalGitConfigFileName = ".gitconfig"
+    public static let xdgGitConfigSubpath = ".config/git/config"
     public static let envKeyGitTerminalPrompt = "GIT_TERMINAL_PROMPT"
     public static let envKeyGitConfigNoSystem = "GIT_CONFIG_NOSYSTEM"
+    public static let envKeyGitAuthorName = "GIT_AUTHOR_NAME"
+    public static let envKeyGitAuthorEmail = "GIT_AUTHOR_EMAIL"
+    public static let envKeyGitCommitterName = "GIT_COMMITTER_NAME"
+    public static let envKeyGitCommitterEmail = "GIT_COMMITTER_EMAIL"
     public static let gitDisabledFlagValue = "0"
     public static let gitEnabledFlagValue = "1"
     public static let gitFlagNoOptionalLocks = "--no-optional-locks"
