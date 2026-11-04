@@ -101,11 +101,12 @@ struct InfoTileTopAccessoryView: View {
         .accessibilityIdentifier(accessibilityID)
     }
 
-    /// Круглая кнопка действия (`+`): в покое приглушённое контурное кольцо, при наведении — заливка и обводка цветом типа, лёгкое увеличение.
+    /// Круглая кнопка действия (`+` / `checkmark`): в покое приглушённое контурное кольцо, при наведении — заливка и обводка цветом типа, лёгкое увеличение.
     private func addButton(systemName: String) -> some View {
         let metrics = theme.dimensions.tile
+        let tooltip = systemName == AppSymbols.checkmark ? AppStrings.tileRemoveTooltip : AppStrings.tileAddTooltip
         return InfoTileSlotButton(
-            tooltip: AppStrings.tileAddTooltip,
+            tooltip: tooltip,
             accessibilityID: accessibilityID,
             action: onTap
         ) { hovered in

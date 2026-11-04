@@ -157,7 +157,10 @@ nonisolated public enum InfoTileStatus: String, Sendable, Equatable, Hashable, C
 // MARK: - Категория тега плитки (Tag Category)
 /// Категория чипа-тега второй строки: единственный источник идентификатора тега и ключа его иконки (Single Source of Truth).
 nonisolated public enum InfoTileTagCategory: String, Sendable, Equatable, Hashable, CaseIterable {
+    case scopeLocal
+    case scopeGlobal
     case skills
+    case hooks
     case mcp
     case scripts
     case events

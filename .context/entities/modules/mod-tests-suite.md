@@ -15,6 +15,7 @@ source_files:
   - "agentic-factoryTests/Core/Runtime/AgentKernelSessionStartTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMModelRuntimeTests.swift"
   - "agentic-factoryTests/Core/Runtime/SessionCatalogServiceTests.swift"
+  - "agentic-factoryTests/Core/Runtime/WorkspaceHarnessScannerTests.swift"
   - "agentic-factoryTests/Core/Sandbox/SandboxTestSupport.swift"
   - "agentic-factoryTests/Core/Sandbox/PathCanonicalizerTests.swift"
   - "agentic-factoryTests/Core/Sandbox/ScratchWorkspaceProviderTests.swift"

@@ -30,10 +30,30 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let contextIndexFileName = "index.md"
     public static let configFileName = "config.json"
     public static let mcpConfigFileName = "mcp_config.json"
+    public static let dotMCPConfigFileName = ".mcp.json"
+    public static let hooksConfigFileName = "hooks.json"
+    public static let pluginManifestFileName = "plugin.json"
     public static let modelsConfigFileName = "models.json"
     public static let agentsConfigFileName = "agents.json"
     public static let defaultSceneStateConfigFileName = "workspace-scene-state.json"
     public static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
+
+    // MARK: - Каталоги и файлы обнаружения харнеса (`Global` + `Local` — AC-1, AC-2, AC-3, AC-4)
+
+    public static let agentsHiddenFolderName = ".agents"
+    public static let agentSingularHiddenFolderName = ".agent"
+    public static let claudeHiddenFolderName = ".claude"
+    public static let claudePluginFolderName = ".claude-plugin"
+    public static let rulesFolderName = "rules"
+    public static let skillsFolderName = "skills"
+    public static let scriptsFolderName = "scripts"
+    public static let referencesFolderName = "references"
+    public static let hooksFolderName = "hooks"
+    public static let agentsMarkdownFileName = "AGENTS.md"
+    public static let claudeMarkdownFileName = "CLAUDE.md"
+    public static let geminiMarkdownFileName = "GEMINI.md"
+    public static let skillMarkdownFileName = "SKILL.md"
+    public static let markdownFileExtension = "md"
 
     // MARK: - Форматы имён файлов сессий и блобов (AC-7)
 
@@ -295,6 +315,38 @@ nonisolated public enum SandboxTokens: Sendable {
             .appendingPathComponent(pluginsFolderName, isDirectory: true)
     }
 
+    /// Возвращает директорию глобальных правил `~/.mcp-coop/config/rules`.
+    public static func rulesConfigRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(rulesFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию глобальных скиллов `~/.mcp-coop/config/skills`.
+    public static func skillsConfigRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(skillsFolderName, isDirectory: true)
+    }
+
+    /// Возвращает путь к файлу глобальных хуков `~/.mcp-coop/config/hooks.json`.
+    public static func hooksConfigFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(hooksConfigFileName, isDirectory: false)
+    }
+
+    /// Возвращает путь к файлу глобальных MCP-серверов `~/.mcp-coop/config/mcp_config.json`.
+    public static func mcpConfigFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(mcpConfigFileName, isDirectory: false)
+    }
+
     /// Возвращает директорию системных логов `~/.mcp-coop/logs`.
     public static func logsRootURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -353,6 +405,8 @@ nonisolated public enum SandboxTokens: Sendable {
             configRootURL(homeDirectoryURL: homeDirectoryURL),
             projectsConfigRootURL(homeDirectoryURL: homeDirectoryURL),
             pluginsConfigRootURL(homeDirectoryURL: homeDirectoryURL),
+            rulesConfigRootURL(homeDirectoryURL: homeDirectoryURL),
+            skillsConfigRootURL(homeDirectoryURL: homeDirectoryURL),
             logsRootURL(homeDirectoryURL: homeDirectoryURL),
             sandboxRootURL(homeDirectoryURL: homeDirectoryURL),
             sandboxProfilesRootURL(homeDirectoryURL: homeDirectoryURL),

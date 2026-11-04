@@ -312,12 +312,22 @@ enum UITestTokens {
     /// Идентификаторы и подписи образцовых плиток каталога (`WorkspaceSampleTileCatalog`).
     enum SampleTiles {
         static let agentCodes: [String] = ["MA"]
+        static let mainAgentCode = "MA"
         static let pipelinePreToolHookTileID = "MA_pipeline_hook_pre_tool"
         static let pipelineModelThkTileID = "MA_pipeline_model_thk"
         static let pipelineModelDecTileID = "MA_pipeline_model_dec"
         static let pipelineModelExcTileID = "MA_pipeline_model_exc"
+        static let skillsTagID = "skills"
+        static let rulesTagID = "rules"
+        static let hooksTagID = "hooks"
+        static let mcpTagID = "mcp"
         static let scriptsTagID = "scripts"
         static let modelsTagID = "models"
+        static let zeroSkillsChipLabel = "Skills (0)"
+        static let zeroRulesChipLabel = "Rules (0)"
+        static let zeroHooksChipLabel = "Hooks (0)"
+        static let zeroMCPChipLabel = "MCP (0)"
+        static let zeroModelsChipLabel = "Models (0)"
         static let preToolScriptsChipLabel = "Scripts (2)"
     }
 

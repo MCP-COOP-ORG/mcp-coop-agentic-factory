@@ -96,13 +96,16 @@ public final class WorkspaceViewModel {
     /// Вызывается при любом пользовательском изменении состояния `Workspace` (вкладка, агент, пины/порядок плиток, цепочка моделей, черновик промпта) для сохранения в `manifest.json` чата (`AC-3`).
     public var onWorkspaceStateDidChange: ((SessionWorkspaceSnapshot) -> Void)?
 
-    // MARK: - Конфигурация каталогов агентов и моделей и активный поповер модуля (AC-1..AC-4)
+    // MARK: - Конфигурация каталогов агентов, моделей и харнеса и активный поповер модуля (AC-1..AC-8)
 
     public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
     public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
+    public private(set) var harnessCatalog: HarnessCatalogSnapshot = .empty
+    public private(set) var disabledHarnessIDsByAgent: [String: Set<String>] = [:]
     public var activeModelPopoverModule: AgentModelModuleKind? = nil
 
     public var onToggleModelInModule: ((AgentActorTag, AgentModelModuleKind, UUID, Bool) -> Void)?
+    public var onHarnessBindingDidChange: ((AgentActorTag, Set<String>) -> Void)?
     public var onOpenModelsSettingsRequested: (() -> Void)?
 
     // MARK: - Состояние селектора ветки / Worktree и полномочий сессии (AC-2, AC-3)
@@ -284,9 +287,16 @@ public final class WorkspaceViewModel {
         }
     }
 
-    // MARK: - Слепок и восстановление состояния Workspace для сессии чата (AC-2, AC-3, AC-5, AC-6)
+    // MARK: - Слепок и восстановление состояния Workspace для сессии чата (AC-2, AC-3, AC-5, AC-6, AC-8)
 
-    /// Создаёт полный сериализуемый слепок текущего состояния `Workspace` для сохранения в `manifest.json` активного чата (`AC-3`).
+    /// Возвращает множество явно отключённых пользователем идентификаторов харнеса для указанного агента (`AC-6`, `AC-8`).
+    public func disabledHarnessIDs(for actorTag: AgentActorTag = .mainAgent) -> Set<String> {
+        disabledHarnessIDsByAgent[actorTag.code]
+            ?? disabledHarnessIDsByAgent[AgentActorTag.mainAgent.code]
+            ?? []
+    }
+
+    /// Создаёт полный сериализуемый слепок текущего состояния `Workspace` для сохранения в `manifest.json` активного чата (`AC-3`, `AC-8`).
     public func makeWorkspaceSnapshot() -> SessionWorkspaceSnapshot {
         var agentSnapshots: [String: SessionAgentWorkspaceSnapshot] = [:]
         for (agent, session) in sessionsByAgent {
@@ -296,12 +306,13 @@ public final class WorkspaceViewModel {
             selectedAgentCode: selectedAgent.code,
             agentListSnapshot: agentTileListState.makeSnapshot(),
             agentsByCode: agentSnapshots,
-            moduleChainsByAgent: modelCatalogConfiguration.moduleChainsByAgent
+            moduleChainsByAgent: modelCatalogConfiguration.moduleChainsByAgent,
+            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent.mapValues { $0.sorted() }
         )
     }
 
     /// Применяет сохранённый слепок состояния `Workspace` при переключении чата или перезапуске приложения
-    /// (либо сбрасывает к чистому дефолтному состоянию при `snapshot == nil` для нового чата — `AC-3`, `AC-5`, `AC-6`).
+    /// (либо сбрасывает к чистому дефолтному состоянию при `snapshot == nil` для нового чата — `AC-3`, `AC-5`, `AC-6`, `AC-8`).
     public func applyWorkspaceSnapshot(_ snapshot: SessionWorkspaceSnapshot?) {
         isRestoringSnapshot = true
         defer { isRestoringSnapshot = false }
@@ -313,10 +324,22 @@ public final class WorkspaceViewModel {
             var updatedModelCatalog = modelCatalogConfiguration
             updatedModelCatalog.moduleChainsByAgent = snapshot.moduleChainsByAgent ?? [:]
             modelCatalogConfiguration = updatedModelCatalog
+            disabledHarnessIDsByAgent = (snapshot.disabledHarnessIDsByAgent ?? [:])
+                .mapValues { Set($0) }
+                .filter { !$0.value.isEmpty }
         } else {
             var resetModelCatalog = modelCatalogConfiguration
             resetModelCatalog.moduleChainsByAgent = [:]
             modelCatalogConfiguration = resetModelCatalog
+            disabledHarnessIDsByAgent = [:]
+        }
+
+        if !harnessCatalog.items.isEmpty {
+            agentCatalogConfiguration = WorkspaceSampleTileCatalog.updatingMainAgentHarnessBindings(
+                in: agentCatalogConfiguration,
+                harnessCatalog: harnessCatalog,
+                disabledHarnessIDs: disabledHarnessIDs(for: .mainAgent)
+            )
         }
 
         let resolvedAgent = availableAgents.first(where: { $0.code == snapshot?.selectedAgentCode })
@@ -336,8 +359,15 @@ public final class WorkspaceViewModel {
         for agent in availableAgents {
             guard let session = sessionsByAgent[agent] else { continue }
             let agentSnapshot = snapshot?.agentsByCode[agent.code]
-            session.applySessionSnapshot(agentSnapshot, modelCatalog: modelCatalogConfiguration)
+            session.applySessionSnapshot(
+                agentSnapshot,
+                modelCatalog: modelCatalogConfiguration,
+                harnessCatalog: harnessCatalog,
+                disabledHarnessIDs: disabledHarnessIDs(for: agent)
+            )
         }
+
+        applyHarnessCatalog(harnessCatalog)
     }
 
     private func notifyWorkspaceStateChangedIfNeeded() {
@@ -347,22 +377,84 @@ public final class WorkspaceViewModel {
         onWorkspaceStateDidChange?(makeWorkspaceSnapshot())
     }
 
-    // MARK: - Управление каталогом агентов, моделями и поповером модулей (AC-1..AC-4)
+    // MARK: - Управление каталогами агентов, харнеса, моделями и поповером модулей (AC-1..AC-8)
 
-    /// Применяет обновлённую конфигурацию каталога агентов (`agents.json`) к списку плиток колонки `Agents` с сохранением пинов и статуса активности (`AC-1`, `AC-4`).
+    /// Применяет обновлённую конфигурацию каталога агентов (`agents.json`) к списку плиток колонки `Agents` с сохранением пинов и статуса активности (`AC-1`, `AC-4`, `AC-7`).
     public func applyAgentCatalogConfiguration(_ configuration: AgentCatalogConfiguration) {
         isRestoringSnapshot = true
         defer { isRestoringSnapshot = false }
-        agentCatalogConfiguration = configuration
+        let effectiveConfig = harnessCatalog.items.isEmpty
+            ? configuration
+            : WorkspaceSampleTileCatalog.updatingMainAgentHarnessBindings(
+                in: configuration,
+                harnessCatalog: harnessCatalog,
+                disabledHarnessIDs: disabledHarnessIDs(for: .mainAgent)
+            )
+        agentCatalogConfiguration = effectiveConfig
         let freshTiles = WorkspaceSampleTileCatalog.makeDefaultAgentTiles(
             for: availableAgents,
-            catalog: configuration
+            catalog: effectiveConfig
         )
         agentTileListState = Self.mergeRuntimeTileState(
             freshTiles: freshTiles,
             preservingFrom: agentTileListState,
             fallbackSelectedID: selectedAgent.id
         )
+    }
+
+    /// Применяет обнаруженный слепок каталога харнеса (`Global` + `Local`), перестраивая колонки `Harness` и `Pipeline`
+    /// и синхронизируя 4 бейджа (`Skills`, `Rules`, `Hooks`, `MCP`) на плитке `[MA] Orchestrator` с сохранением пинов и порядка (`AC-1`, `AC-5`, `AC-6`, `AC-7`, `AC-8`).
+    public func applyHarnessCatalog(_ catalog: HarnessCatalogSnapshot) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
+        harnessCatalog = catalog
+
+        for agent in availableAgents {
+            guard let session = sessionsByAgent[agent] else { continue }
+            session.applyHarnessCatalog(
+                catalog,
+                disabledHarnessIDs: disabledHarnessIDs(for: agent)
+            )
+        }
+
+        let updatedAgentCatalog = WorkspaceSampleTileCatalog.updatingMainAgentHarnessBindings(
+            in: agentCatalogConfiguration,
+            harnessCatalog: catalog,
+            disabledHarnessIDs: disabledHarnessIDs(for: .mainAgent)
+        )
+        agentCatalogConfiguration = updatedAgentCatalog
+        let freshAgentTiles = WorkspaceSampleTileCatalog.makeDefaultAgentTiles(
+            for: availableAgents,
+            catalog: updatedAgentCatalog
+        )
+        agentTileListState = Self.mergeRuntimeTileState(
+            freshTiles: freshAgentTiles,
+            preservingFrom: agentTileListState,
+            fallbackSelectedID: selectedAgent.id
+        )
+    }
+
+    /// Переключает привязку (`checkmark` <-> `+`) обнаруженной сущности харнеса для указанного агента (по умолчанию `[MA]`),
+    /// немедленно обновляя `Harness`, `Pipeline` и 4 бейджа `[MA]` и сохраняя состояние в слепке сессии (`AC-6`, `AC-7`, `AC-8`).
+    public func toggleHarnessEntityBinding(
+        id: String,
+        for actorTag: AgentActorTag = .mainAgent
+    ) {
+        var currentDisabled = disabledHarnessIDsByAgent[actorTag.code] ?? []
+        if currentDisabled.contains(id) {
+            currentDisabled.remove(id)
+        } else {
+            currentDisabled.insert(id)
+        }
+        if currentDisabled.isEmpty {
+            disabledHarnessIDsByAgent.removeValue(forKey: actorTag.code)
+        } else {
+            disabledHarnessIDsByAgent[actorTag.code] = currentDisabled
+        }
+
+        applyHarnessCatalog(harnessCatalog)
+        onHarnessBindingDidChange?(actorTag, currentDisabled)
+        notifyWorkspaceStateChangedIfNeeded()
     }
 
     /// Применяет обновлённую конфигурацию каталога моделей LLM ко всем сессиям агентов рабочей области (AC-1, AC-4).
@@ -386,7 +478,7 @@ public final class WorkspaceViewModel {
         }
     }
 
-    /// Единый хелпер слияния свежесгенерированных плиток с текущим рантайм-состоянием списка (сохраняет пользовательские булавки `.configurable` и статус активности без дублирования циклов — `100% DRY`).
+    /// Единый хелпер слияния свежесгенерированных плиток с текущим рантайм-состоянием списка (сохраняет пользовательский порядок, булавки `.configurable` и статус активности без дублирования циклов — `100% DRY`).
     nonisolated private static func mergeRuntimeTileState(
         freshTiles: [InfoTileEntity],
         preservingFrom currentState: InfoTileListState<InfoTileEntity>,
@@ -402,19 +494,25 @@ public final class WorkspaceViewModel {
             merged = merged.withActivity(isActive: existing.isActive, topAccessory: existing.topAccessory)
             return merged
         }
-        return InfoTileListState(
-            items: mergedTiles,
-            selectedID: currentState.selectedID ?? fallbackSelectedID
+        return InfoTileListState.restoring(
+            from: currentState.makeSnapshot(),
+            defaultTiles: mergedTiles,
+            fallbackSelectedID: currentState.selectedID ?? fallbackSelectedID
         )
     }
 
-    /// Обрабатывает нажатие на верхний слот плитки (`+`) в колонке.
-    /// Для колонки `Models` открывает всплывающий поповер привязки моделей к модулю [THK]/[DEC]/[EXC] (AC-4).
+    /// Обрабатывает нажатие на верхний слот плитки (`+` / `checkmark`) в колонке:
+    /// - для колонки `Models` открывает всплывающий поповер привязки моделей к модулю `[THK]`/`[DEC]`/`[EXC]` (`AC-4`);
+    /// - для колонок вкладки `Harness` (`Rules / Skills`, `MCP`, `Hooks`) переключает привязку сущности к агенту (`AC-6`).
     public func handleColumnTileTopAccessoryTap(_ tile: InfoTileEntity, in column: WorkspaceTopColumnDescriptor) {
         if column.kind == .models {
             if let moduleKind = AgentModelModuleKind.moduleKind(fromTileID: tile.id) {
                 activeModelPopoverModule = moduleKind
             }
+            return
+        }
+        if column.tab == .harness {
+            toggleHarnessEntityBinding(id: tile.id, for: .mainAgent)
         }
     }
 

@@ -25,7 +25,10 @@ extension InfoTileTagCategory {
     /// SF Symbol категории чипа-тега.
     var systemImage: String {
         switch self {
+        case .scopeLocal: AppSymbols.tileTagScopeLocal
+        case .scopeGlobal: AppSymbols.tileTagScopeGlobal
         case .skills: AppSymbols.tileTagSkills
+        case .hooks: AppSymbols.tileTagHooks
         case .mcp: AppSymbols.tileTagMCP
         case .scripts: AppSymbols.tileTagScripts
         case .events: AppSymbols.tileTagEvents

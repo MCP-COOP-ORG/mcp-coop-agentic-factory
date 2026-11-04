@@ -21,6 +21,7 @@ public final class WorkspaceAgentSession: Identifiable {
     public let actorTag: AgentActorTag
     private var tabState: SegmentedTabState<WorkspaceTopTab>
     private var columnTilesByTabAndKind: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]]
+    private var lastRestoredColumnSnapshots: [String: [String: SessionTileListSnapshot]] = [:]
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
     public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
@@ -37,12 +38,11 @@ public final class WorkspaceAgentSession: Identifiable {
         tabState.selectedTab
     }
 
-    /// Возвращает упорядоченный список уникальных идентификаторов плиток хуков (`Pipeline -> Hooks` и `Harness -> Hooks`) для передачи в `AgentHookPayload`.
+    /// Возвращает упорядоченный список уникальных идентификаторов активных плиток хуков (`Pipeline -> Hooks`) для передачи в `AgentHookPayload`.
     public var activeHookTileIDs: [String] {
         let pipelineHooks = tileListState(for: .pipeline, kind: .hooks).items.map(\.id)
-        let harnessHooks = tileListState(for: .harness, kind: .hooks).items.map(\.id)
         var seen: Set<String> = []
-        return (pipelineHooks + harnessHooks).filter { seen.insert($0).inserted }
+        return pipelineHooks.filter { seen.insert($0).inserted }
     }
 
     public init(
@@ -117,9 +117,46 @@ public final class WorkspaceAgentSession: Identifiable {
         var tabMap = columnTilesByTabAndKind[tab] ?? [:]
         tabMap[kind] = newState
         columnTilesByTabAndKind[tab] = tabMap
+        lastRestoredColumnSnapshots[tab.rawValue, default: [:]][kind.rawValue] = newState.makeSnapshot()
     }
 
-    // MARK: - Сериализуемый слепок и восстановление состояния агента для сессии чата (AC-3, AC-5, AC-6)
+    /// Синхронизирует колонки `Harness` (`Rules / Skills`, `MCP`, `Hooks`) и `Pipeline` (`Hooks`, `MCP`)
+    /// с актуальным каталогом харнеса и множеством отключённых идентификаторов `disabledHarnessIDs`,
+    /// сохраняя пользовательские булавки (`Pin`), выбранный элемент и порядок `Drag-and-Drop` (`AC-6`, `AC-8`).
+    public func applyHarnessCatalog(
+        _ harnessCatalog: HarnessCatalogSnapshot,
+        disabledHarnessIDs: Set<String>
+    ) {
+        let rawColumns = WorkspaceSampleTileCatalog.makeHarnessAndPipelineColumnTiles(
+            for: actorTag,
+            harnessCatalog: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs
+        )
+        let targetColumns: [(WorkspaceTopTab, WorkspaceTopColumnKind)] = [
+            (.harness, .rulesAndSkills),
+            (.harness, .mcp),
+            (.harness, .hooks),
+            (.pipeline, .hooks),
+            (.pipeline, .mcp)
+        ]
+
+        for (tab, kind) in targetColumns {
+            let freshTiles = rawColumns[tab]?[kind] ?? []
+            let currentState = tileListState(for: tab, kind: kind)
+            let snapshotToRestore = !currentState.items.isEmpty
+                ? currentState.makeSnapshot()
+                : lastRestoredColumnSnapshots[tab.rawValue]?[kind.rawValue]
+            let restoredState = InfoTileListState.restoring(
+                from: snapshotToRestore,
+                defaultTiles: freshTiles
+            )
+            var tabMap = columnTilesByTabAndKind[tab] ?? [:]
+            tabMap[kind] = restoredState
+            columnTilesByTabAndKind[tab] = tabMap
+        }
+    }
+
+    // MARK: - Сериализуемый слепок и восстановление состояния агента для сессии чата (AC-3, AC-5, AC-6, AC-8)
 
     /// Создаёт сериализуемый слепок состояния агента (активная вкладка, порядок и булавки всех колонок, черновик промпта).
     public func makeSessionSnapshot() -> SessionAgentWorkspaceSnapshot {
@@ -128,7 +165,11 @@ public final class WorkspaceAgentSession: Identifiable {
             guard let kindsMap = columnTilesByTabAndKind[tab] else { continue }
             var kindSnapshots: [String: SessionTileListSnapshot] = [:]
             for (kind, state) in kindsMap {
-                kindSnapshots[kind.rawValue] = state.makeSnapshot()
+                if state.items.isEmpty, let preserved = lastRestoredColumnSnapshots[tab.rawValue]?[kind.rawValue] {
+                    kindSnapshots[kind.rawValue] = preserved
+                } else {
+                    kindSnapshots[kind.rawValue] = state.makeSnapshot()
+                }
             }
             serializedColumns[tab.rawValue] = kindSnapshots
         }
@@ -142,15 +183,23 @@ public final class WorkspaceAgentSession: Identifiable {
     /// Восстанавливает состояние агента из сохранённого слепка сессии (либо сбрасывает к чистым дефолтным значениям при `snapshot == nil` для нового чата).
     public func applySessionSnapshot(
         _ snapshot: SessionAgentWorkspaceSnapshot?,
-        modelCatalog: LLMModelCatalogConfiguration
+        modelCatalog: LLMModelCatalogConfiguration,
+        harnessCatalog: HarnessCatalogSnapshot = .empty,
+        disabledHarnessIDs: Set<String> = []
     ) {
-        let defaultColumns = Self.makeDefaultColumnTiles(for: actorTag)
+        let defaultColumns = Self.makeDefaultColumnTiles(
+            for: actorTag,
+            harnessCatalog: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            modelCatalog: modelCatalog
+        )
         let freshModelTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
             for: actorTag,
             catalog: modelCatalog
         )
 
         guard let snapshot else {
+            lastRestoredColumnSnapshots = [:]
             tabState.select(.pipeline)
             var resetColumns = defaultColumns
             var pipelineMap = resetColumns[.pipeline] ?? [:]
@@ -161,6 +210,8 @@ public final class WorkspaceAgentSession: Identifiable {
             promptComposerViewModel.clearPendingAttachments()
             return
         }
+
+        lastRestoredColumnSnapshots = snapshot.columnTilesByTabAndKind
 
         if let restoredTab = WorkspaceTopTab(rawValue: snapshot.selectedTabRawValue) {
             tabState.select(restoredTab)
@@ -190,8 +241,16 @@ public final class WorkspaceAgentSession: Identifiable {
     // MARK: - Канонические стартовые наборы плиток по умолчанию (Zero Magic в View / 100% DRY)
 
     nonisolated public static func makeDefaultColumnTiles(
-        for actorTag: AgentActorTag
+        for actorTag: AgentActorTag,
+        harnessCatalog: HarnessCatalogSnapshot = .empty,
+        disabledHarnessIDs: Set<String> = [],
+        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
-        WorkspaceSampleTileCatalog.makeDefaultColumnTiles(for: actorTag)
+        WorkspaceSampleTileCatalog.makeDefaultColumnTiles(
+            for: actorTag,
+            harnessCatalog: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            modelCatalog: modelCatalog
+        )
     }
 }

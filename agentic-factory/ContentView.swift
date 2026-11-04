@@ -186,6 +186,9 @@ private struct RootSplitView: View {
         coordinator.onAgentCatalogDidChange = { [weak workspaceVM] configuration in
             workspaceVM?.applyAgentCatalogConfiguration(configuration)
         }
+        coordinator.onHarnessCatalogDidChange = { [weak workspaceVM] catalog in
+            workspaceVM?.applyHarnessCatalog(catalog)
+        }
         coordinator.onModelCatalogDidChange = { [weak workspaceVM] configuration in
             workspaceVM?.applyModelCatalogConfiguration(configuration)
         }
@@ -212,6 +215,9 @@ private struct RootSplitView: View {
                 for: actorTag,
                 module: module
             )
+        }
+        workspaceVM.onHarnessBindingDidChange = { [weak coordinator] actorTag, disabledIDs in
+            coordinator?.setHarnessDisabledIDs(disabledIDs, for: actorTag)
         }
         workspaceVM.onWorkspaceStateDidChange = { [weak coordinator] snapshot in
             coordinator?.saveActiveSessionWorkspaceSnapshot(snapshot)
@@ -305,6 +311,8 @@ private struct RootSplitView: View {
         }
         coordinator.loadAgentCatalog()
         coordinator.loadModelCatalog()
+        coordinator.refreshActiveSessionHarness()
+        workspaceVM.applyHarnessCatalog(coordinator.activeHarnessCatalog)
         let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs
         Task {
             await coordinator.bootstrapInitialCatalogAndSession(activeHookTileIDs: initialHookIDs)

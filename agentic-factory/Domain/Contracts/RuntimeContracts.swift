@@ -138,6 +138,14 @@ nonisolated public protocol WorkspaceChangesScanning: Sendable {
     func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult
 }
 
+/// Контракт обнаружения и мульти-форматного парсинга глобального (`~/.mcp-coop/`) и локального (папка проекта) харнеса (`Rules`, `Skills`, `Hooks`, `MCP` — `AC-1 .. AC-5`).
+nonisolated public protocol WorkspaceHarnessScanning: Sendable {
+    func scanHarness(
+        workspaceAuthority: WorkspaceAuthority?,
+        homeDirectoryURL: URL
+    ) -> HarnessCatalogSnapshot
+}
+
 // MARK: - AC-3, AC-4, AC-6, AC-7: Контракт Zero-Trust карантинного хранилища артефактов сессии (SessionArtifactStoring)
 
 /// Результат пакетного прикрепления или сканирования артефактов сессии (`SessionArtifactStoring` — `AC-3`, `AC-4`, `AC-6`, `AC-7`).

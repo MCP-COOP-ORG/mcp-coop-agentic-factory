@@ -203,17 +203,21 @@ nonisolated public struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashabl
     public var agentsByCode: [String: SessionAgentWorkspaceSnapshot]
     /// Изолированные для данного чата цепочки моделей `[agentCode: [moduleRawValue: [modelUUID]]]` (`AC-2`).
     public var moduleChainsByAgent: [String: [String: [UUID]]]?
+    /// Изолированные для данного чата явно отключённые пользователем идентификаторы харнеса `[agentCode: [harnessID]]` (`AC-6`, `AC-8`).
+    public var disabledHarnessIDsByAgent: [String: [String]]?
 
     public init(
         selectedAgentCode: String = AgentActorTag.mainAgent.code,
         agentListSnapshot: SessionTileListSnapshot? = nil,
         agentsByCode: [String: SessionAgentWorkspaceSnapshot] = [:],
-        moduleChainsByAgent: [String: [String: [UUID]]]? = nil
+        moduleChainsByAgent: [String: [String: [UUID]]]? = nil,
+        disabledHarnessIDsByAgent: [String: [String]]? = nil
     ) {
         self.selectedAgentCode = selectedAgentCode
         self.agentListSnapshot = agentListSnapshot
         self.agentsByCode = agentsByCode
         self.moduleChainsByAgent = moduleChainsByAgent
+        self.disabledHarnessIDsByAgent = disabledHarnessIDsByAgent
     }
 }
 

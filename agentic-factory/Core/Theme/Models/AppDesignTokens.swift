@@ -59,7 +59,10 @@ nonisolated public enum AppSymbols {
     public static let tilePinOutline = "pin"
     public static let tileInfo = "info.circle"
     // Иконки чипов-тегов
+    public static let tileTagScopeLocal = "folder.fill"
+    public static let tileTagScopeGlobal = "globe"
     public static let tileTagSkills = "bolt.fill"
+    public static let tileTagHooks = workspaceColumnHooks
     public static let tileTagMCP = "server.rack"
     public static let tileTagScripts = "terminal.fill"
     public static let tileTagEvents = "bell.fill"

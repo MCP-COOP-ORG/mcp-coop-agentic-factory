@@ -148,6 +148,14 @@ public enum AppStrings {
         )
     }
 
+    public static var tileRemoveTooltip: String {
+        LanguageManager.shared.localized(
+            "tile.remove.tooltip",
+            defaultValue: "Remove",
+            comment: "Tooltip for the top-right checkmark button on an enabled harness info tile"
+        )
+    }
+
     public static var tileInfoTooltip: String {
         LanguageManager.shared.localized(
             "tile.info.tooltip",

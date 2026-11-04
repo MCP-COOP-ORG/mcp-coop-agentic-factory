@@ -189,23 +189,43 @@ final class WorkspaceUITests: BaseUITestCase {
             XCTAssertTrue(statusSlot.exists, "У плитки агента \(code) должен отображаться слот статуса")
         }
 
-        let tileID = UITestTokens.SampleTiles.pipelinePreToolHookTileID
-        let addButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + tileID].firstMatch
-        XCTAssertTrue(addButton.exists, "У плитки хука в правой колонке должна быть кнопка добавления +")
-
-        let scriptsChip = app.descendants(matching: .any)[
-            UITestTokens.IDs.infoTileTagItemPrefix + tileID + "." + UITestTokens.SampleTiles.scriptsTagID
+        // Проверяем 4 чип-тега реального харнеса на карточке [MA] (Skills, Rules, Hooks, MCP — AC-7)
+        let mainCode = UITestTokens.SampleTiles.mainAgentCode
+        let skillsChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + mainCode + "." + UITestTokens.SampleTiles.skillsTagID
         ].firstMatch
-        XCTAssertTrue(scriptsChip.exists, "Чип-тег Scripts должен отображаться в нижнем ряду плитки хука")
-        XCTAssertEqual(scriptsChip.label, UITestTokens.SampleTiles.preToolScriptsChipLabel)
+        let rulesChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + mainCode + "." + UITestTokens.SampleTiles.rulesTagID
+        ].firstMatch
+        let hooksChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + mainCode + "." + UITestTokens.SampleTiles.hooksTagID
+        ].firstMatch
+        let mcpChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + mainCode + "." + UITestTokens.SampleTiles.mcpTagID
+        ].firstMatch
+        XCTAssertTrue(skillsChip.exists, "Чип-тег Skills должен отображаться в нижнем ряду плитки [MA]")
+        XCTAssertTrue(rulesChip.exists, "Чип-тег Rules должен отображаться в нижнем ряду плитки [MA]")
+        XCTAssertTrue(hooksChip.exists, "Чип-тег Hooks должен отображаться в нижнем ряду плитки [MA]")
+        XCTAssertTrue(mcpChip.exists, "Чип-тег MCP должен отображаться в нижнем ряду плитки [MA]")
+        XCTAssertEqual(skillsChip.label, UITestTokens.SampleTiles.zeroSkillsChipLabel)
+        XCTAssertEqual(rulesChip.label, UITestTokens.SampleTiles.zeroRulesChipLabel)
+        XCTAssertEqual(hooksChip.label, UITestTokens.SampleTiles.zeroHooksChipLabel)
+        XCTAssertEqual(mcpChip.label, UITestTokens.SampleTiles.zeroMCPChipLabel)
 
         // Проверяем плитки когнитивных модулей [THK], [DEC], [EXC] в колонке Pipeline -> Models и открытие поповера по + (AC-1, AC-4)
-        let thkAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + UITestTokens.SampleTiles.pipelineModelThkTileID].firstMatch
+        let thkTileID = UITestTokens.SampleTiles.pipelineModelThkTileID
+        let thkAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + thkTileID].firstMatch
         let decAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + UITestTokens.SampleTiles.pipelineModelDecTileID].firstMatch
         let excAddButton = app.buttons[UITestTokens.IDs.infoTileTopAccessoryPrefix + UITestTokens.SampleTiles.pipelineModelExcTileID].firstMatch
         XCTAssertTrue(thkAddButton.exists, "У плитки модуля [THK] должна быть кнопка +")
         XCTAssertTrue(decAddButton.exists, "У плитки модуля [DEC] должна быть кнопка +")
         XCTAssertTrue(excAddButton.exists, "У плитки модуля [EXC] должна быть кнопка +")
+
+        let thkModelsChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + thkTileID + "." + UITestTokens.SampleTiles.modelsTagID
+        ].firstMatch
+        XCTAssertTrue(thkModelsChip.exists, "Чип-тег Models должен отображаться в нижнем ряду плитки [THK]")
+        XCTAssertEqual(thkModelsChip.label, UITestTokens.SampleTiles.zeroModelsChipLabel)
 
         thkAddButton.click()
         let modelPopover = app.descendants(matching: .any)[UITestTokens.IDs.workspaceModelPopover].firstMatch

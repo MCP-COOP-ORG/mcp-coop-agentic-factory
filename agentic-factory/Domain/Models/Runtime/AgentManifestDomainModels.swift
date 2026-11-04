@@ -105,10 +105,29 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
     public var systemPrompt: String
     public var capabilities: AgentCapabilityFlags
     public var boundSkills: [String]
+    public var boundRules: [String]
     public var boundMCPServers: [String]
     public var boundHooks: [String]
+    public var disabledHarnessIDs: [String]
     public var harnessCommands: [AgentHarnessCommandDescriptor]
     public var updatedAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case actorTag
+        case name
+        case version
+        case description
+        case systemPrompt
+        case capabilities
+        case boundSkills
+        case boundRules
+        case boundMCPServers
+        case boundHooks
+        case disabledHarnessIDs
+        case harnessCommands
+        case updatedAt
+    }
 
     public init(
         id: String,
@@ -119,8 +138,10 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         systemPrompt: String,
         capabilities: AgentCapabilityFlags = AgentCapabilityFlags(),
         boundSkills: [String] = [],
+        boundRules: [String] = [],
         boundMCPServers: [String] = [],
         boundHooks: [String] = [],
+        disabledHarnessIDs: [String] = [],
         harnessCommands: [AgentHarnessCommandDescriptor] = [],
         updatedAt: Date = Date()
     ) {
@@ -132,10 +153,30 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         self.systemPrompt = systemPrompt
         self.capabilities = capabilities
         self.boundSkills = boundSkills
+        self.boundRules = boundRules
         self.boundMCPServers = boundMCPServers
         self.boundHooks = boundHooks
+        self.disabledHarnessIDs = disabledHarnessIDs
         self.harnessCommands = harnessCommands
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.actorTag = try container.decode(AgentActorTag.self, forKey: .actorTag)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.version = try container.decodeIfPresent(String.self, forKey: .version) ?? Self.defaultSchemaVersion
+        self.description = try container.decode(String.self, forKey: .description)
+        self.systemPrompt = try container.decode(String.self, forKey: .systemPrompt)
+        self.capabilities = try container.decodeIfPresent(AgentCapabilityFlags.self, forKey: .capabilities) ?? AgentCapabilityFlags()
+        self.boundSkills = try container.decodeIfPresent([String].self, forKey: .boundSkills) ?? []
+        self.boundRules = try container.decodeIfPresent([String].self, forKey: .boundRules) ?? []
+        self.boundMCPServers = try container.decodeIfPresent([String].self, forKey: .boundMCPServers) ?? []
+        self.boundHooks = try container.decodeIfPresent([String].self, forKey: .boundHooks) ?? []
+        self.disabledHarnessIDs = try container.decodeIfPresent([String].self, forKey: .disabledHarnessIDs) ?? []
+        self.harnessCommands = try container.decodeIfPresent([AgentHarnessCommandDescriptor].self, forKey: .harnessCommands) ?? []
+        self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date(timeIntervalSince1970: 0)
     }
 
     /// Фабрика дефолтного минимального манифеста для указанной роли агента (без фейковых привязок: `boundSkills = []`, `boundMCPServers = []`).

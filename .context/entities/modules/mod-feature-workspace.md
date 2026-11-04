@@ -27,6 +27,8 @@ relations:
     target: "contract:inspector.changes-worktree"
   - type: "IMPLEMENTS"
     target: "contract:inspector.artifacts-context"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.harness-discovery"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"

@@ -1922,6 +1922,24 @@
         }
       }
     },
+    "tile.remove.tooltip" : {
+      "comment" : "Tooltip for the top-right checkmark button on an enabled harness info tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отключить"
+          }
+        }
+      }
+    },
     "tile.info.tooltip" : {
       "comment" : "Tooltip for the bottom-right info (i) button on an info tile",
       "extractionState" : "manual",

@@ -219,7 +219,7 @@ struct WorkspaceViewModelTests {
     func defaultTileCatalogDomainInvariants() {
         let viewModel = WorkspaceViewModel()
 
-        // 1. В колонке Agents по умолчанию ровно 1 агент: [MA] Orchestrator с честными Skills (0) и MCP (0) (AC-1, AC-4)
+        // 1. В колонке Agents по умолчанию ровно 1 агент: [MA] Orchestrator с 4 бейджами харнеса (Skills, Rules, Hooks, MCP) со стартовыми нулями (AC-1, AC-4, AC-7)
         let agentTiles = viewModel.agentTileListState.items
         #expect(agentTiles.count == AgentActorTag.defaultWorkspaceAgents.count)
         #expect(agentTiles.allSatisfy { $0.kind == .agent })
@@ -228,7 +228,7 @@ struct WorkspaceViewModelTests {
         #expect(agentTiles[0].pinMode == .pinnedLocked)
         #expect(agentTiles[0].isActive == true)
         #expect(agentTiles[0].topAccessory == .activityRing(activeCount: nil, isSpinning: false))
-        #expect(agentTiles[0].tags.map(\.category) == [.skills, .mcp])
+        #expect(agentTiles[0].tags.map(\.category) == [.skills, .rules, .hooks, .mcp])
         #expect(agentTiles[0].tags.allSatisfy { $0.count == 0 && $0.detailItems.isEmpty })
         #expect(agentTiles[0].infoTooltip?.contains(AgentActorTag.defaultMainAgentRoleTitle) == true)
 
@@ -258,13 +258,30 @@ struct WorkspaceViewModelTests {
             }
         }
 
-        // 3. В колонках Hooks (Pipeline и Harness) ровно по 5 плиток без избыточного [HOOK] бейджа
+        // 3. До вызова applyHarnessCatalog колонки Hooks, MCP и Rules/Skills честно пусты (0 элементов — Honest Runtime AC-1)
+        let initialPipelineHooks = session.tileListState(for: .pipeline, kind: .hooks).items
+        let initialHarnessHooks = session.tileListState(for: .harness, kind: .hooks).items
+        let initialPipelineMCP = session.tileListState(for: .pipeline, kind: .mcp).items
+        let initialHarnessMCP = session.tileListState(for: .harness, kind: .mcp).items
+        let initialHarnessRulesAndSkills = session.tileListState(for: .harness, kind: .rulesAndSkills).items
+        #expect(initialPipelineHooks.isEmpty)
+        #expect(initialHarnessHooks.isEmpty)
+        #expect(initialPipelineMCP.isEmpty)
+        #expect(initialHarnessMCP.isEmpty)
+        #expect(initialHarnessRulesAndSkills.isEmpty)
+
+        // Применяем обнаруженный слепок каталога харнеса WorkspaceSampleTileCatalog.makeSampleHarnessCatalog()
+        viewModel.applyHarnessCatalog(WorkspaceSampleTileCatalog.makeSampleHarnessCatalog())
         let pipelineHooks = session.tileListState(for: .pipeline, kind: .hooks).items
         let harnessHooks = session.tileListState(for: .harness, kind: .hooks).items
         #expect(pipelineHooks.count == 5)
         #expect(harnessHooks.count == 5)
         #expect(pipelineHooks.allSatisfy { $0.codeBadge == nil })
         #expect(harnessHooks.allSatisfy { $0.codeBadge == nil })
+
+        let updatedAgentTiles = viewModel.agentTileListState.items
+        #expect(updatedAgentTiles[0].tags.map(\.category) == [.skills, .rules, .hooks, .mcp])
+        #expect(updatedAgentTiles[0].tags.map(\.count) == [2, 1, 5, 2])
 
         // 4. В колонке Models бейджи строго [THK], [DEC], [EXC], причём [THK] закреплён наверху (.pinnedLocked), а чип второй строки имеет категорию .models
         let modelTiles = session.tileListState(for: .pipeline, kind: .models).items
@@ -278,9 +295,10 @@ struct WorkspaceViewModelTests {
         }
     }
 
-    @Test("Assigns tile kinds per column and gives every non-agent tile an add (+) accessory with unique tag categories")
+    @Test("Assigns tile kinds per column, assigns checkmark in Harness, activityRing in Pipeline Hooks/MCP, plus in Models/Context, and verifies leading scope tags")
     func tileKindsAndAddAccessoriesPerColumn() {
         let viewModel = WorkspaceViewModel()
+        viewModel.applyHarnessCatalog(WorkspaceSampleTileCatalog.makeSampleHarnessCatalog())
         let session = viewModel.activeSession
         let expectedKinds: [(WorkspaceTopTab, WorkspaceTopColumnKind, InfoTileKind)] = [
             (.pipeline, .hooks, .hook),
@@ -297,11 +315,107 @@ struct WorkspaceViewModelTests {
             #expect(!tiles.isEmpty)
             for tile in tiles {
                 #expect(tile.kind == expectedKind)
-                #expect(tile.topAccessory == .icon(systemName: AppSymbols.plus))
+                if tab == .harness {
+                    #expect(tile.topAccessory == .icon(systemName: AppSymbols.checkmark))
+                    #expect(tile.tags.first?.category == .scopeLocal || tile.tags.first?.category == .scopeGlobal)
+                } else if tab == .pipeline && (column == .hooks || column == .mcp) {
+                    #expect(tile.topAccessory == .activityRing(activeCount: nil, isSpinning: false))
+                    #expect(tile.tags.first?.category == .scopeLocal || tile.tags.first?.category == .scopeGlobal)
+                } else {
+                    #expect(tile.topAccessory == .icon(systemName: AppSymbols.plus))
+                }
                 #expect(Set(tile.tags.map(\.id)).count == tile.tags.count)
                 #expect(tile.tags.allSatisfy { $0.id == $0.category.rawValue })
             }
         }
+    }
+
+    @Test("AC-5, AC-6, AC-7, AC-8: Toggles harness entity binding (checkmark <-> +), filters Pipeline columns, updates 4 [MA] badges, and persists disabledHarnessIDsByAgent in snapshot")
+    func harnessBindingToggleAndSnapshotPersistence() throws {
+        let viewModel = WorkspaceViewModel()
+        let sampleCatalog = WorkspaceSampleTileCatalog.makeSampleHarnessCatalog()
+        viewModel.applyHarnessCatalog(sampleCatalog)
+
+        // Изначально все сущности включены: бейджи [MA] равны [2, 1, 5, 2] (Skills (2), Rules (1), Hooks (5), MCP (2))
+        let initialAgentTiles = viewModel.agentTileListState.items
+        #expect(initialAgentTiles[0].tags.map(\.category) == [.skills, .rules, .hooks, .mcp])
+        #expect(initialAgentTiles[0].tags.map(\.count) == [2, 1, 5, 2])
+        #expect(viewModel.activeSession.tileListState(for: .pipeline, kind: .hooks).items.count == 5)
+        #expect(viewModel.activeSession.tileListState(for: .pipeline, kind: .mcp).items.count == 2)
+
+        let harnessHooksColumn = WorkspaceTopColumnDescriptor(index: 0, tab: .harness, kind: .hooks)
+        let harnessMCPColumn = WorkspaceTopColumnDescriptor(index: 1, tab: .harness, kind: .mcp)
+        let harnessRulesSkillsColumn = WorkspaceTopColumnDescriptor(index: 2, tab: .harness, kind: .rulesAndSkills)
+
+        let hookTileToToggle = try #require(viewModel.activeSession.tileListState(for: .harness, kind: .hooks).items.first)
+        let mcpTileToToggle = try #require(viewModel.activeSession.tileListState(for: .harness, kind: .mcp).items.first)
+        let expectedSkillBadge = InfoTileSyntaxTokens.formatBracketedCode(HarnessTokens.skillCodeBadge)
+        let rulesSkillsItems = viewModel.activeSession.tileListState(for: .harness, kind: .rulesAndSkills).items
+        let skillTileToToggle = try #require(rulesSkillsItems.first(where: { $0.codeBadge == expectedSkillBadge }))
+
+        // Кликаем по верхнему слоту плитки (checkmark -> +) для хука, MCP и скилла
+        viewModel.handleColumnTileTopAccessoryTap(hookTileToToggle, in: harnessHooksColumn)
+        viewModel.handleColumnTileTopAccessoryTap(mcpTileToToggle, in: harnessMCPColumn)
+        viewModel.handleColumnTileTopAccessoryTap(skillTileToToggle, in: harnessRulesSkillsColumn)
+
+        // 1. Проверяем, что в Harness их иконка переключилась на AppSymbols.plus
+        let updatedHarnessHooks = viewModel.activeSession.tileListState(for: .harness, kind: .hooks).items
+        let updatedHarnessMCP = viewModel.activeSession.tileListState(for: .harness, kind: .mcp).items
+        let updatedHarnessRulesSkills = viewModel.activeSession.tileListState(for: .harness, kind: .rulesAndSkills).items
+
+        let toggledHookHarness = try #require(updatedHarnessHooks.first(where: { $0.id == hookTileToToggle.id }))
+        let toggledMCPHarness = try #require(updatedHarnessMCP.first(where: { $0.id == mcpTileToToggle.id }))
+        let toggledSkillHarness = try #require(updatedHarnessRulesSkills.first(where: { $0.id == skillTileToToggle.id }))
+
+        #expect(toggledHookHarness.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(toggledMCPHarness.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(toggledSkillHarness.topAccessory == .icon(systemName: AppSymbols.plus))
+
+        // 2. Проверяем, что отключённые хук и MCP исчезли из Pipeline (Hooks: 4, MCP: 1)
+        let updatedPipelineHooks = viewModel.activeSession.tileListState(for: .pipeline, kind: .hooks).items
+        let updatedPipelineMCP = viewModel.activeSession.tileListState(for: .pipeline, kind: .mcp).items
+        #expect(updatedPipelineHooks.count == 4)
+        #expect(!updatedPipelineHooks.contains(where: { $0.id == hookTileToToggle.id }))
+        #expect(updatedPipelineMCP.count == 1)
+        #expect(!updatedPipelineMCP.contains(where: { $0.id == mcpTileToToggle.id }))
+
+        // 3. Проверяем, что 4 бейджа [MA] уменьшились до [1, 1, 4, 1] (Skills (1), Rules (1), Hooks (4), MCP (1))
+        let updatedAgentTiles = viewModel.agentTileListState.items
+        #expect(updatedAgentTiles[0].tags.map(\.count) == [1, 1, 4, 1])
+
+        // 4. Проверяем персистентность: сохраняем слепок SessionWorkspaceSnapshot и восстанавливаем в новом WorkspaceViewModel
+        let snapshot = viewModel.makeWorkspaceSnapshot()
+        let disabledIDs = try #require(snapshot.disabledHarnessIDsByAgent?[AgentActorTag.mainAgent.code])
+        #expect(disabledIDs.count == 3)
+        #expect(disabledIDs.contains(hookTileToToggle.id))
+        #expect(disabledIDs.contains(mcpTileToToggle.id))
+        #expect(disabledIDs.contains(skillTileToToggle.id))
+
+        let restoredViewModel = WorkspaceViewModel()
+        restoredViewModel.applyWorkspaceSnapshot(snapshot)
+        restoredViewModel.applyHarnessCatalog(sampleCatalog)
+
+        let restoredAgentTiles = restoredViewModel.agentTileListState.items
+        #expect(restoredAgentTiles[0].tags.map(\.count) == [1, 1, 4, 1])
+
+        let restoredPipelineHooks = restoredViewModel.activeSession.tileListState(for: .pipeline, kind: .hooks).items
+        let restoredPipelineMCP = restoredViewModel.activeSession.tileListState(for: .pipeline, kind: .mcp).items
+        #expect(restoredPipelineHooks.count == 4)
+        #expect(!restoredPipelineHooks.contains(where: { $0.id == hookTileToToggle.id }))
+        #expect(restoredPipelineMCP.count == 1)
+        #expect(!restoredPipelineMCP.contains(where: { $0.id == mcpTileToToggle.id }))
+
+        let restoredHarnessHooks = restoredViewModel.activeSession.tileListState(for: .harness, kind: .hooks).items
+        let restoredHarnessMCP = restoredViewModel.activeSession.tileListState(for: .harness, kind: .mcp).items
+        let restoredHarnessRulesSkills = restoredViewModel.activeSession.tileListState(for: .harness, kind: .rulesAndSkills).items
+
+        let restoredToggledHook = try #require(restoredHarnessHooks.first(where: { $0.id == hookTileToToggle.id }))
+        let restoredToggledMCP = try #require(restoredHarnessMCP.first(where: { $0.id == mcpTileToToggle.id }))
+        let restoredToggledSkill = try #require(restoredHarnessRulesSkills.first(where: { $0.id == skillTileToToggle.id }))
+
+        #expect(restoredToggledHook.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(restoredToggledMCP.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(restoredToggledSkill.topAccessory == .icon(systemName: AppSymbols.plus))
     }
 
     @Test("Formats column count suffix and maps tile statuses to the shared log icons")

@@ -16,16 +16,11 @@ public enum WorkspaceSampleTileCatalog {
     // MARK: - Заголовки тегов (идентификатор и иконка берутся из `InfoTileTagCategory`)
 
     private enum TagTokens {
-        nonisolated static let skillsLabel = "Skills"
-        nonisolated static let mcpLabel = "MCP"
-        nonisolated static let scriptsLabel = "Scripts"
-        nonisolated static let eventsLabel = "Events"
-        nonisolated static let commandsLabel = "Commands"
-        nonisolated static let schemasLabel = "Schemas"
+        nonisolated static let skillsLabel = HarnessTokens.skillsTagLabel
+        nonisolated static let rulesLabel = HarnessTokens.rulesTagLabel
+        nonisolated static let hooksLabel = HarnessTokens.hooksTagLabel
+        nonisolated static let mcpLabel = HarnessTokens.mcpTagLabel
         nonisolated static let sizeLabel = "Size"
-        nonisolated static let rulesLabel = "Rules"
-        nonisolated static let specsLabel = "Specs"
-        nonisolated static let suitesLabel = "Suites"
         nonisolated static let docsLabel = "Docs"
         nonisolated static let modulesLabel = "Modules"
     }
@@ -44,39 +39,81 @@ public enum WorkspaceSampleTileCatalog {
         }
     }
 
-    // MARK: - Константы правых колонок (Pipeline / Harness / Context)
+    // MARK: - Константы правых колонок (Context & Sample Harness Catalog для Unit-тестов)
 
     private enum ColumnSampleTokens {
-        nonisolated static let preToolHookTitle = "Pre-Tool Guard"
-        nonisolated static let postBuildHookTitle = "Post-Build Verifier"
-        nonisolated static let contextSyncHookTitle = "Context Graph Sync"
-        nonisolated static let secretScannerHookTitle = "Secret Leak Scanner"
-        nonisolated static let auditLoggerHookTitle = "Audit Trail Logger"
-        nonisolated static let preCommitHookTitle = "Pre-Commit Sanitizer"
-        nonisolated static let contextGuardHookTitle = "Context Memory Guard"
+        nonisolated static let sampleAgentsRuleTitle = "AGENTS.md"
+        nonisolated static let sampleAgentsRulePath = "~/project/AGENTS.md"
+        nonisolated static let sampleAgentsRuleTokens = 2_400
+        nonisolated static let sampleCleanArchSkillTitle = "Clean Architecture & SOLID"
+        nonisolated static let sampleCleanArchSkillPath = "~/project/.agents/skills/clean-arch/SKILL.md"
+        nonisolated static let sampleTestingSkillTitle = "Swift Testing & XCUITest"
+        nonisolated static let sampleTestingSkillPath = "~/.mcp-coop/config/skills/testing/SKILL.md"
 
-        nonisolated static let xcodeMCPTitle = "xcode-tools"
-        nonisolated static let gitMCPTitle = "git-workspace"
-        nonisolated static let fsMCPTitle = "fs-indexer"
+        nonisolated static let sampleXcodeMCPTitle = "xcode-tools"
+        nonisolated static let sampleGitMCPTitle = "git-workspace"
+        nonisolated static let sampleMCPConfigPath = "~/project/.mcp.json"
 
-        nonisolated static let cleanArchSkillTitle = "Clean Architecture & SOLID"
-        nonisolated static let liquidGlassSkillTitle = "macOS 26 Liquid Glass UI"
-        nonisolated static let testingSkillTitle = "Swift Testing & XCUITest"
+        nonisolated static let sampleHooksConfigPath = "~/project/.agents/hooks.json"
+        nonisolated static let sampleHookGroupName = "safety-gates"
 
         nonisolated static let contextArchitectureTitle = "Architecture & Product Spec"
         nonisolated static let contextArchitectureTokensValue = "18K"
         nonisolated static let contextSessionMemoryTitle = "Active Workspace Graph"
 
-        nonisolated static let singleCount = 1
-        nonisolated static let pairCount = 2
         nonisolated static let tripleCount = 3
         nonisolated static let quadCount = 4
-        nonisolated static let fiveCount = 5
-        nonisolated static let sixCount = 6
-        nonisolated static let xcodeSchemasCount = 38
+        nonisolated static let sampleHookTimeoutSeconds = 10
     }
 
-    // MARK: - Генерация плиток колонки Agents (AC-1, AC-4)
+    // MARK: - Генерация плиток колонки Agents и 4 бейджей харнеса [MA] (AC-1, AC-4, AC-7)
+
+    /// Формирует 4 канонических бейджа харнеса (`Skills (N)`, `Rules (N)`, `Hooks (N)`, `MCP (N)`) из манифеста агента (`AC-7`).
+    nonisolated public static func makeAgentTags(
+        from manifest: AgentManifestDescriptor
+    ) -> [InfoTileTagItem] {
+        [
+            InfoTileTagItem(
+                category: .skills,
+                label: TagTokens.skillsLabel,
+                count: manifest.boundSkills.count,
+                detailItems: manifest.boundSkills
+            ),
+            InfoTileTagItem(
+                category: .rules,
+                label: TagTokens.rulesLabel,
+                count: manifest.boundRules.count,
+                detailItems: manifest.boundRules
+            ),
+            InfoTileTagItem(
+                category: .hooks,
+                label: TagTokens.hooksLabel,
+                count: manifest.boundHooks.count,
+                detailItems: manifest.boundHooks
+            ),
+            InfoTileTagItem(
+                category: .mcp,
+                label: TagTokens.mcpLabel,
+                count: manifest.boundMCPServers.count,
+                detailItems: manifest.boundMCPServers
+            )
+        ]
+    }
+
+    /// Синхронизирует привязанные сущности харнеса (`boundSkills`, `boundRules`, `boundHooks`, `boundMCPServers`, `disabledHarnessIDs`)
+    /// в манифесте указанного агента (по умолчанию `[MA]`) на основе обнаруженного `HarnessCatalogSnapshot` (`AC-6`, `AC-7`, `AC-8`).
+    nonisolated public static func updatingMainAgentHarnessBindings(
+        in catalog: AgentCatalogConfiguration,
+        harnessCatalog: HarnessCatalogSnapshot,
+        disabledHarnessIDs: Set<String>,
+        for actorTag: AgentActorTag = .mainAgent
+    ) -> AgentCatalogConfiguration {
+        catalog.updatingHarnessBindings(
+            from: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            for: actorTag
+        )
+    }
 
     nonisolated public static func makeDefaultAgentTiles(
         for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
@@ -86,20 +123,7 @@ public enum WorkspaceSampleTileCatalog {
 
         return agents.map { agent in
             let manifest = catalog.manifest(for: agent)
-            let tags: [InfoTileTagItem] = [
-                InfoTileTagItem(
-                    category: .skills,
-                    label: TagTokens.skillsLabel,
-                    count: manifest.boundSkills.count,
-                    detailItems: manifest.boundSkills
-                ),
-                InfoTileTagItem(
-                    category: .mcp,
-                    label: TagTokens.mcpLabel,
-                    count: manifest.boundMCPServers.count,
-                    detailItems: manifest.boundMCPServers
-                )
-            ]
+            let tags = makeAgentTags(from: manifest)
             let topAccessory: InfoTileTopAccessory
             switch agent {
             case .mainAgent:
@@ -126,7 +150,7 @@ public enum WorkspaceSampleTileCatalog {
         }
     }
 
-    // MARK: - Генерация плиток правых колонок (Pipeline / Harness / Context)
+    // MARK: - Генерация плиток правых колонок (Pipeline / Harness / Context — AC-1, AC-5, AC-6)
 
     nonisolated private static func makeInactiveColumnTile(
         kind: InfoTileKind,
@@ -146,6 +170,45 @@ public enum WorkspaceSampleTileCatalog {
             topAccessory: .icon(systemName: AppSymbols.plus),
             bottomAccessory: .info,
             tags: tags
+        )
+    }
+
+    /// Проецирует обнаруженную сущность харнеса (`Rule`, `Skill`, `HookEvent`, `MCPServer`) в плитку вкладки `Harness`
+    /// с ведущим чипом `Local` / `Global` (`tags[0]`) и переключателем `checkmark` (включено) / `+` (отключено) в `topAccessory` (`AC-3..AC-6`).
+    nonisolated public static func makeHarnessTile(
+        from descriptor: HarnessEntityDescriptor,
+        isDisabled: Bool
+    ) -> InfoTileEntity {
+        InfoTileEntity(
+            id: descriptor.id,
+            codeBadge: descriptor.kind.codeBadge,
+            kind: descriptor.kind.tileKind,
+            title: descriptor.title,
+            pinMode: .configurable(isPinned: false),
+            isActive: false,
+            topAccessory: .icon(systemName: isDisabled ? AppSymbols.plus : AppSymbols.checkmark),
+            bottomAccessory: .info,
+            tags: descriptor.makeTileTags(),
+            infoTooltip: descriptor.formattedInfoTooltip()
+        )
+    }
+
+    /// Проецирует активную сущность харнеса (`HookEvent` или `MCPServer`) в плитку вкладки `Pipeline`
+    /// с ведущим чипом `Local` / `Global` (`tags[0]`) и кольцом активности в `topAccessory` (`AC-5`, `AC-6`).
+    nonisolated public static func makePipelineTile(
+        from descriptor: HarnessEntityDescriptor
+    ) -> InfoTileEntity {
+        InfoTileEntity(
+            id: descriptor.id,
+            codeBadge: nil,
+            kind: descriptor.kind.tileKind,
+            title: descriptor.title,
+            pinMode: .configurable(isPinned: false),
+            isActive: false,
+            topAccessory: .activityRing(activeCount: nil, isSpinning: false),
+            bottomAccessory: .info,
+            tags: descriptor.makeTileTags(),
+            infoTooltip: descriptor.formattedInfoTooltip()
         )
     }
 
@@ -204,279 +267,35 @@ public enum WorkspaceSampleTileCatalog {
         )
     }
 
-    nonisolated public static func makeDefaultColumnTiles(
-        for actorTag: AgentActorTag
-    ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
+    /// Строит чистые списки плиток для всех колонок `Pipeline`, `Harness` и `Context` на основе реального `HarnessCatalogSnapshot`
+    /// и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`).
+    nonisolated public static func makeHarnessAndPipelineColumnTiles(
+        for actorTag: AgentActorTag,
+        harnessCatalog: HarnessCatalogSnapshot,
+        disabledHarnessIDs: Set<String> = [],
+        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
+    ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: [InfoTileEntity]]] {
         let prefix = actorTag.code
 
-        let pipelineHooks = InfoTileListState(items: [
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_pipeline_hook_pre_tool",
-                title: ColumnSampleTokens.preToolHookTitle,
-                isPinned: true,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["validate_schema.sh", "check_sandbox.py"]
-                    ),
-                    InfoTileTagItem(
-                        category: .events,
-                        label: TagTokens.eventsLabel,
-                        count: ColumnSampleTokens.tripleCount,
-                        detailItems: ["before_tool_call", "before_bash", "before_write"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_pipeline_hook_post_build",
-                title: ColumnSampleTokens.postBuildHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["xcodebuild_verify.sh", "swiftlint_strict.sh"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_pipeline_hook_context_sync",
-                title: ColumnSampleTokens.contextSyncHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.singleCount,
-                        detailItems: ["sync_context_memory.sh"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_pipeline_hook_secret_scanner",
-                title: ColumnSampleTokens.secretScannerHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["scan_env_tokens.py", "verify_gitignore.sh"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_pipeline_hook_audit_logger",
-                title: ColumnSampleTokens.auditLoggerHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.singleCount,
-                        detailItems: ["append_session_audit.sh"]
-                    )
-                ]
-            )
-        ])
+        let harnessRulesAndSkills = harnessCatalog.rulesAndSkills.map { item in
+            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
+        }
+        let harnessMCP = harnessCatalog.mcpServers.map { item in
+            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
+        }
+        let harnessHooks = harnessCatalog.hooks.map { item in
+            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
+        }
 
-        let pipelineMCP = InfoTileListState(items: [
-            makeInactiveColumnTile(
-                kind: .mcp,
-                id: "\(prefix)_pipeline_mcp_xcode",
-                title: ColumnSampleTokens.xcodeMCPTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .commands,
-                        label: TagTokens.commandsLabel,
-                        count: ColumnSampleTokens.sixCount,
-                        detailItems: ["BuildProject", "RunAllTests", "XcodeRead", "XcodeWrite", "XcodeGrep", "XcodeGlob"]
-                    ),
-                    InfoTileTagItem(
-                        category: .resources,
-                        label: TagTokens.schemasLabel,
-                        count: ColumnSampleTokens.xcodeSchemasCount,
-                        detailItems: ["BuildProject.json", "RunAllTests.json", "StringCatalogEdit.json"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .mcp,
-                id: "\(prefix)_pipeline_mcp_git",
-                title: ColumnSampleTokens.gitMCPTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .commands,
-                        label: TagTokens.commandsLabel,
-                        count: ColumnSampleTokens.quadCount,
-                        detailItems: ["git_status", "git_diff", "git_log", "git_branch"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .mcp,
-                id: "\(prefix)_pipeline_mcp_filesystem",
-                title: ColumnSampleTokens.fsMCPTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .commands,
-                        label: TagTokens.commandsLabel,
-                        count: ColumnSampleTokens.tripleCount,
-                        detailItems: ["read_tree", "search_symbols", "stat_file"]
-                    )
-                ]
-            )
-        ])
+        let pipelineHooks = harnessCatalog.hooks
+            .filter { !disabledHarnessIDs.contains($0.id) }
+            .map(makePipelineTile)
+        let pipelineMCP = harnessCatalog.mcpServers
+            .filter { !disabledHarnessIDs.contains($0.id) }
+            .map(makePipelineTile)
+        let pipelineModels = makeModelModuleTiles(for: actorTag, catalog: modelCatalog)
 
-        let pipelineModels = InfoTileListState(
-            items: makeModelModuleTiles(for: actorTag)
-        )
-
-        let harnessRulesAndSkills = InfoTileListState(items: [
-            makeInactiveColumnTile(
-                kind: .skill,
-                id: "\(prefix)_harness_skill_clean_arch",
-                title: ColumnSampleTokens.cleanArchSkillTitle,
-                isPinned: true,
-                tags: [
-                    InfoTileTagItem(
-                        category: .rules,
-                        label: TagTokens.rulesLabel,
-                        count: ColumnSampleTokens.fiveCount,
-                        detailItems: ["Zero Magic Numbers", "Domain Pure Foundation", "100% DRY", "Strict Sendable", "MVVM + Observation"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .skill,
-                id: "\(prefix)_harness_skill_liquid_glass",
-                title: ColumnSampleTokens.liquidGlassSkillTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .rules,
-                        label: TagTokens.specsLabel,
-                        count: ColumnSampleTokens.tripleCount,
-                        detailItems: ["Bento Zero Nested Borders", "UltraThinMaterial Specular", "Spring Reorder Physics"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .skill,
-                id: "\(prefix)_harness_skill_testing",
-                title: ColumnSampleTokens.testingSkillTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .suites,
-                        label: TagTokens.suitesLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["agentic-factoryTests", "agentic-factoryUITests"]
-                    )
-                ]
-            )
-        ])
-
-        let harnessMCP = InfoTileListState(items: [
-            makeInactiveColumnTile(
-                kind: .mcp,
-                id: "\(prefix)_harness_mcp_xcode",
-                title: ColumnSampleTokens.xcodeMCPTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .commands,
-                        label: TagTokens.commandsLabel,
-                        count: ColumnSampleTokens.sixCount,
-                        detailItems: ["BuildProject", "RunAllTests", "XcodeRead", "XcodeWrite", "XcodeGrep", "XcodeGlob"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .mcp,
-                id: "\(prefix)_harness_mcp_git",
-                title: ColumnSampleTokens.gitMCPTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .commands,
-                        label: TagTokens.commandsLabel,
-                        count: ColumnSampleTokens.quadCount,
-                        detailItems: ["git_status", "git_diff", "git_log", "git_branch"]
-                    )
-                ]
-            )
-        ])
-
-        let harnessHooks = InfoTileListState(items: [
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_harness_hook_pre_commit",
-                title: ColumnSampleTokens.preCommitHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["check_formatting.sh", "verify_localizations.sh"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_harness_hook_context_guard",
-                title: ColumnSampleTokens.contextGuardHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.singleCount,
-                        detailItems: ["validate_context_links.sh"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_harness_hook_pre_tool",
-                title: ColumnSampleTokens.preToolHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["validate_schema.sh", "check_sandbox.py"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_harness_hook_post_build",
-                title: ColumnSampleTokens.postBuildHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["xcodebuild_verify.sh", "swiftlint_strict.sh"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .hook,
-                id: "\(prefix)_harness_hook_secret_scanner",
-                title: ColumnSampleTokens.secretScannerHookTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: TagTokens.scriptsLabel,
-                        count: ColumnSampleTokens.pairCount,
-                        detailItems: ["scan_env_tokens.py", "verify_gitignore.sh"]
-                    )
-                ]
-            )
-        ])
-
-        let contextTiles = InfoTileListState(items: [
+        let contextTiles: [InfoTileEntity] = [
             makeInactiveColumnTile(
                 kind: .context,
                 id: "\(prefix)_context_architecture",
@@ -510,7 +329,7 @@ public enum WorkspaceSampleTileCatalog {
                     )
                 ]
             )
-        ])
+        ]
 
         return [
             .pipeline: [
@@ -527,5 +346,146 @@ public enum WorkspaceSampleTileCatalog {
                 .context: contextTiles
             ]
         ]
+    }
+
+    /// Создаёт стартовое состояние всех колонок `Pipeline`, `Harness` и `Context` (по умолчанию в рантайме `harnessCatalog == .empty` без фейковых моков — `AC-1`).
+    nonisolated public static func makeDefaultColumnTiles(
+        for actorTag: AgentActorTag,
+        harnessCatalog: HarnessCatalogSnapshot = .empty,
+        disabledHarnessIDs: Set<String> = [],
+        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
+    ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
+        let rawColumns = makeHarnessAndPipelineColumnTiles(
+            for: actorTag,
+            harnessCatalog: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            modelCatalog: modelCatalog
+        )
+        return rawColumns.mapValues { kindMap in
+            kindMap.mapValues { InfoTileListState(items: $0) }
+        }
+    }
+
+    /// Демонстрационный слепок каталога харнеса (`Rules`, `Skills`, `MCP`, `Hooks`) для изолированных модульных тестов.
+    nonisolated public static func makeSampleHarnessCatalog() -> HarnessCatalogSnapshot {
+        let ruleItem = HarnessEntityDescriptor(
+            id: HarnessEntityDescriptor.makeDeterministicID(
+                scope: .local,
+                kind: .rule,
+                uniqueKey: ColumnSampleTokens.sampleAgentsRulePath
+            ),
+            kind: .rule,
+            scope: .local,
+            title: ColumnSampleTokens.sampleAgentsRuleTitle,
+            sourceDisplayPath: ColumnSampleTokens.sampleAgentsRulePath,
+            canonicalFilePath: ColumnSampleTokens.sampleAgentsRulePath,
+            payload: .rule(
+                sectionCount: ColumnSampleTokens.tripleCount,
+                estimatedTokens: ColumnSampleTokens.sampleAgentsRuleTokens,
+                sectionHeadings: ["Deliberate Execution", "Context Graph", "Zero Magic"]
+            )
+        )
+        let localSkillItem = HarnessEntityDescriptor(
+            id: HarnessEntityDescriptor.makeDeterministicID(
+                scope: .local,
+                kind: .skill,
+                uniqueKey: ColumnSampleTokens.sampleCleanArchSkillPath
+            ),
+            kind: .skill,
+            scope: .local,
+            title: ColumnSampleTokens.sampleCleanArchSkillTitle,
+            sourceDisplayPath: ColumnSampleTokens.sampleCleanArchSkillPath,
+            canonicalFilePath: ColumnSampleTokens.sampleCleanArchSkillPath,
+            payload: .skill(
+                description: "Clean Architecture, SOLID, and strict layer boundaries.",
+                scriptNames: ["audit_layers.sh"],
+                referenceNames: ["SCHEMA.md"],
+                compatibility: "macOS 15+",
+                allowedTools: ["Read", "Edit"]
+            )
+        )
+        let globalSkillItem = HarnessEntityDescriptor(
+            id: HarnessEntityDescriptor.makeDeterministicID(
+                scope: .global,
+                kind: .skill,
+                uniqueKey: ColumnSampleTokens.sampleTestingSkillPath
+            ),
+            kind: .skill,
+            scope: .global,
+            title: ColumnSampleTokens.sampleTestingSkillTitle,
+            sourceDisplayPath: ColumnSampleTokens.sampleTestingSkillPath,
+            canonicalFilePath: ColumnSampleTokens.sampleTestingSkillPath,
+            payload: .skill(
+                description: "Swift Testing and XCUITest verification guidelines.",
+                scriptNames: [],
+                referenceNames: ["testing-guide.md"],
+                compatibility: nil,
+                allowedTools: []
+            )
+        )
+        let xcodeMCPItem = HarnessEntityDescriptor(
+            id: HarnessEntityDescriptor.makeDeterministicID(
+                scope: .local,
+                kind: .mcpServer,
+                uniqueKey: ColumnSampleTokens.sampleXcodeMCPTitle
+            ),
+            kind: .mcpServer,
+            scope: .local,
+            title: ColumnSampleTokens.sampleXcodeMCPTitle,
+            sourceDisplayPath: ColumnSampleTokens.sampleMCPConfigPath,
+            canonicalFilePath: ColumnSampleTokens.sampleMCPConfigPath,
+            payload: .mcpServer(
+                transport: .stdio(command: "xcrun", args: ["mcpbridge"]),
+                envKeys: ["DEVELOPER_DIR"]
+            )
+        )
+        let gitMCPItem = HarnessEntityDescriptor(
+            id: HarnessEntityDescriptor.makeDeterministicID(
+                scope: .global,
+                kind: .mcpServer,
+                uniqueKey: ColumnSampleTokens.sampleGitMCPTitle
+            ),
+            kind: .mcpServer,
+            scope: .global,
+            title: ColumnSampleTokens.sampleGitMCPTitle,
+            sourceDisplayPath: ColumnSampleTokens.sampleMCPConfigPath,
+            canonicalFilePath: ColumnSampleTokens.sampleMCPConfigPath,
+            payload: .mcpServer(
+                transport: .stdio(command: "git-mcp-server", args: []),
+                envKeys: []
+            )
+        )
+        let sampleHookEvents: [HarnessHookLifecycleEvent] = [
+            .sessionStart,
+            .userPromptSubmit,
+            .preToolUse,
+            .postToolUse,
+            .stop
+        ]
+        let hookItems = sampleHookEvents.map { event in
+            HarnessEntityDescriptor(
+                id: HarnessEntityDescriptor.makeDeterministicID(
+                    scope: .local,
+                    kind: .hookEvent,
+                    uniqueKey: "\(ColumnSampleTokens.sampleHookGroupName):\(event.rawValue)"
+                ),
+                kind: .hookEvent,
+                scope: .local,
+                title: "\(ColumnSampleTokens.sampleHookGroupName) · \(event.rawValue)",
+                sourceDisplayPath: ColumnSampleTokens.sampleHooksConfigPath,
+                canonicalFilePath: ColumnSampleTokens.sampleHooksConfigPath,
+                payload: .hookEvent(
+                    event: event,
+                    groupName: ColumnSampleTokens.sampleHookGroupName,
+                    commands: ["verify_\(event.rawValue.lowercased()).sh"],
+                    matchers: ["*"],
+                    timeouts: [ColumnSampleTokens.sampleHookTimeoutSeconds]
+                )
+            )
+        }
+
+        return HarnessCatalogSnapshot(
+            items: [ruleItem, localSkillItem, globalSkillItem, xcodeMCPItem, gitMCPItem] + hookItems
+        )
     }
 }

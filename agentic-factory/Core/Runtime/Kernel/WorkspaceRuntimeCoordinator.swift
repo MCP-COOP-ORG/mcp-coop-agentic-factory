@@ -28,6 +28,8 @@ public final class WorkspaceRuntimeCoordinator {
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
     private let changesScanner: any WorkspaceChangesScanning
+    private let harnessScanner: any WorkspaceHarnessScanning
+    private let homeDirectoryURL: URL
     private let defaultSceneStateFileURL: URL
     private let telemetrySinkID: String
 
@@ -50,6 +52,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Текущая конфигурация каталога манифестов агентов (`~/.mcp-coop/config/agents.json` — `AC-2`, `AC-3`).
     public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
+
+    /// Актуальный слепок обнаруженного каталога харнеса (`Global` + `Local` — `AC-1..AC-8`).
+    public private(set) var activeHarnessCatalog: HarnessCatalogSnapshot = .empty
 
     /// Дефолтное состояние сцены (`Workspace` + `Inspector`), сохранённое на диске для восстановления кликов даже без активного чата (`AC-6`).
     public private(set) var defaultSceneStateConfiguration = PersistedSceneStateConfiguration()
@@ -102,6 +107,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации каталога агентов с представлением рабочей области (`AC-3`).
     public var onAgentCatalogDidChange: ((AgentCatalogConfiguration) -> Void)?
 
+    /// Колбэк синхронизации обнаруженного каталога харнеса (`Global` + `Local`) с `WorkspaceViewModel` (`AC-1..AC-8`).
+    public var onHarnessCatalogDidChange: ((HarnessCatalogSnapshot) -> Void)?
+
     /// Колбэк изменения статуса потоковой генерации ответа для агента (`actorTag`, `isStreaming`, `failureStatus` — `AC-8`).
     public var onStreamingStateChanged: ((AgentActorTag, Bool, InfoTileStatus?) -> Void)?
 
@@ -129,6 +137,8 @@ public final class WorkspaceRuntimeCoordinator {
         keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
+        harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
         defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
     ) {
@@ -139,6 +149,8 @@ public final class WorkspaceRuntimeCoordinator {
         self.keychainStore = keychainStore
         self.llmClient = llmClient
         self.changesScanner = changesScanner
+        self.harnessScanner = harnessScanner
+        self.homeDirectoryURL = homeDirectoryURL
         self.defaultSceneStateFileURL = defaultSceneStateFileURL
         self.modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
         self.agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
@@ -155,7 +167,7 @@ public final class WorkspaceRuntimeCoordinator {
         kernel.eventBus.registerKnowledgeBaseSink(sink)
     }
 
-    // MARK: - Управление каталогом агентов и манифестов (AC-2, AC-3)
+    // MARK: - Управление каталогом агентов, манифестов и обнаружением харнеса (AC-1..AC-8)
 
     /// Загружает конфигурацию каталога агентов из `agents.json` и синхронизирует UI (`AC-3`).
     public func loadAgentCatalog() {
@@ -166,6 +178,49 @@ public final class WorkspaceRuntimeCoordinator {
     /// Сохраняет или обновляет манифест агента в `agents.json` и уведомляет UI (`AC-2`, `AC-3`).
     public func upsertAgentManifest(_ manifest: AgentManifestDescriptor) {
         mutateAgentCatalog { $0.upsertAgent(manifest) }
+    }
+
+    /// Сканирует глобальный (`~/.mcp-coop/`) и локальный (папка активного проекта/сессии) харнес (`Rules`, `Skills`, `Hooks`, `MCP`),
+    /// синхронизирует привязки `[MA]` в `agents.json` и уведомляет `WorkspaceViewModel` (`AC-1`, `AC-6`, `AC-7`, `AC-8`).
+    public func refreshActiveSessionHarness() {
+        let scannedCatalog = harnessScanner.scanHarness(
+            workspaceAuthority: activeAuthority,
+            homeDirectoryURL: homeDirectoryURL
+        )
+        activeHarnessCatalog = scannedCatalog
+
+        let currentDisabledIDs: Set<String>
+        if let sessionID = activeSessionID,
+           let sessionDisabled = pendingWorkspaceSnapshotBySession[sessionID]?.disabledHarnessIDsByAgent?[AgentActorTag.mainAgent.code] {
+            currentDisabledIDs = Set(sessionDisabled)
+        } else if let sceneDisabled = defaultSceneStateConfiguration.workspaceSnapshot?.disabledHarnessIDsByAgent?[AgentActorTag.mainAgent.code] {
+            currentDisabledIDs = Set(sceneDisabled)
+        } else {
+            currentDisabledIDs = []
+        }
+
+        mutateAgentCatalog { catalog in
+            catalog.applyHarnessBindings(
+                from: scannedCatalog,
+                disabledHarnessIDs: currentDisabledIDs,
+                for: .mainAgent
+            )
+        }
+        onHarnessCatalogDidChange?(scannedCatalog)
+    }
+
+    /// Обновляет множество явно отключённых идентификаторов харнеса для указанного агента и сохраняет актуальные привязки в `agents.json` (`AC-6`, `AC-7`, `AC-8`).
+    public func setHarnessDisabledIDs(
+        _ disabledIDs: Set<String>,
+        for actorTag: AgentActorTag = .mainAgent
+    ) {
+        mutateAgentCatalog { catalog in
+            catalog.applyHarnessBindings(
+                from: activeHarnessCatalog,
+                disabledHarnessIDs: disabledIDs,
+                for: actorTag
+            )
+        }
     }
 
     private func mutateAgentCatalog(_ mutate: (inout AgentCatalogConfiguration) -> Void) {
@@ -311,6 +366,7 @@ public final class WorkspaceRuntimeCoordinator {
                 defaultSceneStateConfiguration.workspaceSnapshot,
                 defaultSceneStateConfiguration.inspectorSnapshot
             )
+            refreshActiveSessionHarness()
             onActiveAuthorityDidChange?(activeAuthority, projects)
             onSessionChangesReplaced?([])
             onSessionArtifactsReplaced?([])
@@ -703,6 +759,7 @@ public final class WorkspaceRuntimeCoordinator {
         ) {
             if activeSessionID == id {
                 activeAuthority = updatedManifest.authority
+                refreshActiveSessionHarness()
                 await refreshActiveSessionChanges()
             }
         }
@@ -719,6 +776,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
         activeAuthority = updatedAuthority
         onActiveAuthorityDidChange?(activeAuthority, projects)
+        refreshActiveSessionHarness()
         await refreshActiveSessionChanges()
         await refreshSidebarCatalog()
     }
@@ -977,6 +1035,7 @@ public final class WorkspaceRuntimeCoordinator {
         )
         Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
         onSessionSceneStateLoaded?(sessionWorkspaceSnapshot, sessionInspectorSnapshot)
+        refreshActiveSessionHarness()
 
         let history = (try? await catalogService.loadConversationHistory(sessionID: sessionID)) ?? [:]
         onConversationHistoryLoaded?(history)
