@@ -89,6 +89,12 @@ public final class WorkspaceViewModel {
     public var onAgentSelected: ((AgentActorTag) -> Void)?
     /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`).
     public var onPromptSubmitted: ((AgentActorTag, String, [String]) -> Void)?
+    /// Вызывается при отправке промпта вместе с прикреплёнными артефактами контекста (`actorTag`, `prompt`, `activeHookTileIDs`, `attachments` — `AC-6`).
+    public var onPromptSubmittedWithAttachments: ((AgentActorTag, String, [String], [AgentArtifactItem]) -> Void)?
+    /// Вызывается при запросе прикрепления файлов или изображений (`+ Add Context` — `AC-5`).
+    public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
+    /// Вызывается при удалении пользователем чипа вложения (`×`) до отправки промпта (`AC-6`).
+    public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
     /// Вызывается при любом пользовательском изменении состояния `Workspace` (вкладка, агент, пины/порядок плиток, цепочка моделей, черновик промпта) для сохранения в `manifest.json` чата (`AC-3`).
     public var onWorkspaceStateDidChange: ((SessionWorkspaceSnapshot) -> Void)?
 
@@ -214,6 +220,18 @@ public final class WorkspaceViewModel {
                 let hookTileIDs = session?.activeHookTileIDs ?? []
                 self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs)
             }
+            let existingAttachmentsHandler = session.onPromptSubmittedWithAttachments
+            session.onPromptSubmittedWithAttachments = { [weak self, weak session] actorTag, submittedPrompt, attachments in
+                existingAttachmentsHandler?(actorTag, submittedPrompt, attachments)
+                let hookTileIDs = session?.activeHookTileIDs ?? []
+                self?.onPromptSubmittedWithAttachments?(actorTag, submittedPrompt, hookTileIDs, attachments)
+            }
+            session.onRequestAttachContext = { [weak self] actorTag, mode in
+                self?.onRequestAttachContext?(actorTag, mode)
+            }
+            session.onRemovePendingAttachment = { [weak self] actorTag, item in
+                self?.onRemovePendingAttachment?(actorTag, item)
+            }
             session.promptComposerViewModel.onPromptTextChanged = { [weak self] _ in
                 self?.notifyWorkspaceStateChangedIfNeeded()
             }
@@ -227,6 +245,11 @@ public final class WorkspaceViewModel {
     /// Возвращает сессию для указанного агента, если он зарегистрирован в рабочей области.
     public func session(for agent: AgentActorTag) -> WorkspaceAgentSession? {
         sessionsByAgent[agent]
+    }
+
+    /// Добавляет провалидированные артефакты контекста в очередь черновика промпта указанного агента (`AC-5`, `AC-6`).
+    public func appendPendingAttachments(_ items: [AgentArtifactItem], for actorTag: AgentActorTag) {
+        sessionsByAgent[actorTag]?.promptComposerViewModel.appendPendingAttachments(items)
     }
 
     /// Полностью заменяет историю вывода сообщений (`AgentOutputViewModel`) во всех сессиях агентов

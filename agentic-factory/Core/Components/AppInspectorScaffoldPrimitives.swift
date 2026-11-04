@@ -149,6 +149,32 @@ public extension InspectorStreamTabViewModelDelegating {
     }
 }
 
+public extension InspectorStreamTabViewModelDelegating where Item: InspectorRuntimeSyncableItem {
+    /// Единый алгоритм синхронизации элементов вкладки инспектора (`Changes`, `Artifacts`) с рантаймом (`100% DRY`):
+    /// сохраняет существующий `UUID` для элементов с тем же `runtimeIdentityKey` (чтобы `EquatableView` не пересоздавал строки)
+    /// и сбрасывает `selectedItemID`, если выбранный элемент был удалён.
+    func replaceWithRuntimeItems(
+        _ newItems: [Item],
+        selectedItemID: inout UUID?
+    ) {
+        let existingMap = Dictionary(
+            (customItemsStorage ?? []).map { ($0.runtimeIdentityKey, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let resolvedItems = newItems.map { item -> Item in
+            guard let existing = existingMap[item.runtimeIdentityKey], existing.id != item.id else {
+                return item
+            }
+            return existing.mergingRuntimeState(from: item)
+        }
+        customItemsStorage = resolvedItems
+        if let currentSelectedID = selectedItemID,
+           !resolvedItems.contains(where: { $0.id == currentSelectedID }) {
+            selectedItemID = nil
+        }
+    }
+}
+
 /// Обобщённое состояние раскрытия/сворачивания групп инспектора (`Changes` — папки по `String`, `Artifacts` — категории по `AgentArtifactKind`) (`100% DRY`).
 /// По умолчанию множество свёрнутых ключей пусто — все группы открыты (`isExpanded == true`).
 public struct InspectorGroupExpansionState<Key: Hashable & Sendable>: Sendable, Equatable {
@@ -729,5 +755,40 @@ public extension View {
                 isSelected: isSelected
             )
         )
+    }
+
+    /// Добавляет единое контекстное меню строки файла инспектора (`Reveal in Finder` и `Copy Path` — `AC-2` / `100% DRY`).
+    @ViewBuilder
+    func inspectorFileRowContextMenu(
+        filePath: String?,
+        onRevealInFinder: ((String) -> Void)? = nil,
+        onCopyPath: ((String) -> Void)? = nil
+    ) -> some View {
+        if let filePath, !filePath.isEmpty, (onRevealInFinder != nil || onCopyPath != nil) {
+            self.contextMenu {
+                if let onRevealInFinder {
+                    Button {
+                        onRevealInFinder(filePath)
+                    } label: {
+                        Label(
+                            AppStrings.sidebarProjectRevealInFinder,
+                            systemImage: AppSymbols.revealInFinder
+                        )
+                    }
+                }
+                if let onCopyPath {
+                    Button {
+                        onCopyPath(filePath)
+                    } label: {
+                        Label(
+                            AppStrings.sidebarProjectCopyPath,
+                            systemImage: AppSymbols.copy
+                        )
+                    }
+                }
+            }
+        } else {
+            self
+        }
     }
 }

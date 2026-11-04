@@ -22,14 +22,14 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
     }
 
     public static func makeDefaultSampleItems() -> [AgentArtifactItem] {
-        defaultSampleItems()
+        []
     }
 
     /// Базовая обобщённая ViewModel вкладки инспектора (капсула сортировки + `scrollFadeState`).
     public let tabViewModel: InspectorTabFeatureViewModel<AgentArtifactKind>
 
     /// Пользовательский (переопределённый или динамически накопленный) список артефактов.
-    /// Если `nil`, возвращается демонстрационный набор `defaultSampleItems()` (8 файлов в 4 категориях).
+    /// По умолчанию в рантайме пуст (`makeDefaultSampleItems() == []`, `AC-1`). Для `#Preview` и тестов используется `defaultSampleItems()`.
     public var customItemsStorage: [AgentArtifactItem]?
 
     /// Состояние раскрытия/сворачивания категорий артефактов (по умолчанию все категории раскрыты).
@@ -37,6 +37,18 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
 
     /// Колбэк изменения состояния раскрытия/сворачивания категорий для сохранения в слепок сессии (`AC-4`).
     public var onGroupExpansionChanged: (() -> Void)?
+
+    /// Идентификатор выбранного артефакта для подсветки строки и внешних действий.
+    public private(set) var selectedArtifactID: UUID?
+
+    /// Замыкание выбора строки артефакта.
+    @ObservationIgnored public var onArtifactSelected: ((AgentArtifactItem) -> Void)?
+
+    /// Замыкание открытия артефакта в Finder.
+    @ObservationIgnored public var onRevealArtifactInFinder: ((String) -> Void)?
+
+    /// Замыкание копирования пути к артефакту в буфер обмена.
+    @ObservationIgnored public var onCopyArtifactPath: ((String) -> Void)?
 
     /// Полный упорядоченный список всех файлов-артефактов текущей сессии.
     public var items: [AgentArtifactItem] {
@@ -49,14 +61,17 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
     }
 
     /// Упорядоченный список непустых групп категорий артефактов (`Plans` -> `Walkthroughs` -> `Images` -> `Attached Files`)
-    /// с учётом активного фильтра в верхней капсуле сортировки.
+    /// с алфавитной сортировкой файлов `A -> Z` внутри каждой категории.
     public var filteredGroups: [AgentArtifactCategoryGroup] {
         let groupedByKind = Dictionary(grouping: filteredItems, by: \.kind)
         return AgentArtifactKind.allCases.compactMap { kind in
             guard let kindItems = groupedByKind[kind], !kindItems.isEmpty else {
                 return nil
             }
-            return AgentArtifactCategoryGroup(kind: kind, items: kindItems)
+            return AgentArtifactCategoryGroup(
+                kind: kind,
+                items: AgentArtifactItem.sortDeterministically(kindItems)
+            )
         }
     }
 
@@ -67,7 +82,7 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
         contentAccessibilityID: String? = nil,
         pickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
         initialCriterion: AgentArtifactKind? = nil,
-        initialItems: [AgentArtifactItem]? = nil,
+        items: [AgentArtifactItem]? = nil,
         onSortChanged: ((AppSortOption<AgentArtifactKind>) -> Void)? = nil
     ) {
         self.tabViewModel = InspectorTabFeatureViewModel(
@@ -79,7 +94,7 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
             initialCriterion: initialCriterion,
             onSortChanged: onSortChanged
         )
-        self.customItemsStorage = initialItems
+        self.customItemsStorage = items
     }
 
     // MARK: - Раскрытие и сворачивание групп категорий
@@ -99,6 +114,38 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
         expandAllGroups()
     }
 
+    // MARK: - Выбор и внешние действия над артефактами
+
+    /// Выбирает артефакт в списке и уведомляет внешний координатор.
+    public func selectArtifact(_ item: AgentArtifactItem) {
+        selectedArtifactID = item.id
+        onArtifactSelected?(item)
+    }
+
+    /// Открывает файл артефакта в системном Finder (если путь задан).
+    public func revealInFinder(_ item: AgentArtifactItem) {
+        guard let path = item.artifactFilePath?.trimmedNonEmpty else { return }
+        onRevealArtifactInFinder?(path)
+    }
+
+    /// Копирует путь к файлу артефакта в системный буфер обмена (если путь задан).
+    public func copyPath(_ item: AgentArtifactItem) {
+        guard let path = item.artifactFilePath?.trimmedNonEmpty else { return }
+        onCopyArtifactPath?(path)
+    }
+
+    /// Полностью синхронизирует список артефактов с состоянием активной runtime-сессии,
+    /// сохраняя идентификаторы и выделение при совпадении `runtimeIdentityKey`.
+    public func replaceWithRuntimeArtifacts(_ runtimeItems: [AgentArtifactItem]) {
+        replaceWithRuntimeItems(AgentArtifactItem.sortDeterministically(runtimeItems), selectedItemID: &selectedArtifactID)
+    }
+
+    /// Очищает все артефакты текущей сессии и сбрасывает выделение.
+    public func clearAll() {
+        selectedArtifactID = nil
+        customItemsStorage = []
+    }
+
     // MARK: - Мутации списка артефактов
 
     /// Полностью заменяет список артефактов.
@@ -112,6 +159,10 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
     public func upsertItem(
         fileName: String,
         kind: AgentArtifactKind,
+        actorTag: AgentActorTag = .mainAgent,
+        artifactFilePath: String? = nil,
+        byteCount: Int = 0,
+        sha256Hex: String? = nil,
         timestamp: Date = Date()
     ) -> AgentArtifactItem? {
         let normalizedName = InspectorFileSyntaxTokens.normalizeFileName(fileName)
@@ -119,33 +170,32 @@ public final class AgentArtifactsViewModel: InspectorCollapsibleGroupTabViewMode
             return nil
         }
 
+        let candidate = AgentArtifactItem(
+            fileName: normalizedName,
+            kind: kind,
+            timestamp: timestamp,
+            actorTag: actorTag,
+            artifactFilePath: artifactFilePath,
+            byteCount: byteCount,
+            sha256Hex: sha256Hex
+        )
+
         var current = items
-        if let existingIndex = current.firstIndex(where: {
-            $0.kind == kind && $0.fileName == normalizedName
-        }) {
-            let updated = AgentArtifactItem(
-                id: current[existingIndex].id,
-                fileName: normalizedName,
-                kind: kind,
-                timestamp: timestamp
-            )
+        if let existingIndex = current.firstIndex(where: { $0.runtimeIdentityKey == candidate.runtimeIdentityKey }) {
+            let updated = current[existingIndex].mergingRuntimeState(from: candidate)
             current[existingIndex] = updated
             customItemsStorage = current
             return updated
         }
 
-        let created = AgentArtifactItem(
-            fileName: normalizedName,
-            kind: kind,
-            timestamp: timestamp
-        )
-        current.append(created)
+        current.append(candidate)
         customItemsStorage = current
-        return created
+        return candidate
     }
 
     /// Сбрасывает список артефактов к демонстрационному набору по умолчанию и раскрывает все категории.
     public func resetToDefaultItems() {
+        selectedArtifactID = nil
         resetCollapsibleStreamToDefaults()
     }
 

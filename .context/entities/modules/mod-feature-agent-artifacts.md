@@ -5,9 +5,9 @@ title: "AgentArtifacts Inspector Category Stream Feature"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-31"
-updated_at: "2026-10-31"
+updated_at: "2026-11-04"
 superseded_by: null
-tags: ["macos", "swiftui", "inspector", "artifacts", "agent-artifacts"]
+tags: ["macos", "swiftui", "inspector", "artifacts", "agent-artifacts", "quarantine", "context"]
 source_files:
   - "agentic-factory/Domain/Models/AgentArtifactModels.swift"
   - "agentic-factory/Features/AgentArtifacts/Models/AgentArtifactsSortCriteria.swift"
@@ -15,6 +15,8 @@ source_files:
   - "agentic-factory/Features/AgentArtifacts/Views/AgentArtifactsView.swift"
   - "agentic-factory/Features/AgentArtifacts/Components/AgentArtifactRowView.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:inspector.artifacts-context"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"

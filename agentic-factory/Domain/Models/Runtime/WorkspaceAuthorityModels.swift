@@ -27,6 +27,34 @@ nonisolated public enum ProtectedPathPolicy: Sendable {
     public static let dotenvFilePrefix = ".env"
     /// Относительный путь к корневому индексу графа контекста для чтения при `SessionStart`.
     public static let contextIndexSubpath = ".context/index.md"
+    /// Защищённая директория SSH-ключей.
+    public static let sshDirectoryName = ".ssh"
+    /// Защищённая директория AWS-ключей.
+    public static let awsDirectoryName = ".aws"
+    /// Имя служебной директории Git.
+    public static let gitDirectoryName = ".git"
+    /// Защищённые дочерние элементы внутри `.git/`.
+    public static let protectedGitChildNames: Set<String> = [
+        "config",
+        "hooks",
+        "credentials"
+    ]
+    /// Запрещённые расширения приватных криптографических ключей и сертификатов (`AC-4`).
+    public static let blockedSecretFileExtensions: Set<String> = [
+        "pem",
+        "key",
+        "p12",
+        "pfx",
+        "keystore",
+        "jks"
+    ]
+    /// Запрещённые префиксы имён файлов SSH/крипто-ключей (`AC-4`).
+    public static let blockedSecretFileNamePrefixes: [String] = [
+        "id_rsa",
+        "id_ed25519",
+        "id_ecdsa",
+        "id_dsa"
+    ]
 
     /// Полный упорядоченный список защищённых относительных подпутей, закрытых от модификации из песочницы.
     public static let protectedRelativeSubpaths: [String] = [
@@ -58,6 +86,47 @@ nonisolated public enum ProtectedPathPolicy: Sendable {
             return true
         }
         if trimmed == gitConfigSubpath || trimmed.hasPrefix("\(gitConfigSubpath)\(pathSeparator)") {
+            return true
+        }
+        return false
+    }
+
+    /// Проверяет, является ли прикрепляемый через `+ Add Context` или инжестируемый файл секретом либо защищённым системным путём (`AC-4`).
+    /// Блокирует `.env*`, `.ssh/*`, `.aws/*`, `.git/config`, `.git/hooks/*`, `id_rsa*`, `id_ed25519*` и расширения `*.pem`, `*.key`, `*.p12`, `*.pfx`.
+    public static func isSecretOrProtectedAttachment(url: URL, relativePath: String? = nil) -> Bool {
+        if let relativePath, isWriteProtected(relativePath: relativePath) {
+            return true
+        }
+
+        let standardizedPath = url.standardizedFileURL.path
+        let lowercasedComponents = standardizedPath
+            .split(separator: pathSeparatorCharacter)
+            .map { $0.lowercased() }
+
+        if lowercasedComponents.contains(sshDirectoryName) || lowercasedComponents.contains(awsDirectoryName) {
+            return true
+        }
+
+        for (index, component) in lowercasedComponents.enumerated() where component == gitDirectoryName {
+            let nextIndex = index + 1
+            if nextIndex < lowercasedComponents.count {
+                let gitChild = lowercasedComponents[nextIndex]
+                if protectedGitChildNames.contains(gitChild) {
+                    return true
+                }
+            }
+        }
+
+        let rawFileName = url.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if rawFileName.hasPrefix(dotenvFilePrefix) {
+            return true
+        }
+        if blockedSecretFileNamePrefixes.contains(where: { rawFileName.hasPrefix($0) }) {
+            return true
+        }
+
+        let ext = url.pathExtension.lowercased()
+        if blockedSecretFileExtensions.contains(ext) {
             return true
         }
         return false

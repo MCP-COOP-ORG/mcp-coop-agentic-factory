@@ -2,7 +2,7 @@
 //  AgentArtifactsView.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentArtifacts/Views
-//  Изолированное представление вкладки артефактов ИИ-агента с раскрывающимися группами категорий и строками файлов (Clean Architecture / SOLID / DRY)
+//  Изолированное представление вкладки артефактов ИИ-агента с раскрывающимися группами категорий, строками файлов, выбором и контекстным меню (Clean Architecture / SOLID / DRY)
 //
 
 import SwiftUI
@@ -12,6 +12,8 @@ import SwiftUI
 /// и рендерит сгруппированные по категориям раскрывающиеся секции (`InspectorCollapsibleGroupView`) со строками файлов (`AgentArtifactRowView`).
 public struct AgentArtifactsView: View {
     @Bindable var viewModel: AgentArtifactsViewModel
+
+    @Environment(\.theme) private var theme
 
     public init(viewModel: AgentArtifactsViewModel) {
         self.viewModel = viewModel
@@ -36,7 +38,17 @@ public struct AgentArtifactsView: View {
             ) { artifactItem in
                 AgentArtifactRowView(
                     item: artifactItem,
-                    accessibilityID: viewModel.rowAccessibilityID(for: artifactItem)
+                    accessibilityID: viewModel.rowAccessibilityID(for: artifactItem),
+                    isSelected: viewModel.selectedArtifactID == artifactItem.id,
+                    onSelect: {
+                        viewModel.selectArtifact(artifactItem)
+                    },
+                    onRevealInFinder: {
+                        viewModel.revealInFinder(artifactItem)
+                    },
+                    onCopyPath: {
+                        viewModel.copyPath(artifactItem)
+                    }
                 )
             }
         }
@@ -45,11 +57,20 @@ public struct AgentArtifactsView: View {
 
 #Preview {
     let theme = WarmGraphiteTheme()
-    return AgentArtifactsView(viewModel: AgentArtifactsViewModel())
-        .frame(
-            width: theme.dimensions.sidebarIdealWidth,
-            height: theme.dimensions.previewSidebarHeight
-        )
-        .background(theme.surfaceSidebar)
-        .appTheme(theme)
+    return AgentArtifactsView(
+        viewModel: AgentArtifactsViewModel(items: AgentArtifactViewModelPreviewCatalog.items)
+    )
+    .frame(
+        width: theme.dimensions.sidebarIdealWidth,
+        height: theme.dimensions.previewSidebarHeight
+    )
+    .background(theme.surfaceSidebar)
+    .appTheme(theme)
+}
+
+private enum AgentArtifactViewModelPreviewCatalog {
+    @MainActor
+    static var items: [AgentArtifactItem] {
+        AgentArtifactsViewModel.defaultSampleItems()
+    }
 }

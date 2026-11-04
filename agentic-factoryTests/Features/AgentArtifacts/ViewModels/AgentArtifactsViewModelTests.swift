@@ -49,15 +49,27 @@ struct AgentArtifactsViewModelTests {
         #expect(licenseArtifact.fullTooltipText == "LICENSE")
     }
 
-    @Test("Seeds 8 default sample artifacts across all 4 categories, opens all category groups by default, and filters by category")
-    func defaultSampleGroupsExpansionAndCategoryFiltering() {
-        let viewModel = AgentArtifactsViewModel()
+    @Test("Starts empty in runtime (AC-1), loads 8 sample artifacts when explicitly injected, sorts A -> Z inside categories, and filters by category")
+    func honestEmptyRuntimeAndSampleGroupsFiltering() {
+        let runtimeEmptyVM = AgentArtifactsViewModel()
+        #expect(runtimeEmptyVM.isResetSelected)
+        #expect(runtimeEmptyVM.items.isEmpty)
+        #expect(runtimeEmptyVM.filteredGroups.isEmpty)
+
+        let viewModel = AgentArtifactsViewModel(items: AgentArtifactsViewModel.defaultSampleItems())
 
         #expect(viewModel.isResetSelected)
         #expect(viewModel.items.count == 8)
         #expect(viewModel.filteredItems.count == 8)
         #expect(viewModel.filteredGroups.count == 4)
         #expect(viewModel.filteredGroups.map(\.kind) == [.plan, .walkthrough, .image, .attachment])
+
+        // Внутри каждой категории файлы отсортированы по алфавиту A -> Z
+        for group in viewModel.filteredGroups {
+            let names = group.items.map(\.fileName)
+            let sortedNames = names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            #expect(names == sortedNames)
+        }
 
         // По умолчанию все 4 категории артефактов открыты (isCategoryExpanded == true)
         for kind in AgentArtifactKind.allCases {
@@ -88,9 +100,9 @@ struct AgentArtifactsViewModelTests {
         #expect(viewModel.filteredItems.count == 8)
     }
 
-    @Test("Upserting artifacts, ignoring empty filenames, resolving accessibility IDs, and resetting to defaults")
-    func upsertItemsAccessibilityIDsAndReset() {
-        let viewModel = AgentArtifactsViewModel(initialItems: [])
+    @Test("Upserting artifacts, preserving UUIDs on replaceWithRuntimeArtifacts, selection, and Finder/Pasteboard callbacks")
+    func upsertItemsRuntimeSyncSelectionAndActions() {
+        let viewModel = AgentArtifactsViewModel()
         #expect(viewModel.items.isEmpty)
         #expect(viewModel.filteredGroups.isEmpty)
 
@@ -100,7 +112,9 @@ struct AgentArtifactsViewModelTests {
 
         let created = viewModel.upsertItem(
             fileName: " /plans/system_design.md ",
-            kind: .plan
+            kind: .plan,
+            artifactFilePath: "/tmp/system_design.md",
+            byteCount: 128
         )
         #expect(created != nil)
         #expect(viewModel.items.count == 1)
@@ -113,11 +127,39 @@ struct AgentArtifactsViewModelTests {
         let updated = viewModel.upsertItem(
             fileName: "system_design.md",
             kind: .plan,
+            byteCount: 256,
             timestamp: updatedTimestamp
         )
         #expect(updated?.id == created?.id)
         #expect(viewModel.items.count == 1)
         #expect(viewModel.items.first?.timestamp == updatedTimestamp)
+        #expect(viewModel.items.first?.byteCount == 256)
+
+        // Выбор артефакта и проверка сохранения выделения при replaceWithRuntimeArtifacts
+        if let selectedItem = viewModel.items.first {
+            var revealedPaths: [String] = []
+            var copiedPaths: [String] = []
+            viewModel.onRevealArtifactInFinder = { revealedPaths.append($0) }
+            viewModel.onCopyArtifactPath = { copiedPaths.append($0) }
+
+            viewModel.selectArtifact(selectedItem)
+            #expect(viewModel.selectedArtifactID == selectedItem.id)
+            viewModel.revealInFinder(selectedItem)
+            viewModel.copyPath(selectedItem)
+            #expect(revealedPaths == ["/tmp/system_design.md"])
+            #expect(copiedPaths == ["/tmp/system_design.md"])
+
+            let refreshedRuntimeItem = AgentArtifactItem(
+                fileName: "system_design.md",
+                kind: .plan,
+                artifactFilePath: "/tmp/system_design_v2.md",
+                byteCount: 512
+            )
+            viewModel.replaceWithRuntimeArtifacts([refreshedRuntimeItem])
+            #expect(viewModel.items.first?.id == selectedItem.id)
+            #expect(viewModel.selectedArtifactID == selectedItem.id)
+            #expect(viewModel.items.first?.artifactFilePath == "/tmp/system_design_v2.md")
+        }
 
         // Проверка скролл-маски и сброса к дефолтным значениям
         viewModel.toggleCategory(.plan)
@@ -126,16 +168,18 @@ struct AgentArtifactsViewModelTests {
         #expect(viewModel.scrollFadeState != .hidden)
 
         viewModel.resetToDefaultItems()
-        #expect(viewModel.items.count == 8)
+        #expect(viewModel.items.isEmpty)
+        #expect(viewModel.selectedArtifactID == nil)
         #expect(viewModel.isCategoryExpanded(.plan))
         #expect(viewModel.scrollFadeState == .hidden)
 
         // Первичные демо-артефакты получают канонические Accessibility ID
-        if let firstPlan = viewModel.items.first(where: { $0.kind == .plan }) {
-            #expect(viewModel.rowAccessibilityID(for: firstPlan) == AppAccessibilityIDs.inspectorArtifactsRowPlan)
+        let sampleVM = AgentArtifactsViewModel(items: AgentArtifactsViewModel.defaultSampleItems())
+        if let firstPlan = sampleVM.items.first(where: { $0.kind == .plan }) {
+            #expect(sampleVM.rowAccessibilityID(for: firstPlan) == AppAccessibilityIDs.inspectorArtifactsRowPlan)
         }
-        if let firstGroup = viewModel.filteredGroups.first {
-            #expect(viewModel.groupHeaderAccessibilityID(for: firstGroup) == "inspector.artifacts.group.plan")
+        if let firstGroup = sampleVM.filteredGroups.first {
+            #expect(sampleVM.groupHeaderAccessibilityID(for: firstGroup) == "inspector.artifacts.group.plan")
         }
     }
 }

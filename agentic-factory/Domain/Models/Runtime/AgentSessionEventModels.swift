@@ -123,8 +123,16 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
     case logEmitted(record: AgentRuntimeLogRecord)
     /// Зафиксировано изменение файла рабочей области для вкладки `Inspector -> Changes`.
     case fileChanged(directoryPath: String, fileName: String, kind: AgentChangeKind, addedLines: Int, deletedLines: Int)
-    /// Создан или прикреплён артефакт для вкладки `Inspector -> Artifacts`.
-    case artifactProduced(fileName: String, kind: AgentArtifactKind)
+    /// Создан или прикреплён артефакт для вкладки `Inspector -> Artifacts` (`AC-3`, `AC-6`, `AC-7`, `AC-8`).
+    case artifactProduced(
+        fileName: String,
+        kind: AgentArtifactKind,
+        artifactFilePath: String? = nil,
+        byteCount: Int = 0,
+        sha256Hex: String? = nil
+    )
+    /// Удалён черновой прикреплённый артефакт до отправки промпта по кнопке `×` на чипсе в композере (`AC-6`, `AC-8`).
+    case artifactRemoved(fileName: String, kind: AgentArtifactKind)
 }
 
 /// Неизменяемый конверт события сессии агента, сериализуемый как одна строка в `events-<agentCode>.jsonl` (`AC-7`).

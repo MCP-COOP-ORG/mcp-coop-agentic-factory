@@ -2605,6 +2605,150 @@
           }
         }
       }
+    },
+    "workspace.prompt.addContext.tooltip" : {
+      "comment" : "Tooltip and header for the + Add Context menu button in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Context"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить контекст"
+          }
+        }
+      }
+    },
+    "workspace.prompt.addContext.files" : {
+      "comment" : "Menu item in + Add Context to attach files to the prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы"
+          }
+        }
+      }
+    },
+    "workspace.prompt.addContext.images" : {
+      "comment" : "Menu item in + Add Context to attach images to the prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изображения"
+          }
+        }
+      }
+    },
+    "workspace.prompt.attachment.removeTooltip" : {
+      "comment" : "Tooltip for the x button on an attached file chip in the Workspace prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Attachment"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить вложение"
+          }
+        }
+      }
+    },
+    "runtime.artifacts.securityWarning.symlink" : {
+      "comment" : "Warning log emitted when SessionArtifactStore blocks a symbolic link attachment",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security quarantine alert: rejected symbolic link attachment \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждение карантина безопасности: отклонена символическая ссылка «%@»"
+          }
+        }
+      }
+    },
+    "runtime.artifacts.securityWarning.secret" : {
+      "comment" : "Warning log emitted when SessionArtifactStore blocks a secret or protected path (.env, .ssh, .pem, .git/config)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security policy alert (CVE-2026-48124): blocked protected or secret file attachment \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждение политики безопасности (CVE-2026-48124): заблокирован секретный или защищённый файл «%@»"
+          }
+        }
+      }
+    },
+    "runtime.artifacts.securityWarning.tooLarge" : {
+      "comment" : "Warning log emitted when an attached file exceeds the 10 MB quarantine limit",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security resource limit: rejected oversized attachment \"%@\" (exceeds 10 MB limit)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лимит безопасности ресурсов: отклонён слишком крупный файл «%@» (превышает 10 МБ)"
+          }
+        }
+      }
+    },
+    "runtime.artifacts.securityWarning.invalidType" : {
+      "comment" : "Warning log emitted when an attached item is not a regular file",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security quarantine alert: skipped unsupported or non-regular file \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждение карантина безопасности: пропущен неподдерживаемый объект «%@»"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

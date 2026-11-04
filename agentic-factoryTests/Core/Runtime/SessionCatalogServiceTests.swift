@@ -439,4 +439,75 @@ struct SessionCatalogServiceTests {
             #expect(warningLogsAfterSecondScan.count == Self.expectedSingleWarningCount)
         }
     }
+
+    @Test("AC-6, AC-7 & AC-8: SessionCatalogService.loadSessionArtifacts and WorkspaceRuntimeCoordinator synchronize + Add Context attachments, chip removal, and markdown response artifacts")
+    @MainActor
+    func sessionArtifactsReplayAndCoordinatorAttachmentLifecycle() async throws {
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sceneStateRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let externalPickerDirURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+            try? FileManager.default.removeItem(at: sceneStateRootURL)
+            try? FileManager.default.removeItem(at: externalPickerDirURL)
+        }
+
+        try await AppProfileStore.withIsolatedTestStore { _, profileStore in
+            let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+            let artifactStore = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
+            let kernel = AgentKernel(
+                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+                sessionStore: sessionStore,
+                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL),
+                artifactStore: artifactStore
+            )
+            let coordinator = WorkspaceRuntimeCoordinator(
+                kernel: kernel,
+                profileStore: profileStore,
+                modelCatalogStore: ModelCatalogStore(homeDirectoryURL: sceneStateRootURL),
+                agentCatalogStore: AgentCatalogStore(homeDirectoryURL: sceneStateRootURL),
+                keychainStore: InMemoryKeychainStore(),
+                changesScanner: WorkspaceChangesScanner(),
+                defaultSceneStateFileURL: sceneStateRootURL.appendingPathComponent(
+                    SandboxTokens.defaultSceneStateConfigFileName
+                )
+            )
+
+            _ = try await coordinator.startNewSession()
+
+            // 1. Прикрепляем внешний файл через coordinator.attachContextFiles
+            let contextFileURL = externalPickerDirURL.appendingPathComponent("api_contract.json")
+            try Data("{\"version\":1}".utf8).write(to: contextFileURL)
+
+            let attached = await coordinator.attachContextFiles([contextFileURL], actorTag: .mainAgent)
+            #expect(attached.count == 1)
+            #expect(coordinator.activeSessionArtifacts.map(\.fileName) == ["api_contract.json"])
+
+            // 2. Удаление чипа (×) до отправки удаляет файл из карантина и из activeSessionArtifacts
+            if let firstAttached = attached.first {
+                await coordinator.removeAttachedArtifact(firstAttached, actorTag: .mainAgent)
+                #expect(coordinator.activeSessionArtifacts.isEmpty)
+                if let path = firstAttached.artifactFilePath {
+                    #expect(!FileManager.default.fileExists(atPath: path))
+                }
+            }
+
+            // 3. Авто-извлечение плана и отчёта из ответа агента записывает их в карантин и JSONL
+            let extracted = try await kernel.extractAndRecordResponseArtifacts(
+                from: "# Implementation Plan\nStep 1: Verify quarantine",
+                actorTag: .mainAgent
+            )
+            #expect(extracted.count == 1)
+            #expect(extracted.first?.kind == .plan)
+            #expect(extracted.first?.fileName == AgentArtifactClassificationTokens.synthesizedPlanDefaultFileName)
+            await coordinator.refreshActiveSessionArtifacts()
+            #expect(coordinator.activeSessionArtifacts.map(\.fileName) == [
+                AgentArtifactClassificationTokens.synthesizedPlanDefaultFileName
+            ])
+        }
+    }
 }

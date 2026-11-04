@@ -15,6 +15,7 @@ import SwiftUI
 public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View>: View {
     public let canSend: Bool
     public let voiceRecordingState: VoiceRecordingState
+    public let onRequestAddContext: ((PromptContextAttachmentMode) -> Void)?
     public let onVoiceInput: () -> Void
     public let onSend: () -> Void
     private let leadingContent: LeadingContent
@@ -25,6 +26,7 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
     public init(
         canSend: Bool,
         voiceRecordingState: VoiceRecordingState = .idle,
+        onRequestAddContext: ((PromptContextAttachmentMode) -> Void)? = nil,
         onVoiceInput: @escaping () -> Void,
         onSend: @escaping () -> Void,
         @ViewBuilder leadingContent: () -> LeadingContent = { EmptyView() },
@@ -32,6 +34,7 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
     ) {
         self.canSend = canSend
         self.voiceRecordingState = voiceRecordingState
+        self.onRequestAddContext = onRequestAddContext
         self.onVoiceInput = onVoiceInput
         self.onSend = onSend
         self.leadingContent = leadingContent()
@@ -40,6 +43,10 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
 
     public var body: some View {
         HStack(alignment: .bottom, spacing: theme.dimensions.workspacePromptControlsSpacing) {
+            PromptAddContextMenuButton(
+                onSelectMode: onRequestAddContext
+            )
+
             leadingContent
 
             Spacer(minLength: .zero)
@@ -60,6 +67,62 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAccessoryBar)
+    }
+}
+
+/// Кнопка `+` (`Add Context`) для прикрепления файлов и изображений в контекст промпта.
+public struct PromptAddContextMenuButton: View {
+    public let onSelectMode: ((PromptContextAttachmentMode) -> Void)?
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered: Bool = false
+
+    public init(
+        onSelectMode: ((PromptContextAttachmentMode) -> Void)? = nil
+    ) {
+        self.onSelectMode = onSelectMode
+    }
+
+    public var body: some View {
+        Menu {
+            Section(AppStrings.workspacePromptAddContextTooltip) {
+                ForEach(PromptContextAttachmentMode.allCases) { mode in
+                    Button {
+                        onSelectMode?(mode)
+                    } label: {
+                        Label(mode.title, systemImage: mode.systemImage)
+                    }
+                    .accessibilityIdentifier(mode.accessibilityID)
+                }
+            }
+        } label: {
+            Image(systemName: AppSymbols.promptAddContext)
+                .font(theme.typography.promptAddContextIcon)
+                .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
+                .frame(
+                    width: theme.dimensions.workspacePromptSendButtonSize,
+                    height: theme.dimensions.workspacePromptSendButtonSize
+                )
+                .background(
+                    Circle()
+                        .fill(isHovered ? theme.surfaceHover : theme.surfaceWindow)
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
+                )
+                .contentShape(Circle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(AppStrings.workspacePromptAddContextTooltip)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAddContextMenu)
+        .onHover { hovering in
+            withAnimation(AppAnimations.microInteraction) {
+                isHovered = hovering
+            }
+        }
     }
 }
 

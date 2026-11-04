@@ -169,9 +169,23 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspacePromptContainer = "workspace.prompt.container"
     public static let workspacePromptInput = "workspace.prompt.input"
     public static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"
+    public static let workspacePromptAddContextMenu = "workspace.prompt.addContext.menu"
+    public static let workspacePromptAddContextFilesOption = "workspace.prompt.addContext.files"
+    public static let workspacePromptAddContextImagesOption = "workspace.prompt.addContext.images"
+    public static let workspacePromptAttachmentsBar = "workspace.prompt.attachmentsBar"
+    public static let workspacePromptAttachmentChipPrefix = "workspace.prompt.attachment.chip."
+    public static let workspacePromptAttachmentRemovePrefix = "workspace.prompt.attachment.remove."
     public static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
     public static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
     public static let workspacePromptSendButton = "workspace.prompt.sendButton"
+
+    public static func workspacePromptAttachmentChip(id: String) -> String {
+        "\(workspacePromptAttachmentChipPrefix)\(id)"
+    }
+
+    public static func workspacePromptAttachmentRemoveButton(id: String) -> String {
+        "\(workspacePromptAttachmentRemovePrefix)\(id)"
+    }
 
     // Поповер выбора моделей когнитивного модуля ([THK] / [DEC] / [EXC] — AC-4)
     public static let workspaceModelPopover = "workspace.models.popover"

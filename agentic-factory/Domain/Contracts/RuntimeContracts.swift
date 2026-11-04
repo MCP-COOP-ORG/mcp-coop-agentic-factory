@@ -138,6 +138,69 @@ nonisolated public protocol WorkspaceChangesScanning: Sendable {
     func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult
 }
 
+// MARK: - AC-3, AC-4, AC-6, AC-7: Контракт Zero-Trust карантинного хранилища артефактов сессии (SessionArtifactStoring)
+
+/// Результат пакетного прикрепления или сканирования артефактов сессии (`SessionArtifactStoring` — `AC-3`, `AC-4`, `AC-6`, `AC-7`).
+nonisolated public struct SessionArtifactIngestResult: Sendable, Equatable {
+    /// Успешно прошедшие валидацию и сохранённые в карантин `artifacts/` записи.
+    public let acceptedArtifacts: [AgentArtifactItem]
+    /// Диагностические предупреждения безопасности по отклонённым файлам (симлинки, секреты, превышение лимита `10 MB`).
+    public let securityWarnings: [AgentArtifactSecurityWarning]
+
+    public init(
+        acceptedArtifacts: [AgentArtifactItem] = [],
+        securityWarnings: [AgentArtifactSecurityWarning] = []
+    ) {
+        self.acceptedArtifacts = acceptedArtifacts
+        self.securityWarnings = securityWarnings
+    }
+}
+
+/// Контракт карантинного хранения и обнаружения артефактов сессии в `~/.mcp-coop/sessions/<sessionID>/artifacts/` (`AC-3`, `AC-4`, `AC-6`, `AC-7`).
+/// Гарантирует права `0o700` на папки, `0o600` на файлы (снятие бита `+x`), отказ на симлинках (`lstat`) и блокировку секретов.
+nonisolated public protocol SessionArtifactStoring: Sendable {
+    /// Проверяет выбранные пользователем внешние файлы (`+ Add Context`), копирует безопасные файлы в карантин сессии `0o700`/`0o600` и возвращает результат.
+    func ingestExternalFiles(
+        _ fileURLs: [URL],
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) -> SessionArtifactIngestResult
+
+    /// Сохраняет сгенерированный агентом текстовый или бинарный артефакт (`Plans`, `Walkthroughs`, `Images`, `Attached Files`) в карантин сессии `0o700`/`0o600`.
+    func storeGeneratedArtifact(
+        fileName: String,
+        kind: AgentArtifactKind,
+        data: Data,
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) throws -> AgentArtifactItem
+
+    /// Автоматически распознаёт и сохраняет выходные артефакты (`implementation_plan.md`, `walkthrough.md`) из текста ответа агента (`AC-7`).
+    func extractAndStoreResponseArtifacts(
+        from responseText: String,
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) -> [AgentArtifactItem]
+
+    /// Удаляет файл артефакта из карантина сессии (например, при нажатии `×` на чипсе в композере до отправки промпта — `AC-6`).
+    @discardableResult
+    func removeArtifact(
+        fileName: String,
+        kind: AgentArtifactKind,
+        sessionID: UUID
+    ) -> Bool
+
+    /// Сканирует карантин `~/.mcp-coop/sessions/<sessionID>/artifacts/` и (опционально) канонические файлы планов/отчётов рабочей области (`AC-7`, `AC-8`).
+    func scanSessionArtifacts(
+        sessionID: UUID,
+        workspaceAuthority: WorkspaceAuthority?,
+        actorTag: AgentActorTag
+    ) -> SessionArtifactIngestResult
+
+    /// Формирует безопасный текстовый блок контекста по прикреплённым артефактам (`<= 64 KB` UTF-8 на текстовый файл, метаданные для изображений) для инжекции в запрос к LLM (`AC-6`).
+    func buildPromptContextSupplement(for attachments: [AgentArtifactItem]) -> String
+}
+
 // MARK: - AC-5, AC-6: Контракт двухуровневой песочницы исполнения процессов
 
 /// Контракт изолированного запуска дочерних процессов (`Seatbelt` + точка расширения `Micro-VM` — `AC-5`, `AC-6`).

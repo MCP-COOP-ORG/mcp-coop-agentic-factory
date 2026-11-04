@@ -257,4 +257,68 @@ struct PromptComposerViewModelTests {
         #expect(dimensions.workspacePromptMinInputHeight == 52)
         #expect(dimensions.workspacePromptSendButtonSize > 0)
     }
+
+    @Test("AC-5 & AC-6: Управление контекстными вложениями (+ Add Context), дедупликация чипов, удаление до отправки и очистка чипов после отправки")
+    func pendingAttachmentsLifecycleDeduplicationAndSubmission() {
+        let mockTranscriber = MockSpeechTranscriber()
+        var requestedModes: [PromptContextAttachmentMode] = []
+        var removedAttachments: [AgentArtifactItem] = []
+        var capturedAttachmentsOnSubmit: [AgentArtifactItem] = []
+
+        let viewModel = PromptComposerViewModel(speechTranscriber: mockTranscriber)
+        viewModel.onRequestAddContext = { mode in
+            requestedModes.append(mode)
+        }
+        viewModel.onRemoveAttachment = { item in
+            removedAttachments.append(item)
+        }
+        viewModel.onSubmitPrompt = { [weak viewModel] _ in
+            capturedAttachmentsOnSubmit = viewModel?.pendingAttachments ?? []
+        }
+
+        // 1. Запрос открытия системного пикера для Files и Images
+        viewModel.requestAddContext(.files)
+        viewModel.requestAddContext(.images)
+        #expect(requestedModes == [.files, .images])
+
+        // 2. Добавление вложений включает кнопку отправки даже при пустом текстовом поле
+        let schemaItem = AgentArtifactItem(
+            fileName: "schema.json",
+            kind: .attachment,
+            artifactFilePath: "/tmp/schema.json",
+            byteCount: 42
+        )
+        let imageItem = AgentArtifactItem(
+            fileName: "mockup.png",
+            kind: .image,
+            artifactFilePath: "/tmp/mockup.png",
+            byteCount: 1024
+        )
+        viewModel.appendPendingAttachments([schemaItem, imageItem])
+        #expect(viewModel.pendingAttachments.count == 2)
+        #expect(viewModel.canSendPrompt)
+
+        // 3. Повторное добавление того же файла обновляет метаданные на месте с сохранением UUID
+        let updatedSchema = AgentArtifactItem(
+            fileName: "schema.json",
+            kind: .attachment,
+            artifactFilePath: "/tmp/schema_v2.json",
+            byteCount: 84
+        )
+        viewModel.appendPendingAttachments([updatedSchema])
+        #expect(viewModel.pendingAttachments.count == 2)
+        #expect(viewModel.pendingAttachments.first?.id == schemaItem.id)
+        #expect(viewModel.pendingAttachments.first?.byteCount == 84)
+
+        // 4. Удаление чипа (×) до отправки вызывает onRemoveAttachment для очистки карантина
+        viewModel.removePendingAttachment(id: schemaItem.id)
+        #expect(viewModel.pendingAttachments.map(\.id) == [imageItem.id])
+        #expect(removedAttachments.map(\.id) == [schemaItem.id])
+
+        // 5. Отправка промпта передаёт активные вложения подписчику и очищает ленту чипов в композере
+        viewModel.submitPrompt()
+        #expect(capturedAttachmentsOnSubmit.map(\.id) == [imageItem.id])
+        #expect(viewModel.pendingAttachments.isEmpty)
+        #expect(!viewModel.canSendPrompt)
+    }
 }

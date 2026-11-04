@@ -5,9 +5,9 @@ title: "Features.PromptComposer — Standalone Agent Prompt Composer & Live On-D
 layer: "Features"
 status: "active"
 valid_from: "2026-10-30"
-updated_at: "2026-10-30"
+updated_at: "2026-11-04"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "appkit", "speech-analyzer", "dictation-transcriber", "prompt-composer", "nstextview", "nsscrollview", "auto-growing", "view-model", "observable", "clean-architecture"]
+tags: ["macos", "swift", "swiftui", "appkit", "speech-analyzer", "dictation-transcriber", "prompt-composer", "add-context", "attachments", "nstextview", "nsscrollview", "auto-growing", "view-model", "observable", "clean-architecture"]
 source_files:
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
@@ -19,6 +19,8 @@ source_files:
   - "agentic-factoryTests/Features/PromptComposer/ViewModels/PromptComposerViewModelTests.swift"
   - "agentic-factoryUITests/Features/PromptComposer/PromptComposerUITests.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:inspector.artifacts-context"
   - type: "DEPENDS_ON"
     target: "module:core.theme"
   - type: "DEPENDS_ON"

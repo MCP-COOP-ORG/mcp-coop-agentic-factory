@@ -63,17 +63,19 @@ final class InspectorUITests: BaseUITestCase {
         changesSortModifiedButton.click()
         changesSortAllButton.click()
 
-        // 3. Переключаемся на вкладку Artifacts и проверяем её капсулу сортировки (All / Plans / Walkthroughs / Images / Attachments) и скролл-список групп категорий
+        // 3. Переключаемся на вкладку Artifacts и проверяем её капсулу сортировки (All / Plans / Walkthroughs / Images / Attachments), скролл-список групп категорий и кнопку + Add Context в композере
         artifactsTabButton.click()
         let artifactsSortBar = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsSortBar].firstMatch
         let artifactsSortAllButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortAll].firstMatch
         let artifactsSortWalkthroughButton = app.buttons[UITestTokens.IDs.inspectorArtifactsSortWalkthrough].firstMatch
         let artifactsScrollView = app.descendants(matching: .any)[UITestTokens.IDs.inspectorArtifactsScrollView].firstMatch
+        let addContextMenuButton = app.descendants(matching: .any)[UITestTokens.IDs.workspacePromptAddContextMenu].firstMatch
 
         XCTAssertTrue(artifactsSortBar.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
         XCTAssertTrue(artifactsSortAllButton.exists, "Первая кнопка сброса сортировки All должна существовать в Artifacts")
         XCTAssertTrue(artifactsSortWalkthroughButton.exists, "Кнопка фильтрации Walkthroughs должна существовать в Artifacts")
         XCTAssertTrue(artifactsScrollView.exists, "Скролл-область вкладки Artifacts должна существовать")
+        XCTAssertTrue(addContextMenuButton.exists, "Кнопка + Add Context должна существовать в нижней панели композера промпта")
 
         artifactsSortWalkthroughButton.click()
         artifactsSortAllButton.click()

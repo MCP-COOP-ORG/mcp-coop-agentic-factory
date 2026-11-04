@@ -153,20 +153,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         _ newFiles: [AgentChangedFileItem],
         unpushedCommits newUnpushedCommits: [AgentUnpushedCommitItem]? = nil
     ) {
-        let existingMap = Dictionary(
-            (customItemsStorage ?? []).map { ($0.relativePath, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let resolvedFiles = newFiles.map { item -> AgentChangedFileItem in
-            guard let existing = existingMap[item.relativePath], existing.id != item.id else {
-                return item
-            }
-            return existing.mergingUpdatedState(from: item)
-        }
-        customItemsStorage = resolvedFiles
-        if let selectedFileID, !resolvedFiles.contains(where: { $0.id == selectedFileID }) {
-            self.selectedFileID = nil
-        }
+        replaceWithRuntimeItems(newFiles, selectedItemID: &selectedFileID)
         if let newUnpushedCommits {
             setUnpushedCommits(newUnpushedCommits)
         }

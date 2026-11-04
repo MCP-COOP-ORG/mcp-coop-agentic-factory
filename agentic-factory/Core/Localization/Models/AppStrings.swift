@@ -83,6 +83,38 @@ public enum AppStrings {
         )
     }
 
+    public static var workspacePromptAddContextTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.addContext.tooltip",
+            defaultValue: "Add Context",
+            comment: "Tooltip and header for the + Add Context menu button in the Workspace prompt composer"
+        )
+    }
+
+    public static var workspacePromptAddContextFilesTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.addContext.files",
+            defaultValue: "Files",
+            comment: "Menu item in + Add Context to attach files to the prompt"
+        )
+    }
+
+    public static var workspacePromptAddContextImagesTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.addContext.images",
+            defaultValue: "Images",
+            comment: "Menu item in + Add Context to attach images to the prompt"
+        )
+    }
+
+    public static var workspacePromptRemoveAttachmentTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.attachment.removeTooltip",
+            defaultValue: "Remove Attachment",
+            comment: "Tooltip for the x button on an attached file chip in the Workspace prompt composer"
+        )
+    }
+
     // MARK: Универсальная информационная плитка (Info Tile Control Tooltips)
     public static var tilePinTooltip: String {
         LanguageManager.shared.localized(
@@ -1220,6 +1252,44 @@ public enum AppStrings {
             "runtime.checkout.directRestored",
             defaultValue: "Switched session back to direct project checkout at \"%@\"",
             comment: "Info log emitted when session switches back to direct project checkout"
+        )
+        return String(format: format, path)
+    }
+
+    // MARK: Карантин артефактов сессии и логи безопасности вложений (Session Artifacts Security — AC-3, AC-4, AC-6, AC-7)
+
+    public static func runtimeArtifactSymlinkBlockedWarning(path: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.artifacts.securityWarning.symlink",
+            defaultValue: "Security quarantine alert: rejected symbolic link attachment \"%@\"",
+            comment: "Warning log emitted when SessionArtifactStore blocks a symbolic link attachment"
+        )
+        return String(format: format, path)
+    }
+
+    public static func runtimeArtifactSecretBlockedWarning(path: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.artifacts.securityWarning.secret",
+            defaultValue: "Security policy alert (CVE-2026-48124): blocked protected or secret file attachment \"%@\"",
+            comment: "Warning log emitted when SessionArtifactStore blocks a secret or protected path (.env, .ssh, .pem, .git/config)"
+        )
+        return String(format: format, path)
+    }
+
+    public static func runtimeArtifactSizeExceededWarning(path: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.artifacts.securityWarning.tooLarge",
+            defaultValue: "Security resource limit: rejected oversized attachment \"%@\" (exceeds 10 MB limit)",
+            comment: "Warning log emitted when an attached file exceeds the 10 MB quarantine limit"
+        )
+        return String(format: format, path)
+    }
+
+    public static func runtimeArtifactInvalidTypeWarning(path: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.artifacts.securityWarning.invalidType",
+            defaultValue: "Security quarantine alert: skipped unsupported or non-regular file \"%@\"",
+            comment: "Warning log emitted when an attached item is not a regular file"
         )
         return String(format: format, path)
     }

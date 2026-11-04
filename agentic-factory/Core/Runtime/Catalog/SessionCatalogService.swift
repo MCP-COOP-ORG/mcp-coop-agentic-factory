@@ -189,7 +189,7 @@ nonisolated public struct SessionCatalogService: Sendable {
                     )
                     agentEntries.append((id: event.id, role: .agent, text: resolvedText))
 
-                case .sessionStarted, .hookExecuted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced:
+                case .sessionStarted, .hookExecuted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved:
                     break
                 }
             }
@@ -262,6 +262,53 @@ nonisolated public struct SessionCatalogService: Sendable {
         }
 
         return AgentChangedFileItem.sortDeterministically(Array(latestByRelativePath.values))
+    }
+
+    /// Реконструирует детерминированный список артефактов сессии из событий `.artifactProduced` и `.artifactRemoved` в `events-<agentCode>.jsonl` (`AC-6`, `AC-7`, `AC-8`).
+    public func loadSessionArtifacts(
+        sessionID: UUID,
+        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+    ) async throws -> [AgentArtifactItem] {
+        var chronologicalEvents: [AgentSessionEvent] = []
+        for agent in agents {
+            let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+            for event in events {
+                switch event.payload {
+                case .artifactProduced, .artifactRemoved:
+                    chronologicalEvents.append(event)
+                default:
+                    break
+                }
+            }
+        }
+        chronologicalEvents.sort { $0.timestamp < $1.timestamp }
+
+        var latestByIdentityKey: [String: AgentArtifactItem] = [:]
+        for event in chronologicalEvents {
+            switch event.payload {
+            case let .artifactProduced(fileName, kind, artifactFilePath, byteCount, sha256Hex):
+                let item = AgentArtifactItem(
+                    id: event.id,
+                    fileName: fileName,
+                    kind: kind,
+                    timestamp: event.timestamp,
+                    actorTag: event.actorTag,
+                    artifactFilePath: artifactFilePath,
+                    byteCount: byteCount,
+                    sha256Hex: sha256Hex
+                )
+                latestByIdentityKey[item.runtimeIdentityKey] = item
+
+            case let .artifactRemoved(fileName, kind):
+                let key = AgentArtifactItem.runtimeIdentityKey(kind: kind, fileName: fileName)
+                latestByIdentityKey.removeValue(forKey: key)
+
+            default:
+                break
+            }
+        }
+
+        return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
     }
 
     private func resolvePayloadText(

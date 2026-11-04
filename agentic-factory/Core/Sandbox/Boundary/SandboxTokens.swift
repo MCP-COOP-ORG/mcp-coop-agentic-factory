@@ -24,6 +24,7 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let worktreesFolderName = "worktrees"
     public static let sessionsFolderName = "sessions"
     public static let blobsFolderName = "blobs"
+    public static let artifactsFolderName = "artifacts"
     public static let sandboxHomeSubfolderName = ".sandbox-home"
     public static let contextDirectoryName = ".context"
     public static let contextIndexFileName = "index.md"
@@ -48,6 +49,12 @@ nonisolated public enum SandboxTokens: Sendable {
 
     /// Строгие POSIX-права `0o700` (`rwx------`) для `Scratch` и сессионных папок (`AC-1`).
     public static let ownerOnlyDirectoryPermissions: Int = 0o700
+    /// Строгие POSIX-права `0o600` (`rw-------` без бита исполнения `+x`) для файлов в карантине `artifacts/` (`AC-3`, `AC-4`).
+    public static let ownerOnlyFilePermissions: Int = 0o600
+    /// Максимальный допустимый размер одного прикрепляемого или инжестируемого файла артефакта (`10 MB` — `AC-4`).
+    public static let maxArtifactAttachmentBytes: Int = 10_485_760
+    /// Максимальный размер текстового вложения (`64 KB`), включаемого inline в контекст промпта к LLM (`AC-6`).
+    public static let maxInlineAttachmentPromptBytes: Int = 65_536
     /// Порог размера текста (`64 KB`), свыше которого данные выносятся в `blobs/<sha256>.blob` (`AC-7`).
     public static let inlineBlobThresholdBytes: Int = 65_536
     /// Максимальная длина текстового превью при выносе крупного блоба.
@@ -176,6 +183,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let envKeyIsScratch = "MCP_COOP_IS_SCRATCH"
     public static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
     public static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
+    public static let envKeyTestPickContextFiles = "MCP_COOP_TEST_PICK_CONTEXT_FILES"
+    public static let testPickFilesSeparator: Character = ","
     public static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
     public static let envKeyXCTestBundlePath = "XCTestBundlePath"
     public static let unitTestDefaultProfileFolderPrefix = "mcp-coop-unittest-profile-"
@@ -370,6 +379,29 @@ nonisolated public enum SandboxTokens: Sendable {
             [.posixPermissions: ownerOnlyDirectoryPermissions],
             ofItemAtPath: directoryURL.path
         )
+    }
+
+    /// Принудительно устанавливает строгие POSIX-права `0o600` (`rw-------` без бита исполнения `+x`) на файл в карантине (`AC-3`, `AC-4`).
+    public static func ensureOwnerOnlyFilePermissions(
+        at fileURL: URL,
+        using fileManager: FileManager = .default
+    ) throws {
+        try fileManager.setAttributes(
+            [.posixPermissions: ownerOnlyFilePermissions],
+            ofItemAtPath: fileURL.path
+        )
+    }
+
+    /// Возвращает URL корневой папки карантина артефактов `~/.mcp-coop/sessions/<sessionID>/artifacts/` (`AC-3`).
+    public static func sessionArtifactsDirectoryURL(
+        sessionID: UUID,
+        sessionsRootURL customSessionsRootURL: URL? = nil,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        let rootURL = customSessionsRootURL ?? sessionsRootURL(homeDirectoryURL: homeDirectoryURL)
+        return rootURL
+            .appendingPathComponent(sessionID.uuidString, isDirectory: true)
+            .appendingPathComponent(artifactsFolderName, isDirectory: true)
     }
 
     /// Проверяет, лежит ли канонический путь `candidatePath` внутри канонического корня `rootPath` (`AC-2`).

@@ -36,6 +36,16 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
 
     public var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.workspacePromptControlsSpacing) {
+            // 0. Верхняя лента прикреплённых файлов контекста (+ Add Context Chips Bar)
+            if !viewModel.pendingAttachments.isEmpty {
+                PromptAttachmentChipsBarView(
+                    items: viewModel.pendingAttachments,
+                    onRemove: { item in
+                        viewModel.removePendingAttachment(id: item.id)
+                    }
+                )
+            }
+
             // 1. Верхний блок: нативное текстовое поле (<textarea>) с плейсхолдером от верхнего левого края (topLeading) и единой градиентной маской скролла
             PromptNativeTextEditor(
                 text: $viewModel.promptText,
@@ -63,13 +73,16 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                 fadeHeight: theme.dimensions.workspacePromptScrollFadeHeight
             )
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.top, theme.dimensions.workspacePromptTopPadding)
+            .padding(.top, viewModel.pendingAttachments.isEmpty ? theme.dimensions.workspacePromptTopPadding : theme.dimensions.prompt.attachmentChipVerticalPadding)
             .padding(.horizontal, theme.dimensions.workspacePromptHorizontalPadding)
 
             // 2. Нижний блок: панель управления с круглыми кнопками голосового ввода и отправки в правом нижнем углу
             PromptAccessoryBarView(
                 canSend: viewModel.canSendPrompt,
                 voiceRecordingState: viewModel.voiceRecordingState,
+                onRequestAddContext: { mode in
+                    viewModel.requestAddContext(mode)
+                },
                 onVoiceInput: {
                     viewModel.triggerVoiceInput()
                 },
@@ -111,16 +124,128 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
     }
 }
 
+// MARK: - Вспомогательные компоненты плашек контекста (+ Add Context Chips)
+
+/// Горизонтальная прокручиваемая лента плашек прикреплённых файлов контекста (`Chips Bar`) над полем ввода промпта.
+public struct PromptAttachmentChipsBarView: View {
+    public let items: [AgentArtifactItem]
+    public let onRemove: (AgentArtifactItem) -> Void
+
+    @Environment(\.theme) private var theme
+
+    public init(
+        items: [AgentArtifactItem],
+        onRemove: @escaping (AgentArtifactItem) -> Void
+    ) {
+        self.items = items
+        self.onRemove = onRemove
+    }
+
+    public var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: theme.dimensions.prompt.attachmentChipItemSpacing) {
+                ForEach(items) { item in
+                    PromptAttachmentChipView(
+                        item: item,
+                        onRemove: {
+                            onRemove(item)
+                        }
+                    )
+                }
+            }
+            .padding(.horizontal, theme.dimensions.workspacePromptHorizontalPadding)
+        }
+        .padding(.top, theme.dimensions.workspacePromptTopPadding)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAttachmentsBar)
+    }
+}
+
+/// Индивидуальная компактная плашка вложения с иконкой категории, именем файла и кнопкой удаления `×`.
+public struct PromptAttachmentChipView: View {
+    public let item: AgentArtifactItem
+    public let onRemove: () -> Void
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered: Bool = false
+
+    public init(
+        item: AgentArtifactItem,
+        onRemove: @escaping () -> Void
+    ) {
+        self.item = item
+        self.onRemove = onRemove
+    }
+
+    public var body: some View {
+        HStack(alignment: .center, spacing: theme.dimensions.prompt.attachmentChipItemSpacing) {
+            Image(systemName: item.kind.systemImage)
+                .font(theme.typography.attachmentChipCategoryIcon)
+                .foregroundStyle(theme.accentTeal)
+                .accessibilityHidden(true)
+
+            Text(item.fileName)
+                .font(theme.typography.tileTag)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: theme.dimensions.prompt.attachmentChipMaxWidth, alignment: .leading)
+
+            Button(action: onRemove) {
+                Image(systemName: AppSymbols.promptAttachmentRemove)
+                    .font(theme.typography.attachmentChipRemoveIcon)
+                    .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
+                    .frame(
+                        width: theme.dimensions.prompt.attachmentChipRemoveIconSize,
+                        height: theme.dimensions.prompt.attachmentChipRemoveIconSize
+                    )
+            }
+            .buttonStyle(.plain)
+            .help(AppStrings.workspacePromptRemoveAttachmentTooltip)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAttachmentRemoveButton(id: item.fileName))
+        }
+        .padding(.horizontal, theme.dimensions.prompt.attachmentChipHorizontalPadding)
+        .frame(height: theme.dimensions.prompt.attachmentChipHeight)
+        .background(
+            RoundedRectangle(
+                cornerRadius: theme.dimensions.prompt.attachmentChipCornerRadius,
+                style: .continuous
+            )
+            .fill(theme.surfaceHover)
+        )
+        .overlay(
+            RoundedRectangle(
+                cornerRadius: theme.dimensions.prompt.attachmentChipCornerRadius,
+                style: .continuous
+            )
+            .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
+        )
+        .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAttachmentChip(id: item.fileName))
+        .onHover { hovering in
+            withAnimation(AppAnimations.microInteraction) {
+                isHovered = hovering
+            }
+        }
+    }
+}
+
 #Preview {
     let theme = WarmGraphiteTheme()
     let emptyVM = PromptComposerViewModel()
     let filledVM = PromptComposerViewModel(
         initialPromptText: "Analyze workspace architecture\nVerify native NSTextView behavior\nCheck upward expansion"
     )
+    let attachedVM = PromptComposerViewModel(
+        initialPromptText: "Refactor based on attached plan and diagram"
+    )
+    attachedVM.appendPendingAttachments([
+        AgentArtifactItem(fileName: "architecture_plan.md", kind: .plan),
+        AgentArtifactItem(fileName: "diagram.png", kind: .image)
+    ])
 
     return VStack(spacing: theme.dimensions.workspaceHeaderBottomSpacing) {
         PromptComposerView(viewModel: emptyVM)
         PromptComposerView(viewModel: filledVM)
+        PromptComposerView(viewModel: attachedVM)
     }
     .padding(theme.dimensions.workspacePadding)
     .frame(width: theme.dimensions.previewParentWindowSize.width)

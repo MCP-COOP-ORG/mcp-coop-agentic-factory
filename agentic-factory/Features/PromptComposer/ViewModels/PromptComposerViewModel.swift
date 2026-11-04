@@ -28,6 +28,15 @@ public final class PromptComposerViewModel {
     /// Опциональный колбэк, вызываемый при любом изменении черновика текста промпта для сохранения в слепок чата (`AC-3`).
     public var onPromptTextChanged: ((String) -> Void)?
 
+    /// Очередь артефактов и файлов, прикреплённых пользователем к текущему черновику промпта (`+ Add Context` — `AC-5`, `AC-7`).
+    public private(set) var pendingAttachments: [AgentArtifactItem] = []
+
+    /// Колбэк запроса на прикрепление контекста через системное диалоговое окно (`Files` / `Images`).
+    @ObservationIgnored public var onRequestAddContext: ((PromptContextAttachmentMode) -> Void)?
+
+    /// Колбэк удаления вложения из черновика промпта пользователем (для очистки из сессионного карантина).
+    @ObservationIgnored public var onRemoveAttachment: ((AgentArtifactItem) -> Void)?
+
     /// Показывает, находится ли нативное текстовое поле промпта в фокусе.
     public var isFocused: Bool = false
 
@@ -43,15 +52,15 @@ public final class PromptComposerViewModel {
     /// Показывает, идёт ли в данный момент потоковая генерация ответа модели (блокирует повторную отправку — `AC-8`).
     public var isGeneratingResponse: Bool = false
 
-    /// Опциональный колбэк, вызываемый при отправке непустого промпта.
+    /// Опциональный колбэк, вызываемый при отправке непустого промпта или промпта с вложениями.
     public var onSubmitPrompt: ((String) -> Void)?
 
     /// Опциональный колбэк, вызываемый при нажатии кнопки голосового ввода.
     public var onVoiceInputTriggered: (() -> Void)?
 
-    /// Показывает, активна ли кнопка отправки (активна, когда в поле есть непробельный символ и не идёт генерация ответа).
+    /// Показывает, активна ли кнопка отправки (активна, когда в поле есть непробельный символ или прикреплено вложение, и не идёт генерация ответа).
     public var canSendPrompt: Bool {
-        promptText.trimmedNonEmpty != nil && !isGeneratingResponse
+        (promptText.trimmedNonEmpty != nil || !pendingAttachments.isEmpty) && !isGeneratingResponse
     }
 
     private let speechTranscriber: any SpeechTranscribing
@@ -111,7 +120,7 @@ public final class PromptComposerViewModel {
         }
     }
 
-    /// Обрабатывает нажатие кнопки отправки промпта: автоматически завершает запись голоса, уведомляет подписчика и очищает поле ввода.
+    /// Обрабатывает нажатие кнопки отправки промпта: автоматически завершает запись голоса, уведомляет подписчика и очищает поле ввода и очередь вложений.
     public func submitPrompt() {
         guard canSendPrompt else {
             return
@@ -119,11 +128,43 @@ public final class PromptComposerViewModel {
         if voiceRecordingState.isActive {
             stopVoiceRecording()
         }
-        let submitted = promptText
+        let submitted = promptText.trimmedNonEmpty ?? ""
         promptText = ""
         measuredTextHeight = 0
         scrollFadeState = .hidden
         onSubmitPrompt?(submitted)
+        clearPendingAttachments()
+    }
+
+    // MARK: - Управление контекстными вложениями (+ Add Context — AC-5, AC-7)
+
+    /// Запрашивает у координатора выбор файлов контекста в указанном режиме (`Files` / `Images`).
+    public func requestAddContext(_ mode: PromptContextAttachmentMode) {
+        onRequestAddContext?(mode)
+    }
+
+    /// Добавляет провалидированные артефакты в очередь вложений текущего промпта без дубликатов по `runtimeIdentityKey`.
+    public func appendPendingAttachments(_ items: [AgentArtifactItem]) {
+        guard !items.isEmpty else { return }
+        for item in items {
+            if let existingIndex = pendingAttachments.firstIndex(where: { $0.runtimeIdentityKey == item.runtimeIdentityKey }) {
+                pendingAttachments[existingIndex] = pendingAttachments[existingIndex].mergingRuntimeState(from: item)
+            } else {
+                pendingAttachments.append(item)
+            }
+        }
+    }
+
+    /// Удаляет вложение из очереди перед отправкой промпта и уведомляет координатор для очистки карантина.
+    public func removePendingAttachment(id: UUID) {
+        guard let index = pendingAttachments.firstIndex(where: { $0.id == id }) else { return }
+        let removed = pendingAttachments.remove(at: index)
+        onRemoveAttachment?(removed)
+    }
+
+    /// Очищает очередь вложений в композере после отправки промпта (сами артефакты остаются в сессии).
+    public func clearPendingAttachments() {
+        pendingAttachments.removeAll()
     }
 
     /// Переключает состояние голосового ввода: запускает/останавливает запись или открывает Системные настройки при запрете микрофона.

@@ -24,6 +24,9 @@ public final class WorkspaceAgentSession: Identifiable {
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
     public var onPromptSubmitted: ((AgentActorTag, String) -> Void)?
+    public var onPromptSubmittedWithAttachments: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
+    public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
+    public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
 
     public var id: String { actorTag.id }
 
@@ -69,12 +72,23 @@ public final class WorkspaceAgentSession: Identifiable {
         self.onPromptSubmitted = onPromptSubmitted
 
         let existingSubmitHandler = resolvedPromptComposerViewModel.onSubmitPrompt
-        resolvedPromptComposerViewModel.onSubmitPrompt = { [weak self, weak resolvedOutputViewModel] submittedPrompt in
+        resolvedPromptComposerViewModel.onSubmitPrompt = { [weak self, weak resolvedOutputViewModel, weak resolvedPromptComposerViewModel] submittedPrompt in
+            let submittedAttachments = resolvedPromptComposerViewModel?.pendingAttachments ?? []
+            resolvedPromptComposerViewModel?.clearPendingAttachments()
             resolvedOutputViewModel?.appendUserPrompt(submittedPrompt)
             existingSubmitHandler?(submittedPrompt)
             if let self {
                 self.onPromptSubmitted?(self.actorTag, submittedPrompt)
+                self.onPromptSubmittedWithAttachments?(self.actorTag, submittedPrompt, submittedAttachments)
             }
+        }
+        resolvedPromptComposerViewModel.onRequestAddContext = { [weak self] mode in
+            guard let self else { return }
+            self.onRequestAttachContext?(self.actorTag, mode)
+        }
+        resolvedPromptComposerViewModel.onRemoveAttachment = { [weak self] item in
+            guard let self else { return }
+            self.onRemovePendingAttachment?(self.actorTag, item)
         }
     }
 
@@ -146,6 +160,7 @@ public final class WorkspaceAgentSession: Identifiable {
             resetColumns[.pipeline] = pipelineMap
             columnTilesByTabAndKind = resetColumns
             promptComposerViewModel.promptText = ""
+            promptComposerViewModel.clearPendingAttachments()
             return
         }
 
@@ -171,6 +186,7 @@ public final class WorkspaceAgentSession: Identifiable {
         }
         columnTilesByTabAndKind = restoredColumns
         promptComposerViewModel.promptText = snapshot.promptDraftText
+        promptComposerViewModel.clearPendingAttachments()
     }
 
     // MARK: - Канонические стартовые наборы плиток по умолчанию (Zero Magic в View / 100% DRY)

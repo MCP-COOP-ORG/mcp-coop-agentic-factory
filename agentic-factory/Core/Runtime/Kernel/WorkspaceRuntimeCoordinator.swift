@@ -63,6 +63,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Актуальный список незапушенных локальных коммитов активной сессии для нижней секции `Inspector -> Changes` (`AC-9`, `AC-10`).
     public private(set) var activeSessionUnpushedCommits: [AgentUnpushedCommitItem] = []
 
+    /// Актуальный список артефактов активной сессии для вкладки `Inspector -> Artifacts` (`AC-1 .. AC-8`).
+    public private(set) var activeSessionArtifacts: [AgentArtifactItem] = []
+
     /// Последние решения цепочки хуков (`SessionStart` / `UserPromptSubmit`).
     public private(set) var lastHookDecisions: [AgentHookDecision] = []
 
@@ -80,6 +83,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Колбэк синхронизации списка незапушенных коммитов в нижней секции вкладки `Inspector -> Changes` (`AC-9`, `AC-10`).
     public var onSessionUnpushedCommitsReplaced: (([AgentUnpushedCommitItem]) -> Void)?
+
+    /// Колбэк полной замены списка артефактов во вкладке `Inspector -> Artifacts` (`AC-1`, `AC-6`, `AC-7`, `AC-8`).
+    public var onSessionArtifactsReplaced: (([AgentArtifactItem]) -> Void)?
 
     /// Колбэк синхронизации активного паспорта `WorkspaceAuthority` и списка проектов с селектором ветки и `Worktree` над `PromptComposerView` (`AC-2`, `AC-3`).
     public var onActiveAuthorityDidChange: ((WorkspaceAuthority?, [ProjectResourceConfig]) -> Void)?
@@ -110,6 +116,7 @@ public final class WorkspaceRuntimeCoordinator {
 
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
+    private var emittedArtifactWarningsBySession: [UUID: Set<AgentArtifactSecurityWarning>] = [:]
     private var pendingWorkspaceSnapshotBySession: [UUID: SessionWorkspaceSnapshot] = [:]
     private var pendingInspectorSnapshotBySession: [UUID: SessionInspectorSnapshot] = [:]
     private var manifestPersistenceTask: Task<Void, Never>?
@@ -306,6 +313,7 @@ public final class WorkspaceRuntimeCoordinator {
             )
             onActiveAuthorityDidChange?(activeAuthority, projects)
             onSessionChangesReplaced?([])
+            onSessionArtifactsReplaced?([])
             onSidebarCatalogDidChange?(projects, sessionManifests, activeSessionID)
         }
     }
@@ -400,11 +408,15 @@ public final class WorkspaceRuntimeCoordinator {
     @discardableResult
     public func submitPrompt(
         _ prompt: String,
+        attachments: [AgentArtifactItem] = [],
         actorTag: AgentActorTag = .mainAgent,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> [AgentHookDecision] {
         let wasUninitialized = (activeAuthority == nil)
+        let contextSupplement = kernel.artifactStore.buildPromptContextSupplement(for: attachments)
+        let effectivePromptForLLM = prompt + contextSupplement
+
         let decisions = try await kernel.submitUserPrompt(
             prompt,
             actorTag: actorTag,
@@ -432,6 +444,7 @@ public final class WorkspaceRuntimeCoordinator {
                 }
             }
         }
+        await refreshActiveSessionArtifacts()
         await refreshSidebarCatalog()
 
         guard decisions.allSatisfy(\.isAllowed) else {
@@ -443,7 +456,8 @@ public final class WorkspaceRuntimeCoordinator {
             await executeThinkingStreamWithFallback(
                 actorTag: actorTag,
                 activeChain: activeChain,
-                fallbackPromptText: prompt
+                fallbackPromptText: effectivePromptForLLM,
+                contextSupplement: contextSupplement
             )
         } else if onStreamingFinished != nil || onStreamingStateChanged != nil {
             let noModelMessage = AppStrings.runtimeLLMNoModelConfigured
@@ -461,7 +475,8 @@ public final class WorkspaceRuntimeCoordinator {
     private func executeThinkingStreamWithFallback(
         actorTag: AgentActorTag,
         activeChain: [LLMModelDescriptor],
-        fallbackPromptText: String
+        fallbackPromptText: String,
+        contextSupplement: String = ""
     ) async {
         onStreamingStateChanged?(actorTag, true, nil)
 
@@ -470,7 +485,14 @@ public final class WorkspaceRuntimeCoordinator {
            let history = try? await catalogService.loadConversationHistory(sessionID: sessionID, agents: [actorTag]),
            let agentMessages = history[actorTag],
            !agentMessages.isEmpty {
-            chatMessages = agentMessages.map { LLMChatMessage(role: $0.role, content: $0.text) }
+            var mapped = agentMessages.map { LLMChatMessage(role: $0.role, content: $0.text) }
+            if !contextSupplement.isEmpty, let lastIndex = mapped.indices.last, mapped[lastIndex].role == .user {
+                mapped[lastIndex] = LLMChatMessage(
+                    role: .user,
+                    content: mapped[lastIndex].content + contextSupplement
+                )
+            }
+            chatMessages = mapped
         } else {
             chatMessages = [LLMChatMessage(role: .user, content: fallbackPromptText)]
         }
@@ -506,6 +528,10 @@ public final class WorkspaceRuntimeCoordinator {
 
                 if !accumulatedResponse.isEmpty {
                     try await kernel.recordAgentResponse(accumulatedResponse, actorTag: actorTag)
+                    _ = try? await kernel.extractAndRecordResponseArtifacts(
+                        from: accumulatedResponse,
+                        actorTag: actorTag
+                    )
                 }
 
                 let successMessage = AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
@@ -513,6 +539,7 @@ public final class WorkspaceRuntimeCoordinator {
                 onStreamingStateChanged?(actorTag, false, nil)
                 onStreamingFinished?(actorTag, nil)
                 await refreshActiveSessionChanges()
+                await refreshActiveSessionArtifacts()
                 await refreshSidebarCatalog()
                 return
             } catch {
@@ -739,6 +766,129 @@ public final class WorkspaceRuntimeCoordinator {
         emittedSecurityWarningsBySession[authority.sessionID] = emittedSet
     }
 
+    // MARK: - Карантин артефактов сессии и + Add Context (AC-3, AC-4, AC-5, AC-6, AC-7, AC-8)
+
+    /// Прикрепляет выбранные через `+ Add Context` файлы в карантин активной сессии (`SessionArtifactStore`),
+    /// эмитит `.warning` логи при блокировке небезопасных объектов и синхронизирует `Inspector -> Artifacts` (`AC-3`, `AC-4`, `AC-5`, `AC-6`).
+    @discardableResult
+    public func attachContextFiles(
+        _ fileURLs: [URL],
+        actorTag: AgentActorTag = .mainAgent
+    ) async -> [AgentArtifactItem] {
+        guard !fileURLs.isEmpty else {
+            return []
+        }
+        guard let ingestResult = try? await kernel.attachContextFiles(fileURLs, actorTag: actorTag) else {
+            return []
+        }
+        if activeAuthority == nil {
+            activeAuthority = await kernel.state.activeAuthority
+        }
+        if let sessionID = activeSessionID {
+            await emitArtifactSecurityWarningsIfNeeded(ingestResult.securityWarnings, sessionID: sessionID, actorTag: actorTag)
+        }
+        await refreshActiveSessionArtifacts()
+        await refreshSidebarCatalog()
+        return ingestResult.acceptedArtifacts
+    }
+
+    /// Удаляет черновой прикреплённый артефакт (при нажатии `×` на чипсе в композере до отправки промпта)
+    /// и синхронизирует `Inspector -> Artifacts` (`AC-6`, `AC-8`).
+    public func removeAttachedArtifact(
+        _ item: AgentArtifactItem,
+        actorTag: AgentActorTag = .mainAgent
+    ) async {
+        _ = try? await kernel.removeAttachedArtifact(
+            fileName: item.fileName,
+            kind: item.kind,
+            actorTag: actorTag
+        )
+        await refreshActiveSessionArtifacts()
+    }
+
+    /// Выполняет гибридную синхронизацию артефактов активной сессии (`JSONL .artifactProduced / .artifactRemoved` + `SessionArtifactStore.scanSessionArtifacts`)
+    /// и обновляет вкладку `Inspector -> Artifacts` (`AC-1`, `AC-6`, `AC-7`, `AC-8`).
+    public func refreshActiveSessionArtifacts() async {
+        guard let authority = activeAuthority else {
+            activeSessionArtifacts = []
+            onSessionArtifactsReplaced?([])
+            return
+        }
+
+        let recordedArtifacts = (try? await catalogService.loadSessionArtifacts(
+            sessionID: authority.sessionID
+        )) ?? []
+        let scanResult = kernel.artifactStore.scanSessionArtifacts(
+            sessionID: authority.sessionID,
+            workspaceAuthority: authority,
+            actorTag: .mainAgent
+        )
+
+        let mergedArtifacts = Self.mergeSessionArtifacts(
+            recorded: recordedArtifacts,
+            scanned: scanResult.acceptedArtifacts
+        )
+        activeSessionArtifacts = mergedArtifacts
+        onSessionArtifactsReplaced?(mergedArtifacts)
+
+        await emitArtifactSecurityWarningsIfNeeded(
+            scanResult.securityWarnings,
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent
+        )
+    }
+
+    private static func mergeSessionArtifacts(
+        recorded: [AgentArtifactItem],
+        scanned: [AgentArtifactItem]
+    ) -> [AgentArtifactItem] {
+        var mergedByKey: [String: AgentArtifactItem] = [:]
+        for item in recorded {
+            if let path = item.artifactFilePath, !path.isEmpty,
+               !FileManager.default.fileExists(atPath: path) {
+                continue
+            }
+            mergedByKey[item.runtimeIdentityKey] = item
+        }
+        for scannedItem in scanned {
+            if let existing = mergedByKey[scannedItem.runtimeIdentityKey] {
+                mergedByKey[scannedItem.runtimeIdentityKey] = existing.mergingRuntimeState(from: scannedItem)
+            } else {
+                mergedByKey[scannedItem.runtimeIdentityKey] = scannedItem
+            }
+        }
+        return AgentArtifactItem.sortDeterministically(Array(mergedByKey.values))
+    }
+
+    private func emitArtifactSecurityWarningsIfNeeded(
+        _ warnings: [AgentArtifactSecurityWarning],
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async {
+        guard !warnings.isEmpty else {
+            return
+        }
+        var emittedSet = emittedArtifactWarningsBySession[sessionID] ?? []
+        for warning in warnings where emittedSet.insert(warning).inserted {
+            let warningMessage = Self.formatArtifactSecurityWarning(warning)
+            try? await kernel.emitRuntimeLog(level: .warning, actorTag: actorTag, message: warningMessage)
+        }
+        emittedArtifactWarningsBySession[sessionID] = emittedSet
+    }
+
+    private static func formatArtifactSecurityWarning(_ warning: AgentArtifactSecurityWarning) -> String {
+        switch warning {
+        case let .symlinkRejected(path):
+            return AppStrings.runtimeArtifactSymlinkBlockedWarning(path: path)
+        case let .protectedOrSecretFileBlocked(path):
+            return AppStrings.runtimeArtifactSecretBlockedWarning(path: path)
+        case let .fileTooLarge(path, _, _):
+            return AppStrings.runtimeArtifactSizeExceededWarning(path: path)
+        case let .invalidFileType(path):
+            return AppStrings.runtimeArtifactInvalidTypeWarning(path: path)
+        }
+    }
+
     private static func mergeSessionChangedFiles(
         recorded: [AgentChangedFileItem],
         scanned: [AgentChangedFileItem],
@@ -821,6 +971,7 @@ public final class WorkspaceRuntimeCoordinator {
         onSessionLogsReplaced?(logRecords)
 
         await refreshActiveSessionChanges()
+        await refreshActiveSessionArtifacts()
         await refreshSidebarCatalog()
     }
 
@@ -864,7 +1015,34 @@ public final class WorkspaceRuntimeCoordinator {
             activeSessionChangedFiles = AgentChangedFileItem.sortDeterministically(Array(currentMap.values))
             onSessionChangesReplaced?(activeSessionChangedFiles)
 
-        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .artifactProduced:
+        case let .artifactProduced(fileName, kind, artifactFilePath, byteCount, sha256Hex):
+            let updatedItem = AgentArtifactItem(
+                id: event.id,
+                fileName: fileName,
+                kind: kind,
+                timestamp: event.timestamp,
+                actorTag: event.actorTag,
+                artifactFilePath: artifactFilePath,
+                byteCount: byteCount,
+                sha256Hex: sha256Hex
+            )
+            var currentMap = Dictionary(
+                uniqueKeysWithValues: activeSessionArtifacts.map { ($0.runtimeIdentityKey, $0) }
+            )
+            if let existing = currentMap[updatedItem.runtimeIdentityKey] {
+                currentMap[updatedItem.runtimeIdentityKey] = existing.mergingRuntimeState(from: updatedItem)
+            } else {
+                currentMap[updatedItem.runtimeIdentityKey] = updatedItem
+            }
+            activeSessionArtifacts = AgentArtifactItem.sortDeterministically(Array(currentMap.values))
+            onSessionArtifactsReplaced?(activeSessionArtifacts)
+
+        case let .artifactRemoved(fileName, kind):
+            let key = AgentArtifactItem.runtimeIdentityKey(kind: kind, fileName: fileName)
+            activeSessionArtifacts.removeAll { $0.runtimeIdentityKey == key }
+            onSessionArtifactsReplaced?(activeSessionArtifacts)
+
+        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned:
             break
         }
     }

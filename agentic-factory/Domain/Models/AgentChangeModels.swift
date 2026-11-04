@@ -127,7 +127,7 @@ nonisolated public struct AgentDiffLineStat: Sendable, Equatable, Hashable, Coda
 /// - для `.added` учитываются только добавленные строки (`deletedLines == 0`),
 /// - для `.deleted` учитываются только удалённые строки (`addedLines == 0`),
 /// - для `.modified` допускаются и добавленные (`+N`), и удалённые (`-M`) строки.
-nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileNamedItem, AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
+nonisolated public struct AgentChangedFileItem: InspectorRuntimeSyncableItem, AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
     public let id: UUID
     /// Относительный путь к папке рабочей области без завершающего слэша (например, `Features/Inspector/Views`).
     public let directoryPath: String
@@ -148,6 +148,9 @@ nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, In
 
     /// Соответствие `InspectorCriterionAssociable`: критерием фильтрации файла выступает его `kind`.
     public var criterion: AgentChangeKind { kind }
+
+    /// Соответствие `InspectorRuntimeSyncableItem`: уникальным ключом изменённого файла выступает `relativePath` (`100% DRY`).
+    public var runtimeIdentityKey: String { relativePath }
 
     /// Полный относительный путь к файлу внутри рабочей области (`directoryPath/fileName`).
     public var relativePath: String {
@@ -210,6 +213,10 @@ nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, In
             actorTag: preserveExistingActorTag ? actorTag : updated.actorTag,
             workspaceRootPath: workspaceRootPathOverride ?? updated.workspaceRootPath ?? workspaceRootPath
         )
+    }
+
+    public func mergingRuntimeState(from updated: AgentChangedFileItem) -> AgentChangedFileItem {
+        mergingUpdatedState(from: updated)
     }
 
     /// Детерминированно сортирует массив изменённых файлов в алфавитном порядке (`A -> Z`) по `relativePath` (`100% DRY` — `AC-1`).

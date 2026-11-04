@@ -72,3 +72,40 @@ extension AgentArtifactKind: InspectorSortCriterion {
         "\(AppAccessibilityIDs.inspectorArtifactsGroupHeaderPrefix)\(rawValue)"
     }
 }
+
+// MARK: - PromptContextAttachmentMode + UI Presentation
+
+/// Визуальные и локализованные атрибуты режимов прикрепления контекста (`+ Add Context`).
+extension PromptContextAttachmentMode {
+    /// Локализованный заголовок пункта меню (`Files` / `Images`).
+    @MainActor
+    public var title: String {
+        switch self {
+        case .files:
+            return AppStrings.workspacePromptAddContextFilesTitle
+        case .images:
+            return AppStrings.workspacePromptAddContextImagesTitle
+        }
+    }
+
+    /// Системная иконка SF Symbols для пункта меню.
+    public var systemImage: String {
+        switch self {
+        case .files:
+            return AppSymbols.artifactAttachment
+        case .images:
+            return AppSymbols.artifactImage
+        }
+    }
+
+    /// Идентификатор доступности для UI-тестирования.
+    public var accessibilityID: String {
+        switch self {
+        case .files:
+            return AppAccessibilityIDs.workspacePromptAddContextFilesOption
+        case .images:
+            return AppAccessibilityIDs.workspacePromptAddContextImagesOption
+        }
+    }
+}
+

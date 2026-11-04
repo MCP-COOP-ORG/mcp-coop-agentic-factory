@@ -60,6 +60,7 @@ public actor AgentKernel {
     private let hookDispatcher: any AgentHookDispatching
     private let sessionStore: any SessionEventStoring
     private let projectConfigStore: any ProjectConfigStoring
+    public nonisolated let artifactStore: any SessionArtifactStoring
     public nonisolated let catalogService: SessionCatalogService
     public nonisolated let eventBus: AgentEventBus
 
@@ -74,6 +75,7 @@ public actor AgentKernel {
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
         sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
         projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
+        artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
         eventBus: AgentEventBus = AgentEventBus()
     ) {
         self.scratchProvider = scratchProvider
@@ -82,6 +84,7 @@ public actor AgentKernel {
         self.hookDispatcher = hookDispatcher
         self.sessionStore = sessionStore
         self.projectConfigStore = projectConfigStore
+        self.artifactStore = artifactStore
         self.catalogService = SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,
@@ -334,6 +337,96 @@ public actor AgentKernel {
                 deletedLines: max(0, deletedLines)
             )
         )
+    }
+
+    // MARK: - Управление артефактами сессии и карантином + Add Context (AC-3, AC-4, AC-6, AC-7, AC-8)
+
+    /// Записывает событие создания/прикрепления артефакта `.artifactProduced` в `events-<agentCode>.jsonl` и транслирует его через `AgentEventBus` (`AC-6`, `AC-7`, `AC-8`).
+    public func recordArtifact(
+        _ item: AgentArtifactItem,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws {
+        guard let authority = state.activeAuthority else {
+            return
+        }
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .artifactProduced(
+                fileName: item.fileName,
+                kind: item.kind,
+                artifactFilePath: item.artifactFilePath,
+                byteCount: item.byteCount,
+                sha256Hex: item.sha256Hex
+            )
+        )
+    }
+
+    /// Проверяет и копирует выбранные через `+ Add Context` файлы в карантин `SessionArtifactStore` (`0o700`/`0o600`),
+    /// записывает `.artifactProduced` в `JSONL` и возвращает принятые артефакты и предупреждения безопасности (`AC-3`, `AC-4`, `AC-6`).
+    public func attachContextFiles(
+        _ fileURLs: [URL],
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> SessionArtifactIngestResult {
+        let authority: WorkspaceAuthority
+        if let active = state.activeAuthority {
+            authority = active
+        } else {
+            authority = try await bootstrapSession()
+        }
+
+        let ingestResult = artifactStore.ingestExternalFiles(
+            fileURLs,
+            sessionID: authority.sessionID,
+            actorTag: actorTag
+        )
+        for item in ingestResult.acceptedArtifacts {
+            try await recordArtifact(item, actorTag: actorTag)
+        }
+        return ingestResult
+    }
+
+    /// Удаляет черновой прикреплённый артефакт (при нажатии `×` на чипсе в композере до отправки промпта) из карантина сессии и записывает `.artifactRemoved` в `JSONL` (`AC-6`, `AC-8`).
+    @discardableResult
+    public func removeAttachedArtifact(
+        fileName: String,
+        kind: AgentArtifactKind,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> Bool {
+        guard let authority = state.activeAuthority else {
+            return false
+        }
+        let removedFromDisk = artifactStore.removeArtifact(
+            fileName: fileName,
+            kind: kind,
+            sessionID: authority.sessionID
+        )
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .artifactRemoved(fileName: fileName, kind: kind)
+        )
+        return removedFromDisk
+    }
+
+    /// Автоматически извлекает выходные артефакты (`Plans`, `Walkthroughs`) из ответа агента, сохраняет их в карантин `artifacts/` и фиксирует `.artifactProduced` (`AC-7`).
+    @discardableResult
+    public func extractAndRecordResponseArtifacts(
+        from responseText: String,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> [AgentArtifactItem] {
+        guard let authority = state.activeAuthority else {
+            return []
+        }
+        let extracted = artifactStore.extractAndStoreResponseArtifacts(
+            from: responseText,
+            sessionID: authority.sessionID,
+            actorTag: actorTag
+        )
+        for item in extracted {
+            try await recordArtifact(item, actorTag: actorTag)
+        }
+        return extracted
     }
 
     private func prepareOffloadedTextPayload(

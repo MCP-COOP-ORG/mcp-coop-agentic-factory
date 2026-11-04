@@ -25,6 +25,8 @@ source_files:
 relations:
   - type: "IMPLEMENTS"
     target: "contract:inspector.changes-worktree"
+  - type: "IMPLEMENTS"
+    target: "contract:inspector.artifacts-context"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"

@@ -98,6 +98,8 @@ nonisolated public enum AppSymbols {
     public static let artifactAttachment = "paperclip"
 
     // MARK: Поле ввода промпта агента (Workspace Prompt Composer)
+    public static let promptAddContext = plus
+    public static let promptAttachmentRemove = close
     public static let promptVoiceInput = "mic"
     public static let promptVoiceRecording = "stop.circle.fill"
     public static let promptVoicePermissionDenied = "mic.slash.fill"

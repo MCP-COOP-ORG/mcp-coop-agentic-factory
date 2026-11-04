@@ -14,11 +14,26 @@ public protocol InspectorCriterionAssociable: Identifiable, Equatable {
     var criterion: Criterion { get }
 }
 
+/// Единый доменный контракт элементов инспектора (`AgentChangedFileItem`, `AgentArtifactItem`),
+/// поддерживающих синхронизацию с рантаймом с сохранением существующего `UUID` для предотвращения лишних перерисовок `EquatableView` (`100% DRY`).
+nonisolated public protocol InspectorRuntimeSyncableItem: InspectorCriterionAssociable, InspectorFileNamedItem, Sendable where ID == UUID {
+    /// Уникальный доменный ключ элемента (например, `relativePath` для изменений или `kind/fileName` для артефактов).
+    var runtimeIdentityKey: String { get }
+    /// Объединяет обновлённое состояние рантайма с текущим элементом, сохраняя его стабильный `id`.
+    func mergingRuntimeState(from updated: Self) -> Self
+}
+
 /// Единые синтаксические токены и нормализация путей/имён файлов для вкладок инспектора (`Changes` / `Artifacts`) (Zero Magic Strings / DRY).
 nonisolated public enum InspectorFileSyntaxTokens: Sendable {
     public static let pathSeparatorCharacter: Character = "/"
+    public static let pathSeparatorScalar: UnicodeScalar = "/"
+    public static let backslashScalar: UnicodeScalar = "\\"
     public static let extensionDotCharacter = "."
     public static let rootDirectoryFallback = "."
+    public static let parentTraversalToken = ".."
+    public static let nulCharacter: Character = "\0"
+    public static let nulScalar: UnicodeScalar = "\0"
+    public static let fallbackSanitizedFileName = "artifact.txt"
 
     /// Очищает имя файла от пробелов, слэшей и извлекает финальный компонент имени файла (`lastPathComponent`).
     public static func normalizeFileName(_ rawName: String) -> String {
@@ -27,6 +42,24 @@ nonisolated public enum InspectorFileSyntaxTokens: Sendable {
             .trimmingCharacters(in: CharacterSet(charactersIn: String(pathSeparatorCharacter)))
         let lastComponent = (trimmed as NSString).lastPathComponent
         return lastComponent.isEmpty ? trimmed : lastComponent
+    }
+
+    /// Безопасно санитизирует имя файла артефакта/вложения (`AC-4`):
+    /// удаляет путевые разделители, управляющие символы, `NUL`-байты, `..` и ведущие точки (чтобы исключить создание скрытых дот-файлов вроде `.env`).
+    public static func sanitizeArtifactFileName(_ rawName: String) -> String {
+        let baseName = normalizeFileName(rawName)
+        let filteredScalars = baseName.unicodeScalars.filter { scalar in
+            !CharacterSet.controlCharacters.contains(scalar) &&
+            !CharacterSet.illegalCharacters.contains(scalar) &&
+            scalar != pathSeparatorScalar &&
+            scalar != backslashScalar &&
+            scalar != nulScalar
+        }
+        let cleaned = String(String.UnicodeScalarView(filteredScalars))
+            .replacingOccurrences(of: parentTraversalToken, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: extensionDotCharacter))
+        return cleaned
     }
 
     /// Очищает путь к папке от пробелов и ведущих/замыкающих слэшей (`/`).

@@ -70,6 +70,7 @@ private struct RootSplitView: View {
     @Binding var requestedSettingsSection: SettingsSection
     @State private var workspaceViewModel = WorkspaceViewModel()
     @State private var inspectorViewModel = InspectorViewModel()
+    private let systemService: any WorkspaceSystemIntegrating = MacOSWorkspaceSystemService()
 
     var body: some View {
 #if os(macOS)
@@ -159,6 +160,15 @@ private struct RootSplitView: View {
         }
         coordinator.onSessionUnpushedCommitsReplaced = { [weak inspectorVM] commits in
             inspectorVM?.changesViewModel.setUnpushedCommits(commits)
+        }
+        coordinator.onSessionArtifactsReplaced = { [weak inspectorVM] artifacts in
+            inspectorVM?.artifactsViewModel.replaceWithRuntimeArtifacts(artifacts)
+        }
+        inspectorVM.artifactsViewModel.onRevealArtifactInFinder = { [systemService] path in
+            systemService.revealInFinder(url: URL(fileURLWithPath: path))
+        }
+        inspectorVM.artifactsViewModel.onCopyArtifactPath = { [systemService] path in
+            systemService.copyToPasteboard(path)
         }
         coordinator.onActiveAuthorityDidChange = { [weak workspaceVM] authority, projects in
             workspaceVM?.applyCheckoutAuthority(authority, projects: projects)
@@ -256,8 +266,31 @@ private struct RootSplitView: View {
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
         }
-        workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs in
-            Task { _ = try? await coordinator?.submitPrompt(prompt, actorTag: actorTag, activeHookTileIDs: hookTileIDs) }
+        workspaceVM.onPromptSubmittedWithAttachments = { [weak coordinator] actorTag, prompt, hookTileIDs, attachments in
+            Task {
+                _ = try? await coordinator?.submitPrompt(
+                    prompt,
+                    attachments: attachments,
+                    actorTag: actorTag,
+                    activeHookTileIDs: hookTileIDs
+                )
+            }
+        }
+        workspaceVM.onRequestAttachContext = { [weak coordinator, weak workspaceVM, systemService] actorTag, mode in
+            let pickedURLs = systemService.pickContextFiles(mode: mode)
+            guard !pickedURLs.isEmpty else { return }
+            Task {
+                let attached = await coordinator?.attachContextFiles(
+                    pickedURLs,
+                    actorTag: actorTag
+                ) ?? []
+                workspaceVM?.appendPendingAttachments(attached, for: actorTag)
+            }
+        }
+        workspaceVM.onRemovePendingAttachment = { [weak coordinator] actorTag, item in
+            Task {
+                await coordinator?.removeAttachedArtifact(item, actorTag: actorTag)
+            }
         }
         workspaceVM.onSelectIsolationMode = { [weak coordinator] mode in
             Task { await coordinator?.setSessionIsolationMode(mode) }

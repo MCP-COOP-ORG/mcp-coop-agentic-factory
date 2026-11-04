@@ -226,6 +226,14 @@ public struct ThemeDimensions: Sendable {
         public let sendButtonSize: CGFloat = 26
         public let trailingButtonsHitWidth: CGFloat = 80
         public let scrollFadeHeight: CGFloat = 14
+        public let attachmentChipHeight: CGFloat = 22
+        public let attachmentChipHorizontalPadding: CGFloat = 8
+        public let attachmentChipVerticalPadding: CGFloat = 3
+        public let attachmentChipItemSpacing: CGFloat = 5
+        public let attachmentChipRowSpacing: CGFloat = 6
+        public let attachmentChipMaxWidth: CGFloat = 180
+        public let attachmentChipCornerRadius: CGFloat = 6
+        public let attachmentChipRemoveIconSize: CGFloat = 14
 
         nonisolated public var reservedChromeHeight: CGFloat {
             topPadding + bottomPadding + controlsSpacing + sendButtonSize
@@ -456,6 +464,11 @@ public struct ThemeTypography: Sendable {
     public var tileStatusGlyph: Font { .system(size: 8, weight: .bold) }
     public var tilePinIcon: Font { .system(size: 10, weight: .semibold) }
     public var tileAccessoryIcon: Font { .system(size: 13, weight: .medium) }
+
+    // MARK: - Типографика композера промпта и плашек вложений (+ Add Context)
+    public var promptAddContextIcon: Font { .system(size: 12, weight: .semibold) }
+    public var attachmentChipCategoryIcon: Font { .system(size: 11, weight: .medium) }
+    public var attachmentChipRemoveIcon: Font { .system(size: 9, weight: .bold) }
 
     public init() {}
 

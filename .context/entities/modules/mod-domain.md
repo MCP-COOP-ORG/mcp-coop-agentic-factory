@@ -31,6 +31,8 @@ relations:
     target: "contract:runtime.sandbox"
   - type: "EXPOSES"
     target: "contract:inspector.changes-worktree"
+  - type: "EXPOSES"
+    target: "contract:inspector.artifacts-context"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
   - type: "GOVERNED_BY"
@@ -40,7 +42,7 @@ relations:
 # Module: `Domain` (`module:domain`)
 
 ## Responsibility
-Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentActorTag`, `WorkspaceAuthority`, `WorkspaceIsolationMode`, `WorkspaceCheckoutContext`, `ProtectedPathPolicy`, `ProjectResourceConfig`, `SandboxCommandSpec`, `SandboxExecutionResult`, `SandboxExecutionError`, `AgentHookDescriptor`, `AgentHookPayload`, `AgentHookDecision`, `AgentSessionEvent`, `SessionBlobReference`, `SubagentContextSlice`, `AgentSessionManifest`, `InfoTileSyntaxTokens`, `InfoTilePinMode`, `InfoTileTopAccessory`, `InfoTileBottomAccessory`, `InfoTileTagItem`, `InfoTilePresentable`, `InfoTileEntity`, `InfoTileListState`, `AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`RuntimeContracts` [`ScratchWorkspaceProviding`, `ProjectConfigStoring`, `WorkspaceBoundaryValidating`, `WorkspaceSnapshotting`, `WorkspaceChangeSecurityWarning`, `WorkspaceChangesScanResult`, `WorkspaceChangesScanning`, `SandboxExecuting`, `AgentHookDispatching`, `SessionEventStoring`, `KnowledgeBaseIndexingSink`], `SpeechTranscribing`).
+Innermost ring of Clean Architecture (`agentic-factory/Domain/Models` and `agentic-factory/Domain/Contracts`). Reserved for pure business entities (`AgentActorTag`, `WorkspaceAuthority`, `WorkspaceIsolationMode`, `WorkspaceCheckoutContext`, `ProtectedPathPolicy`, `ProjectResourceConfig`, `SandboxCommandSpec`, `SandboxExecutionResult`, `SandboxExecutionError`, `AgentHookDescriptor`, `AgentHookPayload`, `AgentHookDecision`, `AgentSessionEvent`, `SessionBlobReference`, `SubagentContextSlice`, `AgentSessionManifest`, `InfoTileSyntaxTokens`, `InfoTilePinMode`, `InfoTileTopAccessory`, `InfoTileBottomAccessory`, `InfoTileTagItem`, `InfoTilePresentable`, `InfoTileEntity`, `InfoTileListState`, `AgentLogEntry`, `AgentDiffLineStat`, `AgentChangedFileItem`, `AgentChangeDirectoryGroup`, `PromptContextAttachmentMode`, `AgentArtifactSecurityWarning`, `AgentArtifactClassificationTokens`, `AgentArtifactKind`, `AgentArtifactItem`, `AgentArtifactCategoryGroup`, `ConversationMessage`, `SpeechTranscriptionState`, `InspectorCriterionAssociable`, `InspectorRuntimeSyncableItem`, `InspectorFileNamedItem`, `InspectorFileSyntaxTokens`) and domain contracts (`RuntimeContracts` [`ScratchWorkspaceProviding`, `ProjectConfigStoring`, `WorkspaceBoundaryValidating`, `WorkspaceSnapshotting`, `WorkspaceChangeSecurityWarning`, `WorkspaceChangesScanResult`, `WorkspaceChangesScanning`, `SessionArtifactIngestResult`, `SessionArtifactStoring`, `SandboxExecuting`, `AgentHookDispatching`, `SessionEventStoring`, `KnowledgeBaseIndexingSink`], `SpeechTranscribing`).
 
 ## Strict Boundary Invariants
 * **Zero UI Coupling:** Files inside `Domain/` MUST ONLY import `Foundation` (never `SwiftUI` or `AppKit`).
