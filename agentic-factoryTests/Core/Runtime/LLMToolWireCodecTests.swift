@@ -16,6 +16,12 @@ struct LLMToolWireCodecTests {
         provider: "OpenRouter",
         modelIdentifier: "openai/gpt-4.1"
     )
+    private static let geminiModel = LLMModelDescriptor(
+        title: "Gemini 3.1 Flash-Lite",
+        provider: "Google Gemini",
+        modelIdentifier: "gemini-3.1-flash-lite"
+    )
+    private static let sampleThoughtSignature = "CvcQAdHtim/pKv/c0ClPFkYA=="
     private static let sampleAPIKey = "sk-test-key"
     private static let sampleCallID = "call_abc123"
     private static let anthropicCallID = "toolu_01xyz"
@@ -213,5 +219,96 @@ struct LLMToolWireCodecTests {
                 argumentsJSON: Self.expectedAnthropicCommandArgs
             ))
         ])
+    }
+
+    @Test("AC-3: OpenAIToolWireCodec round-trips Gemini thought_signature, injects skip_thought_signature_validator on cross-model fallback to Gemini, and strips extra_content for non-Gemini models")
+    func geminiThoughtSignatureRoundTripAndCrossModelFallback() throws {
+        // 1. Потоковое извлечение extra_content.google.thought_signature из SSE ответа Gemini 3.x
+        var accumulator = OpenAIToolWireCodec.StreamAccumulator()
+        let geminiSSEChunk: [String: Any] = [
+            Self.choicesKey: [[
+                AgentToolTokens.wireDeltaKey: [
+                    Self.toolCallsKey: [[
+                        AgentToolTokens.wireIndexKey: Self.firstToolIndex,
+                        AgentToolTokens.wireIDKey: Self.sampleCallID,
+                        Self.functionKey: [
+                            AgentToolTokens.wireNameKey: AgentToolKind.readFile.rawValue,
+                            Self.argumentsKey: Self.readArgumentsJSON
+                        ],
+                        AgentToolTokens.wireExtraContentKey: [
+                            AgentToolTokens.wireGoogleVendorKey: [
+                                AgentToolTokens.wireThoughtSignatureSnakeKey: Self.sampleThoughtSignature
+                            ]
+                        ]
+                    ]]
+                ]
+            ]]
+        ]
+
+        _ = accumulator.consume(json: geminiSSEChunk)
+        let flushed = accumulator.flushFinishedToolCalls()
+        let expectedSignedCall = AgentToolCall(
+            id: Self.sampleCallID,
+            toolName: AgentToolKind.readFile.rawValue,
+            argumentsJSON: Self.readArgumentsJSON,
+            thoughtSignature: Self.sampleThoughtSignature
+        )
+        #expect(flushed == [.toolCall(expectedSignedCall)])
+
+        // 2. Round-Trip обратно в Gemini 3.1: подпись обязана сохраниться в extra_content.google.thought_signature
+        let geminiRequest = LLMChatRequest(
+            model: Self.geminiModel,
+            apiKey: Self.sampleAPIKey,
+            messages: [
+                LLMChatMessage(role: .user, content: Self.readPromptText),
+                LLMChatMessage(role: .agent, content: "", toolCalls: [expectedSignedCall])
+            ]
+        )
+        let geminiBodyData = try OpenAIToolWireCodec.encodeRequestBody(for: geminiRequest)
+        let geminiJSON = try #require(try JSONSerialization.jsonObject(with: geminiBodyData) as? [String: Any])
+        let geminiMessages = try #require(geminiJSON[AgentToolTokens.wireMessagesKey] as? [[String: Any]])
+        let geminiToolCalls = try #require(geminiMessages[1][Self.toolCallsKey] as? [[String: Any]])
+        let extraContent = try #require(geminiToolCalls[0][AgentToolTokens.wireExtraContentKey] as? [String: Any])
+        let googleDict = try #require(extraContent[AgentToolTokens.wireGoogleVendorKey] as? [String: Any])
+        #expect(googleDict[AgentToolTokens.wireThoughtSignatureSnakeKey] as? String == Self.sampleThoughtSignature)
+
+        // 3. Кросс-модельный фолбэк (например, шаг 1 без подписи от OpenAI/DeepSeek -> шаг 2 на Gemini):
+        // автоматически подставляется официальный сентинел skip_thought_signature_validator
+        let unsignedCall = AgentToolCall(
+            id: Self.sampleCallID,
+            toolName: AgentToolKind.readFile.rawValue,
+            argumentsJSON: Self.readArgumentsJSON,
+            thoughtSignature: nil
+        )
+        let fallbackToGeminiRequest = LLMChatRequest(
+            model: Self.geminiModel,
+            apiKey: Self.sampleAPIKey,
+            messages: [
+                LLMChatMessage(role: .user, content: Self.readPromptText),
+                LLMChatMessage(role: .agent, content: "", toolCalls: [unsignedCall])
+            ]
+        )
+        let fallbackBodyData = try OpenAIToolWireCodec.encodeRequestBody(for: fallbackToGeminiRequest)
+        let fallbackJSON = try #require(try JSONSerialization.jsonObject(with: fallbackBodyData) as? [String: Any])
+        let fallbackMessages = try #require(fallbackJSON[AgentToolTokens.wireMessagesKey] as? [[String: Any]])
+        let fallbackToolCalls = try #require(fallbackMessages[1][Self.toolCallsKey] as? [[String: Any]])
+        let fallbackExtra = try #require(fallbackToolCalls[0][AgentToolTokens.wireExtraContentKey] as? [String: Any])
+        let fallbackGoogle = try #require(fallbackExtra[AgentToolTokens.wireGoogleVendorKey] as? [String: Any])
+        #expect(fallbackGoogle[AgentToolTokens.wireThoughtSignatureSnakeKey] as? String == AgentToolTokens.geminiSkipThoughtSignatureSentinel)
+
+        // 4. Отправка подписанного вызова в не-Gemini модель (например, openai/gpt-4.1): extra_content не отправляется
+        let nonGeminiRequest = LLMChatRequest(
+            model: Self.sampleModel,
+            apiKey: Self.sampleAPIKey,
+            messages: [
+                LLMChatMessage(role: .user, content: Self.readPromptText),
+                LLMChatMessage(role: .agent, content: "", toolCalls: [expectedSignedCall])
+            ]
+        )
+        let nonGeminiBodyData = try OpenAIToolWireCodec.encodeRequestBody(for: nonGeminiRequest)
+        let nonGeminiJSON = try #require(try JSONSerialization.jsonObject(with: nonGeminiBodyData) as? [String: Any])
+        let nonGeminiMessages = try #require(nonGeminiJSON[AgentToolTokens.wireMessagesKey] as? [[String: Any]])
+        let nonGeminiToolCalls = try #require(nonGeminiMessages[1][Self.toolCallsKey] as? [[String: Any]])
+        #expect(nonGeminiToolCalls[0][AgentToolTokens.wireExtraContentKey] == nil)
     }
 }

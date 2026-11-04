@@ -62,6 +62,13 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let wireUserRole = "user"
     public static let wireAssistantRole = "assistant"
     public static let wireToolRole = "tool"
+    public static let wireExtraContentKey = "extra_content"
+    public static let wireGoogleVendorKey = "google"
+    public static let wireThoughtSignatureSnakeKey = "thought_signature"
+    public static let wireThoughtSignatureCamelKey = "thoughtSignature"
+    public static let geminiSkipThoughtSignatureSentinel = "skip_thought_signature_validator"
+    public static let geminiKeyword = "gemini"
+    public static let googleKeyword = "google"
 
     // Режимы поиска search_codebase
     public static let searchModeGrep = "grep"
@@ -246,16 +253,23 @@ nonisolated public struct AgentToolDefinition: Codable, Sendable, Equatable, Has
 
 // MARK: - Вызов инструмента и результат выполнения (AgentToolCall & AgentToolResult)
 
-/// Запрос модели на вызов конкретного инструмента с JSON-строкой аргументов (`AC-3`, `AC-7`).
+/// Запрос модели на вызов конкретного инструмента с JSON-строкой аргументов и опциональной криптографической подписью мысли (`thought_signature` для Gemini 3.x — `AC-3`, `AC-7`).
 nonisolated public struct AgentToolCall: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let id: String
     public let toolName: String
     public let argumentsJSON: String
+    public let thoughtSignature: String?
 
-    public init(id: String, toolName: String, argumentsJSON: String) {
+    public init(
+        id: String,
+        toolName: String,
+        argumentsJSON: String,
+        thoughtSignature: String? = nil
+    ) {
         self.id = id
         self.toolName = toolName
         self.argumentsJSON = argumentsJSON
+        self.thoughtSignature = thoughtSignature
     }
 }
 

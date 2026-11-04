@@ -32,6 +32,8 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
             ])
         }
 
+        let attachGeminiThoughtSignature = isGoogleGeminiModel(request.model)
+
         for msg in request.messages {
             if let toolCallID = msg.toolCallID {
                 messagesArray.append([
@@ -41,7 +43,7 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                 ])
             } else if !msg.toolCalls.isEmpty {
                 let encodedCalls: [[String: Any]] = msg.toolCalls.map { call in
-                    [
+                    var callDict: [String: Any] = [
                         AgentToolTokens.wireIDKey: call.id,
                         AgentToolTokens.schemaTypeKey: Keys.functionType,
                         Keys.function: [
@@ -49,6 +51,16 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                             Keys.arguments: call.argumentsJSON
                         ]
                     ]
+                    if attachGeminiThoughtSignature {
+                        let resolvedSignature = call.thoughtSignature?.trimmedNonEmpty
+                            ?? AgentToolTokens.geminiSkipThoughtSignatureSentinel
+                        callDict[AgentToolTokens.wireExtraContentKey] = [
+                            AgentToolTokens.wireGoogleVendorKey: [
+                                AgentToolTokens.wireThoughtSignatureSnakeKey: resolvedSignature
+                            ]
+                        ]
+                    }
+                    return callDict
                 }
                 messagesArray.append([
                     AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
@@ -88,6 +100,41 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
         ]
     }
 
+    /// Проверяет, относится ли целевая модель к семейству Google Gemini (прямой API или через OpenRouter/шлюз), где обязателен `extra_content.google.thought_signature`.
+    public static func isGoogleGeminiModel(_ model: LLMModelDescriptor) -> Bool {
+        let providerLower = model.provider.lowercased()
+        let idLower = model.modelIdentifier.lowercased()
+        return providerLower.contains(AgentToolTokens.geminiKeyword)
+            || providerLower.contains(AgentToolTokens.googleKeyword)
+            || idLower.contains(AgentToolTokens.geminiKeyword)
+            || idLower.contains(AgentToolTokens.googleKeyword)
+    }
+
+    /// Извлекает `thought_signature` из словаря `tool_call` или `delta` (`extra_content.google.thought_signature`).
+    private static func extractThoughtSignature(
+        from rawCall: [String: Any],
+        fallbackContainer: [String: Any]? = nil
+    ) -> String? {
+        for container in [rawCall, fallbackContainer].compactMap({ $0 }) {
+            if let extra = container[AgentToolTokens.wireExtraContentKey] as? [String: Any],
+               let google = extra[AgentToolTokens.wireGoogleVendorKey] as? [String: Any] {
+                if let sig = (google[AgentToolTokens.wireThoughtSignatureSnakeKey] as? String)?.trimmedNonEmpty {
+                    return sig
+                }
+                if let sig = (google[AgentToolTokens.wireThoughtSignatureCamelKey] as? String)?.trimmedNonEmpty {
+                    return sig
+                }
+            }
+            if let sig = (container[AgentToolTokens.wireThoughtSignatureSnakeKey] as? String)?.trimmedNonEmpty {
+                return sig
+            }
+            if let sig = (container[AgentToolTokens.wireThoughtSignatureCamelKey] as? String)?.trimmedNonEmpty {
+                return sig
+            }
+        }
+        return nil
+    }
+
     // MARK: - Потоковый аккумулятор SSE фрагментов delta.tool_calls
 
     /// Состояние накопления фрагментированных вызовов инструментов в рамках одного SSE-потока OpenAI (`AC-3`).
@@ -96,6 +143,7 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
             var id: String = ""
             var name: String = ""
             var arguments: String = ""
+            var thoughtSignature: String?
         }
 
         private var partialCallsByIndex: [Int: PartialCall] = [:]
@@ -130,6 +178,9 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                                 entry.arguments += args
                             }
                         }
+                        if let signature = OpenAIToolWireCodec.extractThoughtSignature(from: rawCall, fallbackContainer: delta) {
+                            entry.thoughtSignature = signature
+                        }
                         partialCallsByIndex[idx] = entry
                     }
                 }
@@ -143,7 +194,17 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                            let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
                             let id = (rawCall[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
                             let args = (fn[Keys.arguments] as? String) ?? AgentToolTokens.emptyJSONObject
-                            events.append(.toolCall(AgentToolCall(id: id, toolName: name, argumentsJSON: args)))
+                            let signature = OpenAIToolWireCodec.extractThoughtSignature(from: rawCall, fallbackContainer: message)
+                            events.append(
+                                .toolCall(
+                                    AgentToolCall(
+                                        id: id,
+                                        toolName: name,
+                                        argumentsJSON: args,
+                                        thoughtSignature: signature
+                                    )
+                                )
+                            )
                         }
                     }
                 }
@@ -162,7 +223,16 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                       !partial.name.isEmpty else { continue }
                 let resolvedID = partial.id.isEmpty ? "\(Keys.fallbackCallIDPrefix)\(idx)" : partial.id
                 let resolvedArgs = partial.arguments.isEmpty ? AgentToolTokens.emptyJSONObject : partial.arguments
-                result.append(.toolCall(AgentToolCall(id: resolvedID, toolName: partial.name, argumentsJSON: resolvedArgs)))
+                result.append(
+                    .toolCall(
+                        AgentToolCall(
+                            id: resolvedID,
+                            toolName: partial.name,
+                            argumentsJSON: resolvedArgs,
+                            thoughtSignature: partial.thoughtSignature
+                        )
+                    )
+                )
             }
             partialCallsByIndex.removeAll()
             return result
