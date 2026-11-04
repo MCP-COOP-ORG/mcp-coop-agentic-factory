@@ -57,6 +57,48 @@ nonisolated public extension AgentToolExecuting {
     var definition: AgentToolDefinition {
         kind.defaultDefinition
     }
+
+    /// Создаёт успешный результат выполнения инструмента (`100% DRY`, `Zero Boilerplate`).
+    func successResult(
+        callID: String,
+        content: String,
+        modifiedRelativePaths: [String] = []
+    ) -> AgentToolResult {
+        AgentToolResult(
+            toolCallID: callID,
+            toolName: kind.rawValue,
+            content: content,
+            isError: false,
+            modifiedRelativePaths: modifiedRelativePaths
+        )
+    }
+
+    /// Создаёт результат с ошибкой выполнения инструмента (`100% DRY`, `Zero Boilerplate`).
+    func errorResult(
+        callID: String,
+        content: String
+    ) -> AgentToolResult {
+        AgentToolResult(
+            toolCallID: callID,
+            toolName: kind.rawValue,
+            content: content,
+            isError: true
+        )
+    }
+
+    /// Декодирует JSON-аргументы и перехватывает ошибки валидации в едином месте без дублирования `do/catch` в каждом исполнителе (`100% DRY`).
+    func withDecodedArguments(
+        callID: String,
+        argumentsJSON: String,
+        _ body: ([String: Any]) async throws(AgentToolValidationError) -> AgentToolResult
+    ) async -> AgentToolResult {
+        do {
+            let args = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
+            return try await body(args)
+        } catch let validationError {
+            return errorResult(callID: callID, content: validationError.message)
+        }
+    }
 }
 
 // MARK: - Контракт диспетчера реестра инструментов и хуков PreToolUse / PostToolUse (AgentToolDispatching — DIP)

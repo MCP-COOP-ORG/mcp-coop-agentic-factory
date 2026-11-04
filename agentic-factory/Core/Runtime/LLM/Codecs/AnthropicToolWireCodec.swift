@@ -10,32 +10,16 @@ import Foundation
 /// Кодек формирования JSON-тела запроса и сборки потоковых блоков `tool_use` для протокола `.anthropicMessages` (`AC-3`).
 nonisolated public enum AnthropicToolWireCodec: Sendable {
     private enum Keys {
-        static let model = "model"
         static let maxTokens = "max_tokens"
-        static let stream = "stream"
         static let system = "system"
-        static let messages = "messages"
-        static let tools = "tools"
-        static let role = "role"
-        static let content = "content"
-        static let type = "type"
-        static let id = "id"
-        static let name = "name"
         static let input = "input"
-        static let description = "description"
         static let inputSchema = "input_schema"
-        static let properties = "properties"
-        static let required = "required"
         static let toolUseID = "tool_use_id"
         static let isError = "is_error"
-        static let index = "index"
         static let contentBlock = "content_block"
-        static let delta = "delta"
         static let text = "text"
         static let partialJSON = "partial_json"
 
-        static let userRole = "user"
-        static let assistantRole = "assistant"
         static let textType = "text"
         static let toolUseType = "tool_use"
         static let toolResultType = "tool_result"
@@ -44,7 +28,6 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
         static let contentBlockStopEvent = "content_block_stop"
         static let inputJSONDeltaType = "input_json_delta"
         static let fallbackCallIDPrefix = "toolu_"
-        static let emptyJSONObject = "{}"
     }
 
     /// Сериализует `LLMChatRequest` в JSON `Data` для эндпоинта `POST /v1/messages` (`AC-3`).
@@ -57,20 +40,20 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
         for msg in request.messages {
             if let toolCallID = msg.toolCallID {
                 let resultBlock: [String: Any] = [
-                    Keys.type: Keys.toolResultType,
+                    AgentToolTokens.schemaTypeKey: Keys.toolResultType,
                     Keys.toolUseID: toolCallID,
-                    Keys.content: msg.content,
+                    AgentToolTokens.wireContentKey: msg.content,
                     Keys.isError: msg.isToolError
                 ]
                 messagesArray.append([
-                    Keys.role: Keys.userRole,
-                    Keys.content: [resultBlock]
+                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireUserRole,
+                    AgentToolTokens.wireContentKey: [resultBlock]
                 ])
             } else if !msg.toolCalls.isEmpty {
                 var blocks: [[String: Any]] = []
                 if let text = msg.content.trimmedNonEmpty {
                     blocks.append([
-                        Keys.type: Keys.textType,
+                        AgentToolTokens.schemaTypeKey: Keys.textType,
                         Keys.text: text
                     ])
                 }
@@ -78,30 +61,30 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
                     let parsedInput = (call.argumentsJSON.data(using: .utf8))
                         .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
                     blocks.append([
-                        Keys.type: Keys.toolUseType,
-                        Keys.id: call.id,
-                        Keys.name: call.toolName,
+                        AgentToolTokens.schemaTypeKey: Keys.toolUseType,
+                        AgentToolTokens.wireIDKey: call.id,
+                        AgentToolTokens.wireNameKey: call.toolName,
                         Keys.input: parsedInput
                     ])
                 }
                 messagesArray.append([
-                    Keys.role: Keys.assistantRole,
-                    Keys.content: blocks
+                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
+                    AgentToolTokens.wireContentKey: blocks
                 ])
             } else {
-                let wireRole = (msg.role == .user) ? Keys.userRole : Keys.assistantRole
+                let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
                 messagesArray.append([
-                    Keys.role: wireRole,
-                    Keys.content: msg.content
+                    AgentToolTokens.wireRoleKey: wireRole,
+                    AgentToolTokens.wireContentKey: msg.content
                 ])
             }
         }
 
         var body: [String: Any] = [
-            Keys.model: request.model.modelIdentifier,
+            AgentToolTokens.wireModelKey: request.model.modelIdentifier,
             Keys.maxTokens: maxTokens,
-            Keys.stream: true,
-            Keys.messages: messagesArray
+            AgentToolTokens.wireStreamKey: true,
+            AgentToolTokens.wireMessagesKey: messagesArray
         ]
 
         if let systemPrompt = request.systemPrompt?.trimmedNonEmpty {
@@ -109,7 +92,7 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
         }
 
         if !request.tools.isEmpty {
-            body[Keys.tools] = request.tools.map { encodeToolDefinition($0) }
+            body[AgentToolTokens.wireToolsKey] = request.tools.map { encodeToolDefinition($0) }
         }
 
         return try JSONSerialization.data(withJSONObject: body)
@@ -117,8 +100,8 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
 
     private static func encodeToolDefinition(_ definition: AgentToolDefinition) -> [String: Any] {
         [
-            Keys.name: definition.name,
-            Keys.description: definition.description,
+            AgentToolTokens.wireNameKey: definition.name,
+            AgentToolTokens.schemaDescriptionKey: definition.description,
             Keys.inputSchema: definition.inputSchemaDictionary
         ]
     }
@@ -139,16 +122,16 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
 
         /// Обрабатывает JSON-объект одной строки `data:` протокола Anthropic SSE.
         public mutating func consume(json: [String: Any]) -> [LLMStreamEvent] {
-            let eventType = (json[Keys.type] as? String) ?? ""
-            let blockIndex = (json[Keys.index] as? Int) ?? 0
+            let eventType = (json[AgentToolTokens.schemaTypeKey] as? String) ?? ""
+            let blockIndex = (json[AgentToolTokens.wireIndexKey] as? Int) ?? 0
 
             switch eventType {
             case Keys.contentBlockStartEvent:
                 if let block = json[Keys.contentBlock] as? [String: Any],
-                   let blockType = block[Keys.type] as? String,
+                   let blockType = block[AgentToolTokens.schemaTypeKey] as? String,
                    blockType == Keys.toolUseType,
-                   let name = block[Keys.name] as? String {
-                    let id = (block[Keys.id] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
+                   let name = block[AgentToolTokens.wireNameKey] as? String {
+                    let id = (block[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
                     var initialJSON = ""
                     if let inputDict = block[Keys.input] as? [String: Any], !inputDict.isEmpty,
                        let data = try? JSONSerialization.data(withJSONObject: inputDict),
@@ -164,11 +147,11 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
                 return []
 
             case Keys.contentBlockDeltaEvent:
-                guard let delta = json[Keys.delta] as? [String: Any] else { return [] }
+                guard let delta = json[AgentToolTokens.wireDeltaKey] as? [String: Any] else { return [] }
                 if let text = delta[Keys.text] as? String, !text.isEmpty {
                     return [.textDelta(text)]
                 }
-                if let deltaType = delta[Keys.type] as? String,
+                if let deltaType = delta[AgentToolTokens.schemaTypeKey] as? String,
                    deltaType == Keys.inputJSONDeltaType,
                    let partial = delta[Keys.partialJSON] as? String {
                     activeToolBlocksByIndex[blockIndex]?.argumentsJSON += partial
@@ -179,11 +162,11 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
                 guard let finished = activeToolBlocksByIndex.removeValue(forKey: blockIndex) else {
                     return []
                 }
-                let resolvedArgs = finished.argumentsJSON.isEmpty ? Keys.emptyJSONObject : finished.argumentsJSON
+                let resolvedArgs = finished.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : finished.argumentsJSON
                 return [.toolCall(AgentToolCall(id: finished.id, toolName: finished.name, argumentsJSON: resolvedArgs))]
 
             default:
-                if let delta = json[Keys.delta] as? [String: Any],
+                if let delta = json[AgentToolTokens.wireDeltaKey] as? [String: Any],
                    let text = delta[Keys.text] as? String, !text.isEmpty {
                     return [.textDelta(text)]
                 }
@@ -198,7 +181,7 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
             var events: [LLMStreamEvent] = []
             for idx in sortedIndices {
                 guard let block = activeToolBlocksByIndex[idx] else { continue }
-                let resolvedArgs = block.argumentsJSON.isEmpty ? Keys.emptyJSONObject : block.argumentsJSON
+                let resolvedArgs = block.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : block.argumentsJSON
                 events.append(.toolCall(AgentToolCall(id: block.id, toolName: block.name, argumentsJSON: resolvedArgs)))
             }
             activeToolBlocksByIndex.removeAll()

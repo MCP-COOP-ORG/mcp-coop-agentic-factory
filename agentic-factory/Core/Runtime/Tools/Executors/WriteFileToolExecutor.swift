@@ -2,7 +2,7 @@
 //  WriteFileToolExecutor.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Tools/Executors
-//  Изолированный исполнитель инструмента write_file(path, content, overwrite?) с защитой границ PathCanonicalizer (CVE-2026-48124) и атомарной записью (SDD AC-4 / SRP / OCP / Sendable / Zero Magic)
+//  Изолированный исполнитель инструмента write_file(path, content, overwrite?) с защитой границ PathCanonicalizer (CVE-2026-48124) и атомарной записью (SDD AC-4 / SRP / OCP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -28,8 +28,7 @@ nonisolated public struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        do {
-            let args = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
+        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let rawPath = try AgentToolArgumentDecoder.requireString(AgentToolTokens.pathParam, in: args)
             let content = try AgentToolArgumentDecoder.requireString(
                 AgentToolTokens.contentParam,
@@ -51,12 +50,7 @@ nonisolated public struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
 
             let fileManager = FileManager.default
             if !overwrite && fileManager.fileExists(atPath: resolved.canonicalURL.path) {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: "\(Messages.fileAlreadyExistsPrefix)\(rawPath)",
-                    isError: true
-                )
+                return errorResult(callID: callID, content: "\(Messages.fileAlreadyExistsPrefix)\(rawPath)")
             }
 
             let parentDirectoryURL = resolved.canonicalURL.deletingLastPathComponent()
@@ -70,28 +64,17 @@ nonisolated public struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
                 let displayPath = resolved.relativeWorkspacePath ?? rawPath
                 let modifiedPaths = resolved.relativeWorkspacePath.map { [$0] } ?? []
 
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
+                return successResult(
+                    callID: callID,
                     content: "\(Messages.writeSuccessPrefix)\(data.count)\(Messages.bytesInfix)\(displayPath)",
-                    isError: false,
                     modifiedRelativePaths: modifiedPaths
                 )
             } catch {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: "\(Messages.writeFailedPrefix)\(rawPath) (\(error.localizedDescription))",
-                    isError: true
+                return errorResult(
+                    callID: callID,
+                    content: "\(Messages.writeFailedPrefix)\(rawPath) (\(error.localizedDescription))"
                 )
             }
-        } catch let validationError {
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: kind.rawValue,
-                content: validationError.message,
-                isError: true
-            )
         }
     }
 }

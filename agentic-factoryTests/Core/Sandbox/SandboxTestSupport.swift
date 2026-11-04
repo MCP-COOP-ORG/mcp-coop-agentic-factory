@@ -79,4 +79,28 @@ nonisolated enum SandboxTestSupport {
             )
         }
     }
+
+    /// Создаёт тестовый `WorkspaceAuthority` в режиме `.projectFolder` (`100% DRY`).
+    static func makeProjectAuthority(rootURL: URL, sessionID: UUID = UUID()) -> WorkspaceAuthority {
+        WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: rootURL.path),
+            rootDirectoryURL: rootURL
+        )
+    }
+
+    /// Создаёт изолированный `AgentToolExecutionContext` для тестирования инструментов (`100% DRY`).
+    static func makeProjectToolContext(
+        rootURL: URL,
+        actorTag: AgentActorTag = .mainAgent,
+        allowedReadOnlySkillDirectoryPaths: [String] = []
+    ) -> AgentToolExecutionContext {
+        let authority = makeProjectAuthority(rootURL: rootURL)
+        return AgentToolExecutionContext(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            workspaceAuthority: authority,
+            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths
+        )
+    }
 }

@@ -57,7 +57,10 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         }
         for key in [AgentToolTokens.pathParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam] {
             if let value = dict[key] as? String, !value.isEmpty {
-                let singleLine = value.replacingOccurrences(of: "\n", with: " ")
+                let singleLine = value.replacingOccurrences(
+                    of: AgentToolTokens.newlineString,
+                    with: AgentToolTokens.singleSpaceString
+                )
                 return String(singleLine.prefix(Messages.maxSummaryLength))
             }
         }

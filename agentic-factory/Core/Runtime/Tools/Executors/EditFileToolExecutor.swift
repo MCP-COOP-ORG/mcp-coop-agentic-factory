@@ -2,7 +2,7 @@
 //  EditFileToolExecutor.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Tools/Executors
-//  Изолированный исполнитель инструмента edit_file(path, target, replacement) для точечной атомарной замены кода внутри рабочей области (SDD AC-4 / SRP / OCP / Sendable / Zero Magic)
+//  Изолированный исполнитель инструмента edit_file(path, target, replacement) для точечной атомарной замены кода внутри рабочей области (SDD AC-4 / SRP / OCP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -12,6 +12,7 @@ nonisolated public struct EditFileToolExecutor: AgentToolExecuting, Sendable {
     private enum Messages {
         static let fileNotFoundPrefix = "Target file does not exist or cannot be read: "
         static let targetNotFoundPrefix = "Exact target block was not found in "
+        static let targetNotFoundHint = ". Re-read the file with read_file to verify exact whitespace."
         static let editFailedPrefix = "Failed to save edited file: "
         static let editSuccessPrefix = "Successfully updated "
     }
@@ -28,8 +29,7 @@ nonisolated public struct EditFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        do {
-            let args = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
+        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let rawPath = try AgentToolArgumentDecoder.requireString(AgentToolTokens.pathParam, in: args)
             let target = try AgentToolArgumentDecoder.requireString(AgentToolTokens.targetParam, in: args)
             let replacement = try AgentToolArgumentDecoder.requireString(
@@ -46,20 +46,13 @@ nonisolated public struct EditFileToolExecutor: AgentToolExecuting, Sendable {
             )
 
             guard let existingContent = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: "\(Messages.fileNotFoundPrefix)\(rawPath)",
-                    isError: true
-                )
+                return errorResult(callID: callID, content: "\(Messages.fileNotFoundPrefix)\(rawPath)")
             }
 
             guard existingContent.contains(target) else {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: "\(Messages.targetNotFoundPrefix)\(rawPath). Re-read the file with read_file to verify exact whitespace.",
-                    isError: true
+                return errorResult(
+                    callID: callID,
+                    content: "\(Messages.targetNotFoundPrefix)\(rawPath)\(Messages.targetNotFoundHint)"
                 )
             }
 
@@ -69,28 +62,17 @@ nonisolated public struct EditFileToolExecutor: AgentToolExecuting, Sendable {
                 let displayPath = resolved.relativeWorkspacePath ?? rawPath
                 let modifiedPaths = resolved.relativeWorkspacePath.map { [$0] } ?? []
 
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
+                return successResult(
+                    callID: callID,
                     content: "\(Messages.editSuccessPrefix)\(displayPath)",
-                    isError: false,
                     modifiedRelativePaths: modifiedPaths
                 )
             } catch {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: "\(Messages.editFailedPrefix)\(rawPath) (\(error.localizedDescription))",
-                    isError: true
+                return errorResult(
+                    callID: callID,
+                    content: "\(Messages.editFailedPrefix)\(rawPath) (\(error.localizedDescription))"
                 )
             }
-        } catch let validationError {
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: kind.rawValue,
-                content: validationError.message,
-                isError: true
-            )
         }
     }
 }

@@ -2,7 +2,7 @@
 //  AgentReActLoopRunnerTests.swift
 //  agentic-factoryTests
 //  Core/Runtime
-//  Модульные SDD-тесты многошагового цикла AgentReActLoopRunner: цикл Think -> Tool Call -> Execute -> Observe -> Final Answer, маршрутизация [THK] -> [EXC], инлайн-статус ▸ [TOOL] и блокировка через PreToolUse хук (AC-6, AC-7)
+//  Модульные SDD-тесты многошагового цикла AgentReActLoopRunner: цикл Think -> Tool Call -> Execute -> Observe -> Final Answer, маршрутизация [THK] -> [EXC], инлайн-статус ▸ [TOOL] и блокировка через PreToolUse хук (AC-6, AC-7 / Zero Magic Tokens)
 //
 
 import Foundation
@@ -54,6 +54,7 @@ private final class MockReActEventStreamingClient: LLMStreamingClientProtocol, S
 
 /// Мок диспетчера хуков для проверки блокировки вызова инструмента на этапе `PreToolUse` (`AC-6`).
 private struct MockBlockingPreToolHookDispatcher: AgentHookDispatching, Sendable {
+    private static let blockHookID = "test.block.pre_tool"
     let blockedReason: String
 
     func dispatch(
@@ -64,7 +65,7 @@ private struct MockBlockingPreToolHookDispatcher: AgentHookDispatching, Sendable
         if payload.eventKind == .preToolUse {
             return [
                 AgentHookDecision(
-                    hookID: "test.block.pre_tool",
+                    hookID: Self.blockHookID,
                     eventKind: .preToolUse,
                     verdict: .block,
                     reason: blockedReason
@@ -93,6 +94,22 @@ struct AgentReActLoopRunnerTests {
         isDefault: false
     )
     private static let testAPIKey = "sk-ant-test-key"
+    private static let userGoalPrompt = "Create Counter.swift and verify it"
+    private static let systemPromptText = "System prompt"
+    private static let step1ThinkingText = "Creating Counter.swift..."
+    private static let writeCallID = "call_write_1"
+    private static let readCallID = "call_read_2"
+    private static let blockedCallID = "call_blocked_1"
+    private static let counterFileName = "Counter.swift"
+    private static let blockedFileName = "ShouldNotExist.swift"
+    private static let writeCounterArgsJSON = #"{"path":"Counter.swift","content":"struct Counter { var value = 0 }"}"#
+    private static let readCounterArgsJSON = #"{"path":"Counter.swift"}"#
+    private static let blockedWriteArgsJSON = #"{"path":"ShouldNotExist.swift","content":"blocked"}"#
+    private static let step3FinalAnswerText = "Counter.swift is ready and verified."
+    private static let expectedWriteInlineStatus = "▸ [TOOL] write_file(Counter.swift)"
+    private static let expectedReadInlineStatus = "▸ [TOOL] read_file(Counter.swift)"
+    private static let blockedPolicyReason = "Forbidden by custom security policy"
+    private static let expectedStepCount = 3
 
     @Test("AC-7: Executes multi-step ReAct loop, routes step 1 via [THK] and step 2 via [EXC], emits inline ▸ [TOOL] status, and records file changes")
     @MainActor
@@ -100,11 +117,7 @@ struct AgentReActLoopRunnerTests {
         let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.tempDirPrefix)
         defer { try? FileManager.default.removeItem(at: workspaceRoot) }
 
-        let authority = WorkspaceAuthority(
-            sessionID: UUID(),
-            mode: .projectFolder(bookmarkData: nil, displayPath: workspaceRoot.path),
-            rootDirectoryURL: workspaceRoot
-        )
+        let toolContext = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
         let keychain = InMemoryKeychainStore()
         try keychain.saveAPIKey(Self.testAPIKey, forModelID: Self.thkModel.id)
         try keychain.saveAPIKey(Self.testAPIKey, forModelID: Self.excModel.id)
@@ -113,11 +126,11 @@ struct AgentReActLoopRunnerTests {
         // Шаг 1 ([THK]): модель думает и вызывает write_file
         mockClient.enqueueStep { _ in
             [
-                .textDelta("Creating Counter.swift..."),
+                .textDelta(Self.step1ThinkingText),
                 .toolCall(AgentToolCall(
-                    id: "call_write_1",
+                    id: Self.writeCallID,
                     toolName: AgentToolKind.writeFile.rawValue,
-                    argumentsJSON: #"{"path":"Counter.swift","content":"struct Counter { var value = 0 }"}"#
+                    argumentsJSON: Self.writeCounterArgsJSON
                 ))
             ]
         }
@@ -125,16 +138,16 @@ struct AgentReActLoopRunnerTests {
         mockClient.enqueueStep { _ in
             [
                 .toolCall(AgentToolCall(
-                    id: "call_read_2",
+                    id: Self.readCallID,
                     toolName: AgentToolKind.readFile.rawValue,
-                    argumentsJSON: #"{"path":"Counter.swift"}"#
+                    argumentsJSON: Self.readCounterArgsJSON
                 ))
             ]
         }
         // Шаг 3 ([EXC]): модель видит содержимое файла и возвращает финальный ответ без toolCalls
         mockClient.enqueueStep { _ in
             [
-                .textDelta("Counter.swift is ready and verified.")
+                .textDelta(Self.step3FinalAnswerText)
             ]
         }
 
@@ -143,19 +156,14 @@ struct AgentReActLoopRunnerTests {
             llmClient: mockClient,
             toolDispatcher: AgentToolDispatcher()
         )
-        let toolContext = AgentToolExecutionContext(
-            sessionID: authority.sessionID,
-            actorTag: .mainAgent,
-            workspaceAuthority: authority
-        )
 
         var streamedChunks: [String] = []
         var emittedLogs: [AgentRuntimeLogRecord] = []
 
         let outcome = await runner.run(
             actorTag: .mainAgent,
-            initialMessages: [LLMChatMessage(role: .user, content: "Create Counter.swift and verify it")],
-            systemPrompt: "System prompt",
+            initialMessages: [LLMChatMessage(role: .user, content: Self.userGoalPrompt)],
+            systemPrompt: Self.systemPromptText,
             thinkingChain: [Self.thkModel],
             executionChain: [Self.excModel],
             toolContext: toolContext,
@@ -177,16 +185,16 @@ struct AgentReActLoopRunnerTests {
 
         // Проверяем маршрутизацию моделей: шаг 1 -> [THK], шаги 2 и 3 -> [EXC]
         let requests = mockClient.recordedRequests
-        #expect(requests.count == 3)
+        #expect(requests.count == Self.expectedStepCount)
         #expect(requests[0].model.id == Self.thkModel.id)
         #expect(requests[1].model.id == Self.excModel.id)
         #expect(requests[2].model.id == Self.excModel.id)
 
         // Проверяем инлайн-статус ▸ [TOOL] в потоке ответа и список изменённых файлов
-        #expect(accumulatedResponse.contains("▸ [TOOL] write_file(Counter.swift)"))
-        #expect(accumulatedResponse.contains("▸ [TOOL] read_file(Counter.swift)"))
-        #expect(accumulatedResponse.contains("Counter.swift is ready and verified."))
-        #expect(modifiedRelativePaths == ["Counter.swift"])
+        #expect(accumulatedResponse.contains(Self.expectedWriteInlineStatus))
+        #expect(accumulatedResponse.contains(Self.expectedReadInlineStatus))
+        #expect(accumulatedResponse.contains(Self.step3FinalAnswerText))
+        #expect(modifiedRelativePaths == [Self.counterFileName])
         #expect(!streamedChunks.isEmpty)
         #expect(!emittedLogs.isEmpty)
     }
@@ -196,29 +204,20 @@ struct AgentReActLoopRunnerTests {
         let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.tempDirPrefix)
         defer { try? FileManager.default.removeItem(at: workspaceRoot) }
 
-        let authority = WorkspaceAuthority(
-            sessionID: UUID(),
-            mode: .projectFolder(bookmarkData: nil, displayPath: workspaceRoot.path),
-            rootDirectoryURL: workspaceRoot
-        )
+        let context = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
         let dispatcher = AgentToolDispatcher(
-            hookDispatcher: MockBlockingPreToolHookDispatcher(blockedReason: "Forbidden by custom security policy")
-        )
-        let context = AgentToolExecutionContext(
-            sessionID: authority.sessionID,
-            actorTag: .mainAgent,
-            workspaceAuthority: authority
+            hookDispatcher: MockBlockingPreToolHookDispatcher(blockedReason: Self.blockedPolicyReason)
         )
 
         let call = AgentToolCall(
-            id: "call_blocked_1",
+            id: Self.blockedCallID,
             toolName: AgentToolKind.writeFile.rawValue,
-            argumentsJSON: #"{"path":"ShouldNotExist.swift","content":"blocked"}"#
+            argumentsJSON: Self.blockedWriteArgsJSON
         )
 
         let outcome = await dispatcher.dispatch(call: call, context: context)
         #expect(outcome.result.isError == true)
-        #expect(outcome.result.content.contains("Forbidden by custom security policy"))
-        #expect(!FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent("ShouldNotExist.swift").path))
+        #expect(outcome.result.content.contains(Self.blockedPolicyReason))
+        #expect(!FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent(Self.blockedFileName).path))
     }
 }

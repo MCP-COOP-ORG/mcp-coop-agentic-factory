@@ -2,7 +2,7 @@
 //  SearchCodebaseToolExecutor.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Tools/Executors
-//  Изолированный исполнитель инструмента search_codebase(query, path?, file_pattern?, mode: grep|glob) для быстрого поиска по коду и именам файлов рабочей области (SDD AC-4 / SRP / OCP / Sendable / Zero Magic)
+//  Изолированный исполнитель инструмента search_codebase(query, path?, file_pattern?, mode: grep|glob) для быстрого поиска по коду и именам файлов рабочей области (SDD AC-4 / SRP / OCP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -11,7 +11,6 @@ import Foundation
 nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
     private enum Messages {
         static let noMatchesFound = "No matches found."
-        static let rootDirectoryDefault = "."
         static let matchSeparator = ":"
         static let matchTextSeparator = ": "
     }
@@ -28,11 +27,10 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        do {
-            let args = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
+        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let query = try AgentToolArgumentDecoder.requireString(AgentToolTokens.queryParam, in: args)
             let rawPath = AgentToolArgumentDecoder.optionalString(AgentToolTokens.pathParam, in: args)
-                ?? Messages.rootDirectoryDefault
+                ?? AgentToolTokens.currentDirectoryDot
             let filePattern = AgentToolArgumentDecoder.optionalString(AgentToolTokens.filePatternParam, in: args)
             let mode = (AgentToolArgumentDecoder.optionalString(AgentToolTokens.modeParam, in: args)
                 ?? AgentToolTokens.searchModeGrep).lowercased()
@@ -80,30 +78,12 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
             }
 
             if matches.isEmpty {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: Messages.noMatchesFound,
-                    isError: false
-                )
+                return successResult(callID: callID, content: Messages.noMatchesFound)
             }
 
-            let joined = matches.joined(separator: "\n")
+            let joined = matches.joined(separator: AgentToolTokens.newlineString)
             let output = AgentToolArgumentDecoder.truncateOutputIfNeeded(joined)
-
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: kind.rawValue,
-                content: output,
-                isError: false
-            )
-        } catch let validationError {
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: kind.rawValue,
-                content: validationError.message,
-                isError: true
-            )
+            return successResult(callID: callID, content: output)
         }
     }
 
@@ -135,7 +115,7 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
 
         var files: [(url: URL, relativePath: String)] = []
         let normalizedFilter = filePattern?
-            .replacingOccurrences(of: "*", with: "")
+            .replacingOccurrences(of: AgentToolTokens.globWildcard, with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         while let itemURL = enumerator.nextObject() as? URL {

@@ -16,6 +16,11 @@ import Foundation
 /// - `.queryContext`: запрос и навигация по графу контекста и долгосрочной памяти.
 /// - `.proposeHarnessEdit`: предложение изменений в конфигурацию проектного харнеса.
 nonisolated public enum AgentHarnessCommandKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
+    case readFile = "read_file"
+    case writeFile = "write_file"
+    case editFile = "edit_file"
+    case searchCodebase = "search_codebase"
+    case runCommand = "run_command"
     case spawnSubagent = "spawn_subagent"
     case bindSkill = "bind_skill"
     case bindMCP = "bind_mcp"
@@ -24,9 +29,19 @@ nonisolated public enum AgentHarnessCommandKind: String, Codable, Sendable, Equa
 
     public var id: String { rawValue }
 
-    /// Краткое техническое описание назначения команды харнеса по умолчанию.
+    /// Краткое техническое описание назначения команды харнеса по умолчанию (`100% DRY` с `AgentToolKind`).
     public var defaultSummary: String {
         switch self {
+        case .readFile:
+            return AgentToolKind.readFile.defaultDefinition.description
+        case .writeFile:
+            return AgentToolKind.writeFile.defaultDefinition.description
+        case .editFile:
+            return AgentToolKind.editFile.defaultDefinition.description
+        case .searchCodebase:
+            return AgentToolKind.searchCodebase.defaultDefinition.description
+        case .runCommand:
+            return AgentToolKind.runCommand.defaultDefinition.description
         case .spawnSubagent:
             return "Spawns an isolated sub-agent workspace to execute delegated tasks in parallel."
         case .bindSkill:

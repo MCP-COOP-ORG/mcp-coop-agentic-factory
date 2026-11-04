@@ -10,35 +10,15 @@ import Foundation
 /// Кодек формирования JSON-тела запроса и сборки потоковых `tool_calls` для протокола `.openAICompatible` (`AC-3`).
 nonisolated public enum OpenAIToolWireCodec: Sendable {
     private enum Keys {
-        static let model = "model"
-        static let stream = "stream"
-        static let messages = "messages"
-        static let tools = "tools"
-        static let role = "role"
-        static let content = "content"
         static let toolCalls = "tool_calls"
         static let toolCallID = "tool_call_id"
-        static let id = "id"
-        static let index = "index"
-        static let type = "type"
         static let function = "function"
-        static let name = "name"
         static let arguments = "arguments"
-        static let description = "description"
         static let parameters = "parameters"
-        static let properties = "properties"
-        static let required = "required"
         static let choices = "choices"
-        static let delta = "delta"
         static let message = "message"
-
-        static let systemRole = "system"
-        static let userRole = "user"
-        static let assistantRole = "assistant"
-        static let toolRole = "tool"
         static let functionType = "function"
         static let fallbackCallIDPrefix = "call_"
-        static let emptyJSONObject = "{}"
     }
 
     /// Сериализует `LLMChatRequest` в JSON `Data` для эндпоинта `POST /v1/chat/completions` (`AC-3`).
@@ -47,51 +27,51 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
 
         if let systemPrompt = request.systemPrompt?.trimmedNonEmpty {
             messagesArray.append([
-                Keys.role: Keys.systemRole,
-                Keys.content: systemPrompt
+                AgentToolTokens.wireRoleKey: AgentToolTokens.wireSystemRole,
+                AgentToolTokens.wireContentKey: systemPrompt
             ])
         }
 
         for msg in request.messages {
             if let toolCallID = msg.toolCallID {
                 messagesArray.append([
-                    Keys.role: Keys.toolRole,
+                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireToolRole,
                     Keys.toolCallID: toolCallID,
-                    Keys.content: msg.content
+                    AgentToolTokens.wireContentKey: msg.content
                 ])
             } else if !msg.toolCalls.isEmpty {
                 let encodedCalls: [[String: Any]] = msg.toolCalls.map { call in
                     [
-                        Keys.id: call.id,
-                        Keys.type: Keys.functionType,
+                        AgentToolTokens.wireIDKey: call.id,
+                        AgentToolTokens.schemaTypeKey: Keys.functionType,
                         Keys.function: [
-                            Keys.name: call.toolName,
+                            AgentToolTokens.wireNameKey: call.toolName,
                             Keys.arguments: call.argumentsJSON
                         ]
                     ]
                 }
                 messagesArray.append([
-                    Keys.role: Keys.assistantRole,
-                    Keys.content: msg.content,
+                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
+                    AgentToolTokens.wireContentKey: msg.content,
                     Keys.toolCalls: encodedCalls
                 ])
             } else {
-                let wireRole = (msg.role == .user) ? Keys.userRole : Keys.assistantRole
+                let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
                 messagesArray.append([
-                    Keys.role: wireRole,
-                    Keys.content: msg.content
+                    AgentToolTokens.wireRoleKey: wireRole,
+                    AgentToolTokens.wireContentKey: msg.content
                 ])
             }
         }
 
         var body: [String: Any] = [
-            Keys.model: request.model.modelIdentifier,
-            Keys.stream: true,
-            Keys.messages: messagesArray
+            AgentToolTokens.wireModelKey: request.model.modelIdentifier,
+            AgentToolTokens.wireStreamKey: true,
+            AgentToolTokens.wireMessagesKey: messagesArray
         ]
 
         if !request.tools.isEmpty {
-            body[Keys.tools] = request.tools.map { encodeToolDefinition($0) }
+            body[AgentToolTokens.wireToolsKey] = request.tools.map { encodeToolDefinition($0) }
         }
 
         return try JSONSerialization.data(withJSONObject: body)
@@ -99,10 +79,10 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
 
     private static func encodeToolDefinition(_ definition: AgentToolDefinition) -> [String: Any] {
         [
-            Keys.type: Keys.functionType,
+            AgentToolTokens.schemaTypeKey: Keys.functionType,
             Keys.function: [
-                Keys.name: definition.name,
-                Keys.description: definition.description,
+                AgentToolTokens.wireNameKey: definition.name,
+                AgentToolTokens.schemaDescriptionKey: definition.description,
                 Keys.parameters: definition.inputSchemaDictionary
             ]
         ]
@@ -131,19 +111,19 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
 
             var events: [LLMStreamEvent] = []
 
-            if let delta = firstChoice[Keys.delta] as? [String: Any] {
-                if let content = delta[Keys.content] as? String, !content.isEmpty {
+            if let delta = firstChoice[AgentToolTokens.wireDeltaKey] as? [String: Any] {
+                if let content = delta[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {
                     events.append(.textDelta(content))
                 }
                 if let toolCalls = delta[Keys.toolCalls] as? [[String: Any]] {
                     for (pos, rawCall) in toolCalls.enumerated() {
-                        let idx = (rawCall[Keys.index] as? Int) ?? pos
+                        let idx = (rawCall[AgentToolTokens.wireIndexKey] as? Int) ?? pos
                         var entry = partialCallsByIndex[idx] ?? PartialCall()
-                        if let id = rawCall[Keys.id] as? String, !id.isEmpty {
+                        if let id = rawCall[AgentToolTokens.wireIDKey] as? String, !id.isEmpty {
                             entry.id = id
                         }
                         if let fn = rawCall[Keys.function] as? [String: Any] {
-                            if let name = fn[Keys.name] as? String, !name.isEmpty {
+                            if let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
                                 entry.name += name
                             }
                             if let args = fn[Keys.arguments] as? String, !args.isEmpty {
@@ -154,15 +134,15 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                     }
                 }
             } else if let message = firstChoice[Keys.message] as? [String: Any] {
-                if let content = message[Keys.content] as? String, !content.isEmpty {
+                if let content = message[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {
                     events.append(.textDelta(content))
                 }
                 if let toolCalls = message[Keys.toolCalls] as? [[String: Any]] {
                     for (pos, rawCall) in toolCalls.enumerated() {
                         if let fn = rawCall[Keys.function] as? [String: Any],
-                           let name = fn[Keys.name] as? String, !name.isEmpty {
-                            let id = (rawCall[Keys.id] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
-                            let args = (fn[Keys.arguments] as? String) ?? Keys.emptyJSONObject
+                           let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
+                            let id = (rawCall[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
+                            let args = (fn[Keys.arguments] as? String) ?? AgentToolTokens.emptyJSONObject
                             events.append(.toolCall(AgentToolCall(id: id, toolName: name, argumentsJSON: args)))
                         }
                     }
@@ -181,7 +161,7 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                 guard let partial = partialCallsByIndex[idx],
                       !partial.name.isEmpty else { continue }
                 let resolvedID = partial.id.isEmpty ? "\(Keys.fallbackCallIDPrefix)\(idx)" : partial.id
-                let resolvedArgs = partial.arguments.isEmpty ? Keys.emptyJSONObject : partial.arguments
+                let resolvedArgs = partial.arguments.isEmpty ? AgentToolTokens.emptyJSONObject : partial.arguments
                 result.append(.toolCall(AgentToolCall(id: resolvedID, toolName: partial.name, argumentsJSON: resolvedArgs)))
             }
             partialCallsByIndex.removeAll()

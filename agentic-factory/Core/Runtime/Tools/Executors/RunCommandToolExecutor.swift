@@ -2,7 +2,7 @@
 //  RunCommandToolExecutor.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Tools/Executors
-//  Изолированный исполнитель инструмента run_command(command, working_directory?, timeout_ms?) внутри песочницы Seatbelt (SandboxProcessRunner) со стерильным окружением (SDD AC-5 / SRP / OCP / Sendable / Zero Magic)
+//  Изолированный исполнитель инструмента run_command(command, working_directory?, timeout_ms?) внутри песочницы Seatbelt (SandboxProcessRunner) со стерильным окружением (SDD AC-5 / SRP / OCP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -10,7 +10,6 @@ import Foundation
 /// Исполнитель запуска терминальных команд в двухконтурной песочнице `SandboxExecuting` (`run_command` — `AC-5`).
 nonisolated public struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
     private enum Labels {
-        static let defaultWorkdir = "."
         static let exitCodeLinePrefix = "exit_code: "
         static let durationLinePrefix = "duration_ms: "
         static let timedOutLinePrefix = "timed_out: "
@@ -36,13 +35,12 @@ nonisolated public struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        do {
-            let args = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
+        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let command = try AgentToolArgumentDecoder.requireString(AgentToolTokens.commandParam, in: args)
             let rawWorkdir = AgentToolArgumentDecoder.optionalString(
                 AgentToolTokens.workingDirectoryParam,
                 in: args
-            ) ?? Labels.defaultWorkdir
+            ) ?? AgentToolTokens.currentDirectoryDot
 
             let resolvedWorkdir = try AgentToolArgumentDecoder.resolveValidatedURL(
                 rawPath: rawWorkdir,
@@ -88,30 +86,16 @@ nonisolated public struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                     lines.append("\(Labels.stderrHeader)\(stderr)")
                 }
 
-                let formatted = AgentToolArgumentDecoder.truncateOutputIfNeeded(lines.joined(separator: "\n"))
-                let isCommandFailure = (executionResult.exitCode != 0 || executionResult.wasTimedOut)
-
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: formatted,
-                    isError: isCommandFailure
+                let formatted = AgentToolArgumentDecoder.truncateOutputIfNeeded(
+                    lines.joined(separator: AgentToolTokens.newlineString)
                 )
+                if executionResult.exitCode != 0 || executionResult.wasTimedOut {
+                    return errorResult(callID: callID, content: formatted)
+                }
+                return successResult(callID: callID, content: formatted)
             } catch {
-                return AgentToolResult(
-                    toolCallID: callID,
-                    toolName: kind.rawValue,
-                    content: "\(Labels.sandboxErrorPrefix)\(error)",
-                    isError: true
-                )
+                return errorResult(callID: callID, content: "\(Labels.sandboxErrorPrefix)\(error)")
             }
-        } catch let validationError {
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: kind.rawValue,
-                content: validationError.message,
-                isError: true
-            )
         }
     }
 }

@@ -28,6 +28,12 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
         static let ruleBlockHeaderPrefix = "### Rule: "
         static let ruleSourcePrefix = " ("
         static let ruleSourceSuffix = ")"
+        static let xmlAmpersandRaw = "&"
+        static let xmlAmpersandEscaped = "&amp;"
+        static let xmlLessThanRaw = "<"
+        static let xmlLessThanEscaped = "&lt;"
+        static let xmlGreaterThanRaw = ">"
+        static let xmlGreaterThanEscaped = "&gt;"
         static let skillsIntroInstruction = "When a task matches a skill's description below, call `read_file` on its `<location>` path to load full instructions before acting:"
         static let defaultToolGuidelines = """
         You can inspect, create, edit, and test files inside the active workspace using:
@@ -157,13 +163,13 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
         }
 
         lines.append(AgentToolTokens.availableSkillsCloseTag)
-        return (lines.joined(separator: "\n"), allowedDirs)
+        return (lines.joined(separator: AgentToolTokens.newlineString), allowedDirs)
     }
 
     private func escapeXML(_ text: String) -> String {
         text
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: Tokens.xmlAmpersandRaw, with: Tokens.xmlAmpersandEscaped)
+            .replacingOccurrences(of: Tokens.xmlLessThanRaw, with: Tokens.xmlLessThanEscaped)
+            .replacingOccurrences(of: Tokens.xmlGreaterThanRaw, with: Tokens.xmlGreaterThanEscaped)
     }
 }

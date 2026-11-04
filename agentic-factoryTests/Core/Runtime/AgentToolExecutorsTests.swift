@@ -2,7 +2,7 @@
 //  AgentToolExecutorsTests.swift
 //  agentic-factoryTests
 //  Core/Runtime
-//  Модульные и интеграционные SDD-тесты 5 базовых кодинг-инструментов (read_file, write_file, edit_file, search_codebase, run_command): операции с файлами, защита границ PathCanonicalizer (CVE-2026-48124), read-only доступ к глобальным SKILL.md и исполнение в Seatbelt (AC-4, AC-5)
+//  Модульные и интеграционные SDD-тесты 5 базовых кодинг-инструментов (read_file, write_file, edit_file, search_codebase, run_command): операции с файлами, защита границ PathCanonicalizer (CVE-2026-48124), read-only доступ к глобальным SKILL.md и исполнение в Seatbelt (AC-4, AC-5 / Zero Magic Tokens)
 //
 
 import Foundation
@@ -13,6 +13,23 @@ import Testing
 struct AgentToolExecutorsTests {
     private static let tempDirPrefix = "mcpcoop-tools-exec-"
     private static let callID = "call_test_1"
+    private static let skillFileName = "SKILL.md"
+    private static let globalSkillMarkdown = "# Global Skill Instructions\nUse actors."
+    private static let globalSkillHeader = "# Global Skill Instructions"
+    private static let greeterRelativePath = "Sources/App/Greeter.swift"
+    private static let writeGreeterArgsJSON = #"{"path":"Sources/App/Greeter.swift","content":"struct Greeter {\n    let greeting = \"Hello\"\n}"}"#
+    private static let editGreeterArgsJSON = #"{"path":"Sources/App/Greeter.swift","target":"let greeting = \"Hello\"","replacement":"let greeting = \"Hello Agentic Factory\""}"#
+    private static let readGreeterArgsJSON = #"{"path":"Sources/App/Greeter.swift","start_line":1,"end_line":3}"#
+    private static let expectedReadLine2 = "2:     let greeting = \"Hello Agentic Factory\""
+    private static let grepSearchArgsJSON = #"{"query":"Agentic Factory","mode":"grep"}"#
+    private static let expectedGrepMatchPrefix = "Sources/App/Greeter.swift:2:"
+    private static let globSearchArgsJSON = #"{"query":"Greeter","mode":"glob"}"#
+    private static let blockedEnvArgsJSON = #"{"path":".env.local","content":"SECRET=1"}"#
+    private static let blockedEscapeArgsJSON = #"{"path":"../../etc/passwd"}"#
+    private static let hackedContent = "hacked"
+    private static let seatbeltCommandArgsJSON = #"{"command":"echo 'Hello from Seatbelt' && pwd"}"#
+    private static let expectedExitCodeZero = "exit_code: 0"
+    private static let expectedSeatbeltEcho = "Hello from Seatbelt"
 
     @Test("AC-4: write_file, read_file, edit_file, and search_codebase operate inside WorkspaceAuthority and enforce CVE-2026-48124 boundary")
     func fileToolsLifecycleAndBoundaryProtection() async throws {
@@ -23,18 +40,11 @@ struct AgentToolExecutorsTests {
             try? FileManager.default.removeItem(at: externalSkillDir)
         }
 
-        let skillFileURL = externalSkillDir.appendingPathComponent("SKILL.md")
-        try Data("# Global Skill Instructions\nUse actors.".utf8).write(to: skillFileURL)
+        let skillFileURL = externalSkillDir.appendingPathComponent(Self.skillFileName)
+        try Data(Self.globalSkillMarkdown.utf8).write(to: skillFileURL)
 
-        let authority = WorkspaceAuthority(
-            sessionID: UUID(),
-            mode: .projectFolder(bookmarkData: nil, displayPath: workspaceRoot.path),
-            rootDirectoryURL: workspaceRoot
-        )
-        let context = AgentToolExecutionContext(
-            sessionID: authority.sessionID,
-            actorTag: .mainAgent,
-            workspaceAuthority: authority,
+        let context = SandboxTestSupport.makeProjectToolContext(
+            rootURL: workspaceRoot,
             allowedReadOnlySkillDirectoryPaths: [externalSkillDir.resolvingSymlinksInPath().path]
         )
 
@@ -46,74 +56,76 @@ struct AgentToolExecutorsTests {
         // 1. write_file создаёт вложенный файл внутри рабочей области
         let writeResult = await writeExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"path":"Sources/App/Greeter.swift","content":"struct Greeter {\n    let greeting = \"Hello\"\n}"}"#,
+            argumentsJSON: Self.writeGreeterArgsJSON,
             context: context
         )
         #expect(writeResult.isError == false)
-        #expect(writeResult.modifiedRelativePaths == ["Sources/App/Greeter.swift"])
+        #expect(writeResult.modifiedRelativePaths == [Self.greeterRelativePath])
 
         // 2. edit_file точечно заменяет строку в созданном файле
         let editResult = await editExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"path":"Sources/App/Greeter.swift","target":"let greeting = \"Hello\"","replacement":"let greeting = \"Hello Agentic Factory\""}"#,
+            argumentsJSON: Self.editGreeterArgsJSON,
             context: context
         )
         #expect(editResult.isError == false)
-        #expect(editResult.modifiedRelativePaths == ["Sources/App/Greeter.swift"])
+        #expect(editResult.modifiedRelativePaths == [Self.greeterRelativePath])
 
         // 3. read_file читает обновлённый файл с номерами строк
         let readResult = await readExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"path":"Sources/App/Greeter.swift","start_line":1,"end_line":3}"#,
+            argumentsJSON: Self.readGreeterArgsJSON,
             context: context
         )
         #expect(readResult.isError == false)
-        #expect(readResult.content.contains("2:     let greeting = \"Hello Agentic Factory\""))
+        #expect(readResult.content.contains(Self.expectedReadLine2))
 
         // 4. search_codebase находит строку в режиме grep и имя файла в режиме glob
         let grepResult = await searchExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"query":"Agentic Factory","mode":"grep"}"#,
+            argumentsJSON: Self.grepSearchArgsJSON,
             context: context
         )
         #expect(grepResult.isError == false)
-        #expect(grepResult.content.contains("Sources/App/Greeter.swift:2:"))
+        #expect(grepResult.content.contains(Self.expectedGrepMatchPrefix))
 
         let globResult = await searchExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"query":"Greeter","mode":"glob"}"#,
+            argumentsJSON: Self.globSearchArgsJSON,
             context: context
         )
         #expect(globResult.isError == false)
-        #expect(globResult.content.contains("Sources/App/Greeter.swift"))
+        #expect(globResult.content.contains(Self.greeterRelativePath))
 
         // 5. Блокировка записи в защищённые пути (.env и .git/hooks) и за пределы рабочей области (../../)
         let blockedEnvWrite = await writeExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"path":".env.local","content":"SECRET=1"}"#,
+            argumentsJSON: Self.blockedEnvArgsJSON,
             context: context
         )
         #expect(blockedEnvWrite.isError == true)
 
         let blockedEscapeRead = await readExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"path":"../../etc/passwd"}"#,
+            argumentsJSON: Self.blockedEscapeArgsJSON,
             context: context
         )
         #expect(blockedEscapeRead.isError == true)
 
         // 6. Разрешено read-only чтение активного глобального SKILL.md, но запись туда заблокирована
+        let skillReadArgs = "{\"\(AgentToolTokens.pathParam)\":\"\(skillFileURL.path)\"}"
         let skillRead = await readExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: "{\"path\":\"\(skillFileURL.path)\"}",
+            argumentsJSON: skillReadArgs,
             context: context
         )
         #expect(skillRead.isError == false)
-        #expect(skillRead.content.contains("# Global Skill Instructions"))
+        #expect(skillRead.content.contains(Self.globalSkillHeader))
 
+        let blockedSkillWriteArgs = "{\"\(AgentToolTokens.pathParam)\":\"\(skillFileURL.path)\",\"\(AgentToolTokens.contentParam)\":\"\(Self.hackedContent)\"}"
         let blockedSkillWrite = await writeExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: "{\"path\":\"\(skillFileURL.path)\",\"content\":\"hacked\"}",
+            argumentsJSON: blockedSkillWriteArgs,
             context: context
         )
         #expect(blockedSkillWrite.isError == true)
@@ -124,25 +136,15 @@ struct AgentToolExecutorsTests {
         let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.tempDirPrefix)
         defer { try? FileManager.default.removeItem(at: workspaceRoot) }
 
-        let authority = WorkspaceAuthority(
-            sessionID: UUID(),
-            mode: .projectFolder(bookmarkData: nil, displayPath: workspaceRoot.path),
-            rootDirectoryURL: workspaceRoot
-        )
-        let context = AgentToolExecutionContext(
-            sessionID: authority.sessionID,
-            actorTag: .mainAgent,
-            workspaceAuthority: authority
-        )
-
+        let context = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
         let runExecutor = RunCommandToolExecutor()
         let result = await runExecutor.execute(
             callID: Self.callID,
-            argumentsJSON: #"{"command":"echo 'Hello from Seatbelt' && pwd"}"#,
+            argumentsJSON: Self.seatbeltCommandArgsJSON,
             context: context
         )
         #expect(result.isError == false)
-        #expect(result.content.contains("exit_code: 0"))
-        #expect(result.content.contains("Hello from Seatbelt"))
+        #expect(result.content.contains(Self.expectedExitCodeZero))
+        #expect(result.content.contains(Self.expectedSeatbeltEcho))
     }
 }

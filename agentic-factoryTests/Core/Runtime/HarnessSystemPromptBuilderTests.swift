@@ -2,7 +2,7 @@
 //  HarnessSystemPromptBuilderTests.swift
 //  agentic-factoryTests
 //  Core/Runtime
-//  Модульные SDD-тесты компоновщика системного промпта HarnessSystemPromptBuilder: инъекция активных Rules, XML-каталог <available_skills> для Progressive Disclosure, фильтрация disabledHarnessIDs и разрешение read-only папок навыков (AC-2)
+//  Модульные SDD-тесты компоновщика системного промпта HarnessSystemPromptBuilder: инъекция активных Rules, XML-каталог <available_skills> для Progressive Disclosure, фильтрация disabledHarnessIDs и разрешение read-only папок навыков (AC-2 / Zero Magic Tokens)
 //
 
 import Foundation
@@ -12,12 +12,21 @@ import Testing
 @Suite("HarnessSystemPromptBuilder SDD Tests (AC-2)", .serialized)
 struct HarnessSystemPromptBuilderTests {
     private static let tempDirPrefix = "mcpcoop-prompt-builder-"
+    private static let ruleID = "local:rule:agents"
     private static let ruleFileName = "AGENTS.md"
     private static let ruleTitle = "AGENTS.md"
+    private static let ruleSectionHeading = "Clean Code Rule"
+    private static let ruleSectionCount = 1
+    private static let ruleEstimatedTokens = 12
     private static let ruleContent = "# Clean Code Rule\nZero magic numbers and zero God files."
+
+    private static let skillID = "global:skill:swift-concurrency"
     private static let skillFolderName = "swift-concurrency"
     private static let skillFileName = "SKILL.md"
     private static let skillTitle = "swift-concurrency"
+    private static let skillDisplayPath = "~/.mcp-coop/config/skills/swift-concurrency/SKILL.md"
+    private static let skillBodyContent = "# Skill body"
+    private static let skillReferenceFileName = "actors.md"
     private static let skillDescription = "Swift 6 strict concurrency and actor isolation guidelines."
 
     @Test("AC-2: Injects active Rules and <available_skills> XML catalog, and excludes disabled harness IDs")
@@ -31,29 +40,33 @@ struct HarnessSystemPromptBuilderTests {
         let skillDirURL = tempRoot.appendingPathComponent(Self.skillFolderName, isDirectory: true)
         try FileManager.default.createDirectory(at: skillDirURL, withIntermediateDirectories: true)
         let skillFileURL = skillDirURL.appendingPathComponent(Self.skillFileName)
-        try Data("# Skill body".utf8).write(to: skillFileURL)
+        try Data(Self.skillBodyContent.utf8).write(to: skillFileURL)
 
         let ruleEntity = HarnessEntityDescriptor(
-            id: "local:rule:agents",
+            id: Self.ruleID,
             kind: .rule,
             scope: .local,
             title: Self.ruleTitle,
             sourceDisplayPath: Self.ruleFileName,
             canonicalFilePath: ruleFileURL.resolvingSymlinksInPath().path,
-            payload: .rule(sectionCount: 1, estimatedTokens: 12, sectionHeadings: ["Clean Code Rule"])
+            payload: .rule(
+                sectionCount: Self.ruleSectionCount,
+                estimatedTokens: Self.ruleEstimatedTokens,
+                sectionHeadings: [Self.ruleSectionHeading]
+            )
         )
 
         let skillEntity = HarnessEntityDescriptor(
-            id: "global:skill:swift-concurrency",
+            id: Self.skillID,
             kind: .skill,
             scope: .global,
             title: Self.skillTitle,
-            sourceDisplayPath: "~/.mcp-coop/config/skills/swift-concurrency/SKILL.md",
+            sourceDisplayPath: Self.skillDisplayPath,
             canonicalFilePath: skillFileURL.resolvingSymlinksInPath().path,
             payload: .skill(
                 description: Self.skillDescription,
                 scriptNames: [],
-                referenceNames: ["actors.md"],
+                referenceNames: [Self.skillReferenceFileName],
                 compatibility: nil,
                 allowedTools: []
             )
@@ -70,13 +83,17 @@ struct HarnessSystemPromptBuilderTests {
             disabledHarnessIDs: []
         )
 
+        let expectedNameLine = "\(AgentToolTokens.skillNameOpenTag)\(Self.skillTitle)\(AgentToolTokens.skillNameCloseTag)"
+        let expectedDescriptionLine = "\(AgentToolTokens.skillDescriptionOpenTag)\(Self.skillDescription)\(AgentToolTokens.skillDescriptionCloseTag)"
+        let expectedLocationLine = "\(AgentToolTokens.skillLocationOpenTag)\(skillEntity.canonicalFilePath)\(AgentToolTokens.skillLocationCloseTag)"
+
         #expect(activeOutput.systemPrompt.contains(manifest.systemPrompt))
         #expect(activeOutput.systemPrompt.contains(AgentToolTokens.rulesSectionOpenTag))
         #expect(activeOutput.systemPrompt.contains(Self.ruleContent))
         #expect(activeOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
-        #expect(activeOutput.systemPrompt.contains("<name>\(Self.skillTitle)</name>"))
-        #expect(activeOutput.systemPrompt.contains("<description>\(Self.skillDescription)</description>"))
-        #expect(activeOutput.systemPrompt.contains("<location>\(skillEntity.canonicalFilePath)</location>"))
+        #expect(activeOutput.systemPrompt.contains(expectedNameLine))
+        #expect(activeOutput.systemPrompt.contains(expectedDescriptionLine))
+        #expect(activeOutput.systemPrompt.contains(expectedLocationLine))
         #expect(activeOutput.allowedReadOnlySkillDirectoryPaths == [skillDirURL.resolvingSymlinksInPath().path])
 
         // 2. Отключаем правило и скилл через disabledHarnessIDs -> секции исчезают

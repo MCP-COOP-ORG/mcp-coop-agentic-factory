@@ -33,7 +33,7 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let workingDirectoryParam = "working_directory"
     public static let timeoutMsParam = "timeout_ms"
 
-    // Типы JSON Schema
+    // Типы JSON Schema и общие ключи сетевых протоколов (OpenAI & Anthropic — 100% DRY)
     public static let objectSchemaType = "object"
     public static let stringSchemaType = "string"
     public static let integerSchemaType = "integer"
@@ -43,6 +43,25 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let schemaPropertiesKey = "properties"
     public static let schemaRequiredKey = "required"
     public static let currentDirectoryDot = "."
+    public static let globWildcard = "*"
+    public static let newlineString = "\n"
+    public static let singleSpaceString = " "
+    public static let emptyJSONObject = "{}"
+
+    public static let wireModelKey = "model"
+    public static let wireStreamKey = "stream"
+    public static let wireMessagesKey = "messages"
+    public static let wireToolsKey = "tools"
+    public static let wireRoleKey = "role"
+    public static let wireContentKey = "content"
+    public static let wireIDKey = "id"
+    public static let wireIndexKey = "index"
+    public static let wireNameKey = "name"
+    public static let wireDeltaKey = "delta"
+    public static let wireSystemRole = "system"
+    public static let wireUserRole = "user"
+    public static let wireAssistantRole = "assistant"
+    public static let wireToolRole = "tool"
 
     // Режимы поиска search_codebase
     public static let searchModeGrep = "grep"
