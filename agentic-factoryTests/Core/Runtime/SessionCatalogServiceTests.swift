@@ -67,6 +67,8 @@ struct SessionCatalogServiceTests {
     private static let sampleContextAttachmentJSONContent = "{\"version\":1}"
     private static let sampleAgentPlanResponseText = "# Implementation Plan\nStep 1: Verify quarantine"
     private static let expectedSingleArtifactCount = 1
+    private static let rootReadmeFileName = "README.md"
+    private static let commitTrackedReadmeMessage = "docs: commit modified README"
 
     @Test("AC-2: ProjectConfigStore deduplicates by canonical root path, updates timestamp, and deletes config without removing user folder")
     func projectConfigDeduplicationAndSafeDeletion() throws {
@@ -512,6 +514,87 @@ struct SessionCatalogServiceTests {
             #expect(coordinator.activeSessionArtifacts.map(\.fileName) == [
                 AgentArtifactClassificationTokens.synthesizedPlanDefaultFileName
             ])
+        }
+    }
+
+    @Test("AC-6: WorkspaceRuntimeCoordinator clears committed JSONL .fileChanged entries from activeSessionChangedFiles in Git repositories once working tree is clean")
+    @MainActor
+    func coordinatorClearsCommittedFilesFromActiveSessionChangesInGitRepository() async throws {
+        guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
+            return
+        }
+
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sceneStateRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let gitRepoURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+            try? FileManager.default.removeItem(at: sceneStateRootURL)
+            try? FileManager.default.removeItem(at: gitRepoURL)
+        }
+
+        let readmeURL = gitRepoURL.appendingPathComponent(Self.rootReadmeFileName)
+        try Data(Self.originalProjectFileContent.utf8).write(to: readmeURL)
+        try SandboxTestSupport.initializeGitRepository(
+            at: gitRepoURL,
+            initialTrackedFileName: Self.rootReadmeFileName
+        )
+
+        try await AppProfileStore.withIsolatedTestStore { _, profileStore in
+            let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+            let kernel = AgentKernel(
+                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+                sessionStore: sessionStore,
+                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+            )
+            let coordinator = WorkspaceRuntimeCoordinator(
+                kernel: kernel,
+                profileStore: profileStore,
+                modelCatalogStore: ModelCatalogStore(homeDirectoryURL: sceneStateRootURL),
+                agentCatalogStore: AgentCatalogStore(homeDirectoryURL: sceneStateRootURL),
+                keychainStore: InMemoryKeychainStore(),
+                changesScanner: WorkspaceChangesScanner(),
+                defaultSceneStateFileURL: sceneStateRootURL.appendingPathComponent(
+                    SandboxTokens.defaultSceneStateConfigFileName
+                )
+            )
+
+            let projectConfig = try await coordinator.registerProjectFolder(at: gitRepoURL)
+            _ = try await coordinator.startNewProjectSession(for: projectConfig)
+
+            // 1. Модифицируем README.md в корне Git-проекта и записываем .fileChanged в JSONL
+            try Data(Self.mutatedWorktreeFileContent.utf8).write(to: readmeURL)
+            try await kernel.recordFileChange(
+                directoryPath: InspectorFileSyntaxTokens.rootDirectoryFallback,
+                fileName: Self.rootReadmeFileName,
+                kind: .modified,
+                actorTag: .mainAgent
+            )
+            await coordinator.refreshActiveSessionChanges()
+            #expect(coordinator.activeSessionChangedFiles.map(\.relativePath) == [Self.rootReadmeFileName])
+
+            // 2. Коммитим README.md через git commit -> файл обязан исчезнуть из activeSessionChangedFiles и перейти в unpushedCommits
+            try SandboxTestSupport.runHostGit(
+                arguments: [SandboxTestSupport.gitAddSubcommand, Self.rootReadmeFileName],
+                in: gitRepoURL
+            )
+            try SandboxTestSupport.runHostGit(
+                arguments: [
+                    SandboxTestSupport.gitCommitSubcommand,
+                    SandboxTestSupport.gitQuietFlag,
+                    SandboxTestSupport.gitCommitMessageFlag,
+                    Self.commitTrackedReadmeMessage
+                ],
+                in: gitRepoURL
+            )
+
+            await coordinator.refreshActiveSessionChanges()
+            #expect(coordinator.activeSessionChangedFiles.isEmpty)
+            #expect(coordinator.activeSessionUnpushedCommits.first?.subject == Self.commitTrackedReadmeMessage)
         }
     }
 }

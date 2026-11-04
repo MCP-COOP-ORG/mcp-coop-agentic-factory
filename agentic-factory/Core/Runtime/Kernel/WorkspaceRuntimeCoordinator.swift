@@ -619,12 +619,11 @@ public final class WorkspaceRuntimeCoordinator {
         switch outcome {
         case let .succeeded(accumulatedResponse, modifiedPaths):
             for relativePath in modifiedPaths {
-                let url = URL(fileURLWithPath: relativePath)
-                let fileName = url.lastPathComponent
-                let dirPath = url.deletingLastPathComponent().path
-                let normalizedDir = (dirPath == SandboxTokens.pathSeparator || dirPath.isEmpty)
-                    ? AgentToolTokens.currentDirectoryDot
-                    : dirPath
+                let nsPath = relativePath as NSString
+                let fileName = nsPath.lastPathComponent
+                let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(
+                    nsPath.deletingLastPathComponent
+                )
                 try? await kernel.recordFileChange(
                     directoryPath: normalizedDir,
                     fileName: fileName,
@@ -839,6 +838,7 @@ public final class WorkspaceRuntimeCoordinator {
         let mergedFiles = Self.mergeSessionChangedFiles(
             recorded: recordedFiles,
             scanned: scanResult.changedFiles,
+            isGitRepository: scanResult.isGitRepository,
             workspaceRootPath: authority.rootDirectoryPath
         )
         activeSessionChangedFiles = mergedFiles
@@ -995,14 +995,31 @@ public final class WorkspaceRuntimeCoordinator {
     private static func mergeSessionChangedFiles(
         recorded: [AgentChangedFileItem],
         scanned: [AgentChangedFileItem],
+        isGitRepository: Bool,
         workspaceRootPath: String
     ) -> [AgentChangedFileItem] {
-        var mergedByRelativePath: [String: AgentChangedFileItem] = [:]
+        var recordedByRelativePath: [String: AgentChangedFileItem] = [:]
         for item in recorded {
-            mergedByRelativePath[item.relativePath] = item
+            recordedByRelativePath[item.relativePath] = item
         }
+
+        var mergedByRelativePath: [String: AgentChangedFileItem] = [:]
+        if !isGitRepository {
+            let rootURL = URL(fileURLWithPath: workspaceRootPath, isDirectory: true)
+            for item in recorded {
+                if item.kind == .deleted {
+                    mergedByRelativePath[item.relativePath] = item
+                } else {
+                    let fileURL = rootURL.appendingPathComponent(item.relativePath)
+                    if FileManager.default.fileExists(atPath: fileURL.path) {
+                        mergedByRelativePath[item.relativePath] = item
+                    }
+                }
+            }
+        }
+
         for scannedItem in scanned {
-            if let existing = mergedByRelativePath[scannedItem.relativePath] {
+            if let existing = recordedByRelativePath[scannedItem.relativePath] {
                 mergedByRelativePath[scannedItem.relativePath] = existing.mergingUpdatedState(
                     from: scannedItem,
                     preserveExistingActorTag: true,

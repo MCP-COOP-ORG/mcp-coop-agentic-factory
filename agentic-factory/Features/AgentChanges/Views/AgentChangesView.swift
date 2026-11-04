@@ -65,7 +65,7 @@ public struct AgentChangesView: View {
 
                 InspectorCollapsibleGroupView(
                     systemImage: AppSymbols.folder,
-                    title: group.directoryPath,
+                    title: group.displayTitle,
                     titleTruncationMode: .middle,
                     isExpanded: isExpanded,
                     headerAccessibilityID: viewModel.directoryHeaderAccessibilityID(for: group.directoryPath),

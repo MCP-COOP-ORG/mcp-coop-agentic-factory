@@ -54,6 +54,8 @@ struct AgentChangesViewModelTests {
     private static let upsertUpdatedDeletedLines = 6
     private static let ignoredBlankAddedLines = 10
     private static let sampleWorkspaceRootPath = "/tmp/mcp-coop-workspace"
+    private static let expectedWorkspaceRootFolderName = "mcp-coop-workspace"
+    private static let rootReadmeFileName = "README.md"
     private static let firstCommitHash = "cad7456111111111111111111111111111111111"
     private static let firstCommitShortHash = "cad7456"
     private static let firstCommitSubject = "refactor(changes): unify diff line stats"
@@ -317,6 +319,20 @@ struct AgentChangesViewModelTests {
         viewModel.replaceWithRuntimeChanges([otherItem])
         #expect(viewModel.files.map(\.fileName) == [Self.secondRuntimeFileName])
         #expect(viewModel.selectedFileID == nil)
+
+        // 4. Для файла в корне репозитория (directoryPath == ".") заголовок группы displayTitle возвращает имя корневой папки вместо точки
+        let rootReadmeItem = AgentChangedFileItem(
+            directoryPath: InspectorFileSyntaxTokens.rootDirectoryFallback,
+            fileName: Self.rootReadmeFileName,
+            kind: .modified,
+            addedLines: Self.sampleModifiedAddedLines,
+            deletedLines: Self.sampleModifiedDeletedLines,
+            workspaceRootPath: Self.sampleWorkspaceRootPath
+        )
+        viewModel.replaceWithRuntimeChanges([rootReadmeItem])
+        #expect(viewModel.filteredGroups.first?.directoryPath == InspectorFileSyntaxTokens.rootDirectoryFallback)
+        #expect(viewModel.filteredGroups.first?.displayTitle == Self.expectedWorkspaceRootFolderName)
+        #expect(rootReadmeItem.relativePath == Self.rootReadmeFileName)
     }
 
     @Test("AC-9 & AC-10: Unpushed commits state, AgentDiffLineMetricsItem formatting, and row accessibility IDs")

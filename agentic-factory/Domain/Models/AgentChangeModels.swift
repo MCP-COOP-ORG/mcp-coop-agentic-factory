@@ -238,10 +238,26 @@ nonisolated public struct AgentChangedFileItem: InspectorRuntimeSyncableItem, Ag
 nonisolated public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Hashable, Codable {
     /// Стабильный идентификатор группы, совпадающий с нормализованным путём папки (`directoryPath`).
     public var id: String { directoryPath }
-    /// Относительный путь к папке рабочей области (отображается в шапке карточки папки).
+    /// Относительный путь к папке рабочей области (используется как стабильный ключ группы).
     public let directoryPath: String
     /// Упорядоченный список файлов внутри данной папки.
     public let files: [AgentChangedFileItem]
+
+    /// Отображаемый заголовок карточки папки в UI: для корневой директории (`.`) возвращает имя корневой папки рабочей области из `workspaceRootPath` (например, `agentic-factory`), а для вложенных папок — относительный путь `directoryPath`.
+    public var displayTitle: String {
+        guard directoryPath == InspectorFileSyntaxTokens.rootDirectoryFallback else {
+            return directoryPath
+        }
+        if let rootPath = files.lazy.compactMap(\.workspaceRootPath).first(where: { !$0.isEmpty }) {
+            let folderName = (rootPath as NSString).lastPathComponent
+            if !folderName.isEmpty,
+               folderName != String(InspectorFileSyntaxTokens.pathSeparatorCharacter),
+               folderName != InspectorFileSyntaxTokens.rootDirectoryFallback {
+                return folderName
+            }
+        }
+        return directoryPath
+    }
 
     /// Суммарное количество добавленных строк по всем файлам папки.
     public var totalAddedLines: Int {
