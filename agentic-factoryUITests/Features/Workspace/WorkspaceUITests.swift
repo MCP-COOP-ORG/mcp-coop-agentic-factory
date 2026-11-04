@@ -213,4 +213,33 @@ final class WorkspaceUITests: BaseUITestCase {
             "Внизу поповера модуля должна быть кнопка перехода к добавлению модели в Settings -> Models"
         )
     }
+
+    /// Проверяет, что слева непосредственно над `PromptComposerView` отображается компактная кнопка-селектор
+    /// ветки / `Worktree` / `Scratch` (`workspaceCheckoutSelectorButton`), и клик по ней открывает поповер (`workspaceCheckoutPopover`, `AC-2`).
+    @MainActor
+    func testWorkspaceCheckoutSelectorButtonOpensPopoverAbovePromptComposer() throws {
+        let app = launchApp()
+
+        let checkoutSelectorButton = app.buttons[UITestTokens.IDs.workspaceCheckoutSelectorButton].firstMatch
+        let promptContainer = app.descendants(matching: .any)[UITestTokens.IDs.workspacePromptContainer].firstMatch
+
+        XCTAssertTrue(
+            checkoutSelectorButton.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
+            "Кнопка селектора ветки / Worktree / Scratch должна отображаться над полем ввода промпта"
+        )
+        XCTAssertTrue(promptContainer.exists, "Контейнер композера промпта должен отображаться")
+        XCTAssertLessThan(
+            checkoutSelectorButton.frame.maxY,
+            promptContainer.frame.midY,
+            "Селектор ветки / Worktree должен располагаться выше поля ввода промпта"
+        )
+
+        checkoutSelectorButton.click()
+
+        let checkoutPopover = app.descendants(matching: .any)[UITestTokens.IDs.workspaceCheckoutPopover].firstMatch
+        XCTAssertTrue(
+            checkoutPopover.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "По клику на кнопку селектора ветки / Worktree должен открываться поповер режима рабочей области"
+        )
+    }
 }

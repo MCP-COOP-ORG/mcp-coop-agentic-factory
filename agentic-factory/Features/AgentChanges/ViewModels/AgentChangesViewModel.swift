@@ -23,14 +23,14 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
     }
 
     public static func makeDefaultSampleItems() -> [AgentChangedFileItem] {
-        defaultSampleFiles()
+        []
     }
 
     /// Унифицированная модель капсульной сортировки, фильтрации и скролл-маски вкладки (`DRY`).
     public let tabViewModel: InspectorTabFeatureViewModel<AgentChangeKind>
 
-    /// Пользовательский (переопределённый или динамически накопленный) список изменённых файлов.
-    /// Если `nil`, возвращается демонстрационный набор `defaultSampleFiles()` (10 файлов в 4 папках).
+    /// Пользовательский или синхронизированный из рантайма список изменённых файлов.
+    /// По умолчанию в рантайме пуст (`makeDefaultSampleItems() == []`, `AC-1`); для `#Preview` и тестов используется `defaultSampleFiles()`.
     public var customItemsStorage: [AgentChangedFileItem]?
 
     /// Состояние раскрытия/сворачивания папок по ключу `directoryPath` (по умолчанию все папки открыты).
@@ -38,6 +38,12 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
 
     /// Колбэк изменения состояния раскрытия/сворачивания папок для сохранения в слепок сессии (`AC-4`).
     public var onGroupExpansionChanged: (() -> Void)?
+
+    /// Идентификатор выбранного пользователем файла (точка расширения для будущего `Diff Viewer Popover` — `AC-7`).
+    public private(set) var selectedFileID: UUID?
+
+    /// Колбэк выбора строки изменённого файла для открытия будущего `Diff Viewer Popover` (`AC-7`).
+    public var onFileSelected: ((AgentChangedFileItem) -> Void)?
 
     public func normalizeGroupKey(_ rawKey: String) -> String {
         InspectorFileSyntaxTokens.normalizeDirectoryPath(rawKey)
@@ -53,28 +59,25 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         filteredStreamItems
     }
 
-    /// Сгруппированный по папкам рабочей области список карточек (`AgentChangeDirectoryGroup`) с сохранением порядка первого появления папки.
+    /// Сгруппированный по папкам рабочей области список карточек (`AgentChangeDirectoryGroup`),
+    /// детерминированно отсортированный по алфавиту (`A -> Z`) как по путям папок, так и по именам файлов внутри каждой папки (`AC-1`).
     /// Папки, в которых после фильтрации по статусу не осталось подходящих файлов, автоматически скрываются.
     public var filteredGroups: [AgentChangeDirectoryGroup] {
-        var orderedDirectories: [String] = []
-        var filesByDirectory: [String: [AgentChangedFileItem]] = [:]
-
-        for file in filteredFiles {
-            if filesByDirectory[file.directoryPath] == nil {
-                orderedDirectories.append(file.directoryPath)
-                filesByDirectory[file.directoryPath] = [file]
-            } else {
-                filesByDirectory[file.directoryPath]?.append(file)
-            }
+        let filesByDirectory = Dictionary(grouping: filteredFiles, by: \.directoryPath)
+        let sortedDirectories = filesByDirectory.keys.sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
         }
 
-        return orderedDirectories.compactMap { directoryPath in
+        return sortedDirectories.compactMap { directoryPath in
             guard let groupFiles = filesByDirectory[directoryPath], !groupFiles.isEmpty else {
                 return nil
             }
+            let sortedFiles = groupFiles.sorted {
+                $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending
+            }
             return AgentChangeDirectoryGroup(
                 directoryPath: directoryPath,
-                files: groupFiles
+                files: sortedFiles
             )
         }
     }
@@ -118,21 +121,58 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         expandAllGroups()
     }
 
-    // MARK: - Управление потоком изменённых файлов
+    // MARK: - Управление потоком изменённых файлов и выбором строки (AC-6, AC-7)
+
+    /// Фиксирует выбранный пользователем файл и вызывает колбэк для открытия будущего `Diff Viewer Popover` (`AC-7`).
+    public func selectFile(_ item: AgentChangedFileItem) {
+        selectedFileID = item.id
+        onFileSelected?(item)
+    }
 
     /// Заменяет текущий список изменённых файлов новым массивом.
     public func setFiles(_ newFiles: [AgentChangedFileItem]) {
         replaceStreamItems(newFiles)
     }
 
-    /// Добавляет или обновляет запись об изменённом файле в указанной папке рабочей области.
+    /// Синхронизирует список изменённых файлов с результатами сканера рабочей области и журнала `JSONL` (`AC-6`),
+    /// сохраняя существующие `UUID` для файлов с тем же `directoryPath` и `fileName`, чтобы счётчики `EquatableView` обновлялись без пересоздания строк.
+    public func replaceWithRuntimeChanges(_ newFiles: [AgentChangedFileItem]) {
+        let existingMap = Dictionary(
+            (customItemsStorage ?? []).map { ($0.relativePath, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let resolvedFiles = newFiles.map { item -> AgentChangedFileItem in
+            guard let existing = existingMap[item.relativePath], existing.id != item.id else {
+                return item
+            }
+            return AgentChangedFileItem(
+                id: existing.id,
+                directoryPath: item.directoryPath,
+                fileName: item.fileName,
+                kind: item.kind,
+                addedLines: item.addedLines,
+                deletedLines: item.deletedLines,
+                timestamp: item.timestamp,
+                actorTag: item.actorTag,
+                workspaceRootPath: item.workspaceRootPath ?? existing.workspaceRootPath
+            )
+        }
+        customItemsStorage = resolvedFiles
+        if let selectedFileID, !resolvedFiles.contains(where: { $0.id == selectedFileID }) {
+            self.selectedFileID = nil
+        }
+    }
+
+    /// Добавляет или обновляет запись об изменённом файле в указанной папке рабочей области (`AC-6`, `AC-7`).
     @discardableResult
     public func upsertFile(
         directoryPath: String,
         fileName: String,
         kind: AgentChangeKind,
         addedLines: Int = 0,
-        deletedLines: Int = 0
+        deletedLines: Int = 0,
+        actorTag: AgentActorTag = .mainAgent,
+        workspaceRootPath: String? = nil
     ) -> AgentChangedFileItem? {
         let normalizedName = InspectorFileSyntaxTokens.normalizeFileName(fileName)
         guard !normalizedName.isEmpty else {
@@ -145,13 +185,16 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         if let existingIndex = current.firstIndex(where: {
             $0.directoryPath == normalizedDirectory && $0.fileName == normalizedName
         }) {
+            let existing = current[existingIndex]
             let updated = AgentChangedFileItem(
-                id: current[existingIndex].id,
+                id: existing.id,
                 directoryPath: normalizedDirectory,
                 fileName: normalizedName,
                 kind: kind,
                 addedLines: addedLines,
-                deletedLines: deletedLines
+                deletedLines: deletedLines,
+                actorTag: actorTag,
+                workspaceRootPath: workspaceRootPath ?? existing.workspaceRootPath
             )
             current[existingIndex] = updated
             customItemsStorage = current
@@ -163,7 +206,9 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             fileName: normalizedName,
             kind: kind,
             addedLines: addedLines,
-            deletedLines: deletedLines
+            deletedLines: deletedLines,
+            actorTag: actorTag,
+            workspaceRootPath: workspaceRootPath
         )
         current.append(created)
         customItemsStorage = current
@@ -172,6 +217,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
 
     /// Сбрасывает список изменённых файлов и состояние раскрытия папок к значениям по умолчанию.
     public func resetToDefaultFiles() {
+        selectedFileID = nil
         resetCollapsibleStreamToDefaults()
     }
 

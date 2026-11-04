@@ -2,32 +2,43 @@
 //  WorkspaceSnapshotService.swift
 //  MCP Coop: Agentic Factory
 //  Core/Sandbox/Boundary
-//  Сервис создания и очистки изолированных файловых снапшотов для параллельных саб-агентов через git worktree или APFS Copy-on-Write clonefile (AC-4 / Subagent Isolation / Sendable)
+//  Сервис создания и очистки изолированных файловых снапшотов для сессий и параллельных саб-агентов через git worktree или APFS Copy-on-Write clonefile (AC-3, AC-4 / Subagent & Session Isolation / Sendable / DRY)
 //
 
 import Darwin
 import Foundation
 
-/// Сервис файловой изоляции параллельных саб-агентов (`[SA-1..3]` — `AC-4`).
-/// Для Git-репозиториев создаёт легковесный `git worktree --detach`, а для обычных папок
+/// Сервис файловой изоляции сессий (`Work in a New Worktree`) и параллельных саб-агентов (`[SA-1..3]` — `AC-3`, `AC-4`).
+/// Для Git-репозиториев создаёт легковесный `git worktree --detach` через `SafeGitCommandRunner`, а для обычных папок
 /// использует мгновенный APFS Copy-on-Write клон через системный вызов `Darwin.clonefile`.
 nonisolated public struct WorkspaceSnapshotService: WorkspaceSnapshotting, Sendable {
-    private static let gitDirectoryName = ".git"
-    private static let snapshotNameSeparator = "-"
-    private static let gitFlagRepositoryPath = "-C"
-    private static let gitSubcommandWorktree = "worktree"
-    private static let gitWorktreeActionAdd = "add"
-    private static let gitWorktreeFlagDetach = "--detach"
     private static let clonefileNoFlags: UInt32 = 0
 
-    /// Корневая директория для размещения изолированных рабочих копий саб-агентов (`~/.mcp-coop/sandbox/worktrees`).
+    /// Корневая директория для размещения изолированных рабочих копий (`~/.mcp-coop/sandbox/worktrees`).
     public let worktreesRootURL: URL
+    private let gitRunner: SafeGitCommandRunner
 
-    public init(worktreesRootURL: URL? = nil) {
+    public init(
+        worktreesRootURL: URL? = nil,
+        gitRunner: SafeGitCommandRunner = SafeGitCommandRunner()
+    ) {
         self.worktreesRootURL = worktreesRootURL ?? SandboxTokens.worktreesRootURL()
+        self.gitRunner = gitRunner
     }
 
-    /// Создаёт изолированный снапшот рабочей области для указанного `actorTag` (`AC-4`).
+    /// Определяет, является ли папка проекта Git-репозиторием, и возвращает имя текущей ветки (`main` и т.д. — `AC-2`, `AC-3`).
+    public func detectCheckoutMetadata(
+        for projectRootURL: URL
+    ) -> (isGitRepository: Bool, branchName: String?) {
+        let canonicalProjectURL = projectRootURL.resolvingSymlinksInPath().standardizedFileURL
+        let isGit = gitRunner.isGitRepository(at: canonicalProjectURL)
+        guard isGit else {
+            return (false, nil)
+        }
+        return (true, gitRunner.detectCurrentBranch(in: canonicalProjectURL))
+    }
+
+    /// Создаёт изолированный снапшот рабочей области для указанного `actorTag` от базового корня проекта (`AC-3`, `AC-4`).
     public func createSnapshot(
         for actorTag: AgentActorTag,
         authority: WorkspaceAuthority
@@ -37,8 +48,8 @@ nonisolated public struct WorkspaceSnapshotService: WorkspaceSnapshotting, Senda
         }
 
         let fileManager = FileManager.default
-        let sourceRootURL = authority.rootDirectoryURL
-        let snapshotFolderName = "\(authority.sessionID.uuidString)\(Self.snapshotNameSeparator)\(actorTag.code)"
+        let sourceRootURL = authority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let snapshotFolderName = "\(authority.sessionID.uuidString)\(SandboxTokens.snapshotNameSeparator)\(actorTag.code)"
         let snapshotURL = worktreesRootURL.appendingPathComponent(snapshotFolderName, isDirectory: true)
 
         do {
@@ -50,8 +61,7 @@ nonisolated public struct WorkspaceSnapshotService: WorkspaceSnapshotting, Senda
             throw .snapshotCreationFailed(reason: error.localizedDescription)
         }
 
-        let gitMetadataURL = sourceRootURL.appendingPathComponent(Self.gitDirectoryName)
-        if fileManager.fileExists(atPath: gitMetadataURL.path),
+        if gitRunner.isGitRepository(at: sourceRootURL),
            createDetachedGitWorktree(sourceRootURL: sourceRootURL, destinationURL: snapshotURL) {
             return IsolatedWorkspaceSnapshot(
                 sessionID: authority.sessionID,
@@ -76,7 +86,7 @@ nonisolated public struct WorkspaceSnapshotService: WorkspaceSnapshotting, Senda
         )
     }
 
-    /// Удаляет изолированный снапшот саб-агента с диска по завершении его задачи (`AC-4`).
+    /// Удаляет изолированный снапшот с диска по завершении его задачи (`AC-3`, `AC-4`).
     public func removeSnapshot(_ snapshot: IsolatedWorkspaceSnapshot) async throws(SandboxExecutionError) {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: snapshot.snapshotDirectoryURL.path) else {
@@ -92,30 +102,23 @@ nonisolated public struct WorkspaceSnapshotService: WorkspaceSnapshotting, Senda
     // MARK: - Private Helpers
 
     private func createDetachedGitWorktree(sourceRootURL: URL, destinationURL: URL) -> Bool {
-        guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
-            return false
-        }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: SandboxTokens.gitBinaryPath)
-        process.arguments = [
-            Self.gitFlagRepositoryPath,
-            sourceRootURL.path,
-            Self.gitSubcommandWorktree,
-            Self.gitWorktreeActionAdd,
-            Self.gitWorktreeFlagDetach,
-            destinationURL.path
-        ]
-        process.standardOutput = Pipe()
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-            return process.terminationStatus == 0
-                && FileManager.default.fileExists(atPath: destinationURL.path)
-        } catch {
-            return false
-        }
+        _ = gitRunner.runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandWorktree,
+                SandboxTokens.gitWorktreeActionPrune
+            ],
+            in: sourceRootURL
+        )
+        let output = gitRunner.runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandWorktree,
+                SandboxTokens.gitWorktreeActionAdd,
+                SandboxTokens.gitWorktreeFlagDetach,
+                destinationURL.path
+            ],
+            in: sourceRootURL
+        )
+        return output.isSuccess && FileManager.default.fileExists(atPath: destinationURL.path)
     }
 
     private func createAPFSCopyOnWriteClone(

@@ -154,6 +154,12 @@ private struct RootSplitView: View {
         coordinator.onSessionLogsReplaced = { [weak inspectorVM] records in
             inspectorVM?.logsViewModel.replaceWithRuntimeRecords(records)
         }
+        coordinator.onSessionChangesReplaced = { [weak inspectorVM] files in
+            inspectorVM?.changesViewModel.replaceWithRuntimeChanges(files)
+        }
+        coordinator.onActiveAuthorityDidChange = { [weak workspaceVM] authority, projects in
+            workspaceVM?.applyCheckoutAuthority(authority, projects: projects)
+        }
         coordinator.onSessionSceneStateLoaded = { [weak workspaceVM, weak inspectorVM] workspaceSnapshot, inspectorSnapshot in
             workspaceVM?.applyWorkspaceSnapshot(workspaceSnapshot)
             inspectorVM?.applyInspectorSnapshot(inspectorSnapshot)
@@ -249,6 +255,14 @@ private struct RootSplitView: View {
         }
         workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs in
             Task { _ = try? await coordinator?.submitPrompt(prompt, actorTag: actorTag, activeHookTileIDs: hookTileIDs) }
+        }
+        workspaceVM.onSelectIsolationMode = { [weak coordinator] mode in
+            Task { await coordinator?.setSessionIsolationMode(mode) }
+        }
+        workspaceVM.onPromoteActiveScratchToProject = { [weak coordinator, weak workspaceVM] project in
+            guard let sessionID = coordinator?.activeSessionID else { return }
+            let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+            Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
         }
         coordinator.loadAgentCatalog()
         coordinator.loadModelCatalog()

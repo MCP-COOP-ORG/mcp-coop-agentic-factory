@@ -121,6 +121,14 @@ enum UITestTokens {
         static let workspaceModelPopoverHeader = "workspace.models.popover.header"
         static let workspaceModelPopoverAddButton = "workspace.models.popover.addButton"
 
+        // Селектор ветки и режима изоляции Worktree слева над PromptComposerView
+        static let workspaceCheckoutSelectorButton = "workspace.checkout.selectorButton"
+        static let workspaceCheckoutPopover = "workspace.checkout.popover"
+        static let workspaceCheckoutHeader = "workspace.checkout.popover.header"
+        static let workspaceCheckoutDirectOption = "workspace.checkout.option.direct"
+        static let workspaceCheckoutWorktreeOption = "workspace.checkout.option.worktree"
+        static let workspaceCheckoutMoveToProjectPrefix = "workspace.checkout.moveToProject."
+
         // MARK: Правая колонка инспектора (Inspector)
         static let inspectorTabPicker = "inspector.tabPicker"
         static let inspectorTabLogs = "inspector.tab.logs"
@@ -274,6 +282,11 @@ enum UITestTokens {
         static let sampleModifiedAddedDiffCount = "+18"
         static let sampleModifiedDeletedDiffCount = "-7"
         static let sampleDeletedDiffCount = "-29"
+        static let scratchBadge = "Scratch"
+        static let scratchSandboxHeader = "Scratch Sandbox (0o700)"
+        static let newWorktreeTitle = "Work in a New Worktree"
+        static let newWorktreeSubtitle = "Keeps your checkout untouched"
+        static let isolatedSnapshotTitle = "Work in an Isolated Snapshot"
         static let settingsGroup = "Settings"
         static let notInProjectGroup = "Not in a project"
         static let general = "General"

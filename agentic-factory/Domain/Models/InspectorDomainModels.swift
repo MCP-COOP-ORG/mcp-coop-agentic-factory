@@ -15,7 +15,7 @@ public protocol InspectorCriterionAssociable: Identifiable, Equatable {
 }
 
 /// Единые синтаксические токены и нормализация путей/имён файлов для вкладок инспектора (`Changes` / `Artifacts`) (Zero Magic Strings / DRY).
-public enum InspectorFileSyntaxTokens: Sendable {
+nonisolated public enum InspectorFileSyntaxTokens: Sendable {
     public static let pathSeparatorCharacter: Character = "/"
     public static let extensionDotCharacter = "."
     public static let rootDirectoryFallback = "."
@@ -40,11 +40,11 @@ public enum InspectorFileSyntaxTokens: Sendable {
 
 /// Общий контракт элемента инспектора, представляющего файл (`AgentChangedFileItem`, `AgentArtifactItem`).
 /// Инкапсулирует извлечение расширения с точкой (`.ext`) для подсветки цветом `statusWarning` и текст тултипа (100% DRY).
-public protocol InspectorFileNamedItem: Sendable {
+nonisolated public protocol InspectorFileNamedItem: Sendable {
     var fileName: String { get }
 }
 
-public extension InspectorFileNamedItem {
+nonisolated public extension InspectorFileNamedItem {
     /// Расширение файла вместе с ведущей точкой (например, `.swift`, `.md`, `.png`) для цветовой подсветки в UI, либо `nil`.
     var fileExtensionWithDot: String? {
         let ext = (fileName as NSString).pathExtension

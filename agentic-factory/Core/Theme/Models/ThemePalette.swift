@@ -153,6 +153,18 @@ public struct ThemeDimensions: Sendable {
         public let modelPopoverPadding: CGFloat = 14
         public let modelPopoverSectionSpacing: CGFloat = 10
 
+        // Метрики селектора ветки и режима Worktree слева над PromptComposerView (AC-2)
+        public let checkoutBarBottomSpacing: CGFloat = 6
+        public let checkoutPillHorizontalPadding: CGFloat = 8
+        public let checkoutPillVerticalPadding: CGFloat = 4
+        public let checkoutPillItemSpacing: CGFloat = 5
+        public let checkoutPopoverWidth: CGFloat = 270
+        public let checkoutPopoverPadding: CGFloat = 8
+        public let checkoutPopoverRowHorizontalPadding: CGFloat = 8
+        public let checkoutPopoverRowVerticalPadding: CGFloat = 6
+        public let checkoutPopoverSectionSpacing: CGFloat = 4
+        public let checkoutPopoverSubtitleSpacing: CGFloat = 2
+
         nonisolated public init() {}
         nonisolated public static let standard = Workspace()
     }

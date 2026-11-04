@@ -85,7 +85,8 @@ public actor AgentKernel {
         self.catalogService = SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,
-            scratchProvider: scratchProvider
+            scratchProvider: scratchProvider,
+            snapshotService: snapshotService
         )
         self.eventBus = eventBus
     }
@@ -107,7 +108,10 @@ public actor AgentKernel {
                !FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path) {
                 try? SandboxTokens.ensureOwnerOnlyDirectory(at: savedManifest.authority.rootDirectoryURL)
             }
-            if FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path) {
+            let rootExists = FileManager.default.fileExists(atPath: savedManifest.authority.rootDirectoryURL.path)
+            let projectRootExists = !savedManifest.authority.mode.isScratch
+                && FileManager.default.fileExists(atPath: savedManifest.authority.projectRootDirectoryURL.path)
+            if rootExists || projectRootExists {
                 return try await bootstrapSession(
                     sessionID: savedManifest.sessionID,
                     title: savedManifest.title,
@@ -154,7 +158,8 @@ public actor AgentKernel {
         state = .bootstrappingSession(targetSessionID)
 
         do {
-            let resolvedAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
+            let rawAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
+            let resolvedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawAuthority)
             let existingManifest = try? await sessionStore.loadManifest(sessionID: resolvedAuthority.sessionID)
             let resolvedProjectID = persistProjectConfigIfNeeded(
                 for: resolvedAuthority,
@@ -306,6 +311,31 @@ public actor AgentKernel {
         )
     }
 
+    /// Записывает событие изменения файла `.fileChanged` в `events-<agentCode>.jsonl` и транслирует его через `AgentEventBus` во вкладку `Inspector -> Changes` (`AC-6`).
+    public func recordFileChange(
+        directoryPath: String,
+        fileName: String,
+        kind: AgentChangeKind,
+        addedLines: Int = 0,
+        deletedLines: Int = 0,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws {
+        guard let authority = state.activeAuthority else {
+            return
+        }
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .fileChanged(
+                directoryPath: directoryPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: max(0, addedLines),
+                deletedLines: max(0, deletedLines)
+            )
+        )
+    }
+
     private func prepareOffloadedTextPayload(
         _ text: String,
         sessionID: UUID
@@ -396,11 +426,12 @@ public actor AgentKernel {
             throw AgentKernelError.sessionAlreadyInProjectMode(sessionID: currentAuthority.sessionID)
         }
 
-        let promotedAuthority = try scratchProvider.promoteScratchToProject(
+        let rawPromotedAuthority = try scratchProvider.promoteScratchToProject(
             authority: currentAuthority,
             targetProjectURL: targetProjectURL,
             bookmarkData: bookmarkData
         )
+        let promotedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawPromotedAuthority)
         _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: currentAuthority)
         let resolvedProjectID = persistProjectConfigIfNeeded(for: promotedAuthority)
         state = .ready(promotedAuthority)
@@ -419,6 +450,89 @@ public actor AgentKernel {
             payload: .sessionStarted(authority: promotedAuthority)
         )
         return promotedAuthority
+    }
+
+    // MARK: - Переключение режима изоляции чекаута (Direct Checkout vs Work in a New Worktree — AC-2, AC-3)
+
+    /// Переключает режим изоляции активной проектной сессии между прямым чекаутом (`.directCheckout`)
+    /// и изолированным `git worktree` / APFS CoW-снапшотом (`.isolatedSnapshot`), сохраняя обновлённый паспорт в `manifest.json` (`AC-3`).
+    @discardableResult
+    public func setSessionIsolationMode(
+        _ mode: WorkspaceIsolationMode
+    ) async throws -> WorkspaceAuthority {
+        guard case let .ready(currentAuthority) = state, !currentAuthority.mode.isScratch else {
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+
+        let projectRootURL = currentAuthority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let metadata = snapshotService.detectCheckoutMetadata(for: projectRootURL)
+        let resolvedBranch = metadata.branchName ?? currentAuthority.checkoutContext?.baseBranchName
+
+        var updatedAuthority = currentAuthority
+        switch mode {
+        case .isolatedSnapshot:
+            var baseProjectAuthority = currentAuthority
+            baseProjectAuthority.rootDirectoryPath = projectRootURL.path
+            let snapshot = try await snapshotService.createSnapshot(
+                for: .mainAgent,
+                authority: baseProjectAuthority
+            )
+            activeSnapshotsByAgent[.mainAgent] = snapshot
+            updatedAuthority.rootDirectoryPath = snapshot.snapshotDirectoryPath
+            updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
+                projectRootDirectoryPath: projectRootURL.path,
+                baseBranchName: resolvedBranch,
+                isGitRepository: metadata.isGitRepository,
+                isolationMode: .isolatedSnapshot,
+                isolatedDirectoryPath: snapshot.snapshotDirectoryPath
+            )
+
+        case .directCheckout:
+            if let existingSnapshot = activeSnapshotsByAgent.removeValue(forKey: .mainAgent) {
+                try? await snapshotService.removeSnapshot(existingSnapshot)
+            } else if let isolatedPath = currentAuthority.checkoutContext?.isolatedDirectoryPath,
+                      !isolatedPath.isEmpty,
+                      isolatedPath != projectRootURL.path {
+                let fallbackSnapshot = IsolatedWorkspaceSnapshot(
+                    sessionID: currentAuthority.sessionID,
+                    actorTag: .mainAgent,
+                    snapshotDirectoryURL: URL(fileURLWithPath: isolatedPath, isDirectory: true),
+                    mechanism: metadata.isGitRepository ? .gitWorktree : .apfsCopyOnWrite
+                )
+                try? await snapshotService.removeSnapshot(fallbackSnapshot)
+            }
+            updatedAuthority.rootDirectoryPath = projectRootURL.path
+            updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
+                projectRootDirectoryPath: projectRootURL.path,
+                baseBranchName: resolvedBranch,
+                isGitRepository: metadata.isGitRepository,
+                isolationMode: .directCheckout,
+                isolatedDirectoryPath: nil
+            )
+        }
+
+        state = .ready(updatedAuthority)
+        if var manifest = currentManifest {
+            manifest.authority = updatedAuthority
+            manifest.updatedAt = Date()
+            try await sessionStore.saveManifest(manifest)
+            currentManifest = manifest
+        }
+
+        let activeRootPath = updatedAuthority.rootDirectoryPath
+        let logMessage: String
+        switch mode {
+        case .isolatedSnapshot:
+            logMessage = await MainActor.run {
+                AppStrings.runtimeWorktreeIsolationActivated(path: activeRootPath)
+            }
+        case .directCheckout:
+            logMessage = await MainActor.run {
+                AppStrings.runtimeDirectCheckoutRestored(path: activeRootPath)
+            }
+        }
+        try await emitRuntimeLog(level: .info, actorTag: .mainAgent, message: logMessage)
+        return updatedAuthority
     }
 
     public func shutdown(autoCleanEmptyScratch: Bool = true) async {
@@ -489,7 +603,7 @@ public actor AgentKernel {
     ) -> UUID? {
         guard !authority.mode.isScratch else { return nil }
         return try? catalogService.registerOrUpdateProject(
-            at: authority.rootDirectoryURL,
+            at: authority.projectRootDirectoryURL,
             preferredID: preferredProjectID ?? authority.sessionID,
             capabilities: authority.capabilities
         ).id

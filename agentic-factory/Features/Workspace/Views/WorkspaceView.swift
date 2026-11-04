@@ -114,8 +114,21 @@ public struct WorkspaceView: View {
                     WorkspaceSectionDividerView(agentBadge: viewModel.activeAgentBadge)
 
                     // Нижняя область Workspace: 70% высоты (минимум 300pt), привязанная по графу к активной сессии агента (с сохранением истории и черновика промпта)
-                    VStack(spacing: .zero) {
+                    VStack(alignment: .leading, spacing: .zero) {
                         AgentOutputView(viewModel: viewModel.activeOutputViewModel)
+
+                        WorkspaceCheckoutSelectorView(
+                            authority: viewModel.activeWorkspaceAuthority,
+                            availableProjects: viewModel.availableProjects,
+                            isPopoverPresented: $viewModel.isCheckoutPopoverPresented,
+                            onSelectIsolationMode: { mode in
+                                viewModel.selectIsolationMode(mode)
+                            },
+                            onPromoteScratchToProject: { project in
+                                viewModel.promoteActiveScratch(to: project)
+                            }
+                        )
+                        .padding(.bottom, workspaceMetrics.checkoutBarBottomSpacing)
 
                         PromptComposerView(viewModel: viewModel.activePromptComposerViewModel)
                     }

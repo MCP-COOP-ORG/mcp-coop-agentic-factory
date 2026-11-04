@@ -38,6 +38,32 @@ struct SessionCatalogServiceTests {
     private static let samplePromptPreview = "preview"
     private static let extraBlobBytes = 512
 
+    // MARK: - Константы тестов реплея изменений, изоляции Worktree и координатора (Zero Magic)
+
+    private static let zebraDirectory = "Features/Zebra"
+    private static let zebraFileName = "ZebraView.swift"
+    private static let zebraRelativePath = "Features/Zebra/ZebraView.swift"
+    private static let alphaDirectory = "Core/Alpha"
+    private static let alphaFileName = "AlphaService.swift"
+    private static let alphaRelativePath = "Core/Alpha/AlphaService.swift"
+    private static let liveDiskDirectory = "Domain/Models"
+    private static let liveDiskFileName = "LiveScanned.swift"
+    private static let liveDiskRelativePath = "Domain/Models/LiveScanned.swift"
+    private static let trackedProjectFileName = "TrackedProjectFile.swift"
+
+    private static let initialAddedLines = 12
+    private static let updatedAddedLines = 28
+    private static let updatedDeletedLines = 5
+    private static let alphaDeletedLines = 19
+    private static let liveScannedExpectedLines = 3
+    private static let expectedSingleWarningCount = 1
+    private static let timestampStepSeconds: TimeInterval = 1.0
+
+    private static let originalProjectFileContent = "let state = \"untouched\"\n"
+    private static let mutatedWorktreeFileContent = "let state = \"mutated-in-worktree\"\n"
+    private static let liveDiskThreeLineContent = "line 1\nline 2\nline 3\n"
+    private static let protectedEnvContent = "SECRET_TOKEN=xyz\n"
+
     @Test("AC-2: ProjectConfigStore deduplicates by canonical root path, updates timestamp, and deletes config without removing user folder")
     func projectConfigDeduplicationAndSafeDeletion() throws {
         let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
@@ -162,5 +188,252 @@ struct SessionCatalogServiceTests {
         _ = try await kernel.submitUserPrompt(Self.secondPromptLine, actorTag: .mainAgent)
         let finalManifest = try await sessionStore.loadManifest(sessionID: activeAuthority.sessionID)
         #expect(finalManifest?.title == Self.customRenamedTitle)
+    }
+
+    @Test("AC-6: SessionCatalogService.loadSessionChangedFiles replays .fileChanged events, deduplicates by relativePath (latest wins), and sorts A -> Z")
+    func loadSessionChangedFilesDeduplicatesLatestAndSortsAlphabetically() async throws {
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+            try? FileManager.default.removeItem(at: scratchRootURL)
+        }
+
+        let store = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+        let catalog = SessionCatalogService(
+            projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL),
+            sessionStore: store,
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL)
+        )
+
+        let sessionID = UUID()
+        let baseDate = Date()
+
+        // 1. Раннее событие для Features/Zebra/ZebraView.swift (.added, +12)
+        let firstZebraEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate,
+            payload: .fileChanged(
+                directoryPath: Self.zebraDirectory,
+                fileName: Self.zebraFileName,
+                kind: .added,
+                addedLines: Self.initialAddedLines,
+                deletedLines: .zero
+            )
+        )
+        // 2. Событие для Core/Alpha/AlphaService.swift (.deleted, -19)
+        let alphaEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate.addingTimeInterval(Self.timestampStepSeconds),
+            payload: .fileChanged(
+                directoryPath: Self.alphaDirectory,
+                fileName: Self.alphaFileName,
+                kind: .deleted,
+                addedLines: .zero,
+                deletedLines: Self.alphaDeletedLines
+            )
+        )
+        // 3. Более позднее событие для того же Features/Zebra/ZebraView.swift (.modified, +28 / -5)
+        let latestZebraEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate.addingTimeInterval(Self.timestampStepSeconds + Self.timestampStepSeconds),
+            payload: .fileChanged(
+                directoryPath: Self.zebraDirectory,
+                fileName: Self.zebraFileName,
+                kind: .modified,
+                addedLines: Self.updatedAddedLines,
+                deletedLines: Self.updatedDeletedLines
+            )
+        )
+
+        try await store.appendEvent(firstZebraEvent)
+        try await store.appendEvent(alphaEvent)
+        try await store.appendEvent(latestZebraEvent)
+
+        let replayedFiles = try await catalog.loadSessionChangedFiles(
+            sessionID: sessionID,
+            workspaceRootPath: scratchRootURL.path
+        )
+
+        // Ожидаем детерминированную сортировку A -> Z: сначала Core/Alpha/AlphaService.swift, затем Features/Zebra/ZebraView.swift
+        #expect(replayedFiles.map(\.relativePath) == [Self.alphaRelativePath, Self.zebraRelativePath])
+        #expect(replayedFiles.first?.kind == .deleted)
+        #expect(replayedFiles.first?.deletedLines == Self.alphaDeletedLines)
+        #expect(replayedFiles.first?.workspaceRootPath == scratchRootURL.path)
+
+        // Для дублирующегося relativePath должна победить последняя по времени запись
+        #expect(replayedFiles.last?.id == latestZebraEvent.id)
+        #expect(replayedFiles.last?.kind == .modified)
+        #expect(replayedFiles.last?.addedLines == Self.updatedAddedLines)
+        #expect(replayedFiles.last?.deletedLines == Self.updatedDeletedLines)
+    }
+
+    @Test("AC-3: AgentKernel.setSessionIsolationMode switches between .isolatedSnapshot and .directCheckout while keeping primary project checkout untouched")
+    func kernelSessionIsolationModeWorktreeLifecycle() async throws {
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let worktreesRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectCheckoutURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+            try? FileManager.default.removeItem(at: worktreesRootURL)
+            try? FileManager.default.removeItem(at: projectCheckoutURL)
+        }
+
+        let primaryTrackedFileURL = projectCheckoutURL.appendingPathComponent(Self.trackedProjectFileName)
+        try Data(Self.originalProjectFileContent.utf8).write(to: primaryTrackedFileURL)
+        if FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) {
+            try SandboxTestSupport.initializeGitRepository(
+                at: projectCheckoutURL,
+                initialTrackedFileName: Self.trackedProjectFileName
+            )
+        }
+
+        let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+        let kernel = AgentKernel(
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: worktreesRootURL),
+            sessionStore: sessionStore,
+            projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+        )
+
+        let sessionID = UUID()
+        let initialAuthority = WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: projectCheckoutURL.path),
+            rootDirectoryURL: projectCheckoutURL,
+            capabilities: .defaultProjectCapabilities
+        )
+        let bootstrapped = try await kernel.bootstrapSession(
+            sessionID: sessionID,
+            authority: initialAuthority
+        )
+        #expect(!bootstrapped.isIsolatedWorktreeActive)
+        #expect(bootstrapped.rootDirectoryPath == projectCheckoutURL.path)
+        #expect(bootstrapped.projectRootDirectoryPath == projectCheckoutURL.path)
+
+        // 1. Переключаем сессию в изолированный режим (.isolatedSnapshot)
+        let isolatedAuthority = try await kernel.setSessionIsolationMode(.isolatedSnapshot)
+        #expect(isolatedAuthority.isIsolatedWorktreeActive)
+        #expect(isolatedAuthority.projectRootDirectoryPath == projectCheckoutURL.path)
+        #expect(isolatedAuthority.rootDirectoryPath != projectCheckoutURL.path)
+        #expect(isolatedAuthority.rootDirectoryPath.hasPrefix(worktreesRootURL.path))
+        #expect(FileManager.default.fileExists(atPath: isolatedAuthority.rootDirectoryPath))
+
+        // 2. Модифицируем файл внутри изолированного worktree/снапшота -> основной чекаут проекта нетронут!
+        let isolatedTrackedFileURL = isolatedAuthority.rootDirectoryURL.appendingPathComponent(Self.trackedProjectFileName)
+        try Data(Self.mutatedWorktreeFileContent.utf8).write(to: isolatedTrackedFileURL)
+        let primaryTextDuringIsolation = try String(contentsOf: primaryTrackedFileURL, encoding: .utf8)
+        #expect(primaryTextDuringIsolation == Self.originalProjectFileContent)
+
+        // 3. Возвращаемся в .directCheckout -> rootDirectoryPath возвращается к папке проекта, а временный снапшот удаляется
+        let restoredAuthority = try await kernel.setSessionIsolationMode(.directCheckout)
+        #expect(!restoredAuthority.isIsolatedWorktreeActive)
+        #expect(restoredAuthority.rootDirectoryPath == projectCheckoutURL.path)
+        #expect(restoredAuthority.projectRootDirectoryPath == projectCheckoutURL.path)
+        #expect(!FileManager.default.fileExists(atPath: isolatedAuthority.rootDirectoryPath))
+    }
+
+    @Test("AC-5 & AC-6: WorkspaceRuntimeCoordinator.refreshActiveSessionChanges merges JSONL .fileChanged events with live scanner and deduplicates security warning logs")
+    @MainActor
+    func coordinatorRefreshActiveSessionChangesMergesAndDeduplicatesSecurityWarnings() async throws {
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sceneStateRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+            try? FileManager.default.removeItem(at: sceneStateRootURL)
+        }
+
+        try await AppProfileStore.withIsolatedTestStore { _, profileStore in
+            let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+            let kernel = AgentKernel(
+                scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+                sessionStore: sessionStore,
+                projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+            )
+            let coordinator = WorkspaceRuntimeCoordinator(
+                kernel: kernel,
+                profileStore: profileStore,
+                changesScanner: WorkspaceChangesScanner(),
+                defaultSceneStateFileURL: sceneStateRootURL.appendingPathComponent(
+                    SandboxTokens.defaultSceneStateConfigFileName
+                )
+            )
+
+            var replacedHistory: [[AgentChangedFileItem]] = []
+            coordinator.onSessionChangesReplaced = { files in
+                replacedHistory.append(files)
+            }
+
+            let authority = try await coordinator.startNewSession()
+
+            // 1. Записываем событие .fileChanged в JSONL через ядро (удалённый файл Core/Alpha/AlphaService.swift)
+            try await kernel.recordFileChange(
+                directoryPath: Self.alphaDirectory,
+                fileName: Self.alphaFileName,
+                kind: .deleted,
+                deletedLines: Self.alphaDeletedLines,
+                actorTag: .mainAgent
+            )
+
+            // 2. Создаём реальный файл на диске в рабочей области + защищённый файл .env для проверки предупреждения безопасности
+            let liveFileURL = authority.rootDirectoryURL.appendingPathComponent(Self.liveDiskRelativePath)
+            try FileManager.default.createDirectory(
+                at: liveFileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data(Self.liveDiskThreeLineContent.utf8).write(to: liveFileURL)
+
+            let protectedEnvURL = authority.rootDirectoryURL.appendingPathComponent(
+                ProtectedPathPolicy.dotenvFilePrefix
+            )
+            try Data(Self.protectedEnvContent.utf8).write(to: protectedEnvURL)
+
+            // 3. Первый вызов refreshActiveSessionChanges() сливает JSONL + сканер и эмитит ровно 1 warning по .env
+            await coordinator.refreshActiveSessionChanges()
+
+            let expectedMergedPaths = [
+                ProtectedPathPolicy.dotenvFilePrefix,
+                Self.alphaRelativePath,
+                Self.liveDiskRelativePath
+            ]
+            #expect(coordinator.activeSessionChangedFiles.map(\.relativePath) == expectedMergedPaths)
+            #expect(replacedHistory.last?.map(\.relativePath) == expectedMergedPaths)
+
+            let mergedByPath = Dictionary(
+                uniqueKeysWithValues: coordinator.activeSessionChangedFiles.map { ($0.relativePath, $0) }
+            )
+            #expect(mergedByPath[Self.alphaRelativePath]?.kind == .deleted)
+            #expect(mergedByPath[Self.alphaRelativePath]?.deletedLines == Self.alphaDeletedLines)
+            #expect(mergedByPath[Self.liveDiskRelativePath]?.kind == .added)
+            #expect(mergedByPath[Self.liveDiskRelativePath]?.addedLines == Self.liveScannedExpectedLines)
+
+            let expectedWarningText = AppStrings.runtimeChangesProtectedPathWarning(
+                relativePath: ProtectedPathPolicy.dotenvFilePrefix
+            )
+            let warningLogsAfterFirstScan = coordinator.emittedLogRecords.filter {
+                $0.level == .warning && $0.message == expectedWarningText
+            }
+            #expect(warningLogsAfterFirstScan.count == Self.expectedSingleWarningCount)
+
+            // 4. Повторный вызов refreshActiveSessionChanges() НЕ дублирует одно и то же предупреждение в логах сессии
+            await coordinator.refreshActiveSessionChanges()
+            let warningLogsAfterSecondScan = coordinator.emittedLogRecords.filter {
+                $0.level == .warning && $0.message == expectedWarningText
+            }
+            #expect(warningLogsAfterSecondScan.count == Self.expectedSingleWarningCount)
+        }
     }
 }

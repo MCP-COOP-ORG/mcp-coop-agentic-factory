@@ -39,7 +39,10 @@ public struct AgentChangesView: View {
             ) { fileItem in
                 AgentChangedFileRowView(
                     item: fileItem,
-                    accessibilityID: viewModel.rowAccessibilityID(for: fileItem)
+                    accessibilityID: viewModel.rowAccessibilityID(for: fileItem),
+                    onSelect: {
+                        viewModel.selectFile(fileItem)
+                    }
                 )
             }
         }
@@ -48,11 +51,15 @@ public struct AgentChangesView: View {
 
 #Preview {
     let theme = WarmGraphiteTheme()
-    return AgentChangesView(viewModel: AgentChangesViewModel())
-        .frame(
-            width: theme.dimensions.sidebarIdealWidth,
-            height: theme.dimensions.previewSidebarHeight
+    return AgentChangesView(
+        viewModel: AgentChangesViewModel(
+            initialFiles: AgentChangesViewModel.defaultSampleFiles()
         )
-        .background(theme.surfaceSidebar)
-        .appTheme(theme)
+    )
+    .frame(
+        width: theme.dimensions.sidebarIdealWidth,
+        height: theme.dimensions.previewSidebarHeight
+    )
+    .background(theme.surfaceSidebar)
+    .appTheme(theme)
 }

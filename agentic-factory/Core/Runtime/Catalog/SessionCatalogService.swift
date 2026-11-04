@@ -17,15 +17,55 @@ nonisolated public struct SessionCatalogService: Sendable {
     public let projectConfigStore: any ProjectConfigStoring
     public let sessionStore: any SessionEventStoring
     public let scratchProvider: any ScratchWorkspaceProviding
+    public let snapshotService: any WorkspaceSnapshotting
 
     public init(
         projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
         sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
-        scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider()
+        scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
+        snapshotService: any WorkspaceSnapshotting = WorkspaceSnapshotService()
     ) {
         self.projectConfigStore = projectConfigStore
         self.sessionStore = sessionStore
         self.scratchProvider = scratchProvider
+        self.snapshotService = snapshotService
+    }
+
+    /// Обогащает паспорт проектной сессии актуальными метаданными Git-ветки и режима изоляции (`AC-2`, `AC-3`).
+    public func enrichAuthorityWithCheckoutMetadata(_ authority: WorkspaceAuthority) -> WorkspaceAuthority {
+        guard !authority.mode.isScratch else {
+            return authority
+        }
+        var updatedAuthority = authority
+        let projectRootURL = authority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let metadata = snapshotService.detectCheckoutMetadata(for: projectRootURL)
+
+        let existingContext = authority.checkoutContext
+        var isolationMode = existingContext?.isolationMode ?? .directCheckout
+        var isolatedDirectoryPath = existingContext?.isolatedDirectoryPath
+
+        if isolationMode == .isolatedSnapshot {
+            if let candidateIsolatedPath = isolatedDirectoryPath,
+               FileManager.default.fileExists(atPath: candidateIsolatedPath) {
+                updatedAuthority.rootDirectoryPath = candidateIsolatedPath
+            } else {
+                isolationMode = .directCheckout
+                isolatedDirectoryPath = nil
+                updatedAuthority.rootDirectoryPath = projectRootURL.path
+            }
+        } else {
+            isolatedDirectoryPath = nil
+            updatedAuthority.rootDirectoryPath = projectRootURL.path
+        }
+
+        updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
+            projectRootDirectoryPath: projectRootURL.path,
+            baseBranchName: metadata.branchName ?? existingContext?.baseBranchName,
+            isGitRepository: metadata.isGitRepository,
+            isolationMode: isolationMode,
+            isolatedDirectoryPath: isolatedDirectoryPath
+        )
+        return updatedAuthority
     }
 
     // MARK: - Управление проектами в ~/.mcp-coop/config/projects/ (AC-2)
@@ -110,7 +150,9 @@ nonisolated public struct SessionCatalogService: Sendable {
                 bookmarkData: nil
             )
             _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: manifest.authority)
-            manifest.authority = promotedAuthority
+            manifest.authority = enrichAuthorityWithCheckoutMetadata(promotedAuthority)
+        } else {
+            manifest.authority = enrichAuthorityWithCheckoutMetadata(manifest.authority)
         }
         manifest.projectID = targetProject.id
         manifest.updatedAt = Date()
@@ -181,6 +223,45 @@ nonisolated public struct SessionCatalogService: Sendable {
             }
         }
         return records.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    /// Реконструирует детерминированный список изменённых файлов сессии из событий `.fileChanged` в `events-<agentCode>.jsonl` (`AC-6`).
+    public func loadSessionChangedFiles(
+        sessionID: UUID,
+        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
+        workspaceRootPath: String? = nil
+    ) async throws -> [AgentChangedFileItem] {
+        var chronologicalEvents: [AgentSessionEvent] = []
+        for agent in agents {
+            let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+            for event in events {
+                if case .fileChanged = event.payload {
+                    chronologicalEvents.append(event)
+                }
+            }
+        }
+        chronologicalEvents.sort { $0.timestamp < $1.timestamp }
+
+        var latestByRelativePath: [String: AgentChangedFileItem] = [:]
+        for event in chronologicalEvents {
+            guard case let .fileChanged(directoryPath, fileName, kind, addedLines, deletedLines) = event.payload else {
+                continue
+            }
+            let item = AgentChangedFileItem(
+                id: event.id,
+                directoryPath: directoryPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: addedLines,
+                deletedLines: deletedLines,
+                timestamp: event.timestamp,
+                actorTag: event.actorTag,
+                workspaceRootPath: workspaceRootPath
+            )
+            latestByRelativePath[item.relativePath] = item
+        }
+
+        return AgentChangedFileItem.sortDeterministically(Array(latestByRelativePath.values))
     }
 
     private func resolvePayloadText(

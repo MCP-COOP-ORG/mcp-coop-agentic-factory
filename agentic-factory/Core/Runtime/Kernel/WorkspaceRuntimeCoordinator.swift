@@ -27,6 +27,7 @@ public final class WorkspaceRuntimeCoordinator {
     private let agentCatalogStore: any AgentCatalogStoring
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
+    private let changesScanner: any WorkspaceChangesScanning
     private let defaultSceneStateFileURL: URL
     private let telemetrySinkID: String
 
@@ -56,6 +57,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Накопленные за время жизни координатора записи логов рантайма.
     public private(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
 
+    /// Актуальный список изменённых файлов активной сессии для вкладки `Inspector -> Changes` (`AC-1`, `AC-4`, `AC-6`).
+    public private(set) var activeSessionChangedFiles: [AgentChangedFileItem] = []
+
     /// Последние решения цепочки хуков (`SessionStart` / `UserPromptSubmit`).
     public private(set) var lastHookDecisions: [AgentHookDecision] = []
 
@@ -67,6 +71,12 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Колбэк полной замены списка логов инспектора при переключении сессии (`AC-4`, `AC-5`, `AC-7`).
     public var onSessionLogsReplaced: (([AgentRuntimeLogRecord]) -> Void)?
+
+    /// Колбэк полной замены списка изменённых файлов во вкладке `Inspector -> Changes` (`AC-1`, `AC-4`, `AC-6`).
+    public var onSessionChangesReplaced: (([AgentChangedFileItem]) -> Void)?
+
+    /// Колбэк синхронизации активного паспорта `WorkspaceAuthority` и списка проектов с селектором ветки и `Worktree` над `PromptComposerView` (`AC-2`, `AC-3`).
+    public var onActiveAuthorityDidChange: ((WorkspaceAuthority?, [ProjectResourceConfig]) -> Void)?
 
     /// Колбэк восстановления персистентных слепков состояния `Workspace` и `Inspector` выбранного чата (`AC-3`, `AC-4`, `AC-5`, `AC-6`).
     public var onSessionSceneStateLoaded: ((SessionWorkspaceSnapshot?, SessionInspectorSnapshot?) -> Void)?
@@ -93,6 +103,7 @@ public final class WorkspaceRuntimeCoordinator {
     public var onStreamingFinished: ((AgentActorTag, String?) -> Void)?
 
     private var processedEventIDs: Set<UUID> = []
+    private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
 
     public init(
         kernel: AgentKernel = AgentKernel(),
@@ -101,6 +112,7 @@ public final class WorkspaceRuntimeCoordinator {
         agentCatalogStore: any AgentCatalogStoring = AgentCatalogStore(),
         keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
+        changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
         defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
     ) {
@@ -110,6 +122,7 @@ public final class WorkspaceRuntimeCoordinator {
         self.agentCatalogStore = agentCatalogStore
         self.keychainStore = keychainStore
         self.llmClient = llmClient
+        self.changesScanner = changesScanner
         self.defaultSceneStateFileURL = defaultSceneStateFileURL
         self.modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
         self.agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
@@ -262,6 +275,8 @@ public final class WorkspaceRuntimeCoordinator {
                 defaultSceneStateConfiguration.workspaceSnapshot,
                 defaultSceneStateConfiguration.inspectorSnapshot
             )
+            onActiveAuthorityDidChange?(activeAuthority, projects)
+            onSessionChangesReplaced?([])
             onSidebarCatalogDidChange?(projects, sessionManifests, activeSessionID)
         }
     }
@@ -279,11 +294,12 @@ public final class WorkspaceRuntimeCoordinator {
 
     // MARK: - Синхронизация каталога Sidebar (Projects & Conversations)
 
-    /// Перезагружает список проектов и манифестов сессий через `SessionCatalogService` и уведомляет `SidebarViewModel`.
+    /// Перезагружает список проектов и манифестов сессий через `SessionCatalogService` и уведомляет `SidebarViewModel` и селектор чекаута.
     public func refreshSidebarCatalog() async {
         projects = (try? catalogService.loadAllProjects()) ?? []
         sessionManifests = (try? await catalogService.loadAllSessionManifests()) ?? []
         onSidebarCatalogDidChange?(projects, sessionManifests, activeSessionID)
+        onActiveAuthorityDidChange?(activeAuthority, projects)
     }
 
     // MARK: - Команды жизненного цикла сессии и промптов (AC-1, AC-5, AC-9, AC-10)
@@ -451,6 +467,7 @@ public final class WorkspaceRuntimeCoordinator {
                 try? await kernel.emitRuntimeLog(level: .success, actorTag: actorTag, message: successMessage)
                 onStreamingStateChanged?(actorTag, false, nil)
                 onStreamingFinished?(actorTag, nil)
+                await refreshActiveSessionChanges()
                 await refreshSidebarCatalog()
                 return
             } catch {
@@ -613,9 +630,101 @@ public final class WorkspaceRuntimeCoordinator {
         ) {
             if activeSessionID == id {
                 activeAuthority = updatedManifest.authority
+                await refreshActiveSessionChanges()
             }
         }
         await refreshSidebarCatalog()
+    }
+
+    // MARK: - Селектор ветки / Worktree и синхронизация изменений в Inspector -> Changes (AC-1..AC-6)
+
+    /// Переключает режим изоляции активной проектной сессии (`.directCheckout` vs `.isolatedSnapshot`)
+    /// и немедленно пересканирует вкладку `Inspector -> Changes` (`AC-2`, `AC-3`, `AC-6`).
+    public func setSessionIsolationMode(_ mode: WorkspaceIsolationMode) async {
+        guard let updatedAuthority = try? await kernel.setSessionIsolationMode(mode) else {
+            return
+        }
+        activeAuthority = updatedAuthority
+        onActiveAuthorityDidChange?(activeAuthority, projects)
+        await refreshActiveSessionChanges()
+        await refreshSidebarCatalog()
+    }
+
+    /// Выполняет гибридную синхронизацию изменённых файлов активной сессии (`JSONL .fileChanged` + живой `WorkspaceChangesScanner`),
+    /// обновляет `Inspector -> Changes` и публикует предупреждения безопасности в `Inspector -> Logs` (`AC-4`, `AC-5`, `AC-6`).
+    public func refreshActiveSessionChanges() async {
+        guard let authority = activeAuthority else {
+            activeSessionChangedFiles = []
+            onSessionChangesReplaced?([])
+            return
+        }
+
+        let recordedFiles = (try? await catalogService.loadSessionChangedFiles(
+            sessionID: authority.sessionID,
+            workspaceRootPath: authority.rootDirectoryPath
+        )) ?? []
+        let scanResult = await changesScanner.scanChanges(for: authority)
+
+        if !authority.mode.isScratch,
+           scanResult.isGitRepository,
+           let detectedBranch = scanResult.detectedBranchName,
+           activeAuthority?.checkoutContext?.baseBranchName != detectedBranch {
+            activeAuthority?.checkoutContext?.baseBranchName = detectedBranch
+            onActiveAuthorityDidChange?(activeAuthority, projects)
+        }
+
+        let mergedFiles = Self.mergeSessionChangedFiles(
+            recorded: recordedFiles,
+            scanned: scanResult.changedFiles,
+            workspaceRootPath: authority.rootDirectoryPath
+        )
+        activeSessionChangedFiles = mergedFiles
+        onSessionChangesReplaced?(mergedFiles)
+
+        var emittedSet = emittedSecurityWarningsBySession[authority.sessionID] ?? []
+        for warning in scanResult.securityWarnings where emittedSet.insert(warning).inserted {
+            let warningMessage = Self.formatSecurityWarning(warning)
+            try? await kernel.emitRuntimeLog(level: .warning, actorTag: .mainAgent, message: warningMessage)
+        }
+        emittedSecurityWarningsBySession[authority.sessionID] = emittedSet
+    }
+
+    private static func mergeSessionChangedFiles(
+        recorded: [AgentChangedFileItem],
+        scanned: [AgentChangedFileItem],
+        workspaceRootPath: String
+    ) -> [AgentChangedFileItem] {
+        var mergedByRelativePath: [String: AgentChangedFileItem] = [:]
+        for item in recorded {
+            mergedByRelativePath[item.relativePath] = item
+        }
+        for scannedItem in scanned {
+            if let existing = mergedByRelativePath[scannedItem.relativePath] {
+                mergedByRelativePath[scannedItem.relativePath] = AgentChangedFileItem(
+                    id: existing.id,
+                    directoryPath: scannedItem.directoryPath,
+                    fileName: scannedItem.fileName,
+                    kind: scannedItem.kind,
+                    addedLines: scannedItem.addedLines,
+                    deletedLines: scannedItem.deletedLines,
+                    timestamp: scannedItem.timestamp,
+                    actorTag: existing.actorTag,
+                    workspaceRootPath: workspaceRootPath
+                )
+            } else {
+                mergedByRelativePath[scannedItem.relativePath] = scannedItem
+            }
+        }
+        return AgentChangedFileItem.sortDeterministically(Array(mergedByRelativePath.values))
+    }
+
+    private static func formatSecurityWarning(_ warning: WorkspaceChangeSecurityWarning) -> String {
+        switch warning {
+        case let .protectedPathModified(relativePath):
+            return AppStrings.runtimeChangesProtectedPathWarning(relativePath: relativePath)
+        case let .symlinkEscapeBlocked(path):
+            return AppStrings.runtimeChangesSymlinkEscapeWarning(relativePath: path)
+        }
     }
 
     // MARK: - Приватные помощники синхронизации состояния
@@ -661,6 +770,7 @@ public final class WorkspaceRuntimeCoordinator {
         emittedLogRecords = logRecords
         onSessionLogsReplaced?(logRecords)
 
+        await refreshActiveSessionChanges()
         await refreshSidebarCatalog()
     }
 
@@ -676,6 +786,7 @@ public final class WorkspaceRuntimeCoordinator {
         case let .sessionStarted(authority):
             activeAuthority = authority
             profileStore.lastActiveSessionID = authority.sessionID
+            onActiveAuthorityDidChange?(activeAuthority, projects)
 
         case let .hookExecuted(decision, _):
             lastHookDecisions.append(decision)
@@ -684,7 +795,26 @@ public final class WorkspaceRuntimeCoordinator {
             emittedLogRecords.append(record)
             onLogRecordEmitted?(record)
 
-        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .fileChanged, .artifactProduced:
+        case let .fileChanged(directoryPath, fileName, kind, addedLines, deletedLines):
+            let updatedItem = AgentChangedFileItem(
+                id: event.id,
+                directoryPath: directoryPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: addedLines,
+                deletedLines: deletedLines,
+                timestamp: event.timestamp,
+                actorTag: event.actorTag,
+                workspaceRootPath: activeAuthority?.rootDirectoryPath
+            )
+            var currentMap = Dictionary(
+                uniqueKeysWithValues: activeSessionChangedFiles.map { ($0.relativePath, $0) }
+            )
+            currentMap[updatedItem.relativePath] = updatedItem
+            activeSessionChangedFiles = AgentChangedFileItem.sortDeterministically(Array(currentMap.values))
+            onSessionChangesReplaced?(activeSessionChangedFiles)
+
+        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .artifactProduced:
             break
         }
     }

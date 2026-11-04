@@ -66,6 +66,56 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let defaultProcessTimeoutMilliseconds: Int = SandboxCommandSpec.defaultTimeoutMilliseconds
     /// Ёмкость кольцевого буфера подписчиков `AgentEventBus` (`256` событий — `AC-8`).
     public static let eventBusBufferCapacity: Int = 256
+    /// Максимальный размер файла (`1 MB`) для подсчёта строк диффа в памяти без риска зависания (`AC-4`).
+    public static let maxDiffableFileBytes: Int = 1_048_576
+    /// Размер префикса файла (`8 KB`) для быстрой проверки на бинарность по `NUL`-байту (`AC-4`).
+    public static let binaryCheckSampleBytes: Int = 8_192
+    /// Нулевой байт (`0x00`) для детекции бинарных файлов и парсинга `git -z` вывода (`AC-4`).
+    public static let nulByte: UInt8 = 0x00
+
+    // MARK: - Безопасные аргументы и ключи окружения Git (2026 Safe Git Scanner — AC-4)
+
+    public static let gitDirectoryName = ".git"
+    public static let envKeyGitTerminalPrompt = "GIT_TERMINAL_PROMPT"
+    public static let envKeyGitConfigNoSystem = "GIT_CONFIG_NOSYSTEM"
+    public static let gitDisabledFlagValue = "0"
+    public static let gitEnabledFlagValue = "1"
+    public static let gitFlagNoOptionalLocks = "--no-optional-locks"
+    public static let gitFlagConfigOverride = "-c"
+    public static let gitConfigDisableFSMonitor = "core.fsmonitor=false"
+    public static let gitConfigDisableExternalDiff = "diff.external="
+    public static let gitConfigCatPager = "core.pager=cat"
+    public static let gitFlagRepositoryPath = "-C"
+    public static let gitSubcommandWorktree = "worktree"
+    public static let gitWorktreeActionAdd = "add"
+    public static let gitWorktreeActionRemove = "remove"
+    public static let gitWorktreeActionPrune = "prune"
+    public static let gitWorktreeFlagDetach = "--detach"
+    public static let gitWorktreeFlagForce = "--force"
+    public static let gitSubcommandRevParse = "rev-parse"
+    public static let gitFlagAbbrevRef = "--abbrev-ref"
+    public static let gitSubcommandSymbolicRef = "symbolic-ref"
+    public static let gitFlagShortRef = "--short"
+    public static let gitHeadRefLiteral = "HEAD"
+    public static let gitFallbackDefaultBranchName = "main"
+    public static let gitSubcommandStatus = "status"
+    public static let gitFlagPorcelainV1 = "--porcelain=v1"
+    public static let gitFlagNullTerminated = "-z"
+    public static let gitFlagUntrackedAll = "-uall"
+    public static let gitSubcommandDiff = "diff"
+    public static let gitFlagNumstat = "--numstat"
+    public static let gitFlagCached = "--cached"
+    public static let gitBinaryNumstatMarker = "-"
+    public static let gitStatusUntrackedCode = "??"
+    public static let gitStatusIgnoredCode = "!!"
+    public static let gitStatusAddedChar: Character = "A"
+    public static let gitStatusDeletedChar: Character = "D"
+    public static let gitStatusRenamedChar: Character = "R"
+    public static let gitStatusCopiedChar: Character = "C"
+    public static let gitPorcelainEntryMinLength: Int = 3
+    public static let gitPorcelainPathOffset: Int = 3
+    public static let gitNumstatColumnsCount: Int = 3
+    public static let snapshotNameSeparator = "-"
 
     private static let millisecondsPerSecond: Int64 = 1_000
     private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000

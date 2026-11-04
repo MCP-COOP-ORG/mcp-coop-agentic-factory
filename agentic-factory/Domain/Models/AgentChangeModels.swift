@@ -22,14 +22,14 @@ nonisolated public enum AgentChangeKind: String, CaseIterable, Identifiable, Sen
 }
 
 /// Семантические синтаксические токены форматирования счётчиков строк диффа в `AgentChanges` (Zero Magic Strings / Single Source of Truth).
-public enum AgentChangeSyntaxTokens: Sendable {
+nonisolated public enum AgentChangeSyntaxTokens: Sendable {
     public static let addedLinesPrefix = "+"
     public static let deletedLinesPrefix = "-"
     public static let diffCountSeparator = "/"
 }
 
 /// Тип счётчика строк диффа у изменённого файла (`+N` добавленных или `-M` удалённых).
-public enum AgentDiffLineStatKind: String, Sendable, Equatable, Hashable {
+nonisolated public enum AgentDiffLineStatKind: String, Sendable, Equatable, Hashable, Codable {
     case added
     case deleted
 
@@ -47,7 +47,7 @@ public enum AgentDiffLineStatKind: String, Sendable, Equatable, Hashable {
 /// Независимая `Equatable`-модель одного счётчика строк диффа (`+N` или `-M`).
 /// Позволяет изолировать перерисовку зелёного (`+N`) и красного (`-M`) счётчиков в SwiftUI через `EquatableView`:
 /// если изменилось только число добавленных строк, компонент удалённых строк и имя файла не перерисовываются.
-public struct AgentDiffLineStat: Sendable, Equatable, Hashable {
+nonisolated public struct AgentDiffLineStat: Sendable, Equatable, Hashable, Codable {
     public let kind: AgentDiffLineStatKind
     public let count: Int
 
@@ -83,7 +83,7 @@ public struct AgentDiffLineStat: Sendable, Equatable, Hashable {
 /// - для `.added` учитываются только добавленные строки (`deletedLines == 0`),
 /// - для `.deleted` учитываются только удалённые строки (`addedLines == 0`),
 /// - для `.modified` допускаются и добавленные (`+N`), и удалённые (`-M`) строки.
-public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileNamedItem, Sendable, Equatable, Hashable {
+nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileNamedItem, Sendable, Equatable, Hashable, Codable {
     public let id: UUID
     /// Относительный путь к папке рабочей области без завершающего слэша (например, `Features/Inspector/Views`).
     public let directoryPath: String
@@ -97,6 +97,10 @@ public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileN
     public let deletedLines: Int
     /// Временная метка фиксации изменения.
     public let timestamp: Date
+    /// Агент, зафиксировавший изменение файла (`[MA]`, `[SA-1..3]`).
+    public let actorTag: AgentActorTag
+    /// Канонический путь к корневой рабочей директории (чекаут проекта, изолированный `worktree` или `Scratch` — `AC-7`).
+    public let workspaceRootPath: String?
 
     /// Соответствие `InspectorCriterionAssociable`: критерием фильтрации файла выступает его `kind`.
     public var criterion: AgentChangeKind { kind }
@@ -126,7 +130,9 @@ public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileN
         kind: AgentChangeKind,
         addedLines: Int = 0,
         deletedLines: Int = 0,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        actorTag: AgentActorTag = .mainAgent,
+        workspaceRootPath: String? = nil
     ) {
         self.id = id
         self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
@@ -149,12 +155,27 @@ public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileN
         }
 
         self.timestamp = timestamp
+        self.actorTag = actorTag
+        self.workspaceRootPath = workspaceRootPath
+    }
+
+    /// Детерминированно сортирует массив изменённых файлов в алфавитном порядке (`A -> Z`) по `relativePath` (`100% DRY` — `AC-1`).
+    public static func sortDeterministically(
+        _ files: [AgentChangedFileItem]
+    ) -> [AgentChangedFileItem] {
+        files.sorted { lhs, rhs in
+            let comparison = lhs.relativePath.localizedStandardCompare(rhs.relativePath)
+            if comparison != .orderedSame {
+                return comparison == .orderedAscending
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
     }
 }
 
 /// Группа изменённых файлов, объединённых общей папкой рабочей области (`directoryPath`).
 /// Используется для рендеринга раскрывающихся карточек папок во вкладке `Changes`.
-public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Hashable {
+nonisolated public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Hashable, Codable {
     /// Стабильный идентификатор группы, совпадающий с нормализованным путём папки (`directoryPath`).
     public var id: String { directoryPath }
     /// Относительный путь к папке рабочей области (отображается в шапке карточки папки).

@@ -135,6 +135,44 @@ nonisolated public enum WorkspaceMode: Sendable, Equatable, Hashable, Codable {
     }
 }
 
+// MARK: - Режим изоляции чекаута проекта (AC-2, AC-3: Direct Checkout vs Work in a New Worktree)
+
+/// Режим работы сессии внутри папки проекта (`Direct Checkout` или изолированный `Worktree` / `APFS Snapshot` — `AC-2`, `AC-3`).
+nonisolated public enum WorkspaceIsolationMode: String, Sendable, Equatable, Hashable, Codable, CaseIterable {
+    /// Работа напрямую в основном чекауте папки проекта (`main` и т.д.).
+    case directCheckout
+    /// Работа в изолированном `git worktree` или APFS Copy-on-Write снапшоте (`Keeps your checkout untouched`).
+    case isolatedSnapshot
+}
+
+/// Контекст ветки и режима изоляции проектной рабочей области (`AC-2`, `AC-3`).
+nonisolated public struct WorkspaceCheckoutContext: Sendable, Equatable, Hashable, Codable {
+    /// Канонический POSIX-путь к исходной папке проекта пользователя.
+    public var projectRootDirectoryPath: String
+    /// Имя активной Git-ветки основного чекаута (например, `main`), либо `nil` для папок без Git.
+    public var baseBranchName: String?
+    /// Признак того, что проект является Git-репозиторием.
+    public var isGitRepository: Bool
+    /// Выбранный режим изоляции (`.directCheckout` или `.isolatedSnapshot`).
+    public var isolationMode: WorkspaceIsolationMode
+    /// Канонический путь к изолированному `git worktree` / APFS-снапшоту в `~/.mcp-coop/sandbox/worktrees/`, если он создан.
+    public var isolatedDirectoryPath: String?
+
+    public init(
+        projectRootDirectoryPath: String,
+        baseBranchName: String? = nil,
+        isGitRepository: Bool = false,
+        isolationMode: WorkspaceIsolationMode = .directCheckout,
+        isolatedDirectoryPath: String? = nil
+    ) {
+        self.projectRootDirectoryPath = projectRootDirectoryPath
+        self.baseBranchName = baseBranchName
+        self.isGitRepository = isGitRepository
+        self.isolationMode = isolationMode
+        self.isolatedDirectoryPath = isolatedDirectoryPath
+    }
+}
+
 // MARK: - Паспорт полномочий рабочей области (Workspace Authority)
 
 /// Неизменяемый криптографически/типизированно зафиксированный паспорт границ сессии (`WorkspaceAuthority`).
@@ -145,23 +183,60 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
     public let sessionID: UUID
     /// Режим рабочей области (`.scratch` или `.projectFolder`).
     public let mode: WorkspaceMode
-    /// Канонический путь к корневой директории рабочей области на диске.
-    public let rootDirectoryPath: String
+    /// Канонический путь к активной корневой директории сессии на диске (исходный чекаут, изолированный `worktree` или `Scratch`).
+    public var rootDirectoryPath: String
     /// Разрешённые возможности (`Capabilities`) в рамках данной сессии.
     public let capabilities: WorkspaceCapability
+    /// Опциональный контекст ветки и изоляции (`Direct Checkout` vs `Work in a New Worktree` — `AC-2`, `AC-3`).
+    public var checkoutContext: WorkspaceCheckoutContext?
 
     public var id: UUID { sessionID }
 
-    /// URL корневой директории рабочей области.
+    /// URL активной корневой директории рабочей области.
     public var rootDirectoryURL: URL {
         URL(fileURLWithPath: rootDirectoryPath, isDirectory: true)
+    }
+
+    /// Канонический путь к базовой папке проекта (даже когда `rootDirectoryPath` переключён на изолированный `worktree`).
+    public var projectRootDirectoryPath: String {
+        if let checkoutProjectPath = checkoutContext?.projectRootDirectoryPath, !checkoutProjectPath.isEmpty {
+            return checkoutProjectPath
+        }
+        if case let .projectFolder(_, displayPath) = mode, !displayPath.isEmpty {
+            return URL(fileURLWithPath: displayPath, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL.path
+        }
+        return rootDirectoryPath
+    }
+
+    /// URL базовой папки проекта.
+    public var projectRootDirectoryURL: URL {
+        URL(fileURLWithPath: projectRootDirectoryPath, isDirectory: true)
+    }
+
+    /// Отображаемое имя папки проекта (последний компонент пути).
+    public var projectFolderDisplayName: String {
+        projectRootDirectoryURL.lastPathComponent
+    }
+
+    /// Активен ли сейчас изолированный режим (`Work in a New Worktree` / `APFS Snapshot`).
+    public var isIsolatedWorktreeActive: Bool {
+        checkoutContext?.isolationMode == .isolatedSnapshot
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case sessionID
+        case mode
+        case rootDirectoryPath
+        case capabilities
+        case checkoutContext
     }
 
     public init(
         sessionID: UUID = UUID(),
         mode: WorkspaceMode,
         rootDirectoryURL: URL,
-        capabilities: WorkspaceCapability? = nil
+        capabilities: WorkspaceCapability? = nil,
+        checkoutContext: WorkspaceCheckoutContext? = nil
     ) {
         self.sessionID = sessionID
         self.mode = mode
@@ -173,6 +248,16 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
                 ? .defaultScratchCapabilities
                 : .defaultProjectCapabilities
         }
+        self.checkoutContext = checkoutContext
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessionID = try container.decode(UUID.self, forKey: .sessionID)
+        self.mode = try container.decode(WorkspaceMode.self, forKey: .mode)
+        self.rootDirectoryPath = try container.decode(String.self, forKey: .rootDirectoryPath)
+        self.capabilities = try container.decode(WorkspaceCapability.self, forKey: .capabilities)
+        self.checkoutContext = try container.decodeIfPresent(WorkspaceCheckoutContext.self, forKey: .checkoutContext)
     }
 }
 

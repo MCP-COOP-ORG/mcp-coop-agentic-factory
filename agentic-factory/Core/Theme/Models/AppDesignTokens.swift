@@ -108,8 +108,12 @@ nonisolated public enum AppSymbols {
     public static let themeDark = "moon.stars.fill"
     public static let themeLight = "sun.max.fill"
 
-    // MARK: Шевроны раскрывающихся списков (Disclosure Chevrons)
+    // MARK: Шевроны раскрывающихся списков и Селектор Ветки / Worktree (Disclosure Chevrons & Checkout Bar)
     public static let chevronRight = "chevron.right"
+    public static let chevronDown = "chevron.down"
+    public static let gitBranch = tabChanges
+    public static let worktreeSplit = "arrow.triangle.split"
+    public static let scratchSandbox = "lock.shield"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)

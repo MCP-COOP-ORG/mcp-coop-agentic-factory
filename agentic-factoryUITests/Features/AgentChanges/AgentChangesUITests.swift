@@ -2,18 +2,18 @@
 //  AgentChangesUITests.swift
 //  agentic-factoryUITests
 //  Features/AgentChanges
-//  Изолированные UI-тесты фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): карточки папок рабочей области (раскрыты по умолчанию), строки файлов с зелёными (+N) и красными (-M) счётчиками, сворачивание папок и фильтрация по статусам (SRP / SOLID)
+//  Изолированные UI-тесты фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): честное пустое состояние без фейковых моков в свежей Scratch-сессии (AC-1), капсула сортировки (All, Added, Modified, Deleted) и скролл-контейнер (SRP / SOLID)
 //
 
 import XCTest
 
 final class AgentChangesUITests: BaseUITestCase {
 
-    /// Проверяет, что во вкладке `Changes` отображается вертикальный поток карточек папок рабочей области (`AgentChangesView`),
-    /// все папки раскрыты по умолчанию, внутри отображаются строки новых (`+N`), изменённых (`+N -M`) и удалённых (`-M`) файлов,
-    /// клик по шапке папки сворачивает/разворачивает её файлы, а капсула сортировки (`All`, `Added`, `Modified`, `Deleted`) фильтрует список.
+    /// Проверяет, что во вкладке `Changes` отображается капсульная панель фильтрации (`All`, `Added`, `Modified`, `Deleted`)
+    /// и скролл-контейнер (`inspectorChangesScrollView`), переключение всех кнопок сортировки работает штатно,
+    /// а в чистой стартовой `Scratch`-сессии отсутствуют фейковые демо-моки (`AC-1`).
     @MainActor
-    func testAgentChangesDirectoryCardsDiffCountersCollapseAndFiltering() throws {
+    func testAgentChangesHonestEmptyRuntimeStateAndSortBarSwitching() throws {
         let app = launchApp()
 
         let changesTabButton = app.buttons[UITestTokens.IDs.inspectorTabChanges].firstMatch
@@ -35,63 +35,46 @@ final class AgentChangesUITests: BaseUITestCase {
             "Скролл-контейнер карточек папок должен отображаться во вкладке Changes"
         )
 
-        // 1. Все папки открыты по умолчанию: проверяем наличие шапок папок и строк файлов всех 3 статусов (Added, Modified, Deleted)
+        // 1. В чистой стартовой Scratch-сессии фейковые демо-папки и строки моков НЕ должны отображаться (AC-1)
         let firstDirectoryHeader = app.buttons[UITestTokens.IDs.inspectorChangesFirstDirectoryHeader].firstMatch
         let secondDirectoryHeader = app.buttons[UITestTokens.IDs.inspectorChangesSecondDirectoryHeader].firstMatch
         let addedRow = app.staticTexts[UITestTokens.IDs.inspectorChangesRowAdded].firstMatch
         let modifiedRow = app.staticTexts[UITestTokens.IDs.inspectorChangesRowModified].firstMatch
         let deletedRow = app.staticTexts[UITestTokens.IDs.inspectorChangesRowDeleted].firstMatch
 
-        XCTAssertTrue(
-            firstDirectoryHeader.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
-            "Шапка первой папки рабочей области должна отображаться"
+        XCTAssertFalse(
+            firstDirectoryHeader.exists,
+            "Демо-шапка первой папки не должна отображаться в чистой рантайм-сессии (AC-1)"
         )
-        XCTAssertTrue(secondDirectoryHeader.exists, "Шапка второй папки рабочей области должна отображаться")
-        XCTAssertTrue(addedRow.exists, "Строка нового файла (Added) должна быть видна в открытой по умолчанию папке")
-        XCTAssertTrue(modifiedRow.exists, "Строка изменённого файла (Modified) должна быть видна в открытой по умолчанию папке")
-        XCTAssertTrue(deletedRow.exists, "Строка удалённого файла (Deleted) должна быть видна в открытой по умолчанию папке")
-
-        // Проверяем наличие зелёных (+N) и красных (-M) счётчиков строк
-        XCTAssertTrue(changesScrollView.staticTexts[UITestTokens.Titles.sampleAddedDiffCount].firstMatch.exists)
-        XCTAssertTrue(changesScrollView.staticTexts[UITestTokens.Titles.sampleModifiedAddedDiffCount].firstMatch.exists)
-        XCTAssertTrue(changesScrollView.staticTexts[UITestTokens.Titles.sampleModifiedDeletedDiffCount].firstMatch.exists)
-        XCTAssertTrue(changesScrollView.staticTexts[UITestTokens.Titles.sampleDeletedDiffCount].firstMatch.exists)
-
-        // 2. Сворачивание и разворачивание первой папки по клику на её шапку
-        firstDirectoryHeader.click()
-        XCTAssertFalse(addedRow.exists, "После клика по шапке папки вложенные файлы этой папки должны скрываться")
-        XCTAssertTrue(modifiedRow.exists, "Файлы других папок должны оставаться открытыми")
-
-        firstDirectoryHeader.click()
-        XCTAssertTrue(
-            addedRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
-            "Повторный клик по шапке папки должен снова раскрывать её файлы"
+        XCTAssertFalse(
+            secondDirectoryHeader.exists,
+            "Демо-шапка второй папки не должна отображаться в чистой рантайм-сессии (AC-1)"
         )
+        XCTAssertFalse(addedRow.exists, "Фейковая строка Added не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(modifiedRow.exists, "Фейковая строка Modified не должна отображаться в чистой рантайм-сессии (AC-1)")
+        XCTAssertFalse(deletedRow.exists, "Фейковая строка Deleted не должна отображаться в чистой рантайм-сессии (AC-1)")
 
-        // 3. Фильтрация по статусам в верхней капсуле сортировки (Added / Modified / Deleted / All)
+        // 2. Переключение всех кнопок фильтрации в верхней капсуле сортировки (All / Added / Modified / Deleted)
         let sortAllButton = app.buttons[UITestTokens.IDs.inspectorChangesSortAll].firstMatch
         let sortAddedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortAdded].firstMatch
         let sortModifiedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortModified].firstMatch
         let sortDeletedButton = app.buttons[UITestTokens.IDs.inspectorChangesSortDeleted].firstMatch
 
+        XCTAssertTrue(sortAllButton.exists, "Кнопка сброса фильтра All должна отображаться в капсуле Changes")
+        XCTAssertTrue(sortAddedButton.exists, "Кнопка фильтра Added должна отображаться в капсуле Changes")
+        XCTAssertTrue(sortModifiedButton.exists, "Кнопка фильтра Modified должна отображаться в капсуле Changes")
+        XCTAssertTrue(sortDeletedButton.exists, "Кнопка фильтра Deleted должна отображаться в капсуле Changes")
+
         sortDeletedButton.click()
-        XCTAssertTrue(deletedRow.exists, "При фильтре Deleted должна отображаться строка удалённого файла")
-        XCTAssertFalse(addedRow.exists, "При фильтре Deleted новые файлы должны скрываться")
-        XCTAssertFalse(modifiedRow.exists, "При фильтре Deleted модифицированные файлы должны скрываться")
+        XCTAssertFalse(deletedRow.exists)
 
         sortModifiedButton.click()
-        XCTAssertTrue(modifiedRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertFalse(addedRow.exists)
-        XCTAssertFalse(deletedRow.exists)
+        XCTAssertFalse(modifiedRow.exists)
 
         sortAddedButton.click()
-        XCTAssertTrue(addedRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertFalse(modifiedRow.exists)
-        XCTAssertFalse(deletedRow.exists)
+        XCTAssertFalse(addedRow.exists)
 
         sortAllButton.click()
-        XCTAssertTrue(addedRow.waitForExistence(timeout: UITestTokens.transitionWaitTimeout))
-        XCTAssertTrue(modifiedRow.exists)
-        XCTAssertTrue(deletedRow.exists)
+        XCTAssertTrue(changesScrollView.exists)
     }
 }

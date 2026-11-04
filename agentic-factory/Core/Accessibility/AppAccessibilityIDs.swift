@@ -178,6 +178,18 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspaceModelPopoverHeader = "workspace.models.popover.header"
     public static let workspaceModelPopoverAddButton = "workspace.models.popover.addButton"
 
+    // Селектор ветки и режима изоляции Worktree слева над PromptComposerView (AC-2)
+    public static let workspaceCheckoutSelectorButton = "workspace.checkout.selectorButton"
+    public static let workspaceCheckoutPopover = "workspace.checkout.popover"
+    public static let workspaceCheckoutHeader = "workspace.checkout.popover.header"
+    public static let workspaceCheckoutDirectOption = "workspace.checkout.option.direct"
+    public static let workspaceCheckoutWorktreeOption = "workspace.checkout.option.worktree"
+    public static let workspaceCheckoutMoveToProjectPrefix = "workspace.checkout.moveToProject."
+
+    public static func workspaceCheckoutMoveToProject(id: String) -> String {
+        "\(workspaceCheckoutMoveToProjectPrefix)\(id)"
+    }
+
     // MARK: - Правая колонка инспектора (Inspector)
     public static let inspectorTabPicker = "inspector.tabPicker"
     public static let inspectorTabLogs = "inspector.tab.logs"

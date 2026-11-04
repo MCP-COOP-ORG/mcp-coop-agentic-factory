@@ -6,12 +6,19 @@
 //
 
 import CoreGraphics
+import Foundation
 import Testing
 @testable import MCP_Coop_Agentic_Factory
 
 @Suite("WorkspaceViewModel Tests", .serialized)
 @MainActor
 struct WorkspaceViewModelTests {
+    private static let sampleGitProjectPath = "/tmp/mcp-coop-git-project"
+    private static let sampleGitWorktreePath = "/tmp/mcp-coop-worktrees/session-MA"
+    private static let sampleNonGitFolderName = "design-assets-folder"
+    private static let sampleNonGitProjectPath = "/tmp/\(sampleNonGitFolderName)"
+    private static let sampleScratchRootPath = "/tmp/mcp-coop-scratch-session"
+    private static let singleProjectCount = 1
 
     @Test("Returns persistent localized Workspace and Agents titles while keeping Pipeline, Harness, and Context column titles non-translatable")
     func persistentWorkspaceAndAgentsTitlesAndNonTranslatableColumnHeaders() {
@@ -514,5 +521,131 @@ struct WorkspaceViewModelTests {
         let compactHeights = viewModel.sectionHeights(forAvailableHeight: compactAvailableHeight, dimensions: dimensions)
         #expect(compactHeights.topHeight == dimensions.workspace.topMinHeight)
         #expect(compactHeights.bottomHeight == 300)
+    }
+
+    @Test("AC-2 & AC-3: Resolves checkout selector badge title, symbol, isolation state, and callbacks across Scratch, Git project, and Non-Git folder modes")
+    func checkoutAuthorityBadgeAndIsolationCallbacks() {
+        let languageManager = LanguageManager.shared
+        let previousLanguage = languageManager.currentLanguage
+        languageManager.currentLanguage = .english
+        defer { languageManager.currentLanguage = previousLanguage }
+
+        let viewModel = WorkspaceViewModel()
+        var selectedIsolationModes: [WorkspaceIsolationMode] = []
+        var promotedProjects: [ProjectResourceConfig] = []
+
+        viewModel.onSelectIsolationMode = { mode in
+            selectedIsolationModes.append(mode)
+        }
+        viewModel.onPromoteActiveScratchToProject = { project in
+            promotedProjects.append(project)
+        }
+
+        // 1. Scratch-режим (и стартовое состояние nil): бейдж "Scratch", иконка AppSymbols.scratchSandbox и промоушен в проект
+        #expect(viewModel.checkoutBadgeTitle == AppStrings.workspaceCheckoutScratchBadge)
+        #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.scratchSandbox)
+        #expect(!viewModel.isIsolatedWorktreeActive)
+
+        let scratchSessionID = UUID()
+        let scratchAuthority = WorkspaceAuthority(
+            sessionID: scratchSessionID,
+            mode: .scratch(sessionID: scratchSessionID),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleScratchRootPath, isDirectory: true)
+        )
+        let sampleProject = ProjectResourceConfig(
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitProjectPath, isDirectory: true)
+        )
+        viewModel.applyCheckoutAuthority(scratchAuthority, projects: [sampleProject])
+        #expect(viewModel.activeWorkspaceAuthority == scratchAuthority)
+        #expect(viewModel.availableProjects.count == Self.singleProjectCount)
+        #expect(viewModel.checkoutBadgeTitle == AppStrings.workspaceCheckoutScratchBadge)
+        #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.scratchSandbox)
+        #expect(!viewModel.isIsolatedWorktreeActive)
+
+        viewModel.isCheckoutPopoverPresented = true
+        viewModel.promoteActiveScratch(to: sampleProject)
+        #expect(!viewModel.isCheckoutPopoverPresented)
+        #expect(promotedProjects == [sampleProject])
+
+        // 2. Режим Git-репозитория: "main" vs "worktree · main" и AppSymbols.gitBranch vs AppSymbols.worktreeSplit
+        let gitSessionID = UUID()
+        let gitDirectAuthority = WorkspaceAuthority(
+            sessionID: gitSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitProjectPath, isDirectory: true),
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: Self.sampleGitProjectPath,
+                baseBranchName: SandboxTokens.gitFallbackDefaultBranchName,
+                isGitRepository: true,
+                isolationMode: .directCheckout
+            )
+        )
+        viewModel.applyCheckoutAuthority(gitDirectAuthority, projects: [sampleProject])
+        #expect(!viewModel.isIsolatedWorktreeActive)
+        #expect(viewModel.checkoutBadgeTitle == SandboxTokens.gitFallbackDefaultBranchName)
+        #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.gitBranch)
+
+        viewModel.isCheckoutPopoverPresented = true
+        viewModel.selectIsolationMode(.isolatedSnapshot)
+        #expect(!viewModel.isCheckoutPopoverPresented)
+        #expect(selectedIsolationModes == [.isolatedSnapshot])
+
+        let gitIsolatedAuthority = WorkspaceAuthority(
+            sessionID: gitSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitWorktreePath, isDirectory: true),
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: Self.sampleGitProjectPath,
+                baseBranchName: SandboxTokens.gitFallbackDefaultBranchName,
+                isGitRepository: true,
+                isolationMode: .isolatedSnapshot,
+                isolatedDirectoryPath: Self.sampleGitWorktreePath
+            )
+        )
+        viewModel.applyCheckoutAuthority(gitIsolatedAuthority, projects: [sampleProject])
+        #expect(viewModel.isIsolatedWorktreeActive)
+        #expect(
+            viewModel.checkoutBadgeTitle
+                == "\(AppStrings.workspaceCheckoutWorktreeBadgePrefix)\(SandboxTokens.gitFallbackDefaultBranchName)"
+        )
+        #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.worktreeSplit)
+
+        // 3. Режим обычной папки проекта без Git: "folderName" vs "worktree · folderName" и AppSymbols.folder vs AppSymbols.worktreeSplit
+        let nonGitSessionID = UUID()
+        let nonGitDirectAuthority = WorkspaceAuthority(
+            sessionID: nonGitSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleNonGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleNonGitProjectPath, isDirectory: true),
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: Self.sampleNonGitProjectPath,
+                baseBranchName: nil,
+                isGitRepository: false,
+                isolationMode: .directCheckout
+            )
+        )
+        viewModel.applyCheckoutAuthority(nonGitDirectAuthority)
+        #expect(!viewModel.isIsolatedWorktreeActive)
+        #expect(viewModel.checkoutBadgeTitle == Self.sampleNonGitFolderName)
+        #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.folder)
+
+        let nonGitIsolatedAuthority = WorkspaceAuthority(
+            sessionID: nonGitSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleNonGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitWorktreePath, isDirectory: true),
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: Self.sampleNonGitProjectPath,
+                baseBranchName: nil,
+                isGitRepository: false,
+                isolationMode: .isolatedSnapshot,
+                isolatedDirectoryPath: Self.sampleGitWorktreePath
+            )
+        )
+        viewModel.applyCheckoutAuthority(nonGitIsolatedAuthority)
+        #expect(viewModel.isIsolatedWorktreeActive)
+        #expect(
+            viewModel.checkoutBadgeTitle
+                == "\(AppStrings.workspaceCheckoutWorktreeBadgePrefix)\(Self.sampleNonGitFolderName)"
+        )
+        #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.worktreeSplit)
     }
 }

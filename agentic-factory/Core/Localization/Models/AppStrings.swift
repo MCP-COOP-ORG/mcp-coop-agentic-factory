@@ -1095,4 +1095,115 @@ public enum AppStrings {
         )
         return String(format: format, modelTitle, reason)
     }
+
+    // MARK: Селектор ветки, Worktree и режима изоляции над PromptComposerView (AC-2, AC-3, AC-5)
+    public static var workspaceCheckoutSelectorTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.selector.tooltip",
+            defaultValue: "Workspace Branch & Isolation Mode",
+            comment: "Tooltip for the branch and worktree isolation selector button above the prompt composer"
+        )
+    }
+
+    public static var workspaceCheckoutNewWorktreeTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.newWorktree.title",
+            defaultValue: "Work in a New Worktree",
+            comment: "Option title in the branch selector popover to isolate changes in a new Git worktree"
+        )
+    }
+
+    public static var workspaceCheckoutNewWorktreeSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.newWorktree.subtitle",
+            defaultValue: "Keeps your checkout untouched",
+            comment: "Subtitle explaining that working in a new Git worktree leaves the main checkout untouched"
+        )
+    }
+
+    public static var workspaceCheckoutIsolatedSnapshotTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.isolatedSnapshot.title",
+            defaultValue: "Work in an Isolated Snapshot",
+            comment: "Option title in the folder selector popover to isolate changes in an APFS Copy-on-Write snapshot"
+        )
+    }
+
+    public static var workspaceCheckoutIsolatedSnapshotSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.isolatedSnapshot.subtitle",
+            defaultValue: "Keeps your project folder untouched (APFS CoW)",
+            comment: "Subtitle explaining that working in an isolated APFS snapshot leaves the project folder untouched"
+        )
+    }
+
+    public static var workspaceCheckoutDirectFolderTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.directFolder.title",
+            defaultValue: "Direct Project Folder",
+            comment: "Option title in the folder selector popover when working directly in a non-Git project folder"
+        )
+    }
+
+    public static var workspaceCheckoutScratchBadge: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.scratch.badge",
+            defaultValue: "Scratch",
+            comment: "Compact pill title shown above the prompt composer when the session runs in an isolated Scratch directory"
+        )
+    }
+
+    public static var workspaceCheckoutScratchHeader: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.scratch.header",
+            defaultValue: "Scratch Sandbox (0o700)",
+            comment: "Header title inside the checkout popover when the session is in Scratch mode"
+        )
+    }
+
+    public static var workspaceCheckoutScratchSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.checkout.scratch.subtitle",
+            defaultValue: "Isolated temporary workspace outside project folders",
+            comment: "Subtitle inside the checkout popover explaining Scratch sandbox mode"
+        )
+    }
+
+    nonisolated public static let workspaceCheckoutWorktreeBadgePrefix = "worktree · "
+
+    public static func runtimeChangesProtectedPathWarning(relativePath: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.changes.securityWarning.protectedPath",
+            defaultValue: "Security policy alert (CVE-2026-48124): detected modification in write-protected path \"%@\"",
+            comment: "Warning log emitted when WorkspaceChangesScanner detects a modification in a protected path"
+        )
+        return String(format: format, relativePath)
+    }
+
+    public static func runtimeChangesSymlinkEscapeWarning(relativePath: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.changes.securityWarning.symlinkEscape",
+            defaultValue: "Security boundary alert: ignored symlink escape outside workspace root at \"%@\"",
+            comment: "Warning log emitted when WorkspaceChangesScanner blocks a symlink escaping the workspace root"
+        )
+        return String(format: format, relativePath)
+    }
+
+    public static func runtimeWorktreeIsolationActivated(path: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.checkout.worktreeActivated",
+            defaultValue: "Switched session to isolated worktree snapshot at \"%@\" (primary checkout untouched)",
+            comment: "Info/success log emitted when session switches to Work in a New Worktree mode"
+        )
+        return String(format: format, path)
+    }
+
+    public static func runtimeDirectCheckoutRestored(path: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.checkout.directRestored",
+            defaultValue: "Switched session back to direct project checkout at \"%@\"",
+            comment: "Info log emitted when session switches back to direct project checkout"
+        )
+        return String(format: format, path)
+    }
 }

@@ -101,6 +101,14 @@ public final class WorkspaceViewModel {
     public var onToggleModelInModule: ((AgentActorTag, AgentModelModuleKind, UUID, Bool) -> Void)?
     public var onOpenModelsSettingsRequested: (() -> Void)?
 
+    // MARK: - Состояние селектора ветки / Worktree и полномочий сессии (AC-2, AC-3)
+
+    public private(set) var activeWorkspaceAuthority: WorkspaceAuthority?
+    public private(set) var availableProjects: [ProjectResourceConfig] = []
+    public var isCheckoutPopoverPresented: Bool = false
+    public var onSelectIsolationMode: ((WorkspaceIsolationMode) -> Void)?
+    public var onPromoteActiveScratchToProject: ((ProjectResourceConfig) -> Void)?
+
     public var title: String { AppStrings.workspaceTitle }
     public var agentsHeaderTitle: String { AppStrings.workspaceAgentsTitle }
 
@@ -284,6 +292,7 @@ public final class WorkspaceViewModel {
         defer { isRestoringSnapshot = false }
 
         activeModelPopoverModule = nil
+        isCheckoutPopoverPresented = false
 
         if let snapshot {
             var updatedModelCatalog = modelCatalogConfiguration
@@ -412,6 +421,78 @@ public final class WorkspaceViewModel {
     public func requestOpenModelsSettingsFromPopover() {
         activeModelPopoverModule = nil
         onOpenModelsSettingsRequested?()
+    }
+
+    // MARK: - Управление селектором ветки, режимом изоляции Worktree и промоушеном Scratch (AC-2, AC-3)
+
+    /// Активен ли сейчас изолированный режим (`Work in a New Worktree` / `APFS Snapshot`) для текущей сессии (`AC-2`, `AC-3`).
+    public var isIsolatedWorktreeActive: Bool {
+        activeWorkspaceAuthority?.isIsolatedWorktreeActive == true
+    }
+
+    /// Отображаемая подпись кнопки-пилюли селектора ветки / Worktree / Scratch над `PromptComposerView` (`AC-2`).
+    public var checkoutBadgeTitle: String {
+        Self.checkoutBadgeTitle(for: activeWorkspaceAuthority)
+    }
+
+    /// Системная иконка SF Symbol кнопки-пилюли селектора ветки / Worktree / Scratch над `PromptComposerView` (`AC-2`).
+    public var checkoutBadgeSystemImage: String {
+        Self.checkoutBadgeSystemImage(for: activeWorkspaceAuthority)
+    }
+
+    /// Вычисляет отображаемую подпись селектора для переданного паспорта `WorkspaceAuthority` (`100% DRY`).
+    public static func checkoutBadgeTitle(for authority: WorkspaceAuthority?) -> String {
+        guard let authority, !authority.mode.isScratch else {
+            return AppStrings.workspaceCheckoutScratchBadge
+        }
+        let baseTitle: String
+        if authority.checkoutContext?.isGitRepository == true {
+            if let branch = authority.checkoutContext?.baseBranchName, !branch.isEmpty {
+                baseTitle = branch
+            } else {
+                baseTitle = SandboxTokens.gitFallbackDefaultBranchName
+            }
+        } else {
+            baseTitle = authority.projectFolderDisplayName
+        }
+        return authority.isIsolatedWorktreeActive
+            ? "\(AppStrings.workspaceCheckoutWorktreeBadgePrefix)\(baseTitle)"
+            : baseTitle
+    }
+
+    /// Вычисляет иконку SF Symbol селектора для переданного паспорта `WorkspaceAuthority` (`100% DRY`).
+    public static func checkoutBadgeSystemImage(for authority: WorkspaceAuthority?) -> String {
+        guard let authority, !authority.mode.isScratch else {
+            return AppSymbols.scratchSandbox
+        }
+        if authority.isIsolatedWorktreeActive {
+            return AppSymbols.worktreeSplit
+        }
+        if authority.checkoutContext?.isGitRepository == true {
+            return AppSymbols.gitBranch
+        }
+        return AppSymbols.folder
+    }
+
+    /// Применяет актуальный паспорт полномочий рабочей области (`WorkspaceAuthority`) и список доступных проектов для селектора над `PromptComposerView` (`AC-2`).
+    public func applyCheckoutAuthority(
+        _ authority: WorkspaceAuthority?,
+        projects: [ProjectResourceConfig] = []
+    ) {
+        activeWorkspaceAuthority = authority
+        availableProjects = projects
+    }
+
+    /// Переключает режим изоляции проектной сессии (`.directCheckout` или `.isolatedSnapshot`) из поповера селектора (`AC-2`, `AC-3`).
+    public func selectIsolationMode(_ mode: WorkspaceIsolationMode) {
+        isCheckoutPopoverPresented = false
+        onSelectIsolationMode?(mode)
+    }
+
+    /// Инициирует перенос текущей `Scratch`-сессии в выбранный проект из поповера селектора (`AC-2`).
+    public func promoteActiveScratch(to project: ProjectResourceConfig) {
+        isCheckoutPopoverPresented = false
+        onPromoteActiveScratchToProject?(project)
     }
 
     // MARK: - Потоковый вывод ответа LLM и живая индикация статуса на плитках (AC-5, AC-6, AC-8)

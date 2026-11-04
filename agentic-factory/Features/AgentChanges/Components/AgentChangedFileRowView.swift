@@ -99,16 +99,19 @@ private struct AgentChangedFileIdentityView: View, Equatable {
 public struct AgentChangedFileRowView: View {
     public let item: AgentChangedFileItem
     public let accessibilityID: String
+    public var onSelect: (() -> Void)?
 
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
     public init(
         item: AgentChangedFileItem,
-        accessibilityID: String
+        accessibilityID: String,
+        onSelect: (() -> Void)? = nil
     ) {
         self.item = item
         self.accessibilityID = accessibilityID
+        self.onSelect = onSelect
     }
 
     public var body: some View {
@@ -145,5 +148,8 @@ public struct AgentChangedFileRowView: View {
             }
         }
         .inspectorInteractiveFileRowChrome(isHovered: $isHovered)
+        .onTapGesture {
+            onSelect?()
+        }
     }
 }

@@ -72,7 +72,7 @@ nonisolated public struct IsolatedWorkspaceSnapshot: Sendable, Equatable, Hashab
     }
 }
 
-/// Контракт создания и очистки изолированных рабочих копий для параллельных саб-агентов (`AC-4`).
+/// Контракт создания и очистки изолированных рабочих копий для сессий и параллельных саб-агентов (`AC-3`, `AC-4`).
 nonisolated public protocol WorkspaceSnapshotting: Sendable {
     func createSnapshot(
         for actorTag: AgentActorTag,
@@ -80,6 +80,58 @@ nonisolated public protocol WorkspaceSnapshotting: Sendable {
     ) async throws(SandboxExecutionError) -> IsolatedWorkspaceSnapshot
 
     func removeSnapshot(_ snapshot: IsolatedWorkspaceSnapshot) async throws(SandboxExecutionError)
+
+    /// Определяет, является ли папка проекта Git-репозиторием, и возвращает имя текущей ветки (`main` и т.д. — `AC-2`, `AC-3`).
+    func detectCheckoutMetadata(
+        for projectRootURL: URL
+    ) -> (isGitRepository: Bool, branchName: String?)
+}
+
+public extension WorkspaceSnapshotting {
+    func detectCheckoutMetadata(
+        for projectRootURL: URL
+    ) -> (isGitRepository: Bool, branchName: String?) {
+        (false, nil)
+    }
+}
+
+// MARK: - AC-4, AC-5: Контракт безопасного сканирования изменений рабочей области (Inspector -> Changes)
+
+/// Типизированное диагностическое предупреждение безопасности при сканировании рабочей области (`AC-5`).
+nonisolated public enum WorkspaceChangeSecurityWarning: Sendable, Equatable, Hashable {
+    /// Обнаружена модификация защищённого пути (`.git/hooks`, `.git/config`, `.agents`, `.env*` — `CVE-2026-48124`).
+    case protectedPathModified(relativePath: String)
+    /// Заблокирована попытка выхода симлинка или пути за пределы канонического корня рабочей области.
+    case symlinkEscapeBlocked(path: String)
+}
+
+/// Результат безопасного сканирования изменений рабочей области сессии (`WorkspaceChangesScanning` — `AC-4`, `AC-5`).
+nonisolated public struct WorkspaceChangesScanResult: Sendable, Equatable {
+    /// Детерминированный список обнаруженных изменённых файлов внутри рабочей области сессии.
+    public let changedFiles: [AgentChangedFileItem]
+    /// Обнаруженное имя активной Git-ветки (если рабочая область является Git-репозиторием).
+    public let detectedBranchName: String?
+    /// Является ли рабочая область Git-репозиторием (или `git worktree`).
+    public let isGitRepository: Bool
+    /// Диагностические предупреждения безопасности (попытки `Symlink Escape` или модификации `ProtectedPathPolicy` — `AC-5`).
+    public let securityWarnings: [WorkspaceChangeSecurityWarning]
+
+    public init(
+        changedFiles: [AgentChangedFileItem] = [],
+        detectedBranchName: String? = nil,
+        isGitRepository: Bool = false,
+        securityWarnings: [WorkspaceChangeSecurityWarning] = []
+    ) {
+        self.changedFiles = changedFiles
+        self.detectedBranchName = detectedBranchName
+        self.isGitRepository = isGitRepository
+        self.securityWarnings = securityWarnings
+    }
+}
+
+/// Контракт безопасного сканера изменённых файлов рабочей области для вкладки `Inspector -> Changes` (`AC-4`, `AC-5`).
+nonisolated public protocol WorkspaceChangesScanning: Sendable {
+    func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult
 }
 
 // MARK: - AC-5, AC-6: Контракт двухуровневой песочницы исполнения процессов

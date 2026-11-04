@@ -2,7 +2,7 @@
 //  AgentChangesViewModelTests.swift
 //  agentic-factoryTests
 //  Features/AgentChanges/ViewModels
-//  Модульные тесты изолированной фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): группировка по папкам рабочей области, раскрытие папок по умолчанию, иконки статусов в стиле Xcode Source Control (A / M / D), выделение расширения файла (.ext), инварианты зелёных и красных счётчиков строк через слеш (+N/-M) и фильтрация по 3 статусам (SOLID / SRP / DRY)
+//  Модульные тесты изолированной фичи отслеживания изменённых файлов ИИ-агента (AgentChanges): честный пустой рантайм-дефолт (AC-1), сортировка папок и файлов A -> Z, раскрытие папок по умолчанию, иконки статусов в стиле Xcode Source Control (A / M / D), инварианты счётчиков строк (+N/-M), выбор файла (AC-7) и синхронизация рантайма (AC-6)
 //
 
 import SwiftUI
@@ -12,65 +12,107 @@ import Testing
 @Suite("AgentChangesViewModel Tests", .serialized)
 @MainActor
 struct AgentChangesViewModelTests {
+    // MARK: - Тестовые константы (100% Zero Magic Numbers & Strings)
+
+    private static let rawAddedDirectoryPath = " /Features/AgentChanges/Views/ "
+    private static let normalizedAddedDirectoryPath = "Features/AgentChanges/Views"
+    private static let rawAddedFileName = " AgentChangesView.swift "
+    private static let normalizedAddedFileName = "AgentChangesView.swift"
+    private static let swiftExtensionWithDot = ".swift"
+    private static let addedRelativePath = "Features/AgentChanges/Views/AgentChangesView.swift"
+    private static let sampleAddedLines = 64
+    private static let ignoredDeletedLines = 99
+    private static let expectedFormattedAdded = "+64"
+
+    private static let inspectorViewsDirectoryPath = "Features/Inspector/Views"
+    private static let deletedFileName = "ChangesInspectorView.xcstrings"
+    private static let xcstringsExtensionWithDot = ".xcstrings"
+    private static let ignoredAddedLines = 45
+    private static let sampleDeletedLines = 29
+    private static let expectedFormattedDeleted = "-29"
+
+    private static let modifiedFileName = "Makefile"
+    private static let sampleModifiedAddedLines = 18
+    private static let sampleModifiedDeletedLines = 7
+    private static let expectedFormattedModifiedAdded = "+18"
+    private static let expectedFormattedModifiedDeleted = "-7"
+    private static let expectedFormattedModifiedSummary = "+18/-7"
+
+    private static let coreThemeDirectoryPath = "Core/Theme/Models"
+    private static let testsViewModelsDirectoryPath = "agentic-factoryTests/Features/AgentChanges/ViewModels"
+    private static let domainModelsDirectoryPath = "Domain/Models"
+    private static let rawDomainModelsDirectoryPath = "/Domain/Models/"
+    private static let domainChangeModelsFileName = "AgentChangeModels.swift"
+    private static let secondRuntimeFileName = "RuntimeContracts.swift"
+    private static let blankFileName = "   "
+
+    private static let expectedSampleFileCount = 10
+    private static let expectedSampleDirectoryCount = 4
+    private static let singleFileCount = 1
+    private static let upsertInitialAddedLines = 85
+    private static let upsertUpdatedAddedLines = 92
+    private static let upsertUpdatedDeletedLines = 6
+    private static let ignoredBlankAddedLines = 10
+    private static let sampleWorkspaceRootPath = "/tmp/mcp-coop-workspace"
 
     @Test("Enforces diff line count invariants for Added (+N only), Modified (+N/-M), and Deleted (-M only) files, extracts file extension with dot, and provides clean tooltips")
     func diffLineCountInvariantsExtensionAndTooltips() {
         let addedFile = AgentChangedFileItem(
-            directoryPath: " /Features/AgentChanges/Views/ ",
-            fileName: " AgentChangesView.swift ",
+            directoryPath: Self.rawAddedDirectoryPath,
+            fileName: Self.rawAddedFileName,
             kind: .added,
-            addedLines: 64,
-            deletedLines: 99
+            addedLines: Self.sampleAddedLines,
+            deletedLines: Self.ignoredDeletedLines
         )
-        #expect(addedFile.directoryPath == "Features/AgentChanges/Views")
-        #expect(addedFile.fileName == "AgentChangesView.swift")
-        #expect(addedFile.fileExtensionWithDot == ".swift")
-        #expect(addedFile.relativePath == "Features/AgentChanges/Views/AgentChangesView.swift")
-        #expect(addedFile.addedLines == 64)
-        #expect(addedFile.deletedLines == 0)
-        #expect(addedFile.addedStat == .added(64))
-        #expect(addedFile.deletedStat == .deleted(0))
-        #expect(addedFile.formattedAddedLines == "+64")
+        #expect(addedFile.directoryPath == Self.normalizedAddedDirectoryPath)
+        #expect(addedFile.fileName == Self.normalizedAddedFileName)
+        #expect(addedFile.fileExtensionWithDot == Self.swiftExtensionWithDot)
+        #expect(addedFile.relativePath == Self.addedRelativePath)
+        #expect(addedFile.addedLines == Self.sampleAddedLines)
+        #expect(addedFile.deletedLines == .zero)
+        #expect(addedFile.addedStat == .added(Self.sampleAddedLines))
+        #expect(addedFile.deletedStat == .deleted(.zero))
+        #expect(addedFile.formattedAddedLines == Self.expectedFormattedAdded)
         #expect(addedFile.formattedDeletedLines == nil)
         #expect(!addedFile.showsDiffSeparator)
-        #expect(addedFile.formattedDiffSummary == "+64")
-        #expect(addedFile.fullTooltipText == "AgentChangesView.swift")
+        #expect(addedFile.formattedDiffSummary == Self.expectedFormattedAdded)
+        #expect(addedFile.fullTooltipText == Self.normalizedAddedFileName)
 
         let deletedFile = AgentChangedFileItem(
-            directoryPath: "Features/Inspector/Views",
-            fileName: "ChangesInspectorView.xcstrings",
+            directoryPath: Self.inspectorViewsDirectoryPath,
+            fileName: Self.deletedFileName,
             kind: .deleted,
-            addedLines: 45,
-            deletedLines: 29
+            addedLines: Self.ignoredAddedLines,
+            deletedLines: Self.sampleDeletedLines
         )
-        #expect(deletedFile.fileExtensionWithDot == ".xcstrings")
-        #expect(deletedFile.addedLines == 0)
-        #expect(deletedFile.deletedLines == 29)
-        #expect(deletedFile.addedStat == .added(0))
-        #expect(deletedFile.deletedStat == .deleted(29))
+        #expect(deletedFile.fileExtensionWithDot == Self.xcstringsExtensionWithDot)
+        #expect(deletedFile.addedLines == .zero)
+        #expect(deletedFile.deletedLines == Self.sampleDeletedLines)
+        #expect(deletedFile.addedStat == .added(.zero))
+        #expect(deletedFile.deletedStat == .deleted(Self.sampleDeletedLines))
         #expect(deletedFile.formattedAddedLines == nil)
-        #expect(deletedFile.formattedDeletedLines == "-29")
+        #expect(deletedFile.formattedDeletedLines == Self.expectedFormattedDeleted)
         #expect(!deletedFile.showsDiffSeparator)
-        #expect(deletedFile.formattedDiffSummary == "-29")
-        #expect(deletedFile.fullTooltipText == "ChangesInspectorView.xcstrings")
+        #expect(deletedFile.formattedDiffSummary == Self.expectedFormattedDeleted)
+        #expect(deletedFile.fullTooltipText == Self.deletedFileName)
 
         let modifiedFile = AgentChangedFileItem(
-            directoryPath: "Features/Inspector/Views",
-            fileName: "Makefile",
+            directoryPath: Self.inspectorViewsDirectoryPath,
+            fileName: Self.modifiedFileName,
             kind: .modified,
-            addedLines: 18,
-            deletedLines: 7
+            addedLines: Self.sampleModifiedAddedLines,
+            deletedLines: Self.sampleModifiedDeletedLines
         )
         #expect(modifiedFile.fileExtensionWithDot == nil)
-        #expect(modifiedFile.addedLines == 18)
-        #expect(modifiedFile.deletedLines == 7)
-        #expect(modifiedFile.addedStat == .added(18))
-        #expect(modifiedFile.deletedStat == .deleted(7))
-        #expect(modifiedFile.formattedAddedLines == "+18")
-        #expect(modifiedFile.formattedDeletedLines == "-7")
+        #expect(modifiedFile.addedLines == Self.sampleModifiedAddedLines)
+        #expect(modifiedFile.deletedLines == Self.sampleModifiedDeletedLines)
+        #expect(modifiedFile.addedStat == .added(Self.sampleModifiedAddedLines))
+        #expect(modifiedFile.deletedStat == .deleted(Self.sampleModifiedDeletedLines))
+        #expect(modifiedFile.formattedAddedLines == Self.expectedFormattedModifiedAdded)
+        #expect(modifiedFile.formattedDeletedLines == Self.expectedFormattedModifiedDeleted)
         #expect(modifiedFile.showsDiffSeparator)
-        #expect(modifiedFile.formattedDiffSummary == "+18/-7")
-        #expect(modifiedFile.fullTooltipText == "Makefile")
+        #expect(modifiedFile.formattedDiffSummary == Self.expectedFormattedModifiedSummary)
+        #expect(modifiedFile.fullTooltipText == Self.modifiedFileName)
     }
 
     @Test("Uses Xcode Source Control badge symbols (a.square.fill, m.square, d.square.fill), 18pt custom font, and colors (filled green A with white cutout, blue M, filled red D with white cutout)")
@@ -99,22 +141,38 @@ struct AgentChangesViewModelTests {
         #expect(AgentChangeKind.deleted.customSymbolFont(in: darkTheme) == darkTheme.typography.changeStatusBadgeIcon)
     }
 
-    @Test("Seeds 10 default sample files across 4 workspace directories, opens all directories by default, and filters by status")
+    @Test("AC-1: Starts empty by default in runtime, sorts injected sample groups and files alphabetically (A -> Z), opens all directories by default, and filters by status")
     func defaultSampleGroupsExpansionAndCriterionFiltering() {
-        let viewModel = AgentChangesViewModel()
+        // 1. В рантайме по умолчанию вкладка Changes стартует честно пустой без фейковых моков (AC-1)
+        let defaultRuntimeViewModel = AgentChangesViewModel()
+        #expect(defaultRuntimeViewModel.isResetSelected)
+        #expect(defaultRuntimeViewModel.files.isEmpty)
+        #expect(defaultRuntimeViewModel.filteredFiles.isEmpty)
+        #expect(defaultRuntimeViewModel.filteredGroups.isEmpty)
+
+        // 2. При явной инжекции демонстрационного набора для #Preview/тестов папки и файлы внутри папок сортируются по алфавиту A -> Z
+        let viewModel = AgentChangesViewModel(initialFiles: AgentChangesViewModel.defaultSampleFiles())
 
         #expect(viewModel.isResetSelected)
-        #expect(viewModel.files.count == 10)
-        #expect(viewModel.filteredFiles.count == 10)
-        #expect(viewModel.filteredGroups.count == 4)
+        #expect(viewModel.files.count == Self.expectedSampleFileCount)
+        #expect(viewModel.filteredFiles.count == Self.expectedSampleFileCount)
+        #expect(viewModel.filteredGroups.count == Self.expectedSampleDirectoryCount)
 
         let expectedDirectories = [
-            "Features/AgentChanges/Views",
-            "Features/Inspector/Views",
-            "Core/Theme/Models",
-            "agentic-factoryTests/Features/AgentChanges/ViewModels"
+            Self.testsViewModelsDirectoryPath,
+            Self.coreThemeDirectoryPath,
+            Self.normalizedAddedDirectoryPath,
+            Self.inspectorViewsDirectoryPath
         ]
         #expect(viewModel.filteredGroups.map(\.directoryPath) == expectedDirectories)
+
+        for group in viewModel.filteredGroups {
+            let fileNames = group.files.map(\.fileName)
+            let sortedFileNames = fileNames.sorted {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }
+            #expect(fileNames == sortedFileNames)
+        }
 
         // По умолчанию все папки должны быть раскрыты (isExpanded == true)
         for directory in expectedDirectories {
@@ -122,12 +180,12 @@ struct AgentChangesViewModelTests {
         }
 
         // Сворачивание и разворачивание папки по клику на шапку
-        viewModel.toggleDirectory("Features/Inspector/Views")
-        #expect(!viewModel.isDirectoryExpanded("Features/Inspector/Views"))
-        #expect(viewModel.isDirectoryExpanded("Features/AgentChanges/Views"))
+        viewModel.toggleDirectory(Self.inspectorViewsDirectoryPath)
+        #expect(!viewModel.isDirectoryExpanded(Self.inspectorViewsDirectoryPath))
+        #expect(viewModel.isDirectoryExpanded(Self.normalizedAddedDirectoryPath))
 
-        viewModel.toggleDirectory("Features/Inspector/Views")
-        #expect(viewModel.isDirectoryExpanded("Features/Inspector/Views"))
+        viewModel.toggleDirectory(Self.inspectorViewsDirectoryPath)
+        #expect(viewModel.isDirectoryExpanded(Self.inspectorViewsDirectoryPath))
 
         // Фильтрация по каждому статусу (.added, .modified, .deleted) оставляет только непустые папки с подходящими файлами
         for kind in AgentChangeKind.allCases {
@@ -141,49 +199,117 @@ struct AgentChangesViewModelTests {
         // Сброс на All возвращает все 10 файлов и 4 папки
         viewModel.resetSort()
         #expect(viewModel.isResetSelected)
-        #expect(viewModel.filteredFiles.count == 10)
-        #expect(viewModel.filteredGroups.count == 4)
+        #expect(viewModel.filteredFiles.count == Self.expectedSampleFileCount)
+        #expect(viewModel.filteredGroups.count == Self.expectedSampleDirectoryCount)
     }
 
-    @Test("Upserting changed files and resetting to defaults")
+    @Test("Upserting changed files and resetting to honest empty runtime defaults")
     func upsertFilesAndReset() {
         let viewModel = AgentChangesViewModel(initialFiles: [])
         #expect(viewModel.files.isEmpty)
         #expect(viewModel.filteredGroups.isEmpty)
 
         // Пустое имя файла игнорируется
-        #expect(viewModel.upsertFile(directoryPath: "Domain/Models", fileName: "   ", kind: .added, addedLines: 10) == nil)
+        #expect(
+            viewModel.upsertFile(
+                directoryPath: Self.domainModelsDirectoryPath,
+                fileName: Self.blankFileName,
+                kind: .added,
+                addedLines: Self.ignoredBlankAddedLines
+            ) == nil
+        )
         #expect(viewModel.files.isEmpty)
 
         let created = viewModel.upsertFile(
-            directoryPath: "/Domain/Models/",
-            fileName: "AgentChangeModels.swift",
+            directoryPath: Self.rawDomainModelsDirectoryPath,
+            fileName: Self.domainChangeModelsFileName,
             kind: .added,
-            addedLines: 85
+            addedLines: Self.upsertInitialAddedLines
         )
         #expect(created != nil)
-        #expect(viewModel.files.count == 1)
-        #expect(viewModel.filteredGroups.count == 1)
-        #expect(viewModel.filteredGroups.first?.directoryPath == "Domain/Models")
+        #expect(viewModel.files.count == Self.singleFileCount)
+        #expect(viewModel.filteredGroups.count == Self.singleFileCount)
+        #expect(viewModel.filteredGroups.first?.directoryPath == Self.domainModelsDirectoryPath)
 
         // Повторный upsert того же файла обновляет запись на месте, сохраняя её UUID
         let updated = viewModel.upsertFile(
-            directoryPath: "Domain/Models",
-            fileName: "AgentChangeModels.swift",
+            directoryPath: Self.domainModelsDirectoryPath,
+            fileName: Self.domainChangeModelsFileName,
             kind: .modified,
-            addedLines: 92,
-            deletedLines: 6
+            addedLines: Self.upsertUpdatedAddedLines,
+            deletedLines: Self.upsertUpdatedDeletedLines
         )
         #expect(updated?.id == created?.id)
-        #expect(viewModel.files.count == 1)
+        #expect(viewModel.files.count == Self.singleFileCount)
         #expect(viewModel.files.first?.kind == .modified)
-        #expect(viewModel.files.first?.addedLines == 92)
-        #expect(viewModel.files.first?.deletedLines == 6)
+        #expect(viewModel.files.first?.addedLines == Self.upsertUpdatedAddedLines)
+        #expect(viewModel.files.first?.deletedLines == Self.upsertUpdatedDeletedLines)
 
-        // Сброс к дефолтным мокам восстанавливает 10 файлов и разворачивает все папки
-        viewModel.toggleDirectory("Domain/Models")
+        if let updated {
+            viewModel.selectFile(updated)
+            #expect(viewModel.selectedFileID == updated.id)
+        }
+
+        // Сброс к дефолтному состоянию рантайма очищает список файлов ([]), сбрасывает selectedFileID и разворачивает папки
+        viewModel.toggleDirectory(Self.domainModelsDirectoryPath)
         viewModel.resetToDefaultFiles()
-        #expect(viewModel.files.count == 10)
-        #expect(viewModel.isDirectoryExpanded("Features/AgentChanges/Views"))
+        #expect(viewModel.files.isEmpty)
+        #expect(viewModel.selectedFileID == nil)
+        #expect(viewModel.isDirectoryExpanded(Self.domainModelsDirectoryPath))
+    }
+
+    @Test("AC-6 & AC-7: Selects file with callback for Diff Viewer Popover readiness and preserves UUIDs during replaceWithRuntimeChanges")
+    func fileSelectionCallbackAndRuntimeChangesReplacement() {
+        let viewModel = AgentChangesViewModel()
+        var selectedCallbackItems: [AgentChangedFileItem] = []
+        viewModel.onFileSelected = { item in
+            selectedCallbackItems.append(item)
+        }
+
+        let initialItem = AgentChangedFileItem(
+            directoryPath: Self.domainModelsDirectoryPath,
+            fileName: Self.domainChangeModelsFileName,
+            kind: .added,
+            addedLines: Self.upsertInitialAddedLines,
+            actorTag: .mainAgent,
+            workspaceRootPath: Self.sampleWorkspaceRootPath
+        )
+        viewModel.replaceWithRuntimeChanges([initialItem])
+        #expect(viewModel.files.count == Self.singleFileCount)
+
+        // 1. Клик по строке файла фиксирует selectedFileID и вызывает onFileSelected (AC-7)
+        viewModel.selectFile(initialItem)
+        #expect(viewModel.selectedFileID == initialItem.id)
+        #expect(selectedCallbackItems == [initialItem])
+
+        // 2. Повторная синхронизация того же relativePath с новым UUID сохраняет прежний UUID и выделение строки (AC-6)
+        let rescannedSamePathItem = AgentChangedFileItem(
+            directoryPath: Self.domainModelsDirectoryPath,
+            fileName: Self.domainChangeModelsFileName,
+            kind: .modified,
+            addedLines: Self.upsertUpdatedAddedLines,
+            deletedLines: Self.upsertUpdatedDeletedLines,
+            actorTag: .mainAgent,
+            workspaceRootPath: Self.sampleWorkspaceRootPath
+        )
+        #expect(rescannedSamePathItem.id != initialItem.id)
+
+        viewModel.replaceWithRuntimeChanges([rescannedSamePathItem])
+        #expect(viewModel.files.first?.id == initialItem.id)
+        #expect(viewModel.files.first?.kind == .modified)
+        #expect(viewModel.files.first?.addedLines == Self.upsertUpdatedAddedLines)
+        #expect(viewModel.files.first?.deletedLines == Self.upsertUpdatedDeletedLines)
+        #expect(viewModel.selectedFileID == initialItem.id)
+
+        // 3. Если выбранный файл исчез из результатов сканирования, selectedFileID автоматически сбрасывается в nil
+        let otherItem = AgentChangedFileItem(
+            directoryPath: Self.domainModelsDirectoryPath,
+            fileName: Self.secondRuntimeFileName,
+            kind: .added,
+            addedLines: Self.sampleModifiedAddedLines
+        )
+        viewModel.replaceWithRuntimeChanges([otherItem])
+        #expect(viewModel.files.map(\.fileName) == [Self.secondRuntimeFileName])
+        #expect(viewModel.selectedFileID == nil)
     }
 }

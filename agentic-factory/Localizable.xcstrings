@@ -2335,6 +2335,240 @@
           }
         }
       }
+    },
+    "workspace.checkout.selector.tooltip" : {
+      "comment" : "Tooltip for the branch and worktree isolation selector button above the prompt composer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workspace Branch & Isolation Mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветка и режим изоляции рабочей области"
+          }
+        }
+      }
+    },
+    "workspace.checkout.newWorktree.title" : {
+      "comment" : "Option title in the branch selector popover to isolate changes in a new Git worktree",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work in a New Worktree"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работать в новом Worktree"
+          }
+        }
+      }
+    },
+    "workspace.checkout.newWorktree.subtitle" : {
+      "comment" : "Subtitle explaining that working in a new Git worktree leaves the main checkout untouched",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps your checkout untouched"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставляет ваш основной чекаут нетронутым"
+          }
+        }
+      }
+    },
+    "workspace.checkout.isolatedSnapshot.title" : {
+      "comment" : "Option title in the folder selector popover to isolate changes in an APFS Copy-on-Write snapshot",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work in an Isolated Snapshot"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работать в изолированном снапшоте"
+          }
+        }
+      }
+    },
+    "workspace.checkout.isolatedSnapshot.subtitle" : {
+      "comment" : "Subtitle explaining that working in an isolated APFS snapshot leaves the project folder untouched",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps your project folder untouched (APFS CoW)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставляет папку проекта нетронутой (APFS CoW)"
+          }
+        }
+      }
+    },
+    "workspace.checkout.directFolder.title" : {
+      "comment" : "Option title in the folder selector popover when working directly in a non-Git project folder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct Project Folder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напрямую в папке проекта"
+          }
+        }
+      }
+    },
+    "workspace.checkout.scratch.badge" : {
+      "comment" : "Compact pill title shown above the prompt composer when the session runs in an isolated Scratch directory",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scratch"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scratch"
+          }
+        }
+      }
+    },
+    "workspace.checkout.scratch.header" : {
+      "comment" : "Header title inside the checkout popover when the session is in Scratch mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scratch Sandbox (0o700)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Песочница Scratch (0o700)"
+          }
+        }
+      }
+    },
+    "workspace.checkout.scratch.subtitle" : {
+      "comment" : "Subtitle inside the checkout popover explaining Scratch sandbox mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isolated temporary workspace outside project folders"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изолированная временная среда вне папок проектов"
+          }
+        }
+      }
+    },
+    "runtime.changes.securityWarning.protectedPath" : {
+      "comment" : "Warning log emitted when WorkspaceChangesScanner detects a modification in a protected path",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security policy alert (CVE-2026-48124): detected modification in write-protected path \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждение безопасности (CVE-2026-48124): обнаружена модификация защищённого пути «%@»"
+          }
+        }
+      }
+    },
+    "runtime.changes.securityWarning.symlinkEscape" : {
+      "comment" : "Warning log emitted when WorkspaceChangesScanner blocks a symlink escaping the workspace root",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security boundary alert: ignored symlink escape outside workspace root at \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждение границы безопасности: заблокирован симлинк-выход за пределы рабочей области в «%@»"
+          }
+        }
+      }
+    },
+    "runtime.checkout.worktreeActivated" : {
+      "comment" : "Info/success log emitted when session switches to Work in a New Worktree mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched session to isolated worktree snapshot at \"%@\" (primary checkout untouched)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сессия переключена в изолированный worktree-снапшот «%@» (основной чекаут не затронут)"
+          }
+        }
+      }
+    },
+    "runtime.checkout.directRestored" : {
+      "comment" : "Info log emitted when session switches back to direct project checkout",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched session back to direct project checkout at \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сессия возвращена к прямому чекауту папки проекта «%@»"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

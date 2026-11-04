@@ -5,9 +5,9 @@ title: "Mirrored Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-03"
+updated_at: "2026-11-04"
 superseded_by: null
-tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm"]
+tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm", "changes-scanner", "worktree"]
 source_files:
   - "agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift"
@@ -18,6 +18,7 @@ source_files:
   - "agentic-factoryTests/Core/Sandbox/PathCanonicalizerTests.swift"
   - "agentic-factoryTests/Core/Sandbox/ScratchWorkspaceProviderTests.swift"
   - "agentic-factoryTests/Core/Sandbox/WorkspaceSnapshotServiceTests.swift"
+  - "agentic-factoryTests/Core/Sandbox/WorkspaceChangesScannerTests.swift"
   - "agentic-factoryTests/Core/Sandbox/SeatbeltProfileBuilderTests.swift"
   - "agentic-factoryTests/Core/Sandbox/CleanEnvironmentBuilderTests.swift"
   - "agentic-factoryTests/Core/Sandbox/SandboxProcessRunnerTests.swift"
@@ -75,7 +76,7 @@ Provides 100% automated verification across Unit tests (`Swift Testing` framewor
 ## Key Suites
 * **Unit Tests (`agentic-factoryTests`):**
   * `Core/Persistence`: [`AppProfileStoreTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift), [`JSONLSessionEventStoreTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift)
-  * `Core/Sandbox`: [`SandboxTestSupport`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/SandboxTestSupport.swift), [`PathCanonicalizerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/PathCanonicalizerTests.swift), [`ScratchWorkspaceProviderTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/ScratchWorkspaceProviderTests.swift), [`WorkspaceSnapshotServiceTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/WorkspaceSnapshotServiceTests.swift), [`SeatbeltProfileBuilderTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/SeatbeltProfileBuilderTests.swift), [`CleanEnvironmentBuilderTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/CleanEnvironmentBuilderTests.swift), [`SandboxProcessRunnerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/SandboxProcessRunnerTests.swift)
+  * `Core/Sandbox`: [`SandboxTestSupport`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/SandboxTestSupport.swift), [`PathCanonicalizerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/PathCanonicalizerTests.swift), [`ScratchWorkspaceProviderTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/ScratchWorkspaceProviderTests.swift), [`WorkspaceSnapshotServiceTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/WorkspaceSnapshotServiceTests.swift), [`WorkspaceChangesScannerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/WorkspaceChangesScannerTests.swift), [`SeatbeltProfileBuilderTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/SeatbeltProfileBuilderTests.swift), [`CleanEnvironmentBuilderTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/CleanEnvironmentBuilderTests.swift), [`SandboxProcessRunnerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Sandbox/SandboxProcessRunnerTests.swift)
   * `Core/Runtime`: [`AgentKernelSessionStartTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Runtime/AgentKernelSessionStartTests.swift), [`SessionCatalogServiceTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Runtime/SessionCatalogServiceTests.swift)
   * `Core/Localization`: [`AppLanguageTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Localization/Models/AppLanguageTests.swift), [`LanguageManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Localization/Manager/LanguageManagerTests.swift)
   * `Core/Theme`: [`ThemeTypeTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift), [`ThemeManagerTests`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift)
