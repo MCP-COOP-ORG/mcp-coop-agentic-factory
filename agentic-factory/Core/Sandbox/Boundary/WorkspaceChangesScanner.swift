@@ -49,6 +49,7 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
         authority: WorkspaceAuthority
     ) -> WorkspaceChangesScanResult {
         let branchName = gitRunner.detectCurrentBranch(in: rootURL)
+        let unpushedCommits = collectUnpushedCommits(in: rootURL)
         let numstatMap = collectGitNumstat(in: rootURL)
         let statusOutput = gitRunner.runGit(
             subcommandArguments: [
@@ -63,6 +64,7 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
         guard statusOutput.isSuccess else {
             return WorkspaceChangesScanResult(
                 changedFiles: [],
+                unpushedCommits: unpushedCommits,
                 detectedBranchName: branchName,
                 isGitRepository: true,
                 securityWarnings: []
@@ -157,10 +159,157 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
         let sortedFiles = AgentChangedFileItem.sortDeterministically(changedFiles)
         return WorkspaceChangesScanResult(
             changedFiles: sortedFiles,
+            unpushedCommits: unpushedCommits,
             detectedBranchName: branchName,
             isGitRepository: true,
             securityWarnings: securityWarnings
         )
+    }
+
+    // MARK: - Безопасное чтение незапушенных коммитов Git (AC-9, AC-10)
+
+    /// Собирает список незапушенных локальных коммитов (`HEAD` сверху) со статистикой строк `+N / -M` (`AC-9`).
+    private func collectUnpushedCommits(in rootURL: URL) -> [AgentUnpushedCommitItem] {
+        let headVerify = gitRunner.runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandRevParse,
+                SandboxTokens.gitFlagVerify,
+                SandboxTokens.gitHeadRefLiteral
+            ],
+            in: rootURL
+        )
+        guard headVerify.isSuccess else {
+            return []
+        }
+
+        let revisionArguments = resolveUnpushedRevisionArguments(in: rootURL)
+        var logArguments = [SandboxTokens.gitSubcommandLog]
+        logArguments.append(contentsOf: revisionArguments)
+        logArguments.append(contentsOf: [
+            SandboxTokens.gitUnpushedCommitsMaxCountFlag,
+            SandboxTokens.gitUnpushedLogFormatFlag,
+            SandboxTokens.gitFlagNumstat
+        ])
+
+        let logOutput = gitRunner.runGit(subcommandArguments: logArguments, in: rootURL)
+        guard logOutput.isSuccess,
+              let rawLog = String(data: logOutput.stdout, encoding: .utf8),
+              !rawLog.isEmpty else {
+            return []
+        }
+
+        return parseUnpushedCommitsLog(rawLog)
+    }
+
+    private func resolveUnpushedRevisionArguments(in rootURL: URL) -> [String] {
+        let upstreamCheck = gitRunner.runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandRevParse,
+                SandboxTokens.gitFlagAbbrevRef,
+                SandboxTokens.gitFlagSymbolicFullName,
+                SandboxTokens.gitUpstreamRefExpression
+            ],
+            in: rootURL
+        )
+        if upstreamCheck.isSuccess, !upstreamCheck.stdoutUTF8.isEmpty {
+            return [SandboxTokens.gitUpstreamRangeToHead]
+        }
+
+        let remotesCheck = gitRunner.runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandForEachRef,
+                SandboxTokens.gitFlagCountOne,
+                SandboxTokens.gitRefsRemotesPrefix
+            ],
+            in: rootURL
+        )
+        if remotesCheck.isSuccess, !remotesCheck.stdoutUTF8.isEmpty {
+            return [
+                SandboxTokens.gitHeadRefLiteral,
+                SandboxTokens.gitFlagNot,
+                SandboxTokens.gitFlagRemotes
+            ]
+        }
+
+        return [SandboxTokens.gitHeadRefLiteral]
+    }
+
+    private func parseUnpushedCommitsLog(_ rawLog: String) -> [AgentUnpushedCommitItem] {
+        let records = rawLog.split(
+            separator: SandboxTokens.gitLogRecordSeparator,
+            omittingEmptySubsequences: true
+        )
+        var commits: [AgentUnpushedCommitItem] = []
+        commits.reserveCapacity(records.count)
+
+        for record in records {
+            let lines = record.split(
+                separator: Self.newlineCharacter,
+                omittingEmptySubsequences: true
+            )
+            guard let headerLine = lines.first else {
+                continue
+            }
+
+            let headerFields = headerLine.split(
+                separator: SandboxTokens.gitLogFieldSeparator,
+                maxSplits: SandboxTokens.gitLogHeaderFieldsCount - 1,
+                omittingEmptySubsequences: false
+            )
+            guard headerFields.count == SandboxTokens.gitLogHeaderFieldsCount else {
+                continue
+            }
+
+            let commitHash = String(headerFields[0])
+            let shortHash = String(headerFields[1])
+            let unixSeconds = TimeInterval(headerFields[2]) ?? 0
+            let subject = String(headerFields[3])
+            guard !commitHash.isEmpty else {
+                continue
+            }
+
+            var totalAdded = 0
+            var totalDeleted = 0
+
+            for line in lines.dropFirst() {
+                let columns = line.split(
+                    separator: Self.tabSeparatorCharacter,
+                    maxSplits: SandboxTokens.gitNumstatColumnsCount - 1,
+                    omittingEmptySubsequences: false
+                )
+                guard columns.count == SandboxTokens.gitNumstatColumnsCount else {
+                    continue
+                }
+                let counts = Self.parseNumstatLineCounts(
+                    addedText: columns[0],
+                    deletedText: columns[1]
+                )
+                totalAdded += counts.added
+                totalDeleted += counts.deleted
+            }
+
+            commits.append(
+                AgentUnpushedCommitItem(
+                    commitHash: commitHash,
+                    shortHash: shortHash,
+                    subject: subject,
+                    addedLines: totalAdded,
+                    deletedLines: totalDeleted,
+                    timestamp: Date(timeIntervalSince1970: unixSeconds)
+                )
+            )
+        }
+
+        return commits
+    }
+
+    private static func parseNumstatLineCounts(
+        addedText: Substring,
+        deletedText: Substring
+    ) -> (added: Int, deleted: Int) {
+        let added = addedText == SandboxTokens.gitBinaryNumstatMarker ? 0 : (Int(addedText) ?? 0)
+        let deleted = deletedText == SandboxTokens.gitBinaryNumstatMarker ? 0 : (Int(deletedText) ?? 0)
+        return (added, deleted)
     }
 
     private func collectGitNumstat(in rootURL: URL) -> [String: (added: Int, deleted: Int)] {
@@ -228,12 +377,10 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
                 continue
             }
 
-            let addedText = String(columns[0])
-            let deletedText = String(columns[1])
             let inlinePath = String(columns[2])
-
-            let added = addedText == SandboxTokens.gitBinaryNumstatMarker ? 0 : (Int(addedText) ?? 0)
-            let deleted = deletedText == SandboxTokens.gitBinaryNumstatMarker ? 0 : (Int(deletedText) ?? 0)
+            let counts = Self.parseNumstatLineCounts(addedText: columns[0], deletedText: columns[1])
+            let added = counts.added
+            let deleted = counts.deleted
 
             let resolvedPath: String
             if inlinePath.isEmpty {

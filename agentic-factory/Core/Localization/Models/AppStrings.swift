@@ -254,6 +254,23 @@ public enum AppStrings {
         )
     }
 
+    public static func inspectorChangesUnpushedCommitsHeader(count: Int) -> String {
+        let format = LanguageManager.shared.localized(
+            "inspector.changes.unpushedCommits.header",
+            defaultValue: "Unpushed Commits (%lld)",
+            comment: "Section subtitle for the 160pt Unpushed Commits area at the bottom of the Changes inspector tab"
+        )
+        return String(format: format, Int64(count))
+    }
+
+    public static var inspectorChangesWorkingTreeClean: String {
+        LanguageManager.shared.localized(
+            "inspector.changes.workingTreeClean",
+            defaultValue: "Working tree clean",
+            comment: "Placeholder shown in the top area of Changes inspector tab when all changes are committed and unpushed commits are listed below"
+        )
+    }
+
     public static var inspectorArtifactsSortPlanTitle: String {
         LanguageManager.shared.localized(
             "inspector.sort.artifacts.plan",

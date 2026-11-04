@@ -45,6 +45,12 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
     /// Колбэк выбора строки изменённого файла для открытия будущего `Diff Viewer Popover` (`AC-7`).
     public var onFileSelected: ((AgentChangedFileItem) -> Void)?
 
+    /// Список незапушенных локальных коммитов Git (`HEAD` сверху) для нижней секции `160pt` (`AC-9`, `AC-10`).
+    public private(set) var unpushedCommits: [AgentUnpushedCommitItem]
+
+    /// Состояние градиентного затухания краёв скролла для нижней секции незапушенных коммитов (`160pt`).
+    public private(set) var unpushedScrollFadeState = ScrollEdgeFadeState()
+
     public func normalizeGroupKey(_ rawKey: String) -> String {
         InspectorFileSyntaxTokens.normalizeDirectoryPath(rawKey)
     }
@@ -90,6 +96,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         pickerConfig: AppSegmentedPickerConfig = .sortBarIconOnly,
         initialCriterion: AgentChangeKind? = nil,
         initialFiles: [AgentChangedFileItem]? = nil,
+        initialUnpushedCommits: [AgentUnpushedCommitItem] = [],
         onSortChanged: ((AppSortOption<AgentChangeKind>) -> Void)? = nil
     ) {
         self.tabViewModel = InspectorTabFeatureViewModel(
@@ -102,6 +109,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
             onSortChanged: onSortChanged
         )
         self.customItemsStorage = initialFiles
+        self.unpushedCommits = initialUnpushedCommits
     }
 
     // MARK: - Управление раскрытием папок (по умолчанию все папки открыты)
@@ -134,9 +142,12 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         replaceStreamItems(newFiles)
     }
 
-    /// Синхронизирует список изменённых файлов с результатами сканера рабочей области и журнала `JSONL` (`AC-6`),
+    /// Синхронизирует список изменённых файлов (и опционально список незапушенных коммитов) с результатами сканера рабочей области и журнала `JSONL` (`AC-6`, `AC-9`, `AC-10`),
     /// сохраняя существующие `UUID` для файлов с тем же `directoryPath` и `fileName`, чтобы счётчики `EquatableView` обновлялись без пересоздания строк.
-    public func replaceWithRuntimeChanges(_ newFiles: [AgentChangedFileItem]) {
+    public func replaceWithRuntimeChanges(
+        _ newFiles: [AgentChangedFileItem],
+        unpushedCommits newUnpushedCommits: [AgentUnpushedCommitItem]? = nil
+    ) {
         let existingMap = Dictionary(
             (customItemsStorage ?? []).map { ($0.relativePath, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -151,6 +162,30 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
         if let selectedFileID, !resolvedFiles.contains(where: { $0.id == selectedFileID }) {
             self.selectedFileID = nil
         }
+        if let newUnpushedCommits {
+            unpushedCommits = newUnpushedCommits
+        }
+    }
+
+    /// Обновляет список незапушенных локальных коммитов для нижней секции `160pt` (`AC-9`, `AC-10`).
+    public func setUnpushedCommits(_ newCommits: [AgentUnpushedCommitItem]) {
+        guard unpushedCommits != newCommits else {
+            return
+        }
+        unpushedCommits = newCommits
+    }
+
+    /// Обновляет состояние скролл-маски для нижней секции незапушенных коммитов (`160pt`).
+    public func updateUnpushedScrollFadeState(_ newState: ScrollEdgeFadeState) {
+        guard unpushedScrollFadeState != newState else {
+            return
+        }
+        unpushedScrollFadeState = newState
+    }
+
+    /// Возвращает стабильный Accessibility ID для строки незапушенного коммита (`AC-10`).
+    public func unpushedRowAccessibilityID(for commit: AgentUnpushedCommitItem) -> String {
+        AppAccessibilityIDs.inspectorChangesUnpushedRow(commitHash: commit.shortHash)
     }
 
     /// Добавляет или обновляет запись об изменённом файле в указанной папке рабочей области (`AC-6`, `AC-7`).

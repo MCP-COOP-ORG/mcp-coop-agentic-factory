@@ -115,6 +115,21 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let gitPorcelainEntryMinLength: Int = 3
     public static let gitPorcelainPathOffset: Int = 3
     public static let gitNumstatColumnsCount: Int = 3
+    public static let gitSubcommandLog = "log"
+    public static let gitSubcommandForEachRef = "for-each-ref"
+    public static let gitFlagSymbolicFullName = "--symbolic-full-name"
+    public static let gitFlagVerify = "--verify"
+    public static let gitFlagNot = "--not"
+    public static let gitFlagRemotes = "--remotes"
+    public static let gitFlagCountOne = "--count=1"
+    public static let gitRefsRemotesPrefix = "refs/remotes"
+    public static let gitUpstreamRefExpression = "@{u}"
+    public static let gitUpstreamRangeToHead = "@{u}..HEAD"
+    public static let gitUnpushedCommitsMaxCountFlag = "--max-count=50"
+    public static let gitUnpushedLogFormatFlag = "--format=%x1e%H%x1f%h%x1f%ct%x1f%s"
+    public static let gitLogRecordSeparator: Character = "\u{001E}"
+    public static let gitLogFieldSeparator: Character = "\u{001F}"
+    public static let gitLogHeaderFieldsCount: Int = 4
     public static let snapshotNameSeparator = "-"
 
     private static let millisecondsPerSecond: Int64 = 1_000

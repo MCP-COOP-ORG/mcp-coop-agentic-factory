@@ -54,6 +54,12 @@ struct AgentChangesViewModelTests {
     private static let upsertUpdatedDeletedLines = 6
     private static let ignoredBlankAddedLines = 10
     private static let sampleWorkspaceRootPath = "/tmp/mcp-coop-workspace"
+    private static let firstCommitHash = "cad7456111111111111111111111111111111111"
+    private static let firstCommitShortHash = "cad7456"
+    private static let firstCommitSubject = "refactor(changes): unify diff line stats"
+    private static let secondCommitHash = "eaabeec222222222222222222222222222222222"
+    private static let secondCommitSubject = "feat(changes): implement inspector changes"
+    private static let expectedTwoCommitsCount = 2
 
     @Test("Enforces diff line count invariants for Added (+N only), Modified (+N/-M), and Deleted (-M only) files, extracts file extension with dot, and provides clean tooltips")
     func diffLineCountInvariantsExtensionAndTooltips() {
@@ -311,5 +317,41 @@ struct AgentChangesViewModelTests {
         viewModel.replaceWithRuntimeChanges([otherItem])
         #expect(viewModel.files.map(\.fileName) == [Self.secondRuntimeFileName])
         #expect(viewModel.selectedFileID == nil)
+    }
+
+    @Test("AC-9 & AC-10: Unpushed commits state, AgentDiffLineMetricsItem formatting, and row accessibility IDs")
+    func unpushedCommitsStateAndDiffFormatting() {
+        let viewModel = AgentChangesViewModel()
+        #expect(viewModel.unpushedCommits.isEmpty)
+
+        let firstCommit = AgentUnpushedCommitItem(
+            commitHash: Self.firstCommitHash,
+            subject: Self.firstCommitSubject,
+            addedLines: Self.sampleModifiedAddedLines,
+            deletedLines: Self.sampleModifiedDeletedLines
+        )
+        let secondCommit = AgentUnpushedCommitItem(
+            commitHash: Self.secondCommitHash,
+            subject: Self.secondCommitSubject,
+            addedLines: Self.sampleAddedLines,
+            deletedLines: .zero
+        )
+
+        #expect(firstCommit.shortHash == Self.firstCommitShortHash)
+        #expect(firstCommit.showsDiffSeparator)
+        #expect(firstCommit.formattedDiffSummary == Self.expectedFormattedModifiedSummary)
+        #expect(!secondCommit.showsDiffSeparator)
+        #expect(secondCommit.formattedDiffSummary == Self.expectedFormattedAdded)
+
+        viewModel.replaceWithRuntimeChanges([], unpushedCommits: [firstCommit, secondCommit])
+        #expect(viewModel.files.isEmpty)
+        #expect(viewModel.unpushedCommits.count == Self.expectedTwoCommitsCount)
+        #expect(
+            viewModel.unpushedRowAccessibilityID(for: firstCommit)
+                == AppAccessibilityIDs.inspectorChangesUnpushedRow(commitHash: Self.firstCommitShortHash)
+        )
+
+        viewModel.setUnpushedCommits([])
+        #expect(viewModel.unpushedCommits.isEmpty)
     }
 }

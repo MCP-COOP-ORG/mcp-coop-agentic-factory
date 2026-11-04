@@ -60,6 +60,13 @@ struct WorkspaceChangesScannerTests {
     private static let twoLines: Int = 2
     private static let threeLines: Int = 3
     private static let fourLines: Int = 4
+    private static let secondCommitMessage = "feat: add second local commit"
+    private static let gitBareFlag = "--bare"
+    private static let gitRemoteSubcommand = "remote"
+    private static let gitRemoteAddAction = "add"
+    private static let gitOriginRemoteName = "origin"
+    private static let gitPushSubcommand = "push"
+    private static let gitSetUpstreamFlag = "-u"
 
     @Test("AC-4: SafeGitCommandRunner detects Git repositories, resolves active branch name, and executes commands in sterile environment")
     func safeGitCommandRunnerDetectsRepositoryAndBranch() throws {
@@ -376,5 +383,89 @@ struct WorkspaceChangesScannerTests {
             }
             return false
         })
+    }
+
+    @Test("AC-9: WorkspaceChangesScanner collects unpushed commits with +N / -M line stats for local and upstream-tracked repositories")
+    func gitRepositoryScanCollectsUnpushedCommitsWithLineStats() async throws {
+        guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
+            return
+        }
+
+        let repoURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testPrefix)
+        let bareRemoteURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: repoURL)
+            try? FileManager.default.removeItem(at: bareRemoteURL)
+        }
+
+        // 1. Инициализируем локальный репозиторий с первым коммитом (+3 / 0)
+        let mainServiceURL = repoURL.appendingPathComponent(Self.modifiedRelativePath)
+        try FileManager.default.createDirectory(
+            at: mainServiceURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data(Self.initialMainServiceContent.utf8).write(to: mainServiceURL)
+        try SandboxTestSupport.initializeGitRepository(
+            at: repoURL,
+            commitAllInitialFiles: true
+        )
+
+        let authority = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: repoURL.path),
+            rootDirectoryURL: repoURL,
+            capabilities: .defaultProjectCapabilities
+        )
+        let scanner = WorkspaceChangesScanner()
+
+        // В локальном репозитории без remote первый коммит отображается как незапушенный
+        let localOnlyResult = await scanner.scanChanges(for: authority)
+        #expect(localOnlyResult.unpushedCommits.count == Self.oneLine)
+        #expect(localOnlyResult.unpushedCommits.first?.subject == SandboxTestSupport.initialCommitMessage)
+        #expect(localOnlyResult.unpushedCommits.first?.addedLines == Self.threeLines)
+        #expect(localOnlyResult.unpushedCommits.first?.deletedLines == Self.zeroLines)
+
+        // 2. Создаём bare-репозиторий origin и пушим первый коммит с установкой upstream (-u)
+        try SandboxTestSupport.runHostGit(
+            arguments: [SandboxTestSupport.gitInitSubcommand, Self.gitBareFlag, SandboxTestSupport.gitQuietFlag],
+            in: bareRemoteURL
+        )
+        try SandboxTestSupport.runHostGit(
+            arguments: [Self.gitRemoteSubcommand, Self.gitRemoteAddAction, Self.gitOriginRemoteName, bareRemoteURL.path],
+            in: repoURL
+        )
+        let branchName = localOnlyResult.detectedBranchName ?? SandboxTokens.gitFallbackDefaultBranchName
+        try SandboxTestSupport.runHostGit(
+            arguments: [Self.gitPushSubcommand, SandboxTestSupport.gitQuietFlag, Self.gitSetUpstreamFlag, Self.gitOriginRemoteName, branchName],
+            in: repoURL
+        )
+
+        // После git push список незапушенных коммитов обязан стать пустым
+        let pushedResult = await scanner.scanChanges(for: authority)
+        #expect(pushedResult.unpushedCommits.isEmpty)
+
+        // 3. Делаем новый локальный коммит (+2 / -1) поверх запушенного HEAD
+        try Data(Self.updatedMainServiceContent.utf8).write(to: mainServiceURL)
+        try SandboxTestSupport.runHostGit(
+            arguments: [SandboxTestSupport.gitAddSubcommand, Self.modifiedRelativePath],
+            in: repoURL
+        )
+        try SandboxTestSupport.runHostGit(
+            arguments: [
+                SandboxTestSupport.gitCommitSubcommand,
+                SandboxTestSupport.gitQuietFlag,
+                SandboxTestSupport.gitCommitMessageFlag,
+                Self.secondCommitMessage
+            ],
+            in: repoURL
+        )
+
+        let unpushedAfterSecondCommit = await scanner.scanChanges(for: authority)
+        #expect(unpushedAfterSecondCommit.changedFiles.isEmpty)
+        #expect(unpushedAfterSecondCommit.unpushedCommits.count == Self.oneLine)
+        #expect(unpushedAfterSecondCommit.unpushedCommits.first?.subject == Self.secondCommitMessage)
+        #expect(unpushedAfterSecondCommit.unpushedCommits.first?.addedLines == Self.twoLines)
+        #expect(unpushedAfterSecondCommit.unpushedCommits.first?.deletedLines == Self.oneLine)
+        #expect((unpushedAfterSecondCommit.unpushedCommits.first?.shortHash.count ?? Self.zeroLines) >= AgentChangeSyntaxTokens.commitShortHashMaxLength)
     }
 }

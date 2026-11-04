@@ -46,9 +46,9 @@ relations:
 # Contract: `Inspector -> Changes`, 2026 Safe Diff Scanner & `Branch / New Worktree` Selector (`contract:runtime.inspector-changes-worktree`)
 
 ## Purpose
-Defines the Spec-Driven Development (SDD) acceptance criteria (`AC-1 .. AC-8`) for replacing mock fixtures in `Inspector -> Changes` with real session-scoped file change tracking (`A -> Z` directory and file ordering), introducing the `Branch / Work in a New Worktree` selector pill and popover above `PromptComposerView`, enforcing 2026 security controls in `SafeGitCommandRunner` and `WorkspaceChangesScanner`, and preparing the domain contract for the upcoming Diff Viewer Popover.
+Defines the Spec-Driven Development (SDD) acceptance criteria (`AC-1 .. AC-10`) for replacing mock fixtures in `Inspector -> Changes` with real session-scoped file change tracking (`A -> Z` directory and file ordering), introducing the `Branch / Work in a New Worktree` selector pill and popover above `PromptComposerView`, enforcing 2026 security controls in `SafeGitCommandRunner` and `WorkspaceChangesScanner`, displaying the `160pt` scrollable `Unpushed Commits (N)` section at the bottom of `Inspector -> Changes`, and preparing the domain contract for the upcoming Diff Viewer Popover.
 
-## Specification Acceptance Criteria (`AC-1 .. AC-8`)
+## Specification Acceptance Criteria (`AC-1 .. AC-10`)
 * **`AC-1` (Honest `Inspector -> Changes` Without Runtime Mocks & Deterministic `A -> Z` Ordering)**:
   - `AgentChangesViewModel.makeDefaultSampleItems()` returns `[]` in runtime (`AgentChangeSampleCatalog` is reserved for `#Preview` and explicit test injection).
   - Directory groups (`filteredGroups`) are sorted alphabetically (`localizedStandardCompare`, `A -> Z`), and files within each directory group (`group.files`) are sorted alphabetically (`localizedStandardCompare`, `A -> Z`).
@@ -72,3 +72,11 @@ Defines the Spec-Driven Development (SDD) acceptance criteria (`AC-1 .. AC-8`) f
   - `AgentChangedFileItem` carries `actorTag` and `workspaceRootPath: String?`, and `AgentChangesViewModel` / `AgentChangedFileRowView` expose `selectedFileID: UUID?` and `onFileSelected: ((AgentChangedFileItem) -> Void)?` for the next task.
 * **`AC-8` (Clean Code, Zero Magic Tokens & Verification)**:
   - 100% centralized tokens (`SandboxTokens`, `AppSymbols`, `ThemeDimensions`, `AppStrings`, `Localizable.xcstrings`, `AppAccessibilityIDs`, `UITestTokens`), strict `Domain <- Core <- Features` boundaries, `0 errors, 0 warnings` in `BuildProject(buildForTesting: true)`, and full Unit + UI test coverage.
+* **`AC-9` (Safe Unpushed Git Commits Scanner with `+N / -M` Line Stats)**:
+  - `WorkspaceChangesScanner` populates `WorkspaceChangesScanResult.unpushedCommits: [AgentUnpushedCommitItem]` ordered newest-first (`HEAD` at top) using `SafeGitCommandRunner`.
+  - Supports three Git repository states: branch with upstream (`@{u}..HEAD`), branch/worktree in a repository with remotes but no upstream (`HEAD --not --remotes`), and local-only Git repository without remotes (`HEAD`, up to `50` commits).
+  - Aggregates total `addedLines` (`+N`) and `deletedLines` (`-M`) per commit from `--numstat` and shares diff-stat formatting with `AgentChangedFileItem` via `AgentDiffLineMetricsItem` (`100% DRY`).
+* **`AC-10` (Bottom `160pt` Scrollable `Unpushed Commits (N)` Section in `Inspector -> Changes`)**:
+  - When `!viewModel.unpushedCommits.isEmpty`, `AgentChangesView` renders a bottom section of fixed height `160pt` (`unpushedCommitsSectionHeight`) separated by `AppDivider(.horizontal)` with the subtitle `Unpushed Commits (N)` / `Незапушенные коммиты (N)` and a vertical `ScrollView`.
+  - When `unpushedCommits.isEmpty`, the bottom section is hidden so no vertical space is wasted. When `filteredGroups.isEmpty` and `!unpushedCommits.isEmpty`, the bottom `160pt` section remains visible below the working-tree area.
+  - Each commit row (`AgentUnpushedCommitRowView`) displays the commit icon (`AppSymbols.gitCommit`), 7-char monospaced `shortHash`, single-line truncated `subject` with full tooltip, and the shared `AgentDiffLineStatsPairView` (`+N / -M`).

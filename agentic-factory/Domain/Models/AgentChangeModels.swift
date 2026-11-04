@@ -26,6 +26,50 @@ nonisolated public enum AgentChangeSyntaxTokens: Sendable {
     public static let addedLinesPrefix = "+"
     public static let deletedLinesPrefix = "-"
     public static let diffCountSeparator = "/"
+    public static let commitShortHashMaxLength: Int = 7
+    public static let commitTooltipSeparator = " — "
+}
+
+/// Единый доменный контракт любой сущности, обладающей счётчиками добавленных (`+N`) и удалённых (`-M`) строк диффа (`AgentChangedFileItem`, `AgentUnpushedCommitItem` — `100% DRY`).
+nonisolated public protocol AgentDiffLineMetricsItem: Sendable {
+    /// Количество добавленных строк (`>= 0`).
+    var addedLines: Int { get }
+    /// Количество удалённых строк (`>= 0`).
+    var deletedLines: Int { get }
+}
+
+nonisolated public extension AgentDiffLineMetricsItem {
+    /// Независимый `Equatable`-счётчик добавленных строк (`+N`) для точечной перерисовки в UI.
+    var addedStat: AgentDiffLineStat {
+        .added(addedLines)
+    }
+
+    /// Независимый `Equatable`-счётчик удалённых строк (`-M`) для точечной перерисовки в UI.
+    var deletedStat: AgentDiffLineStat {
+        .deleted(deletedLines)
+    }
+
+    /// Форматированная строка добавленных линий (`+64`) или `nil`, если добавлений нет.
+    var formattedAddedLines: String? {
+        addedStat.formattedText
+    }
+
+    /// Форматированная строка удалённых линий (`-7`) или `nil`, если удалений нет.
+    var formattedDeletedLines: String? {
+        deletedStat.formattedText
+    }
+
+    /// Показывать ли разделитель `/` между зелёным (`+N`) и красным (`-M`) счётчиками.
+    var showsDiffSeparator: Bool {
+        addedStat.isVisible && deletedStat.isVisible
+    }
+
+    /// Краткая сводка диффа (`+64`, `+18/-7` или `-29`).
+    var formattedDiffSummary: String {
+        [formattedAddedLines, formattedDeletedLines]
+            .compactMap { $0 }
+            .joined(separator: AgentChangeSyntaxTokens.diffCountSeparator)
+    }
 }
 
 /// Тип счётчика строк диффа у изменённого файла (`+N` добавленных или `-M` удалённых).
@@ -83,7 +127,7 @@ nonisolated public struct AgentDiffLineStat: Sendable, Equatable, Hashable, Coda
 /// - для `.added` учитываются только добавленные строки (`deletedLines == 0`),
 /// - для `.deleted` учитываются только удалённые строки (`addedLines == 0`),
 /// - для `.modified` допускаются и добавленные (`+N`), и удалённые (`-M`) строки.
-nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileNamedItem, Sendable, Equatable, Hashable, Codable {
+nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, InspectorFileNamedItem, AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
     public let id: UUID
     /// Относительный путь к папке рабочей области без завершающего слэша (например, `Features/Inspector/Views`).
     public let directoryPath: String
@@ -104,16 +148,6 @@ nonisolated public struct AgentChangedFileItem: InspectorCriterionAssociable, In
 
     /// Соответствие `InspectorCriterionAssociable`: критерием фильтрации файла выступает его `kind`.
     public var criterion: AgentChangeKind { kind }
-
-    /// Независимый `Equatable`-счётчик добавленных строк (`+N`) для точечной перерисовки в UI.
-    public var addedStat: AgentDiffLineStat {
-        .added(addedLines)
-    }
-
-    /// Независимый `Equatable`-счётчик удалённых строк (`-M`) для точечной перерисовки в UI.
-    public var deletedStat: AgentDiffLineStat {
-        .deleted(deletedLines)
-    }
 
     /// Полный относительный путь к файлу внутри рабочей области (`directoryPath/fileName`).
     public var relativePath: String {
@@ -218,5 +252,48 @@ nonisolated public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equ
     ) {
         self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
         self.files = files
+    }
+}
+
+/// Неизменяемая доменная модель одного незапушенного локального Git-коммита (`Unpushed Commit` — `AC-9`, `AC-10`).
+/// Отображается в нижней скроллируемой секции (`160pt`) вкладки `Inspector -> Changes` и переиспользует
+/// единый протокол счётчиков строк диффа `AgentDiffLineMetricsItem` (`+N / -M`, `100% DRY`).
+nonisolated public struct AgentUnpushedCommitItem: Identifiable, AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
+    /// Полный SHA-1/SHA-256 хэш коммита (стабильный `Identifiable.id`).
+    public let id: String
+    /// Короткий 7-символьный хэш коммита (например, `cad7456`).
+    public let shortHash: String
+    /// Заголовок коммита (первая строка commit message).
+    public let subject: String
+    /// Суммарное количество добавленных строк по всем файлам коммита (`>= 0`).
+    public let addedLines: Int
+    /// Суммарное количество удалённых строк по всем файлам коммита (`>= 0`).
+    public let deletedLines: Int
+    /// Временная метка создания коммита.
+    public let timestamp: Date
+
+    /// Полный текст всплывающей подсказки (`.help(...)`) для строки коммита (`shortHash — subject`).
+    public var fullTooltipText: String {
+        "\(shortHash)\(AgentChangeSyntaxTokens.commitTooltipSeparator)\(subject)"
+    }
+
+    public init(
+        commitHash: String,
+        shortHash: String? = nil,
+        subject: String,
+        addedLines: Int = 0,
+        deletedLines: Int = 0,
+        timestamp: Date = Date()
+    ) {
+        let trimmedHash = commitHash.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.id = trimmedHash
+        let resolvedShort = (shortHash?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap {
+            $0.isEmpty ? nil : $0
+        } ?? String(trimmedHash.prefix(AgentChangeSyntaxTokens.commitShortHashMaxLength))
+        self.shortHash = resolvedShort
+        self.subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.addedLines = max(0, addedLines)
+        self.deletedLines = max(0, deletedLines)
+        self.timestamp = timestamp
     }
 }

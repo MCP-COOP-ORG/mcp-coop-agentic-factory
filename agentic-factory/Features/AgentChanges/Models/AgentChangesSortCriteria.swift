@@ -110,27 +110,3 @@ extension AgentChangeKind: InspectorSortCriterion {
         )
     }
 }
-
-public extension AgentChangedFileItem {
-    /// Форматированная строка добавленных линий (`+64`) или `nil`, если добавлений нет.
-    var formattedAddedLines: String? {
-        addedStat.formattedText
-    }
-
-    /// Форматированная строка удалённых линий (`-7`) или `nil`, если удалений нет.
-    var formattedDeletedLines: String? {
-        deletedStat.formattedText
-    }
-
-    /// Показывать ли разделитель `/` между зелёным (`+N`) и красным (`-M`) счётчиками.
-    var showsDiffSeparator: Bool {
-        addedStat.isVisible && deletedStat.isVisible
-    }
-
-    /// Краткая сводка диффа (`+64`, `+18/-7` или `-29`).
-    var formattedDiffSummary: String {
-        [formattedAddedLines, formattedDeletedLines]
-            .compactMap { $0 }
-            .joined(separator: AgentChangeSyntaxTokens.diffCountSeparator)
-    }
-}

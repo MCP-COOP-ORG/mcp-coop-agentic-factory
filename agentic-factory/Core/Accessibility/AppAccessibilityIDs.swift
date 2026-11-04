@@ -225,6 +225,15 @@ nonisolated public enum AppAccessibilityIDs {
     public static let inspectorChangesRowAdded = "inspector.changes.row.added"
     public static let inspectorChangesRowModified = "inspector.changes.row.modified"
     public static let inspectorChangesRowDeleted = "inspector.changes.row.deleted"
+    public static let inspectorChangesWorkingTreeCleanLabel = "inspector.changes.workingTreeClean"
+    public static let inspectorChangesUnpushedSection = "inspector.changes.unpushed.section"
+    public static let inspectorChangesUnpushedHeader = "inspector.changes.unpushed.header"
+    public static let inspectorChangesUnpushedScrollView = "inspector.changes.unpushed.scrollView"
+    public static let inspectorChangesUnpushedRowPrefix = "inspector.changes.unpushed.row."
+
+    public static func inspectorChangesUnpushedRow(commitHash: String) -> String {
+        "\(inspectorChangesUnpushedRowPrefix)\(commitHash)"
+    }
 
     // MARK: - Вкладка Инспектора «Artifacts» (AgentArtifacts)
     public static let inspectorArtifactsSortBar = "inspector.artifacts.sortBar"

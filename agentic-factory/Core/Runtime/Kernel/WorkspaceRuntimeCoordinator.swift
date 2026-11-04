@@ -60,6 +60,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Актуальный список изменённых файлов активной сессии для вкладки `Inspector -> Changes` (`AC-1`, `AC-4`, `AC-6`).
     public private(set) var activeSessionChangedFiles: [AgentChangedFileItem] = []
 
+    /// Актуальный список незапушенных локальных коммитов активной сессии для нижней секции `Inspector -> Changes` (`AC-9`, `AC-10`).
+    public private(set) var activeSessionUnpushedCommits: [AgentUnpushedCommitItem] = []
+
     /// Последние решения цепочки хуков (`SessionStart` / `UserPromptSubmit`).
     public private(set) var lastHookDecisions: [AgentHookDecision] = []
 
@@ -74,6 +77,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Колбэк полной замены списка изменённых файлов во вкладке `Inspector -> Changes` (`AC-1`, `AC-4`, `AC-6`).
     public var onSessionChangesReplaced: (([AgentChangedFileItem]) -> Void)?
+
+    /// Колбэк синхронизации списка незапушенных коммитов в нижней секции вкладки `Inspector -> Changes` (`AC-9`, `AC-10`).
+    public var onSessionUnpushedCommitsReplaced: (([AgentUnpushedCommitItem]) -> Void)?
 
     /// Колбэк синхронизации активного паспорта `WorkspaceAuthority` и списка проектов с селектором ветки и `Worktree` над `PromptComposerView` (`AC-2`, `AC-3`).
     public var onActiveAuthorityDidChange: ((WorkspaceAuthority?, [ProjectResourceConfig]) -> Void)?
@@ -655,7 +661,9 @@ public final class WorkspaceRuntimeCoordinator {
     public func refreshActiveSessionChanges() async {
         guard let authority = activeAuthority else {
             activeSessionChangedFiles = []
+            activeSessionUnpushedCommits = []
             onSessionChangesReplaced?([])
+            onSessionUnpushedCommitsReplaced?([])
             return
         }
 
@@ -679,7 +687,9 @@ public final class WorkspaceRuntimeCoordinator {
             workspaceRootPath: authority.rootDirectoryPath
         )
         activeSessionChangedFiles = mergedFiles
+        activeSessionUnpushedCommits = scanResult.unpushedCommits
         onSessionChangesReplaced?(mergedFiles)
+        onSessionUnpushedCommitsReplaced?(scanResult.unpushedCommits)
 
         var emittedSet = emittedSecurityWarningsBySession[authority.sessionID] ?? []
         for warning in scanResult.securityWarnings where emittedSet.insert(warning).inserted {

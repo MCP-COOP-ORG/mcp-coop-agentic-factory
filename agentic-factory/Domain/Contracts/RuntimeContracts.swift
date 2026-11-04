@@ -105,10 +105,12 @@ nonisolated public enum WorkspaceChangeSecurityWarning: Sendable, Equatable, Has
     case symlinkEscapeBlocked(path: String)
 }
 
-/// Результат безопасного сканирования изменений рабочей области сессии (`WorkspaceChangesScanning` — `AC-4`, `AC-5`).
+/// Результат безопасного сканирования изменений рабочей области сессии (`WorkspaceChangesScanning` — `AC-4`, `AC-5`, `AC-9`).
 nonisolated public struct WorkspaceChangesScanResult: Sendable, Equatable {
     /// Детерминированный список обнаруженных изменённых файлов внутри рабочей области сессии.
     public let changedFiles: [AgentChangedFileItem]
+    /// Список незапушенных локальных коммитов Git в порядке от новейшего к более старым (`HEAD` сверху — `AC-9`, `AC-10`).
+    public let unpushedCommits: [AgentUnpushedCommitItem]
     /// Обнаруженное имя активной Git-ветки (если рабочая область является Git-репозиторием).
     public let detectedBranchName: String?
     /// Является ли рабочая область Git-репозиторием (или `git worktree`).
@@ -118,11 +120,13 @@ nonisolated public struct WorkspaceChangesScanResult: Sendable, Equatable {
 
     public init(
         changedFiles: [AgentChangedFileItem] = [],
+        unpushedCommits: [AgentUnpushedCommitItem] = [],
         detectedBranchName: String? = nil,
         isGitRepository: Bool = false,
         securityWarnings: [WorkspaceChangeSecurityWarning] = []
     ) {
         self.changedFiles = changedFiles
+        self.unpushedCommits = unpushedCommits
         self.detectedBranchName = detectedBranchName
         self.isGitRepository = isGitRepository
         self.securityWarnings = securityWarnings

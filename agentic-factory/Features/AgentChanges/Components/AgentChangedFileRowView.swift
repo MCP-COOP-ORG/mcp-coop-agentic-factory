@@ -45,6 +45,37 @@ public struct AgentDiffLineStatView: View, Equatable {
     }
 }
 
+/// Единый переиспользуемый блок парных счётчиков диффа (`+N / -M`) справа в строке файла или незапушенного коммита (`100% DRY`).
+public struct AgentDiffLineStatsPairView<Item: AgentDiffLineMetricsItem>: View {
+    public let item: Item
+
+    @Environment(\.theme) private var theme
+
+    public init(item: Item) {
+        self.item = item
+    }
+
+    public var body: some View {
+        HStack(alignment: .center, spacing: theme.dimensions.iconGroupSpacing) {
+            EquatableView(
+                content: AgentDiffLineStatView(stat: item.addedStat)
+            )
+
+            if item.showsDiffSeparator {
+                Text(AgentChangeSyntaxTokens.diffCountSeparator)
+                    .font(theme.typography.logActorBadge)
+                    .foregroundStyle(theme.textMuted)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityHidden(true)
+            }
+
+            EquatableView(
+                content: AgentDiffLineStatView(stat: item.deletedStat)
+            )
+        }
+    }
+}
+
 /// Отдельный изолированный `Equatable`-компонент заголовка файла (иконка статуса изменения `18pt` в стиле Xcode `A` / `M` / `D` слева
 /// + общий `InspectorFileNameTextView` с подсветкой расширения `.ext` цветом `statusWarning`).
 /// Не перерисовывается, если у файла изменились только счётчики добавленных или удалённых строк (`+N` / `-M`).
@@ -133,27 +164,57 @@ public struct AgentChangedFileRowView: View {
                 )
             )
 
-            HStack(alignment: .center, spacing: dimensions.iconGroupSpacing) {
-                EquatableView(
-                    content: AgentDiffLineStatView(stat: item.addedStat)
-                )
-
-                if item.showsDiffSeparator {
-                    Text(AgentChangeSyntaxTokens.diffCountSeparator)
-                        .font(theme.typography.logActorBadge)
-                        .foregroundStyle(theme.textMuted)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .accessibilityHidden(true)
-                }
-
-                EquatableView(
-                    content: AgentDiffLineStatView(stat: item.deletedStat)
-                )
-            }
+            AgentDiffLineStatsPairView(item: item)
         }
         .inspectorInteractiveFileRowChrome(isHovered: $isHovered, isSelected: isSelected)
         .onTapGesture {
             onSelect?()
         }
+    }
+}
+
+/// Изолированный UI-компонент одной строки незапушенного коммита в нижней секции (`160pt`) вкладки `Inspector -> Changes` (`AC-9`, `AC-10`).
+/// Переиспользует `AgentDiffLineStatsPairView` (`+N / -M`), `AppTruncatedTextView` и `.inspectorInteractiveFileRowChrome(...)` (`100% DRY`).
+public struct AgentUnpushedCommitRowView: View {
+    public let item: AgentUnpushedCommitItem
+    public let accessibilityID: String
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
+
+    public init(
+        item: AgentUnpushedCommitItem,
+        accessibilityID: String
+    ) {
+        self.item = item
+        self.accessibilityID = accessibilityID
+    }
+
+    public var body: some View {
+        let dimensions = theme.dimensions
+
+        HStack(alignment: .center, spacing: dimensions.inspectorLogRowItemSpacing) {
+            Image(systemName: AppSymbols.gitCommit)
+                .font(theme.typography.logMessage)
+                .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
+                .frame(width: dimensions.inspectorChangesFileIconWidth, alignment: .center)
+                .accessibilityHidden(true)
+
+            Text(item.shortHash)
+                .font(theme.typography.logActorBadge)
+                .foregroundStyle(theme.textMuted)
+                .fixedSize(horizontal: true, vertical: false)
+
+            AppTruncatedTextView(
+                item.subject,
+                font: theme.typography.logMessage,
+                foregroundStyle: isHovered ? theme.textPrimary : theme.textSecondary,
+                tooltipText: item.fullTooltipText,
+                accessibilityID: accessibilityID
+            )
+
+            AgentDiffLineStatsPairView(item: item)
+        }
+        .inspectorInteractiveFileRowChrome(isHovered: $isHovered)
     }
 }

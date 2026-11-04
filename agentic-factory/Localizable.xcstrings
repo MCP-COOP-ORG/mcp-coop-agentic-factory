@@ -320,6 +320,42 @@
         }
       }
     },
+    "inspector.changes.unpushedCommits.header" : {
+      "comment" : "Section subtitle for the 160pt Unpushed Commits area at the bottom of the Changes inspector tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpushed Commits (%lld)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Незапушенные коммиты (%lld)"
+          }
+        }
+      }
+    },
+    "inspector.changes.workingTreeClean" : {
+      "comment" : "Placeholder shown in the top area of Changes inspector tab when all changes are committed and unpushed commits are listed below",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working tree clean"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет незакоммиченных изменений"
+          }
+        }
+      }
+    },
     "inspector.sort.logs.info" : {
       "comment" : "Sort/filter criterion title for Info logs in the Logs inspector tab",
       "extractionState" : "manual",

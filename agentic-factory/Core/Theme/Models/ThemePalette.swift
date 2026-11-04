@@ -259,6 +259,10 @@ public struct ThemeDimensions: Sendable {
         public let changesFileRowVerticalPadding: CGFloat = 6
         public let changesFileIconWidth: CGFloat = 14
         public let changesStatusBadgeIconWidth: CGFloat = 22
+        public let unpushedCommitsSectionHeight: CGFloat = 160
+        public let unpushedCommitsHeaderTopPadding: CGFloat = 8
+        public let unpushedCommitsHeaderBottomPadding: CGFloat = 4
+        public let unpushedCommitsRowSpacing: CGFloat = 2
         public let listScrollFadeHeight: CGFloat = 18
         public let segmentedSortIconSlotWidth: CGFloat = 34
         public let segmentedSortIconSlotHeight: CGFloat = 24

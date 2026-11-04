@@ -163,6 +163,11 @@ enum UITestTokens {
         static let inspectorChangesRowAdded = "inspector.changes.row.added"
         static let inspectorChangesRowModified = "inspector.changes.row.modified"
         static let inspectorChangesRowDeleted = "inspector.changes.row.deleted"
+        static let inspectorChangesWorkingTreeCleanLabel = "inspector.changes.workingTreeClean"
+        static let inspectorChangesUnpushedSection = "inspector.changes.unpushed.section"
+        static let inspectorChangesUnpushedHeader = "inspector.changes.unpushed.header"
+        static let inspectorChangesUnpushedScrollView = "inspector.changes.unpushed.scrollView"
+        static let inspectorChangesUnpushedRowPrefix = "inspector.changes.unpushed.row."
 
         // MARK: Вкладка Инспектора «Artifacts» (AgentArtifacts)
         static let inspectorArtifactsSortBar = "inspector.artifacts.sortBar"

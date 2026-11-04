@@ -157,6 +157,9 @@ private struct RootSplitView: View {
         coordinator.onSessionChangesReplaced = { [weak inspectorVM] files in
             inspectorVM?.changesViewModel.replaceWithRuntimeChanges(files)
         }
+        coordinator.onSessionUnpushedCommitsReplaced = { [weak inspectorVM] commits in
+            inspectorVM?.changesViewModel.setUnpushedCommits(commits)
+        }
         coordinator.onActiveAuthorityDidChange = { [weak workspaceVM] authority, projects in
             workspaceVM?.applyCheckoutAuthority(authority, projects: projects)
         }
