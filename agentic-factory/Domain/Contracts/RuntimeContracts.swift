@@ -297,7 +297,30 @@ nonisolated public protocol LLMKeychainStoring: Sendable {
     func deleteAPIKey(forModelID modelID: UUID) throws
 }
 
-/// Контракт клиента потокового вывода ответов LLM по протоколам SSE (`OpenAI-compatible` / `Anthropic Messages` — `AC-5`).
+/// Контракт клиента потокового вывода ответов LLM по протоколам SSE (`OpenAI-compatible` / `Anthropic Messages` — `AC-3`, `AC-5`).
 nonisolated public protocol LLMStreamingClientProtocol: Sendable {
     func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error>
+    func streamChatEvents(request: LLMChatRequest) -> AsyncThrowingStream<LLMStreamEvent, any Error>
+}
+
+nonisolated public extension LLMStreamingClientProtocol {
+    /// Дефолтный мост для моков и клиентов, возвращающих только текстовые чанки (`OCP`).
+    func streamChatEvents(request: LLMChatRequest) -> AsyncThrowingStream<LLMStreamEvent, any Error> {
+        let baseStream = streamChat(request: request)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await chunk in baseStream {
+                        continuation.yield(.textDelta(chunk))
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
+            }
+        }
+    }
 }

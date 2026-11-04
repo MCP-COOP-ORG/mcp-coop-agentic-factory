@@ -1,0 +1,94 @@
+//
+//  AgentToolContracts.swift
+//  MCP Coop: Agentic Factory
+//  Domain/Contracts
+//  Чистые доменные контракты контекста выполнения, единого исполнителя инструмента (AgentToolExecuting) и диспетчера инструментов (AgentToolDispatching) (SDD AC-1, AC-4..AC-6 / Clean Architecture / OCP / DIP / Sendable)
+//
+
+import Foundation
+
+// MARK: - Контекст безопасности и окружения при вызове инструмента (AgentToolExecutionContext)
+
+/// Неизменяемый контекст выполнения одного вызова инструмента внутри активной сессии (`AC-4..AC-6`).
+nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
+    public let sessionID: UUID
+    public let actorTag: AgentActorTag
+    public let workspaceAuthority: WorkspaceAuthority
+    /// Канонические пути к папкам включённых (`checkmark`) навыков, разрешённые для безопасного `.read` чтения `SKILL.md` и `references/` (`AC-2`, `AC-4`).
+    public let allowedReadOnlySkillDirectoryPaths: [String]
+    public let activeHookTileIDs: [String]
+    public let customHooks: [AgentHookDescriptor]
+
+    public init(
+        sessionID: UUID = UUID(),
+        actorTag: AgentActorTag = .mainAgent,
+        workspaceAuthority: WorkspaceAuthority,
+        allowedReadOnlySkillDirectoryPaths: [String] = [],
+        activeHookTileIDs: [String] = [],
+        customHooks: [AgentHookDescriptor] = []
+    ) {
+        self.sessionID = sessionID
+        self.actorTag = actorTag
+        self.workspaceAuthority = workspaceAuthority
+        self.allowedReadOnlySkillDirectoryPaths = allowedReadOnlySkillDirectoryPaths
+        self.activeHookTileIDs = activeHookTileIDs
+        self.customHooks = customHooks
+    }
+}
+
+// MARK: - Единый контракт исполнителя атомарного инструмента (AgentToolExecuting — OCP)
+
+/// Контракт любого атомарного инструмента кодинг-агента (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command` — `AC-1`, `OCP`).
+/// Добавление нового инструмента не требует модификации диспетчера или ReAct-раннера.
+nonisolated public protocol AgentToolExecuting: Sendable {
+    /// Канонический тип инструмента.
+    var kind: AgentToolKind { get }
+    /// Схема инструмента для сериализации в массив `tools` запроса к LLM.
+    var definition: AgentToolDefinition { get }
+    /// Выполняет инструмент с сырой JSON-строкой аргументов внутри изолированного контекста сессии.
+    func execute(
+        callID: String,
+        argumentsJSON: String,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult
+}
+
+nonisolated public extension AgentToolExecuting {
+    var definition: AgentToolDefinition {
+        kind.defaultDefinition
+    }
+}
+
+// MARK: - Контракт диспетчера реестра инструментов и хуков PreToolUse / PostToolUse (AgentToolDispatching — DIP)
+
+/// Результат диспетчеризации вызова инструмента вместе с диагностическими логами (`AC-6`).
+nonisolated public struct AgentToolDispatchOutcome: Sendable, Equatable {
+    public let result: AgentToolResult
+    public let argumentSummary: String
+    public let emittedLogs: [AgentRuntimeLogRecord]
+
+    public init(
+        result: AgentToolResult,
+        argumentSummary: String,
+        emittedLogs: [AgentRuntimeLogRecord] = []
+    ) {
+        self.result = result
+        self.argumentSummary = argumentSummary
+        self.emittedLogs = emittedLogs
+    }
+}
+
+/// Контракт диспетчера инструментов, координирующего проверку `PreToolUse` / `PostToolUse` хуков и вызов `AgentToolExecuting` (`AC-6`).
+nonisolated public protocol AgentToolDispatching: Sendable {
+    /// Список схем всех зарегистрированных инструментов для передачи в `LLMChatRequest.tools`.
+    var registeredDefinitions: [AgentToolDefinition] { get }
+
+    /// Извлекает краткую сводку главного аргумента (например, `path`, `query` или `command`) для отображения в `▸ [TOOL] ...`.
+    func summarizeArguments(for call: AgentToolCall) -> String
+
+    /// Прогоняет `PreToolUse` хуки, исполняет инструмент и вызывает `PostToolUse` хуки.
+    func dispatch(
+        call: AgentToolCall,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolDispatchOutcome
+}

@@ -27,6 +27,8 @@ public final class WorkspaceRuntimeCoordinator {
     private let agentCatalogStore: any AgentCatalogStoring
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
+    private let toolDispatcher: any AgentToolDispatching
+    private let promptBuilder: HarnessSystemPromptBuilder
     private let changesScanner: any WorkspaceChangesScanning
     private let harnessScanner: any WorkspaceHarnessScanning
     private let homeDirectoryURL: URL
@@ -136,6 +138,8 @@ public final class WorkspaceRuntimeCoordinator {
         agentCatalogStore: any AgentCatalogStoring = AgentCatalogStore(),
         keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
+        toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
+        promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
         harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -148,6 +152,8 @@ public final class WorkspaceRuntimeCoordinator {
         self.agentCatalogStore = agentCatalogStore
         self.keychainStore = keychainStore
         self.llmClient = llmClient
+        self.toolDispatcher = toolDispatcher
+        self.promptBuilder = promptBuilder
         self.changesScanner = changesScanner
         self.harnessScanner = harnessScanner
         self.homeDirectoryURL = homeDirectoryURL
@@ -513,7 +519,9 @@ public final class WorkspaceRuntimeCoordinator {
                 actorTag: actorTag,
                 activeChain: activeChain,
                 fallbackPromptText: effectivePromptForLLM,
-                contextSupplement: contextSupplement
+                contextSupplement: contextSupplement,
+                activeHookTileIDs: activeHookTileIDs,
+                customHooks: customHooks
             )
         } else if onStreamingFinished != nil || onStreamingStateChanged != nil {
             let noModelMessage = AppStrings.runtimeLLMNoModelConfigured
@@ -527,12 +535,14 @@ public final class WorkspaceRuntimeCoordinator {
         return decisions
     }
 
-    /// Выполняет потоковый запрос к упорядоченной цепочке моделей модуля `[THK]` с автоматическим переключением на фолбэк при ошибках (`AC-5`, `AC-6`, `AC-7`, `AC-8`).
+    /// Выполняет многошаговый цикл `ReAct` (`[THK]` -> `Tool Call` -> `[EXC]`) с инъекцией активного Харнеса (`Rules` / `<available_skills>`) и автоматическим переключением на фолбэк при ошибках (`AC-2`, `AC-5`, `AC-6`, `AC-7`, `AC-8`).
     private func executeThinkingStreamWithFallback(
         actorTag: AgentActorTag,
         activeChain: [LLMModelDescriptor],
         fallbackPromptText: String,
-        contextSupplement: String = ""
+        contextSupplement: String = "",
+        activeHookTileIDs: [String] = [],
+        customHooks: [AgentHookDescriptor] = []
     ) async {
         onStreamingStateChanged?(actorTag, true, nil)
 
@@ -553,73 +563,93 @@ public final class WorkspaceRuntimeCoordinator {
             chatMessages = [LLMChatMessage(role: .user, content: fallbackPromptText)]
         }
 
-        for (index, model) in activeChain.enumerated() {
-            let startMessage = AppStrings.runtimeLLMRequestStarted(
-                modelTitle: model.title,
-                provider: model.provider,
-                modelID: model.modelIdentifier
+        let manifest = agentCatalogConfiguration.manifest(for: actorTag)
+        let disabledIDs = Set(manifest.disabledHarnessIDs)
+        let promptOutput = promptBuilder.build(
+            manifest: manifest,
+            harnessCatalog: activeHarnessCatalog,
+            disabledHarnessIDs: disabledIDs
+        )
+
+        let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
+        let executionChain = customExecIDs.isEmpty
+            ? activeChain
+            : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
+
+        let toolContext: AgentToolExecutionContext? = activeAuthority.map { authority in
+            AgentToolExecutionContext(
+                sessionID: authority.sessionID,
+                actorTag: actorTag,
+                workspaceAuthority: authority,
+                allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths,
+                activeHookTileIDs: activeHookTileIDs,
+                customHooks: customHooks
             )
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: startMessage)
+        }
 
-            do {
-                guard let rawKey = try keychainStore.loadAPIKey(forModelID: model.id),
-                      let apiKey = rawKey.trimmedNonEmpty else {
-                    throw LLMRuntimeError.missingAPIKey(modelTitle: model.title)
-                }
+        let runner = AgentReActLoopRunner(
+            keychainStore: keychainStore,
+            llmClient: llmClient,
+            toolDispatcher: toolDispatcher
+        )
 
-                let systemPrompt = agentCatalogConfiguration.manifest(for: actorTag).systemPrompt.trimmedNonEmpty
-                let request = LLMChatRequest(
-                    model: model,
-                    apiKey: apiKey,
-                    messages: chatMessages,
-                    systemPrompt: systemPrompt
+        let runtimeKernel = kernel
+        let outcome = await runner.run(
+            actorTag: actorTag,
+            initialMessages: chatMessages,
+            systemPrompt: promptOutput.systemPrompt.trimmedNonEmpty,
+            thinkingChain: activeChain,
+            executionChain: executionChain,
+            toolContext: toolContext,
+            onChunkEmitted: { [weak self] chunk in
+                self?.onStreamingChunkEmitted?(actorTag, chunk)
+            },
+            onPartialStepReset: { [weak self] in
+                self?.onStreamingPartialReset?(actorTag)
+            },
+            onLogEmitted: { logRecord in
+                try? await runtimeKernel.emitRuntimeLog(
+                    level: logRecord.level,
+                    actorTag: logRecord.actorTag,
+                    message: logRecord.message
                 )
-
-                var accumulatedResponse = ""
-                for try await chunk in llmClient.streamChat(request: request) {
-                    guard !chunk.isEmpty else { continue }
-                    accumulatedResponse += chunk
-                    onStreamingChunkEmitted?(actorTag, chunk)
-                }
-
-                if !accumulatedResponse.isEmpty {
-                    try await kernel.recordAgentResponse(accumulatedResponse, actorTag: actorTag)
-                    _ = try? await kernel.extractAndRecordResponseArtifacts(
-                        from: accumulatedResponse,
-                        actorTag: actorTag
-                    )
-                }
-
-                let successMessage = AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
-                try? await kernel.emitRuntimeLog(level: .success, actorTag: actorTag, message: successMessage)
-                onStreamingStateChanged?(actorTag, false, nil)
-                onStreamingFinished?(actorTag, nil)
-                await refreshActiveSessionChanges()
-                await refreshActiveSessionArtifacts()
-                await refreshSidebarCatalog()
-                return
-            } catch {
-                onStreamingPartialReset?(actorTag)
-                let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
-                let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
-
-                if canFallback, index + 1 < activeChain.count {
-                    let nextModel = activeChain[index + 1]
-                    let fallbackMessage = AppStrings.runtimeLLMFallbackTriggered(
-                        failedModel: model.title,
-                        nextModel: nextModel.title,
-                        reason: reason
-                    )
-                    try? await kernel.emitRuntimeLog(level: .warning, actorTag: actorTag, message: fallbackMessage)
-                    continue
-                } else {
-                    let failedMessage = AppStrings.runtimeLLMRequestFailed(modelTitle: model.title, reason: reason)
-                    try? await kernel.emitRuntimeLog(level: .error, actorTag: actorTag, message: failedMessage)
-                    onStreamingStateChanged?(actorTag, false, .error)
-                    onStreamingFinished?(actorTag, failedMessage)
-                    return
-                }
             }
+        )
+
+        switch outcome {
+        case let .succeeded(accumulatedResponse, modifiedPaths):
+            for relativePath in modifiedPaths {
+                let url = URL(fileURLWithPath: relativePath)
+                let fileName = url.lastPathComponent
+                let dirPath = url.deletingLastPathComponent().path
+                let normalizedDir = (dirPath == SandboxTokens.pathSeparator || dirPath.isEmpty)
+                    ? AgentToolTokens.currentDirectoryDot
+                    : dirPath
+                try? await kernel.recordFileChange(
+                    directoryPath: normalizedDir,
+                    fileName: fileName,
+                    kind: .modified,
+                    actorTag: actorTag
+                )
+            }
+
+            if !accumulatedResponse.isEmpty {
+                try? await kernel.recordAgentResponse(accumulatedResponse, actorTag: actorTag)
+                _ = try? await kernel.extractAndRecordResponseArtifacts(
+                    from: accumulatedResponse,
+                    actorTag: actorTag
+                )
+            }
+
+            onStreamingStateChanged?(actorTag, false, nil)
+            onStreamingFinished?(actorTag, nil)
+            await refreshActiveSessionChanges()
+            await refreshActiveSessionArtifacts()
+            await refreshSidebarCatalog()
+
+        case let .failed(errorMessage):
+            onStreamingStateChanged?(actorTag, false, .error)
+            onStreamingFinished?(actorTag, errorMessage)
         }
     }
 

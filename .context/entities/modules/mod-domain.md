@@ -9,8 +9,10 @@ updated_at: "2026-11-04"
 superseded_by: null
 tags: ["macos", "swift", "domain", "clean-architecture", "llm", "changes", "worktree"]
 source_files:
+  - "agentic-factory/Domain/Contracts/AgentToolContracts.swift"
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
+  - "agentic-factory/Domain/Models/Runtime/Tools/AgentToolDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentManifestDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentSessionEventModels.swift"

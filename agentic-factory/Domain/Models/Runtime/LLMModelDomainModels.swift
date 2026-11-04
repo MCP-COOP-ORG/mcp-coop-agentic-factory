@@ -363,14 +363,45 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
 
 // MARK: - AC-5: Доменные структуры диалога и потокового запроса
 
-/// Доменная сущность сообщения диалога для отправки в LLM.
+/// Доменная сущность сообщения диалога для отправки в LLM (включая вызовы и результаты инструментов ReAct-цикла — `AC-3`).
 nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable {
     public let role: ConversationMessageRole
     public let content: String
+    /// Вызовы инструментов, запрошенные ассистентом в этом шаге (`role == .agent`).
+    public let toolCalls: [AgentToolCall]
+    /// Идентификатор вызова инструмента, если это сообщение-ответ инструмента (`tool_result`).
+    public let toolCallID: String?
+    /// Имя инструмента, если это сообщение-ответ инструмента.
+    public let toolName: String?
+    /// Флаг ошибки исполнения инструмента для протокола Anthropic `is_error`.
+    public let isToolError: Bool
 
-    public init(role: ConversationMessageRole, content: String) {
+    public init(
+        role: ConversationMessageRole,
+        content: String,
+        toolCalls: [AgentToolCall] = [],
+        toolCallID: String? = nil,
+        toolName: String? = nil,
+        isToolError: Bool = false
+    ) {
         self.role = role
         self.content = content
+        self.toolCalls = toolCalls
+        self.toolCallID = toolCallID
+        self.toolName = toolName
+        self.isToolError = isToolError
+    }
+
+    /// Фабрика сообщения с результатом работы инструмента для возврата в LLM (`AC-3`, `AC-7`).
+    public static func toolResult(_ result: AgentToolResult) -> LLMChatMessage {
+        LLMChatMessage(
+            role: .user,
+            content: result.content,
+            toolCalls: [],
+            toolCallID: result.toolCallID,
+            toolName: result.toolName,
+            isToolError: result.isError
+        )
     }
 }
 
@@ -380,17 +411,20 @@ nonisolated public struct LLMChatRequest: Sendable, Equatable, Hashable {
     public let apiKey: String
     public let messages: [LLMChatMessage]
     public let systemPrompt: String?
+    public let tools: [AgentToolDefinition]
 
     public init(
         model: LLMModelDescriptor,
         apiKey: String,
         messages: [LLMChatMessage],
-        systemPrompt: String? = nil
+        systemPrompt: String? = nil,
+        tools: [AgentToolDefinition] = []
     ) {
         self.model = model
         self.apiKey = apiKey
         self.messages = messages
         self.systemPrompt = systemPrompt
+        self.tools = tools
     }
 }
 

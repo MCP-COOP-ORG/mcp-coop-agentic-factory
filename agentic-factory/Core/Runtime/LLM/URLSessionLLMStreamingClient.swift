@@ -2,17 +2,13 @@
 //  URLSessionLLMStreamingClient.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/LLM
-//  Сетевой потоковый клиент на базе URLSession.bytes с поддержкой протоколов SSE OpenAI-compatible и Anthropic Messages (AC-5, AC-6 / Sendable / Structured Concurrency)
-//  Навигация для ИИ (Related Files):
-//  - Доменные модели запроса и ошибки: Domain/Models/Runtime/LLMModelDomainModels.swift
-//  - Контракт потокового клиента: Domain/Contracts/RuntimeContracts.swift
-//  - Резолвер эндпоинтов провайдеров: Domain/Models/Runtime/LLMModelDomainModels.swift (LLMProviderEndpointResolver)
+//  Сетевой потоковый клиент на базе URLSession.bytes с поддержкой протоколов SSE OpenAI-compatible и Anthropic Messages, включая потоковые вызовы инструментов (AC-3, AC-5, AC-6 / SRP / Sendable / Structured Concurrency)
 //
 
 import Foundation
 
-/// Клиент потокового вывода ответов LLM через URLSession SSE с поддержкой протоколов
-/// OpenAI-compatible (`POST /v1/chat/completions`) и Anthropic (`POST /v1/messages`) (`AC-5`).
+/// Клиент потокового вывода ответов и вызовов инструментов LLM через URLSession SSE с поддержкой протоколов
+/// OpenAI-compatible (`POST /v1/chat/completions`) и Anthropic (`POST /v1/messages`) (`AC-3`, `AC-5`).
 nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendable {
     // MARK: - Системные константы протокола (Zero Magic Numbers & Strings)
 
@@ -41,9 +37,6 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
     private static let maxErrorLines = 20
     private static let maxErrorCharacters = 4096
 
-    private static let userRole = "user"
-    private static let assistantRole = "assistant"
-    private static let systemRole = "system"
     private static let defaultStreamErrorModelTitle = "LLM"
     private static let nonHTTPResponseErrorMessage = "Invalid non-HTTP response from server."
     private static let unknownOpenAISSEErrorMessage = "Unknown LLM SSE stream error"
@@ -55,10 +48,6 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         static let detail = "detail"
         static let code = "code"
         static let type = "type"
-        static let choices = "choices"
-        static let delta = "delta"
-        static let content = "content"
-        static let text = "text"
     }
 
     private enum HTTPStatus {
@@ -81,8 +70,30 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
 
     // MARK: - LLMStreamingClientProtocol
 
-    /// Запускает потоковый диалог с выбранной моделью LLM и возвращает асинхронный поток дельта-фрагментов текста.
+    /// Запускает потоковый диалог с выбранной моделью LLM и возвращает асинхронный поток текстовых дельта-фрагментов.
     public func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error> {
+        let eventStream = streamChatEvents(request: request)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await event in eventStream {
+                        if case let .textDelta(chunk) = event {
+                            continuation.yield(chunk)
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
+            }
+        }
+    }
+
+    /// Запускает потоковый диалог с поддержкой текстовых чанков (`.textDelta`) и вызовов инструментов (`.toolCall` — `AC-3`).
+    public func streamChatEvents(request: LLMChatRequest) -> AsyncThrowingStream<LLMStreamEvent, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -112,12 +123,39 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
                         throw error
                     }
 
+                    var openAIAccumulator = OpenAIToolWireCodec.StreamAccumulator()
+                    var anthropicAccumulator = AnthropicToolWireCodec.StreamAccumulator()
+
                     for try await line in bytes.lines {
                         try Task.checkCancellation()
 
-                        if let chunk = try Self.parseSSEDataLine(line, wireProtocol: resolved.wireProtocol) {
-                            continuation.yield(chunk)
+                        guard let json = try Self.extractValidatedSSEJSON(line) else {
+                            continue
                         }
+
+                        let events: [LLMStreamEvent]
+                        switch resolved.wireProtocol {
+                        case .openAICompatible:
+                            events = openAIAccumulator.consume(json: json)
+                        case .anthropicMessages:
+                            events = anthropicAccumulator.consume(json: json)
+                        }
+
+                        for event in events {
+                            continuation.yield(event)
+                        }
+                    }
+
+                    let trailingEvents: [LLMStreamEvent]
+                    switch resolved.wireProtocol {
+                    case .openAICompatible:
+                        trailingEvents = openAIAccumulator.flushFinishedToolCalls()
+                    case .anthropicMessages:
+                        trailingEvents = anthropicAccumulator.flushFinishedToolCalls()
+                    }
+
+                    for event in trailingEvents {
+                        continuation.yield(event)
                     }
 
                     continuation.finish()
@@ -132,25 +170,51 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         }
     }
 
-    // MARK: - Статический парсер SSE-строк (Unit-Testable Helper)
+    // MARK: - Статические парсеры SSE-строк (Unit-Testable Helpers)
 
-    /// Разбирает одну входящую строку протокола SSE (`data: ...`), извлекая текстовый дельта-фрагмент.
-    /// Игнорирует комментарии (`:`), пустые строки, маркеры завершения (`[DONE]`) и служебные события framing (`AC-5`).
+    /// Разбирает одну входящую строку протокола SSE (`data: ...`), извлекая текстовый дельта-фрагмент (`AC-5`).
     nonisolated public static func parseSSEDataLine(
         _ line: String,
         wireProtocol: LLMWireProtocolKind
     ) throws(LLMRuntimeError) -> String? {
+        guard let json = try extractValidatedSSEJSON(line) else {
+            return nil
+        }
+
+        switch wireProtocol {
+        case .openAICompatible:
+            var accumulator = OpenAIToolWireCodec.StreamAccumulator()
+            for event in accumulator.consume(json: json) {
+                if case let .textDelta(text) = event {
+                    return text
+                }
+            }
+            return nil
+
+        case .anthropicMessages:
+            var accumulator = AnthropicToolWireCodec.StreamAccumulator()
+            for event in accumulator.consume(json: json) {
+                if case let .textDelta(text) = event {
+                    return text
+                }
+            }
+            return nil
+        }
+    }
+
+    /// Проверяет и декодирует JSON-словарь из одной строки SSE `data: ...`, выбрасывая типизированную ошибку при `error` в потоке.
+    nonisolated public static func extractValidatedSSEJSON(
+        _ line: String
+    ) throws(LLMRuntimeError) -> [String: Any]? {
         guard let trimmed = line.trimmedNonEmpty, !trimmed.hasPrefix(commentPrefix) else {
             return nil
         }
 
-        // Извлекаем полезную нагрузку за префиксом "data:"
         let payload: String
         if trimmed.hasPrefix(sseDataPrefix) {
             let rawPayload = trimmed.dropFirst(sseDataPrefix.count)
             payload = rawPayload.hasPrefix(" ") ? String(rawPayload.dropFirst()) : String(rawPayload)
         } else if trimmed.hasPrefix(sseEventPrefix) {
-            // Служебные строки framing-событий (например, "event: content_block_delta") не несут текста
             return nil
         } else {
             payload = trimmed
@@ -165,7 +229,6 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
             return nil
         }
 
-        // Проверяем наличие ошибки в теле SSE-сообщения
         if let errorDict = json[JSONKeys.error] as? [String: Any] {
             let message = (errorDict[JSONKeys.message] as? String) ?? unknownOpenAISSEErrorMessage
             let code = (errorDict[JSONKeys.code] as? Int) ?? HTTPStatus.defaultServerError
@@ -177,30 +240,7 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
             throw .serverError(statusCode: HTTPStatus.defaultServerError, message: message)
         }
 
-        switch wireProtocol {
-        case .openAICompatible:
-            if let choices = json[JSONKeys.choices] as? [[String: Any]], let firstChoice = choices.first {
-                if let delta = firstChoice[JSONKeys.delta] as? [String: Any],
-                   let content = delta[JSONKeys.content] as? String,
-                   !content.isEmpty {
-                    return content
-                }
-                if let message = firstChoice[JSONKeys.message] as? [String: Any],
-                   let content = message[JSONKeys.content] as? String,
-                   !content.isEmpty {
-                    return content
-                }
-            }
-            return nil
-
-        case .anthropicMessages:
-            if let delta = json[JSONKeys.delta] as? [String: Any],
-               let text = delta[JSONKeys.text] as? String,
-               !text.isEmpty {
-                return text
-            }
-            return nil
-        }
+        return json
     }
 
     // MARK: - Формирование сетевого URLRequest
@@ -222,53 +262,18 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
                 urlRequest.setValue(Self.openRouterRefererValue, forHTTPHeaderField: Self.refererHeader)
                 urlRequest.setValue(Self.openRouterTitleValue, forHTTPHeaderField: Self.titleHeader)
             }
-
-            var messagesPayload: [OpenAIChatPayload.Message] = []
-            if let systemPrompt = request.systemPrompt?.trimmedNonEmpty {
-                messagesPayload.append(OpenAIChatPayload.Message(role: Self.systemRole, content: systemPrompt))
-            }
-            for message in request.messages {
-                messagesPayload.append(
-                    OpenAIChatPayload.Message(
-                        role: Self.wireRole(for: message.role),
-                        content: message.content
-                    )
-                )
-            }
-
-            let payload = OpenAIChatPayload(
-                model: request.model.modelIdentifier,
-                stream: true,
-                messages: messagesPayload
-            )
-            urlRequest.httpBody = try JSONEncoder().encode(payload)
+            urlRequest.httpBody = try OpenAIToolWireCodec.encodeRequestBody(for: request)
 
         case .anthropicMessages:
             urlRequest.setValue(apiKey, forHTTPHeaderField: Self.anthropicAPIKeyHeader)
             urlRequest.setValue(Self.anthropicVersionValue, forHTTPHeaderField: Self.anthropicVersionHeader)
-
-            let messagesPayload = request.messages.map { message in
-                AnthropicChatPayload.Message(
-                    role: Self.wireRole(for: message.role),
-                    content: message.content
-                )
-            }
-
-            let payload = AnthropicChatPayload(
-                model: request.model.modelIdentifier,
-                maxTokens: Self.anthropicMaxTokens,
-                stream: true,
-                system: request.systemPrompt?.trimmedNonEmpty,
-                messages: messagesPayload
+            urlRequest.httpBody = try AnthropicToolWireCodec.encodeRequestBody(
+                for: request,
+                maxTokens: Self.anthropicMaxTokens
             )
-            urlRequest.httpBody = try JSONEncoder().encode(payload)
         }
 
         return urlRequest
-    }
-
-    private static func wireRole(for role: ConversationMessageRole) -> String {
-        role == .user ? userRole : assistantRole
     }
 
     private static func mapStatusCodeToError(
@@ -309,9 +314,7 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
                     break
                 }
             }
-        } catch {
-            // При ошибке чтения потока байт продолжаем с накопленным телом ответа
-        }
+        } catch {}
 
         let extractedMessage = extractErrorMessage(from: errorBody)
         let message = extractedMessage ?? (errorBody.isEmpty ? HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode) : errorBody)
@@ -340,39 +343,5 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         }
 
         return nil
-    }
-}
-
-// MARK: - Внутренние DTO структуры сетевых тел запросов
-
-nonisolated private struct OpenAIChatPayload: Encodable, Sendable {
-    nonisolated struct Message: Encodable, Sendable {
-        let role: String
-        let content: String
-    }
-
-    let model: String
-    let stream: Bool
-    let messages: [Message]
-}
-
-nonisolated private struct AnthropicChatPayload: Encodable, Sendable {
-    nonisolated struct Message: Encodable, Sendable {
-        let role: String
-        let content: String
-    }
-
-    let model: String
-    let maxTokens: Int
-    let stream: Bool
-    let system: String?
-    let messages: [Message]
-
-    nonisolated enum CodingKeys: String, CodingKey {
-        case model
-        case maxTokens = "max_tokens"
-        case stream
-        case system
-        case messages
     }
 }
