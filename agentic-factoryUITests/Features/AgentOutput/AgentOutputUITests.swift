@@ -69,7 +69,7 @@ final class AgentOutputUITests: BaseUITestCase {
 
     /// Проверяет интерактивные элементы диалога (AC-1, AC-2, AC-3, AC-9):
     /// 1. После отправки промпта появляется правосторонний баббл сообщения пользователя (`workspace.output.userBubble.*`).
-    /// 2. Справа от области вывода появляется вертикальный навигационный dot-рейл якорей (`workspace.output.anchorRail`).
+    /// 2. Слева от области вывода появляется вертикальный навигационный dot-рейл якорей (`workspace.output.anchorRail`).
     /// 3. При наведении курсора (`hover()`) на баббл появляется ховер-панель (`workspace.output.userHoverBar.*`) с кнопкой отката (`workspace.output.userUndo.*`).
     /// 4. Нажатие на кнопку отката открывает модальное окно `Confirm Undo` (`workspace.output.undoModal`) с кнопками Cancel и Confirm.
     /// 5. Нажатие Cancel плавно закрывает модальное окно.
@@ -101,11 +101,11 @@ final class AgentOutputUITests: BaseUITestCase {
             "После отправки промпта в потоке вывода должен появиться адаптивный баббл пользователя"
         )
 
-        // 2. Проверяем появление правого вертикального dot-рейла якорей (AC-9)
+        // 2. Проверяем появление левого вертикального dot-рейла якорей (AC-9)
         let anchorRail = app.descendants(matching: .any)[UITestTokens.IDs.workspaceOutputAnchorRail].firstMatch
         XCTAssertTrue(
             anchorRail.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
-            "Справа от области вывода должен появиться вертикальный dot-рейл навигации по якорям"
+            "Слева от области вывода должен появиться вертикальный dot-рейл навигации по якорям"
         )
 
         let dotPredicate = NSPredicate(

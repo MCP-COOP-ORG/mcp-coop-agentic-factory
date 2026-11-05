@@ -45,6 +45,7 @@ public struct AgentOutputPromptAnchorRailView: View {
                 Capsule()
                     .fill(theme.surfaceSidebar.opacity(AppAnimations.tileGripIdleOpacity))
             )
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputAnchorRail)
         }
     }
@@ -70,6 +71,7 @@ public struct AgentOutputPromptAnchorRailView: View {
         }
         .buttonStyle(.plain)
         .help(anchor.firstLinePreview)
+        .accessibilityLabel(anchor.firstLinePreview)
         .onHover { isHovering in
             if isHovering {
                 hoveredAnchorID = anchor.id

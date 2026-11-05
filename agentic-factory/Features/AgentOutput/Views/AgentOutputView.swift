@@ -54,7 +54,6 @@ public struct AgentOutputView: View {
                         }
                         .coordinateSpace(name: AppAccessibilityIDs.workspaceOutputScrollView)
                         .scrollIndicators(.automatic)
-                        .textSelection(.enabled)
                         .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputScrollView)
                         .appScrollEdgeFadeTracking(
                             state: viewModel.scrollFadeState,

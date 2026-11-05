@@ -60,29 +60,19 @@ public struct AgentOutputUserTurnBubbleView: View {
             Spacer(minLength: 0)
 
             VStack(alignment: .trailing, spacing: dimensions.workspace.outputUserHoverBarTopSpacing) {
-                if isExpanded {
-                    userBubbleCard(dimensions: dimensions, fillsMaxWidth: true)
-                        .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        userBubbleCard(dimensions: dimensions, fillsMaxWidth: false)
-                            .fixedSize(horizontal: true, vertical: true)
-
-                        userBubbleCard(dimensions: dimensions, fillsMaxWidth: true)
-                            .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
-                    }
+                userBubbleCard(dimensions: dimensions, fillsMaxWidth: isExpanded)
                     .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
-                }
 
                 hoverActionBar(dimensions: dimensions)
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .onHover { hovering in
-            withAnimation(AppAnimations.hoverTransition) {
-                isHovered = hovering
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                withAnimation(AppAnimations.hoverTransition) {
+                    isHovered = hovering
+                }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     // MARK: - Subviews
@@ -125,6 +115,13 @@ public struct AgentOutputUserTurnBubbleView: View {
             .strokeBorder(theme.borderSubtle, lineWidth: dimensions.dividerThickness)
         )
         .contentShape(Rectangle())
+        .onHover { hovering in
+            if hovering {
+                withAnimation(AppAnimations.hoverTransition) {
+                    isHovered = true
+                }
+            }
+        }
         .onTapGesture {
             if message.isLongUserPrompt {
                 withAnimation(AppAnimations.sidebarTransition) {
@@ -132,7 +129,7 @@ public struct AgentOutputUserTurnBubbleView: View {
                 }
             }
         }
-        .help(message.isLongUserPrompt ? AppStrings.workspaceOutputExpandPromptTooltip : "")
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserBubble(id: message.id.uuidString))
     }
 
@@ -164,15 +161,24 @@ public struct AgentOutputUserTurnBubbleView: View {
 
     @ViewBuilder
     private func hoverActionBar(dimensions: ThemeDimensions) -> some View {
+        let idleColor = Color.clear
+        let mutedColor = isHovered ? theme.textMuted : idleColor
+        let copyColor = isHovered ? (isCopied ? theme.accentTeal : theme.textMuted) : idleColor
+
         HStack(alignment: .center, spacing: dimensions.workspace.outputUserHoverBarItemSpacing) {
             Text(AppRelativeTimeFormatter.format(from: message.timestamp))
                 .font(theme.typography.sidebarRelativeTime)
-                .foregroundStyle(theme.textMuted)
+                .foregroundStyle(mutedColor)
 
             Button(action: onCopy) {
                 Image(systemName: isCopied ? AppSymbols.checkmark : AppSymbols.copy)
                     .font(theme.typography.outputHoverActionIcon)
-                    .foregroundStyle(isCopied ? theme.accentTeal : theme.textMuted)
+                    .foregroundStyle(copyColor)
+                    .frame(
+                        width: dimensions.workspace.outputUserHoverBarHeight,
+                        height: dimensions.workspace.outputUserHoverBarHeight
+                    )
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(isCopied ? AppStrings.workspaceOutputCopiedTooltip : AppStrings.workspaceOutputCopyTooltip)
@@ -181,16 +187,20 @@ public struct AgentOutputUserTurnBubbleView: View {
             Button(action: onRequestUndo) {
                 Image(systemName: AppSymbols.chatUndo)
                     .font(theme.typography.outputHoverActionIcon)
-                    .foregroundStyle(theme.textMuted)
+                    .foregroundStyle(mutedColor)
+                    .frame(
+                        width: dimensions.workspace.outputUserHoverBarHeight,
+                        height: dimensions.workspace.outputUserHoverBarHeight
+                    )
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(AppStrings.workspaceOutputUndoTooltip)
             .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserUndoButton(id: message.id.uuidString))
         }
         .frame(height: dimensions.workspace.outputUserHoverBarHeight)
-        .opacity(isHovered ? 1 : 0)
-        .allowsHitTesting(isHovered)
         .animation(AppAnimations.hoverTransition, value: isHovered)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserHoverBar(id: message.id.uuidString))
     }
 }
