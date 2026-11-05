@@ -26,6 +26,13 @@ nonisolated public enum AgentHookTokens: Sendable {
     public static let exitCodeAllow: Int32 = 0
     /// Код возврата внешнего скрипта хука: действие заблокировано политикой (`2`).
     public static let exitCodeBlock: Int32 = 2
+
+    /// Канонические отображаемые названия фаз хуков жизненного цикла (`Zero Magic Strings`).
+    public static let sessionStartDisplayName = "SessionStart"
+    public static let userPromptSubmitDisplayName = "UserPromptSubmit"
+    public static let preToolUseDisplayName = "PreToolUse"
+    public static let postToolUseDisplayName = "PostToolUse"
+    public static let stopDisplayName = "Stop"
 }
 
 // MARK: - События жизненного цикла хуков (Hook Event Kind)
@@ -44,6 +51,22 @@ nonisolated public enum AgentHookEventKind: String, Sendable, Equatable, Hashabl
     case stop = "stop"
 
     public var id: String { rawValue }
+
+    /// Каноническое название события хука для отображения в таймлайне и логах (`OCP / DRY`).
+    public var displayName: String {
+        switch self {
+        case .sessionStart:
+            return AgentHookTokens.sessionStartDisplayName
+        case .userPromptSubmit:
+            return AgentHookTokens.userPromptSubmitDisplayName
+        case .preToolUse:
+            return AgentHookTokens.preToolUseDisplayName
+        case .postToolUse:
+            return AgentHookTokens.postToolUseDisplayName
+        case .stop:
+            return AgentHookTokens.stopDisplayName
+        }
+    }
 }
 
 // MARK: - Источник исполнения хука (Двойной контур AC-9)

@@ -34,15 +34,20 @@ public struct AgentOutputTurnTimelineView: View {
         onRevealInFinder: ((String) -> Void)? = nil,
         onCopyPath: ((String) -> Void)? = nil
     ) {
-        self.message = message; self.isWorkedGroupCollapsed = isWorkedGroupCollapsed
-        self.isStepExpanded = isStepExpanded; self.onToggleWorkedGroup = onToggleWorkedGroup
-        self.onToggleStep = onToggleStep; self.copiedCodeBlockKey = copiedCodeBlockKey
-        self.onCopyCode = onCopyCode; self.onRevealInFinder = onRevealInFinder; self.onCopyPath = onCopyPath
+        self.message = message
+        self.isWorkedGroupCollapsed = isWorkedGroupCollapsed
+        self.isStepExpanded = isStepExpanded
+        self.onToggleWorkedGroup = onToggleWorkedGroup
+        self.onToggleStep = onToggleStep
+        self.copiedCodeBlockKey = copiedCodeBlockKey
+        self.onCopyCode = onCopyCode
+        self.onRevealInFinder = onRevealInFinder
+        self.onCopyPath = onCopyPath
     }
 
     public var body: some View {
         let workspace = theme.dimensions.workspace
-        VStack(alignment: .leading, spacing: workspace.outputStepRowVerticalSpacing * 2) {
+        VStack(alignment: .leading, spacing: workspace.outputTurnBlockSpacing) {
             if !message.externalHookSteps.isEmpty {
                 ForEach(message.externalHookSteps) { hookStep in
                     AgentOutputProcessAccordionRowView(
@@ -69,8 +74,7 @@ public struct AgentOutputTurnTimelineView: View {
     private var shouldShowWorkedGroup: Bool { !message.executionSteps.isEmpty || (message.isStreaming && message.text.isEmpty) }
     private var isWorking: Bool { message.isStreaming && (message.text.isEmpty || message.executionSteps.contains(where: { $0.status == .running })) }
     private var durationString: String {
-        let totalMs = message.totalWorkedDurationMilliseconds ?? message.executionSteps.compactMap(\.durationMilliseconds).reduce(0, +)
-        return AppRelativeTimeFormatter.formatDuration(milliseconds: totalMs)
+        AppRelativeTimeFormatter.formatDuration(milliseconds: message.resolvedWorkedDurationMilliseconds)
     }
 
     @ViewBuilder
@@ -95,7 +99,7 @@ public struct AgentOutputTurnTimelineView: View {
                             .font(theme.typography.sectionHeader)
                             .foregroundStyle(theme.textSecondary)
                         Image(systemName: isWorkedGroupCollapsed ? AppSymbols.chevronRight : AppSymbols.chevronDown)
-                            .font(.system(size: workspace.outputStepChevronSize, weight: .semibold))
+                            .font(theme.typography.outputStepChevron)
                             .foregroundStyle(theme.textMuted)
                     }
                     Spacer(minLength: 0)
@@ -105,12 +109,12 @@ public struct AgentOutputTurnTimelineView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputWorkedGroupPrefix + message.id.uuidString)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputWorkedGroup(id: message.id.uuidString))
 
             if !isWorkedGroupCollapsed && !message.executionSteps.isEmpty {
                 HStack(alignment: .top, spacing: 0) {
                     Rectangle().fill(theme.borderSubtle).frame(width: theme.dimensions.dividerThickness)
-                        .padding(.horizontal, workspace.outputStepChildrenIndent / 2)
+                        .padding(.horizontal, workspace.outputStepChildrenHalfIndent)
 
                     VStack(alignment: .leading, spacing: workspace.outputStepRowVerticalSpacing) {
                         ForEach(message.executionSteps) { step in
@@ -124,7 +128,7 @@ public struct AgentOutputTurnTimelineView: View {
                         }
                     }
                 }
-                .padding(.leading, workspace.outputStepChildrenIndent / 2)
+                .padding(.leading, workspace.outputStepChildrenHalfIndent)
             }
         }
     }
@@ -132,7 +136,7 @@ public struct AgentOutputTurnTimelineView: View {
     @ViewBuilder
     private func markdownResponseContent(workspace: ThemeDimensions.Workspace) -> some View {
         let blocks = ConversationContentParser.parseMarkdownBlocks(from: message.text)
-        VStack(alignment: .leading, spacing: workspace.outputLineSpacing * 2) {
+        VStack(alignment: .leading, spacing: workspace.outputMarkdownParagraphSpacing) {
             ForEach(blocks) { block in
                 switch block {
                 case let .textParagraph(_, paragraphText):
@@ -201,13 +205,13 @@ public struct AgentOutputCodeBlockView: View {
                 }
                 .buttonStyle(.plain)
                 .help(AppStrings.workspaceOutputCopyCodeTooltip)
-                .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputCodeCopyButtonPrefix + blockKey)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputCodeCopyButton(key: blockKey))
             }
             .padding(.horizontal, workspace.outputCodeBlockHeaderHorizontalPadding)
             .padding(.vertical, workspace.outputCodeBlockHeaderVerticalPadding)
             .background(theme.surfaceSidebar)
 
-            Divider().overlay(theme.borderSubtle)
+            AppDivider()
 
             ScrollView(.horizontal) {
                 Text(code)
@@ -224,6 +228,6 @@ public struct AgentOutputCodeBlockView: View {
             RoundedRectangle(cornerRadius: workspace.outputCodeBlockCornerRadius, style: .continuous)
                 .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
         )
-        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputCodeBlockPrefix + blockKey)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputCodeBlock(key: blockKey))
     }
 }

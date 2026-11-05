@@ -80,7 +80,7 @@ public struct AgentOutputProcessAccordionRowView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputStepRowPrefix + step.id.uuidString)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputStepRow(id: step.id.uuidString))
     }
 
     // MARK: - Subviews
@@ -98,8 +98,8 @@ public struct AgentOutputProcessAccordionRowView: View {
 
     @ViewBuilder
     private func titleAndTargetSlot(workspace: ThemeDimensions.Workspace) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: workspace.outputStepRowHorizontalPadding / 2) {
-            Text(resolvedStepTitle)
+        HStack(alignment: .firstTextBaseline, spacing: workspace.outputStepTitleTargetSpacing) {
+            Text(AgentProcessVisualMap.localizedTitle(for: step))
                 .font(theme.typography.sectionHeader)
                 .foregroundStyle(theme.textSecondary)
 
@@ -118,7 +118,7 @@ public struct AgentOutputProcessAccordionRowView: View {
         descriptor: AgentProcessVisualDescriptor,
         workspace: ThemeDimensions.Workspace
     ) -> some View {
-        HStack(alignment: .center, spacing: theme.dimensions.iconGroupSpacing * 3) {
+        HStack(alignment: .center, spacing: workspace.outputStepTrailingMetricsSpacing) {
             if let diffStat = step.diffStat, diffStat.addedLines > 0 || diffStat.deletedLines > 0 {
                 AgentDiffLineStatsPairView(item: diffStat)
             }
@@ -132,7 +132,7 @@ public struct AgentOutputProcessAccordionRowView: View {
             }
 
             Image(systemName: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
-                .font(.system(size: workspace.outputStepChevronSize, weight: .semibold))
+                .font(theme.typography.outputStepChevron)
                 .foregroundStyle(theme.textMuted)
         }
     }
@@ -175,7 +175,7 @@ public struct AgentOutputProcessAccordionRowView: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(workspace.outputStepBodyPadding)
-                .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputStepBodyPrefix + step.id.uuidString)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputStepBody(id: step.id.uuidString))
         }
         .frame(maxHeight: workspace.outputStepBodyMaxHeight)
         .background(
@@ -196,28 +196,6 @@ public struct AgentOutputProcessAccordionRowView: View {
     }
 
     // MARK: - Private Helpers
-
-    @MainActor
-    private var resolvedStepTitle: String {
-        switch step.kind {
-        case .thinking:
-            if let durationMs = step.durationMilliseconds {
-                let durationText = AppRelativeTimeFormatter.formatDuration(milliseconds: durationMs)
-                return AppStrings.workspaceOutputThoughtFor(durationText)
-            }
-            return AgentProcessVisualMap.localizedDefaultTitle(for: step.kind)
-
-        case .externalHook(let eventKind):
-            let hookName = step.title.isEmpty ? eventKind.rawValue : step.title
-            return AppStrings.workspaceOutputHookTitle(hookName)
-
-        case .tool, .subagentSpawn:
-            return AgentProcessVisualMap.localizedDefaultTitle(for: step.kind)
-
-        case .custom:
-            return step.title.isEmpty ? AgentProcessVisualMap.localizedDefaultTitle(for: step.kind) : step.title
-        }
-    }
 
     private func statusColor(for status: ConversationStepExecutionStatus) -> Color {
         switch status {

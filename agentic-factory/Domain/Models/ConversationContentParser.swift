@@ -11,13 +11,12 @@ import Foundation
 
 nonisolated private enum ConversationParserTokens: Sendable {
     static let codeFenceDelimiter = "```"
-    static let openParenthesis = "("
-    static let closeParenthesis = ")"
+    static let spaceCharacter: Character = " "
+    static let openParenthesisCharacter: Character = "("
+    static let closeParenthesisCharacter: Character = ")"
     static let newlineCharacter: Character = "\n"
     static let carriageReturnNewline = "\r\n"
     static let newlineString = "\n"
-    static let doubleNewlineString = "\n\n"
-    static let whitespaceSeparator = " "
     static let maxLCSMatrixCells: Int = 2_500_000
 }
 
@@ -211,7 +210,7 @@ nonisolated public enum ConversationContentParser: Sendable {
     // MARK: - Вспомогательные приватные методы (DRY / Single Responsibility)
 
     private static func parseInlineFenceLanguageAndCode(_ content: String) -> (language: String?, code: String) {
-        if let firstSpaceIndex = content.firstIndex(of: " ") {
+        if let firstSpaceIndex = content.firstIndex(of: ConversationParserTokens.spaceCharacter) {
             let lang = String(content[..<firstSpaceIndex]).trimmingCharacters(in: .whitespaces)
             let code = String(content[content.index(after: firstSpaceIndex)...]).trimmingCharacters(in: .whitespaces)
             return (lang.isEmpty ? nil : lang, code)
@@ -227,8 +226,8 @@ nonisolated public enum ConversationContentParser: Sendable {
         let toolName: String
         let targetLabel: String?
 
-        if let firstParen = afterPrefix.firstIndex(of: "("),
-           let lastParen = afterPrefix.lastIndex(of: ")"),
+        if let firstParen = afterPrefix.firstIndex(of: ConversationParserTokens.openParenthesisCharacter),
+           let lastParen = afterPrefix.lastIndex(of: ConversationParserTokens.closeParenthesisCharacter),
            firstParen < lastParen {
             toolName = String(afterPrefix[..<firstParen]).trimmingCharacters(in: .whitespaces)
             let argRaw = String(afterPrefix[afterPrefix.index(after: firstParen)..<lastParen])
@@ -242,17 +241,14 @@ nonisolated public enum ConversationContentParser: Sendable {
         guard !toolName.isEmpty else { return nil }
 
         let kind: ConversationProcessKind
+        let isFileOperation: Bool
         if let toolKind = AgentToolKind(rawValue: toolName) {
             kind = .tool(toolKind)
+            isFileOperation = toolKind.isFileOperation
         } else {
             kind = .custom(toolName)
+            isFileOperation = false
         }
-
-        let isFileOperation = (
-            toolName == AgentToolTokens.readFileToolName ||
-            toolName == AgentToolTokens.writeFileToolName ||
-            toolName == AgentToolTokens.editFileToolName
-        )
         let filePath = isFileOperation ? targetLabel : nil
 
         return ConversationAgentStepItem(

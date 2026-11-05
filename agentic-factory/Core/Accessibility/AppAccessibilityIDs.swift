@@ -131,6 +131,46 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspaceOutputAnchorRail = "workspace.output.anchorRail"
     public static let workspaceOutputAnchorDotPrefix = "workspace.output.anchorDot."
 
+    public static func workspaceOutputUserBubble(id: String) -> String {
+        "\(workspaceOutputUserBubblePrefix)\(id)"
+    }
+
+    public static func workspaceOutputUserHoverBar(id: String) -> String {
+        "\(workspaceOutputUserHoverBarPrefix)\(id)"
+    }
+
+    public static func workspaceOutputUserCopyButton(id: String) -> String {
+        "\(workspaceOutputUserCopyButtonPrefix)\(id)"
+    }
+
+    public static func workspaceOutputUserUndoButton(id: String) -> String {
+        "\(workspaceOutputUserUndoButtonPrefix)\(id)"
+    }
+
+    public static func workspaceOutputWorkedGroup(id: String) -> String {
+        "\(workspaceOutputWorkedGroupPrefix)\(id)"
+    }
+
+    public static func workspaceOutputStepRow(id: String) -> String {
+        "\(workspaceOutputStepRowPrefix)\(id)"
+    }
+
+    public static func workspaceOutputStepBody(id: String) -> String {
+        "\(workspaceOutputStepBodyPrefix)\(id)"
+    }
+
+    public static func workspaceOutputCodeBlock(key: String) -> String {
+        "\(workspaceOutputCodeBlockPrefix)\(key)"
+    }
+
+    public static func workspaceOutputCodeCopyButton(key: String) -> String {
+        "\(workspaceOutputCodeCopyButtonPrefix)\(key)"
+    }
+
+    public static func workspaceOutputAnchorDot(id: String) -> String {
+        "\(workspaceOutputAnchorDotPrefix)\(id)"
+    }
+
     // MARK: - Универсальная информационная плитка (Info Tile Accessibility IDs)
     public static let infoTilePrefix = "info.tile."
     public static let infoTilePinPrefix = "info.tile.pin."

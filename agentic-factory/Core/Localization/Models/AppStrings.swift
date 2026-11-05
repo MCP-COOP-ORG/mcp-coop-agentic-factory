@@ -209,27 +209,30 @@ public enum AppStrings {
     }
 
     public static func workspaceOutputWorkedFor(_ duration: String) -> String {
-        LanguageManager.shared.localized(
+        let format = LanguageManager.shared.localized(
             "workspace.output.workedFor",
             defaultValue: "Worked for %@",
             comment: "Duration status showing total work time"
-        ).replacingOccurrences(of: "%@", with: duration)
+        )
+        return String(format: format, duration)
     }
 
     public static func workspaceOutputThoughtFor(_ duration: String) -> String {
-        LanguageManager.shared.localized(
+        let format = LanguageManager.shared.localized(
             "workspace.output.thoughtFor",
             defaultValue: "Thought for %@",
             comment: "Duration status showing thinking time"
-        ).replacingOccurrences(of: "%@", with: duration)
+        )
+        return String(format: format, duration)
     }
 
     public static func workspaceOutputHookTitle(_ name: String) -> String {
-        LanguageManager.shared.localized(
+        let format = LanguageManager.shared.localized(
             "workspace.output.hookTitle",
             defaultValue: "Hook %@",
             comment: "Title for external or builtin hook step"
-        ).replacingOccurrences(of: "%@", with: name)
+        )
+        return String(format: format, name)
     }
 
     public static var workspaceOutputToolReadVerb: String {
@@ -281,11 +284,12 @@ public enum AppStrings {
     }
 
     public static func workspaceOutputToolFallbackVerb(_ name: String) -> String {
-        LanguageManager.shared.localized(
+        let format = LanguageManager.shared.localized(
             "workspace.output.tool.fallback",
             defaultValue: "Executed %@",
             comment: "Fallback tool execution verb"
-        ).replacingOccurrences(of: "%@", with: name)
+        )
+        return String(format: format, name)
     }
 
     public static var workspaceOutputCodeDefaultLanguage: String {

@@ -85,6 +85,16 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let streamingPersistenceCheckpointCharacterInterval: Int = 512
     /// Максимальная длина автоматически формируемого заголовка сессии по первому промпту (`AC-6`).
     public static let sessionAutoTitleMaxCharacters: Int = 48
+    /// Количество миллисекунд в одной секунде для расчёта длительности процессов (`AC-5`).
+    public static let millisecondsPerSecondCount: Int = 1_000
+    /// Количество миллисекунд в одной минуте для расчёта длительности процессов (`AC-5`).
+    public static let millisecondsPerMinuteCount: Int = 60_000
+    /// Порог в миллисекундах (`10 000 мс`), до которого отображаются десятые доли секунды (`1.4s` — `AC-5`).
+    public static let fractionalDurationThresholdMilliseconds: Int = 10_000
+    /// Количество миллисекунд в одной десятой доли секунды (`100 мс` — `AC-5`).
+    public static let millisecondsPerTenthOfSecond: Int = 100
+    /// Минимальная длительность шага процесса в миллисекундах (`1 мс` — `AC-5`).
+    public static let minimumDurationMilliseconds: Int = 1
     /// Количество секунд в одной минуте для расчёта компактного относительного времени (`AC-6`).
     public static let secondsPerMinute: Int = 60
     /// Количество минут в одном часе для расчёта компактного относительного времени (`AC-6`).

@@ -2,7 +2,7 @@
 //  AgentOutputUITests.swift
 //  agentic-factoryUITests
 //  Features/AgentOutput
-//  Изолированные UI-тесты безрамочной области вывода текста диалога агента (Features.AgentOutput): расположение между разделителем и PromptComposer, отступы ~30pt, бабблы пользователя, ховер-панель отката и правый dot-рейл (AC-1, AC-2, AC-3, AC-9 / SRP / Zero Magic)
+//  Изолированные UI-тесты безрамочной области вывода текста диалога агента (Features.AgentOutput): расположение между разделителем и PromptComposer, отступы ~30pt, бабблы пользователя, ховер-панель отката и левый dot-рейл (AC-1, AC-2, AC-3, AC-9 / SRP / Zero Magic)
 //
 
 import XCTest

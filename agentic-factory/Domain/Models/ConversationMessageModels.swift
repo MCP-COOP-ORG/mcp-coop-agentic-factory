@@ -73,6 +73,17 @@ nonisolated public struct ConversationAgentStepItem: Identifiable, Sendable, Equ
         self.detailContent = detailContent
         self.blobReference = blobReference
     }
+
+    /// Показывает, содержит ли данный шаг модификацию файлов (`diffStat != nil` или вызов `write_file` / `edit_file` — `100% DRY`).
+    public var hasFileChanges: Bool {
+        if diffStat != nil {
+            return true
+        }
+        if case let .tool(toolKind) = kind {
+            return toolKind.isFileMutation
+        }
+        return false
+    }
 }
 
 /// Состояние модального окна подтверждения отката диалога к чекпоинту (AC-3).
@@ -166,7 +177,7 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         return newlineCount >= Self.longPromptMaxNewlines
     }
 
-    /// Первая непустая строка текста (до 80 символов) для всплывающей подсказки в правом dot-рейле якорей (AC-9).
+    /// Первая непустая строка текста (до 80 символов) для всплывающей подсказки в левом dot-рейле якорей (AC-9).
     public var firstLinePreview: String {
         for line in text.split(whereSeparator: \.isNewline) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -175,6 +186,22 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
             }
         }
         return ""
+    }
+
+    /// Итоговая длительность выполнения шагов хода агента в миллисекундах (`totalWorkedDurationMilliseconds` или сумма длительностей `executionSteps` — `100% DRY`).
+    public var resolvedWorkedDurationMilliseconds: Int {
+        totalWorkedDurationMilliseconds ?? executionSteps.compactMap(\.durationMilliseconds).reduce(0, +)
+    }
+}
+
+public extension Set {
+    /// Переключает наличие элемента в множестве: удаляет, если он уже есть, или добавляет, если отсутствует (`100% DRY`).
+    nonisolated mutating func toggle(_ member: Element) {
+        if contains(member) {
+            remove(member)
+        } else {
+            insert(member)
+        }
     }
 }
 

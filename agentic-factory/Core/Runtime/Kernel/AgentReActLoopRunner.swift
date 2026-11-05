@@ -42,9 +42,6 @@ nonisolated public enum AgentReActLoopOutcome: Sendable, Equatable {
 nonisolated public struct AgentReActLoopRunner: Sendable {
     private static let newlineString = "\n"
     private static let paragraphSeparator = "\n\n"
-    private static let minimumDurationMilliseconds = 1
-    private static let millisecondsPerSecond: Int64 = 1_000
-    private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
 
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
@@ -184,9 +181,9 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 // Выполняем каждый запрошенный инструмент через AgentToolDispatcher (PreToolUse -> Exec -> PostToolUse)
                 for call in toolCalls {
                     let summary = toolDispatcher.summarizeArguments(for: call)
-                    let isFileMutation = (call.toolName == AgentToolKind.writeFile.rawValue || call.toolName == AgentToolKind.editFile.rawValue)
-                    let isFileRead = (call.toolName == AgentToolKind.readFile.rawValue)
-                    let isFileTool = isFileMutation || isFileRead
+                    let resolvedToolKind = AgentToolKind(rawValue: call.toolName)
+                    let isFileMutation = resolvedToolKind?.isFileMutation == true
+                    let isFileTool = resolvedToolKind?.isFileOperation == true
                     let targetPath = summary.isEmpty ? nil : summary
 
                     if isFileMutation, let targetPath {
@@ -201,7 +198,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
                     let stepID = UUID()
                     let processKind: ConversationProcessKind
-                    if let toolKind = AgentToolKind(rawValue: call.toolName) {
+                    if let toolKind = resolvedToolKind {
                         processKind = .tool(toolKind)
                     } else {
                         processKind = .custom(call.toolName)
@@ -409,10 +406,9 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
     }
 
     private static func elapsedMilliseconds(from start: ContinuousClock.Instant, using clock: ContinuousClock) -> Int {
-        let duration = clock.now - start
-        return max(
-            minimumDurationMilliseconds,
-            Int(duration.components.seconds * millisecondsPerSecond + duration.components.attoseconds / attosecondsPerMillisecond)
+        max(
+            SandboxTokens.minimumDurationMilliseconds,
+            SandboxTokens.elapsedMilliseconds(from: start, to: clock.now)
         )
     }
 

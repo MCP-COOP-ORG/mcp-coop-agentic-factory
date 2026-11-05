@@ -147,10 +147,9 @@ public struct ThemeDimensions: Sendable {
         public let outputScrollFadeHeight: CGFloat = 24
         public let outputUserBubbleCompactWidthRatio: CGFloat = 0.50
         public let outputUserBubbleExpandedWidthRatio: CGFloat = 0.80
+        public let outputAnchorViewportActivationRatio: CGFloat = 0.50
         public let outputUserBubbleCollapsedMaxLines: Int = 4
         public let outputUserBubbleCollapsedFadeHeight: CGFloat = 28
-        public let outputUserBubbleLongCharacterThreshold: Int = 220
-        public let outputUserBubbleLongNewlineThreshold: Int = 4
         public let outputUserHoverBarHeight: CGFloat = 20
         public let outputUserHoverBarTopSpacing: CGFloat = 4
         public let outputUserHoverBarItemSpacing: CGFloat = 8
@@ -163,12 +162,17 @@ public struct ThemeDimensions: Sendable {
         public let outputStepRowHeight: CGFloat = 26
         public let outputStepRowHorizontalPadding: CGFloat = 8
         public let outputStepRowVerticalSpacing: CGFloat = 4
+        public let outputStepTitleTargetSpacing: CGFloat = 4
+        public let outputStepTrailingMetricsSpacing: CGFloat = 6
+        public let outputTurnBlockSpacing: CGFloat = 8
         public let outputStepChildrenIndent: CGFloat = 16
+        public let outputStepChildrenHalfIndent: CGFloat = 8
         public let outputStepIconSlotWidth: CGFloat = 16
         public let outputStepChevronSize: CGFloat = 10
         public let outputStepBodyMaxHeight: CGFloat = 220
         public let outputStepBodyPadding: CGFloat = 10
         public let outputStepBodyCornerRadius: CGFloat = 8
+        public let outputMarkdownParagraphSpacing: CGFloat = 8
         public let outputCodeBlockCornerRadius: CGFloat = 8
         public let outputCodeBlockHeaderVerticalPadding: CGFloat = 6
         public let outputCodeBlockHeaderHorizontalPadding: CGFloat = 10
@@ -510,6 +514,10 @@ public struct ThemeTypography: Sendable {
     // MARK: - Типографика композера промпта и плашек вложений (+ Add Context)
     public var attachmentChipCategoryIcon: Font { .system(size: 11, weight: .medium) }
     public var attachmentChipRemoveIcon: Font { .system(size: 9, weight: .bold) }
+
+    // MARK: - Типографика интерактивного таймлайна диалога (AgentOutput)
+    public var outputHoverActionIcon: Font { .system(size: 12, weight: .regular) }
+    public var outputStepChevron: Font { .system(size: 10, weight: .semibold) }
 
     public init() {}
 

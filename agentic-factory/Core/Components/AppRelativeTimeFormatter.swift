@@ -39,22 +39,22 @@ public enum AppRelativeTimeFormatter: Sendable {
 
     /// Форматирует время выполнения шага/процесса в миллисекундах в компактную читаемую строку (`AC-5`).
     nonisolated public static func formatDuration(milliseconds: Int) -> String {
-        if milliseconds < 1000 {
-            return "\(max(1, milliseconds))\(AppStrings.durationMillisecondsSuffix)"
+        if milliseconds < SandboxTokens.millisecondsPerSecondCount {
+            return "\(max(SandboxTokens.minimumDurationMilliseconds, milliseconds))\(AppStrings.durationMillisecondsSuffix)"
         }
 
-        if milliseconds < 60_000 {
-            let seconds = milliseconds / 1000
-            let remainderTenths = (milliseconds % 1000) / 100
-            if milliseconds < 10_000 && remainderTenths > 0 {
+        if milliseconds < SandboxTokens.millisecondsPerMinuteCount {
+            let seconds = milliseconds / SandboxTokens.millisecondsPerSecondCount
+            let remainderTenths = (milliseconds % SandboxTokens.millisecondsPerSecondCount) / SandboxTokens.millisecondsPerTenthOfSecond
+            if milliseconds < SandboxTokens.fractionalDurationThresholdMilliseconds && remainderTenths > 0 {
                 return "\(seconds).\(remainderTenths)\(AppStrings.durationSecondsSuffix)"
             }
             return "\(seconds)\(AppStrings.durationSecondsSuffix)"
         }
 
-        let totalSeconds = milliseconds / 1000
-        let minutes = totalSeconds / 60
-        let remainingSeconds = totalSeconds % 60
+        let totalSeconds = milliseconds / SandboxTokens.millisecondsPerSecondCount
+        let minutes = totalSeconds / SandboxTokens.secondsPerMinute
+        let remainingSeconds = totalSeconds % SandboxTokens.secondsPerMinute
         if remainingSeconds == 0 {
             return "\(minutes)\(AppStrings.durationMinutesSuffix)"
         } else {

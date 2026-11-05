@@ -2,14 +2,14 @@
 //  AgentOutputPromptAnchorRailView.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentOutput/Views
-//  Вертикальный навигационный dot-рейл якорей пользовательских промптов справа от потока вывода (AC-9 / SRP / Zero Magic)
+//  Вертикальный навигационный dot-рейл якорей пользовательских промптов слева от потока вывода (AC-9 / SRP / Zero Magic)
 //
 
 import Foundation
 import SwiftUI
 
 /// Вертикальный навигационный dot-рейл пользовательских промптов (`AC-9`).
-/// Располагается вдоль правого края ленты диалога, отображая по одной точке на каждый запрос пользователя,
+/// Располагается вдоль левого края ленты диалога, отображая по одной точке на каждый запрос пользователя,
 /// подсвечивая активное видимое сообщение и выполняя плавный скролл при нажатии.
 public struct AgentOutputPromptAnchorRailView: View {
     public let anchors: [ConversationMessage]
@@ -79,7 +79,7 @@ public struct AgentOutputPromptAnchorRailView: View {
         }
         .animation(AppAnimations.hoverTransition, value: hoveredAnchorID)
         .animation(AppAnimations.sidebarTransition, value: activeMessageID)
-        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputAnchorDotPrefix + anchor.id.uuidString)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputAnchorDot(id: anchor.id.uuidString))
     }
 
     // MARK: - Color Resolution

@@ -133,7 +133,7 @@ public struct AgentOutputUserTurnBubbleView: View {
             }
         }
         .help(message.isLongUserPrompt ? AppStrings.workspaceOutputExpandPromptTooltip : "")
-        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserBubblePrefix + message.id.uuidString)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserBubble(id: message.id.uuidString))
     }
 
     @ViewBuilder
@@ -171,26 +171,26 @@ public struct AgentOutputUserTurnBubbleView: View {
 
             Button(action: onCopy) {
                 Image(systemName: isCopied ? AppSymbols.checkmark : AppSymbols.copy)
-                    .font(.system(size: dimensions.workspace.outputUserHoverIconSize, weight: .regular))
+                    .font(theme.typography.outputHoverActionIcon)
                     .foregroundStyle(isCopied ? theme.accentTeal : theme.textMuted)
             }
             .buttonStyle(.plain)
             .help(isCopied ? AppStrings.workspaceOutputCopiedTooltip : AppStrings.workspaceOutputCopyTooltip)
-            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserCopyButtonPrefix + message.id.uuidString)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserCopyButton(id: message.id.uuidString))
 
             Button(action: onRequestUndo) {
                 Image(systemName: AppSymbols.chatUndo)
-                    .font(.system(size: dimensions.workspace.outputUserHoverIconSize, weight: .regular))
+                    .font(theme.typography.outputHoverActionIcon)
                     .foregroundStyle(theme.textMuted)
             }
             .buttonStyle(.plain)
             .help(AppStrings.workspaceOutputUndoTooltip)
-            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserUndoButtonPrefix + message.id.uuidString)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserUndoButton(id: message.id.uuidString))
         }
         .frame(height: dimensions.workspace.outputUserHoverBarHeight)
         .opacity(isHovered ? 1 : 0)
         .allowsHitTesting(isHovered)
         .animation(AppAnimations.hoverTransition, value: isHovered)
-        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserHoverBarPrefix + message.id.uuidString)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserHoverBar(id: message.id.uuidString))
     }
 }

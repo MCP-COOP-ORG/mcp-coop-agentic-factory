@@ -163,13 +163,7 @@ public actor JSONLSessionEventStore: SessionEventStoring {
         }
 
         events[existingIndex] = event
-        var buffer = Data()
-        for item in events {
-            var line = try encoder.encode(item)
-            line.append(SandboxTokens.newlineByte)
-            buffer.append(line)
-        }
-        try buffer.write(to: fileURL, options: .atomic)
+        try writeEventsAtomically(events, to: fileURL)
     }
 
     /// Читает и декодирует все непустые строки из индивидуального файла `events-<agentCode>.jsonl` (`AC-7`).
@@ -202,14 +196,19 @@ public actor JSONLSessionEventStore: SessionEventStoring {
         let removedEvents = Array(events[index...])
 
         let fileURL = eventsFileURL(for: sessionID, actorTag: actorTag)
+        try writeEventsAtomically(retainedEvents, to: fileURL)
+        return removedEvents
+    }
+
+    /// Атомарно сериализует массив событий `AgentSessionEvent` в формат `JSONL` и перезаписывает файл (`100% DRY`).
+    private func writeEventsAtomically(_ events: [AgentSessionEvent], to fileURL: URL) throws {
         var buffer = Data()
-        for event in retainedEvents {
-            var line = try encoder.encode(event)
+        for item in events {
+            var line = try encoder.encode(item)
             line.append(SandboxTokens.newlineByte)
             buffer.append(line)
         }
         try buffer.write(to: fileURL, options: .atomic)
-        return removedEvents
     }
 
     // MARK: - SessionEventStoring: Вынос крупных блобов (> 64 KB)

@@ -60,4 +60,4 @@ Provides the interactive, Event-Sourced agent conversation timeline (`AgentOutpu
   * `AgentOutputConfirmUndoModalView`: Modal confirmation card (`Confirm Undo`) with `[✓] Revert file changes` checkbox, `Cancel`, and `Confirm ↵` (`AC-3`).
   * `AgentOutputProcessAccordionRowView`: Single-line (`26pt`) expandable step accordion reusing `AgentProcessVisualMap`, `AgentDiffLineStatsPairView` (`+N / -M`), and `.inspectorFileRowContextMenu` (`AC-5`, `AC-6`).
   * `AgentOutputTurnTimelineView` & `AgentOutputCodeBlockView`: Renders external script hooks, collapsible `Working...` $\rightarrow$ `Worked for Xs ⌄` group, and Markdown paragraphs + code block cards (`AC-4`, `AC-7`).
-  * `AgentOutputPromptAnchorRailView` & `AgentOutputView`: Right-edge vertical prompt anchor dot-rail with `.help(anchor.firstLinePreview)` tooltips and `outputScrollerClearance` (`28pt`) trailing clearance (`AC-9`).
+  * `AgentOutputPromptAnchorRailView` & `AgentOutputView`: Left-edge (`leading`) vertical prompt anchor dot-rail with `.help(anchor.firstLinePreview)` tooltips and `outputScrollerClearance` (`28pt`) scroller clearance (`AC-9`).

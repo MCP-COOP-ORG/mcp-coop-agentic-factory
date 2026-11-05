@@ -78,7 +78,7 @@ public final class AgentOutputViewModel {
         messages.isEmpty
     }
 
-    /// Все сообщения-промпты пользователя для построения правого dot-рейла навигации (AC-9).
+    /// Все сообщения-промпты пользователя для построения левого dot-рейла навигации (AC-9).
     public var userPromptAnchors: [ConversationMessage] {
         messages.filter { $0.role == .user }
     }
@@ -204,12 +204,7 @@ public final class AgentOutputViewModel {
 
     /// Добавляет или обновляет шаг выполнения процесса (инструмента) внутри активного хода агента (AC-4, AC-6).
     public func upsertExecutionStep(_ step: ConversationAgentStepItem) {
-        let hasFileChanges = step.diffStat != nil || {
-            if case let .tool(toolKind) = step.kind {
-                return toolKind == .writeFile || toolKind == .editFile
-            }
-            return false
-        }()
+        let hasFileChanges = step.hasFileChanges
 
         if let lastIndex = messages.indices.last, messages[lastIndex].role == .agent {
             if let stepIndex = messages[lastIndex].executionSteps.firstIndex(where: { $0.id == step.id }) {
@@ -254,7 +249,7 @@ public final class AgentOutputViewModel {
         if let totalDurationMilliseconds {
             messages[lastIndex].totalWorkedDurationMilliseconds = totalDurationMilliseconds
         } else {
-            let sumDuration = messages[lastIndex].executionSteps.compactMap(\.durationMilliseconds).reduce(0, +)
+            let sumDuration = messages[lastIndex].resolvedWorkedDurationMilliseconds
             if sumDuration > 0 {
                 messages[lastIndex].totalWorkedDurationMilliseconds = sumDuration
             }
@@ -278,11 +273,7 @@ public final class AgentOutputViewModel {
     }
 
     public func toggleUserMessageExpansion(_ id: UUID) {
-        if expandedUserMessageIDs.contains(id) {
-            expandedUserMessageIDs.remove(id)
-        } else {
-            expandedUserMessageIDs.insert(id)
-        }
+        expandedUserMessageIDs.toggle(id)
     }
 
     public func isWorkedGroupCollapsed(for messageID: UUID) -> Bool {
@@ -290,11 +281,7 @@ public final class AgentOutputViewModel {
     }
 
     public func toggleWorkedGroup(for messageID: UUID) {
-        if collapsedWorkedGroupMessageIDs.contains(messageID) {
-            collapsedWorkedGroupMessageIDs.remove(messageID)
-        } else {
-            collapsedWorkedGroupMessageIDs.insert(messageID)
-        }
+        collapsedWorkedGroupMessageIDs.toggle(messageID)
     }
 
     public func isStepExpanded(_ stepID: UUID) -> Bool {
@@ -302,11 +289,7 @@ public final class AgentOutputViewModel {
     }
 
     public func toggleStepExpansion(_ stepID: UUID) {
-        if expandedStepIDs.contains(stepID) {
-            expandedStepIDs.remove(stepID)
-        } else {
-            expandedStepIDs.insert(stepID)
-        }
+        expandedStepIDs.toggle(stepID)
     }
 
     // MARK: - Копирование и откат диалога (AC-2, AC-3, AC-7)
@@ -327,9 +310,7 @@ public final class AgentOutputViewModel {
             return
         }
         let hasChanges = messages[index...].contains { msg in
-            msg.hasFileChangesInTurn || msg.executionSteps.contains { step in
-                step.diffStat != nil || step.kind == .tool(.writeFile) || step.kind == .tool(.editFile)
-            }
+            msg.hasFileChangesInTurn || msg.executionSteps.contains(where: \.hasFileChanges)
         }
         activeUndoConfirmation = ConversationUndoConfirmationState(
             messageID: message.id,
@@ -401,7 +382,7 @@ public final class AgentOutputViewModel {
         }
 
         // Пороговая линия активации якоря — середина (50%) видимой высоты ScrollView
-        let activationLineY = max(1, lastKnownViewportHeight) * ThemeDimensions.standard.workspace.outputUserBubbleCompactWidthRatio
+        let activationLineY = max(1, lastKnownViewportHeight) * ThemeDimensions.standard.workspace.outputAnchorViewportActivationRatio
 
         var candidateID: UUID? = nil
         for anchor in anchors {

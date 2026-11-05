@@ -135,6 +135,16 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     case runCommand = "run_command"
 
     public var id: String { rawValue }
+
+    /// Показывает, изменяет ли данный инструмент содержимое файла в рабочей области (`write_file` или `edit_file` — `100% DRY`).
+    public var isFileMutation: Bool {
+        self == .writeFile || self == .editFile
+    }
+
+    /// Показывает, работает ли данный инструмент с конкретным файлом рабочей области (`read_file`, `write_file`, `edit_file` — `100% DRY`).
+    public var isFileOperation: Bool {
+        self == .readFile || isFileMutation
+    }
 }
 
 // MARK: - Схема описания инструмента и его параметров (AgentToolDefinition)

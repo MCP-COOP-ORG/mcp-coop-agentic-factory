@@ -499,6 +499,22 @@ struct AgentOutputViewModelTests {
 
         let defaultTitle = AgentProcessVisualMap.localizedDefaultTitle(for: .tool(.readFile))
         #expect(!defaultTitle.isEmpty)
+
+        // Проверка новых Clean Code хелперов (localizedTitle, displayName, isFileMutation/isFileOperation, AppAccessibilityIDs)
+        #expect(AgentToolKind.writeFile.isFileMutation)
+        #expect(AgentToolKind.editFile.isFileMutation)
+        #expect(!AgentToolKind.readFile.isFileMutation)
+        #expect(AgentToolKind.readFile.isFileOperation)
+        #expect(!AgentToolKind.runCommand.isFileOperation)
+        #expect(AgentHookEventKind.sessionStart.displayName == AgentHookTokens.sessionStartDisplayName)
+
+        let hookStep = ConversationAgentStepItem(kind: .externalHook(.userPromptSubmit), title: "", status: .succeeded)
+        #expect(AgentProcessVisualMap.localizedTitle(for: hookStep).contains(AgentHookTokens.userPromptSubmitDisplayName))
+
+        let sampleID = UUID().uuidString
+        #expect(AppAccessibilityIDs.workspaceOutputUserBubble(id: sampleID) == AppAccessibilityIDs.workspaceOutputUserBubblePrefix + sampleID)
+        #expect(AppAccessibilityIDs.workspaceOutputStepRow(id: sampleID) == AppAccessibilityIDs.workspaceOutputStepRowPrefix + sampleID)
+        #expect(AppAccessibilityIDs.workspaceOutputAnchorDot(id: sampleID) == AppAccessibilityIDs.workspaceOutputAnchorDotPrefix + sampleID)
     }
 
     @Test("AC-6 & AC-7: ConversationContentParser корректно парсит markdown блоки, инлайн-шаги и вычисляет диффы строк")

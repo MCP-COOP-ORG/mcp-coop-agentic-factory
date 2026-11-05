@@ -128,24 +128,38 @@ public enum AgentProcessVisualMap: Sendable {
             }
 
         case .externalHook(let hookKind):
-            switch hookKind {
-            case .sessionStart:
-                return AppStrings.workspaceOutputHookTitle("SessionStart")
-            case .userPromptSubmit:
-                return AppStrings.workspaceOutputHookTitle("UserPromptSubmit")
-            case .preToolUse:
-                return AppStrings.workspaceOutputHookTitle("PreToolUse")
-            case .postToolUse:
-                return AppStrings.workspaceOutputHookTitle("PostToolUse")
-            case .stop:
-                return AppStrings.workspaceOutputHookTitle("Stop")
-            }
+            return AppStrings.workspaceOutputHookTitle(hookKind.displayName)
 
         case .subagentSpawn:
             return AppStrings.workspaceOutputToolSubagentVerb
 
         case .custom(let name):
             return AppStrings.workspaceOutputToolFallbackVerb(name)
+        }
+    }
+
+    /// Возвращает локализованный заголовок для конкретного элемента шага `ConversationAgentStepItem` (`AC-5` / 100% DRY).
+    @MainActor
+    public static func localizedTitle(for step: ConversationAgentStepItem) -> String {
+        switch step.kind {
+        case .thinking:
+            if let durationMs = step.durationMilliseconds {
+                return localizedDefaultTitle(
+                    for: step.kind,
+                    durationText: AppRelativeTimeFormatter.formatDuration(milliseconds: durationMs)
+                )
+            }
+            return localizedDefaultTitle(for: step.kind)
+
+        case .externalHook(let hookKind):
+            let hookName = step.title.isEmpty ? hookKind.displayName : step.title
+            return AppStrings.workspaceOutputHookTitle(hookName)
+
+        case .tool, .subagentSpawn:
+            return localizedDefaultTitle(for: step.kind)
+
+        case .custom:
+            return step.title.isEmpty ? localizedDefaultTitle(for: step.kind) : step.title
         }
     }
 }
