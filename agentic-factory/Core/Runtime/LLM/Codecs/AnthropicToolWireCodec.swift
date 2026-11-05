@@ -21,6 +21,11 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
         static let partialJSON = "partial_json"
 
         static let textType = "text"
+        static let imageType = "image"
+        static let source = "source"
+        static let base64SourceType = "base64"
+        static let mediaType = "media_type"
+        static let data = "data"
         static let toolUseType = "tool_use"
         static let toolResultType = "tool_result"
         static let contentBlockStartEvent = "content_block_start"
@@ -73,10 +78,34 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
                 ])
             } else {
                 let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
-                messagesArray.append([
-                    AgentToolTokens.wireRoleKey: wireRole,
-                    AgentToolTokens.wireContentKey: msg.content
-                ])
+                if msg.imageAttachments.isEmpty {
+                    messagesArray.append([
+                        AgentToolTokens.wireRoleKey: wireRole,
+                        AgentToolTokens.wireContentKey: msg.content
+                    ])
+                } else {
+                    var contentBlocks: [[String: Any]] = []
+                    for image in msg.imageAttachments {
+                        contentBlocks.append([
+                            AgentToolTokens.schemaTypeKey: Keys.imageType,
+                            Keys.source: [
+                                AgentToolTokens.schemaTypeKey: Keys.base64SourceType,
+                                Keys.mediaType: image.mimeType,
+                                Keys.data: image.base64Data
+                            ]
+                        ])
+                    }
+                    if !msg.content.isEmpty {
+                        contentBlocks.append([
+                            AgentToolTokens.schemaTypeKey: Keys.textType,
+                            Keys.text: msg.content
+                        ])
+                    }
+                    messagesArray.append([
+                        AgentToolTokens.wireRoleKey: wireRole,
+                        AgentToolTokens.wireContentKey: contentBlocks
+                    ])
+                }
             }
         }
 

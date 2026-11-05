@@ -127,6 +127,18 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк завершения потоковой генерации (`actorTag`, `errorMessage` — `nil` при успехе или текст ошибки при отказе всех моделей — `AC-5`, `AC-8`).
     public var onStreamingFinished: ((AgentActorTag, String?) -> Void)?
 
+    /// Колбэк уведомления о начале выполнения атомарного шага агента (инструмент, размышление) для UI (AC-4, AC-6).
+    public var onAgentStepStarted: ((AgentActorTag, ConversationAgentStepItem) -> Void)?
+
+    /// Колбэк уведомления о завершении выполнения атомарного шага агента для UI (AC-4, AC-6).
+    public var onAgentStepCompleted: ((AgentActorTag, ConversationAgentStepItem) -> Void)?
+
+    /// Колбэк уведомления об исполнении внешнего скриптового хука для интерактивной шкалы диалога (AC-4).
+    public var onExternalHookExecuted: ((AgentActorTag, ConversationAgentStepItem) -> Void)?
+
+    /// Колбэк синхронизации персистентного `eventID` только что записанного пользовательского промпта с UI (AC-3).
+    public var onUserPromptRecorded: ((AgentActorTag, UUID) -> Void)?
+
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
     private var emittedArtifactWarningsBySession: [UUID: Set<AgentArtifactSecurityWarning>] = [:]
@@ -482,13 +494,27 @@ public final class WorkspaceRuntimeCoordinator {
         let contextSupplement = kernel.artifactStore.buildPromptContextSupplement(for: attachments)
         let effectivePromptForLLM = prompt + contextSupplement
 
-        let decisions = try await kernel.submitUserPrompt(
+        let (submittedEventID, decisions) = try await kernel.submitUserPrompt(
             prompt,
+            attachments: attachments,
             actorTag: actorTag,
             activeHookTileIDs: activeHookTileIDs,
             customHooks: customHooks
         )
         lastHookDecisions = decisions
+        if let submittedEventID {
+            onUserPromptRecorded?(actorTag, submittedEventID)
+        }
+
+        for decision in decisions where decision.shouldDisplayInChatTimeline {
+            let hookStep = ConversationAgentStepItem(
+                kind: .externalHook(decision.eventKind),
+                title: decision.hookID,
+                status: decision.isAllowed ? .succeeded : .failed,
+                detailContent: decision.contextSummary ?? decision.reason
+            )
+            onExternalHookExecuted?(actorTag, hookStep)
+        }
         if activeAuthority == nil {
             activeAuthority = await kernel.state.activeAuthority
         }
@@ -523,6 +549,7 @@ public final class WorkspaceRuntimeCoordinator {
                 activeChain: activeChain,
                 fallbackPromptText: effectivePromptForLLM,
                 contextSupplement: contextSupplement,
+                currentTurnAttachments: attachments,
                 activeHookTileIDs: activeHookTileIDs,
                 customHooks: customHooks
             )
@@ -544,26 +571,49 @@ public final class WorkspaceRuntimeCoordinator {
         activeChain: [LLMModelDescriptor],
         fallbackPromptText: String,
         contextSupplement: String = "",
+        currentTurnAttachments: [AgentArtifactItem] = [],
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async {
         onStreamingStateChanged?(actorTag, true, nil)
+
+        let artifactStore = kernel.artifactStore
+        let currentTurnImages = artifactStore.loadImageAttachments(for: currentTurnAttachments)
 
         let chatMessages: [LLMChatMessage]
         if let sessionID = activeSessionID,
            let history = try? await catalogService.loadConversationHistory(sessionID: sessionID, agents: [actorTag]),
            let agentMessages = history[actorTag],
            !agentMessages.isEmpty {
-            var mapped = agentMessages.map { LLMChatMessage(role: $0.role, content: $0.text) }
-            if !contextSupplement.isEmpty, let lastIndex = mapped.indices.last, mapped[lastIndex].role == .user {
+            var mapped = agentMessages.map { msg in
+                LLMChatMessage(
+                    role: msg.role,
+                    content: msg.text,
+                    imageAttachments: artifactStore.loadImageAttachments(for: msg.attachments)
+                )
+            }
+            if let lastIndex = mapped.indices.last, mapped[lastIndex].role == .user {
+                let updatedText = contextSupplement.isEmpty
+                    ? mapped[lastIndex].content
+                    : mapped[lastIndex].content + contextSupplement
+                let updatedImages = mapped[lastIndex].imageAttachments.isEmpty
+                    ? currentTurnImages
+                    : mapped[lastIndex].imageAttachments
                 mapped[lastIndex] = LLMChatMessage(
                     role: .user,
-                    content: mapped[lastIndex].content + contextSupplement
+                    content: updatedText,
+                    imageAttachments: updatedImages
                 )
             }
             chatMessages = mapped
         } else {
-            chatMessages = [LLMChatMessage(role: .user, content: fallbackPromptText)]
+            chatMessages = [
+                LLMChatMessage(
+                    role: .user,
+                    content: fallbackPromptText,
+                    imageAttachments: currentTurnImages
+                )
+            ]
         }
 
         let manifest = agentCatalogConfiguration.manifest(for: actorTag)
@@ -597,6 +647,7 @@ public final class WorkspaceRuntimeCoordinator {
         )
 
         let runtimeKernel = kernel
+        let turnResponseEventID = UUID()
         let outcome = await runner.run(
             actorTag: actorTag,
             initialMessages: chatMessages,
@@ -616,11 +667,34 @@ public final class WorkspaceRuntimeCoordinator {
                     actorTag: logRecord.actorTag,
                     message: logRecord.message
                 )
+            },
+            onStepStarted: { [weak self] step in
+                self?.onAgentStepStarted?(actorTag, step)
+            },
+            onStepCompleted: { [weak self] step in
+                self?.onAgentStepCompleted?(actorTag, step)
+            },
+            onCaptureFileCheckpoint: { [weak self] relativePath in
+                guard let self, let eventID = await self.kernel.lastSubmittedUserPromptEventID else { return }
+                try? await self.kernel.captureFileCheckpointIfNeeded(
+                    forTurnUserEventID: eventID,
+                    relativePath: relativePath
+                )
+            },
+            onTurnCheckpointUpdated: { partialResponse, partialSteps, durationMs, hasFileChanges in
+                try? await runtimeKernel.recordAgentResponse(
+                    partialResponse,
+                    eventID: turnResponseEventID,
+                    steps: partialSteps,
+                    totalDurationMilliseconds: durationMs,
+                    hasFileChangesInTurn: hasFileChanges,
+                    actorTag: actorTag
+                )
             }
         )
 
         switch outcome {
-        case let .succeeded(accumulatedResponse, modifiedPaths):
+        case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):
             for relativePath in modifiedPaths {
                 let nsPath = relativePath as NSString
                 let fileName = nsPath.lastPathComponent
@@ -635,8 +709,15 @@ public final class WorkspaceRuntimeCoordinator {
                 )
             }
 
-            if !accumulatedResponse.isEmpty {
-                try? await kernel.recordAgentResponse(accumulatedResponse, actorTag: actorTag)
+            if !accumulatedResponse.isEmpty || !executedSteps.isEmpty {
+                try? await kernel.recordAgentResponse(
+                    accumulatedResponse,
+                    eventID: turnResponseEventID,
+                    steps: executedSteps,
+                    totalDurationMilliseconds: totalDuration,
+                    hasFileChangesInTurn: !modifiedPaths.isEmpty,
+                    actorTag: actorTag
+                )
                 _ = try? await kernel.extractAndRecordResponseArtifacts(
                     from: accumulatedResponse,
                     actorTag: actorTag
@@ -652,6 +733,40 @@ public final class WorkspaceRuntimeCoordinator {
         case let .failed(errorMessage):
             onStreamingStateChanged?(actorTag, false, .error)
             onStreamingFinished?(actorTag, errorMessage)
+        }
+    }
+
+    /// Откатывает историю диалога и (опционально) изменения файлов до выбранного хода пользователя (AC-3).
+    public func rollbackConversationToUserPrompt(
+        messageID: UUID,
+        actorTag: AgentActorTag = .mainAgent,
+        revertFileChanges: Bool
+    ) async {
+        do {
+            try await kernel.rollbackToUserPrompt(
+                eventID: messageID,
+                actorTag: actorTag,
+                revertFileChanges: revertFileChanges
+            )
+            if let sessionID = activeSessionID {
+                let updatedHistory = try await catalogService.loadConversationHistory(
+                    sessionID: sessionID,
+                    agents: AgentActorTag.defaultWorkspaceAgents
+                )
+                onConversationHistoryLoaded?(updatedHistory)
+
+                let updatedLogs = try await catalogService.loadSessionLogRecords(
+                    sessionID: sessionID,
+                    agents: AgentActorTag.defaultWorkspaceAgents
+                )
+                onSessionLogsReplaced?(updatedLogs)
+            }
+            await refreshActiveSessionChanges()
+            await refreshActiveSessionArtifacts()
+            await refreshSidebarCatalog()
+        } catch {
+            let errorMsg = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            try? await kernel.emitRuntimeLog(level: .error, actorTag: actorTag, message: errorMsg)
         }
     }
 

@@ -4,6 +4,190 @@
     "" : {
 
     },
+    "workspace.output.copyTooltip" : {
+      "comment" : "Tooltip for copying user or agent message in Workspace output",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy message" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Скопировать сообщение" } }
+      }
+    },
+    "workspace.output.copiedTooltip" : {
+      "comment" : "Tooltip indicating message has been successfully copied",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copied" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Скопировано" } }
+      }
+    },
+    "workspace.output.undoTooltip" : {
+      "comment" : "Tooltip for the checkpoint rollback undo button on a prompt turn",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Undo to this point" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Откатить до этой точки" } }
+      }
+    },
+    "workspace.output.expandPromptTooltip" : {
+      "comment" : "Tooltip for expanding or collapsing a long user prompt bubble",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Click to expand or collapse prompt" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Нажмите, чтобы развернуть или свернуть промпт" } }
+      }
+    },
+    "workspace.output.undo.title" : {
+      "comment" : "Title of the undo checkpoint rollback confirmation modal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirm Undo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Подтверждение отката" } }
+      }
+    },
+    "workspace.output.undo.noCodeChanges" : {
+      "comment" : "Subtitle of undo modal when no file changes were made",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This undo action will not make any code changes." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Это действие отката не внесет изменений в код." } }
+      }
+    },
+    "workspace.output.undo.withCodeChanges" : {
+      "comment" : "Subtitle of undo modal when file changes or conversation turns are rolled back",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This undo action will roll back the conversation from this prompt onward." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Это действие отката вернет беседу к моменту после этого промпта." } }
+      }
+    },
+    "workspace.output.undo.revertFiles" : {
+      "comment" : "Checkbox title to revert file changes during undo rollback",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Revert file changes" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Откатить изменения файлов" } }
+      }
+    },
+    "workspace.output.undo.cancel" : {
+      "comment" : "Cancel button title in undo confirmation modal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Отмена" } }
+      }
+    },
+    "workspace.output.undo.confirm" : {
+      "comment" : "Confirm button title in undo confirmation modal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirm" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Подтвердить" } }
+      }
+    },
+    "workspace.output.workingStatus" : {
+      "comment" : "Status indicator when agent is actively working",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Working..." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Работа..." } }
+      }
+    },
+    "workspace.output.workedFor" : {
+      "comment" : "Duration status showing total work time",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Worked for %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Работал %@" } }
+      }
+    },
+    "workspace.output.thoughtFor" : {
+      "comment" : "Duration status showing thinking time",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Thought for %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Думал %@" } }
+      }
+    },
+    "workspace.output.hookTitle" : {
+      "comment" : "Title for external or builtin hook step",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hook %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Хук %@" } }
+      }
+    },
+    "workspace.output.tool.read" : {
+      "comment" : "Tool execution verb for file reading",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Прочитан" } }
+      }
+    },
+    "workspace.output.tool.search" : {
+      "comment" : "Tool execution verb for codebase search",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Explored files" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Поиск по файлам" } }
+      }
+    },
+    "workspace.output.tool.write" : {
+      "comment" : "Tool execution verb for file creation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wrote" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Записан" } }
+      }
+    },
+    "workspace.output.tool.edit" : {
+      "comment" : "Tool execution verb for file editing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edited" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Отредактирован" } }
+      }
+    },
+    "workspace.output.tool.runCommand" : {
+      "comment" : "Tool execution verb for command execution",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ran command" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Выполнена команда" } }
+      }
+    },
+    "workspace.output.tool.subagent" : {
+      "comment" : "Tool execution verb for subagent delegation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delegated to subagent" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Делегировано субагенту" } }
+      }
+    },
+    "workspace.output.tool.fallback" : {
+      "comment" : "Fallback tool execution verb",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Executed %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Выполнено: %@" } }
+      }
+    },
+    "workspace.output.code.defaultLanguage" : {
+      "comment" : "Default language label for code block header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "code" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "код" } }
+      }
+    },
+    "workspace.output.code.copyTooltip" : {
+      "comment" : "Tooltip for copying code block content",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy code" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Скопировать код" } }
+      }
+    },
     "%@%@%@" : {
       "localizations" : {
         "en" : {

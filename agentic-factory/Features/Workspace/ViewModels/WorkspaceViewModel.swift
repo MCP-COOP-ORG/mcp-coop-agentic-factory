@@ -93,6 +93,12 @@ public final class WorkspaceViewModel {
     public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     /// Вызывается при удалении пользователем чипа вложения (`×`) до отправки промпта (`AC-6`).
     public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
+    /// Вызывается при подтверждении отката хода к чекпоинту (`Confirm Undo` — `AC-3`).
+    public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
+    /// Вызывается при запросе копирования текста или блока кода из потока вывода в буфер обмена (`AC-2`, `AC-7`).
+    public var onCopyTextRequested: ((String) -> Void)?
+    /// Вызывается при запросе открытия файла в Finder из чипа вложения или строки аккордеона (`AC-1`, `AC-6`).
+    public var onRevealInFinderRequested: ((String) -> Void)?
     /// Вызывается при любом пользовательском изменении состояния `Workspace` (вкладка, агент, пины/порядок плиток, цепочка моделей, черновик промпта) для сохранения в `manifest.json` чата (`AC-3`).
     public var onWorkspaceStateDidChange: ((SessionWorkspaceSnapshot) -> Void)?
 
@@ -227,6 +233,16 @@ public final class WorkspaceViewModel {
             session.onRemovePendingAttachment = { [weak self] actorTag, item in
                 self?.onRemovePendingAttachment?(actorTag, item)
             }
+            session.onUndoTurnRequested = { [weak self] actorTag, undoState in
+                self?.onUndoTurnRequested?(actorTag, undoState)
+                self?.notifyWorkspaceStateChangedIfNeeded()
+            }
+            session.onCopyTextRequested = { [weak self] text in
+                self?.onCopyTextRequested?(text)
+            }
+            session.onRevealInFinderRequested = { [weak self] path in
+                self?.onRevealInFinderRequested?(path)
+            }
             session.promptComposerViewModel.onPromptTextChanged = { [weak self] _ in
                 self?.notifyWorkspaceStateChangedIfNeeded()
             }
@@ -248,19 +264,12 @@ public final class WorkspaceViewModel {
     }
 
     /// Полностью заменяет историю вывода сообщений (`AgentOutputViewModel`) во всех сессиях агентов
-    /// при переключении или создании разговора в `Sidebar` (`AC-5`).
+    /// при переключении, восстановлении или откате разговора (`AC-5`, `AC-8`).
     public func replaceConversationMessages(_ messagesByAgent: [AgentActorTag: [ConversationMessage]]) {
         for agent in availableAgents {
             guard let session = sessionsByAgent[agent] else { continue }
-            session.outputViewModel.clearMessages()
             let restoredMessages = messagesByAgent[agent] ?? []
-            for message in restoredMessages {
-                session.outputViewModel.appendMessage(
-                    role: message.role,
-                    text: message.text,
-                    isStreaming: message.isStreaming
-                )
-            }
+            session.outputViewModel.replaceMessages(restoredMessages)
         }
     }
 
@@ -650,6 +659,21 @@ public final class WorkspaceViewModel {
     /// Дописывает потоковый фрагмент (`chunk`) в ленту сообщений указанного агента (`AC-5`).
     public func appendStreamingChunk(_ chunk: String, for actorTag: AgentActorTag) {
         sessionsByAgent[actorTag]?.outputViewModel.appendStreamingChunk(chunk)
+    }
+
+    /// Синхронизирует идентификатор последнего пользовательского промпта с персистентным `eventID` из `JSONL` (`AC-3`).
+    public func synchronizeLastUserMessageID(_ eventID: UUID, for actorTag: AgentActorTag) {
+        sessionsByAgent[actorTag]?.outputViewModel.synchronizeLastUserMessageID(eventID)
+    }
+
+    /// Прикрепляет шаг внешнего скриптового хука к активному ходу агента (`AC-4`).
+    public func appendExternalHookStep(_ step: ConversationAgentStepItem, for actorTag: AgentActorTag) {
+        sessionsByAgent[actorTag]?.outputViewModel.appendExternalHookStep(step)
+    }
+
+    /// Добавляет или обновляет шаг выполнения процесса (инструмента, размышления) внутри активного хода агента (`AC-4`, `AC-6`).
+    public func upsertAgentExecutionStep(_ step: ConversationAgentStepItem, for actorTag: AgentActorTag) {
+        sessionsByAgent[actorTag]?.outputViewModel.upsertExecutionStep(step)
     }
 
     /// Сбрасывает незавершённое потоковое сообщение агента перед переключением на фолбэк-модель (`AC-6`).

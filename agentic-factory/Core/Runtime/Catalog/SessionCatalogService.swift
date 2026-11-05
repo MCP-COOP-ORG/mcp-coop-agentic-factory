@@ -162,49 +162,114 @@ nonisolated public struct SessionCatalogService: Sendable {
 
     // MARK: - Детерминированный Replay истории диалогов и логов из JSONL (AC-5)
 
-    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту из `events-<agentCode>.jsonl` с подгрузкой блобов `> 64 KB` (`AC-5`).
+    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту из `events-<agentCode>.jsonl` с подгрузкой блобов `> 64 KB`, шагов инструментов и внешних хуков (`AC-4`, `AC-5`, `AC-8`).
     public func loadConversationHistory(
         sessionID: UUID,
         agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
     ) async throws -> [AgentActorTag: [ConversationMessage]] {
-        var rawEntriesByAgent: [AgentActorTag: [(id: UUID, role: ConversationMessageRole, text: String)]] = [:]
+        var messagesByAgent: [AgentActorTag: [ConversationMessage]] = [:]
+
         for agent in agents {
             let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
-            var agentEntries: [(id: UUID, role: ConversationMessageRole, text: String)] = []
+            var agentMessages: [ConversationMessage] = []
+            var pendingExternalHookSteps: [ConversationAgentStepItem] = []
+
             for event in events {
                 switch event.payload {
-                case let .userPromptSubmitted(preview, blobRef):
+                case let .hookExecuted(decision, durationMs):
+                    if decision.shouldDisplayInChatTimeline {
+                        let step = ConversationAgentStepItem(
+                            id: event.id,
+                            kind: .externalHook(decision.eventKind),
+                            title: decision.hookID,
+                            durationMilliseconds: durationMs,
+                            status: decision.isAllowed ? .succeeded : .failed,
+                            detailContent: decision.contextSummary ?? decision.reason
+                        )
+                        pendingExternalHookSteps.append(step)
+                    }
+
+                case let .userPromptSubmitted(preview, blobRef, attachments):
                     let resolvedText = await resolvePayloadText(
                         preview: preview,
                         blobReference: blobRef,
                         sessionID: sessionID
                     )
-                    agentEntries.append((id: event.id, role: .user, text: resolvedText))
+                    let userMsg = ConversationMessage(
+                        id: event.id,
+                        role: .user,
+                        text: resolvedText,
+                        isStreaming: false,
+                        timestamp: event.timestamp,
+                        attachments: attachments
+                    )
+                    agentMessages.append(userMsg)
 
-                case let .agentResponseEmitted(preview, blobRef):
+                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasFileChanges):
                     let resolvedText = await resolvePayloadText(
                         preview: preview,
                         blobReference: blobRef,
                         sessionID: sessionID
                     )
-                    agentEntries.append((id: event.id, role: .agent, text: resolvedText))
 
-                case .sessionStarted, .hookExecuted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved:
+                    var resolvedSteps: [ConversationAgentStepItem] = []
+                    for var step in steps {
+                        if let stepBlobRef = step.blobReference,
+                           let fullDetail = try? await sessionStore.loadBlobText(reference: stepBlobRef, sessionID: sessionID) {
+                            step.detailContent = fullDetail
+                        }
+                        resolvedSteps.append(step)
+                    }
+
+                    let messageText: String
+                    let executionSteps: [ConversationAgentStepItem]
+
+                    if resolvedSteps.isEmpty && resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
+                        let (cleanedText, extractedSteps) = ConversationContentParser.extractLegacyInlineToolSteps(from: resolvedText)
+                        messageText = cleanedText
+                        executionSteps = extractedSteps
+                    } else {
+                        messageText = resolvedText
+                        executionSteps = resolvedSteps
+                    }
+
+                    let agentMsg = ConversationMessage(
+                        id: event.id,
+                        role: .agent,
+                        text: messageText,
+                        isStreaming: false,
+                        timestamp: event.timestamp,
+                        attachments: [],
+                        externalHookSteps: pendingExternalHookSteps,
+                        executionSteps: executionSteps,
+                        totalWorkedDurationMilliseconds: totalDuration,
+                        hasFileChangesInTurn: hasFileChanges
+                    )
+                    pendingExternalHookSteps.removeAll()
+                    agentMessages.append(agentMsg)
+
+                case .sessionStarted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved:
                     break
                 }
             }
-            rawEntriesByAgent[agent] = agentEntries
+
+            if !pendingExternalHookSteps.isEmpty, !agentMessages.isEmpty {
+                let hookOnlyAgentMessage = ConversationMessage(
+                    role: .agent,
+                    text: "",
+                    isStreaming: false,
+                    externalHookSteps: pendingExternalHookSteps
+                )
+                agentMessages.append(hookOnlyAgentMessage)
+                pendingExternalHookSteps.removeAll()
+            }
+
+            messagesByAgent[agent] = agentMessages
         }
 
-        let frozenEntriesByAgent = rawEntriesByAgent
+        let frozenMessages = messagesByAgent
         return await MainActor.run {
-            var history: [AgentActorTag: [ConversationMessage]] = [:]
-            for (agent, entries) in frozenEntriesByAgent {
-                history[agent] = entries.map { entry in
-                    ConversationMessage(id: entry.id, role: entry.role, text: entry.text)
-                }
-            }
-            return history
+            frozenMessages
         }
     }
 

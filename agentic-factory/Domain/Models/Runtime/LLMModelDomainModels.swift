@@ -363,10 +363,25 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
 
 // MARK: - AC-5: Доменные структуры диалога и потокового запроса
 
-/// Доменная сущность сообщения диалога для отправки в LLM (включая вызовы и результаты инструментов ReAct-цикла — `AC-3`).
+/// Мультимодальное изображение (`base64`), прикреплённое к сообщению диалога для отправки в LLM Vision API (`AC-6`).
+nonisolated public struct LLMChatImageAttachment: Sendable, Equatable, Hashable, Codable {
+    public let fileName: String
+    public let mimeType: String
+    public let base64Data: String
+
+    public init(fileName: String, mimeType: String, base64Data: String) {
+        self.fileName = fileName
+        self.mimeType = mimeType
+        self.base64Data = base64Data
+    }
+}
+
+/// Доменная сущность сообщения диалога для отправки в LLM (включая мультимодальные изображения, вызовы и результаты инструментов ReAct-цикла — `AC-3`, `AC-6`).
 nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable {
     public let role: ConversationMessageRole
     public let content: String
+    /// Мультимодальные изображения (`base64`), прикреплённые к пользовательскому сообщению (`role == .user`).
+    public let imageAttachments: [LLMChatImageAttachment]
     /// Вызовы инструментов, запрошенные ассистентом в этом шаге (`role == .agent`).
     public let toolCalls: [AgentToolCall]
     /// Идентификатор вызова инструмента, если это сообщение-ответ инструмента (`tool_result`).
@@ -379,6 +394,7 @@ nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable
     public init(
         role: ConversationMessageRole,
         content: String,
+        imageAttachments: [LLMChatImageAttachment] = [],
         toolCalls: [AgentToolCall] = [],
         toolCallID: String? = nil,
         toolName: String? = nil,
@@ -386,6 +402,7 @@ nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable
     ) {
         self.role = role
         self.content = content
+        self.imageAttachments = imageAttachments
         self.toolCalls = toolCalls
         self.toolCallID = toolCallID
         self.toolName = toolName

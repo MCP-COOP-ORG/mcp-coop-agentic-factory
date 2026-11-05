@@ -115,6 +115,195 @@ public enum AppStrings {
         )
     }
 
+    // MARK: - AgentOutput & Process Visual Map Strings
+    nonisolated public static let durationMillisecondsSuffix = "ms"
+    nonisolated public static let durationSecondsSuffix = "s"
+    nonisolated public static let durationMinutesSuffix = "m"
+
+    public static var workspaceOutputCopyTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.output.copyTooltip",
+            defaultValue: "Copy message",
+            comment: "Tooltip for copying user or agent message in Workspace output"
+        )
+    }
+
+    public static var workspaceOutputCopiedTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.output.copiedTooltip",
+            defaultValue: "Copied",
+            comment: "Tooltip indicating message has been successfully copied"
+        )
+    }
+
+    public static var workspaceOutputUndoTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undoTooltip",
+            defaultValue: "Undo to this point",
+            comment: "Tooltip for the checkpoint rollback undo button on a prompt turn"
+        )
+    }
+
+    public static var workspaceOutputExpandPromptTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.output.expandPromptTooltip",
+            defaultValue: "Click to expand or collapse prompt",
+            comment: "Tooltip for expanding or collapsing a long user prompt bubble"
+        )
+    }
+
+    public static var workspaceOutputUndoModalTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undo.title",
+            defaultValue: "Confirm Undo",
+            comment: "Title of the undo checkpoint rollback confirmation modal"
+        )
+    }
+
+    public static var workspaceOutputUndoNoCodeChangesSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undo.noCodeChanges",
+            defaultValue: "This undo action will not make any code changes.",
+            comment: "Subtitle of undo modal when no file changes were made"
+        )
+    }
+
+    public static var workspaceOutputUndoWithCodeChangesSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undo.withCodeChanges",
+            defaultValue: "This undo action will roll back the conversation from this prompt onward.",
+            comment: "Subtitle of undo modal when file changes or conversation turns are rolled back"
+        )
+    }
+
+    public static var workspaceOutputUndoRevertFilesCheckbox: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undo.revertFiles",
+            defaultValue: "Revert file changes",
+            comment: "Checkbox title to revert file changes during undo rollback"
+        )
+    }
+
+    public static var workspaceOutputUndoCancelButton: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undo.cancel",
+            defaultValue: "Cancel",
+            comment: "Cancel button title in undo confirmation modal"
+        )
+    }
+
+    public static var workspaceOutputUndoConfirmButton: String {
+        LanguageManager.shared.localized(
+            "workspace.output.undo.confirm",
+            defaultValue: "Confirm",
+            comment: "Confirm button title in undo confirmation modal"
+        )
+    }
+
+    public static var workspaceOutputWorkingStatus: String {
+        LanguageManager.shared.localized(
+            "workspace.output.workingStatus",
+            defaultValue: "Working...",
+            comment: "Status indicator when agent is actively working"
+        )
+    }
+
+    public static func workspaceOutputWorkedFor(_ duration: String) -> String {
+        LanguageManager.shared.localized(
+            "workspace.output.workedFor",
+            defaultValue: "Worked for %@",
+            comment: "Duration status showing total work time"
+        ).replacingOccurrences(of: "%@", with: duration)
+    }
+
+    public static func workspaceOutputThoughtFor(_ duration: String) -> String {
+        LanguageManager.shared.localized(
+            "workspace.output.thoughtFor",
+            defaultValue: "Thought for %@",
+            comment: "Duration status showing thinking time"
+        ).replacingOccurrences(of: "%@", with: duration)
+    }
+
+    public static func workspaceOutputHookTitle(_ name: String) -> String {
+        LanguageManager.shared.localized(
+            "workspace.output.hookTitle",
+            defaultValue: "Hook %@",
+            comment: "Title for external or builtin hook step"
+        ).replacingOccurrences(of: "%@", with: name)
+    }
+
+    public static var workspaceOutputToolReadVerb: String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.read",
+            defaultValue: "Read",
+            comment: "Tool execution verb for file reading"
+        )
+    }
+
+    public static var workspaceOutputToolSearchVerb: String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.search",
+            defaultValue: "Explored files",
+            comment: "Tool execution verb for codebase search"
+        )
+    }
+
+    public static var workspaceOutputToolWriteVerb: String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.write",
+            defaultValue: "Wrote",
+            comment: "Tool execution verb for file creation"
+        )
+    }
+
+    public static var workspaceOutputToolEditVerb: String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.edit",
+            defaultValue: "Edited",
+            comment: "Tool execution verb for file editing"
+        )
+    }
+
+    public static var workspaceOutputToolRunCommandVerb: String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.runCommand",
+            defaultValue: "Ran command",
+            comment: "Tool execution verb for command execution"
+        )
+    }
+
+    public static var workspaceOutputToolSubagentVerb: String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.subagent",
+            defaultValue: "Delegated to subagent",
+            comment: "Tool execution verb for subagent delegation"
+        )
+    }
+
+    public static func workspaceOutputToolFallbackVerb(_ name: String) -> String {
+        LanguageManager.shared.localized(
+            "workspace.output.tool.fallback",
+            defaultValue: "Executed %@",
+            comment: "Fallback tool execution verb"
+        ).replacingOccurrences(of: "%@", with: name)
+    }
+
+    public static var workspaceOutputCodeDefaultLanguage: String {
+        LanguageManager.shared.localized(
+            "workspace.output.code.defaultLanguage",
+            defaultValue: "code",
+            comment: "Default language label for code block header"
+        )
+    }
+
+    public static var workspaceOutputCopyCodeTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.output.code.copyTooltip",
+            defaultValue: "Copy code",
+            comment: "Tooltip for copying code block content"
+        )
+    }
+
     // MARK: Универсальная информационная плитка (Info Tile Control Tooltips)
     public static var tilePinTooltip: String {
         LanguageManager.shared.localized(

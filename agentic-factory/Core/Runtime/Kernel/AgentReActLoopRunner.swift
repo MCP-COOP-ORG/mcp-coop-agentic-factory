@@ -7,14 +7,45 @@
 
 import Foundation
 
-/// Результат выполнения полного многошагового цикла `ReAct` (`AC-7`).
+/// Результат выполнения полного многошагового цикла `ReAct` (`AC-4`, `AC-5`, `AC-7`).
 nonisolated public enum AgentReActLoopOutcome: Sendable, Equatable {
-    case succeeded(accumulatedResponse: String, modifiedRelativePaths: [String])
+    case succeeded(
+        accumulatedResponse: String,
+        modifiedRelativePaths: [String],
+        executedSteps: [ConversationAgentStepItem] = [],
+        totalDurationMilliseconds: Int = 0
+    )
     case failed(errorMessage: String)
+
+    public var accumulatedResponse: String? {
+        if case let .succeeded(resp, _, _, _) = self { return resp }
+        return nil
+    }
+
+    public var modifiedRelativePaths: [String]? {
+        if case let .succeeded(_, paths, _, _) = self { return paths }
+        return nil
+    }
+
+    public var executedSteps: [ConversationAgentStepItem] {
+        if case let .succeeded(_, _, steps, _) = self { return steps }
+        return []
+    }
+
+    public var totalDurationMilliseconds: Int {
+        if case let .succeeded(_, _, _, dur) = self { return dur }
+        return 0
+    }
 }
 
 /// Изолированный сервис выполнения многошагового цикла `ReAct` для кодинг-агента (`AC-7`).
 nonisolated public struct AgentReActLoopRunner: Sendable {
+    private static let newlineString = "\n"
+    private static let paragraphSeparator = "\n\n"
+    private static let minimumDurationMilliseconds = 1
+    private static let millisecondsPerSecond: Int64 = 1_000
+    private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
+
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
     private let toolDispatcher: any AgentToolDispatching
@@ -45,11 +76,18 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         toolContext: AgentToolExecutionContext?,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
+        onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
+        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
+        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil
     ) async -> AgentReActLoopOutcome {
+        let loopClock = ContinuousClock()
+        let loopStartTime = loopClock.now
         var conversationMessages = initialMessages
         var totalAccumulatedResponse = ""
         var allModifiedRelativePaths: [String] = []
+        var executedSteps: [ConversationAgentStepItem] = []
 
         let blueprint = systemHarnessProvider.blueprint(for: actorTag)
         let routePolicy = blueprint.routePolicy
@@ -71,16 +109,29 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 executionChain: executionChain
             )
 
+            let priorResponseSnapshot = totalAccumulatedResponse
+            let currentStepsSnapshot = executedSteps
+            let hasModifiedPathsSnapshot = !allModifiedRelativePaths.isEmpty
+
             let stepResult = await executeSingleStepWithFallback(
                 actorTag: actorTag,
                 chain: activeChain,
                 messages: conversationMessages,
                 systemPrompt: systemPrompt,
                 tools: activeTools,
+                priorAccumulatedResponse: priorResponseSnapshot,
                 canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty),
                 onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset,
-                onLogEmitted: onLogEmitted
+                onLogEmitted: onLogEmitted,
+                onStreamingCheckpoint: { partialCombinedResponse in
+                    await onTurnCheckpointUpdated?(
+                        partialCombinedResponse,
+                        currentStepsSnapshot,
+                        Self.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                        hasModifiedPathsSnapshot
+                    )
+                }
             )
 
             switch stepResult {
@@ -88,12 +139,36 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 return .failed(errorMessage: errorMessage)
 
             case let .success(stepText, toolCalls):
-                totalAccumulatedResponse += stepText
+                totalAccumulatedResponse = Self.combineStepTexts(
+                    prior: totalAccumulatedResponse,
+                    addition: stepText
+                )
 
-                guard !toolCalls.isEmpty, let toolContext else {
+                let loopTotalDurationMs = Self.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+                if !totalAccumulatedResponse.isEmpty || !executedSteps.isEmpty {
+                    await onTurnCheckpointUpdated?(
+                        totalAccumulatedResponse,
+                        executedSteps,
+                        loopTotalDurationMs,
+                        !allModifiedRelativePaths.isEmpty
+                    )
+                }
+
+                if toolCalls.isEmpty {
                     return .succeeded(
                         accumulatedResponse: totalAccumulatedResponse,
-                        modifiedRelativePaths: allModifiedRelativePaths
+                        modifiedRelativePaths: allModifiedRelativePaths,
+                        executedSteps: executedSteps,
+                        totalDurationMilliseconds: loopTotalDurationMs
+                    )
+                }
+
+                guard let toolContext else {
+                    return .succeeded(
+                        accumulatedResponse: totalAccumulatedResponse,
+                        modifiedRelativePaths: allModifiedRelativePaths,
+                        executedSteps: executedSteps,
+                        totalDurationMilliseconds: loopTotalDurationMs
                     )
                 }
 
@@ -108,13 +183,66 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
                 // Выполняем каждый запрошенный инструмент через AgentToolDispatcher (PreToolUse -> Exec -> PostToolUse)
                 for call in toolCalls {
-                    let outcome = await toolDispatcher.dispatch(call: call, context: toolContext)
-                    let inlineStatus = AgentToolTokens.formatInlineChatStatus(
-                        toolName: call.toolName,
-                        argumentSummary: outcome.argumentSummary
+                    let summary = toolDispatcher.summarizeArguments(for: call)
+                    let isFileMutation = (call.toolName == AgentToolKind.writeFile.rawValue || call.toolName == AgentToolKind.editFile.rawValue)
+                    let isFileRead = (call.toolName == AgentToolKind.readFile.rawValue)
+                    let isFileTool = isFileMutation || isFileRead
+                    let targetPath = summary.isEmpty ? nil : summary
+
+                    if isFileMutation, let targetPath {
+                        await onCaptureFileCheckpoint?(targetPath)
+                    }
+
+                    var oldContent: String? = nil
+                    if isFileMutation, let targetPath {
+                        let fileURL = toolContext.workspaceAuthority.rootDirectoryURL.appendingPathComponent(targetPath)
+                        oldContent = try? String(contentsOf: fileURL, encoding: .utf8)
+                    }
+
+                    let stepID = UUID()
+                    let processKind: ConversationProcessKind
+                    if let toolKind = AgentToolKind(rawValue: call.toolName) {
+                        processKind = .tool(toolKind)
+                    } else {
+                        processKind = .custom(call.toolName)
+                    }
+
+                    let runningStep = ConversationAgentStepItem(
+                        id: stepID,
+                        kind: processKind,
+                        title: call.toolName,
+                        targetLabel: targetPath,
+                        filePath: isFileTool ? targetPath : nil,
+                        status: .running
                     )
-                    totalAccumulatedResponse += inlineStatus
-                    await onChunkEmitted(inlineStatus)
+                    await onStepStarted?(runningStep)
+
+                    let toolClock = ContinuousClock()
+                    let toolStartTime = toolClock.now
+
+                    let outcome = await toolDispatcher.dispatch(call: call, context: toolContext)
+                    let toolDurationMs = Self.elapsedMilliseconds(from: toolStartTime, using: toolClock)
+
+                    var diffStat: AgentDiffLineStat? = nil
+                    if isFileMutation, let targetPath {
+                        let fileURL = toolContext.workspaceAuthority.rootDirectoryURL.appendingPathComponent(targetPath)
+                        let newContent = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
+                        diffStat = ConversationContentParser.computeLineDiffStat(oldText: oldContent, newText: newContent)
+                    }
+
+                    let completedStep = ConversationAgentStepItem(
+                        id: stepID,
+                        kind: processKind,
+                        title: call.toolName,
+                        targetLabel: targetPath,
+                        filePath: isFileTool ? targetPath : nil,
+                        diffStat: diffStat,
+                        durationMilliseconds: toolDurationMs,
+                        status: outcome.result.isError ? .failed : .succeeded,
+                        detailContent: outcome.result.content
+                    )
+                    executedSteps.append(completedStep)
+                    await onStepCompleted?(completedStep)
 
                     for log in outcome.emittedLogs {
                         await onLogEmitted(log)
@@ -123,6 +251,13 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     for modifiedPath in outcome.result.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
                         allModifiedRelativePaths.append(modifiedPath)
                     }
+
+                    await onTurnCheckpointUpdated?(
+                        totalAccumulatedResponse,
+                        executedSteps,
+                        Self.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                        !allModifiedRelativePaths.isEmpty
+                    )
 
                     conversationMessages.append(LLMChatMessage.toolResult(outcome.result))
                 }
@@ -139,9 +274,13 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             }
         }
 
+        let loopTotalDurationMs = Self.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+
         return .succeeded(
             accumulatedResponse: totalAccumulatedResponse,
-            modifiedRelativePaths: allModifiedRelativePaths
+            modifiedRelativePaths: allModifiedRelativePaths,
+            executedSteps: executedSteps,
+            totalDurationMilliseconds: loopTotalDurationMs
         )
     }
 
@@ -176,10 +315,12 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         messages: [LLMChatMessage],
         systemPrompt: String?,
         tools: [AgentToolDefinition],
+        priorAccumulatedResponse: String,
         canResetEntireMessageOnFailure: Bool,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onStreamingCheckpoint: @Sendable (String) async -> Void
     ) async -> SingleStepResult {
         for (index, model) in chain.enumerated() {
             let startMessage = await MainActor.run {
@@ -207,13 +348,23 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
                 var stepText = ""
                 var stepToolCalls: [AgentToolCall] = []
+                var lastCheckpointedLength = 0
 
                 for try await event in llmClient.streamChatEvents(request: request) {
                     switch event {
                     case let .textDelta(chunk):
                         guard !chunk.isEmpty else { continue }
+                        if stepText.isEmpty && Self.needsParagraphSeparator(prior: priorAccumulatedResponse, addition: chunk) {
+                            await onChunkEmitted(Self.paragraphSeparator)
+                        }
                         stepText += chunk
                         await onChunkEmitted(chunk)
+
+                        if stepText.count - lastCheckpointedLength >= SandboxTokens.streamingPersistenceCheckpointCharacterInterval {
+                            lastCheckpointedLength = stepText.count
+                            let combined = Self.combineStepTexts(prior: priorAccumulatedResponse, addition: stepText)
+                            await onStreamingCheckpoint(combined)
+                        }
 
                     case let .toolCall(call):
                         stepToolCalls.append(call)
@@ -255,5 +406,26 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
         let noModelMsg = await MainActor.run { AppStrings.runtimeLLMNoModelConfigured }
         return .failure(errorMessage: noModelMsg)
+    }
+
+    private static func elapsedMilliseconds(from start: ContinuousClock.Instant, using clock: ContinuousClock) -> Int {
+        let duration = clock.now - start
+        return max(
+            minimumDurationMilliseconds,
+            Int(duration.components.seconds * millisecondsPerSecond + duration.components.attoseconds / attosecondsPerMillisecond)
+        )
+    }
+
+    private static func needsParagraphSeparator(prior: String, addition: String) -> Bool {
+        !prior.isEmpty && !addition.isEmpty && !prior.hasSuffix(newlineString) && !addition.hasPrefix(newlineString)
+    }
+
+    private static func combineStepTexts(prior: String, addition: String) -> String {
+        guard !addition.isEmpty else { return prior }
+        guard !prior.isEmpty else { return addition }
+        if needsParagraphSeparator(prior: prior, addition: addition) {
+            return prior + paragraphSeparator + addition
+        }
+        return prior + addition
     }
 }

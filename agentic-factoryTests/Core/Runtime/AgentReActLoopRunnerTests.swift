@@ -178,7 +178,7 @@ struct AgentReActLoopRunnerTests {
             }
         )
 
-        guard case let .succeeded(accumulatedResponse, modifiedRelativePaths) = outcome else {
+        guard case let .succeeded(accumulatedResponse, modifiedRelativePaths, executedSteps, totalDuration) = outcome else {
             Issue.record("Expected ReAct loop to succeed")
             return
         }
@@ -190,11 +190,14 @@ struct AgentReActLoopRunnerTests {
         #expect(requests[1].model.id == Self.excModel.id)
         #expect(requests[2].model.id == Self.excModel.id)
 
-        // Проверяем инлайн-статус ▸ [TOOL] в потоке ответа и список изменённых файлов
-        #expect(accumulatedResponse.contains(Self.expectedWriteInlineStatus))
-        #expect(accumulatedResponse.contains(Self.expectedReadInlineStatus))
+        // Проверяем структурированные шаги инструментов и чистый ответ модели со всех шагов цикла (AC-4, AC-5, AC-7, AC-9)
+        #expect(executedSteps.count == 2)
+        #expect(executedSteps[0].title == AgentToolKind.writeFile.rawValue)
+        #expect(executedSteps[1].title == AgentToolKind.readFile.rawValue)
+        #expect(accumulatedResponse.contains(Self.step1ThinkingText))
         #expect(accumulatedResponse.contains(Self.step3FinalAnswerText))
         #expect(modifiedRelativePaths == [Self.counterFileName])
+        #expect(totalDuration >= 0)
         #expect(!streamedChunks.isEmpty)
         #expect(!emittedLogs.isEmpty)
     }

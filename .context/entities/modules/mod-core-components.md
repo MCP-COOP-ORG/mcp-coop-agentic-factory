@@ -3,11 +3,13 @@ id: mod-core-components
 type: module
 status: active
 created: 2026-10-29
-updated: 2026-11-04
+updated: 2026-11-05
 author: agent
 tags: [swiftui, components, design-system, dry, liquid-glass]
 depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, module:domain]
 source_files:
+  - "agentic-factory/Core/Components/AgentProcessVisualMap.swift"
+  - "agentic-factory/Core/Components/AppAttachmentChipView.swift"
   - "agentic-factory/Core/Components/AppColumnHeaderView.swift"
   - "agentic-factory/Core/Components/AppDivider.swift"
   - "agentic-factory/Core/Components/AppIconButton.swift"
@@ -16,6 +18,7 @@ source_files:
   - "agentic-factory/Core/Components/AppInspectorScaffoldPrimitives.swift"
   - "agentic-factory/Core/Components/AppModelCatalogTableView.swift"
   - "agentic-factory/Core/Components/AppPopoverPrimitives.swift"
+  - "agentic-factory/Core/Components/AppRelativeTimeFormatter.swift"
   - "agentic-factory/Core/Components/AppScrollEdgeFadeModifier.swift"
   - "agentic-factory/Core/Components/AppSegmentedTabPicker.swift"
   - "agentic-factory/Core/Components/AppSurfaceCardView.swift"

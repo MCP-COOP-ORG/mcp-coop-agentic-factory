@@ -88,16 +88,34 @@ nonisolated public enum AgentDiffLineStatKind: String, Sendable, Equatable, Hash
     }
 }
 
-/// Независимая `Equatable`-модель одного счётчика строк диффа (`+N` или `-M`).
-/// Позволяет изолировать перерисовку зелёного (`+N`) и красного (`-M`) счётчиков в SwiftUI через `EquatableView`:
-/// если изменилось только число добавленных строк, компонент удалённых строк и имя файла не перерисовываются.
-nonisolated public struct AgentDiffLineStat: Sendable, Equatable, Hashable, Codable {
+/// Независимая `Equatable`-модель счётчика строк диффа (`+N` или `-M`), а также парных метрик диффа (`+N / -M`).
+/// Реализует `AgentDiffLineMetricsItem` для унифицированного отображения в `AgentDiffLineStatsPairView` и точечной перерисовки (`100% DRY`).
+nonisolated public struct AgentDiffLineStat: AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
     public let kind: AgentDiffLineStatKind
     public let count: Int
+    public let addedLines: Int
+    public let deletedLines: Int
 
     public init(kind: AgentDiffLineStatKind, count: Int) {
         self.kind = kind
-        self.count = max(0, count)
+        let clamped = max(0, count)
+        self.count = clamped
+        self.addedLines = kind == .added ? clamped : 0
+        self.deletedLines = kind == .deleted ? clamped : 0
+    }
+
+    public init(addedLines: Int = 0, deletedLines: Int = 0) {
+        let clampedAdded = max(0, addedLines)
+        let clampedDeleted = max(0, deletedLines)
+        self.addedLines = clampedAdded
+        self.deletedLines = clampedDeleted
+        if clampedDeleted > 0 && clampedAdded == 0 {
+            self.kind = .deleted
+            self.count = clampedDeleted
+        } else {
+            self.kind = .added
+            self.count = clampedAdded
+        }
     }
 
     public static func added(_ count: Int) -> AgentDiffLineStat {

@@ -22,8 +22,18 @@ nonisolated public enum SessionArtifactPromptSyntaxTokens: Sendable {
     public static let binaryAttachmentHeaderPrefix = "[Attached Binary: "
     public static let headerClosingBracket = "]"
     public static let metadataBytesLabel = " bytes, sha256: "
+    public static let metadataInlineVisionSuffix = ", attached inline as multimodal image]"
     public static let metadataPathLabel = ", path: "
     public static let codeFenceMarker = "```"
+
+    public static let mimeTypePNG = "image/png"
+    public static let mimeTypeJPEG = "image/jpeg"
+    public static let mimeTypeWebP = "image/webp"
+    public static let mimeTypeGIF = "image/gif"
+    public static let extJPG = "jpg"
+    public static let extJPEG = "jpeg"
+    public static let extWebP = "webp"
+    public static let extGIF = "gif"
 }
 
 /// Боевая реализация `SessionArtifactStoring` (`AC-3`, `AC-4`, `AC-6`, `AC-7`).
@@ -295,7 +305,7 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
             if item.kind == .image {
                 let shaText = item.sha256Hex ?? ""
                 blocks.append(
-                    "\(SessionArtifactPromptSyntaxTokens.imageAttachmentHeaderPrefix)\(item.fileName) (\(item.byteCount)\(SessionArtifactPromptSyntaxTokens.metadataBytesLabel)\(shaText)\(SessionArtifactPromptSyntaxTokens.metadataPathLabel)\(artifactPath))\(SessionArtifactPromptSyntaxTokens.headerClosingBracket)"
+                    "\(SessionArtifactPromptSyntaxTokens.imageAttachmentHeaderPrefix)\(item.fileName) (\(item.byteCount)\(SessionArtifactPromptSyntaxTokens.metadataBytesLabel)\(shaText)\(SessionArtifactPromptSyntaxTokens.metadataInlineVisionSuffix)"
                 )
                 continue
             }
@@ -323,6 +333,51 @@ nonisolated public struct SessionArtifactStore: SessionArtifactStoring, Sendable
             return ""
         }
         return "\(SessionArtifactPromptSyntaxTokens.contextSectionHeader)\n" + blocks.joined(separator: "\n\n")
+    }
+
+    public func loadImageAttachments(for attachments: [AgentArtifactItem]) -> [LLMChatImageAttachment] {
+        guard !attachments.isEmpty else {
+            return []
+        }
+
+        var encodedImages: [LLMChatImageAttachment] = []
+        for item in attachments where item.kind == .image {
+            guard let artifactPath = item.artifactFilePath, !artifactPath.isEmpty else {
+                continue
+            }
+            let fileURL = URL(fileURLWithPath: artifactPath, isDirectory: false)
+            guard !isSymbolicLink(at: fileURL),
+                  !ProtectedPathPolicy.isSecretOrProtectedAttachment(url: fileURL),
+                  let rawData = try? Data(contentsOf: fileURL),
+                  !rawData.isEmpty,
+                  rawData.count <= maxAttachmentBytes else {
+                continue
+            }
+
+            let ext = fileURL.pathExtension.lowercased()
+            let mimeType = Self.resolveImageMIMEType(forExtension: ext)
+            encodedImages.append(
+                LLMChatImageAttachment(
+                    fileName: item.fileName,
+                    mimeType: mimeType,
+                    base64Data: rawData.base64EncodedString()
+                )
+            )
+        }
+        return encodedImages
+    }
+
+    private static func resolveImageMIMEType(forExtension ext: String) -> String {
+        switch ext {
+        case SessionArtifactPromptSyntaxTokens.extJPG, SessionArtifactPromptSyntaxTokens.extJPEG:
+            return SessionArtifactPromptSyntaxTokens.mimeTypeJPEG
+        case SessionArtifactPromptSyntaxTokens.extWebP:
+            return SessionArtifactPromptSyntaxTokens.mimeTypeWebP
+        case SessionArtifactPromptSyntaxTokens.extGIF:
+            return SessionArtifactPromptSyntaxTokens.mimeTypeGIF
+        default:
+            return SessionArtifactPromptSyntaxTokens.mimeTypePNG
+        }
     }
 
     // MARK: - Пути к папкам карантина сессии

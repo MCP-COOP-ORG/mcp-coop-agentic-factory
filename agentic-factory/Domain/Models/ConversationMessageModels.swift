@@ -2,7 +2,7 @@
 //  ConversationMessageModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models
-//  Чистые доменные модели сообщений потока диалога между пользователем и агентом (Clean Architecture / Sendable)
+//  Чистые доменные модели сообщений потока диалога между пользователем и агентом, шагов исполнения, блоков разметки и отката чекпоинтов (SDD AC-1..AC-10 / Clean Architecture / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -15,23 +15,166 @@ public enum ConversationMessageRole: String, Sendable, Equatable, Codable, CaseI
     case agent
 }
 
-/// Неизменяемая доменная сущность одного сообщения в потоке вывода диалога (`Features.AgentOutput`).
-public struct ConversationMessage: Identifiable, Sendable, Equatable {
+/// Тип процесса или шага выполнения внутри хода агента (AC-4, AC-5).
+nonisolated public enum ConversationProcessKind: Sendable, Equatable, Hashable, Codable {
+    /// Внутреннее размышление модели (`[THK]` / `<thought>`).
+    case thinking
+    /// Исполнение кодинг-инструмента (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`).
+    case tool(AgentToolKind)
+    /// Исполнение внешнего хука сессии/промпта (`SessionStart`, `UserPromptSubmit`).
+    case externalHook(AgentHookEventKind)
+    /// Делегирование задачи вспомогательному саб-агенту (`[SA-1..3]`).
+    case subagentSpawn
+    /// Пользовательский или MCP-инструмент / процесс.
+    case custom(String)
+}
+
+/// Статус завершения шага процесса в интерактивной шкале (AC-4, AC-6).
+nonisolated public enum ConversationStepExecutionStatus: String, Sendable, Equatable, Hashable, Codable, CaseIterable {
+    case running
+    case succeeded
+    case warning
+    case failed
+}
+
+/// Модель одного атомарного шага работы агента внутри раскрывающейся группы `Worked for Xs` (AC-4, AC-6).
+nonisolated public struct ConversationAgentStepItem: Identifiable, Sendable, Equatable, Hashable, Codable {
     public let id: UUID
+    public var kind: ConversationProcessKind
+    public var title: String
+    public var targetLabel: String?
+    public var filePath: String?
+    public var diffStat: AgentDiffLineStat?
+    public var durationMilliseconds: Int?
+    public var status: ConversationStepExecutionStatus
+    public var detailContent: String?
+    public var blobReference: SessionBlobReference?
+
+    public init(
+        id: UUID = UUID(),
+        kind: ConversationProcessKind,
+        title: String,
+        targetLabel: String? = nil,
+        filePath: String? = nil,
+        diffStat: AgentDiffLineStat? = nil,
+        durationMilliseconds: Int? = nil,
+        status: ConversationStepExecutionStatus = .running,
+        detailContent: String? = nil,
+        blobReference: SessionBlobReference? = nil
+    ) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.targetLabel = targetLabel
+        self.filePath = filePath
+        self.diffStat = diffStat
+        self.durationMilliseconds = durationMilliseconds
+        self.status = status
+        self.detailContent = detailContent
+        self.blobReference = blobReference
+    }
+}
+
+/// Состояние модального окна подтверждения отката диалога к чекпоинту (AC-3).
+nonisolated public struct ConversationUndoConfirmationState: Sendable, Equatable {
+    public let messageID: UUID
+    public let promptText: String
+    public let attachments: [AgentArtifactItem]
+    public let hasFileChangesFromTurnOnward: Bool
+    public var revertFileChanges: Bool
+
+    public init(
+        messageID: UUID,
+        promptText: String,
+        attachments: [AgentArtifactItem] = [],
+        hasFileChangesFromTurnOnward: Bool,
+        revertFileChanges: Bool? = nil
+    ) {
+        self.messageID = messageID
+        self.promptText = promptText
+        self.attachments = attachments
+        self.hasFileChangesFromTurnOnward = hasFileChangesFromTurnOnward
+        self.revertFileChanges = revertFileChanges ?? hasFileChangesFromTurnOnward
+    }
+}
+
+/// Структурированный блок форматирования ответа агента: обычный текст или блок кода с подсветкой и языком (AC-7).
+nonisolated public enum ConversationMarkdownBlock: Identifiable, Sendable, Equatable, Hashable {
+    case textParagraph(id: Int, text: String)
+    case codeBlock(id: Int, language: String?, code: String)
+
+    public var id: Int {
+        switch self {
+        case let .textParagraph(id, _):
+            return id
+        case let .codeBlock(id, _, _):
+            return id
+        }
+    }
+}
+
+/// Неизменяемая доменная сущность одного сообщения в потоке вывода диалога (`Features.AgentOutput`).
+nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
+    public static let longPromptMaxCharacters: Int = 220
+    public static let longPromptMaxNewlines: Int = 4
+    public static let firstLinePreviewMaxCharacters: Int = 80
+
+    public var id: UUID
     public let role: ConversationMessageRole
     public var text: String
     public var isStreaming: Bool
+    public var timestamp: Date
+    public var attachments: [AgentArtifactItem]
+    public var externalHookSteps: [ConversationAgentStepItem]
+    public var executionSteps: [ConversationAgentStepItem]
+    public var totalWorkedDurationMilliseconds: Int?
+    public var hasFileChangesInTurn: Bool
 
     public init(
         id: UUID = UUID(),
         role: ConversationMessageRole,
         text: String,
-        isStreaming: Bool = false
+        isStreaming: Bool = false,
+        timestamp: Date = Date(),
+        attachments: [AgentArtifactItem] = [],
+        externalHookSteps: [ConversationAgentStepItem] = [],
+        executionSteps: [ConversationAgentStepItem] = [],
+        totalWorkedDurationMilliseconds: Int? = nil,
+        hasFileChangesInTurn: Bool = false
     ) {
         self.id = id
         self.role = role
         self.text = text
         self.isStreaming = isStreaming
+        self.timestamp = timestamp
+        self.attachments = attachments
+        self.externalHookSteps = externalHookSteps
+        self.executionSteps = executionSteps
+        self.totalWorkedDurationMilliseconds = totalWorkedDurationMilliseconds
+        self.hasFileChangesInTurn = hasFileChangesInTurn
+    }
+
+    /// Определяет, является ли промпт пользователя длинным (> 220 символов или >= 4 строк) для сворачивания в 4 строки (AC-1).
+    public var isLongUserPrompt: Bool {
+        guard role == .user else { return false }
+        if text.count > Self.longPromptMaxCharacters {
+            return true
+        }
+        let newlineCount = text.reduce(into: 0) { count, char in
+            if char == "\n" { count += 1 }
+        }
+        return newlineCount >= Self.longPromptMaxNewlines
+    }
+
+    /// Первая непустая строка текста (до 80 символов) для всплывающей подсказки в правом dot-рейле якорей (AC-9).
+    public var firstLinePreview: String {
+        for line in text.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty {
+                return String(trimmed.prefix(Self.firstLinePreviewMaxCharacters))
+            }
+        }
+        return ""
     }
 }
 

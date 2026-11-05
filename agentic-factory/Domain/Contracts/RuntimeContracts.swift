@@ -207,6 +207,9 @@ nonisolated public protocol SessionArtifactStoring: Sendable {
 
     /// Формирует безопасный текстовый блок контекста по прикреплённым артефактам (`<= 64 KB` UTF-8 на текстовый файл, метаданные для изображений) для инжекции в запрос к LLM (`AC-6`).
     func buildPromptContextSupplement(for attachments: [AgentArtifactItem]) -> String
+
+    /// Читает и кодирует прикреплённые изображения (`item.kind == .image`) из карантина сессии в `base64` для отправки в мультимодальный Vision API LLM (`AC-6`).
+    func loadImageAttachments(for attachments: [AgentArtifactItem]) -> [LLMChatImageAttachment]
 }
 
 // MARK: - AC-5, AC-6: Контракт двухуровневой песочницы исполнения процессов
@@ -249,6 +252,9 @@ nonisolated public protocol SessionEventStoring: Sendable {
     /// Дописывает событие в конец файла `events-<agentCode>.jsonl` (`O(1) append-only`).
     func appendEvent(_ event: AgentSessionEvent) async throws
 
+    /// Инкрементально создаёт или обновляет событие по `event.id` в `events-<agentCode>.jsonl` (для пошагового Crash-Safe сохранения активного хода агента — `AC-8`).
+    func upsertEvent(_ event: AgentSessionEvent) async throws
+
     /// Загружает упорядоченную историю событий конкретного агента в рамках сессии (для детерминированного Replay).
     func loadEvents(sessionID: UUID, actorTag: AgentActorTag) async throws -> [AgentSessionEvent]
 
@@ -257,6 +263,18 @@ nonisolated public protocol SessionEventStoring: Sendable {
 
     /// Загружает полный текст вынесенного блоба (`> 64 KB`) по ссылке `reference` или возвращает `nil`, если блоб недоступен.
     func loadBlobText(reference: SessionBlobReference, sessionID: UUID) async throws -> String?
+
+    /// Обрезает журнал событий `events-<agentCode>.jsonl`, удаляя событие `eventID` и все последующие за ним события (`AC-3`).
+    /// Возвращает массив удалённых событий.
+    @discardableResult
+    func truncateEventsFrom(
+        eventID: UUID,
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async throws -> [AgentSessionEvent]
+
+    /// Возвращает канонический URL директории сессии на диске (`AC-3`).
+    func sessionDirectoryURL(for sessionID: UUID) -> URL
 }
 
 // MARK: - AC-8: CQRS-контракт подписчика личной базы знаний пользователя

@@ -70,6 +70,33 @@ struct SessionCatalogServiceTests {
     private static let rootReadmeFileName = "README.md"
     private static let commitTrackedReadmeMessage = "docs: commit modified README"
 
+    // MARK: - Константы тестов полной истории, фильтрации хуков и отката чекпоинтов (AC-3, AC-4, AC-8 / Zero Magic)
+
+    private static let longPromptCharacterCount = 1200
+    private static let longResponseCharacterCount = 1400
+    private static let sampleAttachmentFileName = "spec_attachment.md"
+    private static let sampleStepTitle = "read_file"
+    private static let sampleStepTargetLabel = "Sources/App.swift"
+    private static let sampleStepDurationMs = 185
+    private static let sampleTurnTotalDurationMs = 1250
+    private static let sampleStepDetailContent = "line 1\nline 2\n"
+
+    private static let externalHookID = "local.hook.lint"
+    private static let builtInHookDurationMs = 25
+    private static let externalHookDurationMs = 120
+    private static let hookTurnPrompt = "Prompt for hook filtering test"
+    private static let hookTurnResponse = "Response for hook filtering test"
+
+    private static let rollbackTurn1Prompt = "First user turn creating initial file"
+    private static let rollbackTurn1Response = "Agent completed initial file"
+    private static let rollbackTurn2Prompt = "Second user turn modifying file and adding another"
+    private static let rollbackTurn2Response = "Agent performed mutations"
+    private static let rollbackInitialFileName = "Workspace/Initial.swift"
+    private static let rollbackCreatedFileName = "Workspace/CreatedInTurn2.swift"
+    private static let rollbackInitialOriginalContent = "// Initial original content\n"
+    private static let rollbackInitialModifiedContent = "// Mutated in turn 2\n"
+    private static let rollbackCreatedContent = "// Newly created in turn 2\n"
+
     @Test("AC-2: ProjectConfigStore deduplicates by canonical root path, updates timestamp, and deletes config without removing user folder")
     func projectConfigDeduplicationAndSafeDeletion() throws {
         let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
@@ -596,5 +623,265 @@ struct SessionCatalogServiceTests {
             #expect(coordinator.activeSessionChangedFiles.isEmpty)
             #expect(coordinator.activeSessionUnpushedCommits.first?.subject == Self.commitTrackedReadmeMessage)
         }
+    }
+
+    // MARK: - SDD-тесты AC-8, AC-4, AC-3: полная история без обрезки, фильтрация хуков и откат чекпоинтов
+
+    @Test("AC-8: Full conversation history replay preserves > 256 char messages <= 64 KB without truncation, including attachments, execution steps, and total duration")
+    @MainActor
+    func fullHistoryReplayWithoutTruncationPreservesAttachmentsAndSteps() async throws {
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+        }
+
+        let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+        let kernel = AgentKernel(
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+            sessionStore: sessionStore,
+            projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+        )
+
+        let authority = try await kernel.bootstrapSession()
+
+        // 1. Формируем промпт > 256 символов (но <= 64 KB) и прикрепляем вложение
+        let longPrompt = String(repeating: Self.largePayloadChar, count: Self.longPromptCharacterCount)
+        let attachment = AgentArtifactItem(
+            fileName: Self.sampleAttachmentFileName,
+            kind: .attachment,
+            byteCount: 128
+        )
+
+        let (promptEventID, _) = try await kernel.submitUserPrompt(
+            longPrompt,
+            attachments: [attachment],
+            actorTag: .mainAgent
+        )
+        #expect(promptEventID != nil)
+
+        // 2. Формируем ответ агента > 256 символов с инкрементальным upsert по единому turnEventID (AC-8, AC-9)
+        let turnResponseEventID = UUID()
+        let partialResponse = String(repeating: "A", count: Self.longResponseCharacterCount / 2)
+        let longResponse = String(repeating: "A", count: Self.longResponseCharacterCount)
+        let step = ConversationAgentStepItem(
+            kind: .tool(.readFile),
+            title: Self.sampleStepTitle,
+            targetLabel: Self.sampleStepTargetLabel,
+            filePath: Self.sampleStepTargetLabel,
+            durationMilliseconds: Self.sampleStepDurationMs,
+            status: .succeeded,
+            detailContent: Self.sampleStepDetailContent
+        )
+
+        try await kernel.recordAgentResponse(
+            partialResponse,
+            eventID: turnResponseEventID,
+            steps: [],
+            totalDurationMilliseconds: Self.sampleStepDurationMs,
+            hasFileChangesInTurn: false,
+            actorTag: .mainAgent
+        )
+        try await kernel.recordAgentResponse(
+            longResponse,
+            eventID: turnResponseEventID,
+            steps: [step],
+            totalDurationMilliseconds: Self.sampleTurnTotalDurationMs,
+            hasFileChangesInTurn: false,
+            actorTag: .mainAgent
+        )
+
+        // 3. Загружаем историю через SessionCatalogService и проверяем 100% отсутствие обрезки (AC-8)
+        let history = try await kernel.catalogService.loadConversationHistory(sessionID: authority.sessionID)
+        let messages = history[.mainAgent] ?? []
+
+        #expect(messages.count == 2)
+
+        // Пользовательское сообщение
+        let userMessage = messages[0]
+        #expect(userMessage.role == .user)
+        #expect(userMessage.text == longPrompt)
+        #expect(userMessage.text.count == Self.longPromptCharacterCount)
+        #expect(userMessage.text.count > SandboxTokens.previewMaxCharacters)
+        #expect(userMessage.attachments.count == 1)
+        #expect(userMessage.attachments.first?.fileName == Self.sampleAttachmentFileName)
+
+        // Сообщение агента
+        let agentMessage = messages[1]
+        #expect(agentMessage.role == .agent)
+        #expect(agentMessage.text == longResponse)
+        #expect(agentMessage.text.count == Self.longResponseCharacterCount)
+        #expect(agentMessage.text.count > SandboxTokens.previewMaxCharacters)
+        #expect(agentMessage.executionSteps.count == 1)
+        #expect(agentMessage.executionSteps.first?.title == Self.sampleStepTitle)
+        #expect(agentMessage.executionSteps.first?.targetLabel == Self.sampleStepTargetLabel)
+        #expect(agentMessage.executionSteps.first?.durationMilliseconds == Self.sampleStepDurationMs)
+        #expect(agentMessage.totalWorkedDurationMilliseconds == Self.sampleTurnTotalDurationMs)
+    }
+
+    @Test("AC-4: SessionCatalogService.loadConversationHistory hides internal built-in hooks and surfaces only external script hooks in agent externalHookSteps")
+    func externalScriptHookFilteringInConversationHistory() async throws {
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+            try? FileManager.default.removeItem(at: scratchRootURL)
+        }
+
+        let store = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+        let catalog = SessionCatalogService(
+            projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL),
+            sessionStore: store,
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL)
+        )
+
+        let sessionID = UUID()
+        let baseDate = Date()
+
+        // 1. Встроенный хук (builtin.hook.session_start, isExternalScript = false) — должен скрываться из чата (AC-4)
+        let builtInDecision = AgentHookDecision.allow(
+            hookID: AgentHookTokens.builtInSessionStartID,
+            eventKind: .sessionStart,
+            isExternalScript: false
+        )
+        let builtInEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate,
+            payload: .hookExecuted(decision: builtInDecision, durationMilliseconds: Self.builtInHookDurationMs)
+        )
+
+        // 2. Внешний скриптовый хук (local.hook.lint, isExternalScript = true) — должен отображаться (AC-4)
+        let externalDecision = AgentHookDecision.allow(
+            hookID: Self.externalHookID,
+            eventKind: .userPromptSubmit,
+            isExternalScript: true
+        )
+        let externalEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate.addingTimeInterval(Self.timestampStepSeconds),
+            payload: .hookExecuted(decision: externalDecision, durationMilliseconds: Self.externalHookDurationMs)
+        )
+
+        // 3. Ход пользователя и ответ агента
+        let userEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate.addingTimeInterval(Self.timestampStepSeconds + Self.timestampStepSeconds),
+            payload: .userPromptSubmitted(promptPreview: Self.hookTurnPrompt, blobReference: nil)
+        )
+        let agentEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate.addingTimeInterval(Self.timestampStepSeconds + Self.timestampStepSeconds + Self.timestampStepSeconds),
+            payload: .agentResponseEmitted(responsePreview: Self.hookTurnResponse, blobReference: nil)
+        )
+
+        try await store.appendEvent(builtInEvent)
+        try await store.appendEvent(externalEvent)
+        try await store.appendEvent(userEvent)
+        try await store.appendEvent(agentEvent)
+
+        // 4. Загружаем историю и проверяем, что в externalHookSteps попал только внешний хук
+        let history = try await catalog.loadConversationHistory(sessionID: sessionID)
+        let messages = history[.mainAgent] ?? []
+
+        #expect(messages.count == 2)
+        let agentMsg = messages[1]
+        #expect(agentMsg.role == .agent)
+        #expect(agentMsg.externalHookSteps.count == 1)
+        #expect(agentMsg.externalHookSteps.first?.title == Self.externalHookID)
+        #expect(agentMsg.externalHookSteps.first?.durationMilliseconds == Self.externalHookDurationMs)
+        #expect(agentMsg.externalHookSteps.first?.status == .succeeded)
+        #expect(!agentMsg.externalHookSteps.contains { $0.title == AgentHookTokens.builtInSessionStartID })
+    }
+
+    @Test("AC-3: AgentKernel.rollbackToUserPrompt truncates events to selected turn and restores modified and created files to pre-turn state")
+    @MainActor
+    func rollbackToUserPromptTruncatesHistoryAndRevertsFileMutations() async throws {
+        let scratchRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let sessionsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let projectsRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        defer {
+            try? FileManager.default.removeItem(at: scratchRootURL)
+            try? FileManager.default.removeItem(at: sessionsRootURL)
+            try? FileManager.default.removeItem(at: projectsRootURL)
+        }
+
+        let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
+        let kernel = AgentKernel(
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL),
+            sessionStore: sessionStore,
+            projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL)
+        )
+
+        let authority = try await kernel.bootstrapSession()
+
+        // Создаём исходный файл до 2-го хода
+        let initialFileURL = authority.rootDirectoryURL.appendingPathComponent(Self.rollbackInitialFileName)
+        try FileManager.default.createDirectory(at: initialFileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(Self.rollbackInitialOriginalContent.utf8).write(to: initialFileURL)
+
+        // Ход 1
+        _ = try await kernel.submitUserPrompt(Self.rollbackTurn1Prompt, actorTag: .mainAgent)
+        try await kernel.recordAgentResponse(Self.rollbackTurn1Response, actorTag: .mainAgent)
+
+        // Ход 2
+        let (secondTurnEventIDOpt, _) = try await kernel.submitUserPrompt(Self.rollbackTurn2Prompt, actorTag: .mainAgent)
+        guard let secondTurnEventID = secondTurnEventIDOpt else {
+            Issue.record("Missing event ID for turn 2")
+            return
+        }
+
+        // Фиксируем чекпоинт перед модификацией существующего файла
+        try await kernel.captureFileCheckpointIfNeeded(
+            forTurnUserEventID: secondTurnEventID,
+            relativePath: Self.rollbackInitialFileName
+        )
+        try Data(Self.rollbackInitialModifiedContent.utf8).write(to: initialFileURL)
+
+        // Фиксируем чекпоинт перед созданием нового файла
+        try await kernel.captureFileCheckpointIfNeeded(
+            forTurnUserEventID: secondTurnEventID,
+            relativePath: Self.rollbackCreatedFileName
+        )
+        let createdFileURL = authority.rootDirectoryURL.appendingPathComponent(Self.rollbackCreatedFileName)
+        try Data(Self.rollbackCreatedContent.utf8).write(to: createdFileURL)
+
+        try await kernel.recordAgentResponse(Self.rollbackTurn2Response, actorTag: .mainAgent)
+
+        // Проверяем, что до отката в истории 4 сообщения, а файлы в изменённом состоянии
+        let preRollbackHistory = try await kernel.catalogService.loadConversationHistory(sessionID: authority.sessionID)
+        #expect((preRollbackHistory[.mainAgent]?.count ?? 0) == 4)
+        #expect(try String(contentsOf: initialFileURL, encoding: .utf8) == Self.rollbackInitialModifiedContent)
+        #expect(FileManager.default.fileExists(atPath: createdFileURL.path))
+
+        // Выполняем откат к началу хода 2 с восстановлением файлов (AC-3)
+        try await kernel.rollbackToUserPrompt(
+            eventID: secondTurnEventID,
+            actorTag: .mainAgent,
+            revertFileChanges: true
+        )
+
+        // Проверяем результат отката:
+        // 1. В истории остался только Ход 1 (2 сообщения)
+        let postRollbackHistory = try await kernel.catalogService.loadConversationHistory(sessionID: authority.sessionID)
+        let remainingMessages = postRollbackHistory[.mainAgent] ?? []
+        #expect(remainingMessages.count == 2)
+        #expect(remainingMessages[0].text == Self.rollbackTurn1Prompt)
+        #expect(remainingMessages[1].text == Self.rollbackTurn1Response)
+
+        // 2. Модифицированный файл вернулся к исходному содержимому до 2-го хода
+        let restoredInitialContent = try String(contentsOf: initialFileURL, encoding: .utf8)
+        #expect(restoredInitialContent == Self.rollbackInitialOriginalContent)
+
+        // 3. Созданный во 2-м ходе файл удалён с диска
+        #expect(!FileManager.default.fileExists(atPath: createdFileURL.path))
     }
 }

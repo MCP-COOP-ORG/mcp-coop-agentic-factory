@@ -1,0 +1,196 @@
+//
+//  AgentOutputUserTurnBubbleView.swift
+//  MCP Coop: Agentic Factory
+//  Features/AgentOutput/Views
+//  Адаптивный баббл сообщения пользователя (50% ↔ 80%) с чипами контекста, затуханием и ховер-панелью действий (AC-1, AC-2 / Zero Magic / SRP)
+//
+
+import SwiftUI
+
+/// Правосторонний адаптивный баббл сообщения пользователя (AC-1, AC-2).
+/// Поддерживает:
+/// - Адаптивную ширину (до 50% в компактном режиме и 80% в развёрнутом).
+/// - Сворачивание длинных промптов в 4 строки с мягким нижним градиентным затуханием.
+/// - Горизонтальную полосу прикреплённых контекстных файлов (`AppAttachmentChipView`).
+/// - Зафиксированную по высоте ховер-панель действий под правым нижним краем баббла (относительное время, копирование, откат).
+public struct AgentOutputUserTurnBubbleView: View {
+    public let message: ConversationMessage
+    public let availableWidth: CGFloat
+    public let isExpanded: Bool
+    public let isCopied: Bool
+    public let onToggleExpand: () -> Void
+    public let onCopy: () -> Void
+    public let onRequestUndo: () -> Void
+    public let onRevealAttachmentInFinder: ((String) -> Void)?
+    public let onCopyAttachmentPath: ((String) -> Void)?
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered: Bool = false
+
+    public init(
+        message: ConversationMessage,
+        availableWidth: CGFloat,
+        isExpanded: Bool,
+        isCopied: Bool,
+        onToggleExpand: @escaping () -> Void,
+        onCopy: @escaping () -> Void,
+        onRequestUndo: @escaping () -> Void,
+        onRevealAttachmentInFinder: ((String) -> Void)? = nil,
+        onCopyAttachmentPath: ((String) -> Void)? = nil
+    ) {
+        self.message = message
+        self.availableWidth = availableWidth
+        self.isExpanded = isExpanded
+        self.isCopied = isCopied
+        self.onToggleExpand = onToggleExpand
+        self.onCopy = onCopy
+        self.onRequestUndo = onRequestUndo
+        self.onRevealAttachmentInFinder = onRevealAttachmentInFinder
+        self.onCopyAttachmentPath = onCopyAttachmentPath
+    }
+
+    public var body: some View {
+        let dimensions = theme.dimensions
+        let bubbleMaxWidth = max(
+            dimensions.common.buttonCornerRadius,
+            availableWidth * (isExpanded ? dimensions.workspace.outputUserBubbleExpandedWidthRatio : dimensions.workspace.outputUserBubbleCompactWidthRatio)
+        )
+
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+
+            VStack(alignment: .trailing, spacing: dimensions.workspace.outputUserHoverBarTopSpacing) {
+                if isExpanded {
+                    userBubbleCard(dimensions: dimensions, fillsMaxWidth: true)
+                        .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        userBubbleCard(dimensions: dimensions, fillsMaxWidth: false)
+                            .fixedSize(horizontal: true, vertical: true)
+
+                        userBubbleCard(dimensions: dimensions, fillsMaxWidth: true)
+                            .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
+                    }
+                    .frame(maxWidth: bubbleMaxWidth, alignment: .trailing)
+                }
+
+                hoverActionBar(dimensions: dimensions)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .onHover { hovering in
+            withAnimation(AppAnimations.hoverTransition) {
+                isHovered = hovering
+            }
+        }
+    }
+
+    // MARK: - Subviews
+
+    @ViewBuilder
+    private func userBubbleCard(dimensions: ThemeDimensions, fillsMaxWidth: Bool) -> some View {
+        VStack(alignment: .leading, spacing: dimensions.workspace.outputLineSpacing) {
+            if !message.attachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: dimensions.prompt.attachmentChipItemSpacing) {
+                        ForEach(message.attachments) { item in
+                            AppAttachmentChipView(
+                                item: item,
+                                onRemove: nil,
+                                onRevealInFinder: onRevealAttachmentInFinder,
+                                onCopyPath: onCopyAttachmentPath
+                            )
+                        }
+                    }
+                }
+            }
+
+            textWithOptionalFade(dimensions: dimensions)
+                .frame(maxWidth: fillsMaxWidth ? .infinity : nil, alignment: .leading)
+        }
+        .padding(.horizontal, dimensions.workspace.outputUserBubbleHorizontalPadding)
+        .padding(.vertical, dimensions.workspace.outputUserBubbleVerticalPadding)
+        .background(
+            RoundedRectangle(
+                cornerRadius: dimensions.workspace.outputUserBubbleCornerRadius,
+                style: .continuous
+            )
+            .fill(theme.surfaceSidebar)
+        )
+        .overlay(
+            RoundedRectangle(
+                cornerRadius: dimensions.workspace.outputUserBubbleCornerRadius,
+                style: .continuous
+            )
+            .strokeBorder(theme.borderSubtle, lineWidth: dimensions.dividerThickness)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if message.isLongUserPrompt {
+                withAnimation(AppAnimations.sidebarTransition) {
+                    onToggleExpand()
+                }
+            }
+        }
+        .help(message.isLongUserPrompt ? AppStrings.workspaceOutputExpandPromptTooltip : "")
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserBubblePrefix + message.id.uuidString)
+    }
+
+    @ViewBuilder
+    private func textWithOptionalFade(dimensions: ThemeDimensions) -> some View {
+        let textContent = Text(message.text)
+            .font(theme.typography.body)
+            .foregroundStyle(theme.textPrimary)
+            .lineSpacing(dimensions.workspace.outputLineSpacing)
+            .lineLimit(isExpanded ? nil : (message.isLongUserPrompt ? dimensions.workspace.outputUserBubbleCollapsedMaxLines : nil))
+
+        if message.isLongUserPrompt && !isExpanded {
+            textContent
+                .mask(
+                    VStack(spacing: 0) {
+                        Rectangle().fill(Color.black)
+                        LinearGradient(
+                            colors: [Color.black, Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: dimensions.workspace.outputUserBubbleCollapsedFadeHeight)
+                    }
+                )
+        } else {
+            textContent
+        }
+    }
+
+    @ViewBuilder
+    private func hoverActionBar(dimensions: ThemeDimensions) -> some View {
+        HStack(alignment: .center, spacing: dimensions.workspace.outputUserHoverBarItemSpacing) {
+            Text(AppRelativeTimeFormatter.format(from: message.timestamp))
+                .font(theme.typography.sidebarRelativeTime)
+                .foregroundStyle(theme.textMuted)
+
+            Button(action: onCopy) {
+                Image(systemName: isCopied ? AppSymbols.checkmark : AppSymbols.copy)
+                    .font(.system(size: dimensions.workspace.outputUserHoverIconSize, weight: .regular))
+                    .foregroundStyle(isCopied ? theme.accentTeal : theme.textMuted)
+            }
+            .buttonStyle(.plain)
+            .help(isCopied ? AppStrings.workspaceOutputCopiedTooltip : AppStrings.workspaceOutputCopyTooltip)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserCopyButtonPrefix + message.id.uuidString)
+
+            Button(action: onRequestUndo) {
+                Image(systemName: AppSymbols.chatUndo)
+                    .font(.system(size: dimensions.workspace.outputUserHoverIconSize, weight: .regular))
+                    .foregroundStyle(theme.textMuted)
+            }
+            .buttonStyle(.plain)
+            .help(AppStrings.workspaceOutputUndoTooltip)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserUndoButtonPrefix + message.id.uuidString)
+        }
+        .frame(height: dimensions.workspace.outputUserHoverBarHeight)
+        .opacity(isHovered ? 1 : 0)
+        .allowsHitTesting(isHovered)
+        .animation(AppAnimations.hoverTransition, value: isHovered)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserHoverBarPrefix + message.id.uuidString)
+    }
+}

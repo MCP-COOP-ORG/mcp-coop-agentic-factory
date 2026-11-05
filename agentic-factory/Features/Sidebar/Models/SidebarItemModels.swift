@@ -116,33 +116,7 @@ public struct SidebarProjectItem: Identifiable, Equatable, Sendable {
     }
 }
 
-// MARK: - Компактный форматтер относительного времени (AC-6: now / 11m / 4h / 4d / 2w)
+// MARK: - Компактный форматтер относительного времени (AC-6 / 100% DRY)
 
-/// Форматирует дату последнего обновления сессии в компактную метку (`now`, `11m`, `4h`, `4d`, `2w` — `AC-6`).
-public enum SidebarRelativeTimeFormatter {
-    @MainActor
-    public static func format(from date: Date, relativeTo referenceDate: Date = Date()) -> String {
-        let elapsedSeconds = max(0, Int(referenceDate.timeIntervalSince(date)))
-        if elapsedSeconds < SandboxTokens.secondsPerMinute {
-            return AppStrings.sidebarTimeJustNow
-        }
-
-        let elapsedMinutes = elapsedSeconds / SandboxTokens.secondsPerMinute
-        if elapsedMinutes < SandboxTokens.minutesPerHour {
-            return "\(elapsedMinutes)\(AppStrings.sidebarTimeMinutesSuffix)"
-        }
-
-        let elapsedHours = elapsedMinutes / SandboxTokens.minutesPerHour
-        if elapsedHours < SandboxTokens.hoursPerDay {
-            return "\(elapsedHours)\(AppStrings.sidebarTimeHoursSuffix)"
-        }
-
-        let elapsedDays = elapsedHours / SandboxTokens.hoursPerDay
-        if elapsedDays < SandboxTokens.daysPerWeek {
-            return "\(elapsedDays)\(AppStrings.sidebarTimeDaysSuffix)"
-        }
-
-        let elapsedWeeks = max(1, elapsedDays / SandboxTokens.daysPerWeek)
-        return "\(elapsedWeeks)\(AppStrings.sidebarTimeWeeksSuffix)"
-    }
-}
+/// Псевдоним единого форматтера времени из `Core/Components` для обратной совместимости (`100% DRY`).
+public typealias SidebarRelativeTimeFormatter = AppRelativeTimeFormatter

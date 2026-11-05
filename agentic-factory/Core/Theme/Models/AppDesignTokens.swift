@@ -121,6 +121,26 @@ nonisolated public enum AppSymbols {
     public static let gitPush = "arrow.up.circle.fill"
     public static let worktreeSplit = "arrow.triangle.split"
     public static let scratchSandbox = "lock.shield"
+
+    // MARK: Интерактивный диалог агента и Карта процессов (AgentOutput & Process Visual Map)
+    public static let chatUndo = "arrow.uturn.backward"
+    public static let chatConfirmReturn = "return"
+    public static let processThinking = "sparkles"
+    public static let processThinkingActivity = "brain"
+    public static let processAnalyzing = "magnifyingglass"
+    public static let processReadingFile = "doc.text.magnifyingglass"
+    public static let processWritingFile = "doc.badge.plus"
+    public static let processEditingFile = "pencil.line"
+    public static let processMutatingActivity = "pencil.and.outline"
+    public static let processRunningCommand = "terminal"
+    public static let processCommandActivity = "terminal.fill"
+    public static let processExternalHook = "bolt.horizontal.fill"
+    public static let processHookActivity = "bolt.shield"
+    public static let processSubagent = "person.2.wave.2"
+    public static let processSubagentActivity = "arrow.triangle.branch"
+    public static let processDefaultFallback = "gearshape.2"
+    public static let processDefaultFallbackActivity = "bolt.horizontal.circle"
+    public static let codeBlockIcon = "chevron.left.forwardslash.chevron.right"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)

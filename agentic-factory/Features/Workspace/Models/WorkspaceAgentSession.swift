@@ -27,6 +27,9 @@ public final class WorkspaceAgentSession: Identifiable {
     public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
     public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
+    public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
+    public var onCopyTextRequested: ((String) -> Void)?
+    public var onRevealInFinderRequested: ((String) -> Void)?
 
     public var id: String { actorTag.id }
 
@@ -74,7 +77,7 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedPromptComposerViewModel.onSubmitPrompt = { [weak self, weak resolvedOutputViewModel, weak resolvedPromptComposerViewModel] submittedPrompt in
             let submittedAttachments = resolvedPromptComposerViewModel?.pendingAttachments ?? []
             resolvedPromptComposerViewModel?.clearPendingAttachments()
-            resolvedOutputViewModel?.appendUserPrompt(submittedPrompt)
+            resolvedOutputViewModel?.appendUserPrompt(submittedPrompt, attachments: submittedAttachments)
             existingSubmitHandler?(submittedPrompt)
             if let self {
                 self.onPromptSubmitted?(self.actorTag, submittedPrompt, submittedAttachments)
@@ -87,6 +90,29 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedPromptComposerViewModel.onRemoveAttachment = { [weak self] item in
             guard let self else { return }
             self.onRemovePendingAttachment?(self.actorTag, item)
+        }
+
+        let existingUndoHandler = resolvedOutputViewModel.onUndoConfirmed
+        resolvedOutputViewModel.onUndoConfirmed = { [weak self, weak resolvedPromptComposerViewModel] undoState in
+            resolvedPromptComposerViewModel?.promptText = undoState.promptText
+            resolvedPromptComposerViewModel?.clearPendingAttachments()
+            if !undoState.attachments.isEmpty {
+                resolvedPromptComposerViewModel?.appendPendingAttachments(undoState.attachments)
+            }
+            existingUndoHandler?(undoState)
+            if let self {
+                self.onUndoTurnRequested?(self.actorTag, undoState)
+            }
+        }
+        let existingCopyHandler = resolvedOutputViewModel.onCopyTextRequested
+        resolvedOutputViewModel.onCopyTextRequested = { [weak self] text in
+            existingCopyHandler?(text)
+            self?.onCopyTextRequested?(text)
+        }
+        let existingRevealHandler = resolvedOutputViewModel.onRevealInFinderRequested
+        resolvedOutputViewModel.onRevealInFinderRequested = { [weak self] path in
+            existingRevealHandler?(path)
+            self?.onRevealInFinderRequested?(path)
         }
     }
 

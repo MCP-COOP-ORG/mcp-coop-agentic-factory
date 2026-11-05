@@ -112,7 +112,8 @@ nonisolated public struct ExternalScriptHookRunner: Sendable {
                     hookID: descriptor.id,
                     eventKind: payload.eventKind,
                     reason: blockedMessage,
-                    emittedLogs: [warningLog]
+                    emittedLogs: [warningLog],
+                    isExternalScript: true
                 )
             }
             throw error
@@ -133,7 +134,8 @@ nonisolated public struct ExternalScriptHookRunner: Sendable {
             return .allow(
                 hookID: descriptor.id,
                 eventKind: payload.eventKind,
-                contextSummary: summary
+                contextSummary: summary,
+                isExternalScript: true
             )
         } else {
             let reasonText = executionResult.stderrUTF8.isEmpty
@@ -148,7 +150,8 @@ nonisolated public struct ExternalScriptHookRunner: Sendable {
                 hookID: descriptor.id,
                 eventKind: payload.eventKind,
                 reason: reasonText.isEmpty ? descriptor.title : reasonText,
-                emittedLogs: [warningLog]
+                emittedLogs: [warningLog],
+                isExternalScript: true
             )
         }
     }

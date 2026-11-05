@@ -44,6 +44,8 @@ relations:
     target: "contract:inspector.artifacts-context"
   - type: "IMPLEMENTS"
     target: "contract:runtime.harness-discovery"
+  - type: "IMPLEMENTS"
+    target: "contract:workspace.agent-output-timeline"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"

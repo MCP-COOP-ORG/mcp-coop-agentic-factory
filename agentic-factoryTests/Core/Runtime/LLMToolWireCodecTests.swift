@@ -311,4 +311,47 @@ struct LLMToolWireCodecTests {
         let nonGeminiToolCalls = try #require(nonGeminiMessages[1][Self.toolCallsKey] as? [[String: Any]])
         #expect(nonGeminiToolCalls[0][AgentToolTokens.wireExtraContentKey] == nil)
     }
+
+    @Test("AC-6: OpenAIToolWireCodec and AnthropicToolWireCodec encode multimodal imageAttachments as native Vision content blocks")
+    func multimodalImageAttachmentsEncodingInBothWireCodecs() throws {
+        let imageAttachment = LLMChatImageAttachment(
+            fileName: "screenshot.png",
+            mimeType: SessionArtifactPromptSyntaxTokens.mimeTypePNG,
+            base64Data: "iVBORw0KGgoAAAANSUhEUg=="
+        )
+        let request = LLMChatRequest(
+            model: Self.sampleModel,
+            apiKey: Self.sampleAPIKey,
+            messages: [
+                LLMChatMessage(
+                    role: .user,
+                    content: Self.readPromptText,
+                    imageAttachments: [imageAttachment]
+                )
+            ]
+        )
+
+        // 1. OpenAI-compatible Vision: content = [ {type: "text", ...}, {type: "image_url", image_url: {url: "data:image/png;base64,..."}} ]
+        let openAIData = try OpenAIToolWireCodec.encodeRequestBody(for: request)
+        let openAIJSON = try #require(try JSONSerialization.jsonObject(with: openAIData) as? [String: Any])
+        let openAIMessages = try #require(openAIJSON[AgentToolTokens.wireMessagesKey] as? [[String: Any]])
+        let openAIContent = try #require(openAIMessages[0][AgentToolTokens.wireContentKey] as? [[String: Any]])
+        #expect(openAIContent.count == 2)
+        #expect(openAIContent[0][AgentToolTokens.schemaTypeKey] as? String == "text")
+        #expect(openAIContent[1][AgentToolTokens.schemaTypeKey] as? String == "image_url")
+        let imageURLDict = try #require(openAIContent[1]["image_url"] as? [String: Any])
+        #expect((imageURLDict["url"] as? String)?.hasPrefix("data:image/png;base64,") == true)
+
+        // 2. Anthropic Messages Vision: content = [ {type: "image", source: {type: "base64", media_type: "image/png", data: ...}}, {type: "text", ...} ]
+        let anthropicData = try AnthropicToolWireCodec.encodeRequestBody(for: request, maxTokens: Self.anthropicMaxTokens)
+        let anthropicJSON = try #require(try JSONSerialization.jsonObject(with: anthropicData) as? [String: Any])
+        let anthropicMessages = try #require(anthropicJSON[AgentToolTokens.wireMessagesKey] as? [[String: Any]])
+        let anthropicContent = try #require(anthropicMessages[0][AgentToolTokens.wireContentKey] as? [[String: Any]])
+        #expect(anthropicContent.count == 2)
+        #expect(anthropicContent[0][AgentToolTokens.schemaTypeKey] as? String == "image")
+        let sourceDict = try #require(anthropicContent[0]["source"] as? [String: Any])
+        #expect(sourceDict["media_type"] as? String == SessionArtifactPromptSyntaxTokens.mimeTypePNG)
+        #expect(sourceDict["data"] as? String == imageAttachment.base64Data)
+        #expect(anthropicContent[1][AgentToolTokens.schemaTypeKey] as? String == "text")
+    }
 }

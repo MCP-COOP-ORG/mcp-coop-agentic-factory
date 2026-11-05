@@ -67,6 +67,17 @@ public actor AgentKernel {
     public private(set) var state: State = .uninitialized
     public private(set) var currentManifest: AgentSessionManifest?
     public private(set) var activeSnapshotsByAgent: [AgentActorTag: IsolatedWorkspaceSnapshot] = [:]
+    /// Идентификатор события последнего отправленного пользователем промпта для привязки чекпоинтов хода (AC-3).
+    public private(set) var lastSubmittedUserPromptEventID: UUID?
+
+    /// Легковесные резервные копии исходного состояния файлов по идентификатору хода пользователя (AC-3).
+    private struct TurnFileBackupEntry: Sendable, Codable {
+        let relativePath: String
+        let existedBeforeTurn: Bool
+        let originalData: Data?
+    }
+
+    private var turnFileCheckpoints: [UUID: [String: TurnFileBackupEntry]] = [:]
 
     public init(
         scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
@@ -220,14 +231,15 @@ public actor AgentKernel {
     // MARK: - Обработка пользовательского промпта в оффлайн-ядре (AC-7, AC-9, AC-10)
 
     /// Принимает пользовательский промпт, прогоняет контур `UserPromptSubmit`, выносит крупные блобы (`> 64 KB`)
-    /// и сохраняет события в `events-<agentCode>.jsonl` с трансляцией в `Inspector -> Logs`.
+    /// и сохраняет события в `events-<agentCode>.jsonl` с трансляцией в `Inspector -> Logs` (AC-3, AC-8).
     @discardableResult
     public func submitUserPrompt(
         _ prompt: String,
+        attachments: [AgentArtifactItem] = [],
         actorTag: AgentActorTag = .mainAgent,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
-    ) async throws -> [AgentHookDecision] {
+    ) async throws -> (eventID: UUID?, decisions: [AgentHookDecision]) {
         let authority: WorkspaceAuthority
         switch state {
         case .uninitialized:
@@ -251,15 +263,19 @@ public actor AgentKernel {
             userPrompt: prompt,
             customHooks: customHooks
         )
-        guard decisions.allSatisfy(\.isAllowed) else { return decisions }
+        guard decisions.allSatisfy(\.isAllowed) else { return (nil, decisions) }
 
-        let (preview, blobRef) = try await prepareOffloadedTextPayload(prompt, sessionID: authority.sessionID)
-
-        try await recordAndPublish(
+        // Стандарт Claude Code / Codex (AC-8): промпты пользователя всегда сохраняются в JSONL на 100% без обрезки
+        let event = try await recordAndPublish(
             sessionID: authority.sessionID,
             actorTag: actorTag,
-            payload: .userPromptSubmitted(promptPreview: preview, blobReference: blobRef)
+            payload: .userPromptSubmitted(
+                promptPreview: prompt,
+                blobReference: nil,
+                attachments: attachments
+            )
         )
+        self.lastSubmittedUserPromptEventID = event.id
 
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID, autoTitleFromPrompt: prompt)
 
@@ -270,28 +286,50 @@ public actor AgentKernel {
             actorTag: actorTag,
             payload: .logEmitted(record: logRecord)
         )
-        return decisions
+        return (event.id, decisions)
     }
 
-    // MARK: - Персистентная фиксация ответа модели и телеметрии LLM (AC-7, AC-8)
+    // MARK: - Персистентная фиксация ответа модели и телеметрии LLM (AC-4, AC-7, AC-8)
 
-    /// Сохраняет финальный сгенерированный ответ модели в `events-<agentCode>.jsonl` (с выносом блоба `> 64 KB` в `SessionBlobStore`),
-    /// обновляет `updatedAt` манифеста сессии и публикует событие `.agentResponseEmitted` в `AgentEventBus` (`AC-7`).
+    /// Инкрементально или финально сохраняет сгенерированный ответ модели в `events-<agentCode>.jsonl` на 100% целиком без усечения текста (`AC-8`),
+    /// вынося во внешние `blobs/<sha256>.blob` только гигантские выводы инструментов (`step.detailContent > 64 KB`, стандарт `Claude Code`),
+    /// обновляет `updatedAt` манифеста сессии и публикует событие в `AgentEventBus`.
     public func recordAgentResponse(
         _ responseText: String,
+        eventID: UUID = UUID(),
+        steps: [ConversationAgentStepItem] = [],
+        totalDurationMilliseconds: Int? = nil,
+        hasFileChangesInTurn: Bool = false,
         actorTag: AgentActorTag = .mainAgent
     ) async throws {
         guard let authority = state.activeAuthority else {
             throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
         }
 
-        let (preview, blobRef) = try await prepareOffloadedTextPayload(responseText, sessionID: authority.sessionID)
+        var offloadedSteps: [ConversationAgentStepItem] = []
+        for var step in steps {
+            if let detail = step.detailContent, detail.utf8.count > SandboxTokens.inlineBlobThresholdBytes {
+                let stepBlobRef = try await sessionStore.offloadBlobIfNeeded(text: detail, sessionID: authority.sessionID)
+                step.blobReference = stepBlobRef
+                step.detailContent = String(detail.prefix(SandboxTokens.previewMaxCharacters))
+            }
+            offloadedSteps.append(step)
+        }
 
-        try await recordAndPublish(
+        let event = AgentSessionEvent(
+            id: eventID,
             sessionID: authority.sessionID,
             actorTag: actorTag,
-            payload: .agentResponseEmitted(responsePreview: preview, blobReference: blobRef)
+            payload: .agentResponseEmitted(
+                responsePreview: responseText,
+                blobReference: nil,
+                steps: offloadedSteps,
+                totalDurationMilliseconds: totalDurationMilliseconds,
+                hasFileChangesInTurn: hasFileChangesInTurn
+            )
         )
+        try await sessionStore.upsertEvent(event)
+        await eventBus.publish(event)
 
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
     }
@@ -427,17 +465,6 @@ public actor AgentKernel {
             try await recordArtifact(item, actorTag: actorTag)
         }
         return extracted
-    }
-
-    private func prepareOffloadedTextPayload(
-        _ text: String,
-        sessionID: UUID
-    ) async throws -> (preview: String, blobRef: SessionBlobReference?) {
-        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: text, sessionID: sessionID)
-        let preview = text.count <= SandboxTokens.previewMaxCharacters
-            ? text
-            : String(text.prefix(SandboxTokens.previewMaxCharacters))
-        return (preview, blobRef)
     }
 
     private func touchSessionManifestTimestamp(
@@ -773,13 +800,135 @@ public actor AgentKernel {
         return decisions
     }
 
+    // MARK: - Легковесные файловые чекпоинты и откат хода (AC-3)
+
+    /// Фиксирует исходное состояние файла до его первой модификации инструментами в рамках текущего хода (AC-3).
+    public func captureFileCheckpointIfNeeded(
+        forTurnUserEventID userEventID: UUID,
+        relativePath: String
+    ) async throws {
+        guard let authority = state.activeAuthority else { return }
+        if turnFileCheckpoints[userEventID]?[relativePath] != nil {
+            return
+        }
+
+        let rootURL = authority.rootDirectoryURL.standardizedFileURL
+        let fileURL = rootURL.appendingPathComponent(relativePath).standardizedFileURL
+
+        let exists = FileManager.default.fileExists(atPath: fileURL.path)
+        let originalData = exists ? (try? Data(contentsOf: fileURL)) : nil
+
+        let entry = TurnFileBackupEntry(
+            relativePath: relativePath,
+            existedBeforeTurn: exists,
+            originalData: originalData
+        )
+
+        if turnFileCheckpoints[userEventID] == nil {
+            turnFileCheckpoints[userEventID] = [:]
+        }
+        turnFileCheckpoints[userEventID]?[relativePath] = entry
+
+        let sessionDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
+        let turnCheckpointsDir = sessionDir
+            .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
+            .appendingPathComponent(userEventID.uuidString, isDirectory: true)
+        try? SandboxTokens.ensureOwnerOnlyDirectory(at: turnCheckpointsDir)
+        let manifestURL = turnCheckpointsDir.appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
+        if let allEntries = turnFileCheckpoints[userEventID] {
+            let data = try? JSONEncoder().encode(Array(allEntries.values))
+            try? data?.write(to: manifestURL, options: .atomic)
+        }
+    }
+
+    /// Откатывает сессию до указанного хода пользователя: усекает журнал событий и (опционально) возвращает файлы в исходное состояние (AC-3).
+    public func rollbackToUserPrompt(
+        eventID: UUID,
+        actorTag: AgentActorTag = .mainAgent,
+        revertFileChanges: Bool
+    ) async throws {
+        guard let authority = state.activeAuthority else {
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+
+        let removedEvents = try await sessionStore.truncateEventsFrom(
+            eventID: eventID,
+            sessionID: authority.sessionID,
+            actorTag: actorTag
+        )
+
+        if revertFileChanges {
+            let rootURL = authority.rootDirectoryURL.standardizedFileURL
+            let sessionDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
+            let checkpointsBaseDir = sessionDir.appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
+
+            var rolledBackTurnIDs: [UUID] = [eventID]
+            for event in removedEvents {
+                if case .userPromptSubmitted = event.payload {
+                    if !rolledBackTurnIDs.contains(event.id) {
+                        rolledBackTurnIDs.append(event.id)
+                    }
+                }
+            }
+
+            var earliestCheckpointsByPath: [String: TurnFileBackupEntry] = [:]
+
+            for turnID in rolledBackTurnIDs {
+                var entries = turnFileCheckpoints[turnID]
+                if entries == nil {
+                    let manifestURL = checkpointsBaseDir
+                        .appendingPathComponent(turnID.uuidString, isDirectory: true)
+                        .appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
+                    if let data = try? Data(contentsOf: manifestURL),
+                       let diskEntries = try? JSONDecoder().decode([TurnFileBackupEntry].self, from: data) {
+                        var map: [String: TurnFileBackupEntry] = [:]
+                        for e in diskEntries { map[e.relativePath] = e }
+                        entries = map
+                    }
+                }
+
+                if let entries {
+                    for (path, entry) in entries {
+                        if earliestCheckpointsByPath[path] == nil {
+                            earliestCheckpointsByPath[path] = entry
+                        }
+                    }
+                }
+            }
+
+            for (path, entry) in earliestCheckpointsByPath {
+                let fileURL = rootURL.appendingPathComponent(path).standardizedFileURL
+                if entry.existedBeforeTurn, let data = entry.originalData {
+                    let dirURL = fileURL.deletingLastPathComponent()
+                    try? FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+                    try? data.write(to: fileURL, options: .atomic)
+                } else {
+                    if FileManager.default.fileExists(atPath: fileURL.path) {
+                        try? FileManager.default.removeItem(at: fileURL)
+                    }
+                }
+            }
+
+            for turnID in rolledBackTurnIDs {
+                turnFileCheckpoints.removeValue(forKey: turnID)
+                let turnDir = checkpointsBaseDir.appendingPathComponent(turnID.uuidString, isDirectory: true)
+                try? FileManager.default.removeItem(at: turnDir)
+            }
+        }
+
+        state = .ready(authority)
+        try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+    }
+
+    @discardableResult
     private func recordAndPublish(
         sessionID: UUID,
         actorTag: AgentActorTag,
         payload: AgentSessionEventPayload
-    ) async throws {
+    ) async throws -> AgentSessionEvent {
         let event = AgentSessionEvent(sessionID: sessionID, actorTag: actorTag, payload: payload)
         try await sessionStore.appendEvent(event)
         await eventBus.publish(event)
+        return event
     }
 }

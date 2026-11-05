@@ -159,73 +159,8 @@ public struct PromptAttachmentChipsBarView: View {
     }
 }
 
-/// Индивидуальная компактная плашка вложения с иконкой категории, именем файла и кнопкой удаления `×`.
-public struct PromptAttachmentChipView: View {
-    public let item: AgentArtifactItem
-    public let onRemove: () -> Void
-
-    @Environment(\.theme) private var theme
-    @State private var isHovered: Bool = false
-
-    public init(
-        item: AgentArtifactItem,
-        onRemove: @escaping () -> Void
-    ) {
-        self.item = item
-        self.onRemove = onRemove
-    }
-
-    public var body: some View {
-        HStack(alignment: .center, spacing: theme.dimensions.prompt.attachmentChipItemSpacing) {
-            Image(systemName: item.kind.systemImage)
-                .font(theme.typography.attachmentChipCategoryIcon)
-                .foregroundStyle(theme.accentTeal)
-                .accessibilityHidden(true)
-
-            Text(item.fileName)
-                .font(theme.typography.tileTag)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: theme.dimensions.prompt.attachmentChipMaxWidth, alignment: .leading)
-
-            Button(action: onRemove) {
-                Image(systemName: AppSymbols.promptAttachmentRemove)
-                    .font(theme.typography.attachmentChipRemoveIcon)
-                    .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                    .frame(
-                        width: theme.dimensions.prompt.attachmentChipRemoveIconSize,
-                        height: theme.dimensions.prompt.attachmentChipRemoveIconSize
-                    )
-            }
-            .buttonStyle(.plain)
-            .help(AppStrings.workspacePromptRemoveAttachmentTooltip)
-            .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAttachmentRemoveButton(id: item.fileName))
-        }
-        .padding(.horizontal, theme.dimensions.prompt.attachmentChipHorizontalPadding)
-        .frame(height: theme.dimensions.prompt.attachmentChipHeight)
-        .background(
-            RoundedRectangle(
-                cornerRadius: theme.dimensions.prompt.attachmentChipCornerRadius,
-                style: .continuous
-            )
-            .fill(theme.surfaceHover)
-        )
-        .overlay(
-            RoundedRectangle(
-                cornerRadius: theme.dimensions.prompt.attachmentChipCornerRadius,
-                style: .continuous
-            )
-            .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
-        )
-        .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptAttachmentChip(id: item.fileName))
-        .onHover { hovering in
-            withAnimation(AppAnimations.microInteraction) {
-                isHovered = hovering
-            }
-        }
-    }
-}
+/// Псевдоним единой плашки вложения из `Core/Components` для обратной совместимости (`100% DRY`).
+public typealias PromptAttachmentChipView = AppAttachmentChipView
 
 #Preview {
     let theme = WarmGraphiteTheme()

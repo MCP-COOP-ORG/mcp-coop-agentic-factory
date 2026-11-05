@@ -113,6 +113,24 @@ nonisolated public enum AppAccessibilityIDs {
         "\(workspaceTopColumnScrollViewPrefix)\(index)"
     }
 
+    // MARK: - Интерактивный диалог агента и Карта процессов (AgentOutput & Process Visual Map)
+    public static let workspaceOutputUserBubblePrefix = "workspace.output.userBubble."
+    public static let workspaceOutputUserHoverBarPrefix = "workspace.output.userHoverBar."
+    public static let workspaceOutputUserCopyButtonPrefix = "workspace.output.userCopy."
+    public static let workspaceOutputUserUndoButtonPrefix = "workspace.output.userUndo."
+    public static let workspaceOutputUndoModal = "workspace.output.undoModal"
+    public static let workspaceOutputUndoModalCloseButton = "workspace.output.undoModal.close"
+    public static let workspaceOutputUndoModalRevertCheckbox = "workspace.output.undoModal.revertCheckbox"
+    public static let workspaceOutputUndoModalCancelButton = "workspace.output.undoModal.cancel"
+    public static let workspaceOutputUndoModalConfirmButton = "workspace.output.undoModal.confirm"
+    public static let workspaceOutputWorkedGroupPrefix = "workspace.output.workedGroup."
+    public static let workspaceOutputStepRowPrefix = "workspace.output.stepRow."
+    public static let workspaceOutputStepBodyPrefix = "workspace.output.stepBody."
+    public static let workspaceOutputCodeBlockPrefix = "workspace.output.codeBlock."
+    public static let workspaceOutputCodeCopyButtonPrefix = "workspace.output.codeCopy."
+    public static let workspaceOutputAnchorRail = "workspace.output.anchorRail"
+    public static let workspaceOutputAnchorDotPrefix = "workspace.output.anchorDot."
+
     // MARK: - Универсальная информационная плитка (Info Tile Accessibility IDs)
     public static let infoTilePrefix = "info.tile."
     public static let infoTilePinPrefix = "info.tile.pin."

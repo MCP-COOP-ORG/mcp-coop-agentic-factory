@@ -2,18 +2,21 @@
 //  AgentOutputViewModel.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentOutput/ViewModels
-//  Изолированная ViewModel безрамочной области вывода текста диалога агента: управление потоком сообщений и маской скролла (SOLID / SRP / DRY / @Observable)
+//  Изолированная ViewModel безрамочной области вывода текста диалога агента: интерактивный таймлайн, телеметрия шагов, аккордеоны и откат чекпоинтов (AC-1..AC-9 / SOLID / SRP / DRY / @Observable)
 //
 
+import CoreGraphics
 import Foundation
 import Observation
 
 /// Изолированная модель состояния безрамочной области вывода текста диалога (`Features.AgentOutput`).
 /// Располагается между верхней секцией `Workspace` и нижним `PromptComposerView`.
-/// Отвечает исключительно за:
-/// 1. Хранение и обновление потока сообщений диалога (`messages: [ConversationMessage]`).
-/// 2. Добавление промптов пользователя (`appendUserPrompt(_:)`) и ответов/потоковых чанков агента (`appendAgentMessage(_:)` / `appendStreamingChunk(_:)`).
-/// 3. Хранение состояния градиентной маски скролла (`scrollFadeState: ScrollEdgeFadeState`) через единый механизм `Core/Components`.
+/// Отвечает за:
+/// 1. Хранение и обновление упорядоченного потока сообщений диалога (`messages: [ConversationMessage]`).
+/// 2. Интерактивные состояния бабблов пользователя, групп `Worked for Xs` и строк-аккордеонов процессов.
+/// 3. Пошаговую потоковую телеметрию кодинг-инструментов и внешних хуков.
+/// 4. Подтверждение и исполнение отката диалога к чекпоинту (`Confirm Undo`).
+/// 5. Управление градиентной маской вертикального скролла (`scrollFadeState: ScrollEdgeFadeState`).
 @Observable
 @MainActor
 public final class AgentOutputViewModel {
@@ -22,6 +25,48 @@ public final class AgentOutputViewModel {
 
     /// Текущее состояние верхней и нижней градиентных масок при вертикальном скролле.
     public private(set) var scrollFadeState: ScrollEdgeFadeState = .hidden
+
+    // MARK: - Состояния интерактивности (AC-1, AC-3, AC-4, AC-6, AC-7, AC-9)
+
+    /// Идентификаторы развёрнутых (80% ширины) длинных бабблов сообщений пользователя.
+    public private(set) var expandedUserMessageIDs: Set<UUID> = []
+
+    /// Идентификаторы сообщений агента, в которых пользователь явно свернул группу `Worked for Xs`.
+    public private(set) var collapsedWorkedGroupMessageIDs: Set<UUID> = []
+
+    /// Идентификаторы развёрнутых строк-аккордеонов отдельных шагов кодинг-инструментов/процессов.
+    public private(set) var expandedStepIDs: Set<UUID> = []
+
+    /// Активное состояние модального окна подтверждения отката диалога к чекпоинту (AC-3).
+    public var activeUndoConfirmation: ConversationUndoConfirmationState? = nil
+
+    /// Идентификатор сообщения, текст которого был недавно скопирован в буфер обмена.
+    public private(set) var copiedMessageID: UUID? = nil
+
+    /// Ключ блока кода, содержимое которого было недавно скопировано в буфер обмена.
+    public private(set) var copiedCodeBlockKey: String? = nil
+
+    /// Идентификатор активного видимого промпта пользователя для подсветки в левом dot-рейле (AC-9).
+    public var activeVisibleUserMessageID: UUID? = nil
+
+    /// Зафиксированные вертикальные смещения (`minY` в координатном пространстве `ScrollView`) промптов пользователя для динамического отслеживания активной точки при скролле (AC-9).
+    private var userPromptScrollOffsetsByID: [UUID: CGFloat] = [:]
+
+    /// Последняя известная высота видимой области `ScrollView` для расчёта активного якоря.
+    private var lastKnownViewportHeight: CGFloat = 0
+
+    // MARK: - Колбэки интеграции (WorkspaceAgentSession / WorkspaceViewModel)
+
+    /// Запрос на копирование текста в системный буфер обмена macOS.
+    public var onCopyTextRequested: ((String) -> Void)?
+
+    /// Запрос на открытие файла в Finder из чипа вложения или строки аккордеона.
+    public var onRevealInFinderRequested: ((String) -> Void)?
+
+    /// Уведомление о подтверждении отката диалога к чекпоинту (AC-3).
+    public var onUndoConfirmed: ((ConversationUndoConfirmationState) -> Void)?
+
+    // MARK: - Вычисляемые свойства
 
     /// Идентификатор последнего сообщения для плавной автоматической прокрутки вниз при отправке нового сообщения.
     public var lastMessageID: UUID? {
@@ -33,9 +78,17 @@ public final class AgentOutputViewModel {
         messages.isEmpty
     }
 
+    /// Все сообщения-промпты пользователя для построения правого dot-рейла навигации (AC-9).
+    public var userPromptAnchors: [ConversationMessage] {
+        messages.filter { $0.role == .user }
+    }
+
     public init(initialMessages: [ConversationMessage] = []) {
         self.messages = initialMessages
+        self.activeVisibleUserMessageID = initialMessages.last(where: { $0.role == .user })?.id
     }
+
+    // MARK: - Добавление и замена сообщений
 
     /// Единая точка добавления непустого сообщения любой роли в поток вывода диалога (`DRY`).
     @discardableResult
@@ -49,13 +102,34 @@ public final class AgentOutputViewModel {
         }
         let message = ConversationMessage(role: role, text: sanitizedText, isStreaming: isStreaming)
         messages.append(message)
+        if role == .user {
+            activeVisibleUserMessageID = message.id
+        }
         return message
     }
 
-    /// Добавляет отправленный пользователем промпт в поток вывода диалога (игнорируя пустые/пробельные строки).
+    /// Добавляет отправленный пользователем промпт с опциональными вложениями контекста и меткой времени (AC-1).
     @discardableResult
-    public func appendUserPrompt(_ rawPrompt: String) -> ConversationMessage? {
-        appendMessage(role: .user, text: rawPrompt)
+    public func appendUserPrompt(
+        _ rawPrompt: String,
+        id: UUID = UUID(),
+        attachments: [AgentArtifactItem] = [],
+        timestamp: Date = Date()
+    ) -> ConversationMessage? {
+        guard let sanitizedText = rawPrompt.trimmedNonEmpty else {
+            return nil
+        }
+        let message = ConversationMessage(
+            id: id,
+            role: .user,
+            text: sanitizedText,
+            isStreaming: false,
+            timestamp: timestamp,
+            attachments: attachments
+        )
+        messages.append(message)
+        activeVisibleUserMessageID = message.id
+        return message
     }
 
     /// Добавляет новое сообщение или потоковый ответ от агента в ленту вывода.
@@ -63,6 +137,40 @@ public final class AgentOutputViewModel {
     public func appendAgentMessage(_ text: String, isStreaming: Bool = false) -> ConversationMessage? {
         appendMessage(role: .agent, text: text, isStreaming: isStreaming)
     }
+
+    /// Полная замена сообщений диалога при смене сессии или загрузке истории без дублирования состояния.
+    public func replaceMessages(_ newMessages: [ConversationMessage]) {
+        messages = newMessages
+        userPromptScrollOffsetsByID.removeAll()
+        activeVisibleUserMessageID = newMessages.last(where: { $0.role == .user })?.id
+        activeUndoConfirmation = nil
+    }
+
+    /// Синхронизирует идентификатор последнего пользовательского промпта с персистентным `eventID` из `JSONL` (AC-3).
+    public func synchronizeLastUserMessageID(_ eventID: UUID) {
+        guard let lastUserIndex = messages.lastIndex(where: { $0.role == .user }) else {
+            return
+        }
+        let previousID = messages[lastUserIndex].id
+        guard previousID != eventID else {
+            return
+        }
+        messages[lastUserIndex].id = eventID
+        if expandedUserMessageIDs.remove(previousID) != nil {
+            expandedUserMessageIDs.insert(eventID)
+        }
+        if let savedOffset = userPromptScrollOffsetsByID.removeValue(forKey: previousID) {
+            userPromptScrollOffsetsByID[eventID] = savedOffset
+        }
+        if activeVisibleUserMessageID == previousID {
+            activeVisibleUserMessageID = eventID
+        }
+        if copiedMessageID == previousID {
+            copiedMessageID = eventID
+        }
+    }
+
+    // MARK: - Потоковая телеметрия сообщений и шагов
 
     /// Дописывает потоковый фрагмент (`chunk`) к текущему активному сообщению агента или создаёт новое потоковое сообщение.
     public func appendStreamingChunk(_ chunk: String) {
@@ -79,16 +187,81 @@ public final class AgentOutputViewModel {
         }
     }
 
-    /// Завершает потоковую генерацию последнего сообщения агента.
-    public func finishStreaming() {
+    /// Прикрепляет шаг внешнего хука сессии или промпта к активному ходу агента (AC-4).
+    public func appendExternalHookStep(_ step: ConversationAgentStepItem) {
+        if let lastIndex = messages.indices.last, messages[lastIndex].role == .agent {
+            messages[lastIndex].externalHookSteps.append(step)
+        } else {
+            let agentMessage = ConversationMessage(
+                role: .agent,
+                text: "",
+                isStreaming: true,
+                externalHookSteps: [step]
+            )
+            messages.append(agentMessage)
+        }
+    }
+
+    /// Добавляет или обновляет шаг выполнения процесса (инструмента) внутри активного хода агента (AC-4, AC-6).
+    public func upsertExecutionStep(_ step: ConversationAgentStepItem) {
+        let hasFileChanges = step.diffStat != nil || {
+            if case let .tool(toolKind) = step.kind {
+                return toolKind == .writeFile || toolKind == .editFile
+            }
+            return false
+        }()
+
+        if let lastIndex = messages.indices.last, messages[lastIndex].role == .agent {
+            if let stepIndex = messages[lastIndex].executionSteps.firstIndex(where: { $0.id == step.id }) {
+                messages[lastIndex].executionSteps[stepIndex] = step
+            } else {
+                messages[lastIndex].executionSteps.append(step)
+            }
+            if hasFileChanges {
+                messages[lastIndex].hasFileChangesInTurn = true
+            }
+        } else {
+            let agentMessage = ConversationMessage(
+                role: .agent,
+                text: "",
+                isStreaming: true,
+                executionSteps: [step],
+                hasFileChangesInTurn: hasFileChanges
+            )
+            messages.append(agentMessage)
+        }
+    }
+
+    /// Завершает потоковую генерацию последнего сообщения агента, фиксируя общую длительность и финализируя шаги.
+    public func finishStreaming(totalDurationMilliseconds: Int? = nil) {
         guard let lastIndex = messages.indices.last,
               messages[lastIndex].isStreaming else {
             return
         }
         messages[lastIndex].isStreaming = false
+
+        for stepIndex in messages[lastIndex].executionSteps.indices {
+            if messages[lastIndex].executionSteps[stepIndex].status == .running {
+                messages[lastIndex].executionSteps[stepIndex].status = .succeeded
+            }
+        }
+        for hookIndex in messages[lastIndex].externalHookSteps.indices {
+            if messages[lastIndex].externalHookSteps[hookIndex].status == .running {
+                messages[lastIndex].externalHookSteps[hookIndex].status = .succeeded
+            }
+        }
+
+        if let totalDurationMilliseconds {
+            messages[lastIndex].totalWorkedDurationMilliseconds = totalDurationMilliseconds
+        } else {
+            let sumDuration = messages[lastIndex].executionSteps.compactMap(\.durationMilliseconds).reduce(0, +)
+            if sumDuration > 0 {
+                messages[lastIndex].totalWorkedDurationMilliseconds = sumDuration
+            }
+        }
     }
 
-    /// Удаляет незавершённое потоковое сообщение агента при переключении на фолбэк-модель после обрыва потока (`AC-6`).
+    /// Удаляет незавершённое потоковое сообщение агента при переключении на фолбэк-модель после обрыва потока.
     public func discardActiveStreamingMessageIfNeeded() {
         guard let lastIndex = messages.indices.last,
               messages[lastIndex].role == .agent,
@@ -98,9 +271,163 @@ public final class AgentOutputViewModel {
         messages.remove(at: lastIndex)
     }
 
-    /// Очищает всю историю текущего потока вывода и сбрасывает маску скролла.
+    // MARK: - Управление раскрытием элементов интерфейса (AC-1, AC-4, AC-6)
+
+    public func isUserMessageExpanded(_ id: UUID) -> Bool {
+        expandedUserMessageIDs.contains(id)
+    }
+
+    public func toggleUserMessageExpansion(_ id: UUID) {
+        if expandedUserMessageIDs.contains(id) {
+            expandedUserMessageIDs.remove(id)
+        } else {
+            expandedUserMessageIDs.insert(id)
+        }
+    }
+
+    public func isWorkedGroupCollapsed(for messageID: UUID) -> Bool {
+        collapsedWorkedGroupMessageIDs.contains(messageID)
+    }
+
+    public func toggleWorkedGroup(for messageID: UUID) {
+        if collapsedWorkedGroupMessageIDs.contains(messageID) {
+            collapsedWorkedGroupMessageIDs.remove(messageID)
+        } else {
+            collapsedWorkedGroupMessageIDs.insert(messageID)
+        }
+    }
+
+    public func isStepExpanded(_ stepID: UUID) -> Bool {
+        expandedStepIDs.contains(stepID)
+    }
+
+    public func toggleStepExpansion(_ stepID: UUID) {
+        if expandedStepIDs.contains(stepID) {
+            expandedStepIDs.remove(stepID)
+        } else {
+            expandedStepIDs.insert(stepID)
+        }
+    }
+
+    // MARK: - Копирование и откат диалога (AC-2, AC-3, AC-7)
+
+    public func copyUserMessage(_ message: ConversationMessage) {
+        copiedMessageID = message.id
+        onCopyTextRequested?(message.text)
+    }
+
+    public func copyCodeBlock(code: String, blockKey: String) {
+        copiedCodeBlockKey = blockKey
+        onCopyTextRequested?(code)
+    }
+
+    public func requestUndo(for message: ConversationMessage) {
+        guard message.role == .user,
+              let index = messages.firstIndex(where: { $0.id == message.id }) else {
+            return
+        }
+        let hasChanges = messages[index...].contains { msg in
+            msg.hasFileChangesInTurn || msg.executionSteps.contains { step in
+                step.diffStat != nil || step.kind == .tool(.writeFile) || step.kind == .tool(.editFile)
+            }
+        }
+        activeUndoConfirmation = ConversationUndoConfirmationState(
+            messageID: message.id,
+            promptText: message.text,
+            attachments: message.attachments,
+            hasFileChangesFromTurnOnward: hasChanges
+        )
+    }
+
+    public func setUndoRevertFileChanges(_ revert: Bool) {
+        activeUndoConfirmation?.revertFileChanges = revert
+    }
+
+    public func cancelUndoConfirmation() {
+        activeUndoConfirmation = nil
+    }
+
+    @discardableResult
+    public func confirmUndo() -> ConversationUndoConfirmationState? {
+        guard let state = activeUndoConfirmation else {
+            return nil
+        }
+        if let index = messages.firstIndex(where: { $0.id == state.messageID }) {
+            messages.removeSubrange(index...)
+        }
+        activeUndoConfirmation = nil
+        activeVisibleUserMessageID = messages.last(where: { $0.role == .user })?.id
+        onUndoConfirmed?(state)
+        return state
+    }
+
+    // MARK: - Очистка и динамическое отслеживание скролла (AC-9)
+
+    /// Явно выбирает целевой якорь промпта при клике по точке в навигационном рейле (AC-9).
+    public func selectUserPromptAnchor(_ messageID: UUID) {
+        activeVisibleUserMessageID = messageID
+    }
+
+    /// Обновляет вертикальное положение (`minY` относительно области просмотра `ScrollView`) промпта пользователя
+    /// и динамически пересчитывает активную точку в навигационном рейле при скролле вверх и вниз (AC-9).
+    public func updateUserPromptScrollOffset(
+        _ minY: CGFloat,
+        for messageID: UUID,
+        viewportHeight: CGFloat
+    ) {
+        userPromptScrollOffsetsByID[messageID] = minY
+        if viewportHeight > 0 {
+            lastKnownViewportHeight = viewportHeight
+        }
+        recalculateActiveVisibleUserPrompt()
+    }
+
+    private func recalculateActiveVisibleUserPrompt() {
+        let anchors = userPromptAnchors
+        guard !anchors.isEmpty else {
+            activeVisibleUserMessageID = nil
+            return
+        }
+
+        // Если скролл находится в самом низу (есть верхнее затухание, но нет нижнего), подсвечиваем последний промпт
+        if scrollFadeState.showTopFade && !scrollFadeState.showBottomFade,
+           let lastAnchorID = anchors.last?.id,
+           let lastMinY = userPromptScrollOffsetsByID[lastAnchorID],
+           lastMinY <= max(1, lastKnownViewportHeight) {
+            if activeVisibleUserMessageID != lastAnchorID {
+                activeVisibleUserMessageID = lastAnchorID
+            }
+            return
+        }
+
+        // Пороговая линия активации якоря — середина (50%) видимой высоты ScrollView
+        let activationLineY = max(1, lastKnownViewportHeight) * ThemeDimensions.standard.workspace.outputUserBubbleCompactWidthRatio
+
+        var candidateID: UUID? = nil
+        for anchor in anchors {
+            guard let offsetY = userPromptScrollOffsetsByID[anchor.id] else { continue }
+            if offsetY <= activationLineY {
+                candidateID = anchor.id
+            }
+        }
+
+        let resolvedID = candidateID ?? anchors.first?.id
+        if let resolvedID, activeVisibleUserMessageID != resolvedID {
+            activeVisibleUserMessageID = resolvedID
+        }
+    }
+
+    /// Очищает всю историю текущего потока вывода и сбрасывает все интерактивные состояния.
     public func clearMessages() {
         messages.removeAll()
+        expandedUserMessageIDs.removeAll()
+        collapsedWorkedGroupMessageIDs.removeAll()
+        expandedStepIDs.removeAll()
+        userPromptScrollOffsetsByID.removeAll()
+        activeUndoConfirmation = nil
+        activeVisibleUserMessageID = nil
+        copiedMessageID = nil
+        copiedCodeBlockKey = nil
         scrollFadeState = .hidden
     }
 
@@ -108,6 +435,7 @@ public final class AgentOutputViewModel {
     public func updateScrollFadeState(_ newState: ScrollEdgeFadeState) {
         if scrollFadeState != newState {
             scrollFadeState = newState
+            recalculateActiveVisibleUserPrompt()
         }
     }
 }

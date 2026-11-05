@@ -25,6 +25,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let sessionsFolderName = "sessions"
     public static let blobsFolderName = "blobs"
     public static let artifactsFolderName = "artifacts"
+    public static let checkpointsFolderName = "checkpoints"
+    public static let checkpointsManifestFileName = "checkpoints.json"
     public static let sandboxHomeSubfolderName = ".sandbox-home"
     public static let contextDirectoryName = ".context"
     public static let contextIndexFileName = "index.md"
@@ -79,6 +81,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let inlineBlobThresholdBytes: Int = 65_536
     /// Максимальная длина текстового превью при выносе крупного блоба.
     public static let previewMaxCharacters: Int = 256
+    /// Интервал в символах (`512`) для инкрементального сохранения потокового ответа в `events-<agentCode>.jsonl` (`AC-9`).
+    public static let streamingPersistenceCheckpointCharacterInterval: Int = 512
     /// Максимальная длина автоматически формируемого заголовка сессии по первому промпту (`AC-6`).
     public static let sessionAutoTitleMaxCharacters: Int = 48
     /// Количество секунд в одной минуте для расчёта компактного относительного времени (`AC-6`).

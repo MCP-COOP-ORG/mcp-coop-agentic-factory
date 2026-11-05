@@ -1,0 +1,151 @@
+//
+//  AgentProcessVisualMap.swift
+//  MCP Coop: Agentic Factory
+//  Core/Components
+//  Расширяемая визуальная карта процессов агента: иконки инструмента, активности и цвета акцента (AC-5 / Open-Closed Principle / Sendable / Zero Magic)
+//
+
+import Foundation
+import SwiftUI
+
+/// Дескриптор визуального представления шага или процесса агента (`AC-5`, `OCP`).
+public struct AgentProcessVisualDescriptor: Sendable {
+    /// Иконка самого инструмента / сущности слева в строке аккордеона.
+    public let leadingSymbol: String
+    /// Графическая иконка выполняемого процесса справа (лупа анализа, карандаш правок, терминал, мозг и т.д.).
+    public let activitySymbol: String
+    /// Семантический цвет акцента иконки из активной палитры темы.
+    public let resolveAccentColor: @Sendable (any ThemePalette) -> Color
+
+    public init(
+        leadingSymbol: String,
+        activitySymbol: String,
+        resolveAccentColor: @escaping @Sendable (any ThemePalette) -> Color
+    ) {
+        self.leadingSymbol = leadingSymbol
+        self.activitySymbol = activitySymbol
+        self.resolveAccentColor = resolveAccentColor
+    }
+}
+
+/// Визуальная карта сопоставления процессов агента графическим дескрипторам и локализованным заголовкам (`AC-5`, `OCP`).
+public enum AgentProcessVisualMap: Sendable {
+    /// Дефолтный фоллбэк для неизвестных или будущих процессов/инструментов (`OCP`).
+    public static let defaultFallback = AgentProcessVisualDescriptor(
+        leadingSymbol: AppSymbols.processDefaultFallback,
+        activitySymbol: AppSymbols.processDefaultFallbackActivity,
+        resolveAccentColor: { $0.textSecondary }
+    )
+
+    /// Возвращает визуальный дескриптор для указанного типа процесса (`AC-5`).
+    public static func descriptor(for kind: ConversationProcessKind) -> AgentProcessVisualDescriptor {
+        switch kind {
+        case .thinking:
+            return AgentProcessVisualDescriptor(
+                leadingSymbol: AppSymbols.processThinking,
+                activitySymbol: AppSymbols.processThinkingActivity,
+                resolveAccentColor: { $0.accentViolet }
+            )
+
+        case .tool(let toolKind):
+            switch toolKind {
+            case .readFile:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processReadingFile,
+                    activitySymbol: AppSymbols.processAnalyzing,
+                    resolveAccentColor: { $0.statusInfo }
+                )
+            case .searchCodebase:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processAnalyzing,
+                    activitySymbol: AppSymbols.processAnalyzing,
+                    resolveAccentColor: { $0.accentTeal }
+                )
+            case .writeFile:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processWritingFile,
+                    activitySymbol: AppSymbols.processMutatingActivity,
+                    resolveAccentColor: { $0.statusSuccess }
+                )
+            case .editFile:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processEditingFile,
+                    activitySymbol: AppSymbols.processMutatingActivity,
+                    resolveAccentColor: { $0.statusWarning }
+                )
+            case .runCommand:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processRunningCommand,
+                    activitySymbol: AppSymbols.processCommandActivity,
+                    resolveAccentColor: { $0.accentTeal }
+                )
+            }
+
+        case .externalHook:
+            return AgentProcessVisualDescriptor(
+                leadingSymbol: AppSymbols.processExternalHook,
+                activitySymbol: AppSymbols.processHookActivity,
+                resolveAccentColor: { $0.accentViolet }
+            )
+
+        case .subagentSpawn:
+            return AgentProcessVisualDescriptor(
+                leadingSymbol: AppSymbols.processSubagent,
+                activitySymbol: AppSymbols.processSubagentActivity,
+                resolveAccentColor: { $0.statusInfo }
+            )
+
+        case .custom:
+            return defaultFallback
+        }
+    }
+
+    /// Возвращает канонический локализованный заголовок шага процесса по умолчанию (`AC-5`).
+    @MainActor
+    public static func localizedDefaultTitle(
+        for kind: ConversationProcessKind,
+        durationText: String? = nil
+    ) -> String {
+        switch kind {
+        case .thinking:
+            if let durationText, !durationText.isEmpty {
+                return AppStrings.workspaceOutputThoughtFor(durationText)
+            }
+            return AppStrings.workspaceOutputThoughtFor(AppStrings.emptyGroupPlaceholder)
+
+        case .tool(let toolKind):
+            switch toolKind {
+            case .readFile:
+                return AppStrings.workspaceOutputToolReadVerb
+            case .searchCodebase:
+                return AppStrings.workspaceOutputToolSearchVerb
+            case .writeFile:
+                return AppStrings.workspaceOutputToolWriteVerb
+            case .editFile:
+                return AppStrings.workspaceOutputToolEditVerb
+            case .runCommand:
+                return AppStrings.workspaceOutputToolRunCommandVerb
+            }
+
+        case .externalHook(let hookKind):
+            switch hookKind {
+            case .sessionStart:
+                return AppStrings.workspaceOutputHookTitle("SessionStart")
+            case .userPromptSubmit:
+                return AppStrings.workspaceOutputHookTitle("UserPromptSubmit")
+            case .preToolUse:
+                return AppStrings.workspaceOutputHookTitle("PreToolUse")
+            case .postToolUse:
+                return AppStrings.workspaceOutputHookTitle("PostToolUse")
+            case .stop:
+                return AppStrings.workspaceOutputHookTitle("Stop")
+            }
+
+        case .subagentSpawn:
+            return AppStrings.workspaceOutputToolSubagentVerb
+
+        case .custom(let name):
+            return AppStrings.workspaceOutputToolFallbackVerb(name)
+        }
+    }
+}

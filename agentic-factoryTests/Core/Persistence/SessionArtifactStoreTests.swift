@@ -201,10 +201,25 @@ struct SessionArtifactStoreTests {
             Self.validAttachmentFileName
         ])
 
-        // 3. Проверяем инъекцию текстового контекста в промпт для LLM
-        let contextSupplement = store.buildPromptContextSupplement(for: [attachedItem])
+        // 3. Проверяем инъекцию текстового контекста и мультимодальную загрузку картинок в base64 для LLM
+        let imageItem = try store.storeGeneratedArtifact(
+            fileName: Self.validImageFileName,
+            kind: .image,
+            data: Data(Self.validImageBytes),
+            sessionID: sessionID,
+            actorTag: .mainAgent
+        )
+        let contextSupplement = store.buildPromptContextSupplement(for: [attachedItem, imageItem])
         #expect(contextSupplement.contains(Self.validAttachmentFileName))
         #expect(contextSupplement.contains(Self.validAttachmentContent))
+        #expect(contextSupplement.contains(Self.validImageFileName))
+        #expect(!contextSupplement.contains(SessionArtifactPromptSyntaxTokens.metadataPathLabel))
+
+        let loadedImages = store.loadImageAttachments(for: [attachedItem, imageItem])
+        #expect(loadedImages.count == 1)
+        #expect(loadedImages.first?.fileName == Self.validImageFileName)
+        #expect(loadedImages.first?.mimeType == SessionArtifactPromptSyntaxTokens.mimeTypePNG)
+        #expect(loadedImages.first?.base64Data == Data(Self.validImageBytes).base64EncodedString())
 
         // 4. Удаляем вложение (чип ×) -> файл удаляется из карантина
         let removed = store.removeArtifact(

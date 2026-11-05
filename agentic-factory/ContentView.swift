@@ -214,6 +214,33 @@ private struct RootSplitView: View {
         coordinator.onStreamingFinished = { [weak workspaceVM] actorTag, errorMessage in
             workspaceVM?.finishStreaming(for: actorTag, errorMessage: errorMessage)
         }
+        coordinator.onUserPromptRecorded = { [weak workspaceVM] actorTag, eventID in
+            workspaceVM?.synchronizeLastUserMessageID(eventID, for: actorTag)
+        }
+        coordinator.onExternalHookExecuted = { [weak workspaceVM] actorTag, step in
+            workspaceVM?.appendExternalHookStep(step, for: actorTag)
+        }
+        coordinator.onAgentStepStarted = { [weak workspaceVM] actorTag, step in
+            workspaceVM?.upsertAgentExecutionStep(step, for: actorTag)
+        }
+        coordinator.onAgentStepCompleted = { [weak workspaceVM] actorTag, step in
+            workspaceVM?.upsertAgentExecutionStep(step, for: actorTag)
+        }
+        workspaceVM.onUndoTurnRequested = { [weak coordinator] actorTag, undoState in
+            Task {
+                await coordinator?.rollbackConversationToUserPrompt(
+                    messageID: undoState.messageID,
+                    actorTag: actorTag,
+                    revertFileChanges: undoState.revertFileChanges
+                )
+            }
+        }
+        workspaceVM.onCopyTextRequested = { [systemService] text in
+            systemService.copyToPasteboard(text)
+        }
+        workspaceVM.onRevealInFinderRequested = { [systemService] path in
+            systemService.revealInFinder(url: URL(fileURLWithPath: path))
+        }
         workspaceVM.onToggleModelInModule = { [weak coordinator] actorTag, module, modelID, isEnabled in
             coordinator?.setModelEnabled(
                 isEnabled,

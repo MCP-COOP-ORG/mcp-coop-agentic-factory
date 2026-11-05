@@ -11,6 +11,8 @@ import Foundation
 
 /// Непереводимые канонические идентификаторы и коды возврата системы хуков (`AC-9`).
 nonisolated public enum AgentHookTokens: Sendable {
+    /// Префикс идентификаторов встроенных системных Swift-хуков, скрываемых из пользовательского чата (`AC-4`).
+    public static let builtInHookIDPrefix = "builtin.hook."
     /// Идентификатор встроенного системного Swift-хука `SessionStart`.
     public static let builtInSessionStartID = "builtin.hook.session_start"
     /// Идентификатор встроенного системного Swift-хука `UserPromptSubmit`.
@@ -139,9 +141,26 @@ nonisolated public struct AgentHookDecision: Sendable, Equatable, Hashable, Coda
     public let reason: String?
     public let contextSummary: String?
     public let emittedLogs: [AgentRuntimeLogRecord]
+    /// Флаг исполнения внешнего скриптового хука (`Global` / `Local` — AC-4), отличающий его от внутренних `builtInSwift`-хуков.
+    public let isExternalScript: Bool
 
     public var isAllowed: Bool {
         verdict == .allow
+    }
+
+    /// Определяет, должен ли данный хук отображаться в интерактивном потоке вывода диалога (`AC-4`: только внешние скриптовые хуки).
+    public var shouldDisplayInChatTimeline: Bool {
+        isExternalScript || !hookID.hasPrefix(AgentHookTokens.builtInHookIDPrefix)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case hookID
+        case eventKind
+        case verdict
+        case reason
+        case contextSummary
+        case emittedLogs
+        case isExternalScript
     }
 
     public init(
@@ -150,7 +169,8 @@ nonisolated public struct AgentHookDecision: Sendable, Equatable, Hashable, Coda
         verdict: AgentHookVerdict,
         reason: String? = nil,
         contextSummary: String? = nil,
-        emittedLogs: [AgentRuntimeLogRecord] = []
+        emittedLogs: [AgentRuntimeLogRecord] = [],
+        isExternalScript: Bool = false
     ) {
         self.hookID = hookID
         self.eventKind = eventKind
@@ -158,13 +178,26 @@ nonisolated public struct AgentHookDecision: Sendable, Equatable, Hashable, Coda
         self.reason = reason
         self.contextSummary = contextSummary
         self.emittedLogs = emittedLogs
+        self.isExternalScript = isExternalScript
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.hookID = try container.decode(String.self, forKey: .hookID)
+        self.eventKind = try container.decode(AgentHookEventKind.self, forKey: .eventKind)
+        self.verdict = try container.decode(AgentHookVerdict.self, forKey: .verdict)
+        self.reason = try container.decodeIfPresent(String.self, forKey: .reason)
+        self.contextSummary = try container.decodeIfPresent(String.self, forKey: .contextSummary)
+        self.emittedLogs = try container.decodeIfPresent([AgentRuntimeLogRecord].self, forKey: .emittedLogs) ?? []
+        self.isExternalScript = try container.decodeIfPresent(Bool.self, forKey: .isExternalScript) ?? false
     }
 
     public static func allow(
         hookID: String,
         eventKind: AgentHookEventKind,
         contextSummary: String? = nil,
-        emittedLogs: [AgentRuntimeLogRecord] = []
+        emittedLogs: [AgentRuntimeLogRecord] = [],
+        isExternalScript: Bool = false
     ) -> AgentHookDecision {
         AgentHookDecision(
             hookID: hookID,
@@ -172,7 +205,8 @@ nonisolated public struct AgentHookDecision: Sendable, Equatable, Hashable, Coda
             verdict: .allow,
             reason: nil,
             contextSummary: contextSummary,
-            emittedLogs: emittedLogs
+            emittedLogs: emittedLogs,
+            isExternalScript: isExternalScript
         )
     }
 
@@ -180,7 +214,8 @@ nonisolated public struct AgentHookDecision: Sendable, Equatable, Hashable, Coda
         hookID: String,
         eventKind: AgentHookEventKind,
         reason: String,
-        emittedLogs: [AgentRuntimeLogRecord] = []
+        emittedLogs: [AgentRuntimeLogRecord] = [],
+        isExternalScript: Bool = false
     ) -> AgentHookDecision {
         AgentHookDecision(
             hookID: hookID,
@@ -188,7 +223,8 @@ nonisolated public struct AgentHookDecision: Sendable, Equatable, Hashable, Coda
             verdict: .block,
             reason: reason,
             contextSummary: nil,
-            emittedLogs: emittedLogs
+            emittedLogs: emittedLogs,
+            isExternalScript: isExternalScript
         )
     }
 }

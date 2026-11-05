@@ -19,6 +19,13 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
         static let message = "message"
         static let functionType = "function"
         static let fallbackCallIDPrefix = "call_"
+        static let textPartType = "text"
+        static let textKey = "text"
+        static let imageURLPartType = "image_url"
+        static let imageURLKey = "image_url"
+        static let urlKey = "url"
+        static let dataURIPrefix = "data:"
+        static let dataURIBase64Infix = ";base64,"
     }
 
     /// Сериализует `LLMChatRequest` в JSON `Data` для эндпоинта `POST /v1/chat/completions` (`AC-3`).
@@ -69,10 +76,33 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
                 ])
             } else {
                 let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
-                messagesArray.append([
-                    AgentToolTokens.wireRoleKey: wireRole,
-                    AgentToolTokens.wireContentKey: msg.content
-                ])
+                if msg.imageAttachments.isEmpty {
+                    messagesArray.append([
+                        AgentToolTokens.wireRoleKey: wireRole,
+                        AgentToolTokens.wireContentKey: msg.content
+                    ])
+                } else {
+                    var contentParts: [[String: Any]] = []
+                    if !msg.content.isEmpty {
+                        contentParts.append([
+                            AgentToolTokens.schemaTypeKey: Keys.textPartType,
+                            Keys.textKey: msg.content
+                        ])
+                    }
+                    for image in msg.imageAttachments {
+                        let dataURI = "\(Keys.dataURIPrefix)\(image.mimeType)\(Keys.dataURIBase64Infix)\(image.base64Data)"
+                        contentParts.append([
+                            AgentToolTokens.schemaTypeKey: Keys.imageURLPartType,
+                            Keys.imageURLKey: [
+                                Keys.urlKey: dataURI
+                            ]
+                        ])
+                    }
+                    messagesArray.append([
+                        AgentToolTokens.wireRoleKey: wireRole,
+                        AgentToolTokens.wireContentKey: contentParts
+                    ])
+                }
             }
         }
 

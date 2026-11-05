@@ -148,6 +148,30 @@ public actor JSONLSessionEventStore: SessionEventStoring {
         try fileHandle.write(contentsOf: encodedLine)
     }
 
+    /// Инкрементально дописывает новое событие или обновляет существующее событие с тем же `event.id` в `events-<agentCode>.jsonl` (`AC-8` Crash-Safe Incremental Persistence).
+    public func upsertEvent(_ event: AgentSessionEvent) async throws {
+        let fileURL = eventsFileURL(for: event.sessionID, actorTag: event.actorTag)
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            try await appendEvent(event)
+            return
+        }
+
+        var events = try await loadEvents(sessionID: event.sessionID, actorTag: event.actorTag)
+        guard let existingIndex = events.lastIndex(where: { $0.id == event.id }) else {
+            try await appendEvent(event)
+            return
+        }
+
+        events[existingIndex] = event
+        var buffer = Data()
+        for item in events {
+            var line = try encoder.encode(item)
+            line.append(SandboxTokens.newlineByte)
+            buffer.append(line)
+        }
+        try buffer.write(to: fileURL, options: .atomic)
+    }
+
     /// Читает и декодирует все непустые строки из индивидуального файла `events-<agentCode>.jsonl` (`AC-7`).
     public func loadEvents(sessionID: UUID, actorTag: AgentActorTag) async throws -> [AgentSessionEvent] {
         let fileURL = eventsFileURL(for: sessionID, actorTag: actorTag)
@@ -160,6 +184,32 @@ public actor JSONLSessionEventStore: SessionEventStoring {
         return try lineSlices.map { slice in
             try decoder.decode(AgentSessionEvent.self, from: Data(slice))
         }
+    }
+
+    /// Обрезает журнал событий `events-<agentCode>.jsonl`, удаляя событие `eventID` и все последующие за ним события (`AC-3`).
+    /// Перезаписывает файл только событиями ДО этого индекса и возвращает массив удалённых событий.
+    @discardableResult
+    public func truncateEventsFrom(
+        eventID: UUID,
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async throws -> [AgentSessionEvent] {
+        let events = try await loadEvents(sessionID: sessionID, actorTag: actorTag)
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else {
+            return []
+        }
+        let retainedEvents = Array(events[..<index])
+        let removedEvents = Array(events[index...])
+
+        let fileURL = eventsFileURL(for: sessionID, actorTag: actorTag)
+        var buffer = Data()
+        for event in retainedEvents {
+            var line = try encoder.encode(event)
+            line.append(SandboxTokens.newlineByte)
+            buffer.append(line)
+        }
+        try buffer.write(to: fileURL, options: .atomic)
+        return removedEvents
     }
 
     // MARK: - SessionEventStoring: Вынос крупных блобов (> 64 KB)
