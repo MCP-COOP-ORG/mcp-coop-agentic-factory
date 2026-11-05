@@ -52,20 +52,24 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         var allModifiedRelativePaths: [String] = []
 
         let blueprint = systemHarnessProvider.blueprint(for: actorTag)
-        let effectiveMaxIterations = max(1, maxIterationsOverride ?? blueprint.routePolicy.maxReActIterations)
+        let routePolicy = blueprint.routePolicy
+        let effectiveMaxIterations = max(
+            SystemHarnessCognitiveRoutePolicy.initialStepIndex,
+            maxIterationsOverride ?? routePolicy.maxReActIterations
+        )
 
         let allowedToolNames = Set(blueprint.allowedToolKinds.map(\.rawValue))
         let activeTools: [AgentToolDefinition] = (toolContext != nil)
             ? toolDispatcher.registeredDefinitions.filter { allowedToolNames.contains($0.name) }
             : []
 
-        for iteration in 1...effectiveMaxIterations {
-            let activeChain: [LLMModelDescriptor]
-            if iteration == 1 || executionChain.isEmpty {
-                activeChain = thinkingChain
-            } else {
-                activeChain = executionChain
-            }
+        for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex...effectiveMaxIterations {
+            let activeChain = resolveStepChain(
+                for: iteration,
+                routePolicy: routePolicy,
+                thinkingChain: thinkingChain,
+                executionChain: executionChain
+            )
 
             let stepResult = await executeSingleStepWithFallback(
                 actorTag: actorTag,
@@ -73,7 +77,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 messages: conversationMessages,
                 systemPrompt: systemPrompt,
                 tools: activeTools,
-                canResetEntireMessageOnFailure: (iteration == 1 && totalAccumulatedResponse.isEmpty),
+                canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty),
                 onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset,
                 onLogEmitted: onLogEmitted
@@ -141,7 +145,25 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         )
     }
 
-    // MARK: - Одиночный шаг запроса к цепочке фолбэка моделей
+    // MARK: - Маршрутизация цепочки моделей по политике графа и одиночный шаг запроса
+
+    private func resolveStepChain(
+        for iteration: Int,
+        routePolicy: SystemHarnessCognitiveRoutePolicy,
+        thinkingChain: [LLMModelDescriptor],
+        executionChain: [LLMModelDescriptor]
+    ) -> [LLMModelDescriptor] {
+        let isInitialStep = (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex)
+        let targetModule = isInitialStep ? routePolicy.initialStepModule : routePolicy.toolContinuationModule
+        let primaryChain = (targetModule == .execution) ? executionChain : thinkingChain
+        if !primaryChain.isEmpty {
+            return primaryChain
+        }
+        guard routePolicy.fallbackToInitialModule else {
+            return []
+        }
+        return (routePolicy.initialStepModule == .execution) ? executionChain : thinkingChain
+    }
 
     private enum SingleStepResult: Sendable {
         case success(text: String, toolCalls: [AgentToolCall])

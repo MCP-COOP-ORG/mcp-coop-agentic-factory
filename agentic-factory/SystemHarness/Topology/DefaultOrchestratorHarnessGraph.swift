@@ -16,23 +16,13 @@ nonisolated public struct DefaultOrchestratorHarnessGraph: SystemHarnessBlueprin
     public let enabledCommandKinds: [AgentHarnessCommandKind]
     public let routePolicy: SystemHarnessCognitiveRoutePolicy
 
-    /// Инициализирует граф агента-оркестратора с возможностью декларативной кастомизации (`OCP`).
+    /// Инициализирует граф агента-оркестратора с возможностью декларативной кастомизации (`OCP`, `100% DRY`).
     public init(
         id: String = SystemHarnessTokens.defaultOrchestratorGraphID,
-        promptNodes: [SystemHarnessPromptNode] = [
-            .agentIdentityPrompt,
-            .projectAndGlobalRules,
-            .progressiveSkillsCatalog,
-            .toolUseGuidelines(onlyWhenToolsActive: true)
-        ],
+        promptNodes: [SystemHarnessPromptNode] = SystemHarnessPromptNode.defaultStandardNodes,
         allowedToolKinds: [AgentToolKind] = AgentToolKind.allCases,
         enabledCommandKinds: [AgentHarnessCommandKind] = AgentHarnessCommandKind.allCases,
-        routePolicy: SystemHarnessCognitiveRoutePolicy = SystemHarnessCognitiveRoutePolicy(
-            initialStepModule: .thinking,
-            toolContinuationModule: .execution,
-            fallbackToInitialModule: true,
-            maxReActIterations: AgentToolTokens.maxReActIterations
-        )
+        routePolicy: SystemHarnessCognitiveRoutePolicy = .defaultPolicy
     ) {
         self.id = id
         self.promptNodes = promptNodes

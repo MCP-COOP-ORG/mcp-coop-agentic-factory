@@ -16,15 +16,10 @@ nonisolated public struct DefaultSubagentHarnessGraph: SystemHarnessBlueprintPro
     public let enabledCommandKinds: [AgentHarnessCommandKind]
     public let routePolicy: SystemHarnessCognitiveRoutePolicy
 
-    /// Инициализирует граф саб-агента с ограниченным набором команд для изолированного воркспейса (`AC-5`, `OCP`).
+    /// Инициализирует граф саб-агента с ограниченным набором команд для изолированного воркспейса (`AC-5`, `OCP`, `100% DRY`).
     public init(
         id: String = SystemHarnessTokens.defaultSubagentGraphID,
-        promptNodes: [SystemHarnessPromptNode] = [
-            .agentIdentityPrompt,
-            .projectAndGlobalRules,
-            .progressiveSkillsCatalog,
-            .toolUseGuidelines(onlyWhenToolsActive: true)
-        ],
+        promptNodes: [SystemHarnessPromptNode] = SystemHarnessPromptNode.defaultStandardNodes,
         allowedToolKinds: [AgentToolKind] = AgentToolKind.allCases,
         enabledCommandKinds: [AgentHarnessCommandKind] = [
             .readFile,
@@ -34,12 +29,7 @@ nonisolated public struct DefaultSubagentHarnessGraph: SystemHarnessBlueprintPro
             .runCommand,
             .queryContext
         ],
-        routePolicy: SystemHarnessCognitiveRoutePolicy = SystemHarnessCognitiveRoutePolicy(
-            initialStepModule: .thinking,
-            toolContinuationModule: .execution,
-            fallbackToInitialModule: true,
-            maxReActIterations: AgentToolTokens.maxReActIterations
-        )
+        routePolicy: SystemHarnessCognitiveRoutePolicy = .defaultPolicy
     ) {
         self.id = id
         self.promptNodes = promptNodes

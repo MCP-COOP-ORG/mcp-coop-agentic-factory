@@ -27,7 +27,9 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
         let toolGuidelines = try readText(named: SystemHarnessTokens.toolGuidelinesResourceName, ext: mdExt, in: directoryURL)
         let skillsIntro = try readText(named: SystemHarnessTokens.skillsIntroResourceName, ext: mdExt, in: directoryURL)
 
-        let catalogURL = directoryURL.appendingPathComponent("\(SystemHarnessTokens.catalogJSONResourceName).\(SystemHarnessTokens.jsonExtension)")
+        let catalogURL = directoryURL
+            .appendingPathComponent(SystemHarnessTokens.catalogJSONResourceName)
+            .appendingPathExtension(SystemHarnessTokens.jsonExtension)
         guard let catalogData = try? Data(contentsOf: catalogURL) else {
             throw SystemHarnessDatasetLoaderError.missingResource(catalogURL.lastPathComponent)
         }
@@ -90,11 +92,13 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
             }
         }
 
-        fatalError("Failed to load bundled SystemHarness dataset snapshot from candidates: \(candidateURLs.map(\.path))")
+        fatalError("\(SystemHarnessTokens.fatalBundleLoadPrefix)\(candidateURLs.map(\.path))")
     }
 
     private static func readText(named: String, ext: String, in directoryURL: URL) throws -> String {
-        let fileURL = directoryURL.appendingPathComponent("\(named).\(ext)")
+        let fileURL = directoryURL
+            .appendingPathComponent(named)
+            .appendingPathExtension(ext)
         guard let text = try? String(contentsOf: fileURL, encoding: .utf8) else {
             throw SystemHarnessDatasetLoaderError.missingResource(fileURL.lastPathComponent)
         }

@@ -11,7 +11,12 @@ import Testing
 
 @Suite("BundledSystemHarnessDatasetLoader Tests")
 struct SystemHarnessDatasetLoaderTests {
-    private static let testDirPrefix = "system-harness-tests"
+    private enum Tokens {
+        static let testDirPrefix = "system-harness-tests"
+        static let customTemplate = "Agent: {{AGENT_BADGE}} - Iterations: {{MAX_REACT_ITERATIONS}}"
+        static let customBadgeValue = "[TEST]"
+        static let expectedRenderedPrefix = "Agent: [TEST] - Iterations: "
+    }
 
     @Test("Загрузка дефолтного снимка харнеса содержит все ресурсы и инструменты (AC-1, AC-2)")
     func loadDefaultSnapshotContainsAllResourcesAndTools() {
@@ -54,15 +59,15 @@ struct SystemHarnessDatasetLoaderTests {
         #expect(notice.contains(String(AgentToolTokens.maxReActIterations)))
         #expect(!notice.contains(SystemHarnessTokens.maxReActIterationsPlaceholder))
 
-        #expect(!snapshot.orchestratorSystemPrompt.contains("{{"))
-        #expect(!snapshot.orchestratorDescription.contains("{{"))
-        #expect(!snapshot.toolUseGuidelines.contains("{{"))
-        #expect(!snapshot.skillsIntroInstruction.contains("{{"))
+        #expect(!snapshot.orchestratorSystemPrompt.contains(SystemHarnessTokens.placeholderOpenDelimiter))
+        #expect(!snapshot.orchestratorDescription.contains(SystemHarnessTokens.placeholderOpenDelimiter))
+        #expect(!snapshot.toolUseGuidelines.contains(SystemHarnessTokens.placeholderOpenDelimiter))
+        #expect(!snapshot.skillsIntroInstruction.contains(SystemHarnessTokens.placeholderOpenDelimiter))
     }
 
     @Test("Загрузка из пустой директории возвращает ошибку missingResource (AC-8)")
     func loadSnapshotFromEmptyDirectoryThrowsMissingResource() throws {
-        let emptyDir = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testDirPrefix)
+        let emptyDir = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.testDirPrefix)
         defer { try? FileManager.default.removeItem(at: emptyDir) }
 
         #expect(throws: SystemHarnessDatasetLoaderError.self) {
@@ -72,10 +77,12 @@ struct SystemHarnessDatasetLoaderTests {
 
     @Test("Рендеринг кастомных переменных через SystemHarnessTemplateRenderer (AC-3)")
     func customTemplateVariablesRendering() {
-        let template = "Agent: {{AGENT_BADGE}} - Iterations: {{MAX_REACT_ITERATIONS}}"
-        let rendered = SystemHarnessTemplateRenderer.render(template, additionalVariables: [
-            SystemHarnessTokens.agentBadgePlaceholder: "[TEST]"
-        ])
-        #expect(rendered == "Agent: [TEST] - Iterations: \(AgentToolTokens.maxReActIterations)")
+        let rendered = SystemHarnessTemplateRenderer.render(
+            Tokens.customTemplate,
+            additionalVariables: [
+                SystemHarnessTokens.agentBadgePlaceholder: Tokens.customBadgeValue
+            ]
+        )
+        #expect(rendered == "\(Tokens.expectedRenderedPrefix)\(AgentToolTokens.maxReActIterations)")
     }
 }

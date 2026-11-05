@@ -50,7 +50,7 @@ struct SystemHarnessTopologyGraphTests {
     @Test("AC-5: DefaultSubagentHarnessGraph restricts management commands and renders badge [SA-1] in prompt")
     func subagentGraphRestrictsManagementCommandsAndRendersBadge() {
         let provider = DefaultSystemHarnessProvider.shared
-        let actorTag = AgentActorTag.subAgent(index: 1)
+        let actorTag = AgentActorTag.subAgent(index: SystemHarnessTokens.defaultFirstSubAgentIndex)
         let blueprint = provider.blueprint(for: actorTag)
 
         #expect(blueprint.id == SystemHarnessTokens.defaultSubagentGraphID)

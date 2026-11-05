@@ -35,7 +35,9 @@ nonisolated public extension AgentManifestDescriptor {
 
     /// Дефолтное описание роли саб-агента `[SA]` из системного харнеса.
     static var defaultSubAgentDescription: String {
-        DefaultSystemHarnessProvider.shared.defaultRoleDescription(for: .subAgent(index: 1))
+        DefaultSystemHarnessProvider.shared.defaultRoleDescription(
+            for: .subAgent(index: SystemHarnessTokens.defaultFirstSubAgentIndex)
+        )
     }
 
     /// Дефолтный системный промпт для главного агента-оркестратора `[MA]` из системного харнеса.

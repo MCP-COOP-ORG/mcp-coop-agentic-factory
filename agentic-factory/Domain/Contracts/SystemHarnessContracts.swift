@@ -19,12 +19,25 @@ nonisolated public enum SystemHarnessPromptNode: Sendable, Equatable, Hashable {
     case progressiveSkillsCatalog
     /// Инструкции по использованию базовых кодинг-инструментов `<tool_use_guidelines>`.
     case toolUseGuidelines(onlyWhenToolsActive: Bool)
+
+    /// Канонический конвейер узлов сборки системного промпта по умолчанию (`100% DRY` между графами `[MA]` и `[SA]`).
+    public static let defaultStandardNodes: [SystemHarnessPromptNode] = [
+        .agentIdentityPrompt,
+        .projectAndGlobalRules,
+        .progressiveSkillsCatalog,
+        .toolUseGuidelines(onlyWhenToolsActive: true)
+    ]
 }
 
 // MARK: - Политика маршрутизации когнитивных модулей в ReAct-цикле (Interaction Map — AC-4)
 
 /// Декларативная политика переходов между когнитивными модулями (`[THK]` -> `[EXC]`) и лимитов цикла `ReAct` (`AC-4`).
 nonisolated public struct SystemHarnessCognitiveRoutePolicy: Sendable, Equatable, Hashable {
+    /// Индекс первого шага цикла `ReAct` (`Zero Magic Numbers`).
+    public static let initialStepIndex: Int = 1
+    /// Стандартная политика маршрутизации по умолчанию (`[THK]` -> `[EXC]` с фолбэком на `[THK]`).
+    public static let defaultPolicy = SystemHarnessCognitiveRoutePolicy()
+
     public let initialStepModule: AgentModelModuleKind
     public let toolContinuationModule: AgentModelModuleKind
     public let fallbackToInitialModule: Bool
@@ -39,7 +52,7 @@ nonisolated public struct SystemHarnessCognitiveRoutePolicy: Sendable, Equatable
         self.initialStepModule = initialStepModule
         self.toolContinuationModule = toolContinuationModule
         self.fallbackToInitialModule = fallbackToInitialModule
-        self.maxReActIterations = max(1, maxReActIterations)
+        self.maxReActIterations = max(Self.initialStepIndex, maxReActIterations)
     }
 }
 

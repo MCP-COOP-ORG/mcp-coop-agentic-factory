@@ -13,8 +13,9 @@ nonisolated public enum SystemHarnessTokens: Sendable {
 
     public static let moduleFolderName = "SystemHarness"
     public static let datasetSubdirectoryName = "Dataset"
-    public static let markdownExtension = "md"
-    public static let jsonExtension = "json"
+    public static let markdownExtension = SandboxTokens.markdownFileExtension
+    public static let jsonExtension = SandboxTokens.jsonFileExtension
+    public static let defaultFirstSubAgentIndex: Int = 1
 
     // MARK: - Канонические имена файлов ресурсов в SystemHarness/Dataset/ (AC-1, AC-2)
 
@@ -31,6 +32,7 @@ nonisolated public enum SystemHarnessTokens: Sendable {
 
     // MARK: - Типизированные плейсхолдеры динамических переменных шаблонов (AC-3)
 
+    public static let placeholderOpenDelimiter = "{{"
     public static let maxReadLinesPlaceholder = "{{MAX_READ_LINES}}"
     public static let defaultCommandTimeoutMsPlaceholder = "{{DEFAULT_COMMAND_TIMEOUT_MS}}"
     public static let maxReActIterationsPlaceholder = "{{MAX_REACT_ITERATIONS}}"
@@ -38,11 +40,12 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     public static let agentRoleTitlePlaceholder = "{{AGENT_ROLE_TITLE}}"
     public static let subagentDescriptionPlaceholder = "{{SUBAGENT_DESCRIPTION}}"
 
-    // MARK: - Форматирование секций при компиляции графа промпта
+    // MARK: - Форматирование секций при компиляции графа промпта и диагностика
 
     public static let emptyString = ""
     public static let sectionSeparator = "\n\n"
-    public static let lineSeparator = "\n"
+    public static let lineSeparator = AgentToolTokens.newlineString
+    public static let fatalBundleLoadPrefix = "Failed to load bundled SystemHarness dataset snapshot from candidates: "
     public static let ruleBlockHeaderPrefix = "### Rule: "
     public static let ruleSourcePrefix = " ("
     public static let ruleSourceSuffix = ")"
