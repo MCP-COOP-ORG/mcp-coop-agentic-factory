@@ -16,9 +16,15 @@ import Foundation
 nonisolated public struct AgentCatalogStore: AgentCatalogStoring, Sendable {
     /// Корневая домашняя директория пользователя.
     private let homeDirectoryURL: URL
+    /// Провайдер актуального встроенного системного харнеса для синхронизации дефолтов (AC-6).
+    private let systemHarnessProvider: any SystemHarnessProviding
 
-    public init(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    public init(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+    ) {
         self.homeDirectoryURL = homeDirectoryURL
+        self.systemHarnessProvider = systemHarnessProvider
     }
 
     /// Путь к файлу конфигурации `~/.mcp-coop/config/agents.json`.
@@ -32,13 +38,15 @@ nonisolated public struct AgentCatalogStore: AgentCatalogStoring, Sendable {
     }
 
     /// Загружает текущую конфигурацию каталога агентов из `agents.json`.
-    /// Если файл не существует, инициализирует дефолтный манифест для `[MA] Orchestrator`, сохраняет его на диск и возвращает.
+    /// Если файл не существует, инициализирует дефолтный манифест для `[MA] Orchestrator`, сохраняет его на диск и синхронизирует дефолты (AC-6).
     public func loadCatalogConfiguration() throws -> AgentCatalogConfiguration {
-        try SandboxTokens.loadJSONConfig(
+        var config = try SandboxTokens.loadJSONConfig(
             from: configFileURL,
             defaultValue: AgentCatalogConfiguration.defaultOrchestratorConfiguration(),
             persistDefaultIfMissing: true
         )
+        config.synchronizeSystemHarnessDefaults(using: systemHarnessProvider)
+        return config
     }
 
     /// Сохраняет обновлённую конфигурацию каталога агентов в `agents.json` с гарантией прав `0o700` на директорию.

@@ -1,0 +1,64 @@
+//
+//  SystemHarnessTokens.swift
+//  MCP Coop: Agentic Factory
+//  SystemHarness/Tokens
+//  Централизованный реестр констант, имён файлов ресурсов бандла, идентификаторов графов и типизированных плейсхолдеров шаблонов системного харнеса (SDD AC-1, AC-3 / Zero Magic Numbers & Strings / Sendable)
+//
+
+import Foundation
+
+/// Единый реестр непереводимых токенов модуля `SystemHarness` (`AC-3` / `100% Zero Magic Strings`).
+nonisolated public enum SystemHarnessTokens: Sendable {
+    // MARK: - Навигация по ресурсам бандла и папок датасета (AC-1)
+
+    public static let moduleFolderName = "SystemHarness"
+    public static let datasetSubdirectoryName = "Dataset"
+    public static let markdownExtension = "md"
+    public static let jsonExtension = "json"
+
+    // MARK: - Канонические имена файлов ресурсов в SystemHarness/Dataset/ (AC-1, AC-2)
+
+    public static let catalogJSONResourceName = "system-harness-catalog"
+    public static let orchestratorPromptResourceName = "system-harness-orchestrator-prompt"
+    public static let subagentPromptResourceName = "system-harness-subagent-prompt"
+    public static let toolGuidelinesResourceName = "system-harness-tool-guidelines"
+    public static let skillsIntroResourceName = "system-harness-skills-intro"
+
+    // MARK: - Идентификаторы встроенных графов топологии (AC-4, AC-5)
+
+    public static let defaultOrchestratorGraphID = "system.harness.graph.orchestrator.default"
+    public static let defaultSubagentGraphID = "system.harness.graph.subagent.default"
+
+    // MARK: - Типизированные плейсхолдеры динамических переменных шаблонов (AC-3)
+
+    public static let maxReadLinesPlaceholder = "{{MAX_READ_LINES}}"
+    public static let defaultCommandTimeoutMsPlaceholder = "{{DEFAULT_COMMAND_TIMEOUT_MS}}"
+    public static let maxReActIterationsPlaceholder = "{{MAX_REACT_ITERATIONS}}"
+    public static let agentBadgePlaceholder = "{{AGENT_BADGE}}"
+    public static let agentRoleTitlePlaceholder = "{{AGENT_ROLE_TITLE}}"
+    public static let subagentDescriptionPlaceholder = "{{SUBAGENT_DESCRIPTION}}"
+
+    // MARK: - Форматирование секций при компиляции графа промпта
+
+    public static let emptyString = ""
+    public static let sectionSeparator = "\n\n"
+    public static let lineSeparator = "\n"
+    public static let ruleBlockHeaderPrefix = "### Rule: "
+    public static let ruleSourcePrefix = " ("
+    public static let ruleSourceSuffix = ")"
+    public static let xmlAmpersandRaw = "&"
+    public static let xmlAmpersandEscaped = "&amp;"
+    public static let xmlLessThanRaw = "<"
+    public static let xmlLessThanEscaped = "&lt;"
+    public static let xmlGreaterThanRaw = ">"
+    public static let xmlGreaterThanEscaped = "&gt;"
+
+    /// Базовая таблица подстановки системных числовых констант из `AgentToolTokens` (`100% DRY`).
+    public static var defaultSystemTemplateVariables: [String: String] {
+        [
+            maxReadLinesPlaceholder: String(AgentToolTokens.maxReadLines),
+            defaultCommandTimeoutMsPlaceholder: String(AgentToolTokens.defaultCommandTimeoutMs),
+            maxReActIterationsPlaceholder: String(AgentToolTokens.maxReActIterations)
+        ]
+    }
+}

@@ -28,32 +28,6 @@ nonisolated public enum AgentHarnessCommandKind: String, Codable, Sendable, Equa
     case proposeHarnessEdit = "propose_harness_edit"
 
     public var id: String { rawValue }
-
-    /// Краткое техническое описание назначения команды харнеса по умолчанию (`100% DRY` с `AgentToolKind`).
-    public var defaultSummary: String {
-        switch self {
-        case .readFile:
-            return AgentToolKind.readFile.defaultDefinition.description
-        case .writeFile:
-            return AgentToolKind.writeFile.defaultDefinition.description
-        case .editFile:
-            return AgentToolKind.editFile.defaultDefinition.description
-        case .searchCodebase:
-            return AgentToolKind.searchCodebase.defaultDefinition.description
-        case .runCommand:
-            return AgentToolKind.runCommand.defaultDefinition.description
-        case .spawnSubagent:
-            return "Spawns an isolated sub-agent workspace to execute delegated tasks in parallel."
-        case .bindSkill:
-            return "Binds or activates a specialized skill and guidelines into the active agent runtime."
-        case .bindMCP:
-            return "Connects and authorizes Model Context Protocol servers to provide external tools."
-        case .queryContext:
-            return "Traverses and queries the persistent context graph and codebase memory."
-        case .proposeHarnessEdit:
-            return "Proposes architectural adaptations to project harness configuration."
-        }
-    }
 }
 
 /// Дескриптор декларативной команды харнеса с описанием и статусом активности (схема расширения на будущее).
@@ -100,24 +74,23 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
     public static let defaultVersionPrefix = "v"
     public static let defaultHeaderDescriptionSeparator = " — "
     public static let defaultCommandsTooltipHeader = "Commands:"
-    public static let defaultOrchestratorDescription = "Lead autonomous agent orchestrating cognitive pipeline, delegating tasks to sub-agents, and managing project harness."
-    public static let defaultSubAgentDescription = "Specialized sub-agent executing delegated tasks in an isolated workspace."
-
-    /// Дефолтный системный промпт для главного агента-оркестратора (`[MA]`).
-    public static let defaultOrchestratorSystemPrompt = """
-    You are [MA] Orchestrator, the central cognitive agent of MCP Coop: Agentic Factory.
-    Your role is to assist the user and orchestrate software engineering workflows with architectural rigor:
-    1. Think deliberately before acting: clarify constraints and formulate verifiable plans.
-    2. Maintain clean architecture, separation of concerns (SRP, DIP, DRY), strict type safety, and zero hardcoded magic tokens.
-    3. Provide concise, actionable, and structured explanations to the user.
-    """
 
     public let id: String
     public let actorTag: AgentActorTag
     public var name: String
     public var version: String
     public var description: String
-    public var systemPrompt: String
+    private var _systemPrompt: String
+    public var systemPrompt: String {
+        get { _systemPrompt }
+        set {
+            if newValue != _systemPrompt {
+                _systemPrompt = newValue
+                isCustomSystemPrompt = true
+            }
+        }
+    }
+    public var isCustomSystemPrompt: Bool
     public var capabilities: AgentCapabilityFlags
     public var boundSkills: [String]
     public var boundRules: [String]
@@ -134,6 +107,7 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         case version
         case description
         case systemPrompt
+        case isCustomSystemPrompt
         case capabilities
         case boundSkills
         case boundRules
@@ -151,6 +125,7 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         version: String = defaultSchemaVersion,
         description: String,
         systemPrompt: String,
+        isCustomSystemPrompt: Bool = false,
         capabilities: AgentCapabilityFlags = AgentCapabilityFlags(),
         boundSkills: [String] = [],
         boundRules: [String] = [],
@@ -165,7 +140,8 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         self.name = name
         self.version = version
         self.description = description
-        self.systemPrompt = systemPrompt
+        self._systemPrompt = systemPrompt
+        self.isCustomSystemPrompt = isCustomSystemPrompt
         self.capabilities = capabilities
         self.boundSkills = boundSkills
         self.boundRules = boundRules
@@ -183,7 +159,8 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         self.name = try container.decode(String.self, forKey: .name)
         self.version = try container.decodeIfPresent(String.self, forKey: .version) ?? Self.defaultSchemaVersion
         self.description = try container.decode(String.self, forKey: .description)
-        self.systemPrompt = try container.decode(String.self, forKey: .systemPrompt)
+        self._systemPrompt = try container.decode(String.self, forKey: .systemPrompt)
+        self.isCustomSystemPrompt = try container.decodeIfPresent(Bool.self, forKey: .isCustomSystemPrompt) ?? false
         self.capabilities = try container.decodeIfPresent(AgentCapabilityFlags.self, forKey: .capabilities) ?? AgentCapabilityFlags()
         self.boundSkills = try container.decodeIfPresent([String].self, forKey: .boundSkills) ?? []
         self.boundRules = try container.decodeIfPresent([String].self, forKey: .boundRules) ?? []
@@ -194,45 +171,30 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date(timeIntervalSince1970: 0)
     }
 
-    /// Фабрика дефолтного минимального манифеста для указанной роли агента (без фейковых привязок: `boundSkills = []`, `boundMCPServers = []`).
-    public static func defaultManifest(
-        for actorTag: AgentActorTag,
-        updatedAt: Date = Date(timeIntervalSince1970: 0)
-    ) -> AgentManifestDescriptor {
-        let roleName = actorTag.defaultRoleTitle
-        switch actorTag {
-        case .mainAgent:
-            return AgentManifestDescriptor(
-                id: actorTag.id,
-                actorTag: actorTag,
-                name: roleName,
-                version: defaultSchemaVersion,
-                description: defaultOrchestratorDescription,
-                systemPrompt: defaultOrchestratorSystemPrompt,
-                capabilities: AgentCapabilityFlags(),
-                boundSkills: [],
-                boundMCPServers: [],
-                boundHooks: [],
-                harnessCommands: [],
-                updatedAt: updatedAt
-            )
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(actorTag, forKey: .actorTag)
+        try container.encode(name, forKey: .name)
+        try container.encode(version, forKey: .version)
+        try container.encode(description, forKey: .description)
+        try container.encode(_systemPrompt, forKey: .systemPrompt)
+        try container.encode(isCustomSystemPrompt, forKey: .isCustomSystemPrompt)
+        try container.encode(capabilities, forKey: .capabilities)
+        try container.encode(boundSkills, forKey: .boundSkills)
+        try container.encode(boundRules, forKey: .boundRules)
+        try container.encode(boundMCPServers, forKey: .boundMCPServers)
+        try container.encode(boundHooks, forKey: .boundHooks)
+        try container.encode(disabledHarnessIDs, forKey: .disabledHarnessIDs)
+        try container.encode(harnessCommands, forKey: .harnessCommands)
+        try container.encode(updatedAt, forKey: .updatedAt)
+    }
 
-        case .subAgent:
-            return AgentManifestDescriptor(
-                id: actorTag.id,
-                actorTag: actorTag,
-                name: roleName,
-                version: defaultSchemaVersion,
-                description: defaultSubAgentDescription,
-                systemPrompt: "\(actorTag.bracketedBadge) \(roleName) — \(defaultSubAgentDescription)",
-                capabilities: AgentCapabilityFlags(),
-                boundSkills: [],
-                boundMCPServers: [],
-                boundHooks: [],
-                harnessCommands: [],
-                updatedAt: updatedAt
-            )
-        }
+    /// Применяет обновлённые дефолты из датасета системного харнеса, только если пользователь не переопределял промпт (`AC-6`).
+    public mutating func applySystemHarnessDefaults(description: String, systemPrompt: String) {
+        guard !isCustomSystemPrompt else { return }
+        self.description = description
+        self._systemPrompt = systemPrompt
     }
 
     /// Формирует структурированный текст тултипа для кнопки `i` на плитке агента (`AC-4`).
@@ -288,6 +250,19 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
             agents[index] = manifest
         } else {
             agents.append(manifest)
+        }
+    }
+
+    /// Синхронизирует дефолтные манифесты агентов с датасетом системного харнеса для всех агентов без кастомного промпта (`AC-6`).
+    public mutating func synchronizeSystemHarnessDefaults(
+        using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+    ) {
+        for index in agents.indices where !agents[index].isCustomSystemPrompt {
+            let tag = agents[index].actorTag
+            agents[index].applySystemHarnessDefaults(
+                description: harnessProvider.defaultRoleDescription(for: tag),
+                systemPrompt: harnessProvider.defaultSystemPrompt(for: tag)
+            )
         }
     }
 }

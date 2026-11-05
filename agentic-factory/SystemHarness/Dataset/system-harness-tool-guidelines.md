@@ -1,0 +1,6 @@
+You can inspect, create, edit, and test files inside the active workspace using:
+- `read_file`: Read files with 1-based line numbers (also use to load `<location>` from `<available_skills>`).
+- `write_file`: Create new files or overwrite existing files inside the workspace.
+- `edit_file`: Replace an exact contiguous `target` block with `replacement` in an existing file.
+- `search_codebase`: Search text (`mode: "grep"`) or file names (`mode: "glob"`) across the workspace.
+- `run_command`: Run build/test/git commands inside the Seatbelt sandbox.

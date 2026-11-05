@@ -5,9 +5,9 @@ title: "Mirrored Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-04"
+updated_at: "2026-11-05"
 superseded_by: null
-tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm", "changes-scanner", "worktree"]
+tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm", "changes-scanner", "worktree", "system-harness"]
 source_files:
   - "agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift"
@@ -19,6 +19,9 @@ source_files:
   - "agentic-factoryTests/Core/Runtime/LLMModelRuntimeTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMToolWireCodecTests.swift"
   - "agentic-factoryTests/Core/Runtime/SessionCatalogServiceTests.swift"
+  - "agentic-factoryTests/Core/Runtime/SystemHarnessDatasetLoaderTests.swift"
+  - "agentic-factoryTests/Core/Runtime/SystemHarnessRuntimeIntegrationTests.swift"
+  - "agentic-factoryTests/Core/Runtime/SystemHarnessTopologyGraphTests.swift"
   - "agentic-factoryTests/Core/Runtime/WorkspaceHarnessScannerTests.swift"
   - "agentic-factoryTests/Core/Sandbox/SandboxTestSupport.swift"
   - "agentic-factoryTests/Core/Sandbox/PathCanonicalizerTests.swift"

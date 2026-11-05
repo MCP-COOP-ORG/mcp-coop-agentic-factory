@@ -1,0 +1,93 @@
+//
+//  SystemHarnessContracts.swift
+//  MCP Coop: Agentic Factory
+//  Domain/Contracts
+//  Чистые доменные контракты графа инструкций и карты взаимодействий системного харнеса (SystemHarnessBlueprintProtocol) и провайдера системного харнеса (SystemHarnessProviding) (SDD AC-1, AC-4, AC-5 / Clean Architecture / OCP / DIP / Sendable)
+//
+
+import Foundation
+
+// MARK: - Узлы графа сборки системного промпта (Instruction Graph Nodes — AC-4)
+
+/// Канонический тип узла в декларативном графе сборки системного промпта агента (`AC-4`).
+nonisolated public enum SystemHarnessPromptNode: Sendable, Equatable, Hashable {
+    /// Базовая системная идентичность и архитектурная роль агента (`[MA]` или `[SA]`).
+    case agentIdentityPrompt
+    /// Активные глобальные (`~/.mcp-coop/`) и локальные (проектные) правила `<project_and_global_rules>`.
+    case projectAndGlobalRules
+    /// XML-каталог активных навыков `<available_skills>` для Progressive Disclosure.
+    case progressiveSkillsCatalog
+    /// Инструкции по использованию базовых кодинг-инструментов `<tool_use_guidelines>`.
+    case toolUseGuidelines(onlyWhenToolsActive: Bool)
+}
+
+// MARK: - Политика маршрутизации когнитивных модулей в ReAct-цикле (Interaction Map — AC-4)
+
+/// Декларативная политика переходов между когнитивными модулями (`[THK]` -> `[EXC]`) и лимитов цикла `ReAct` (`AC-4`).
+nonisolated public struct SystemHarnessCognitiveRoutePolicy: Sendable, Equatable, Hashable {
+    public let initialStepModule: AgentModelModuleKind
+    public let toolContinuationModule: AgentModelModuleKind
+    public let fallbackToInitialModule: Bool
+    public let maxReActIterations: Int
+
+    public init(
+        initialStepModule: AgentModelModuleKind = .thinking,
+        toolContinuationModule: AgentModelModuleKind = .execution,
+        fallbackToInitialModule: Bool = true,
+        maxReActIterations: Int = AgentToolTokens.maxReActIterations
+    ) {
+        self.initialStepModule = initialStepModule
+        self.toolContinuationModule = toolContinuationModule
+        self.fallbackToInitialModule = fallbackToInitialModule
+        self.maxReActIterations = max(1, maxReActIterations)
+    }
+}
+
+// MARK: - Контракт графа топологии системного харнеса (SystemHarnessBlueprintProtocol — OCP / DIP)
+
+/// Протокол декларативного графа системного харнеса для конкретной роли или профиля агента (`AC-4`, `AC-5`).
+/// Позволяет конфигурировать и подменять топологию промпта, доступные инструменты и правила маршрутизации без изменения кода ядра.
+nonisolated public protocol SystemHarnessBlueprintProtocol: Sendable {
+    /// Уникальный идентификатор конфигурации графа.
+    var id: String { get }
+    /// Упорядоченная цепочка узлов формирования системного промпта.
+    var promptNodes: [SystemHarnessPromptNode] { get }
+    /// Список разрешённых базовых кодинг-инструментов для данного графа.
+    var allowedToolKinds: [AgentToolKind] { get }
+    /// Список разрешённых декларативных команд харнеса для паспорта агента.
+    var enabledCommandKinds: [AgentHarnessCommandKind] { get }
+    /// Политика маршрутизации когнитивных модулей (`[THK]` -> `[EXC]`) и лимит шагов `ReAct`.
+    var routePolicy: SystemHarnessCognitiveRoutePolicy { get }
+}
+
+// MARK: - Контракт провайдера системного харнеса ядра (SystemHarnessProviding — DIP)
+
+/// Абстракция единого провайдера встроенного системного харнеса приложения (`AC-1 .. AC-7`).
+nonisolated public protocol SystemHarnessProviding: Sendable {
+    /// Возвращает активный граф топологии харнеса для указанной роли агента (`[MA]` или `[SA]`).
+    func blueprint(for actorTag: AgentActorTag) -> any SystemHarnessBlueprintProtocol
+
+    /// Возвращает дефолтное описание роли агента из `SystemHarness/Dataset/`.
+    func defaultRoleDescription(for actorTag: AgentActorTag) -> String
+
+    /// Возвращает дефолтный системный промпт для указанной роли агента из `SystemHarness/Dataset/`.
+    func defaultSystemPrompt(for actorTag: AgentActorTag) -> String
+
+    /// Возвращает декларативную схему инструмента `AgentToolDefinition` из `SystemHarness/Dataset/`.
+    func toolDefinition(for kind: AgentToolKind) -> AgentToolDefinition
+
+    /// Возвращает техническую сводку команды харнеса из `SystemHarness/Dataset/` (`100% DRY` с описаниями инструментов).
+    func commandSummary(for kind: AgentHarnessCommandKind) -> String
+
+    /// Возвращает упорядоченный список схем инструментов, разрешённых графом указанного агента (`AC-4`, `AC-5`).
+    func allowedToolDefinitions(for actorTag: AgentActorTag) -> [AgentToolDefinition]
+
+    /// Вступительная инструкция для секции `<available_skills>` из `SystemHarness/Dataset/`.
+    var skillsCatalogIntroInstruction: String { get }
+
+    /// Инструкции по использованию инструментов для секции `<tool_use_guidelines>` из `SystemHarness/Dataset/`.
+    var toolUseGuidelinesText: String { get }
+
+    /// Системное уведомление о достижении максимального числа итераций цикла `ReAct`.
+    var maxReActIterationsReachedNotice: String { get }
+}

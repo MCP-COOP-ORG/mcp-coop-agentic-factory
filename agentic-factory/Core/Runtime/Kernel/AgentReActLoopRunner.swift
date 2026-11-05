@@ -15,29 +15,27 @@ nonisolated public enum AgentReActLoopOutcome: Sendable, Equatable {
 
 /// Изолированный сервис выполнения многошагового цикла `ReAct` для кодинг-агента (`AC-7`).
 nonisolated public struct AgentReActLoopRunner: Sendable {
-    private enum Messages {
-        static let maxIterationsReachedNotice = "[ReAct loop reached maximum iteration limit (15 steps)]"
-        static let rootRelativeDirectory = "."
-    }
-
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
     private let toolDispatcher: any AgentToolDispatching
-    private let maxIterations: Int
+    private let systemHarnessProvider: any SystemHarnessProviding
+    private let maxIterationsOverride: Int?
 
     public init(
         keychainStore: any LLMKeychainStoring,
         llmClient: any LLMStreamingClientProtocol,
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
-        maxIterations: Int = AgentToolTokens.maxReActIterations
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        maxIterations: Int? = nil
     ) {
         self.keychainStore = keychainStore
         self.llmClient = llmClient
         self.toolDispatcher = toolDispatcher
-        self.maxIterations = max(1, maxIterations)
+        self.systemHarnessProvider = systemHarnessProvider
+        self.maxIterationsOverride = maxIterations
     }
 
-    /// Запускает цикл `ReAct` (до `maxIterations` шагов) с маршрутизацией шага 1 через `[THK]` и шагов `2+` через `[EXC]` (с фолбэком на `[THK]`).
+    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]` и шагов `2+` через `[EXC]` (с фолбэком на `[THK]`).
     public func run(
         actorTag: AgentActorTag,
         initialMessages: [LLMChatMessage],
@@ -52,9 +50,16 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         var conversationMessages = initialMessages
         var totalAccumulatedResponse = ""
         var allModifiedRelativePaths: [String] = []
-        let activeTools = (toolContext != nil) ? toolDispatcher.registeredDefinitions : []
 
-        for iteration in 1...maxIterations {
+        let blueprint = systemHarnessProvider.blueprint(for: actorTag)
+        let effectiveMaxIterations = max(1, maxIterationsOverride ?? blueprint.routePolicy.maxReActIterations)
+
+        let allowedToolNames = Set(blueprint.allowedToolKinds.map(\.rawValue))
+        let activeTools: [AgentToolDefinition] = (toolContext != nil)
+            ? toolDispatcher.registeredDefinitions.filter { allowedToolNames.contains($0.name) }
+            : []
+
+        for iteration in 1...effectiveMaxIterations {
             let activeChain: [LLMModelDescriptor]
             if iteration == 1 || executionChain.isEmpty {
                 activeChain = thinkingChain
@@ -118,12 +123,12 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     conversationMessages.append(LLMChatMessage.toolResult(outcome.result))
                 }
 
-                if iteration == maxIterations {
+                if iteration == effectiveMaxIterations {
                     await onLogEmitted(
                         AgentRuntimeLogRecord(
                             level: .warning,
                             actorTag: actorTag,
-                            message: Messages.maxIterationsReachedNotice
+                            message: systemHarnessProvider.maxReActIterationsReachedNotice
                         )
                     )
                 }

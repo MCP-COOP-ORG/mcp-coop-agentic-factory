@@ -1,0 +1,103 @@
+//
+//  BundledSystemHarnessDatasetLoader.swift
+//  MCP Coop: Agentic Factory
+//  SystemHarness/DatasetLoader
+//  Загрузчик встроенного датасета системного харнеса из бандла или репозитория проекта (SDD AC-1, AC-6, AC-7 / DRY / Sendable)
+//
+
+import Foundation
+
+// MARK: - Ошибки загрузки датасета системного харнеса
+
+/// Ошибки чтения и декодирования встроенного датасета системного харнеса (`AC-1`).
+nonisolated public enum SystemHarnessDatasetLoaderError: Error, Sendable, Equatable {
+    case missingResource(String)
+    case invalidJSON(String)
+}
+
+// MARK: - Загрузчик встроенного датасета системного харнеса
+
+/// Сервис загрузки и валидации неизменяемого снимка системного харнеса из файлового бандла (`AC-1`, `AC-6`, `AC-7`).
+nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
+    /// Загружает снимок датасета системного харнеса из указанной директории.
+    public static func loadSnapshot(fromDirectory directoryURL: URL) throws -> SystemHarnessDatasetSnapshot {
+        let mdExt = SystemHarnessTokens.markdownExtension
+        let orchestratorPrompt = try readText(named: SystemHarnessTokens.orchestratorPromptResourceName, ext: mdExt, in: directoryURL)
+        let subagentPromptTemplate = try readText(named: SystemHarnessTokens.subagentPromptResourceName, ext: mdExt, in: directoryURL)
+        let toolGuidelines = try readText(named: SystemHarnessTokens.toolGuidelinesResourceName, ext: mdExt, in: directoryURL)
+        let skillsIntro = try readText(named: SystemHarnessTokens.skillsIntroResourceName, ext: mdExt, in: directoryURL)
+
+        let catalogURL = directoryURL.appendingPathComponent("\(SystemHarnessTokens.catalogJSONResourceName).\(SystemHarnessTokens.jsonExtension)")
+        guard let catalogData = try? Data(contentsOf: catalogURL) else {
+            throw SystemHarnessDatasetLoaderError.missingResource(catalogURL.lastPathComponent)
+        }
+        let catalog: SystemHarnessCatalogDTO
+        do {
+            catalog = try JSONDecoder().decode(SystemHarnessCatalogDTO.self, from: catalogData)
+        } catch {
+            throw SystemHarnessDatasetLoaderError.invalidJSON(error.localizedDescription)
+        }
+
+        var toolsByKind: [AgentToolKind: AgentToolDefinition] = [:]
+        for tool in catalog.tools {
+            if let kind = AgentToolKind(rawValue: tool.name) {
+                toolsByKind[kind] = SystemHarnessTemplateRenderer.renderToolDefinition(tool)
+            }
+        }
+
+        var summariesByKind: [AgentHarnessCommandKind: String] = [:]
+        for commandKind in AgentHarnessCommandKind.allCases {
+            if let toolKind = AgentToolKind(rawValue: commandKind.rawValue), let toolDef = toolsByKind[toolKind] {
+                summariesByKind[commandKind] = toolDef.description
+            } else if let rawSummary = catalog.commands[commandKind.rawValue] {
+                summariesByKind[commandKind] = SystemHarnessTemplateRenderer.render(rawSummary)
+            }
+        }
+
+        return SystemHarnessDatasetSnapshot(
+            orchestratorSystemPrompt: SystemHarnessTemplateRenderer.render(orchestratorPrompt),
+            subagentPromptTemplate: SystemHarnessTemplateRenderer.render(subagentPromptTemplate),
+            orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.orchestratorDescription),
+            subagentDescription: SystemHarnessTemplateRenderer.render(catalog.roles.subagentDescription),
+            toolUseGuidelines: SystemHarnessTemplateRenderer.render(toolGuidelines),
+            skillsIntroInstruction: SystemHarnessTemplateRenderer.render(skillsIntro),
+            maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer.render(catalog.notices.maxReActIterationsReached),
+            toolDefinitionsByKind: toolsByKind,
+            commandSummariesByKind: summariesByKind
+        )
+    }
+
+    /// Загружает дефолтный снимок харнеса: сначала ищет в бандле, затем переходит на fallback относительно `#filePath`.
+    public static func loadDefaultSnapshot(from bundle: Bundle = .main) -> SystemHarnessDatasetSnapshot {
+        var candidateURLs: [URL] = []
+        if let bundleDataset = bundle.url(forResource: SystemHarnessTokens.datasetSubdirectoryName, withExtension: nil) {
+            candidateURLs.append(bundleDataset)
+        }
+        if let resourceURL = bundle.resourceURL {
+            candidateURLs.append(resourceURL.appendingPathComponent(SystemHarnessTokens.datasetSubdirectoryName, isDirectory: true))
+            candidateURLs.append(resourceURL)
+        }
+
+        let sourceFallback = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent(SystemHarnessTokens.datasetSubdirectoryName, isDirectory: true)
+        candidateURLs.append(sourceFallback)
+
+        for directoryURL in candidateURLs {
+            if let snapshot = try? loadSnapshot(fromDirectory: directoryURL) {
+                return snapshot
+            }
+        }
+
+        fatalError("Failed to load bundled SystemHarness dataset snapshot from candidates: \(candidateURLs.map(\.path))")
+    }
+
+    private static func readText(named: String, ext: String, in directoryURL: URL) throws -> String {
+        let fileURL = directoryURL.appendingPathComponent("\(named).\(ext)")
+        guard let text = try? String(contentsOf: fileURL, encoding: .utf8) else {
+            throw SystemHarnessDatasetLoaderError.missingResource(fileURL.lastPathComponent)
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

@@ -135,68 +135,6 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     case runCommand = "run_command"
 
     public var id: String { rawValue }
-
-    /// Декларативная схема инструмента по умолчанию для передачи в LLM (`tools` — `AC-1`, `AC-3`).
-    public var defaultDefinition: AgentToolDefinition {
-        switch self {
-        case .readFile:
-            return AgentToolDefinition(
-                name: rawValue,
-                description: "Read UTF-8 file contents with 1-based line numbers. Returns at most \(AgentToolTokens.maxReadLines) lines per call.",
-                properties: [
-                    AgentToolParameterProperty(name: AgentToolTokens.pathParam, type: AgentToolTokens.stringSchemaType, description: "Relative workspace path or absolute active skill path."),
-                    AgentToolParameterProperty(name: AgentToolTokens.startLineParam, type: AgentToolTokens.integerSchemaType, description: "Optional 1-based start line (inclusive)."),
-                    AgentToolParameterProperty(name: AgentToolTokens.endLineParam, type: AgentToolTokens.integerSchemaType, description: "Optional 1-based end line (inclusive).")
-                ],
-                requiredParameters: [AgentToolTokens.pathParam]
-            )
-        case .writeFile:
-            return AgentToolDefinition(
-                name: rawValue,
-                description: "Create a new file or overwrite an existing file inside the workspace.",
-                properties: [
-                    AgentToolParameterProperty(name: AgentToolTokens.pathParam, type: AgentToolTokens.stringSchemaType, description: "Relative or canonical path inside the workspace."),
-                    AgentToolParameterProperty(name: AgentToolTokens.contentParam, type: AgentToolTokens.stringSchemaType, description: "Full UTF-8 text content to write."),
-                    AgentToolParameterProperty(name: AgentToolTokens.overwriteParam, type: AgentToolTokens.booleanSchemaType, description: "Whether to overwrite if the file already exists (default true).")
-                ],
-                requiredParameters: [AgentToolTokens.pathParam, AgentToolTokens.contentParam]
-            )
-        case .editFile:
-            return AgentToolDefinition(
-                name: rawValue,
-                description: "Replace an exact contiguous target string in an existing workspace file with a replacement string.",
-                properties: [
-                    AgentToolParameterProperty(name: AgentToolTokens.pathParam, type: AgentToolTokens.stringSchemaType, description: "Relative or canonical path inside the workspace."),
-                    AgentToolParameterProperty(name: AgentToolTokens.targetParam, type: AgentToolTokens.stringSchemaType, description: "Exact existing text block to find and replace."),
-                    AgentToolParameterProperty(name: AgentToolTokens.replacementParam, type: AgentToolTokens.stringSchemaType, description: "Replacement text block.")
-                ],
-                requiredParameters: [AgentToolTokens.pathParam, AgentToolTokens.targetParam, AgentToolTokens.replacementParam]
-            )
-        case .searchCodebase:
-            return AgentToolDefinition(
-                name: rawValue,
-                description: "Search files in the workspace by text content ('grep') or file name substring ('glob').",
-                properties: [
-                    AgentToolParameterProperty(name: AgentToolTokens.queryParam, type: AgentToolTokens.stringSchemaType, description: "Search substring or pattern."),
-                    AgentToolParameterProperty(name: AgentToolTokens.pathParam, type: AgentToolTokens.stringSchemaType, description: "Optional subdirectory relative path to scope the search."),
-                    AgentToolParameterProperty(name: AgentToolTokens.filePatternParam, type: AgentToolTokens.stringSchemaType, description: "Optional file extension or substring filter (e.g. '.swift')."),
-                    AgentToolParameterProperty(name: AgentToolTokens.modeParam, type: AgentToolTokens.stringSchemaType, description: "Search mode: 'grep' (default) or 'glob'.")
-                ],
-                requiredParameters: [AgentToolTokens.queryParam]
-            )
-        case .runCommand:
-            return AgentToolDefinition(
-                name: rawValue,
-                description: "Execute a shell command inside the Seatbelt process sandbox rooted at the workspace.",
-                properties: [
-                    AgentToolParameterProperty(name: AgentToolTokens.commandParam, type: AgentToolTokens.stringSchemaType, description: "Shell command line to execute via /bin/zsh -c."),
-                    AgentToolParameterProperty(name: AgentToolTokens.workingDirectoryParam, type: AgentToolTokens.stringSchemaType, description: "Optional relative subdirectory inside the workspace."),
-                    AgentToolParameterProperty(name: AgentToolTokens.timeoutMsParam, type: AgentToolTokens.integerSchemaType, description: "Optional timeout in milliseconds (default \(AgentToolTokens.defaultCommandTimeoutMs)).")
-                ],
-                requiredParameters: [AgentToolTokens.commandParam]
-            )
-        }
-    }
 }
 
 // MARK: - Схема описания инструмента и его параметров (AgentToolDefinition)
