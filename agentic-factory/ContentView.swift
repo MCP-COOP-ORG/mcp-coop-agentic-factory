@@ -140,6 +140,9 @@ private struct RootSplitView: View {
             InspectorView(width: inspectorWidth, viewModel: inspectorViewModel)
         }
         .focusedSceneValue(\.workspaceCommandHandler, workspaceViewModel)
+        .onChange(of: theme.id) { _, _ in
+            workspaceViewModel.terminalSessionPool.applyThemeToAll(theme)
+        }
         .onAppear(perform: bindRuntimeCoordinator)
     }
 

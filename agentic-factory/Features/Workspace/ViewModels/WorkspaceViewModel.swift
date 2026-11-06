@@ -631,10 +631,15 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         _ authority: WorkspaceAuthority?,
         projects: [ProjectResourceConfig] = []
     ) {
+        let previousSessionID = activeWorkspaceAuthority?.sessionID ?? fallbackScratchTerminalSessionID
         activeWorkspaceAuthority = authority
         availableProjects = projects
         if let authority {
             terminalSessionPool.synchronizeWorkingDirectory(authority.rootDirectoryPath, for: authority.sessionID)
+            if selectedBottomInputMode == .terminal, previousSessionID != authority.sessionID {
+                terminalSessionPool.existingController(for: previousSessionID)?.unfocus()
+                activeTerminalController.focus()
+            }
         }
     }
 
@@ -670,6 +675,13 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     /// Быстрое циклическое переключение `Промпт ↔ Терминал` по горячей клавише `⌘J` (`AC-2`).
     public func toggleBottomInputMode() {
         selectBottomInputMode(selectedBottomInputMode == .prompt ? .terminal : .prompt)
+    }
+
+    /// Единое снятие фокуса с нижнего слота ввода (композера промпта и существующего контроллера терминала без лишней ленивой инициализации — `100% DRY`).
+    public func unfocusBottomInput() {
+        activePromptComposerViewModel.unfocus()
+        let sessionID = activeWorkspaceAuthority?.sessionID ?? fallbackScratchTerminalSessionID
+        terminalSessionPool.existingController(for: sessionID)?.unfocus()
     }
 
     /// Удаляет и завершает PTY-сессию терминала при закрытии или удалении разговора (`AC-5`).

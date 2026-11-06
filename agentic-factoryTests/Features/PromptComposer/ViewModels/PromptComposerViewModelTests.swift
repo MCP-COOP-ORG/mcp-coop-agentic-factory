@@ -67,6 +67,14 @@ struct PromptComposerViewModelTests {
     private static let sampleAttachmentImagePath = "/tmp/mockup.png"
     private static let sampleAttachmentImageBytes = 1024
     private static let expectedTwoAttachmentsCount = 2
+    private static let expectedMinContainerHeight: CGFloat = 100
+    private static let expectedMaxContainerHeight: CGFloat = 220
+    private static let expectedMinInputHeight: CGFloat = 52
+    private static let zeroMeasuredTextHeight: CGFloat = 0
+    private static let singleLineMeasuredTextHeight: CGFloat = 18
+    private static let mediumMeasuredTextHeight: CGFloat = 88
+    private static let expectedExpandedContainerHeight: CGFloat = 136
+    private static let overflowingMeasuredTextHeight: CGFloat = 240
 
     @Test("Композер промпта по умолчанию пуст, не в фокусе, а кнопка отправки неактивна для пустой и пробельной строки")
     func promptComposerInitialAndWhitespaceValidation() {
@@ -230,22 +238,22 @@ struct PromptComposerViewModelTests {
         let viewModel = PromptComposerViewModel(speechTranscriber: mockTranscriber)
         let dimensions = WarmGraphiteTheme().dimensions
 
-        #expect(dimensions.workspacePromptMinHeight == 100)
-        #expect(dimensions.workspacePromptMaxHeight == 220)
-        #expect(dimensions.workspacePromptMinInputHeight == 52)
+        #expect(dimensions.workspacePromptMinHeight == Self.expectedMinContainerHeight)
+        #expect(dimensions.workspacePromptMaxHeight == Self.expectedMaxContainerHeight)
+        #expect(dimensions.workspacePromptMinInputHeight == Self.expectedMinInputHeight)
 
-        #expect(viewModel.containerHeight(forMeasuredTextHeight: 0, dimensions: dimensions) == 100)
-        #expect(viewModel.containerHeight(forMeasuredTextHeight: 18, dimensions: dimensions) == 100)
-        #expect(viewModel.containerHeight(forMeasuredTextHeight: 52, dimensions: dimensions) == 100)
+        #expect(viewModel.containerHeight(forMeasuredTextHeight: Self.zeroMeasuredTextHeight, dimensions: dimensions) == Self.expectedMinContainerHeight)
+        #expect(viewModel.containerHeight(forMeasuredTextHeight: Self.singleLineMeasuredTextHeight, dimensions: dimensions) == Self.expectedMinContainerHeight)
+        #expect(viewModel.containerHeight(forMeasuredTextHeight: Self.expectedMinInputHeight, dimensions: dimensions) == Self.expectedMinContainerHeight)
 
-        let expandedHeight = viewModel.containerHeight(forMeasuredTextHeight: 88, dimensions: dimensions)
-        #expect(expandedHeight == 136)
+        let expandedHeight = viewModel.containerHeight(forMeasuredTextHeight: Self.mediumMeasuredTextHeight, dimensions: dimensions)
+        #expect(expandedHeight == Self.expectedExpandedContainerHeight)
         #expect(expandedHeight > dimensions.workspacePromptMinHeight)
         #expect(expandedHeight < dimensions.workspacePromptMaxHeight)
 
-        let cappedHeight = viewModel.containerHeight(forMeasuredTextHeight: 240, dimensions: dimensions)
+        let cappedHeight = viewModel.containerHeight(forMeasuredTextHeight: Self.overflowingMeasuredTextHeight, dimensions: dimensions)
         #expect(cappedHeight == dimensions.workspacePromptMaxHeight)
-        #expect(cappedHeight == 220)
+        #expect(cappedHeight == Self.expectedMaxContainerHeight)
     }
 
     @Test("Локализованные строки и дизайн-токены композера промпта и голосового ввода валидны")
@@ -261,10 +269,10 @@ struct PromptComposerViewModelTests {
         #expect(!AppSymbols.promptVoicePermissionDenied.isEmpty)
         #expect(!AppSymbols.promptSend.isEmpty)
         #expect(!AppSystemURLs.microphonePrivacySettings.isEmpty)
-        #expect(dimensions.workspacePromptMinHeight == 100)
-        #expect(dimensions.workspacePromptMaxHeight == 220)
-        #expect(dimensions.workspacePromptMinInputHeight == 52)
-        #expect(dimensions.workspacePromptSendButtonSize > 0)
+        #expect(dimensions.workspacePromptMinHeight == Self.expectedMinContainerHeight)
+        #expect(dimensions.workspacePromptMaxHeight == Self.expectedMaxContainerHeight)
+        #expect(dimensions.workspacePromptMinInputHeight == Self.expectedMinInputHeight)
+        #expect(dimensions.workspacePromptSendButtonSize > Self.zeroMeasuredTextHeight)
     }
 
     @Test("AC-5 & AC-6: Управление контекстными вложениями (+ Add Context), дедупликация чипов, удаление до отправки и очистка чипов после отправки")

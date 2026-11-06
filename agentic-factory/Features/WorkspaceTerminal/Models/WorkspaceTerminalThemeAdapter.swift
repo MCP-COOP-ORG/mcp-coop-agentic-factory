@@ -47,27 +47,27 @@ public enum WorkspaceTerminalThemeAdapter {
     /// Формирует массив из 16 цветов `SwiftTerm.Color` (8 базовых и 8 ярких ANSI-цветов),
     /// гармонично построенных из семантических цветов активной темы (`theme`).
     public static func makeANSIColors(for theme: any ThemePalette) -> [SwiftTerm.Color] {
-        [
-            // 0..7: Базовые ANSI-цвета (Black, Red, Green, Yellow, Blue, Magenta, Cyan, White)
-            makeSwiftTermColor(from: theme.surfaceWindow),
+        // Единый набор из 6 семантических ANSI-цветов (Red, Green, Yellow, Blue, Magenta, Cyan — 100% DRY)
+        let chromaticANSIColors: [SwiftTerm.Color] = [
             makeSwiftTermColor(from: theme.statusError),
             makeSwiftTermColor(from: theme.statusSuccess),
             makeSwiftTermColor(from: theme.statusWarning),
             makeSwiftTermColor(from: theme.statusInfo),
             makeSwiftTermColor(from: theme.accentViolet),
-            makeSwiftTermColor(from: theme.accentTeal),
-            makeSwiftTermColor(from: theme.textSecondary),
-
-            // 8..15: Яркие ANSI-цвета (Bright Black .. Bright White)
-            makeSwiftTermColor(from: theme.textMuted),
-            makeSwiftTermColor(from: theme.statusError),
-            makeSwiftTermColor(from: theme.statusSuccess),
-            makeSwiftTermColor(from: theme.statusWarning),
-            makeSwiftTermColor(from: theme.statusInfo),
-            makeSwiftTermColor(from: theme.accentViolet),
-            makeSwiftTermColor(from: theme.accentTeal),
-            makeSwiftTermColor(from: theme.textPrimary)
+            makeSwiftTermColor(from: theme.accentTeal)
         ]
+
+        // 0..7: Базовые ANSI-цвета (Black, Red..Cyan, White)
+        let normalColors = [makeSwiftTermColor(from: theme.surfaceWindow)]
+            + chromaticANSIColors
+            + [makeSwiftTermColor(from: theme.textSecondary)]
+
+        // 8..15: Яркие ANSI-цвета (Bright Black, Bright Red..Cyan, Bright White)
+        let brightColors = [makeSwiftTermColor(from: theme.textMuted)]
+            + chromaticANSIColors
+            + [makeSwiftTermColor(from: theme.textPrimary)]
+
+        return normalColors + brightColors
     }
 
     // MARK: - Приватные утилиты конвертации в sRGB

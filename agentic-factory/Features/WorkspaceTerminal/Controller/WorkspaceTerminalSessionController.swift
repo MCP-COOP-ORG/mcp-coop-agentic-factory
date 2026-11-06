@@ -53,12 +53,12 @@ public final class WorkspaceTerminalSessionController: NSObject, Identifiable, L
         self.terminalView = LocalProcessTerminalView(frame: .zero)
         super.init()
         terminalView.processDelegate = self
-        installReturnKeyMonitorIfNeeded()
         if autoStartProcess { startShellIfNeeded() }
     }
 
     public func startShellIfNeeded() {
         guard !isTerminatedIntentionally, !isShellRunning else { return }
+        installReturnKeyMonitorIfNeeded()
         isShellRunning = true
         terminalView.startProcess(
             executable: Self.resolvedShellExecutablePath(),

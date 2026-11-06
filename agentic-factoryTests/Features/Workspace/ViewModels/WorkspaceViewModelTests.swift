@@ -765,6 +765,11 @@ struct WorkspaceViewModelTests {
 
     @Test("Verifies integrated terminal mode switching, focus transfer, directory synchronization, and session cleanup (AC-2, AC-4, AC-5, AC-7)")
     func integratedTerminalModeSwitchingFocusAndSessionLifecycle() {
+        let initialActivityCount = 0
+        let firstActivityCount = 1
+        let secondActivityCount = 2
+        let firstSubAgentIndex = 1
+
         let terminalPool = WorkspaceTerminalSessionPool(autoStartProcesses: false)
         let viewModel = WorkspaceViewModel(
             availableAgents: AgentActorTag.sampleMultiAgentSquad,
@@ -775,9 +780,9 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.selectedBottomInputMode == .prompt)
         #expect(viewModel.availableBottomInputModes == [.prompt, .terminal])
 
-        var terminalActivityCount = 0
+        var terminalActivityCount = initialActivityCount
         viewModel.onTerminalActivityDidOccur = {
-            terminalActivityCount += 1
+            terminalActivityCount += firstActivityCount
         }
 
         // 2. Переключение selectBottomInputMode(.terminal): активирует .terminal, ставит activeTerminalController.isFocused == true,
@@ -785,6 +790,12 @@ struct WorkspaceViewModelTests {
         viewModel.activePromptComposerViewModel.focus()
         #expect(viewModel.activePromptComposerViewModel.isFocused)
 
+        // Снятие фокуса с нижнего слота до создания терминала не инициализирует сессию терминала лениво
+        viewModel.unfocusBottomInput()
+        #expect(!viewModel.activePromptComposerViewModel.isFocused)
+        #expect(terminalPool.activeSessionIDs.isEmpty)
+
+        viewModel.activePromptComposerViewModel.focus()
         viewModel.selectBottomInputMode(.terminal)
         #expect(viewModel.selectedBottomInputMode == .terminal)
         #expect(viewModel.activeTerminalController.isFocused)
@@ -793,7 +804,7 @@ struct WorkspaceViewModelTests {
         // Повторный вызов того же режима — idempotent no-op
         viewModel.selectBottomInputMode(.terminal)
         #expect(viewModel.selectedBottomInputMode == .terminal)
-        #expect(terminalActivityCount == 0)
+        #expect(terminalActivityCount == initialActivityCount)
 
         // 3. Обратное переключение selectBottomInputMode(.prompt): возвращает .prompt, ставит activeTerminalController.isFocused == false,
         // возвращает фокус activePromptComposerViewModel и вызывает onTerminalActivityDidOccur (AC-7)
@@ -801,7 +812,7 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.selectedBottomInputMode == .prompt)
         #expect(!viewModel.activeTerminalController.isFocused)
         #expect(viewModel.activePromptComposerViewModel.isFocused)
-        #expect(terminalActivityCount == 1)
+        #expect(terminalActivityCount == firstActivityCount)
 
         // 4. Циклическое переключение toggleBottomInputMode() (⌘J): .prompt -> .terminal -> .prompt
         viewModel.toggleBottomInputMode()
@@ -811,7 +822,7 @@ struct WorkspaceViewModelTests {
         viewModel.toggleBottomInputMode()
         #expect(viewModel.selectedBottomInputMode == .prompt)
         #expect(!viewModel.activeTerminalController.isFocused)
-        #expect(terminalActivityCount == 2)
+        #expect(terminalActivityCount == secondActivityCount)
 
         // 5. Общий экземпляр activeTerminalController для [MA] и [SA-1..3] внутри одного чата (authority.sessionID)
         let chatSessionID = UUID()
@@ -833,7 +844,7 @@ struct WorkspaceViewModelTests {
         #expect(terminalControllerForMainAgent.rootDirectoryPath == Self.sampleGitProjectPath)
 
         // Переключаем агента на [SA-1]
-        viewModel.selectAgent(.subAgent(index: 1))
+        viewModel.selectAgent(.subAgent(index: firstSubAgentIndex))
         let terminalControllerForSubAgent1 = viewModel.activeTerminalController
         #expect(terminalControllerForSubAgent1 === terminalControllerForMainAgent)
         #expect(terminalControllerForSubAgent1.sessionID == chatSessionID)

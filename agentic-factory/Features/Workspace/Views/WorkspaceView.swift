@@ -60,8 +60,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     sidebarCommandHandler?.unfocusSearch()
-                    viewModel.activePromptComposerViewModel.unfocus()
-                    viewModel.activeTerminalController.unfocus()
+                    viewModel.unfocusBottomInput()
                     AppWindowFocus.resignKeyWindowFirstResponder()
                 }
         )
