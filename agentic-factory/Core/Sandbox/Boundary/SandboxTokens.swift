@@ -56,6 +56,7 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let geminiMarkdownFileName = "GEMINI.md"
     public static let skillMarkdownFileName = "SKILL.md"
     public static let markdownFileExtension = "md"
+    public static let appBundlePathExtension = "app"
 
     // MARK: - Форматы имён файлов сессий и блобов (AC-7)
 
@@ -150,8 +151,24 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let gitFlagNullTerminated = "-z"
     public static let gitFlagUntrackedAll = "-uall"
     public static let gitSubcommandDiff = "diff"
+    public static let gitSubcommandShow = "show"
+    public static let gitSubcommandCheckout = "checkout"
+    public static let gitSubcommandRm = "rm"
     public static let gitFlagNumstat = "--numstat"
     public static let gitFlagCached = "--cached"
+    public static let gitFlagForceShort = "-f"
+    public static let gitFlagIgnoreUnmatch = "--ignore-unmatch"
+    public static let gitFlagUnifiedZero = "--unified=0"
+    public static let gitPathspecSeparator = "--"
+    public static let gitRevisionSeparator = ":"
+    public static let gitIndexObjectPrefix = ":"
+    public static let gitUnifiedHunkHeaderPrefix = "@@"
+    public static let gitUnifiedOldRangePrefix: Character = "-"
+    public static let gitUnifiedNewRangePrefix: Character = "+"
+    public static let gitUnifiedRangeCountSeparator: Character = ","
+    public static let newlineCharacter: Character = "\n"
+    public static let carriageReturnCharacter: Character = "\r"
+    public static let spaceCharacter: Character = " "
     public static let gitBinaryNumstatMarker = "-"
     public static let gitStatusUntrackedCode = "??"
     public static let gitStatusIgnoredCode = "!!"
@@ -232,6 +249,7 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
     public static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
     public static let envKeyTestPickContextFiles = "MCP_COOP_TEST_PICK_CONTEXT_FILES"
+    public static let envKeyTestPickExternalIDEPath = "MCP_COOP_TEST_PICK_EXTERNAL_IDE_PATH"
     public static let testPickFilesSeparator: Character = ","
     public static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
     public static let envKeyXCTestBundlePath = "XCTestBundlePath"
@@ -561,5 +579,131 @@ nonisolated public enum SandboxTokens: Sendable {
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(value)
         try data.write(to: fileURL, options: .atomic)
+    }
+
+    // MARK: - Единый инспектор текстовых файлов и парсер Git Unified Diff (100% DRY)
+
+    /// Результат безопасной проверки и построчного чтения файла рабочей области (`<= 1 MB`, детекция бинарности по `NUL`-байту).
+    public struct TextFileInspectionResult: Sendable, Equatable {
+        public let lines: [String]
+        public let isBinary: Bool
+
+        public static let empty = TextFileInspectionResult(lines: [], isBinary: false)
+        public static let binary = TextFileInspectionResult(lines: [], isBinary: true)
+
+        public init(lines: [String], isBinary: Bool) {
+            self.lines = lines
+            self.isBinary = isBinary
+        }
+    }
+
+    /// Безопасно проверяет и читает текстовый файл с диска (`<= 1 MB`, проверка первых `8 KB` на `0x00`), разбивая на строки без `\r\n`.
+    public static func inspectTextFile(at fileURL: URL) -> TextFileInspectionResult {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
+              let fileSize = (attributes[.size] as? NSNumber)?.intValue,
+              fileSize >= 0 else {
+            return .empty
+        }
+        if fileSize == 0 {
+            return .empty
+        }
+        guard fileSize <= maxDiffableFileBytes,
+              let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe) else {
+            return .binary
+        }
+        return inspectRawTextData(data)
+    }
+
+    /// Проверяет сырые байты файла или `git show` на бинарность и разбивает UTF-8 текст на массив строк.
+    public static func inspectRawTextData(_ data: Data) -> TextFileInspectionResult {
+        guard !data.isEmpty else {
+            return .empty
+        }
+        guard data.count <= maxDiffableFileBytes else {
+            return .binary
+        }
+        let sampleLength = min(data.count, binaryCheckSampleBytes)
+        if data.prefix(sampleLength).contains(nulByte) {
+            return .binary
+        }
+        return TextFileInspectionResult(
+            lines: splitNormalizedLines(from: data),
+            isBinary: false
+        )
+    }
+
+    /// Разбивает UTF-8 данные на массив строк с нормализацией `\r\n` и удалением завершающего перевода строки.
+    public static func splitNormalizedLines(from data: Data) -> [String] {
+        guard !data.isEmpty else {
+            return []
+        }
+        var text = String(decoding: data, as: UTF8.self)
+        if text.last == newlineCharacter {
+            text.removeLast()
+        }
+        if text.last == carriageReturnCharacter {
+            text.removeLast()
+        }
+        guard !text.isEmpty else {
+            return [""]
+        }
+        return text
+            .split(separator: newlineCharacter, omittingEmptySubsequences: false)
+            .map { lineSubstr in
+                if lineSubstr.last == carriageReturnCharacter {
+                    return String(lineSubstr.dropLast())
+                }
+                return String(lineSubstr)
+            }
+    }
+
+    /// Парсит вывод `git diff --unified=0` и возвращает точные 1-based множества удалённых (`removedOld`) и добавленных (`insertedNew`) строк.
+    public static func parseGitUnifiedZeroLineNumbers(
+        from rawDiffUTF8: String
+    ) -> (removedOld: Set<Int>, insertedNew: Set<Int>) {
+        var removedOld = Set<Int>()
+        var insertedNew = Set<Int>()
+
+        for rawLine in rawDiffUTF8.split(separator: newlineCharacter, omittingEmptySubsequences: true) {
+            guard rawLine.hasPrefix(gitUnifiedHunkHeaderPrefix) else { continue }
+            let tokens = rawLine.split(separator: spaceCharacter, omittingEmptySubsequences: true)
+            guard tokens.count >= 3 else { continue }
+            let oldSpec = tokens[1]
+            let newSpec = tokens[2]
+
+            if oldSpec.first == gitUnifiedOldRangePrefix,
+               let (start, count) = parseUnifiedRangeSpec(oldSpec.dropFirst()),
+               count > 0 {
+                for lineNum in start..<(start + count) {
+                    removedOld.insert(lineNum)
+                }
+            }
+
+            if newSpec.first == gitUnifiedNewRangePrefix,
+               let (start, count) = parseUnifiedRangeSpec(newSpec.dropFirst()),
+               count > 0 {
+                for lineNum in start..<(start + count) {
+                    insertedNew.insert(lineNum)
+                }
+            }
+        }
+
+        return (removedOld, insertedNew)
+    }
+
+    private static func parseUnifiedRangeSpec(_ spec: Substring) -> (start: Int, count: Int)? {
+        let parts = spec.split(
+            separator: gitUnifiedRangeCountSeparator,
+            maxSplits: 1,
+            omittingEmptySubsequences: false
+        )
+        guard let first = parts.first, let start = Int(first) else {
+            return nil
+        }
+        if parts.count == 2 {
+            guard let count = Int(parts[1]) else { return nil }
+            return (start, count)
+        }
+        return (start, 1)
     }
 }

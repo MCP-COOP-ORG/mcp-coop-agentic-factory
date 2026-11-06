@@ -15,7 +15,6 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
     private static let dsStoreFileName = ".DS_Store"
     private static let tabSeparatorCharacter: Character = "\t"
     private static let newlineCharacter: Character = "\n"
-    private static let maxMyersDiffLineTotal: Int = 4_000
 
     private let gitRunner: SafeGitCommandRunner
     private let canonicalizer: PathCanonicalizer
@@ -497,11 +496,9 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
             in: snapshotRootURL,
             authority: authority
         )
-        let baseAuthority = WorkspaceAuthority(
-            sessionID: authority.sessionID,
-            mode: authority.mode,
-            rootDirectoryURL: baseProjectRootURL,
-            capabilities: authority.capabilities
+        let baseAuthority = authority.replacingRootDirectory(
+            baseProjectRootURL,
+            preserveCheckoutContext: false
         )
         let (baseFiles, _) = enumerateValidatedRelativeFiles(
             in: baseProjectRootURL,
@@ -649,84 +646,29 @@ nonisolated public struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sen
         return (files, warnings)
     }
 
-    // MARK: - Line Counting & Text Diff Helpers (Zero Magic Numbers)
+    // MARK: - Line Counting & Text Diff Helpers (100% DRY via SandboxTokens & AgentFileDiffDocument)
 
     private func countLinesInTextFileIfSafe(at fileURL: URL) -> Int {
-        guard let data = readSafeTextFileData(at: fileURL), !data.isEmpty else {
+        let inspected = SandboxTokens.inspectTextFile(at: fileURL)
+        guard !inspected.isBinary else {
             return 0
         }
-        let newlineCount = data.reduce(0) { count, byte in
-            byte == SandboxTokens.newlineByte ? count + 1 : count
-        }
-        return data.last == SandboxTokens.newlineByte ? newlineCount : (newlineCount + 1)
+        return inspected.lines.count
     }
 
     private func computeTextDiffStatsIfSafe(
         oldFileURL: URL,
         newFileURL: URL
     ) -> (added: Int, deleted: Int) {
-        guard let oldData = readSafeTextFileData(at: oldFileURL),
-              let newData = readSafeTextFileData(at: newFileURL) else {
+        let oldInspected = SandboxTokens.inspectTextFile(at: oldFileURL)
+        let newInspected = SandboxTokens.inspectTextFile(at: newFileURL)
+        guard !oldInspected.isBinary, !newInspected.isBinary else {
             return (added: 0, deleted: 0)
         }
-
-        let oldLines = splitTextLines(from: oldData)
-        let newLines = splitTextLines(from: newData)
-
-        if oldLines.count + newLines.count <= Self.maxMyersDiffLineTotal {
-            let diff = newLines.difference(from: oldLines)
-            return (added: diff.insertions.count, deleted: diff.removals.count)
-        }
-
-        var oldCounts: [String: Int] = [:]
-        for line in oldLines {
-            oldCounts[line, default: 0] += 1
-        }
-        var sharedCount = 0
-        for line in newLines {
-            if let remaining = oldCounts[line], remaining > 0 {
-                sharedCount += 1
-                oldCounts[line] = remaining - 1
-            }
-        }
-        return (
-            added: max(0, newLines.count - sharedCount),
-            deleted: max(0, oldLines.count - sharedCount)
+        return AgentFileDiffDocument.computeLineDiffCounts(
+            oldLines: oldInspected.lines,
+            newLines: newInspected.lines
         )
-    }
-
-    private func readSafeTextFileData(at fileURL: URL) -> Data? {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
-              let fileSize = (attributes[.size] as? NSNumber)?.intValue,
-              fileSize >= 0,
-              fileSize <= SandboxTokens.maxDiffableFileBytes else {
-            return nil
-        }
-        if fileSize == 0 {
-            return Data()
-        }
-        guard let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe) else {
-            return nil
-        }
-        let sampleLength = min(data.count, SandboxTokens.binaryCheckSampleBytes)
-        if data.prefix(sampleLength).contains(SandboxTokens.nulByte) {
-            return nil
-        }
-        return data
-    }
-
-    private func splitTextLines(from data: Data) -> [String] {
-        guard !data.isEmpty else {
-            return []
-        }
-        var text = String(decoding: data, as: UTF8.self)
-        if text.last == Self.newlineCharacter {
-            text.removeLast()
-        }
-        guard !text.isEmpty else {
-            return [""]
-        }
-        return text.split(separator: Self.newlineCharacter, omittingEmptySubsequences: false).map(String.init)
     }
 
     // MARK: - Path & Sorting Utilities

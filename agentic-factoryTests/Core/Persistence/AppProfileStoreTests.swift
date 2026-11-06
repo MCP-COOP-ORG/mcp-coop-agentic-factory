@@ -104,4 +104,67 @@ struct AppProfileStoreTests {
             #expect(reloadedStore.autoCleanEmptyScratchSessions == AppProfileStore.defaultAutoCleanEmptyScratchSessions)
         }
     }
+
+    @Test("AC-6: Persists externalIDE selection across store reloads and resets to nil")
+    func externalIDEConfigurationPersistenceAndReset() {
+        AppProfileStore.withIsolatedTestStore { isolatedDefaults, store in
+            #expect(store.externalIDE == nil)
+
+            let cursorSelection = ExternalIDESelection(knownIDE: .cursor)
+            store.externalIDE = cursorSelection
+            #expect(store.externalIDE == cursorSelection)
+            #expect(store.externalIDE?.displayName == "Cursor")
+            #expect(store.externalIDE?.bundleIdentifier == KnownExternalIDE.cursor.bundleIdentifier)
+            #expect(store.externalIDE?.applicationPath == "/Applications/Cursor.app")
+
+            let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(reloadedStore.externalIDE == cursorSelection)
+            #expect(reloadedStore.externalIDE?.displayName == "Cursor")
+
+            // Проверяем сброс externalIDE в nil при вызове resetToDefaults()
+            reloadedStore.resetToDefaults()
+            #expect(reloadedStore.externalIDE == nil)
+
+            // Проверяем явное обнуление свойства externalIDE = nil
+            reloadedStore.externalIDE = ExternalIDESelection(knownIDE: .zed)
+            #expect(reloadedStore.externalIDE != nil)
+            reloadedStore.externalIDE = nil
+            #expect(reloadedStore.externalIDE == nil)
+        }
+    }
+
+    @Test("AC-6: KnownExternalIDE metadata validation and test pickExternalIDEApplication override")
+    func knownExternalIDEMetadataAndTestPickerOverride() {
+        // Проверяем полноту и валидность каталога известных IDE
+        #expect(KnownExternalIDE.allCases.count == 6)
+
+        for known in KnownExternalIDE.allCases {
+            #expect(!known.id.isEmpty)
+            #expect(!known.bundleIdentifier.isEmpty)
+            #expect(!known.displayName.isEmpty)
+            #expect(!known.defaultApplicationPaths.isEmpty)
+            #expect(known.defaultApplicationPaths.allSatisfy { $0.hasPrefix("/Applications/") })
+        }
+
+        #expect(KnownExternalIDE.xcode.displayName == "Xcode")
+        #expect(KnownExternalIDE.cursor.displayName == "Cursor")
+        #expect(KnownExternalIDE.vsCode.displayName == "VS Code")
+        #expect(KnownExternalIDE.windsurf.displayName == "Windsurf")
+        #expect(KnownExternalIDE.zed.displayName == "Zed")
+        #expect(KnownExternalIDE.antigravity.displayName == "Antigravity")
+
+        // Проверяем выбор пользовательского .app через MacOSWorkspaceSystemService при тестовом пути
+        let customAppPath = "/Applications/CustomEditor.app"
+        setenv(SandboxTokens.envKeyTestPickExternalIDEPath, customAppPath, 1)
+        defer {
+            unsetenv(SandboxTokens.envKeyTestPickExternalIDEPath)
+        }
+
+        let systemService = MacOSWorkspaceSystemService()
+        let picked = systemService.pickExternalIDEApplication()
+        #expect(picked != nil)
+        #expect(picked?.applicationPath == customAppPath)
+        #expect(picked?.displayName == "CustomEditor")
+        #expect(picked?.id == customAppPath)
+    }
 }

@@ -29,11 +29,34 @@ public protocol WorkspaceSystemIntegrating: Sendable {
 
     /// Копирует текстовую строку в системный буфер обмена (`AC-2`, `AC-7`, `AC-8`).
     func copyToPasteboard(_ text: String)
+
+    /// Обнаруживает установленные в системе известные среды разработки (`KnownExternalIDE`) (`AC-6`).
+    func detectInstalledIDEs() -> [ExternalIDESelection]
+
+    /// Открывает системный диалог выбора приложения `.app` для использования в качестве внешней IDE (`AC-6`).
+    func pickExternalIDEApplication() -> ExternalIDESelection?
+
+    /// Открывает целевой файл или директорию в указанной внешней IDE (`AC-2`, `AC-4`).
+    @discardableResult
+    func openInExternalIDE(targetURL: URL, ide: ExternalIDESelection) -> Bool
 }
 
 public extension WorkspaceSystemIntegrating {
     func pickContextFiles(mode: PromptContextAttachmentMode) -> [URL] {
         []
+    }
+
+    func detectInstalledIDEs() -> [ExternalIDESelection] {
+        []
+    }
+
+    func pickExternalIDEApplication() -> ExternalIDESelection? {
+        nil
+    }
+
+    @discardableResult
+    func openInExternalIDE(targetURL: URL, ide: ExternalIDESelection) -> Bool {
+        false
     }
 }
 
@@ -105,6 +128,84 @@ public struct MacOSWorkspaceSystemService: WorkspaceSystemIntegrating {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+        #endif
+    }
+
+    public func detectInstalledIDEs() -> [ExternalIDESelection] {
+        #if os(macOS)
+        var detected: [ExternalIDESelection] = []
+        for known in KnownExternalIDE.allCases {
+            var resolvedPath: String?
+            if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: known.bundleIdentifier),
+               FileManager.default.fileExists(atPath: appURL.path) {
+                resolvedPath = appURL.path
+            } else {
+                for candidatePath in known.defaultApplicationPaths {
+                    if FileManager.default.fileExists(atPath: candidatePath) {
+                        resolvedPath = candidatePath
+                        break
+                    }
+                }
+            }
+
+            if let resolvedPath {
+                detected.append(ExternalIDESelection(knownIDE: known, applicationPath: resolvedPath))
+            }
+        }
+        return detected
+        #else
+        return []
+        #endif
+    }
+
+    public func pickExternalIDEApplication() -> ExternalIDESelection? {
+        if let testOverridePath = ProcessInfo.processInfo.environment[SandboxTokens.envKeyTestPickExternalIDEPath],
+           !testOverridePath.isEmpty {
+            let testURL = URL(fileURLWithPath: testOverridePath)
+            let bundleID = Bundle(url: testURL)?.bundleIdentifier
+            let rawName = testURL.deletingPathExtension().lastPathComponent
+            let displayName = rawName.isEmpty ? testURL.lastPathComponent : rawName
+            return ExternalIDESelection(
+                bundleIdentifier: bundleID,
+                applicationPath: testURL.path,
+                displayName: displayName
+            )
+        }
+        #if os(macOS)
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        guard panel.runModal() == .OK, let selectedURL = panel.url else {
+            return nil
+        }
+        let bundleID = Bundle(url: selectedURL)?.bundleIdentifier
+        let rawName = selectedURL.deletingPathExtension().lastPathComponent
+        let displayName = rawName.isEmpty ? selectedURL.lastPathComponent : rawName
+        return ExternalIDESelection(
+            bundleIdentifier: bundleID,
+            applicationPath: selectedURL.path,
+            displayName: displayName
+        )
+        #else
+        return nil
+        #endif
+    }
+
+    @discardableResult
+    public func openInExternalIDE(targetURL: URL, ide: ExternalIDESelection) -> Bool {
+        guard FileManager.default.fileExists(atPath: ide.applicationPath) else {
+            return false
+        }
+        #if os(macOS)
+        let appURL = URL(fileURLWithPath: ide.applicationPath, isDirectory: true)
+        let configuration = NSWorkspace.OpenConfiguration()
+        NSWorkspace.shared.open([targetURL], withApplicationAt: appURL, configuration: configuration, completionHandler: nil)
+        return true
+        #else
+        return false
         #endif
     }
 }

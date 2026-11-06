@@ -561,6 +561,124 @@ public enum AppStrings {
         )
     }
 
+    // MARK: Модальный просмотрщик изменений диффа (Diff Viewer Modal & Cards — AC-1..6)
+    public static func diffViewerModalTitle(count: Int) -> String {
+        let format = LanguageManager.shared.localized(
+            "diffViewer.modal.title",
+            defaultValue: "Review Changes (%lld)",
+            comment: "Header title for the multi-file Diff Viewer modal showing count of changed files"
+        )
+        return String(format: format, Int64(count))
+    }
+
+    public static var diffViewerCloseTooltip: String {
+        LanguageManager.shared.localized(
+            "diffViewer.close.tooltip",
+            defaultValue: "Close Diff Viewer",
+            comment: "Tooltip for the close button in Diff Viewer modal"
+        )
+    }
+
+    public static var diffViewerAddIDEButton: String {
+        LanguageManager.shared.localized(
+            "diffViewer.footer.addIDEButton",
+            defaultValue: "Add IDE",
+            comment: "Button title in Diff Viewer footer when no external IDE is configured"
+        )
+    }
+
+    public static var diffViewerAddIDETooltip: String {
+        LanguageManager.shared.localized(
+            "diffViewer.footer.addIDETooltip",
+            defaultValue: "Configure an external IDE in Appearance Settings",
+            comment: "Tooltip for Add IDE button in Diff Viewer footer"
+        )
+    }
+
+    public static func diffViewerOpenInIDEButton(ideName: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "diffViewer.footer.openInIDEButton",
+            defaultValue: "Open in %@",
+            comment: "Button title in Diff Viewer footer to open workspace in configured IDE"
+        )
+        return String(format: format, ideName)
+    }
+
+    public static func diffViewerOpenProjectInIDETooltip(ideName: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "diffViewer.footer.openInIDETooltip",
+            defaultValue: "Open workspace in %@",
+            comment: "Tooltip for open in IDE button in Diff Viewer footer"
+        )
+        return String(format: format, ideName)
+    }
+
+    public static func diffViewerOpenFileInIDETooltip(ideName: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "diffViewer.card.openFileInIDETooltip",
+            defaultValue: "Open file in %@",
+            comment: "Tooltip for Open File in IDE button in diff file card header"
+        )
+        return String(format: format, ideName)
+    }
+
+    public static var diffViewerRevertFileButton: String {
+        LanguageManager.shared.localized(
+            "diffViewer.card.revertButton",
+            defaultValue: "Revert",
+            comment: "Title for revert button in diff file card header"
+        )
+    }
+
+    public static var diffViewerRevertFileTooltip: String {
+        LanguageManager.shared.localized(
+            "diffViewer.card.revertTooltip",
+            defaultValue: "Revert changes in this file",
+            comment: "Tooltip for revert button in diff file card header"
+        )
+    }
+
+    public static var diffViewerRevertAllButton: String {
+        LanguageManager.shared.localized(
+            "diffViewer.footer.revertAllButton",
+            defaultValue: "Revert All Changes",
+            comment: "Title for destructive revert all changes button in Diff Viewer footer"
+        )
+    }
+
+    public static var diffViewerRevertAllTooltip: String {
+        LanguageManager.shared.localized(
+            "diffViewer.footer.revertAllTooltip",
+            defaultValue: "Revert all uncommitted changes in the workspace",
+            comment: "Tooltip for revert all changes button in Diff Viewer footer"
+        )
+    }
+
+    public static func diffViewerExpandLinesButton(count: Int) -> String {
+        let format = LanguageManager.shared.localized(
+            "diffViewer.card.expandLinesButton",
+            defaultValue: "Expand %lld hidden lines",
+            comment: "Title for the expand hidden lines button in diff card hunk gap"
+        )
+        return String(format: format, Int64(count))
+    }
+
+    public static var diffViewerBinaryFilePlaceholder: String {
+        LanguageManager.shared.localized(
+            "diffViewer.card.binaryPlaceholder",
+            defaultValue: "Binary file changed",
+            comment: "Placeholder message in diff card when a changed file is binary"
+        )
+    }
+
+    public static var diffViewerEmptyFilePlaceholder: String {
+        LanguageManager.shared.localized(
+            "diffViewer.card.emptyPlaceholder",
+            defaultValue: "Empty file",
+            comment: "Placeholder message in diff card when a changed file is empty"
+        )
+    }
+
     public static var inspectorArtifactsSortPlanTitle: String {
         LanguageManager.shared.localized(
             "inspector.sort.artifacts.plan",
@@ -1097,6 +1215,30 @@ public enum AppStrings {
         )
     }
 
+    public static var settingsExternalIDELabel: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.externalIDE.label",
+            defaultValue: "External IDE",
+            comment: "Label for the External IDE dropdown row in Appearance settings"
+        )
+    }
+
+    public static var settingsExternalIDENone: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.externalIDE.none",
+            defaultValue: "None",
+            comment: "Option when no external IDE is selected in Appearance settings"
+        )
+    }
+
+    public static var settingsExternalIDEChooseApp: String {
+        LanguageManager.shared.localized(
+            "settings.appearance.externalIDE.chooseApp",
+            defaultValue: "Choose Application…",
+            comment: "Menu item to pick custom application from disk in Appearance settings"
+        )
+    }
+
     // MARK: Раздел настроек «Conversations» (Settings -> Not in Project -> Conversations)
     public static var settingsConversationsSubtitle: String {
         LanguageManager.shared.localized(
@@ -1530,6 +1672,24 @@ public enum AppStrings {
             comment: "Error log emitted when pushing unpushed Git commits fails"
         )
         return String(format: format, reason)
+    }
+
+    public static func runtimeChangesFileReverted(relativePath: String) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.changes.fileReverted",
+            defaultValue: "Reverted changes in \"%@\"",
+            comment: "Telemetry log emitted when changes in a specific file are reverted"
+        )
+        return String(format: format, relativePath)
+    }
+
+    public static func runtimeChangesAllFilesReverted(count: Int) -> String {
+        let format = LanguageManager.shared.localized(
+            "runtime.changes.allFilesReverted",
+            defaultValue: "Reverted all uncommitted changes (%lld files)",
+            comment: "Telemetry log emitted when all uncommitted workspace changes are reverted"
+        )
+        return String(format: format, Int64(count))
     }
 
     // MARK: Карантин артефактов сессии и логи безопасности вложений (Session Artifacts Security — AC-3, AC-4, AC-6, AC-7)

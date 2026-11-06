@@ -292,6 +292,30 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
         checkoutContext?.isolationMode == .isolatedSnapshot
     }
 
+    /// Возвращает канонический корневой `URL` рабочей области для указанного файла (`fileItem.workspaceRootPath` с фоллбэком на `rootDirectoryURL`, `100% DRY`).
+    public func effectiveRootURL(for fileItem: AgentChangedFileItem) -> URL {
+        if let customRoot = fileItem.workspaceRootPath, !customRoot.isEmpty {
+            return URL(fileURLWithPath: customRoot, isDirectory: true)
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+        }
+        return rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+    }
+
+    /// Создаёт производный паспорт полномочий с обновлённой корневой директорией `newRootURL` (`100% DRY`).
+    public func replacingRootDirectory(
+        _ newRootURL: URL,
+        preserveCheckoutContext: Bool = true
+    ) -> WorkspaceAuthority {
+        WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: mode,
+            rootDirectoryURL: newRootURL,
+            capabilities: capabilities,
+            checkoutContext: preserveCheckoutContext ? checkoutContext : nil
+        )
+    }
+
     private enum CodingKeys: String, CodingKey {
         case sessionID
         case mode

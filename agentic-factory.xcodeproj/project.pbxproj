@@ -65,6 +65,7 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				5CB694513092532C00D8AEB6 /* SwiftTerm in Frameworks */,
+				5CB694543092532C00D8AEB6 /* STTextView in Frameworks */,
 			);
 		};
 		5CB694303092532C00D8AEB6 /* Frameworks */ = {
@@ -81,6 +82,7 @@
 
 /* Begin PBXBuildFile section */
 		5CB694513092532C00D8AEB6 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB694503092532C00D8AEB6 /* SwiftTerm */; };
+		5CB694543092532C00D8AEB6 /* STTextView in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB694533092532C00D8AEB6 /* STTextView */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXGroup section */
@@ -123,6 +125,7 @@
 			name = "agentic-factory";
 			packageProductDependencies = (
 				5CB694503092532C00D8AEB6 /* SwiftTerm */,
+				5CB694533092532C00D8AEB6 /* STTextView */,
 			);
 			productName = "agentic-factory";
 			productReference = 5CB694223092532B00D8AEB6 /* MCP Coop Agentic Factory.app */;
@@ -205,6 +208,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				5CB694523092532C00D8AEB6 /* XCRemoteSwiftPackageReference "STTextView" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5CB694233092532B00D8AEB6 /* Products */;
@@ -668,6 +672,14 @@
 				minimumVersion = 1.2.0;
 			};
 		};
+		5CB694523092532C00D8AEB6 /* XCRemoteSwiftPackageReference "STTextView" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/krzyzanowskim/STTextView";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -675,6 +687,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;
+		};
+		5CB694533092532C00D8AEB6 /* STTextView */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5CB694523092532C00D8AEB6 /* XCRemoteSwiftPackageReference "STTextView" */;
+			productName = STTextView;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -10,13 +10,21 @@ superseded_by: null
 tags: ["macos", "swiftui", "inspector", "changes", "agent-changes", "diff"]
 source_files:
   - "agentic-factory/Domain/Models/AgentChangeModels.swift"
+  - "agentic-factory/Domain/Models/AgentFileDiffModels.swift"
   - "agentic-factory/Features/AgentChanges/Models/AgentChangesSortCriteria.swift"
   - "agentic-factory/Features/AgentChanges/ViewModels/AgentChangesViewModel.swift"
   - "agentic-factory/Features/AgentChanges/Views/AgentChangesView.swift"
   - "agentic-factory/Features/AgentChanges/Components/AgentChangedFileRowView.swift"
+  - "agentic-factory/Features/AgentChanges/DiffViewer/Models/AgentDiffTextViewThemeAdapter.swift"
+  - "agentic-factory/Features/AgentChanges/DiffViewer/Components/AgentDiffCodeTextView.swift"
+  - "agentic-factory/Features/AgentChanges/DiffViewer/ViewModels/AgentDiffViewerViewModel.swift"
+  - "agentic-factory/Features/AgentChanges/DiffViewer/Views/AgentDiffFileCardView.swift"
+  - "agentic-factory/Features/AgentChanges/DiffViewer/Views/AgentDiffViewerModalView.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "contract:inspector.changes-worktree"
+  - type: "IMPLEMENTS"
+    target: "contract:inspector.diff-viewer-ide"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"

@@ -20,6 +20,8 @@ struct ContentView: View {
     @State private var runtimeCoordinator = WorkspaceRuntimeCoordinator()
     @State private var showSettings: Bool = false
     @State private var requestedSettingsSection: SettingsSection = .general
+    @State private var showDiffViewer: Bool = false
+    @State private var diffViewerViewModel = AgentDiffViewerViewModel()
 
     private var activePalette: any ThemePalette { themeManager.activePalette }
     private var activeLocale: Locale { languageManager.activeLocale }
@@ -29,8 +31,10 @@ struct ContentView: View {
             RootSplitView(
                 sidebarViewModel: sidebarViewModel,
                 runtimeCoordinator: runtimeCoordinator,
+                diffViewerViewModel: diffViewerViewModel,
                 showSettings: $showSettings,
-                requestedSettingsSection: $requestedSettingsSection
+                requestedSettingsSection: $requestedSettingsSection,
+                showDiffViewer: $showDiffViewer
             )
             .sheet(isPresented: $showSettings) {
                 SettingsModalView(
@@ -53,6 +57,14 @@ struct ContentView: View {
                 )
                 .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
             }
+            .sheet(isPresented: $showDiffViewer) {
+                AgentDiffViewerModalView(
+                    isPresented: $showDiffViewer,
+                    viewModel: diffViewerViewModel,
+                    parentSize: windowProxy.size
+                )
+                .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
+            }
         }
         .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
         .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
@@ -66,8 +78,10 @@ private struct RootSplitView: View {
     @Environment(\.theme) private var theme
     @Bindable var sidebarViewModel: SidebarViewModel
     @Bindable var runtimeCoordinator: WorkspaceRuntimeCoordinator
+    @Bindable var diffViewerViewModel: AgentDiffViewerViewModel
     @Binding var showSettings: Bool
     @Binding var requestedSettingsSection: SettingsSection
+    @Binding var showDiffViewer: Bool
     @State private var workspaceViewModel = WorkspaceViewModel()
     @State private var inspectorViewModel = InspectorViewModel()
     private let systemService: any WorkspaceSystemIntegrating = MacOSWorkspaceSystemService()
@@ -170,6 +184,9 @@ private struct RootSplitView: View {
         }
         inspectorVM.changesViewModel.onPushUnpushedCommits = { [weak coordinator] in
             Task { await coordinator?.pushActiveSessionUnpushedCommits() }
+        }
+        inspectorVM.changesViewModel.onFileSelected = { clickedFile in
+            presentDiffViewerModal(for: clickedFile)
         }
         coordinator.onSessionArtifactsReplaced = { [weak inspectorVM] artifacts in
             inspectorVM?.artifactsViewModel.replaceWithRuntimeArtifacts(artifacts)
@@ -361,6 +378,70 @@ private struct RootSplitView: View {
         Task {
             await coordinator.bootstrapInitialCatalogAndSession(activeHookTileIDs: initialHookIDs)
         }
+    }
+
+    /// Открывает центрированное модальное окно `AgentDiffViewerModalView` для всех изменённых файлов рабочей области (`AC-1..AC-5`).
+    private func presentDiffViewerModal(for clickedFile: AgentChangedFileItem) {
+        guard !showDiffViewer else { return }
+        let inspectorVM = inspectorViewModel
+        let coordinator = runtimeCoordinator
+        let diffVM = diffViewerViewModel
+        let allFiles = inspectorVM.changesViewModel.files
+        guard !allFiles.isEmpty else { return }
+
+        let placeholderDocs = AgentChangedFileItem.sortDeterministically(allFiles).map {
+            AgentFileDiffDocument(fileItem: $0, segments: [])
+        }
+        diffVM.configure(
+            documents: placeholderDocs,
+            initialFocusedFileID: clickedFile.id,
+            externalIDE: AppProfileStore.shared.externalIDE
+        )
+
+        diffVM.onLoadFileDiff = { [weak coordinator] fileItem in
+            guard let coordinator else {
+                return AgentFileDiffDocument(fileItem: fileItem, segments: [])
+            }
+            return await coordinator.loadActiveSessionFileDiffDocumentAsync(for: fileItem)
+        }
+        diffVM.onDismiss = {
+            showDiffViewer = false
+        }
+        diffVM.onRevertFile = { [weak coordinator, weak inspectorVM] fileItem in
+            if coordinator?.activeAuthority != nil {
+                return await coordinator?.revertActiveSessionFile(fileItem) ?? false
+            }
+            let remaining = (inspectorVM?.changesViewModel.files ?? []).filter {
+                $0.id != fileItem.id && $0.relativePath != fileItem.relativePath
+            }
+            inspectorVM?.changesViewModel.setFiles(remaining)
+            return true
+        }
+        diffVM.onRevertAllFiles = { [weak coordinator, weak inspectorVM] in
+            if coordinator?.activeAuthority != nil {
+                _ = await coordinator?.revertAllActiveSessionFiles()
+                return true
+            }
+            inspectorVM?.changesViewModel.setFiles([])
+            return true
+        }
+        diffVM.onOpenFileInIDE = { [weak coordinator, systemService] fileItem, ide in
+            guard let fileURL = coordinator?.resolveFileURLForExternalIDE(fileItem) else { return }
+            _ = systemService.openInExternalIDE(targetURL: fileURL, ide: ide)
+        }
+        diffVM.onOpenProjectInIDE = { [weak coordinator, systemService] ide in
+            guard let rootURL = coordinator?.resolveProjectRootURLForExternalIDE(fallbackFiles: allFiles) else { return }
+            _ = systemService.openInExternalIDE(targetURL: rootURL, ide: ide)
+        }
+        diffVM.onRequestAddIDE = {
+            requestedSettingsSection = .appearance
+            DispatchQueue.main.async {
+                showSettings = true
+            }
+        }
+
+        showDiffViewer = true
+        diffVM.loadInitialFocusedFileDiff()
     }
 
     private var verticalDivider: some View {

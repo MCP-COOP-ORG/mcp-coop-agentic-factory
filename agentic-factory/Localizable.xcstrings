@@ -3113,6 +3113,348 @@
           }
         }
       }
+    },
+    "settings.appearance.externalIDE.label" : {
+      "comment" : "Label for the External IDE dropdown row in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "External IDE"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внешняя IDE"
+          }
+        }
+      }
+    },
+    "settings.appearance.externalIDE.none" : {
+      "comment" : "Option when no external IDE is selected in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не выбрано"
+          }
+        }
+      }
+    },
+    "settings.appearance.externalIDE.chooseApp" : {
+      "comment" : "Menu item to pick custom application from disk in Appearance settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Application…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать приложение…"
+          }
+        }
+      }
+    },
+    "diffViewer.modal.title" : {
+      "comment" : "Header title for the multi-file Diff Viewer modal showing count of changed files",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review Changes (%lld)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Просмотр изменений (%lld)"
+          }
+        }
+      }
+    },
+    "diffViewer.close.tooltip" : {
+      "comment" : "Tooltip for the close button in Diff Viewer modal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Diff Viewer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть просмотр изменений"
+          }
+        }
+      }
+    },
+    "diffViewer.footer.addIDEButton" : {
+      "comment" : "Button title in Diff Viewer footer when no external IDE is configured",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add IDE"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить IDE"
+          }
+        }
+      }
+    },
+    "diffViewer.footer.addIDETooltip" : {
+      "comment" : "Configure an external IDE in Appearance Settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure an external IDE in Appearance Settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настроить внешнюю IDE во вкладке Внешний вид"
+          }
+        }
+      }
+    },
+    "diffViewer.footer.openInIDEButton" : {
+      "comment" : "Button title in Diff Viewer footer to open workspace in configured IDE",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в %@"
+          }
+        }
+      }
+    },
+    "diffViewer.footer.openInIDETooltip" : {
+      "comment" : "Tooltip for open in IDE button in Diff Viewer footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open workspace in %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть рабочую область в %@"
+          }
+        }
+      }
+    },
+    "diffViewer.card.openFileInIDETooltip" : {
+      "comment" : "Tooltip for Open File in IDE button in diff file card header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open file in %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть файл в %@"
+          }
+        }
+      }
+    },
+    "diffViewer.card.revertButton" : {
+      "comment" : "Title for revert button in diff file card header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить"
+          }
+        }
+      }
+    },
+    "diffViewer.card.revertTooltip" : {
+      "comment" : "Tooltip for revert button in diff file card header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert changes in this file"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить изменения в этом файле"
+          }
+        }
+      }
+    },
+    "diffViewer.footer.revertAllButton" : {
+      "comment" : "Title for destructive revert all changes button in Diff Viewer footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert All Changes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить все изменения"
+          }
+        }
+      }
+    },
+    "diffViewer.footer.revertAllTooltip" : {
+      "comment" : "Tooltip for revert all changes button in Diff Viewer footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert all uncommitted changes in the workspace"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить все незакоммиченные изменения в рабочей области"
+          }
+        }
+      }
+    },
+    "diffViewer.card.expandLinesButton" : {
+      "comment" : "Title for the expand hidden lines button in diff card hunk gap",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand %lld hidden lines"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раскрыть скрытые строки (%lld)"
+          }
+        }
+      }
+    },
+    "diffViewer.card.binaryPlaceholder" : {
+      "comment" : "Placeholder message in diff card when a changed file is binary",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binary file changed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменён бинарный файл"
+          }
+        }
+      }
+    },
+    "diffViewer.card.emptyPlaceholder" : {
+      "comment" : "Placeholder message in diff card when a changed file is empty",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty file"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пустой файл"
+          }
+        }
+      }
+    },
+    "runtime.changes.fileReverted" : {
+      "comment" : "Telemetry log emitted when changes in a specific file are reverted",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reverted changes in \"%@\""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменены изменения в файле «%@»"
+          }
+        }
+      }
+    },
+    "runtime.changes.allFilesReverted" : {
+      "comment" : "Telemetry log emitted when all uncommitted workspace changes are reverted",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reverted all uncommitted changes (%lld files)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменены все незакоммиченные изменения (файлов: %lld)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

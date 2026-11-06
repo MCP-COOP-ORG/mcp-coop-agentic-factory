@@ -374,6 +374,41 @@ public struct ThemeDimensions: Sendable {
         nonisolated public static let standard = Preview()
     }
 
+    // MARK: - 8. Модальный просмотрщик диффа и карточки файлов (Diff Viewer Modal & Cards)
+    public struct DiffViewer: Sendable {
+        public let modalParentScale: CGFloat = 0.84
+        public let modalMinWidth: CGFloat = 720
+        public let modalMinHeight: CGFloat = 520
+        public let modalCornerRadius: CGFloat = 12
+        public let headerHorizontalPadding: CGFloat = 16
+        public let headerVerticalPadding: CGFloat = 12
+        public let footerHorizontalPadding: CGFloat = 16
+        public let footerVerticalPadding: CGFloat = 12
+        public let contentPadding: CGFloat = 16
+        public let cardSpacing: CGFloat = 14
+        public let cardCornerRadius: CGFloat = 10
+        public let cardHeaderHorizontalPadding: CGFloat = 12
+        public let cardHeaderVerticalPadding: CGFloat = 8
+        public let cardHeaderItemSpacing: CGFloat = 8
+        public let codeFontSize: CGFloat = 12
+        public let codeLineHeight: CGFloat = 19
+        public let codeVerticalCenterRatio: CGFloat = 0.5
+        public let codeVerticalPadding: CGFloat = 6
+        public let codeHorizontalPadding: CGFloat = 10
+        public let codeMinViewportHeight: CGFloat = 38
+        public let codeMaxViewportHeight: CGFloat = 420
+        public let lineNumberColumnDigitsWidth: Int = 4
+        public let expandBarVerticalPadding: CGFloat = 5
+        public let expandBarHorizontalPadding: CGFloat = 12
+        public let actionButtonHorizontalPadding: CGFloat = 10
+        public let actionButtonVerticalPadding: CGFloat = 5
+        public let actionButtonCornerRadius: CGFloat = 6
+        public let actionButtonIconSpacing: CGFloat = 5
+
+        nonisolated public init() {}
+        nonisolated public static let standard = DiffViewer()
+    }
+
     // MARK: - Доменные пространства имён (Zero-Allocation Accessors)
     nonisolated public var common: Common { .standard }
     nonisolated public var sidebar: Sidebar { .standard }
@@ -383,6 +418,7 @@ public struct ThemeDimensions: Sendable {
     nonisolated public var inspector: Inspector { .standard }
     nonisolated public var settings: Settings { .standard }
     nonisolated public var preview: Preview { .standard }
+    nonisolated public var diffViewer: DiffViewer { .standard }
 
     nonisolated public init() {}
 
@@ -537,3 +573,15 @@ public extension ThemePalette {
     var dimensions: ThemeDimensions { .standard }
     var typography: ThemeTypography { .standard }
 }
+
+#if os(macOS)
+import AppKit
+
+public extension ThemePalette {
+    /// Разрешает семантический `SwiftUI.Color` в канонический `AppKit.NSColor` в цветовом пространстве sRGB (100% DRY).
+    func resolvedSRGBNSColor(_ swiftUIColor: Color) -> NSColor {
+        let baseColor = NSColor(swiftUIColor)
+        return baseColor.usingColorSpace(.sRGB) ?? baseColor
+    }
+}
+#endif

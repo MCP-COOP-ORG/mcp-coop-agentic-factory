@@ -27,6 +27,8 @@ source_files:
   - "agentic-factory/Domain/Models/InspectorSampleCatalogs.swift"
   - "agentic-factory/Domain/Models/AgentLogModels.swift"
   - "agentic-factory/Domain/Models/AgentChangeModels.swift"
+  - "agentic-factory/Domain/Models/AgentFileDiffModels.swift"
+  - "agentic-factory/Domain/Models/ExternalIDEModels.swift"
   - "agentic-factory/Domain/Models/AgentArtifactModels.swift"
   - "agentic-factory/Domain/Models/ConversationMessageModels.swift"
   - "agentic-factory/Domain/Models/ConversationContentParser.swift"

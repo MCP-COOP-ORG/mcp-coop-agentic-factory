@@ -353,6 +353,7 @@ nonisolated public enum AppAccessibilityIDs {
     public static let settingsThemeLightButton = "settings.theme.light"
     public static let settingsThemeWarmGraphiteButton = "settings.theme.warmGraphite"
     public static let settingsLanguagePicker = "settings.appearance.languagePicker"
+    public static let settingsExternalIDEPicker = "settings.appearance.externalIDEPicker"
 
     public static let settingsNavConversations = "settings.nav.conversations"
     public static let settingsConversationsTitle = "settings.conversations.title"
@@ -409,5 +410,37 @@ nonisolated public enum AppAccessibilityIDs {
 
     public static func settingsModelsProviderSuggestion(id: String) -> String {
         "\(settingsModelsProviderSuggestionPrefix)\(id)"
+    }
+
+    // MARK: - Модальный просмотрщик изменений диффа (Diff Viewer Modal & Cards — AC-1..6)
+    public static let diffViewerModal = "diffViewer.modal"
+    public static let diffViewerCloseButton = "diffViewer.close"
+    public static let diffViewerScrollView = "diffViewer.scrollView"
+    public static let diffViewerIDEActionButton = "diffViewer.footer.ideButton"
+    public static let diffViewerRevertAllButton = "diffViewer.footer.revertAllButton"
+    public static let diffViewerFileCardPrefix = "diffViewer.card."
+    public static let diffViewerFileHeaderPrefix = "diffViewer.card.header."
+    public static let diffViewerFileOpenIDEButtonPrefix = "diffViewer.card.openIDE."
+    public static let diffViewerFileRevertButtonPrefix = "diffViewer.card.revert."
+    public static let diffViewerExpandContextButtonPrefix = "diffViewer.card.expand."
+
+    public static func diffViewerFileCard(relativePath: String) -> String {
+        "\(diffViewerFileCardPrefix)\(relativePath)"
+    }
+
+    public static func diffViewerFileHeader(relativePath: String) -> String {
+        "\(diffViewerFileHeaderPrefix)\(relativePath)"
+    }
+
+    public static func diffViewerFileOpenIDEButton(relativePath: String) -> String {
+        "\(diffViewerFileOpenIDEButtonPrefix)\(relativePath)"
+    }
+
+    public static func diffViewerFileRevertButton(relativePath: String) -> String {
+        "\(diffViewerFileRevertButtonPrefix)\(relativePath)"
+    }
+
+    public static func diffViewerExpandContextButton(id: String) -> String {
+        "\(diffViewerExpandContextButtonPrefix)\(id)"
     }
 }

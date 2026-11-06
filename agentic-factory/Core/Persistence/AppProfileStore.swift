@@ -15,9 +15,17 @@ public protocol AppProfileStoring: AnyObject {
     var trustedHookDigests: Set<String> { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
+    var externalIDE: ExternalIDESelection? { get set }
     func isHookDigestTrusted(_ sha256Hex: String) -> Bool
     func trustHookDigest(_ sha256Hex: String)
     func resetToDefaults()
+}
+
+public extension AppProfileStoring {
+    var externalIDE: ExternalIDESelection? {
+        get { nil }
+        set {}
+    }
 }
 
 /// Универсальное хранилище настроек профиля приложения поверх `UserDefaults`.
@@ -34,6 +42,7 @@ public final class AppProfileStore: AppProfileStoring {
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
+        case externalIDE = "app.profile.externalIDE"
     }
 
     private let userDefaults: UserDefaults
@@ -105,6 +114,25 @@ public final class AppProfileStore: AppProfileStoring {
         }
         set {
             userDefaults.set(newValue, forKey: StorageKey.autoCleanEmptyScratchSessions.rawValue)
+        }
+    }
+
+    /// Выбранная внешняя среда разработки (IDE) для открытия файлов и рабочих каталогов (`AC-6`).
+    public var externalIDE: ExternalIDESelection? {
+        get {
+            guard let data = userDefaults.data(forKey: StorageKey.externalIDE.rawValue) else {
+                return nil
+            }
+            return try? JSONDecoder().decode(ExternalIDESelection.self, from: data)
+        }
+        set {
+            if let newValue {
+                if let encoded = try? JSONEncoder().encode(newValue) {
+                    userDefaults.set(encoded, forKey: StorageKey.externalIDE.rawValue)
+                }
+            } else {
+                userDefaults.removeObject(forKey: StorageKey.externalIDE.rawValue)
+            }
         }
     }
 

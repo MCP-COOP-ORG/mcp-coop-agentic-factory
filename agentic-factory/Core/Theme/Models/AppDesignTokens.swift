@@ -143,6 +143,12 @@ nonisolated public enum AppSymbols {
     public static let processDefaultFallback = "gearshape.2"
     public static let processDefaultFallbackActivity = "bolt.horizontal.circle"
     public static let codeBlockIcon = "chevron.left.forwardslash.chevron.right"
+
+    // MARK: Просмотрщик диффа и Внешние IDE (Diff Viewer & External IDE)
+    public static let externalIDE = "chevron.left.forwardslash.chevron.right"
+    public static let openInExternalIDE = "arrow.up.forward.app"
+    public static let revertChanges = "arrow.uturn.backward"
+    public static let expandDiffContext = "arrow.up.and.down.text.horizontal"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)
@@ -246,4 +252,10 @@ nonisolated public enum AppAnimations: Sendable {
     public static let statusIconActiveOpacity: Double = 1.0
     public static let logRowBorderIdleOpacity: Double = 0.24
     public static let logRowBorderHoverOpacity: Double = 0.56
+
+    // MARK: Просмотрщик диффа (Diff Viewer Opacities)
+    public static let diffAddedLineBackgroundOpacity: Double = 0.14
+    public static let diffDeletedLineBackgroundOpacity: Double = 0.14
+    public static let diffExpandBarFillOpacity: Double = 0.06
+    public static let diffExpandBarHoverFillOpacity: Double = 0.12
 }

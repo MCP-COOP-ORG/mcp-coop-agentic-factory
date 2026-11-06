@@ -30,6 +30,8 @@ public final class WorkspaceRuntimeCoordinator {
     private let toolDispatcher: any AgentToolDispatching
     private let promptBuilder: HarnessSystemPromptBuilder
     private let changesScanner: any WorkspaceChangesScanning
+    private let diffProvider: any WorkspaceFileDiffProviding
+    private let revertService: any WorkspaceChangesReverting
     private let harnessScanner: any WorkspaceHarnessScanning
     private let homeDirectoryURL: URL
     private let defaultSceneStateFileURL: URL
@@ -142,6 +144,7 @@ public final class WorkspaceRuntimeCoordinator {
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
     private var emittedArtifactWarningsBySession: [UUID: Set<AgentArtifactSecurityWarning>] = [:]
+    private var revertedPathsBySession: [UUID: Set<String>] = [:]
     private var pendingWorkspaceSnapshotBySession: [UUID: SessionWorkspaceSnapshot] = [:]
     private var pendingInspectorSnapshotBySession: [UUID: SessionInspectorSnapshot] = [:]
     private var manifestPersistenceTask: Task<Void, Never>?
@@ -156,6 +159,8 @@ public final class WorkspaceRuntimeCoordinator {
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
+        diffProvider: any WorkspaceFileDiffProviding = WorkspaceFileDiffProvider(),
+        revertService: any WorkspaceChangesReverting = WorkspaceChangesRevertService(),
         harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
         defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
@@ -170,6 +175,8 @@ public final class WorkspaceRuntimeCoordinator {
         self.toolDispatcher = toolDispatcher
         self.promptBuilder = promptBuilder
         self.changesScanner = changesScanner
+        self.diffProvider = diffProvider
+        self.revertService = revertService
         self.harnessScanner = harnessScanner
         self.homeDirectoryURL = homeDirectoryURL
         self.defaultSceneStateFileURL = defaultSceneStateFileURL
@@ -957,7 +964,8 @@ public final class WorkspaceRuntimeCoordinator {
             recorded: recordedFiles,
             scanned: scanResult.changedFiles,
             isGitRepository: scanResult.isGitRepository,
-            workspaceRootPath: authority.rootDirectoryPath
+            workspaceRootPath: authority.rootDirectoryPath,
+            revertedPaths: revertedPathsBySession[authority.sessionID] ?? []
         )
         activeSessionChangedFiles = mergedFiles
         activeSessionUnpushedCommits = scanResult.unpushedCommits
@@ -970,6 +978,164 @@ public final class WorkspaceRuntimeCoordinator {
             actorTag: .mainAgent,
             format: Self.formatSecurityWarning
         )
+    }
+
+    /// Строит упорядоченный (`A -> Z`) список документов диффа для всех текущих незакоммиченных файлов рабочей области (`AC-1`, `AC-3`).
+    public func loadActiveSessionDiffDocuments(
+        for filesOverride: [AgentChangedFileItem]? = nil
+    ) -> [AgentFileDiffDocument] {
+        let targetFiles = filesOverride ?? activeSessionChangedFiles
+        guard !targetFiles.isEmpty else {
+            return []
+        }
+        return Self.buildDiffDocuments(
+            for: targetFiles,
+            authority: activeAuthority,
+            using: diffProvider
+        )
+    }
+
+    /// Асинхронно строит документы диффа в фоновом потоке (`Task.detached`), чтобы никогда не блокировать `@MainActor` при открытии модалки.
+    public func loadActiveSessionDiffDocumentsAsync(
+        for filesOverride: [AgentChangedFileItem]? = nil
+    ) async -> [AgentFileDiffDocument] {
+        let targetFiles = filesOverride ?? activeSessionChangedFiles
+        guard !targetFiles.isEmpty else {
+            return []
+        }
+        let provider = diffProvider
+        let authority = activeAuthority
+        return await Task.detached(priority: .userInitiated) {
+            Self.buildDiffDocuments(
+                for: targetFiles,
+                authority: authority,
+                using: provider
+            )
+        }.value
+    }
+
+    /// Асинхронно строит документ диффа для одного конкретного файла (`on-demand` при открытии модалки или раскрытии карточки — Вариант 1).
+    public func loadActiveSessionFileDiffDocumentAsync(
+        for fileItem: AgentChangedFileItem
+    ) async -> AgentFileDiffDocument {
+        let provider = diffProvider
+        let authority = activeAuthority
+        return await Task.detached(priority: .userInitiated) {
+            Self.buildSingleDiffDocument(
+                for: fileItem,
+                authority: authority,
+                using: provider
+            )
+        }.value
+    }
+
+    /// Разрешает канонический `URL` изменённого файла для открытия во внешней IDE (`AC-2`).
+    public func resolveFileURLForExternalIDE(_ fileItem: AgentChangedFileItem) -> URL? {
+        let rootPath = fileItem.workspaceRootPath ?? activeAuthority?.rootDirectoryPath
+        guard let rootPath, !rootPath.isEmpty, !fileItem.relativePath.isEmpty else {
+            return nil
+        }
+        return URL(fileURLWithPath: rootPath, isDirectory: true)
+            .appendingPathComponent(fileItem.relativePath, isDirectory: false)
+    }
+
+    /// Разрешает канонический `URL` корневой папки рабочей области для открытия во внешней IDE (`AC-4`).
+    public func resolveProjectRootURLForExternalIDE(
+        fallbackFiles: [AgentChangedFileItem] = []
+    ) -> URL? {
+        let rootPath = activeAuthority?.rootDirectoryPath
+            ?? fallbackFiles.first(where: { $0.workspaceRootPath != nil })?.workspaceRootPath
+        guard let rootPath, !rootPath.isEmpty else {
+            return nil
+        }
+        return URL(fileURLWithPath: rootPath, isDirectory: true)
+    }
+
+    nonisolated private static func buildDiffDocuments(
+        for targetFiles: [AgentChangedFileItem],
+        authority: WorkspaceAuthority?,
+        using provider: any WorkspaceFileDiffProviding
+    ) -> [AgentFileDiffDocument] {
+        if let authority {
+            return provider.buildDiffDocuments(for: targetFiles, authority: authority)
+        }
+        return AgentChangedFileItem.sortDeterministically(targetFiles).map { fileItem in
+            buildSingleDiffDocument(for: fileItem, authority: nil, using: provider)
+        }
+    }
+
+    nonisolated private static func buildSingleDiffDocument(
+        for fileItem: AgentChangedFileItem,
+        authority: WorkspaceAuthority?,
+        using provider: any WorkspaceFileDiffProviding
+    ) -> AgentFileDiffDocument {
+        if let authority {
+            return provider.buildDiffDocument(for: fileItem, authority: authority)
+        }
+        let fallbackSessionID = UUID()
+        let fallbackRoot = fileItem.workspaceRootPath ?? FileManager.default.temporaryDirectory.path
+        let fallbackAuthority = WorkspaceAuthority(
+            sessionID: fallbackSessionID,
+            mode: .scratch(sessionID: fallbackSessionID),
+            rootDirectoryURL: URL(fileURLWithPath: fallbackRoot, isDirectory: true)
+        )
+        return provider.buildDiffDocument(for: fileItem, authority: fallbackAuthority)
+    }
+
+    /// Безопасно откатывает изменения одного файла рабочей области (`Revert File`), обновляет `Inspector -> Changes` и пишет лог (`AC-5`).
+    @discardableResult
+    public func revertActiveSessionFile(
+        _ fileItem: AgentChangedFileItem,
+        actorTag: AgentActorTag = .mainAgent
+    ) async -> Bool {
+        guard let authority = activeAuthority else {
+            return false
+        }
+        let provider = revertService
+        let didRevert = await Task.detached(priority: .userInitiated) {
+            provider.revertFile(fileItem, authority: authority)
+        }.value
+
+        guard didRevert else {
+            return false
+        }
+
+        revertedPathsBySession[authority.sessionID, default: []].insert(fileItem.relativePath)
+        let logMsg = AppStrings.runtimeChangesFileReverted(relativePath: fileItem.relativePath)
+        try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
+        await refreshActiveSessionChanges()
+        return true
+    }
+
+    /// Безопасно откатывает все незакоммиченные изменения в рабочей области (`Revert All Changes`), очищает `Inspector -> Changes` и пишет лог (`AC-5`).
+    @discardableResult
+    public func revertAllActiveSessionFiles(
+        actorTag: AgentActorTag = .mainAgent
+    ) async -> Int {
+        guard let authority = activeAuthority else {
+            return 0
+        }
+        let filesToRevert = activeSessionChangedFiles
+        guard !filesToRevert.isEmpty else {
+            return 0
+        }
+
+        let provider = revertService
+        let revertedCount = await Task.detached(priority: .userInitiated) {
+            provider.revertAllFiles(filesToRevert, authority: authority)
+        }.value
+
+        guard revertedCount > 0 else {
+            return 0
+        }
+
+        for item in filesToRevert {
+            revertedPathsBySession[authority.sessionID, default: []].insert(item.relativePath)
+        }
+        let logMsg = AppStrings.runtimeChangesAllFilesReverted(count: revertedCount)
+        try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
+        await refreshActiveSessionChanges()
+        return revertedCount
     }
 
     /// Выполняет безопасную отправку незапушенных коммитов (`SafeGitCommandRunner.pushUnpushedCommits`) по нажатию кнопки `Push` во вкладке `Inspector -> Changes`,
@@ -1145,17 +1311,18 @@ public final class WorkspaceRuntimeCoordinator {
         recorded: [AgentChangedFileItem],
         scanned: [AgentChangedFileItem],
         isGitRepository: Bool,
-        workspaceRootPath: String
+        workspaceRootPath: String,
+        revertedPaths: Set<String> = []
     ) -> [AgentChangedFileItem] {
         var recordedByRelativePath: [String: AgentChangedFileItem] = [:]
-        for item in recorded {
+        for item in recorded where !revertedPaths.contains(item.relativePath) {
             recordedByRelativePath[item.relativePath] = item
         }
 
         var mergedByRelativePath: [String: AgentChangedFileItem] = [:]
         if !isGitRepository {
             let rootURL = URL(fileURLWithPath: workspaceRootPath, isDirectory: true)
-            for item in recorded {
+            for item in recorded where !revertedPaths.contains(item.relativePath) {
                 if item.kind == .deleted {
                     mergedByRelativePath[item.relativePath] = item
                 } else {
@@ -1278,6 +1445,7 @@ public final class WorkspaceRuntimeCoordinator {
                 actorTag: event.actorTag,
                 workspaceRootPath: activeAuthority?.rootDirectoryPath
             )
+            revertedPathsBySession[event.sessionID]?.remove(updatedItem.relativePath)
             var currentMap = Dictionary(
                 uniqueKeysWithValues: activeSessionChangedFiles.map { ($0.relativePath, $0) }
             )

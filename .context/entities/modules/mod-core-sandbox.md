@@ -15,6 +15,8 @@ source_files:
   - "agentic-factory/Core/Sandbox/Boundary/SafeGitCommandRunner.swift"
   - "agentic-factory/Core/Sandbox/Boundary/WorkspaceSnapshotService.swift"
   - "agentic-factory/Core/Sandbox/Boundary/WorkspaceChangesScanner.swift"
+  - "agentic-factory/Core/Sandbox/Boundary/WorkspaceFileDiffProvider.swift"
+  - "agentic-factory/Core/Sandbox/Boundary/WorkspaceChangesRevertService.swift"
   - "agentic-factory/Core/Sandbox/Execution/SeatbeltProfileBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/CleanEnvironmentBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/SandboxProcessRunner.swift"

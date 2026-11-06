@@ -138,6 +138,34 @@ nonisolated public protocol WorkspaceChangesScanning: Sendable {
     func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult
 }
 
+/// Контракт построения структурированных документов диффа (`AgentFileDiffDocument`) для модального просмотрщика изменений (`AC-1`, `AC-3`).
+nonisolated public protocol WorkspaceFileDiffProviding: Sendable {
+    func buildDiffDocument(
+        for fileItem: AgentChangedFileItem,
+        authority: WorkspaceAuthority
+    ) -> AgentFileDiffDocument
+
+    func buildDiffDocuments(
+        for files: [AgentChangedFileItem],
+        authority: WorkspaceAuthority
+    ) -> [AgentFileDiffDocument]
+}
+
+/// Контракт безопасного точечного и полного отката незакоммиченных изменений в рабочей области (`Revert File` / `Revert All Changes` — `AC-5`).
+nonisolated public protocol WorkspaceChangesReverting: Sendable {
+    @discardableResult
+    func revertFile(
+        _ fileItem: AgentChangedFileItem,
+        authority: WorkspaceAuthority
+    ) -> Bool
+
+    @discardableResult
+    func revertAllFiles(
+        _ files: [AgentChangedFileItem],
+        authority: WorkspaceAuthority
+    ) -> Int
+}
+
 /// Контракт обнаружения и мульти-форматного парсинга глобального (`~/.mcp-coop/`) и локального (папка проекта) харнеса (`Rules`, `Skills`, `Hooks`, `MCP` — `AC-1 .. AC-5`).
 nonisolated public protocol WorkspaceHarnessScanning: Sendable {
     func scanHarness(

@@ -32,8 +32,8 @@ public enum WorkspaceTerminalThemeAdapter {
         )
         terminalView.font = terminalFont
 
-        let backgroundNSColor = resolvedSRGBColor(from: theme.surfaceSidebar)
-        let foregroundNSColor = resolvedSRGBColor(from: theme.textPrimary)
+        let backgroundNSColor = theme.resolvedSRGBNSColor(theme.surfaceSidebar)
+        let foregroundNSColor = theme.resolvedSRGBNSColor(theme.textPrimary)
 
         terminalView.nativeBackgroundColor = backgroundNSColor
         terminalView.nativeForegroundColor = foregroundNSColor
@@ -49,36 +49,34 @@ public enum WorkspaceTerminalThemeAdapter {
     public static func makeANSIColors(for theme: any ThemePalette) -> [SwiftTerm.Color] {
         // Единый набор из 6 семантических ANSI-цветов (Red, Green, Yellow, Blue, Magenta, Cyan — 100% DRY)
         let chromaticANSIColors: [SwiftTerm.Color] = [
-            makeSwiftTermColor(from: theme.statusError),
-            makeSwiftTermColor(from: theme.statusSuccess),
-            makeSwiftTermColor(from: theme.statusWarning),
-            makeSwiftTermColor(from: theme.statusInfo),
-            makeSwiftTermColor(from: theme.accentViolet),
-            makeSwiftTermColor(from: theme.accentTeal)
+            makeSwiftTermColor(from: theme.statusError, theme: theme),
+            makeSwiftTermColor(from: theme.statusSuccess, theme: theme),
+            makeSwiftTermColor(from: theme.statusWarning, theme: theme),
+            makeSwiftTermColor(from: theme.statusInfo, theme: theme),
+            makeSwiftTermColor(from: theme.accentViolet, theme: theme),
+            makeSwiftTermColor(from: theme.accentTeal, theme: theme)
         ]
 
         // 0..7: Базовые ANSI-цвета (Black, Red..Cyan, White)
-        let normalColors = [makeSwiftTermColor(from: theme.surfaceWindow)]
+        let normalColors = [makeSwiftTermColor(from: theme.surfaceWindow, theme: theme)]
             + chromaticANSIColors
-            + [makeSwiftTermColor(from: theme.textSecondary)]
+            + [makeSwiftTermColor(from: theme.textSecondary, theme: theme)]
 
         // 8..15: Яркие ANSI-цвета (Bright Black, Bright Red..Cyan, Bright White)
-        let brightColors = [makeSwiftTermColor(from: theme.textMuted)]
+        let brightColors = [makeSwiftTermColor(from: theme.textMuted, theme: theme)]
             + chromaticANSIColors
-            + [makeSwiftTermColor(from: theme.textPrimary)]
+            + [makeSwiftTermColor(from: theme.textPrimary, theme: theme)]
 
         return normalColors + brightColors
     }
 
     // MARK: - Приватные утилиты конвертации в sRGB
 
-    private static func resolvedSRGBColor(from swiftUIColor: SwiftUI.Color) -> NSColor {
-        let baseColor = NSColor(swiftUIColor)
-        return baseColor.usingColorSpace(.sRGB) ?? baseColor
-    }
-
-    private static func makeSwiftTermColor(from swiftUIColor: SwiftUI.Color) -> SwiftTerm.Color {
-        let srgb = resolvedSRGBColor(from: swiftUIColor)
+    private static func makeSwiftTermColor(
+        from swiftUIColor: SwiftUI.Color,
+        theme: any ThemePalette
+    ) -> SwiftTerm.Color {
+        let srgb = theme.resolvedSRGBNSColor(swiftUIColor)
         var red: CGFloat = minNormalizedChannel
         var green: CGFloat = minNormalizedChannel
         var blue: CGFloat = minNormalizedChannel
