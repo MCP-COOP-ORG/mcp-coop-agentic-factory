@@ -5,9 +5,9 @@ title: "Pure Business Domain Layer"
 layer: "Domain"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-05"
+updated_at: "2026-11-06"
 superseded_by: null
-tags: ["macos", "swift", "domain", "clean-architecture", "llm", "changes", "worktree", "system-harness"]
+tags: ["macos", "swift", "domain", "clean-architecture", "llm", "changes", "worktree", "system-harness", "terminal"]
 source_files:
   - "agentic-factory/Domain/Contracts/AgentToolContracts.swift"
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
@@ -31,7 +31,10 @@ source_files:
   - "agentic-factory/Domain/Models/ConversationMessageModels.swift"
   - "agentic-factory/Domain/Models/ConversationContentParser.swift"
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
+  - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
+  - type: "EXPOSES"
+    target: "contract:workspace.integrated-terminal"
   - type: "EXPOSES"
     target: "contract:workspace.agent-output-timeline"
   - type: "EXPOSES"

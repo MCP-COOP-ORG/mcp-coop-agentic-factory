@@ -115,6 +115,47 @@ public enum AppStrings {
         )
     }
 
+    // MARK: - Workspace Bottom Input Mode Strings (Prompt ↔ Terminal Switcher)
+    public static var workspaceInputModePromptTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.inputMode.prompt.title",
+            defaultValue: "Prompt",
+            comment: "Title for the prompt input mode in the workspace bottom control bar"
+        )
+    }
+
+    public static var workspaceInputModePromptTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.inputMode.prompt.tooltip",
+            defaultValue: "Prompt Mode ⌘J",
+            comment: "Tooltip for the prompt input mode tab"
+        )
+    }
+
+    public static var workspaceInputModeTerminalTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.inputMode.terminal.title",
+            defaultValue: "Terminal",
+            comment: "Title for the terminal input mode in the workspace bottom control bar"
+        )
+    }
+
+    public static var workspaceInputModeTerminalTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.inputMode.terminal.tooltip",
+            defaultValue: "Terminal Mode ⌘J",
+            comment: "Tooltip for the terminal input mode tab"
+        )
+    }
+
+    public static var workspaceInputModeToggleMenuTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.inputMode.toggleMenu",
+            defaultValue: "Toggle Prompt / Terminal",
+            comment: "Menu item title to toggle between prompt and terminal bottom input modes"
+        )
+    }
+
     // MARK: - AgentOutput & Process Visual Map Strings
     nonisolated public static let durationMillisecondsSuffix = "ms"
     nonisolated public static let durationSecondsSuffix = "s"

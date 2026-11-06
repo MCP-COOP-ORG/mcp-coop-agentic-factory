@@ -253,10 +253,10 @@ public struct ThemeDimensions: Sendable {
         nonisolated public static let standard = Tile()
     }
 
-    // MARK: - 4. Композер ввода промпта агента (Prompt Composer)
+    // MARK: - 4. Композер ввода промпта агента и Встроенный терминал (Prompt Composer & Terminal)
     public struct Prompt: Sendable {
         public let minHeight: CGFloat = 100
-        public let maxHeight: CGFloat = 180
+        public let maxHeight: CGFloat = 220
         public let minInputHeight: CGFloat = 52
         public let cornerRadius: CGFloat = 14
         public let horizontalPadding: CGFloat = 14
@@ -275,6 +275,10 @@ public struct ThemeDimensions: Sendable {
         public let attachmentChipMaxWidth: CGFloat = 180
         public let attachmentChipCornerRadius: CGFloat = 6
         public let attachmentChipRemoveIconSize: CGFloat = 14
+        public let terminalHorizontalPadding: CGFloat = 12
+        public let terminalVerticalPadding: CGFloat = 10
+        public let terminalFontSize: CGFloat = 12
+        public let terminalCommandRefreshDebounceMilliseconds: Int = 350
 
         nonisolated public var reservedChromeHeight: CGFloat {
             topPadding + bottomPadding + controlsSpacing + sendButtonSize
@@ -458,6 +462,9 @@ public struct ThemeDimensions: Sendable {
     public var workspacePromptReservedChromeHeight: CGFloat { prompt.reservedChromeHeight }
     public var workspacePromptBottomChromeHeight: CGFloat { prompt.bottomChromeHeight }
     public var workspacePromptMaxInputHeight: CGFloat { prompt.maxInputHeight }
+    public var workspaceTerminalHorizontalPadding: CGFloat { prompt.terminalHorizontalPadding }
+    public var workspaceTerminalVerticalPadding: CGFloat { prompt.terminalVerticalPadding }
+    public var workspaceTerminalFontSize: CGFloat { prompt.terminalFontSize }
 
     public var settingsCornerRadius: CGFloat { settings.cornerRadius }
     public var settingsParentScale: CGFloat { settings.parentScale }

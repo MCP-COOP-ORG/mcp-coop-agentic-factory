@@ -16,7 +16,7 @@ import SwiftUI
 ///    - Снизу: логически отделённая панель управления (`PromptAccessoryBarView`) с кнопками микрофона и отправки в правом нижнем углу.
 /// 2. Фокус и снятие фокуса (`unfocus`) по клику внутри/вне карточки обрабатываются целиком нативно в AppKit (`PromptAutoGrowingScrollView`) без конфликтующих SwiftUI `.onTapGesture`.
 /// 3. Нажатие `Return` (`Enter`) отправляет промпт, `Shift + Return` добавляет новую строку, `Esc` или клик вне карточки снимает фокус.
-/// 4. Карточка прибита к низу рабочей области и расширяется снизу вверх от `100pt` до `180pt` (`workspacePromptMaxHeight`), после чего внутри поля ввода включается скролл с мягким градиентным растворением краёв.
+/// 4. Карточка прибита к низу рабочей области и расширяется снизу вверх от `100pt` до `220pt` (`workspacePromptMaxHeight`), после чего внутри поля ввода включается скролл с мягким градиентным растворением краёв.
 public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View>: View {
     @Bindable public var viewModel: PromptComposerViewModel
     private let leadingAccessory: LeadingAccessory
@@ -106,18 +106,7 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
             alignment: .topLeading
         )
         .fixedSize(horizontal: false, vertical: true)
-        .background(
-            RoundedRectangle(cornerRadius: theme.dimensions.workspacePromptCornerRadius, style: .continuous)
-                .fill(theme.surfaceSidebar)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: theme.dimensions.workspacePromptCornerRadius, style: .continuous)
-                .strokeBorder(
-                    viewModel.isFocused ? theme.textMuted : theme.borderSubtle,
-                    lineWidth: theme.dimensions.dividerThickness
-                )
-                .allowsHitTesting(false)
-        )
+        .appBottomInputCardChrome(isFocused: viewModel.isFocused)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptContainer)
     }

@@ -2880,6 +2880,96 @@
         }
       }
     },
+    "workspace.inputMode.prompt.title" : {
+      "comment" : "Title for the prompt input mode in the workspace bottom control bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Промпт"
+          }
+        }
+      }
+    },
+    "workspace.inputMode.prompt.tooltip" : {
+      "comment" : "Tooltip for the prompt input mode tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt Mode ⌘J"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим промпта ⌘J"
+          }
+        }
+      }
+    },
+    "workspace.inputMode.terminal.title" : {
+      "comment" : "Title for the terminal input mode in the workspace bottom control bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Терминал"
+          }
+        }
+      }
+    },
+    "workspace.inputMode.terminal.tooltip" : {
+      "comment" : "Tooltip for the terminal input mode tab",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal Mode ⌘J"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим терминала ⌘J"
+          }
+        }
+      }
+    },
+    "workspace.inputMode.toggleMenu" : {
+      "comment" : "Menu item title to toggle between prompt and terminal bottom input modes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Prompt / Terminal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключить Промпт / Терминал"
+          }
+        }
+      }
+    },
     "runtime.artifacts.securityWarning.symlink" : {
       "comment" : "Warning log emitted when SessionArtifactStore blocks a symbolic link attachment",
       "extractionState" : "manual",

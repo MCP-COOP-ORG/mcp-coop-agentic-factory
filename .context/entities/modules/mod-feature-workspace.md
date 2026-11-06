@@ -5,14 +5,15 @@ title: "Features.Workspace — Central Workspace Column (70%), Top Tab Switcher 
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-04"
+updated_at: "2026-11-06"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "workspace", "split-view", "tabs", "columns", "info-tiles", "models", "popover", "worktree", "branch", "view-model", "observable"]
+tags: ["macos", "swift", "swiftui", "workspace", "split-view", "tabs", "columns", "info-tiles", "models", "popover", "worktree", "branch", "terminal", "view-model", "observable"]
 source_files:
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopTab.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopColumn.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceAgentSession.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceSampleTileCatalog.swift"
+  - "agentic-factory/Features/Workspace/Components/WorkspaceBottomControlBarView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceCheckoutSelectorView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceModelModulePopoverView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceTopColumnScaffoldView.swift"
@@ -23,6 +24,8 @@ source_files:
   - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
   - "agentic-factoryUITests/Features/Workspace/WorkspaceUITests.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:workspace.integrated-terminal"
   - type: "IMPLEMENTS"
     target: "contract:inspector.changes-worktree"
   - type: "IMPLEMENTS"
@@ -47,6 +50,8 @@ relations:
     target: "module:feature.agent-output"
   - type: "DEPENDS_ON"
     target: "module:feature.prompt-composer"
+  - type: "DEPENDS_ON"
+    target: "module:feature.workspace-terminal"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
   - type: "GOVERNED_BY"
@@ -65,4 +70,4 @@ Provides the central workspace column (`WorkspaceView`, 70% horizontal width) an
      - `Harness`: 3 columns (`Rules / Skills` with 3 tiles, `MCP` with 2 tiles, `Hooks` with 5 tiles).
      - `Context`: 1 column (`Context` with 2 tiles).
 3. Horizontal `1pt` `WorkspaceSectionDividerView` showing the active agent badge (`[MA]`, `[SA-1]`, `[SA-2]`, `[SA-3]`).
-4. Bottom 70% section (`minHeight: 300pt`) hosting per-agent isolated `AgentOutputView` (`module:feature.agent-output`), the left-aligned `WorkspaceCheckoutSelectorView` (`Branch / Work in a New Worktree / Scratch` context pill & popover), and bottom-pinned `PromptComposerView` (`module:feature.prompt-composer`).
+4. Bottom 70% section (`minHeight: 300pt`) hosting per-agent isolated `AgentOutputView` (`module:feature.agent-output`), the `WorkspaceBottomControlBarView` (`WorkspaceCheckoutSelectorView` on `.leading` + icon-only `AppSegmentedTabPicker` `[Prompt | Terminal]` on `.trailing` with `⌘J` shortcut), and the bottom slot switching between auto-growing `PromptComposerView` (`100pt ↔ 220pt`, `module:feature.prompt-composer`) and fixed `220pt` `WorkspaceTerminalView` (`module:feature.workspace-terminal`).

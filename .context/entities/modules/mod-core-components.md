@@ -3,13 +3,14 @@ id: mod-core-components
 type: module
 status: active
 created: 2026-10-29
-updated: 2026-11-05
+updated: 2026-11-06
 author: agent
 tags: [swiftui, components, design-system, dry, liquid-glass]
 depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, module:domain]
 source_files:
   - "agentic-factory/Core/Components/AgentProcessVisualMap.swift"
   - "agentic-factory/Core/Components/AppAttachmentChipView.swift"
+  - "agentic-factory/Core/Components/AppBottomInputCardChromeModifier.swift"
   - "agentic-factory/Core/Components/AppColumnHeaderView.swift"
   - "agentic-factory/Core/Components/AppDivider.swift"
   - "agentic-factory/Core/Components/AppIconButton.swift"
@@ -49,5 +50,6 @@ A collection of reusable, stateless (or minimally stateful) SwiftUI components t
   - `SegmentedTabState<Tab>`: Generic state machine handling available tabs, active selection, fallback on reconfiguration, and selection callbacks.
   - `AppSegmentedTabPicker<Item>`: Capsule-shaped segmented control with smooth `matchedGeometryEffect` thumb transitions, equal-width or compact distribution, and optional tooltips.
 - **`AppSurfaceCardView`**: Rounded container card (`settingsCardCornerRadius`) with a 1pt subtle border (`borderSubtle`).
+- **`AppBottomInputCardChromeModifier` (`.appBottomInputCardChrome(isFocused:)`)**: Unified rounded card chrome (`surfaceSidebar`, `workspacePromptCornerRadius = 14pt`, focus-reactive `strokeBorder`) shared between `PromptComposerView` and `WorkspaceTerminalView` (`100% DRY`).
 - **`AppTruncatedTextView`**: Universal single-line truncated text component (`.tail` or `.middle`) that measures `intrinsicWidth` vs `availableWidth` via `onGeometryChange` and attaches a native macOS `.help(...)` tooltip **only when the text is actually truncated**.
 - **`SidebarActionRowButton`**: Unified interactive row used across the main sidebar and settings navigation, using `AppTruncatedTextView` so tooltips appear only when labels are truncated.

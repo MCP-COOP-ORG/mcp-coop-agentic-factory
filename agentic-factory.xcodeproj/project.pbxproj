@@ -64,6 +64,7 @@
 		5CB6941F3092532B00D8AEB6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				5CB694513092532C00D8AEB6 /* SwiftTerm in Frameworks */,
 			);
 		};
 		5CB694303092532C00D8AEB6 /* Frameworks */ = {
@@ -77,6 +78,10 @@
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXBuildFile section */
+		5CB694513092532C00D8AEB6 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB694503092532C00D8AEB6 /* SwiftTerm */; };
+/* End PBXBuildFile section */
 
 /* Begin PBXGroup section */
 		5CB694193092532B00D8AEB6 = {
@@ -116,6 +121,9 @@
 				5CB694243092532B00D8AEB6 /* agentic-factory */,
 			);
 			name = "agentic-factory";
+			packageProductDependencies = (
+				5CB694503092532C00D8AEB6 /* SwiftTerm */,
+			);
 			productName = "agentic-factory";
 			productReference = 5CB694223092532B00D8AEB6 /* MCP Coop Agentic Factory.app */;
 			productType = "com.apple.product-type.application";
@@ -195,6 +203,9 @@
 			);
 			mainGroup = 5CB694193092532B00D8AEB6;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5CB694233092532B00D8AEB6 /* Products */;
 			projectDirPath = "";
@@ -647,6 +658,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5CB694503092532C00D8AEB6 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 5CB6941A3092532B00D8AEB6 /* Project object */;
 	validationLevel = 1;

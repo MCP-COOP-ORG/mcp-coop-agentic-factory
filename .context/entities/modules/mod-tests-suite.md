@@ -5,9 +5,9 @@ title: "Mirrored Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-05"
+updated_at: "2026-11-06"
 superseded_by: null
-tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm", "changes-scanner", "worktree", "system-harness"]
+tags: ["macos", "swift-testing", "xcuitest", "unit-tests", "ui-tests", "sandbox", "seatbelt", "runtime", "llm", "changes-scanner", "worktree", "system-harness", "terminal"]
 source_files:
   - "agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift"
@@ -36,6 +36,7 @@ source_files:
   - "agentic-factoryTests/Core/Theme/Manager/ThemeManagerTests.swift"
   - "agentic-factoryTests/Core/Theme/Models/ThemeTypeTests.swift"
   - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
+  - "agentic-factoryTests/Features/WorkspaceTerminal/WorkspaceTerminalSessionPoolTests.swift"
   - "agentic-factoryTests/Features/Inspector/ViewModels/InspectorViewModelTests.swift"
   - "agentic-factoryTests/Features/AgentLogs/ViewModels/AgentLogsViewModelTests.swift"
   - "agentic-factoryTests/Features/AgentChanges/ViewModels/AgentChangesViewModelTests.swift"

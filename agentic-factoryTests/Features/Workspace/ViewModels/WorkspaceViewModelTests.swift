@@ -762,4 +762,101 @@ struct WorkspaceViewModelTests {
         )
         #expect(viewModel.checkoutBadgeSystemImage == AppSymbols.worktreeSplit)
     }
+
+    @Test("Verifies integrated terminal mode switching, focus transfer, directory synchronization, and session cleanup (AC-2, AC-4, AC-5, AC-7)")
+    func integratedTerminalModeSwitchingFocusAndSessionLifecycle() {
+        let terminalPool = WorkspaceTerminalSessionPool(autoStartProcesses: false)
+        let viewModel = WorkspaceViewModel(
+            availableAgents: AgentActorTag.sampleMultiAgentSquad,
+            terminalSessionPool: terminalPool
+        )
+
+        // 1. Дефолтный режим ввода: .prompt, доступны [.prompt, .terminal] (AC-2)
+        #expect(viewModel.selectedBottomInputMode == .prompt)
+        #expect(viewModel.availableBottomInputModes == [.prompt, .terminal])
+
+        var terminalActivityCount = 0
+        viewModel.onTerminalActivityDidOccur = {
+            terminalActivityCount += 1
+        }
+
+        // 2. Переключение selectBottomInputMode(.terminal): активирует .terminal, ставит activeTerminalController.isFocused == true,
+        // снимает фокус с activePromptComposerViewModel (AC-2)
+        viewModel.activePromptComposerViewModel.focus()
+        #expect(viewModel.activePromptComposerViewModel.isFocused)
+
+        viewModel.selectBottomInputMode(.terminal)
+        #expect(viewModel.selectedBottomInputMode == .terminal)
+        #expect(viewModel.activeTerminalController.isFocused)
+        #expect(!viewModel.activePromptComposerViewModel.isFocused)
+
+        // Повторный вызов того же режима — idempotent no-op
+        viewModel.selectBottomInputMode(.terminal)
+        #expect(viewModel.selectedBottomInputMode == .terminal)
+        #expect(terminalActivityCount == 0)
+
+        // 3. Обратное переключение selectBottomInputMode(.prompt): возвращает .prompt, ставит activeTerminalController.isFocused == false,
+        // возвращает фокус activePromptComposerViewModel и вызывает onTerminalActivityDidOccur (AC-7)
+        viewModel.selectBottomInputMode(.prompt)
+        #expect(viewModel.selectedBottomInputMode == .prompt)
+        #expect(!viewModel.activeTerminalController.isFocused)
+        #expect(viewModel.activePromptComposerViewModel.isFocused)
+        #expect(terminalActivityCount == 1)
+
+        // 4. Циклическое переключение toggleBottomInputMode() (⌘J): .prompt -> .terminal -> .prompt
+        viewModel.toggleBottomInputMode()
+        #expect(viewModel.selectedBottomInputMode == .terminal)
+        #expect(viewModel.activeTerminalController.isFocused)
+
+        viewModel.toggleBottomInputMode()
+        #expect(viewModel.selectedBottomInputMode == .prompt)
+        #expect(!viewModel.activeTerminalController.isFocused)
+        #expect(terminalActivityCount == 2)
+
+        // 5. Общий экземпляр activeTerminalController для [MA] и [SA-1..3] внутри одного чата (authority.sessionID)
+        let chatSessionID = UUID()
+        let initialAuthority = WorkspaceAuthority(
+            sessionID: chatSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitProjectPath, isDirectory: true),
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: Self.sampleGitProjectPath,
+                baseBranchName: SandboxTokens.gitFallbackDefaultBranchName,
+                isGitRepository: true,
+                isolationMode: .directCheckout
+            )
+        )
+        viewModel.applyCheckoutAuthority(initialAuthority)
+
+        let terminalControllerForMainAgent = viewModel.activeTerminalController
+        #expect(terminalControllerForMainAgent.sessionID == chatSessionID)
+        #expect(terminalControllerForMainAgent.rootDirectoryPath == Self.sampleGitProjectPath)
+
+        // Переключаем агента на [SA-1]
+        viewModel.selectAgent(.subAgent(index: 1))
+        let terminalControllerForSubAgent1 = viewModel.activeTerminalController
+        #expect(terminalControllerForSubAgent1 === terminalControllerForMainAgent)
+        #expect(terminalControllerForSubAgent1.sessionID == chatSessionID)
+
+        // 6. Смена rootDirectoryPath при вызове applyCheckoutAuthority (переход в Worktree, AC-4)
+        let worktreeAuthority = WorkspaceAuthority(
+            sessionID: chatSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitWorktreePath, isDirectory: true),
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: Self.sampleGitProjectPath,
+                baseBranchName: SandboxTokens.gitFallbackDefaultBranchName,
+                isGitRepository: true,
+                isolationMode: .isolatedSnapshot,
+                isolatedDirectoryPath: Self.sampleGitWorktreePath
+            )
+        )
+        viewModel.applyCheckoutAuthority(worktreeAuthority)
+        #expect(viewModel.activeTerminalController.rootDirectoryPath == Self.sampleGitWorktreePath)
+
+        // 7. Очистка сессии терминала через removeTerminalSession(for: sessionID) (AC-5)
+        #expect(viewModel.terminalSessionPool.existingController(for: chatSessionID) != nil)
+        viewModel.removeTerminalSession(for: chatSessionID)
+        #expect(viewModel.terminalSessionPool.existingController(for: chatSessionID) == nil)
+    }
 }

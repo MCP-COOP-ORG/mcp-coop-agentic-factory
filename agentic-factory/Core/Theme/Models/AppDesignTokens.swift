@@ -100,7 +100,9 @@ nonisolated public enum AppSymbols {
     public static let artifactImage = "photo.on.rectangle"
     public static let artifactAttachment = "paperclip"
 
-    // MARK: Поле ввода промпта агента (Workspace Prompt Composer)
+    // MARK: Режимы ввода нижней панели Workspace и Промпт (Workspace Bottom Input Modes & Prompt Composer)
+    public static let workspaceInputModePrompt = "text.bubble"
+    public static let workspaceInputModeTerminal = "terminal"
     public static let promptAddContext = plus
     public static let promptAttachmentRemove = close
     public static let promptVoiceInput = "mic"

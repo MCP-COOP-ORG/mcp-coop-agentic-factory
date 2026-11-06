@@ -6,6 +6,7 @@
 //  Навигация для ИИ (Related Files):
 //  - Сессия агента: Features/Workspace/Models/WorkspaceAgentSession.swift
 //  - Поток вывода сообщений: Features/AgentOutput/ViewModels/AgentOutputViewModel.swift
+//  - Пул терминалов: Features/WorkspaceTerminal/Controller/WorkspaceTerminalSessionPool.swift
 //  - Координатор рантайма: Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift
 //
 
@@ -27,7 +28,7 @@ import Observation
 /// 5. Геометрия разбиений: `70% Workspace / 30% Inspector`, `30% Top / 70% Bottom` и `250pt Agents / Remaining Right Columns`.
 @Observable
 @MainActor
-public final class WorkspaceViewModel {
+public final class WorkspaceViewModel: WorkspaceCommandHandling {
     // MARK: - Константы и переменные количества колонок (0...5) для каждой секции верхней области Workspace
 
     /// Минимально допустимое количество колонок в правой верхней секции `Workspace` (`0`).
@@ -122,6 +123,28 @@ public final class WorkspaceViewModel {
     public var onSelectIsolationMode: ((WorkspaceIsolationMode) -> Void)?
     public var onPromoteActiveScratchToProject: ((ProjectResourceConfig) -> Void)?
 
+    // MARK: - Состояние встроенного терминала и режима нижнего слота (AC-2, AC-4, AC-5, AC-7)
+
+    private var bottomInputModeState = SegmentedTabState<WorkspaceBottomInputMode>(initialTab: .prompt)
+    public let terminalSessionPool: WorkspaceTerminalSessionPool
+    public var onTerminalActivityDidOccur: (() -> Void)?
+
+    public var availableBottomInputModes: [WorkspaceBottomInputMode] {
+        bottomInputModeState.availableTabs
+    }
+
+    public var selectedBottomInputMode: WorkspaceBottomInputMode {
+        bottomInputModeState.selectedTab
+    }
+
+    private let fallbackScratchTerminalSessionID = UUID()
+
+    public var activeTerminalController: WorkspaceTerminalSessionController {
+        let sessionID = activeWorkspaceAuthority?.sessionID ?? fallbackScratchTerminalSessionID
+        let rootPath = activeWorkspaceAuthority?.rootDirectoryPath ?? FileManager.default.homeDirectoryForCurrentUser.path
+        return terminalSessionPool.controller(for: sessionID, rootDirectoryPath: rootPath)
+    }
+
     public var title: String { AppStrings.workspaceTitle }
     public var agentsHeaderTitle: String { AppStrings.workspaceAgentsTitle }
 
@@ -179,10 +202,12 @@ public final class WorkspaceViewModel {
         pipelineColumnCount: Int = WorkspaceViewModel.defaultPipelineColumnCount,
         harnessColumnCount: Int = WorkspaceViewModel.defaultHarnessColumnCount,
         contextColumnCount: Int = WorkspaceViewModel.defaultContextColumnCount,
+        terminalSessionPool: WorkspaceTerminalSessionPool? = nil,
         sessionFactory: ((AgentActorTag, [WorkspaceTopTab], WorkspaceTopTab) -> WorkspaceAgentSession)? = nil,
         onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
         onAgentSelected: ((AgentActorTag) -> Void)? = nil
     ) {
+        let resolvedTerminalSessionPool = terminalSessionPool ?? WorkspaceTerminalSessionPool()
         let resolvedAgents = availableAgents.isEmpty ? AgentActorTag.defaultWorkspaceAgents : availableAgents
         let resolvedInitialAgent = resolvedAgents.contains(initialAgent) ? initialAgent : resolvedAgents[0]
 
@@ -214,11 +239,15 @@ public final class WorkspaceViewModel {
         self.sessionsByAgent = initialSessions
         self.onTabSelected = onTabSelected
         self.onAgentSelected = onAgentSelected
+        self.terminalSessionPool = resolvedTerminalSessionPool
         self.columnCountsByTab = [
             .pipeline: Self.clampColumnCount(pipelineColumnCount),
             .harness: Self.clampColumnCount(harnessColumnCount),
             .context: Self.clampColumnCount(contextColumnCount)
         ]
+        self.terminalSessionPool.onTerminalCommandSubmitted = { [weak self] in
+            self?.onTerminalActivityDidOccur?()
+        }
 
         for session in initialSessions.values {
             let existingHandler = session.onPromptSubmitted
@@ -597,13 +626,16 @@ public final class WorkspaceViewModel {
         return AppSymbols.folder
     }
 
-    /// Применяет актуальный паспорт полномочий рабочей области (`WorkspaceAuthority`) и список доступных проектов для селектора над `PromptComposerView` (`AC-2`).
+    /// Применяет актуальный паспорт полномочий рабочей области (`WorkspaceAuthority`) и список доступных проектов для селектора над `PromptComposerView` (`AC-2`, `AC-4`).
     public func applyCheckoutAuthority(
         _ authority: WorkspaceAuthority?,
         projects: [ProjectResourceConfig] = []
     ) {
         activeWorkspaceAuthority = authority
         availableProjects = projects
+        if let authority {
+            terminalSessionPool.synchronizeWorkingDirectory(authority.rootDirectoryPath, for: authority.sessionID)
+        }
     }
 
     /// Переключает режим изоляции проектной сессии (`.directCheckout` или `.isolatedSnapshot`) из поповера селектора (`AC-2`, `AC-3`).
@@ -616,6 +648,33 @@ public final class WorkspaceViewModel {
     public func promoteActiveScratch(to project: ProjectResourceConfig) {
         isCheckoutPopoverPresented = false
         onPromoteActiveScratchToProject?(project)
+    }
+
+    // MARK: - Встроенный PTY-терминал и переключение режимов нижнего слота (AC-2, AC-4, AC-5, AC-7)
+
+    /// Переключает режим нижнего слота ввода: `.prompt` (композер промпта) или `.terminal` (встроенный PTY-терминал).
+    public func selectBottomInputMode(_ mode: WorkspaceBottomInputMode) {
+        guard mode != selectedBottomInputMode else { return }
+        bottomInputModeState.select(mode)
+        switch mode {
+        case .terminal:
+            activePromptComposerViewModel.unfocus()
+            activeTerminalController.focus()
+        case .prompt:
+            activeTerminalController.unfocus()
+            activePromptComposerViewModel.focus()
+            onTerminalActivityDidOccur?()
+        }
+    }
+
+    /// Быстрое циклическое переключение `Промпт ↔ Терминал` по горячей клавише `⌘J` (`AC-2`).
+    public func toggleBottomInputMode() {
+        selectBottomInputMode(selectedBottomInputMode == .prompt ? .terminal : .prompt)
+    }
+
+    /// Удаляет и завершает PTY-сессию терминала при закрытии или удалении разговора (`AC-5`).
+    public func removeTerminalSession(for sessionID: UUID) {
+        terminalSessionPool.removeSession(for: sessionID)
     }
 
     // MARK: - Потоковый вывод ответа LLM и живая индикация статуса на плитках (AC-5, AC-6, AC-8)

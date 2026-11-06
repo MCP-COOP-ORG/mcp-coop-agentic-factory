@@ -224,6 +224,13 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspaceOutputMessageList = "workspace.output.messageList"
     public static let workspaceOutputMessagePrefix = "workspace.output.message."
 
+    // Режимы ввода нижней панели Workspace и Встроенный терминал (Workspace Bottom Input Mode & Terminal)
+    public static let workspaceBottomModePicker = "workspace.bottom.mode.picker"
+    public static let workspaceBottomModePrompt = "workspace.bottom.mode.prompt"
+    public static let workspaceBottomModeTerminal = "workspace.bottom.mode.terminal"
+    public static let workspaceTerminalContainer = "workspace.terminal.container"
+    public static let workspaceTerminalSurface = "workspace.terminal.surface"
+
     public static let workspacePromptContainer = "workspace.prompt.container"
     public static let workspacePromptInput = "workspace.prompt.input"
     public static let workspacePromptAccessoryBar = "workspace.prompt.accessoryBar"

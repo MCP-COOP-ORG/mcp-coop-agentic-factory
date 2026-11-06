@@ -2,7 +2,7 @@
 //  PromptComposerViewModelTests.swift
 //  agentic-factoryTests
 //  Features/PromptComposer/ViewModels
-//  Изолированные модульные тесты PromptComposerViewModel и доменных моделей голосового ввода: склейка транскрипции, билингвальное слияние RU + EN, состояния записи, отказ микрофона и высота 100pt...180pt (SRP / SOLID / DIP)
+//  Изолированные модульные тесты PromptComposerViewModel и доменных моделей голосового ввода: склейка транскрипции, билингвальное слияние RU + EN, состояния записи, отказ микрофона и высота 100pt...220pt (SRP / SOLID / DIP)
 //
 
 import Foundation
@@ -224,14 +224,14 @@ struct PromptComposerViewModelTests {
         #expect(!viewModel.isFocused)
     }
 
-    @Test("Высота карточки композера начинается со 100pt, растёт по мере добавления строк и ограничивается максимумом 180pt")
-    func containerHeightStartsAtOneHundredAndCapsAtOneHundredEighty() {
+    @Test("Высота карточки композера начинается со 100pt, растёт по мере добавления строк и ограничивается максимумом 220pt")
+    func containerHeightStartsAtOneHundredAndCapsAtTwoHundredTwenty() {
         let mockTranscriber = MockSpeechTranscriber()
         let viewModel = PromptComposerViewModel(speechTranscriber: mockTranscriber)
         let dimensions = WarmGraphiteTheme().dimensions
 
         #expect(dimensions.workspacePromptMinHeight == 100)
-        #expect(dimensions.workspacePromptMaxHeight == 180)
+        #expect(dimensions.workspacePromptMaxHeight == 220)
         #expect(dimensions.workspacePromptMinInputHeight == 52)
 
         #expect(viewModel.containerHeight(forMeasuredTextHeight: 0, dimensions: dimensions) == 100)
@@ -245,7 +245,7 @@ struct PromptComposerViewModelTests {
 
         let cappedHeight = viewModel.containerHeight(forMeasuredTextHeight: 240, dimensions: dimensions)
         #expect(cappedHeight == dimensions.workspacePromptMaxHeight)
-        #expect(cappedHeight == 180)
+        #expect(cappedHeight == 220)
     }
 
     @Test("Локализованные строки и дизайн-токены композера промпта и голосового ввода валидны")
@@ -262,7 +262,7 @@ struct PromptComposerViewModelTests {
         #expect(!AppSymbols.promptSend.isEmpty)
         #expect(!AppSystemURLs.microphonePrivacySettings.isEmpty)
         #expect(dimensions.workspacePromptMinHeight == 100)
-        #expect(dimensions.workspacePromptMaxHeight == 180)
+        #expect(dimensions.workspacePromptMaxHeight == 220)
         #expect(dimensions.workspacePromptMinInputHeight == 52)
         #expect(dimensions.workspacePromptSendButtonSize > 0)
     }

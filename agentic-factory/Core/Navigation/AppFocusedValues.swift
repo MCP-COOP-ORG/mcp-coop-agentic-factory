@@ -30,10 +30,19 @@ public protocol SidebarCommandHandling: AnyObject {
     func unfocusSearch()
 }
 
+/// Абстрактный протокол управления командами рабочей области Workspace.
+/// Позволяет глобальным горячим клавишам macOS переключать режим нижнего слота (Промпт ↔ Терминал).
+@MainActor
+public protocol WorkspaceCommandHandling: AnyObject {
+    func toggleBottomInputMode()
+}
+
 /// Ключи фокуса для связи команд меню macOS и областей окна с активным обработчиком навигации.
 public extension FocusedValues {
     /// Обработчик команд сайдбара активного окна.
     @Entry var sidebarCommandHandler: (any SidebarCommandHandling)?
+    /// Обработчик команд рабочей области Workspace активного окна.
+    @Entry var workspaceCommandHandler: (any WorkspaceCommandHandling)?
 }
 
 /// Единый реестр клавиатурных сочетаний навигации и команд окна.
@@ -44,4 +53,5 @@ public enum AppShortcuts: Sendable {
     public static let settingsKey: KeyEquivalent = ","
     public static let pinConversationKey: KeyEquivalent = "p"
     public static let archiveConversationKey: KeyEquivalent = "a"
+    public static let toggleTerminalKey: KeyEquivalent = "j"
 }

@@ -139,6 +139,7 @@ private struct RootSplitView: View {
         ) { inspectorWidth in
             InspectorView(width: inspectorWidth, viewModel: inspectorViewModel)
         }
+        .focusedSceneValue(\.workspaceCommandHandler, workspaceViewModel)
         .onAppear(perform: bindRuntimeCoordinator)
     }
 
@@ -255,6 +256,12 @@ private struct RootSplitView: View {
         workspaceVM.onWorkspaceStateDidChange = { [weak coordinator] snapshot in
             coordinator?.saveActiveSessionWorkspaceSnapshot(snapshot)
         }
+        workspaceVM.onTerminalActivityDidOccur = { [weak coordinator] in
+            Task {
+                await coordinator?.refreshActiveSessionChanges()
+                await coordinator?.refreshActiveSessionArtifacts()
+            }
+        }
         inspectorVM.onInspectorStateDidChange = { [weak coordinator] snapshot in
             coordinator?.saveActiveSessionInspectorSnapshot(snapshot)
         }
@@ -298,6 +305,7 @@ private struct RootSplitView: View {
             Task { await coordinator?.toggleUnreadSession(id: sessionID) }
         }
         sidebarVM.onDeleteConversation = { [weak coordinator, weak workspaceVM] sessionID in
+            workspaceVM?.removeTerminalSession(for: sessionID)
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { await coordinator?.deleteSession(id: sessionID, activeHookTileIDs: hookIDs) }
         }

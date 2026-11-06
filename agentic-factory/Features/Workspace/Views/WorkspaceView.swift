@@ -61,6 +61,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
                 .onTapGesture {
                     sidebarCommandHandler?.unfocusSearch()
                     viewModel.activePromptComposerViewModel.unfocus()
+                    viewModel.activeTerminalController.unfocus()
                     AppWindowFocus.resignKeyWindowFirstResponder()
                 }
         )
@@ -117,20 +118,29 @@ public struct WorkspaceView: View {
                     VStack(alignment: .leading, spacing: .zero) {
                         AgentOutputView(viewModel: viewModel.activeOutputViewModel)
 
-                        WorkspaceCheckoutSelectorView(
+                        WorkspaceBottomControlBarView(
                             authority: viewModel.activeWorkspaceAuthority,
                             availableProjects: viewModel.availableProjects,
                             isPopoverPresented: $viewModel.isCheckoutPopoverPresented,
+                            availableInputModes: viewModel.availableBottomInputModes,
+                            selectedInputMode: viewModel.selectedBottomInputMode,
                             onSelectIsolationMode: { mode in
                                 viewModel.selectIsolationMode(mode)
                             },
                             onPromoteScratchToProject: { project in
                                 viewModel.promoteActiveScratch(to: project)
+                            },
+                            onSelectInputMode: { mode in
+                                viewModel.selectBottomInputMode(mode)
                             }
                         )
                         .padding(.bottom, workspaceMetrics.checkoutBarBottomSpacing)
 
-                        PromptComposerView(viewModel: viewModel.activePromptComposerViewModel)
+                        if viewModel.selectedBottomInputMode == .terminal {
+                            WorkspaceTerminalView(controller: viewModel.activeTerminalController)
+                        } else {
+                            PromptComposerView(viewModel: viewModel.activePromptComposerViewModel)
+                        }
                     }
                     .id(viewModel.selectedAgent)
                     .frame(maxWidth: .infinity)

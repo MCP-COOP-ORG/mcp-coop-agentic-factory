@@ -36,7 +36,7 @@ enum UITestTokens {
         static let headerCenterAlignmentTolerance: Double = 24.0
 
         static let promptInitialHeight: Double = 100.0
-        static let promptMaxHeight: Double = 180.0
+        static let promptMaxHeight: Double = 220.0
         static let promptHeightTolerance: Double = 4.0
 
         static let outputVerticalSpacing: Double = 30.0
@@ -139,6 +139,13 @@ enum UITestTokens {
         static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
         static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
         static let workspacePromptSendButton = "workspace.prompt.sendButton"
+
+        // MARK: Режимы ввода нижней панели Workspace и Встроенный терминал (Workspace Bottom Input Mode & Terminal)
+        static let workspaceBottomModePicker = "workspace.bottom.mode.picker"
+        static let workspaceBottomModePrompt = "workspace.bottom.mode.prompt"
+        static let workspaceBottomModeTerminal = "workspace.bottom.mode.terminal"
+        static let workspaceTerminalContainer = "workspace.terminal.container"
+        static let workspaceTerminalSurface = "workspace.terminal.surface"
 
         // Поповер выбора моделей когнитивного модуля
         static let workspaceModelPopover = "workspace.models.popover"

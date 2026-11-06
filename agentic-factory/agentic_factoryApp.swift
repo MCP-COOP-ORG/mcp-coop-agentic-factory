@@ -11,6 +11,7 @@ import SwiftUI
 @main
 struct agentic_factoryApp: App {
     @FocusedValue(\.sidebarCommandHandler) private var sidebarCommandHandler
+    @FocusedValue(\.workspaceCommandHandler) private var workspaceCommandHandler
 
     init() {
         AppSystemDefaults.configureToolTipDelay()
@@ -29,6 +30,12 @@ struct agentic_factoryApp: App {
                 }
                 .keyboardShortcut(AppShortcuts.searchKey, modifiers: .command)
                 .disabled(sidebarCommandHandler == nil)
+
+                Button(AppStrings.workspaceInputModeToggleMenuTitle) {
+                    workspaceCommandHandler?.toggleBottomInputMode()
+                }
+                .keyboardShortcut(AppShortcuts.toggleTerminalKey, modifiers: .command)
+                .disabled(workspaceCommandHandler == nil)
             }
         }
 #endif

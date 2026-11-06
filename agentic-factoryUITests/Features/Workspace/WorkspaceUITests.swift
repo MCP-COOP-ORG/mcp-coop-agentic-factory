@@ -268,4 +268,57 @@ final class WorkspaceUITests: BaseUITestCase {
             "По клику на кнопку селектора ветки / Worktree должен открываться поповер режима рабочей области"
         )
     }
+
+    /// Проверяет переключатель режимов нижней панели Workspace `[Промпт | Терминал]` (AC-2, AC-3):
+    /// 1. Присутствие переключателя `workspaceBottomModePicker` справа над карточкой ввода с кнопками `workspaceBottomModePrompt` и `workspaceBottomModeTerminal`.
+    /// 2. По умолчанию отображается карточка промпта `workspacePromptContainer`.
+    /// 3. Переключение в режим терминала кликом по кнопке `workspaceBottomModeTerminal` скрывает `workspacePromptContainer` и отображает `workspaceTerminalContainer` с фиксированной высотой ~220pt (`UITestTokens.Metrics.promptMaxHeight`).
+    /// 4. Переключение обратно в режим промпта кликом по `workspaceBottomModePrompt` возвращает `workspacePromptContainer`.
+    @MainActor
+    func testWorkspaceBottomInputModeTogglePromptAndTerminal() throws {
+        let app = launchApp()
+
+        let modePicker = app.descendants(matching: .any)[UITestTokens.IDs.workspaceBottomModePicker].firstMatch
+        let promptModeButton = app.buttons[UITestTokens.IDs.workspaceBottomModePrompt].firstMatch
+        let terminalModeButton = app.buttons[UITestTokens.IDs.workspaceBottomModeTerminal].firstMatch
+        let promptContainer = app.descendants(matching: .any)[UITestTokens.IDs.workspacePromptContainer].firstMatch
+        let terminalContainer = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTerminalContainer].firstMatch
+
+        XCTAssertTrue(
+            modePicker.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
+            "Компактный переключатель режима ввода [Промпт | Терминал] должен отображаться внизу Workspace"
+        )
+        XCTAssertTrue(promptModeButton.exists, "Кнопка режима Промпта должна присутствовать в переключателе")
+        XCTAssertTrue(terminalModeButton.exists, "Кнопка режима Терминала должна присутствовать в переключателе")
+
+        // 1. По умолчанию активен режим промпта: отображается композер промпта, контейнер терминала отсутствует
+        XCTAssertTrue(promptContainer.exists, "Контейнер композера промпта должен отображаться по умолчанию")
+        XCTAssertFalse(terminalContainer.exists, "Контейнер терминала не должен отображаться в режиме промпта")
+
+        // 2. Клик по кнопке терминала переключает нижний слот в режим терминала
+        terminalModeButton.click()
+
+        XCTAssertTrue(
+            terminalContainer.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "Контейнер терминала должен появиться после переключения в режим терминала"
+        )
+        XCTAssertFalse(promptContainer.exists, "Контейнер композера промпта должен скрываться в режиме терминала")
+
+        // Проверяем высоту карточки терминала (~220pt = promptMaxHeight)
+        XCTAssertEqual(
+            terminalContainer.frame.height,
+            UITestTokens.Metrics.promptMaxHeight,
+            accuracy: UITestTokens.Metrics.promptHeightTolerance,
+            "Высота карточки терминала должна составлять ~220pt (promptMaxHeight)"
+        )
+
+        // 3. Клик по кнопке промпта возвращает нижний слот в режим композера
+        promptModeButton.click()
+
+        XCTAssertTrue(
+            promptContainer.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "Контейнер композера промпта должен снова отображаться после возврата в режим промпта"
+        )
+        XCTAssertFalse(terminalContainer.exists, "Контейнер терминала должен скрыться после возврата в режим промпта")
+    }
 }
