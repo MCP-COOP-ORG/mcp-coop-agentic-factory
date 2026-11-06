@@ -161,15 +161,7 @@ public struct MacOSWorkspaceSystemService: WorkspaceSystemIntegrating {
     public func pickExternalIDEApplication() -> ExternalIDESelection? {
         if let testOverridePath = ProcessInfo.processInfo.environment[SandboxTokens.envKeyTestPickExternalIDEPath],
            !testOverridePath.isEmpty {
-            let testURL = URL(fileURLWithPath: testOverridePath)
-            let bundleID = Bundle(url: testURL)?.bundleIdentifier
-            let rawName = testURL.deletingPathExtension().lastPathComponent
-            let displayName = rawName.isEmpty ? testURL.lastPathComponent : rawName
-            return ExternalIDESelection(
-                bundleIdentifier: bundleID,
-                applicationPath: testURL.path,
-                displayName: displayName
-            )
+            return ExternalIDESelection(applicationURL: URL(fileURLWithPath: testOverridePath))
         }
         #if os(macOS)
         let panel = NSOpenPanel()
@@ -177,18 +169,14 @@ public struct MacOSWorkspaceSystemService: WorkspaceSystemIntegrating {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.directoryURL = URL(
+            fileURLWithPath: KnownExternalIDE.systemApplicationsDirectoryPath,
+            isDirectory: true
+        )
         guard panel.runModal() == .OK, let selectedURL = panel.url else {
             return nil
         }
-        let bundleID = Bundle(url: selectedURL)?.bundleIdentifier
-        let rawName = selectedURL.deletingPathExtension().lastPathComponent
-        let displayName = rawName.isEmpty ? selectedURL.lastPathComponent : rawName
-        return ExternalIDESelection(
-            bundleIdentifier: bundleID,
-            applicationPath: selectedURL.path,
-            displayName: displayName
-        )
+        return ExternalIDESelection(applicationURL: selectedURL)
         #else
         return nil
         #endif

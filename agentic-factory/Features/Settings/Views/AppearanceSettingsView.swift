@@ -71,28 +71,26 @@ struct AppearanceSettingsView: View {
 
             SettingsRowView(title: AppStrings.settingsExternalIDELabel) {
                 Menu {
-                    Button(action: selectNone) {
-                        if selectedIDE == nil {
-                            Label(AppStrings.settingsExternalIDENone, systemImage: AppSymbols.checkmark)
-                        } else {
-                            Text(AppStrings.settingsExternalIDENone)
-                        }
-                    }
+                    ideMenuOptionButton(
+                        title: AppStrings.settingsExternalIDENone,
+                        isSelected: selectedIDE == nil,
+                        action: { applySelectedIDE(nil) }
+                    )
 
                     ForEach(displayedIDEs) { ide in
-                        Button(action: { selectIDE(ide) }) {
-                            if selectedIDE?.applicationPath == ide.applicationPath {
-                                Label(ide.displayName, systemImage: AppSymbols.checkmark)
-                            } else {
-                                Text(ide.displayName)
-                            }
-                        }
+                        ideMenuOptionButton(
+                            title: ide.displayName,
+                            isSelected: selectedIDE?.applicationPath == ide.applicationPath,
+                            action: { applySelectedIDE(ide) }
+                        )
                     }
 
                     Divider()
 
                     Button(AppStrings.settingsExternalIDEChooseApp) {
-                        chooseCustomApplication()
+                        if let picked = systemService.pickExternalIDEApplication() {
+                            applySelectedIDE(picked)
+                        }
                     }
                 } label: {
                     Text(selectedIDE?.displayName ?? AppStrings.settingsExternalIDENone)
@@ -106,21 +104,23 @@ struct AppearanceSettingsView: View {
         }
     }
 
-    private func selectNone() {
-        selectedIDE = nil
-        profileStore.externalIDE = nil
+    private func ideMenuOptionButton(
+        title: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            if isSelected {
+                Label(title, systemImage: AppSymbols.checkmark)
+            } else {
+                Text(title)
+            }
+        }
     }
 
-    private func selectIDE(_ ide: ExternalIDESelection) {
+    private func applySelectedIDE(_ ide: ExternalIDESelection?) {
         selectedIDE = ide
         profileStore.externalIDE = ide
-    }
-
-    private func chooseCustomApplication() {
-        if let picked = systemService.pickExternalIDEApplication() {
-            selectedIDE = picked
-            profileStore.externalIDE = picked
-        }
     }
 
     private func refreshState() {

@@ -63,11 +63,11 @@ Every agent working on any slice of this feature MUST read this specification to
 * Clicking any file row in the Working Tree section of `Inspector -> Changes` (`AgentChangesView`) opens a centered modal sheet/card (`AgentDiffViewerModalView`) scaled relative to the parent window (`diffViewerModalParentScale = 0.84`, min `720×520pt`), styled consistently with `SettingsModalView`.
 * Inside the modal, a single vertical `ScrollView` + `ScrollViewReader` renders file diff cards (`AgentDiffFileCardView`) for **all** currently uncommitted working-tree files in alphabetical order (`A -> Z` by `relativePath`), **regardless** of which filter (`All / Added / Modified / Deleted`) is active in the `Inspector -> Changes` sort bar.
 * The bottom `Unpushed Commits` section in `Inspector -> Changes` remains non-clickable and is never included in the modal.
-* When the modal opens, `ScrollViewReader` automatically scrolls to and centers (`anchor: .center`) the card corresponding to the clicked `AgentChangedFileItem.id`, while allowing the user to freely scroll up and down through all other changed files.
+* When the modal opens, **only the clicked file card (`initialFocusedFileID`) is expanded** and its diff document is loaded immediately (`loadDiffIfNeeded`), while all other file cards start collapsed as lightweight headers and load their diffs `on-demand` when expanded. `ScrollViewReader` automatically scrolls the clicked card to the top (`anchor: .top`).
 
 ### `AC-2` (Per-File Card Header, Collapse Disclosure & Per-File Actions)
 * Each file card (`AgentDiffFileCardView`) in the stream has a header containing (from leading to trailing):
-  1. Disclosure chevron button (`▼ / ▶`) toggling collapse/expansion of that file's diff body (expanded by default, managed via shared `InspectorGroupExpansionState<String>`).
+  1. Disclosure chevron button (`▼ / ▶`) toggling collapse/expansion of that file's diff body (managed via shared `InspectorGroupExpansionState<String>`, triggering on-demand diff loading when expanded).
   2. Xcode Source Control status badge (`A` / `M` / `D` via `fileItem.kind.styledStatusIcon`).
   3. Relative file path (`fileItem.relativePath`) rendered via `AppTruncatedTextView` with middle truncation and automatic tooltip.
   4. Shared `AgentDiffLineStatsPairView(item: fileItem)` (`+N / -M`).

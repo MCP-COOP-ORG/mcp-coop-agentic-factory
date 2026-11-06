@@ -14,7 +14,6 @@ nonisolated public enum AgentDiffTextSyntaxTokens {
     public static let lineNumberPadCharacter: Character = " "
     public static let columnSeparator = " "
     public static let prefixTrailingSeparator = "  "
-    public static let newlineSeparator = "\n"
 }
 
 /// Адаптер темы оформления для формирования `NSAttributedString` ханка диффа и конфигурации `STTextView` (`100% DRY`).
@@ -65,29 +64,6 @@ public enum AgentDiffTextViewThemeAdapter {
             lineResult.append(NSAttributedString(string: codeSegment, attributes: codeAttributes))
             return lineResult
         }
-    }
-
-    /// Формирует объединённую атрибутированную строку (`NSAttributedString`) для массива строк одного ханка (`[AgentDiffLine]`).
-    public static func makeAttributedString(
-        for lines: [AgentDiffLine],
-        in theme: any ThemePalette
-    ) -> NSAttributedString {
-        let lineStrings = makeLineAttributedStrings(for: lines, in: theme)
-        let result = NSMutableAttributedString()
-        let metrics = theme.dimensions.diffViewer
-        let font = NSFont.monospacedSystemFont(ofSize: metrics.codeFontSize, weight: .regular)
-        let newlineAttr = NSAttributedString(
-            string: AgentDiffTextSyntaxTokens.newlineSeparator,
-            attributes: [.font: font]
-        )
-
-        for (index, lineString) in lineStrings.enumerated() {
-            result.append(lineString)
-            if index < (lineStrings.count - 1) {
-                result.append(newlineAttr)
-            }
-        }
-        return result
     }
 
     /// Возвращает цвет полноширинной фоновой заливки строки диффа в `STTextView` (`nil` для неизменённого контекста).

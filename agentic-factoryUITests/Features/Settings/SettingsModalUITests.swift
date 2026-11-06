@@ -76,11 +76,16 @@ final class SettingsModalUITests: BaseUITestCase {
         warmGraphiteThemeButton.click()
         systemThemeButton.click()
 
-        // Проверяем наличие системного дропдауна выбора языка
+        // Проверяем наличие системного дропдауна выбора языка и меню внешней IDE (AC-6)
         let languagePicker = app.popUpButtons[UITestTokens.IDs.settingsLanguagePicker].firstMatch
         XCTAssertTrue(
             languagePicker.exists,
             "В разделе Appearance должен отображаться системный дропдаун выбора языка"
+        )
+        let externalIDEPicker = app.descendants(matching: .any)[UITestTokens.IDs.settingsExternalIDEPicker].firstMatch
+        XCTAssertTrue(
+            externalIDEPicker.exists,
+            "В разделе Appearance должен отображаться дропдаун выбора внешней IDE (AC-6)"
         )
 
         // Переходим во вкладку Models в подгруппе Settings (AC-3)

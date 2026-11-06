@@ -66,6 +66,60 @@ struct AgentDiffViewerViewModelTests {
         #expect(vm.isFileExpanded("Sources/Core/AlphaService.swift"))
     }
 
+    @Test("AC-1 & AC-2: configure collapses all cards except focused file and loads diffs on-demand")
+    func configureExpandsOnlyFocusedFileAndLoadsOnDemand() async throws {
+        let fileA = AgentChangedFileItem(
+            directoryPath: "Sources/Core",
+            fileName: "AlphaService.swift",
+            kind: .added,
+            addedLines: 2,
+            deletedLines: 0
+        )
+        let fileB = AgentChangedFileItem(
+            directoryPath: "Sources/UI",
+            fileName: "ZetaView.swift",
+            kind: .modified,
+            addedLines: 1,
+            deletedLines: 1
+        )
+        let placeholders = [
+            AgentFileDiffDocument(fileItem: fileA, segments: []),
+            AgentFileDiffDocument(fileItem: fileB, segments: [])
+        ]
+
+        var requestedPaths: [String] = []
+        let vm = AgentDiffViewerViewModel()
+        vm.onLoadFileDiff = { item in
+            requestedPaths.append(item.relativePath)
+            return AgentFileDiffDocument.build(
+                for: item,
+                oldLines: ["old"],
+                newLines: ["new"]
+            )
+        }
+
+        vm.configure(
+            documents: placeholders,
+            initialFocusedFileID: fileB.id,
+            externalIDE: nil
+        )
+
+        #expect(!vm.isFileExpanded("Sources/Core/AlphaService.swift"))
+        #expect(vm.isFileExpanded("Sources/UI/ZetaView.swift"))
+
+        vm.loadInitialFocusedFileDiff()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(requestedPaths == ["Sources/UI/ZetaView.swift"])
+        #expect(!vm.documents[1].segments.isEmpty)
+        #expect(vm.documents[0].segments.isEmpty)
+
+        // Разворачиваем первый файл: дифф подгружается on-demand
+        vm.toggleFileExpansion("Sources/Core/AlphaService.swift")
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(requestedPaths == ["Sources/UI/ZetaView.swift", "Sources/Core/AlphaService.swift"])
+        #expect(!vm.documents[0].segments.isEmpty)
+    }
+
     @Test("AC-5: Reverting single file removes its card and auto-dismisses modal when last file is reverted")
     func revertSingleFileAutoDismissesWhenEmpty() async {
         let rawDocs = makeSampleDocuments()
@@ -153,8 +207,8 @@ struct AgentDiffViewerViewModelTests {
         #expect(openedIDE == cursorIDE)
     }
 
-    @Test("AC-3: AgentDiffTextViewThemeAdapter formats left line numbers and prefixes in NSAttributedString")
-    func themeAdapterFormatsAttributedString() {
+    @Test("AC-3: AgentDiffTextViewThemeAdapter formats left line numbers and prefixes in per-line NSAttributedString array")
+    func themeAdapterFormatsLineAttributedStrings() {
         let theme = WarmGraphiteTheme()
         let lines = [
             AgentDiffLine(kind: .context, oldLineNumber: 1, newLineNumber: 1, text: "import SwiftUI"),
@@ -162,9 +216,10 @@ struct AgentDiffViewerViewModelTests {
             AgentDiffLine(kind: .added, oldLineNumber: nil, newLineNumber: 2, text: "let new = 2")
         ]
 
-        let attributed = AgentDiffTextViewThemeAdapter.makeAttributedString(for: lines, in: theme)
-        #expect(attributed.string.contains("+  let new = 2"))
-        #expect(attributed.string.contains("-  let old = 1"))
+        let lineStrings = AgentDiffTextViewThemeAdapter.makeLineAttributedStrings(for: lines, in: theme)
+        #expect(lineStrings.count == 3)
+        #expect(lineStrings[1].string.contains("-  let old = 1"))
+        #expect(lineStrings[2].string.contains("+  let new = 2"))
     }
 
     @Test("AC-1 & AC-3: AgentDiffViewerModalView lays out inside NSHostingView without layout loops even on 3000-line files")

@@ -610,17 +610,16 @@ nonisolated public struct AgentFileDiffDocument: Identifiable, Sendable, Equatab
         let oldCount = oEnd - oStart
         let newCount = nEnd - nStart
         if oldCount + newCount <= maxMyersWindowLineCount {
-            let oldWindow = Array(oldLines[oStart..<oEnd])
-            let newWindow = Array(newLines[nStart..<nEnd])
-            let diff = newWindow.difference(from: oldWindow)
-            for change in diff {
-                switch change {
-                case let .remove(offset, _, _):
-                    removedOld.insert(oStart + offset + 1)
-                case let .insert(offset, _, _):
-                    insertedNew.insert(nStart + offset + 1)
-                }
-            }
+            applyWindowMyersDiff(
+                oldLines: oldLines,
+                oldStart: oStart,
+                oldEnd: oEnd,
+                newLines: newLines,
+                newStart: nStart,
+                newEnd: nEnd,
+                removedOld: &removedOld,
+                insertedNew: &insertedNew
+            )
             return
         }
 
@@ -665,17 +664,16 @@ nonisolated public struct AgentFileDiffDocument: Identifiable, Sendable, Equatab
         }
 
         guard !anchors.isEmpty else {
-            let oldWindow = Array(oldLines[oStart..<oEnd])
-            let newWindow = Array(newLines[nStart..<nEnd])
-            let diff = newWindow.difference(from: oldWindow)
-            for change in diff {
-                switch change {
-                case let .remove(offset, _, _):
-                    removedOld.insert(oStart + offset + 1)
-                case let .insert(offset, _, _):
-                    insertedNew.insert(nStart + offset + 1)
-                }
-            }
+            applyWindowMyersDiff(
+                oldLines: oldLines,
+                oldStart: oStart,
+                oldEnd: oEnd,
+                newLines: newLines,
+                newStart: nStart,
+                newEnd: nEnd,
+                removedOld: &removedOld,
+                insertedNew: &insertedNew
+            )
             return
         }
 
@@ -714,6 +712,29 @@ nonisolated public struct AgentFileDiffDocument: Identifiable, Sendable, Equatab
                 removedOld: &removedOld,
                 insertedNew: &insertedNew
             )
+        }
+    }
+
+    private static func applyWindowMyersDiff(
+        oldLines: [String],
+        oldStart: Int,
+        oldEnd: Int,
+        newLines: [String],
+        newStart: Int,
+        newEnd: Int,
+        removedOld: inout Set<Int>,
+        insertedNew: inout Set<Int>
+    ) {
+        let oldWindow = Array(oldLines[oldStart..<oldEnd])
+        let newWindow = Array(newLines[newStart..<newEnd])
+        let diff = newWindow.difference(from: oldWindow)
+        for change in diff {
+            switch change {
+            case let .remove(offset, _, _):
+                removedOld.insert(oldStart + offset + 1)
+            case let .insert(offset, _, _):
+                insertedNew.insert(newStart + offset + 1)
+            }
         }
     }
 }

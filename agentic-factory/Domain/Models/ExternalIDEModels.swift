@@ -3,13 +3,19 @@
 //  MCP Coop: Agentic Factory
 //  Domain/Models
 //  Чистые доменные модели конфигурации внешних IDE разработчика (Xcode, Cursor, VS Code, Windsurf, Zed, Antigravity)
-//  для открытия файлов и рабочих областей рабочей директории (Clean Architecture / SOLID / Zero Magic Strings)
+//  для открытия файлов и рабочих областей рабочей директории (Clean Architecture / SOLID / DRY / Zero Magic Strings)
 //
 
 import Foundation
 
 /// Каталог известных внешних сред разработки (IDE) на платформе macOS, поддерживаемых из коробки.
 nonisolated public enum KnownExternalIDE: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
+    /// Системная директория приложений macOS.
+    public static let systemApplicationsDirectoryPath = "/Applications"
+    /// Расширение пакета приложения macOS.
+    public static let applicationBundleExtension = "app"
+    private static let visualStudioCodeBundleName = "Visual Studio Code"
+
     /// Apple Xcode IDE.
     case xcode = "com.apple.dt.Xcode"
     /// Cursor AI IDE.
@@ -47,22 +53,21 @@ nonisolated public enum KnownExternalIDE: String, CaseIterable, Identifiable, Se
         }
     }
 
+    /// Имя бандла `.app` в директории `/Applications` (`100% DRY`).
+    private var applicationBundleBaseName: String {
+        switch self {
+        case .vsCode:
+            return Self.visualStudioCodeBundleName
+        case .xcode, .cursor, .windsurf, .zed, .antigravity:
+            return displayName
+        }
+    }
+
     /// Список стандартных путей установки приложения в файловой системе macOS.
     public var defaultApplicationPaths: [String] {
-        switch self {
-        case .xcode:
-            return ["/Applications/Xcode.app"]
-        case .cursor:
-            return ["/Applications/Cursor.app"]
-        case .vsCode:
-            return ["/Applications/Visual Studio Code.app"]
-        case .windsurf:
-            return ["/Applications/Windsurf.app"]
-        case .zed:
-            return ["/Applications/Zed.app"]
-        case .antigravity:
-            return ["/Applications/Antigravity.app"]
-        }
+        [
+            "\(Self.systemApplicationsDirectoryPath)/\(applicationBundleBaseName).\(Self.applicationBundleExtension)"
+        ]
     }
 }
 
@@ -95,5 +100,17 @@ nonisolated public struct ExternalIDESelection: Identifiable, Sendable, Equatabl
         self.bundleIdentifier = knownIDE.bundleIdentifier
         self.applicationPath = applicationPath ?? knownIDE.defaultApplicationPaths.first ?? ""
         self.displayName = knownIDE.displayName
+    }
+
+    /// Инициализатор из файлового `URL` выбранного пользователем пакета `.app` (`100% DRY`).
+    public init(applicationURL: URL) {
+        let bundleID = Bundle(url: applicationURL)?.bundleIdentifier
+        let rawName = applicationURL.deletingPathExtension().lastPathComponent
+        let resolvedDisplayName = rawName.isEmpty ? applicationURL.lastPathComponent : rawName
+        self.init(
+            bundleIdentifier: bundleID,
+            applicationPath: applicationURL.path,
+            displayName: resolvedDisplayName
+        )
     }
 }

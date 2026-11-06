@@ -134,17 +134,19 @@ public struct AgentDiffViewerModalView: View {
                 threshold: theme.dimensions.layoutSubpixelThreshold
             )
             .onAppear {
-                DispatchQueue.main.async {
-                    scrollProxy.scrollTo(viewModel.initialFocusedFileID, anchor: .top)
-                }
+                scrollToFocusedFile(using: scrollProxy)
             }
             .onChange(of: viewModel.documentLoadGeneration) { _, _ in
-                DispatchQueue.main.async {
-                    scrollProxy.scrollTo(viewModel.initialFocusedFileID, anchor: .top)
-                }
+                scrollToFocusedFile(using: scrollProxy)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func scrollToFocusedFile(using scrollProxy: ScrollViewProxy) {
+        DispatchQueue.main.async {
+            scrollProxy.scrollTo(viewModel.initialFocusedFileID, anchor: .top)
+        }
     }
 
     // MARK: - Нижний глобальный футер (AC-4, AC-5 / 100% DRY через AgentDiffActionPillButton)
