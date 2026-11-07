@@ -2,12 +2,12 @@
 //  WorkspaceTechStackScanner.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/ContextGraph/TechStack
-//  Гибридный детектор тех-стека: каталог 575+ сигнатур (@specfy + linguist + Apple SDK) + Open-World авто-дискавери пакетов и import (OCP / SRP / Sendable / Zero Magic)
+//  Высокосигнальный детектор технологического стека по каталогу 577 сигнатур (@specfy + linguist + Apple SDK) без транзитивного и системного шума (OCP / SRP / Sendable / Zero Magic)
 //
 
 import Foundation
 
-/// Сканер технологического стека рабочей области: объединяет каталог `TechStackSignatureRule` и прямое Open-World извлечение из манифестов и AST `import`.
+/// Сканер технологического стека рабочей области: сопоставляет проект с полным каталогом `TechStackSignatureRule`, отсекая скрытые папки, единичные скрипты (`< 2%`), транзитивные под-зависимости и системный шум.
 nonisolated public struct WorkspaceTechStackScanner: Sendable {
     private let signatures: [TechStackSignatureRule]
 
@@ -15,132 +15,128 @@ nonisolated public struct WorkspaceTechStackScanner: Sendable {
         self.signatures = signatures
     }
 
+    /// Выполняет анализ проекта по высокоуровневым категориям технологий (`.language`, `.uiFramework`, `.dependency`, `.database`, `.testing`).
     public func scanTechStack(
         projectRootURL: URL,
         importCountsByModule: [String: Int],
         fileManager: FileManager = .default
     ) -> [TechStackItemDescriptor] {
         let inventory = collectWorkspaceInventory(in: projectRootURL, fileManager: fileManager)
-        let manifestPackages = TechStackManifestDependencyExtractor.extractPackages(from: inventory.manifestContents)
-        let packagesByID = Dictionary(uniqueKeysWithValues: manifestPackages.map { ($0.id, $0) })
-
+        let totalLanguageFiles = computeTotalLanguageFiles(inventory: inventory)
         var detected: [TechStackItemDescriptor] = []
-        var consumedImports: Set<String> = []
-        var consumedPkgIDs: Set<String> = []
 
         for rule in signatures {
-            if let match = matchRule(rule, inventory: inventory, importCounts: importCountsByModule, packagesByID: packagesByID) {
-                detected.append(TechStackItemDescriptor(id: rule.id, name: rule.name, category: rule.category, evidenceSummary: match.evidence))
-                consumedImports.formUnion(match.matchedImports)
-                consumedPkgIDs.formUnion(match.matchedPackageIDs)
+            guard rule.category.isPrimaryStackCategory,
+                  !TechStackTokens.lowLevelGraphicsRuleIDs.contains(rule.id) else {
+                continue
             }
-        }
-
-        for pkg in manifestPackages where !consumedPkgIDs.contains(pkg.id) {
-            detected.append(
-                TechStackItemDescriptor(
-                    id: "\(TechStackTokens.packageIDPrefix)\(pkg.id)",
-                    name: pkg.displayName,
-                    category: .dependency,
-                    evidenceSummary: pkg.formattedEvidence
+            if let evidence = matchRule(
+                rule,
+                inventory: inventory,
+                importCounts: importCountsByModule,
+                totalLanguageFiles: totalLanguageFiles
+            ) {
+                detected.append(
+                    TechStackItemDescriptor(
+                        id: rule.id,
+                        name: rule.name,
+                        category: rule.category,
+                        evidenceSummary: evidence
+                    )
                 )
-            )
-        }
-
-        for (moduleName, count) in importCountsByModule where count > 0 && !consumedImports.contains(moduleName) {
-            guard !moduleName.contains(TechStackTokens.underscoreMarker) else { continue }
-            let suffix = count == 1 ? TechStackTokens.singleFileEvidenceSuffix : TechStackTokens.filesEvidenceSuffix
-            detected.append(
-                TechStackItemDescriptor(
-                    id: "\(TechStackTokens.importIDPrefix)\(moduleName.lowercased())",
-                    name: moduleName,
-                    category: .systemFramework,
-                    evidenceSummary: "\(TechStackTokens.importsEvidencePrefix)\(moduleName) (\(count)\(suffix))"
-                )
-            )
+            }
         }
 
         return detected.sorted { ($0.category.sortOrder, $0.name) < ($1.category.sortOrder, $1.name) }
     }
 
+    // MARK: - Private Inventory & Matching
+
     private struct WorkspaceInventory {
         var extensionCounts: [String: Int] = [:]
         var filenames: Set<String> = []
         var relativePaths: Set<String> = []
-        var manifestContents: [String: String] = [:]
-    }
-
-    private struct RuleMatchResult {
-        let evidence: String
-        let matchedImports: [String]
-        let matchedPackageIDs: [String]
+        var directManifestContents: [String: String] = [:]
     }
 
     private func collectWorkspaceInventory(in rootURL: URL, fileManager: FileManager) -> WorkspaceInventory {
         var inv = WorkspaceInventory()
         let stdRoot = rootURL.standardizedFileURL.path
         let prefix = stdRoot.hasSuffix(SandboxTokens.pathSeparator) ? stdRoot : stdRoot + SandboxTokens.pathSeparator
+
         guard let enumerator = fileManager.enumerator(
-            at: rootURL, includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey], options: []
+            at: rootURL,
+            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey],
+            options: [.skipsHiddenFiles]
         ) else { return inv }
 
         for case let url as URL in enumerator {
             let name = url.lastPathComponent
-            if AgentToolTokens.ignoredSearchDirectories.contains(name) { enumerator.skipDescendants(); continue }
+            if AgentToolTokens.ignoredSearchDirectories.contains(name) {
+                enumerator.skipDescendants()
+                continue
+            }
             let relPath = url.standardizedFileURL.path.replacingOccurrences(of: prefix, with: "")
             inv.relativePaths.insert(relPath)
             inv.filenames.insert(name)
+
             let ext = url.pathExtension.lowercased()
-            if !ext.isEmpty { inv.extensionCounts[ext, default: 0] += 1 }
-            if TechStackTokens.manifestFileNames.contains(name), let text = try? String(contentsOf: url, encoding: .utf8) {
-                inv.manifestContents[relPath] = text
+            if !ext.isEmpty {
+                inv.extensionCounts[ext, default: 0] += 1
+            }
+            if TechStackTokens.directManifestFileNames.contains(name),
+               let text = try? String(contentsOf: url, encoding: .utf8) {
+                inv.directManifestContents[relPath] = text
             }
         }
         return inv
+    }
+
+    private func computeTotalLanguageFiles(inventory: WorkspaceInventory) -> Int {
+        var total = 0
+        for rule in signatures where rule.category == .language {
+            let extCount = rule.extensions.reduce(0) { $0 + (inventory.extensionCounts[$1.lowercased()] ?? 0) }
+            let fileCount = rule.filenames.filter { inventory.filenames.contains($0) }.count
+            total += extCount + fileCount
+        }
+        return max(1, total)
     }
 
     private func matchRule(
         _ rule: TechStackSignatureRule,
         inventory: WorkspaceInventory,
         importCounts: [String: Int],
-        packagesByID: [String: DiscoveredManifestPackage]
-    ) -> RuleMatchResult? {
-        let matchedImports = rule.imports.filter { (importCounts[$0] ?? 0) > 0 }
-        let matchedPkgIDs = rule.packageKeywords.map { $0.lowercased() }.filter { packagesByID[$0] != nil }
-
-        if let firstImport = matchedImports.first, let count = importCounts[firstImport] {
-            let suffix = count == 1 ? TechStackTokens.singleFileEvidenceSuffix : TechStackTokens.filesEvidenceSuffix
-            if let pkgID = matchedPkgIDs.first ?? (packagesByID[rule.id] != nil ? rule.id : nil), let pkg = packagesByID[pkgID] {
-                return RuleMatchResult(
-                    evidence: "\(pkg.formattedEvidence)\(TechStackTokens.bulletSeparator)\(TechStackTokens.importsEvidencePrefix)\(firstImport)",
-                    matchedImports: matchedImports, matchedPackageIDs: [pkgID]
-                )
+        totalLanguageFiles: Int
+    ) -> String? {
+        for imp in rule.imports {
+            if let count = importCounts[imp], count > 0 {
+                let suffix = count == 1 ? TechStackTokens.singleFileEvidenceSuffix : TechStackTokens.filesEvidenceSuffix
+                return "\(TechStackTokens.importsEvidencePrefix)\(imp) (\(count)\(suffix))"
             }
-            return RuleMatchResult(
-                evidence: "\(TechStackTokens.importsEvidencePrefix)\(firstImport) (\(count)\(suffix))",
-                matchedImports: matchedImports, matchedPackageIDs: matchedPkgIDs
-            )
         }
         for keyword in rule.packageKeywords {
-            if let pkg = packagesByID[keyword.lowercased()] {
-                return RuleMatchResult(evidence: pkg.formattedEvidence, matchedImports: [], matchedPackageIDs: [pkg.id])
-            }
-            if inventory.manifestContents.values.contains(where: { $0.localizedCaseInsensitiveContains(keyword) }) {
-                return RuleMatchResult(evidence: "\(TechStackTokens.manifestEvidencePrefix)\(keyword)", matchedImports: [], matchedPackageIDs: [])
+            if inventory.directManifestContents.values.contains(where: { $0.localizedCaseInsensitiveContains(keyword) }) {
+                return "\(TechStackTokens.manifestEvidencePrefix)\(keyword)"
             }
         }
         let extCount = rule.extensions.reduce(0) { $0 + (inventory.extensionCounts[$1.lowercased()] ?? 0) }
         if extCount > 0 {
+            if rule.category == .language && extCount * TechStackTokens.minLanguageShareReciprocal < totalLanguageFiles {
+                return nil
+            }
             let suffix = extCount == 1 ? TechStackTokens.singleFileEvidenceSuffix : TechStackTokens.filesEvidenceSuffix
-            return RuleMatchResult(evidence: "\(extCount)\(suffix)", matchedImports: [], matchedPackageIDs: [])
+            return "\(extCount)\(suffix)"
         }
         if let matchedFile = rule.filenames.first(where: { inventory.filenames.contains($0) }) {
-            return RuleMatchResult(evidence: matchedFile, matchedImports: [], matchedPackageIDs: [])
+            if rule.category == .language && TechStackTokens.minLanguageShareReciprocal < totalLanguageFiles {
+                return nil
+            }
+            return matchedFile
         }
         if let matchedSuffix = rule.pathSuffixes.first(where: { suffix in
             inventory.relativePaths.contains(where: { $0.hasSuffix(suffix) || $0.contains(suffix) })
         }) {
-            return RuleMatchResult(evidence: matchedSuffix, matchedImports: [], matchedPackageIDs: [])
+            return matchedSuffix
         }
         return nil
     }

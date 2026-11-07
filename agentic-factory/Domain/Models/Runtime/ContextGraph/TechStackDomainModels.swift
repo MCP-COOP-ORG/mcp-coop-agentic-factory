@@ -2,7 +2,7 @@
 //  TechStackDomainModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models/Runtime/ContextGraph
-//  Чистые доменные модели гибридного сканера технологического стека (@specfy/stack-analyser + linguist + Open-World Discovery) (Clean Architecture / OCP / SRP / Sendable / Zero Magic)
+//  Чистые доменные модели сканера технологического стека (@specfy/stack-analyser + linguist) (Clean Architecture / OCP / SRP / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -17,23 +17,17 @@ nonisolated public enum TechStackTokens: Sendable {
     public static let stackChipLabel = "Stack"
     public static let tooltipStackHeader = "\n\nTech Stack: "
     public static let commaSeparator = ", "
-    public static let evidenceOpenParen = " ("
-    public static let evidenceCloseParen = ")"
-    public static let categoryPrefixSeparator = ": "
 
     public static let filesEvidenceSuffix = " files"
     public static let singleFileEvidenceSuffix = " file"
     public static let importsEvidencePrefix = "import "
     public static let manifestEvidencePrefix = "manifest: "
-    public static let pathEvidencePrefix = "path: "
     public static let packageResolvedName = "Package.resolved"
     public static let packageJSONName = "package.json"
     public static let pinsKey = "pins", objectKey = "object", identityKey = "identity"
     public static let locationKey = "location", stateKey = "state", versionKey = "version", branchKey = "branch"
     public static let dependenciesKey = "dependencies", devDependenciesKey = "devDependencies"
     public static let gitSuffix = ".git", versionPrefix = "v"
-    public static let packageIDPrefix = "pkg:", importIDPrefix = "import:"
-    public static let bulletSeparator = " • ", underscoreMarker = "_"
 
     public static let xmlTechStackOpenTag = "  <tech_stack>"
     public static let xmlTechStackCloseTag = "  </tech_stack>"
@@ -43,9 +37,18 @@ nonisolated public enum TechStackTokens: Sendable {
     public static let xmlNameAttr = "\" name=\"", xmlCategoryAttr = "\" category=\""
     public static let xmlEvidenceAttr = "\" evidence=\"", xmlItemSelfClose = "\" />"
 
-    public static let manifestFileNames: Set<String> = [
-        "Package.swift", "Package.resolved", "project.pbxproj",
+    /// Только прямые манифесты проекта (без `Package.resolved`, чтобы не захватывать транзитивные под-зависимости).
+    public static let directManifestFileNames: Set<String> = [
+        "Package.swift", "project.pbxproj",
         "package.json", "Cargo.toml", "pyproject.toml", "requirements.txt", "pubspec.yaml", "go.mod"
+    ]
+
+    /// Минимальная доля файлов языка в проекте (`1 / 50 = 2%`), отсекающая единичные вспомогательные скрипты в крупных репозиториях (как в GitHub Linguist).
+    public static let minLanguageShareReciprocal: Int = 50
+
+    /// Низкоуровневые графические примитивы Apple SDK, которые импортируются ради базовых типов (`CGFloat`) и не являются отдельным UI-фреймворком.
+    public static let lowLevelGraphicsRuleIDs: Set<String> = [
+        "coregraphics", "coreimage", "coretext", "quartzcore", "apple-coregraphics", "apple-coreimage", "apple-coretext", "apple-quartzcore"
     ]
 }
 
@@ -67,23 +70,20 @@ nonisolated public enum TechStackCategory: String, Codable, Sendable, Equatable,
         case .uiFramework: 1
         case .systemFramework: 2
         case .dependency: 3
-        case .testing: 4
-        case .database: 5
+        case .database: 4
+        case .testing: 5
         case .infraTool: 6
         case .agenticRuntime: 7
         }
     }
 
-    public var displayTitle: String {
+    /// Определяет, входит ли категория в чистый высокоуровневый список технологий проекта (без низкоуровневых системных импортов и служебных конфигов).
+    public var isPrimaryStackCategory: Bool {
         switch self {
-        case .language: "Language"
-        case .uiFramework: "UI"
-        case .systemFramework: "System"
-        case .dependency: "Package"
-        case .testing: "Testing"
-        case .database: "Database"
-        case .infraTool: "Infra"
-        case .agenticRuntime: "Agentic"
+        case .language, .uiFramework, .dependency, .database, .testing:
+            true
+        case .systemFramework, .infraTool, .agenticRuntime:
+            false
         }
     }
 }
@@ -136,7 +136,8 @@ nonisolated public struct TechStackItemDescriptor: Codable, Sendable, Equatable,
         self.evidenceSummary = evidenceSummary
     }
 
+    /// Чистое название технологии для тултипа чипа `Stack (N)` (как в GitHub Languages, без скобок и служебных префиксов).
     public var formattedChipLine: String {
-        "\(category.displayTitle)\(TechStackTokens.categoryPrefixSeparator)\(name)\(TechStackTokens.evidenceOpenParen)\(evidenceSummary)\(TechStackTokens.evidenceCloseParen)"
+        name
     }
 }
