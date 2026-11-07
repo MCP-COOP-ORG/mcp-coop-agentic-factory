@@ -1,13 +1,13 @@
 ---
 id: "module:core.sandbox"
 entityType: "Module"
-title: "Core Filesystem Boundary, Two-Tier Process Sandbox & Event-Sourced Session Store"
+title: "Process Sandbox & Session Store"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-04"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "sandbox", "seatbelt", "worktree", "apfs", "git", "changes-scanner", "jsonl", "event-sourcing", "keychain", "models"]
+tags: ["seatbelt", "path-canonicalizer", "worktree-snapshot", "changes-scanner", "diff-provider", "jsonl-store", "keychain"]
 source_files:
   - "agentic-factory/Core/Sandbox/Boundary/SandboxTokens.swift"
   - "agentic-factory/Core/Sandbox/Boundary/PathCanonicalizer.swift"
@@ -33,26 +33,46 @@ relations:
   - type: "IMPLEMENTS"
     target: "contract:runtime.sandbox"
   - type: "IMPLEMENTS"
+    target: "contract:runtime.llm-models"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.agent-manifest"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.session-workspace-inspector-persistence"
+  - type: "IMPLEMENTS"
     target: "contract:inspector.changes-worktree"
+  - type: "IMPLEMENTS"
+    target: "contract:inspector.diff-viewer-ide"
   - type: "IMPLEMENTS"
     target: "contract:inspector.artifacts-context"
   - type: "DEPENDS_ON"
     target: "module:domain"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-10-29.foundation-architecture"
   - type: "GOVERNED_BY"
     target: "decision:2026-11-02.runtime-sandbox-architecture"
   - type: "TESTED_BY"
     target: "module:tests.suite"
 ---
 
-# Module: `Core.Sandbox & SessionStore` (`module:core.sandbox`)
+# Module: Process Sandbox & Session Store (`module:core.sandbox`)
 
-## Responsibility
-Implements the zero-trust filesystem boundary (`PathCanonicalizer`, `ScratchWorkspaceProvider` with `0o700` POSIX permissions and empty directory cleanup, `SafeGitCommandRunner`, `WorkspaceSnapshotService` using `git worktree` or `Darwin.clonefile` APFS Copy-on-Write, and `WorkspaceChangesScanner` for `Inspector -> Changes`), two-tier child process isolation (`SeatbeltProfileBuilder`, `CleanEnvironmentBuilder`, `SandboxProcessRunner` + `MicroVMSandboxBackend`), hidden `~/.mcp-coop/` profile & project persistence (`AppProfileStore`, `ProjectConfigStore`), and append-only per-agent `JSONL` persistence (`JSONLSessionEventStore`, `SessionBlobStore` `> 64 KB` SHA-256 offloading, and `Synchronization.Mutex`-backed `AgentEventBus`).
+> Enforces the zero-trust filesystem boundary, Seatbelt child-process isolation, Git worktree and APFS snapshots, and append-only JSONL session persistence under `~/.mcp-coop/`.
 
-## Key Types
-* [`SandboxTokens`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Boundary/SandboxTokens.swift#L12-L315) — Single Source of Truth for the hidden `~/.mcp-coop/` profile hierarchy (`config/projects`, `config/plugins`, `logs`, `sandbox/profiles`, `sandbox/scratch`, `sandbox/worktrees`, `sessions`), `0o700` permissions, `64 KB` blob thresholds, `1 MB` diffable file limit, sterile Git flags/environment keys, `Clean ENV` keys, and `SHA-256` hex hashing.
-* [`PathCanonicalizer`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Boundary/PathCanonicalizer.swift#L13-L131) — Resolves symlinks and blocks path traversal (`../../`), symlink escapes, and write attempts targeting `.git/hooks`, `.git/config`, `.agents`, and `.env*` (`AC-2`, `AC-3`).
-* [`SafeGitCommandRunner`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Boundary/SafeGitCommandRunner.swift#L14-L115) & [`WorkspaceChangesScanner`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Boundary/WorkspaceChangesScanner.swift#L14-L639) — Executes `/usr/bin/git` with `GIT_TERMINAL_PROMPT=0`, `GIT_CONFIG_NOSYSTEM=1`, `--no-optional-locks`, `-c core.fsmonitor=false`, `-c diff.external=`, `-c core.pager=cat`, scans Git/APFS/Scratch changes (`Added / Modified / Deleted`, `+N / -M`), validates paths through `PathCanonicalizer`, and reports `WorkspaceChangeSecurityWarning` for `ProtectedPathPolicy` or symlink escapes.
-* [`ScratchWorkspaceProvider`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Boundary/ScratchWorkspaceProvider.swift#L12-L95) & [`WorkspaceSnapshotService`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Boundary/WorkspaceSnapshotService.swift#L14-L143) — Conforms to `ScratchWorkspaceProviding` & `WorkspaceSnapshotting`; provisions `0o700` `Scratch` sessions inside `~/.mcp-coop/sandbox/scratch/<sessionID>`, detects Git checkout metadata (`detectCheckoutMetadata`), and creates isolated session/subagent worktrees/APFS clones inside `~/.mcp-coop/sandbox/worktrees/` (`AC-3`, `AC-4`).
-* [`SeatbeltProfileBuilder`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Execution/SeatbeltProfileBuilder.swift#L16-L130), [`CleanEnvironmentBuilder`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Execution/CleanEnvironmentBuilder.swift#L13-L89), & [`SandboxProcessRunner`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Sandbox/Execution/SandboxProcessRunner.swift#L13-L150) — Generates `(version 1) (deny default) (import "bsd.sb") (deny network*) (allow file-map-executable)` profiles with POSIX `realpath` resolution, strips host environment secrets, and runs child processes inside `sandbox-exec` (`AC-5`, `AC-6`).
-* [`AgentEventBus`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/SessionStore/AgentEventBus.swift#L14-L98), [`SessionBlobStore`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/SessionStore/SessionBlobStore.swift#L25-L103), [`SessionArtifactStore`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/SessionStore/SessionArtifactStore.swift#L32-L512), [`JSONLSessionEventStore`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/SessionStore/JSONLSessionEventStore.swift#L13-L135), & [`ProjectConfigStore`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/SessionStore/ProjectConfigStore.swift#L12-L67) — Per-agent append-only `events-<agentCode>.jsonl` event store inside `~/.mcp-coop/sessions/<sessionID>/`, Zero-Trust `artifacts/<kind>/` quarantine store (`0o700` directories, `0o600` non-executable files, symlink `lstat` & secret path blocking, `<= 10 MB` cap), content-addressable `blobs/<sha256>.blob` store, `~/.mcp-coop/config/projects/<id>.json` project config store (`ProjectConfigStoring`), and CQRS `KnowledgeBaseIndexingSink` event bus (`AC-3`, `AC-4`, `AC-7`, `AC-8`).
+## 1. Architectural Responsibility
+- Implements the `Core` security boundary and persistence infrastructure for user profiles, agent catalogs, LLM credentials, and event-sourced sessions.
+- Isolates subagent workspaces using Git worktrees or APFS Copy-on-Write clones (`clonefile`), scans file changes, and computes unified diff hunks.
+- Blocks symlink escapes, path traversal (`../../`), secret file access (`.env*`), and host environment leakage via `PathCanonicalizer` and `sandbox-exec`.
+
+## 2. Key Subsystems & Types
+- **`PathCanonicalizer` & `SandboxTokens`** — Canonical `realpath` validator blocking symlink escapes and protected paths (`.git/hooks`, `.agents`, `.env*`), backed by `~/.mcp-coop/` path tokens.
+- **`SeatbeltProfileBuilder`, `CleanEnvironmentBuilder` & `SandboxProcessRunner`** — Generates deny-by-default Seatbelt SBPL profiles, strips host secret env vars, and executes child processes with timeout and `96 KB` output caps.
+- **`ScratchWorkspaceProvider` & `WorkspaceSnapshotService`** — Provisions `0o700` scratch directories and creates isolated Git worktrees or APFS clones for session and subagent checkouts.
+- **`SafeGitCommandRunner`, `WorkspaceChangesScanner`, `WorkspaceFileDiffProvider` & `WorkspaceChangesRevertService`** — Runs sterile `/usr/bin/git` commands to scan dirty files, compute unified diffs (`±3` context lines), and revert hunks or files.
+- **`JSONLSessionEventStore`, `SessionBlobStore` & `AgentEventBus`** — Per-agent append-only `events-<agentCode>.jsonl` log store, content-addressable `> 64 KB` SHA-256 blob offloading, and mutex-backed event bus.
+- **`SessionArtifactStore`** — Quarantines session artifacts inside `0o700` folders with `0o600` non-executable permissions, `lstat` symlink checks, and `10 MB` size limits.
+- **`AppProfileStore`, `ProjectConfigStore`, `AgentCatalogStore`, `ModelCatalogStore` & `MacOSKeychainService`** — Persists user preferences, project configs, AAIF agent manifests, LLM model catalogs, and Keychain API keys.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]]
+- **Depends On:** [[mod-domain]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

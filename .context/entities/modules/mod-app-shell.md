@@ -1,13 +1,13 @@
 ---
 id: "module:app.shell"
 entityType: "Module"
-title: "App Shell & Window Root Split Layout"
+title: "App Shell & Window Layout"
 layer: "AppShell"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-10-29"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swiftui", "window", "toolbar", "split-view"]
+tags: ["window-group", "root-split-view", "menu-commands", "toolbar", "environment-injection"]
 source_files:
   - "agentic-factory/agentic_factoryApp.swift"
   - "agentic-factory/ContentView.swift"
@@ -26,12 +26,22 @@ relations:
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Module: `AppShell` (`module:app.shell`)
+# Module: App Shell & Window Layout (`module:app.shell`)
 
-## Responsibility
-Manages the macOS `WindowGroup` entry point, hidden titlebar style, global keyboard shortcut bridge (`MenuCommandBridge`), custom horizontal split layout (`RootSplitView`), toolbar controls, and root environment injection for `ThemeManager` and `LanguageManager`.
+> Bootstraps the macOS application window, injects root theme and localization environments, wires global menu shortcuts, and coordinates the top-level split layout.
 
-## Key Types
-* [`agentic_factoryApp`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/agentic_factoryApp.swift#L12-L26) — App entry point and `CommandGroup` shortcut wiring (`⌘F`).
-* [`ContentView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/ContentView.swift#L12-L47) — Injects `.appTheme(activeTheme)`, `.environment(\.locale, activeLocale)`, `.preferredColorScheme`, and presents `SettingsModalView` sheet.
-* [`RootSplitView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/ContentView.swift#L52-L129) — Custom `HStack(spacing: 0)` rendering `SidebarView`, `AppDivider(.vertical)`, and `DetailView` in `.leading` or `.trailing` placement.
+## 1. Architectural Responsibility
+- Serves as the `AppShell` composition root, hosting the main `WindowGroup` with hidden titlebar styling and custom toolbar controls.
+- Injects reactive `ThemePalette`, `Locale`, and `ColorScheme` values into the SwiftUI environment hierarchy while managing modal presentation of `SettingsModalView`.
+- Enforces strict separation between window-level chrome and feature logic by delegating domain workflows to `SidebarView`, `WorkspaceSplitView`, and `MenuCommandBridge`.
+
+## 2. Key Subsystems & Types
+- **`agentic_factoryApp`** — Declares the application entry point, configures window toolbar style, and binds global `CommandGroup` keyboard shortcuts (`⌘F`).
+- **`MenuCommandBridge`** — Bridges AppKit menu bar commands to the active responder chain via `@FocusedValue(\.sidebarCommandHandler)`.
+- **`ContentView`** — Observes `ThemeManager` and `LanguageManager` singletons to apply live theme palettes, locale overrides, and settings sheet presentation.
+- **`RootSplitView`** — Renders the custom zero-spacing horizontal layout placing `SidebarView`, `AppDivider`, and `DetailView` on either the leading or trailing window edge.
+
+## 3. Graph Relations
+- **Implements / Exposes:** None
+- **Depends On:** [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]], [[mod-feature-sidebar]], [[mod-feature-detail-settings]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

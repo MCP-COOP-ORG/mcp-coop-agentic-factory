@@ -1,13 +1,13 @@
 ---
 id: "module:feature.detail-settings"
 entityType: "Module"
-title: "Settings Modal — General, Appearance, Dynamic Projects & Conversations"
+title: "Settings Modal Feature"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-03"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "settings", "general", "appearance", "models", "projects", "conversations"]
+tags: ["settings-modal", "model-catalog-ui", "theme-picker", "project-settings", "external-ide"]
 source_files:
   - "agentic-factory/Features/Settings/Views/SettingsModalView.swift"
   - "agentic-factory/Features/Settings/Views/GeneralSettingsView.swift"
@@ -20,6 +20,8 @@ source_files:
 relations:
   - type: "IMPLEMENTS"
     target: "contract:sidebar.projects-conversations"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.llm-models"
   - type: "DEPENDS_ON"
     target: "module:core.theme"
   - type: "DEPENDS_ON"
@@ -36,13 +38,23 @@ relations:
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Module: `Features.Settings` (`module:feature.detail-settings`)
+# Module: Settings Modal Feature (`module:feature.detail-settings`)
 
-## Responsibility
-Provides the 80%-scaled modal settings sheet (`SettingsModalView`) with extensible sidebar subgroups (`Settings`, dynamic `Projects`, `Not in Project`).
+> Presents the 80%-scaled modal settings sheet for configuring appearance, language, external IDEs, LLM model catalogs, and per-project resource settings.
 
-## Key Views, Models & Components
-* [`SettingsModalView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/SettingsModalView.swift#L14-L182) — Modal sheet scaled to `settingsParentScale` (`0.80`) with grouped left navigation (`viewModel.sidebarGroups`) reusing `SidebarActionRowButton`, supporting `initialSection` and dynamic `projects: [ProjectResourceConfig]` (`AC-8`).
-* [`SettingsSidebarGroupKind`, `SettingsSidebarGroup` & `SettingsSection`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Models/SettingsSection.swift#L14-L161) & [`SettingsViewModel`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/ViewModels/SettingsViewModel.swift#L16-L50) — Open-Closed subgroup architecture (`.settings` -> `[.general, .appearance]`, `.projects` -> `projects.map(SettingsSection.project)`, `.notInProject` -> `[.conversations]`).
-* [`GeneralSettingsView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/GeneralSettingsView.swift#L11-L16) & [`AppearanceSettingsView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Views/AppearanceSettingsView.swift#L12-L41) — Tab content views rendered below the centralized `SettingsPageHeaderView`.
-* [`SettingsPageHeaderView`, `SettingsSectionCardView` & `SettingsRowView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Components/SettingsSectionCardView.swift#L11-L73) & [`ThemeModePickerView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Settings/Components/ThemeModePickerView.swift#L12-L44) — Reusable settings header, card/row containers (reusing `AppSurfaceCardView`), and segmented icon picker built on `AppIconButton`.
+## 1. Architectural Responsibility
+- Implements the `Features` modal preferences coordinator (`SettingsModalView`) presented over the main window or deep-linked from a specific project row.
+- Organizes navigation into extensible sidebar subgroups (`Settings`, dynamic `Projects`, and `Not in Project`) with a single centralized page header (`SettingsPageHeaderView`).
+- Binds user changes directly to `ThemeManager`, `LanguageManager`, `AppProfileStoring`, `ModelCatalogStore`, and `MacOSKeychainService`.
+
+## 2. Key Subsystems & Types
+- **`SettingsModalView` & `SettingsViewModel`** — 80%-scaled modal container and `@MainActor @Observable` coordinator managing active section routing and dynamic project subgroups.
+- **`SettingsSection` & `SettingsSidebarGroup`** — Open-Closed navigation models defining static tabs (`.general`, `.appearance`, `.models`, `.conversations`) and dynamic `.project(ProjectResourceConfig)` entries.
+- **`AppearanceSettingsView` & `ThemeModePickerView`** — Configures theme mode (`.system`, `.light`, `.dark`), app language (`AppLanguage`), sidebar placement, and preferred external IDE (`ExternalIDEType`).
+- **`ModelsSettingsView`** — Hosts `AppModelCatalogTableView` and API key editors for OpenAI, Anthropic, Google, and local Ollama/LM Studio endpoints.
+- **`GeneralSettingsView`, `SettingsPageHeaderView` & `SettingsSectionCardView`** — Shared page header, card containers, and labeled preference rows.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-sidebar-projects-conversations]], [[con-runtime-llm-models]]
+- **Depends On:** [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]], [[mod-core-components]], [[mod-domain]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

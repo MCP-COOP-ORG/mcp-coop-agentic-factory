@@ -1,15 +1,14 @@
 ---
 id: "module:core.localization"
 entityType: "Module"
-title: "Core Localization & String Catalog"
+title: "Live Localization Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-10-29"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "localization", "xcstrings", "i18n", "persistence"]
+tags: ["language-manager", "xcstrings", "bcp47", "locale-bundle", "i18n"]
 source_files:
-  - "agentic-factory/Core/Persistence/AppProfileStore.swift"
   - "agentic-factory/Core/Localization/Manager/LanguageManager.swift"
   - "agentic-factory/Core/Localization/Models/AppLanguage.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings.swift"
@@ -26,13 +25,22 @@ relations:
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Module: `Core.Localization` (`module:core.localization`)
+# Module: Live Localization Engine (`module:core.localization`)
 
-## Responsibility
-Manages multi-language localization (`en`, `ru`) with automatic macOS system language detection (`AppLanguage.system`) by default, profile persistence via `AppProfileStore`, and instant in-app runtime switching via `LanguageManager`.
+> Manages English and Russian localization catalogs, automatic macOS language resolution, and instant in-app locale switching without requiring an application restart.
 
-## Key Types & Resources
-* [`LanguageManager`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Localization/Manager/LanguageManager.swift#L14-L74) — `@MainActor @Observable` manager resolving `activeLocale`, `activeBundle`, and localized strings while persisting `currentLanguage` via `AppProfileStoring`.
-* [`AppLanguage`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Localization/Models/AppLanguage.swift#L14-L38) — Enum (`.system`, `.english`, `.russian`) with BCP 47 identifiers.
-* [`AppStrings`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Localization/Models/AppStrings.swift#L13-L250) — Centralized strongly typed UI strings and tooltips.
-* [`Localizable.xcstrings`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Localizable.xcstrings) & [`Info.plist`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Info.plist) — String Catalog and App Store Connect bundle localization declarations.
+## 1. Architectural Responsibility
+- Provides the `Core` localization engine and centralized string token catalog for all UI labels, tooltips, and format strings.
+- Resolves `AppLanguage.system` against macOS preferred languages (`Locale.preferredLanguages`), updates `activeLocale` and `activeBundle` reactively, and persists user overrides via `AppProfileStoring`.
+- Guarantees 100% key parity between English (`en`) and Russian (`ru`) in `Localizable.xcstrings` with zero raw string literals in views.
+
+## 2. Key Subsystems & Types
+- **`LanguageManager`** — `@MainActor @Observable` service resolving the active `Locale` and `.lproj` resource bundle while persisting language selection.
+- **`AppLanguage`** — Strongly typed language enumeration (`.system`, `.english`, `.russian`) with BCP 47 locale identifiers and display titles.
+- **`AppStrings`** — Single Source of Truth namespace exposing localized strings, parameterized formatters, and accessibility labels across all domains.
+- **`Localizable.xcstrings` & `Info.plist`** — Xcode String Catalog and bundle localization metadata declaring supported English and Russian translations.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-localization-catalog]]
+- **Depends On:** None
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

@@ -1,15 +1,14 @@
 ---
 id: "module:core.theme"
 entityType: "Module"
-title: "Core Theme & Design Tokens"
+title: "Theme Engine & Design Tokens"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-01"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "theme", "design-tokens", "persistence"]
+tags: ["theme-manager", "theme-palette", "theme-dimensions", "typography", "sf-symbols"]
 source_files:
-  - "agentic-factory/Core/Persistence/AppProfileStore.swift"
   - "agentic-factory/Core/Theme/Manager/ThemeManager.swift"
   - "agentic-factory/Core/Theme/Models/AppDesignTokens.swift"
   - "agentic-factory/Core/Theme/Models/ThemePalette.swift"
@@ -29,14 +28,23 @@ relations:
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Module: `Core.Theme` (`module:core.theme`)
+# Module: Theme Engine & Design Tokens (`module:core.theme`)
 
-## Responsibility
-Owns the zero-hardcode design token system: semantic colors (`ThemePalette`, including surface, text, border, semantic status tokens `statusSuccess`, `statusInfo`, `statusWarning`, `statusError`, and `statusBadgeCutout`), zero-byte layout metric facade (`ThemeDimensions`, decomposed into 7 domain sub-structs `Common`, `Sidebar`, `Workspace`, `Prompt`, `Inspector`, `Settings`, `Preview` backed by `static let standard`), zero-byte typography facade (`ThemeTypography`), SF Symbols (`AppSymbols`), animations (`AppAnimations`), reactive theme switching (`ThemeManager`), and unified profile persistence (`AppProfileStore`).
+> Owns the zero-hardcode design token system for semantic colors, layout dimensions, typography, SF Symbols, animations, and KVO-backed macOS appearance resolution.
 
-## Key Types
-* [`AppProfileStore`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Persistence/AppProfileStore.swift#L11-L70) — Strongly typed `UserDefaults`-backed profile store (`AppProfileStoring`) persisting `themeType` and `language` with `.system` defaults.
-* [`ThemeManager`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Manager/ThemeManager.swift#L12-L54) — `@MainActor @Observable` manager resolving `LightTheme` or `WarmGraphiteTheme` from `ThemeType` and system `ColorScheme`, persisting changes via `AppProfileStoring`.
-* [`ThemePalette`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Models/ThemePalette.swift#L11-L390) — Semantic palette protocol, zero-byte `ThemeDimensions` (`MemoryLayout<ThemeDimensions>.size == 0`) with 7 static domain sub-structs (`Common`, `Sidebar`, `Workspace`, `Prompt`, `Inspector`, `Settings`, `Preview`), and zero-byte `ThemeTypography` (`MemoryLayout<ThemeTypography>.size == 0`).
-* [`AppSymbols` & `AppAnimations`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Models/AppDesignTokens.swift#L11-L160) — Centralized SF Symbol names (including `workspaceColumnHooks`, `workspaceColumnMCP`, `workspaceColumnModels`, `workspaceColumnRulesAndSkills`, and Xcode Source Control symbols `a.square.fill`, `m.square`, `d.square.fill`), animation curves, and opacity tokens.
-* [`WarmGraphiteTheme`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Themes/WarmGraphiteTheme.swift#L10-L38) & [`LightTheme`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Theme/Themes/LightTheme.swift#L10-L38) — Concrete dark and light palettes inheriting `dimensions` and `typography` via protocol extension defaults.
+## 1. Architectural Responsibility
+- Provides the `Core` design system contract (`ThemePalette`) and reactive theme manager (`ThemeManager`) injected at the root of the SwiftUI hierarchy.
+- Resolves `.system` appearance via KVO on `NSApp.effectiveAppearance` rather than `@Environment(\.colorScheme)` to avoid `.preferredColorScheme` override loops on macOS.
+- Enforces zero runtime memory overhead for layout and font tokens through zero-byte `ThemeDimensions` and `ThemeTypography` facades (`MemoryLayout.size == 0`).
+
+## 2. Key Subsystems & Types
+- **`ThemeManager` & `ThemeType`** — `@MainActor @Observable` manager resolving `WarmGraphiteTheme` or `LightTheme` from `.system`, `.light`, or `.dark` preferences persisted in `AppProfileStoring`.
+- **`ThemePalette`** — Protocol defining semantic surface, text, border, accent, and status color tokens (`statusSuccess`, `statusInfo`, `statusWarning`, `statusError`).
+- **`ThemeDimensions` & `ThemeTypography`** — Zero-byte token facades organizing all `CGFloat` layout metrics into 7 domain sub-structs (`Common`, `Sidebar`, `Workspace`, `Prompt`, `Inspector`, `Settings`, `Preview`) and semantic fonts.
+- **`AppSymbols` & `AppAnimations`** — Centralized SF Symbol name tokens, spring animation curves, and opacity constants used across all views.
+- **`WarmGraphiteTheme` & `LightTheme`** — Concrete dark (`#191919` / `#262524`) and light (`#FAF9F6` / `#F2F0EC`) palettes conforming to `ThemePalette`.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-theme-palette]]
+- **Depends On:** [[mod-core-localization]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

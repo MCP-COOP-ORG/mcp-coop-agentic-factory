@@ -1,15 +1,14 @@
 ---
 id: "module:feature.agent-artifacts"
 entityType: "Module"
-title: "AgentArtifacts Inspector Category Stream Feature"
+title: "Inspector Artifacts Feature"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-31"
-updated_at: "2026-11-04"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swiftui", "inspector", "artifacts", "agent-artifacts", "quarantine", "context"]
+tags: ["inspector-artifacts", "artifact-categories", "quarantine-preview", "sort-filter"]
 source_files:
-  - "agentic-factory/Domain/Models/AgentArtifactModels.swift"
   - "agentic-factory/Features/AgentArtifacts/Models/AgentArtifactsSortCriteria.swift"
   - "agentic-factory/Features/AgentArtifacts/ViewModels/AgentArtifactsViewModel.swift"
   - "agentic-factory/Features/AgentArtifacts/Views/AgentArtifactsView.swift"
@@ -25,25 +24,28 @@ relations:
     target: "module:core.localization"
   - type: "DEPENDS_ON"
     target: "module:core.components"
+  - type: "TESTED_BY"
+    target: "module:tests.suite"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Module: `Features.AgentArtifacts` (`module:feature.agent-artifacts`)
+# Module: Inspector Artifacts Feature (`module:feature.agent-artifacts`)
 
-## Summary
-Isolated feature powering the third Inspector tab (`Artifacts`). Displays agent-generated artifacts grouped into collapsible borderless category sections (`InspectorCollapsibleGroupView`, expanded by default) whose headers use the industry-standard sort criterion icons (`map`, `text.badge.checkmark`, `photo.on.rectangle`, `paperclip`) and localized category titles (`Plans`, `Walkthroughs`, `Images`, `Attached Files`), containing indented icon-less file rows (`AgentArtifactRowView`) with `.ext` warning-color suffix highlighting and conditional truncation tooltips (`InspectorFileNameTextView`).
+> Powers the Inspector `Artifacts` tab, displaying quarantined session plans, walkthroughs, images, and attached context files inside collapsible category groups.
 
-## Architecture & Responsibilities
-- **`AgentArtifactModels` (`Domain/Models/AgentArtifactModels.swift`)**:
-  - Pure `Foundation` (`Sendable`, `Equatable`) domain models:
-    - `AgentArtifactKind` (`.plan`, `.walkthrough`, `.image`, `.attachment`)
-    - `AgentArtifactItem` (conforms to `InspectorCriterionAssociable` and `InspectorFileNamedItem`)
-    - `AgentArtifactCategoryGroup` (groups artifact files under their `AgentArtifactKind`)
-- **`AgentArtifactsSortCriteria` (`Features/AgentArtifacts/Models/AgentArtifactsSortCriteria.swift`)**:
-  - Adapts `AgentArtifactKind` to `InspectorSortCriterion` (`All`, `Plans`, `Walkthroughs`, `Images`, `Attached Files`) using `AppSymbols` (`map`, `text.badge.checkmark`, `photo.on.rectangle`, `paperclip`).
-- **`AgentArtifactsViewModel` (`Features/AgentArtifacts/ViewModels/AgentArtifactsViewModel.swift`)**:
-  - `@Observable @MainActor` ViewModel delegating sort and scroll-fade state to `InspectorTabFeatureViewModel<AgentArtifactKind>` via `InspectorTabViewModelDelegating`, and category expansion state to `InspectorGroupExpansionState<AgentArtifactKind>`.
-  - Groups `filteredItems` into `filteredGroups: [AgentArtifactCategoryGroup]`, keeps all 4 categories expanded by default, and seeds 8 realistic sample artifact files across all 4 categories.
-- **`AgentArtifactsView` & `AgentArtifactRowView` (`Features/AgentArtifacts/Views/` & `Components/`)**:
-  - Reuses `InspectorTabScaffoldView` and `InspectorCollapsibleGroupView` for category headers and renders indented icon-less file rows via `AgentArtifactRowView` (`InspectorFileNameTextView` + `.inspectorInteractiveFileRowChrome`).
+## 1. Architectural Responsibility
+- Implements the isolated `Features` module for the third Inspector tab (`Artifacts`) without importing sibling Inspector or Workspace features.
+- Synchronizes live session artifacts from `SessionArtifactStore` into collapsible category groups (`Plans`, `Walkthroughs`, `Images`, `Attached Files`) with capsule sort/filter controls.
+- Enforces an honest empty runtime baseline (`0` mock items in production), reserving `AgentArtifactSampleCatalog` strictly for `#Preview` and unit tests.
+
+## 2. Key Subsystems & Types
+- **`AgentArtifactsViewModel`** — `@MainActor @Observable` view model managing live artifact items, category filter state via `InspectorTabFeatureViewModel`, and group expansion via `InspectorGroupExpansionState`.
+- **`AgentArtifactsSortCriteria`** — Conforms `AgentArtifactKind` to `InspectorSortCriterion`, mapping each category to semantic SF Symbols (`map`, `text.badge.checkmark`, `photo.on.rectangle`, `paperclip`).
+- **`AgentArtifactsView`** — Composes `InspectorTabScaffoldView` and collapsible category headers (`InspectorCollapsibleGroupView`) over the filtered artifact groups.
+- **`AgentArtifactRowView`** — Renders indented file rows with `.ext` warning-color suffix highlighting, overflow-only tooltips, and Finder/QuickLook context menus.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-inspector-artifacts-context]]
+- **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-components]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

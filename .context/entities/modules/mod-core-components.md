@@ -1,18 +1,21 @@
 ---
-id: mod-core-components
-type: module
-status: active
-created: 2026-10-29
-updated: 2026-11-06
-author: agent
-tags: [swiftui, components, design-system, dry, liquid-glass]
-depends_on: [mod-core-theme, mod-core-localization, mod-core-accessibility, module:domain]
+id: "module:core.components"
+entityType: "Module"
+title: "Shared UI Design Primitives"
+layer: "Core"
+status: "active"
+valid_from: "2026-10-29"
+updated_at: "2026-11-07"
+superseded_by: null
+tags: ["ui-primitives", "info-tiles", "segmented-picker", "inspector-scaffold", "popover-chrome", "scroll-fade"]
 source_files:
+  - "agentic-factory/Core/Components/AgentLogLevelStyle.swift"
   - "agentic-factory/Core/Components/AgentProcessVisualMap.swift"
   - "agentic-factory/Core/Components/AppAttachmentChipView.swift"
   - "agentic-factory/Core/Components/AppBottomInputCardChromeModifier.swift"
   - "agentic-factory/Core/Components/AppColumnHeaderView.swift"
   - "agentic-factory/Core/Components/AppDivider.swift"
+  - "agentic-factory/Core/Components/AppFlowLayout.swift"
   - "agentic-factory/Core/Components/AppIconButton.swift"
   - "agentic-factory/Core/Components/AppInfoTileListView.swift"
   - "agentic-factory/Core/Components/AppInfoTileView.swift"
@@ -24,32 +27,53 @@ source_files:
   - "agentic-factory/Core/Components/AppSegmentedTabPicker.swift"
   - "agentic-factory/Core/Components/AppSurfaceCardView.swift"
   - "agentic-factory/Core/Components/AppTruncatedTextView.swift"
+  - "agentic-factory/Core/Components/HoverTracking.swift"
+  - "agentic-factory/Core/Components/InfoTileControlRailView.swift"
+  - "agentic-factory/Core/Components/InfoTileKindStyle.swift"
+  - "agentic-factory/Core/Components/InfoTileSlotButton.swift"
+  - "agentic-factory/Core/Components/InfoTileTagChipView.swift"
+  - "agentic-factory/Core/Components/InfoTileTopAccessoryView.swift"
   - "agentic-factory/Core/Components/SidebarActionRowButton.swift"
+relations:
+  - type: "IMPLEMENTS"
+    target: "contract:theme.palette"
+  - type: "IMPLEMENTS"
+    target: "contract:workspace.agent-output-timeline"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.context-graph"
+  - type: "DEPENDS_ON"
+    target: "module:domain"
+  - type: "DEPENDS_ON"
+    target: "module:core.theme"
+  - type: "DEPENDS_ON"
+    target: "module:core.localization"
+  - type: "DEPENDS_ON"
+    target: "module:core.navigation-accessibility"
+  - type: "GOVERNED_BY"
+    target: "decision:2026-10-29.foundation-architecture"
+  - type: "TESTED_BY"
+    target: "module:tests.suite"
 ---
 
-# Shared UI Components (`Core/Components`)
+# Module: Shared UI Design Primitives (`module:core.components`)
 
-## Summary
-A collection of reusable, stateless (or minimally stateful) SwiftUI components that enforce visual consistency across `Sidebar`, `Workspace`, `Inspector`, and `Settings`.
+> Provides reusable SwiftUI design primitives, interactive info tiles, segmented tab pickers, and inspector scaffolds shared across all feature modules.
 
-## Key Components
-- **`AppColumnHeaderView`**: Unified top column header displaying an optional SF Symbol and localized title.
-- **`AppDivider`**: 1pt horizontal or vertical divider styled with `theme.divider` and optional centered badge text.
-- **`AppIconButton`, `AppIconMenu` & `AppSidebarIconSlotView`**: Minimalist icon-only button and menu sharing a centered `24×24pt` (`iconSlotSize`) icon slot with hover-only background pill (`surfaceHover`) and localized tooltip (`.help(...)`).
-- **`SidebarActionRowButton` & `.sidebarInteractiveRowChrome(isHighlighted:)`**: Unified interactive row and shared row-chrome modifier (`rowContentHeight = 24pt`, `surfaceHover`) used across the main sidebar (`Projects`, `Conversations`, `Archived (N)`) and settings navigation.
-- **`AppInfoTileView<Item: InfoTilePresentable>`** (composed of `InfoTileControlRailView`, `InfoTileTopAccessoryView`, `InfoTileTagChipView`, `InfoTileSlotButton`; shared `trackHover` modifier; `AppFlowLayout` in its own file): Universal flat tile used across `Agents`, `Hooks`, `MCP`, `Models`, `Rules / Skills`, and `Context`. Features a solid `surfaceContent` fill, 1pt `borderSubtle` border (dashed kind color on drag), per-kind tinted left control rail with pin/grip (`InfoTileKind` → `InfoTileKindStyle` accent: agent=info, hook=violet, mcp=warning, model=teal, skill=success, context=neutral), kind-tinted `[CODE]` chip and tag chips (icon + highlighted value, title/list in tooltip), kind-colored border states (active/selected/hover/dashed drag), no shadows, canonical pin control (`45°` gray filled `pin.fill` when pinned, `0°` vertical outline `pin` when unpinned), native `2×3` grip dots matrix, single-line truncated title with auto-tooltip via `AppTruncatedTextView`, always-visible top-right status slot (running = green spinning ring, idle ring, `.status(InfoTileStatus)` = warning/error ring with the shared log icon, colors/icons from `AgentLogLevelStyle`), bottom-right `i` info button, and wrapping chip tags with native tooltips via `AppFlowLayout`.
-- **`AppInfoTileListView<Item: InfoTilePresentable>`**: Vertically draggable tile list bound to `InfoTileListState<Item>` with spring reorder physics (`AppAnimations.tileReorderSpring`), locked top zone protection (`.pinnedLocked`), and drag-freeze protection against background activity jumps.
-- **`AppScrollEdgeFadeModifier`**: Reusable view modifier (`.appScrollEdgeFade(...)` and `.appScrollEdgeFadeTracking(...)`) that tracks vertical `ScrollView` geometry and renders subtle top/bottom linear gradient masks when scrollable content overflows vertically.
-- **`AppInspectorScaffoldPrimitives`**: Shared Inspector stream/group contracts (`InspectorSortCriterion`, `InspectorTabViewModelDelegating`, `InspectorStreamTabViewModelDelegating` with `replaceWithRuntimeItems(_:selectedItemID:)`, `InspectorCollapsibleGroupTabViewModelDelegating`, `InspectorGroupExpansionState`, `InspectorTabFeatureViewModel`) and UI primitives (`InspectorTabScaffoldView`, `InspectorItemStreamListView`, `InspectorCollapsibleGroupView`, `InspectorFileNameTextView`, `.inspectorInteractiveFileRowChrome(isHovered:isSelected:)`, `.inspectorFileRowContextMenu(filePath:onRevealInFinder:onCopyPath:)`) promoted to `Core/Components` so `AgentLogs`, `AgentChanges`, and `AgentArtifacts` remain decoupled from `Features/Inspector`.
-- **`AppPopoverPrimitives`**: Shared popover header (`AppPopoverHeaderView`), interactive option row (`AppPopoverOptionRowView`), and container modifier (`.appActionPopover(...)`) reused across `WorkspaceCheckoutSelectorView` and `PromptAddContextMenuButton` (`100% DRY`).
-- **`AppSegmentedTabPicker`, `AppPaletteSymbolView`, `SegmentedTabState` & `AppSortState`**:
-  - `AppPaletteSymbolView`: Unified SF Symbol renderer supporting both monochrome and `.palette` cutout rendering (`primaryCutoutColor`, `symbolColor`, `font`) across `AppSegmentedTabButton` and `AgentChangeKind.styledStatusIcon`.
-  - `AppSegmentedTabItem`: Protocol for enum-driven tab items (`title`, `systemImage`, `tooltip`, `accessibilityID`, `symbolColor(in:)`, `symbolPrimaryCutoutColor(in:)`, `customSymbolFont(in:)`).
-  - `AppSegmentedPickerConfig`: Value-type configuration (`labelStyle: .iconAndTitle | .iconOnly | .titleOnly`, `distribution: .compact | .equalWidth`, `showsTooltips: Bool`) with presets `.standard`, `.sortBarIconOnly`, and `.sortBarIconAndTitle`.
-  - `AppSortCriterion`, `AppSortOption<Criterion>`, & `AppSortState<Criterion>`: Generic capsule sort/filter state machine built on `SegmentedTabState` that guarantees the leading item is always `.reset` (`All / Reset Sort` with `AppSymbols.sortResetAll`), followed by domain criteria.
-  - `SegmentedTabState<Tab>`: Generic state machine handling available tabs, active selection, fallback on reconfiguration, and selection callbacks.
-  - `AppSegmentedTabPicker<Item>`: Capsule-shaped segmented control with smooth `matchedGeometryEffect` thumb transitions, equal-width or compact distribution, and optional tooltips.
-- **`AppSurfaceCardView`**: Rounded container card (`settingsCardCornerRadius`) with a 1pt subtle border (`borderSubtle`).
-- **`AppBottomInputCardChromeModifier` (`.appBottomInputCardChrome(isFocused:)`)**: Unified rounded card chrome (`surfaceSidebar`, `workspacePromptCornerRadius = 14pt`, focus-reactive `strokeBorder`) shared between `PromptComposerView` and `WorkspaceTerminalView` (`100% DRY`).
-- **`AppTruncatedTextView`**: Universal single-line truncated text component (`.tail` or `.middle`) that measures `intrinsicWidth` vs `availableWidth` via `onGeometryChange` and attaches a native macOS `.help(...)` tooltip **only when the text is actually truncated**.
-- **`SidebarActionRowButton`**: Unified interactive row used across the main sidebar and settings navigation, using `AppTruncatedTextView` so tooltips appear only when labels are truncated.
+## 1. Architectural Responsibility
+- Centralizes shared UI controls and layout primitives in the `Core` layer so feature modules remain completely decoupled from one another.
+- Standardizes hover states, drag-and-drop tile reordering, segmented tab selection, scroll edge fade masks, and conditional truncation tooltips.
+- Enforces zero magic numbers and strings by consuming all metrics, colors, symbols, and accessibility identifiers exclusively from core design tokens.
+
+## 2. Key Subsystems & Types
+- **`AppInfoTileView` & `AppInfoTileListView`** — Universal flat info tile and spring-animated reorderable list supporting hierarchical indentation, pin locks, and wrapping tag chips.
+- **`AppSegmentedTabPicker` & `SegmentedTabState`** — Capsule-shaped segmented tab control with `matchedGeometryEffect` selection transitions and generic `AppSortState` filtering.
+- **`AppInspectorScaffoldPrimitives`** — Shared stream and collapsible group contracts, view models, and file row chrome reused by `AgentLogs`, `AgentChanges`, and `AgentArtifacts`.
+- **`AppIconButton` & `SidebarActionRowButton`** — Standardized `24×24pt` icon slot buttons, menus, and interactive sidebar navigation rows with hover-only surface highlights.
+- **`AppSurfaceCardView` & `AppBottomInputCardChromeModifier`** — Rounded surface containers and focus-aware bottom input card borders shared between `PromptComposer` and `WorkspaceTerminal`.
+- **`AppTruncatedTextView` & `AppScrollEdgeFadeModifier`** — Single-line truncated text view with overflow-only native tooltips and dynamic top/bottom scroll gradient masks.
+- **`AppPopoverPrimitives` & `AgentProcessVisualMap`** — Reusable action popover chrome and semantic icon/color mappings for agent tool and cognitive steps.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-theme-palette]], [[con-agent-output-interactive-timeline]], [[con-runtime-context-graph]]
+- **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

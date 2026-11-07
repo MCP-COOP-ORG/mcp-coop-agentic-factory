@@ -1,13 +1,13 @@
 ---
 id: "module:feature.sidebar"
 entityType: "Module"
-title: "Sidebar Feature Module — Two-Level Projects Tree, Standalone Conversations Catalog, Search, Filter & Context Actions"
+title: "Sidebar Catalog & Navigation"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-02"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swiftui", "sidebar", "navigation", "projects", "conversations", "search", "mvvm"]
+tags: ["sidebar", "mini-rail", "project-tree", "conversation-list", "search-filter", "archived-group"]
 source_files:
   - "agentic-factory/Features/Sidebar/Views/SidebarView.swift"
   - "agentic-factory/Features/Sidebar/ViewModels/SidebarViewModel.swift"
@@ -44,13 +44,23 @@ relations:
     target: "decision:2026-11-02.runtime-sandbox-architecture"
 ---
 
-# Module: `Feature.Sidebar` (`module:feature.sidebar`)
+# Module: Sidebar Catalog & Navigation (`module:feature.sidebar`)
 
-## Responsibility
-Implements the adaptive macOS sidebar supporting full expanded mode (`300pt`) and compact icon-only mini-rail mode (`52pt`), dynamic left/right window placement (`SidebarPlacement`), focus-aware search bar (`⌘F`), two-level `Projects` folder tree with filter/sort menu (`Sort by Recent`, `Sort by Name`, `Show Archived`), standalone `Conversations` (`Scratch` sessions), hover quick actions (`•••`, `Pin`, `Archive`, `+`), inline conversation renaming, `Move to Project` promotion, and the footer `Settings` trigger (`⌘,`).
+> Implements the adaptive macOS sidebar supporting expanded (`300pt`) and mini-rail (`52pt`) modes, two-level `Projects` trees, standalone `Scratch` conversations, and search filtering.
 
-## Key Types
-* [`SidebarViewModel`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/ViewModels/SidebarViewModel.swift#L18-L198) — `@MainActor @Observable` state machine conforming to `SidebarCommandHandling`, decoupled from `AppKit` via `WorkspaceSystemIntegrating`.
-* [`SidebarCatalogBuilder`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Models/SidebarCatalogBuilder.swift#L16-L189) & [`SidebarItemModels`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Models/SidebarItemModels.swift#L16-L142) — Pure catalog builder, `SidebarProjectItem`, `SidebarConversationItem`, `SidebarProjectFilterState`, `SidebarProjectSortOrder`, and `SidebarRelativeTimeFormatter`.
-* [`SidebarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Views/SidebarView.swift#L16-L220) — Switches between expanded layout and compact mini-rail layout.
-* Components: [`SidebarProjectRowView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarProjectRowView.swift), [`SidebarConversationRowView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarConversationRowView.swift), [`SidebarTopBarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarTopBarView.swift), [`SidebarSearchBarView`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarSearchBarView.swift), [`SidebarSectionHeader`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Features/Sidebar/Components/SidebarSectionHeader.swift).
+## 1. Architectural Responsibility
+- Provides the primary `Features` navigation column for switching between project-bound conversations, standalone `Scratch` sessions, and modal `Settings`.
+- Synchronizes project and session catalogs with `WorkspaceRuntimeCoordinator`, supporting pinning, archiving, inline renaming, and `Scratch -> Project` promotion.
+- Decouples `SidebarViewModel` from `AppKit` file dialogs and Finder actions via the `WorkspaceSystemIntegrating` protocol.
+
+## 2. Key Subsystems & Types
+- **`SidebarViewModel`** — `@MainActor @Observable` navigation state machine conforming to `SidebarCommandHandling` (`⌘F` search focus) and managing project/session CRUD actions.
+- **`SidebarCatalogBuilder` & `SidebarItemModels`** — Pure projection builder sorting pinned items, filtering search queries, and assembling `SidebarProjectItem` and `SidebarConversationItem` trees.
+- **`SidebarView` & `SidebarMode`** — Adaptive container switching smoothly between the `300pt` expanded catalog and `52pt` icon-only mini-rail on `.leading` or `.trailing` edges.
+- **`SidebarTopBarView`, `SidebarSearchBarView` & `SidebarSectionHeader`** — Header controls for sidebar collapse, new conversation creation, `⌘F` search input, and project sort/filter menus.
+- **`SidebarProjectRowView`, `SidebarConversationRowView` & `SidebarArchivedGroupView`** — Interactive tree rows with hover quick-action slots (`•••`, `Pin`, `Archive`, `+`) and collapsible `Archived (N)` groups.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-sidebar-command-handling]], [[con-sidebar-projects-conversations]]
+- **Depends On:** [[con-theme-palette]], [[con-localization-catalog]], [[mod-core-components]], [[mod-core-runtime]], [[mod-domain]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

@@ -1,48 +1,78 @@
-# MCP Coop: Agentic Factory — Context Index
+---
+id: "graph:index"
+entityType: "GraphIndex"
+title: "index.md"
+layer: "CrossCutting"
+status: "active"
+valid_from: "2026-10-29"
+updated_at: "2026-11-07"
+superseded_by: null
+tags: ["architecture-map", "entry-point", "got-index"]
+source_files: []
+relations:
+  - type: "GOVERNED_BY"
+    target: "[[dec-2026-10-29-foundation-architecture]]"
+  - type: "GOVERNED_BY"
+    target: "[[dec-2026-11-02-runtime-sandbox-architecture]]"
+---
 
-> Entry point for the project's Graph-of-Thought (GoT) knowledge base. Read this file first before scanning the repository.
+# MCP Coop: Agentic Factory — Context Graph Index
+
+> Root architectural map and entry point for the Graph-of-Thought (GoT) knowledge base across all application layers.
 
 ## Project Overview
-**MCP Coop: Agentic Factory** is a native macOS 15+ SwiftUI application built with Swift 6 (`@MainActor` strict concurrency, `@Observable` state management, zero magic numbers/strings). It provides a three-panel IDE-style workspace:
-1. **Sidebar** (expandable or compact mini-rail, movable to leading or trailing edge, two-level `Projects` folder tree + standalone `Conversations` catalog with search, filter/sort menu, hover quick actions, inline rename, and `Scratch -> Project` promotion)
-2. **Workspace** (70% width: top section sized to exactly 3 tiles, split into borderless centered scrollable `Agents` panel `250pt` + right multi-column `Pipeline` [`Hooks / MCP / Models`], `Harness` [`Rules / Skills / MCP / Hooks`], `Context` [`Context`] switcher with SF Symbol tab icons via borderless `WorkspaceTopColumnScaffoldView` and flat `AppInfoTileListView`; bottom flexible borderless `AgentOutputView` stream + auto-growing `PromptComposerView` with native voice input)
-3. **Inspector** (30% width, min `200pt`: `Logs / Changes / Artifacts` switcher with isolated per-tab feature views and a configurable capsule sort/filter bar at the top of each tab)
+**MCP Coop: Agentic Factory** is a native macOS 15+ SwiftUI application built with Swift 6 strict concurrency, `@Observable` state management, Clean Architecture, and zero magic tokens. It provides a three-column agentic development environment:
+1. **Sidebar** — Adaptive two-level `Projects` tree and standalone `Conversations` catalog with a compact mini-rail and `Scratch -> Project` promotion.
+2. **Workspace** — Multi-agent orchestration deck (`Pipeline`, `Harness`, and 3-level `Context` graph tree), event-sourced `AgentOutput` timeline, and bottom mode switcher (`Prompt` ↔ `Terminal`).
+3. **Inspector** — Real-time telemetry and artifact streams (`Logs`, `Changes` with multi-file `STTextView` Diff Viewer, and Zero-Trust `Artifacts`).
 
-## Active Architectural Decisions & Contracts
-- [[dec-2026-10-29-foundation-architecture]] — Foundation Clean Architecture, Token System (`ThemePalette`, `AppStrings`, `AppSymbols`, `AppAccessibilityIDs`), Pure `Domain/Models`, and Split Layout Proportions.
-- [[dec-2026-11-02-runtime-sandbox-architecture]] — Offline `AgentKernel` Actor, Two-Tier Process Sandbox (`Seatbelt` + `Micro-VM` adapter), Filesystem Boundary (`Scratch 0o700`, `CVE-2026-48124` protected path locks, `git worktree` / APFS CoW snapshots), Dual-Contour Hooks (`BuiltInSessionStartHook` + `SHA-256` external script gate), and Per-Agent Append-Only `JSONL` Event Store (`AC-1 .. AC-10`).
-- [[con-sidebar-projects-conversations]] — Sidebar Projects & Conversations SDD Contract (`AC-1 .. AC-10`).
-- [[con-runtime-llm-models]] — Cognitive Model Modules (`[THK]/[DEC]/[EXC]`), User Model Catalog, Keychain & Live SSE Streaming SDD Contract (`AC-1 .. AC-9`).
-- [[con-runtime-agent-manifest]] — Default Orchestrator (`[MA]`), AAIF Agent Manifest Schema (`agents.json`), Harness Commands & System Prompt Injection SDD Contract (`AC-1 .. AC-7`).
-- [[con-session-workspace-inspector-persistence]] — Session-Scoped `Workspace` & `Inspector` Persistence (`manifest.json`), Honest `[THK]/[DEC]/[EXC]` Model Toggle (`Models (0)` / `Not Connected` when OFF), and Newest-First Real Logs SDD Contract (`AC-1 .. AC-7`).
-- [[con-inspector-changes-worktree]] — Real-Time & Event-Sourced `Inspector -> Changes` (`0` Runtime Mocks, `A -> Z` Sorting, `160pt` Scrollable `Unpushed Commits` Section), 2026 Safe Diff Scanner (`SafeGitCommandRunner`, `WorkspaceChangesScanner`), and `Branch / Work in a New Worktree` Selector SDD Contract (`AC-1 .. AC-10`).
-- [[con-inspector-artifacts-context]] — Real-Time & Event-Sourced `Inspector -> Artifacts` (`0` Runtime Mocks, `A -> Z` Sorting, `Plans / Walkthroughs / Images / Attached Files`), Zero-Trust `SessionArtifactStore` Quarantine (`0o700` / `0o600`, symlink & secret blocking, `10 MB` cap), and `PromptComposerView` `+ Add Context` (`Files / Images` + `×` Chips) SDD Contract (`AC-1 .. AC-9`).
-- [[con-runtime-harness-discovery]] — Real-Time Global & Local Harness Discovery (`WorkspaceHarnessScanner`), Multi-Format Parsing (`Rules`, `Skills`, `Hooks`, `MCP`), Leading `Local` / `Global` Scope Chip, Interactive `checkmark` $\leftrightarrow$ `+` Harness-to-Pipeline Binding, and 4-Badge `[MA]` Sync SDD Contract (`AC-1 .. AC-9`).
-- [[con-runtime-coding-tools-react]] — Autonomous Self-Hosting Coding Loop (`AgentReActLoopRunner`), 5 Core Tools (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`), Active Harness Prompt Injection (`HarnessSystemPromptBuilder`), Dual-Protocol Tool Wire Codecs (`OpenAIToolWireCodec`, `AnthropicToolWireCodec`), and `[THK]` $\rightarrow$ `[EXC]` Routing SDD Contract (`AC-1 .. AC-9`).
-- [[con-runtime-system-harness]] — Modular SystemHarness (`Dataset` + `Topology Graph`), Zero Hardcoded Prompts in Swift, Declarative Instruction & Interaction Graph (`SystemHarnessBlueprintProtocol`), and ReAct Tool Filtering SDD Contract (`AC-1 .. AC-8`).
-- [[con-agent-output-interactive-timeline]] — Interactive Event-Sourced `AgentOutput` Timeline (`50% ↔ 80%` User Bubble, Zero-Jump Hover Bar, `Confirm Undo` Checkpoint Rollback, `AgentProcessVisualMap`, Tool Accordions, Markdown Code Blocks, Right Prompt Anchor Rail & Lossless `JSONL` Replay) SDD Contract (`AC-1 .. AC-10`).
-- [[con-workspace-integrated-terminal]] — Embedded Interactive PTY Terminal (`SwiftTerm` `LocalProcessTerminalView`), Right-Aligned Icon Mode Switcher (`[Prompt | Terminal]`, `⌘J`), Unified `100pt ↔ 220pt` Bottom Card Chrome, Session-Scoped Terminal Pool (`sessionID`), Dynamic Theme Synchronization (`WarmGraphiteTheme` ↔ `LightTheme`), and Reactive `Inspector -> Changes` Sync SDD Contract (`AC-1 .. AC-8`).
-- [[con-inspector-diff-viewer-ide]] — Centered Multi-File Diff Viewer Modal (`AgentDiffViewerModalView`), `STTextView` (TextKit 2) Hunk Viewport with Expandable Context (`±3` lines), Selective & Global Revert (`WorkspaceChangesRevertService`), and External IDE Configuration (`Settings -> Appearance`) SDD Contract (`AC-1 .. AC-6`).
-- [[con-runtime-context-graph]] — In-Memory Context Graph (`ContextGraphSnapshot`), Native Swift AST Lexical Scanner (`SwiftASTSymbolScanner`), 4-Contour Graph Integrity Validator (`ContextGraphIntegrityValidator`), 3-Level `Workspace -> Context` Tree (`10pt` Indentation, Zero Duplicates), `<context_graph_index>` Prompt Injection, `query_context` ReAct Tool, and Obsidian Graph Bridge SDD Contract (`AC-1 .. AC-10`).
+---
 
-## Core Modules (`agentic-factory/Core`)
-- [[mod-core-theme]] — Theme engine (`ThemeManager`), `ThemePalette` protocol (`statusSuccess`, `statusInfo`, `statusWarning`, `statusError`, `accentViolet`, `accentTeal`, `statusBadgeCutout`), zero-byte `ThemeDimensions` facade (`Common`, `Sidebar`, `Workspace`, `Tile`, `Prompt`, `Inspector`, `Settings`, `Preview`), zero-byte `ThemeTypography` (`changeStatusBadgeIcon = 18pt`, `sidebarRelativeTime`, Info Tile typography), `AppSymbols`, `AppAnimations` (including flat tile state tokens and 45° pin angle), `WarmGraphiteTheme`, `LightTheme`.
-- [[mod-core-localization]] — Runtime reactive localization (`LanguageManager`), `AppLanguage` (`.system`, `.english`, `.russian`), `AppStrings` (including non-translatable technical column headers `Hooks`, `MCP`, `Models`, `Rules / Skills`, `Context`, localized tile pin/info tooltips, sidebar project/conversation menus, and `runtime.*` telemetry strings), and `Localizable.xcstrings`.
-- [[mod-core-navigation-accessibility]] — Stable accessibility identifiers (`AppAccessibilityIDs`) synchronized with `UITestTokens`.
-- [[mod-core-components]] — Reusable UI primitives (`AgentProcessVisualMap`, `AppAttachmentChipView`, `AppRelativeTimeFormatter`, `AppColumnHeaderView`, `AppDivider`, `AppIconButton`, `AppIconMenu`, `AppInfoTileView`, `AppInfoTileListView`, `InfoTileKindStyle`, `AgentLogLevelStyle`, `AppInspectorScaffoldPrimitives`, `AppModelCatalogTableView`, `AppModelModuleCodeBadgeView`, `AppScrollEdgeFadeModifier`, `AppSegmentedTabPicker`, `AppPaletteSymbolView`, `AppSegmentedPickerConfig`, `SegmentedTabState`, `AppSortState`, `AppSurfaceCardView`, `AppTruncatedTextView`, `SidebarActionRowButton`).
-- [[mod-core-sandbox]] — Hidden `~/.mcp-coop/` profile hierarchy & zero-trust filesystem boundary (`SandboxTokens`, `PathCanonicalizer`, `ScratchWorkspaceProvider` `0o700`, `SafeGitCommandRunner`, `WorkspaceSnapshotService` `git worktree`/APFS CoW, `WorkspaceChangesScanner`), two-tier process sandbox (`SeatbeltProfileBuilder`, `CleanEnvironmentBuilder`, `SandboxProcessRunner`, `MicroVMSandboxBackend`), model catalog & Keychain persistence (`ModelCatalogStore`, `MacOSKeychainService`, `InMemoryKeychainStore`), and per-agent append-only `JSONL` & project config persistence (`JSONLSessionEventStore`, `SessionBlobStore`, `ProjectConfigStore`, `AgentEventBus`, `AppProfileStore`).
-- [[mod-core-runtime]] — Actor-isolated offline runtime kernel (`AgentKernel` with session restoration, auto-titling on first prompt, `recordAgentResponse`, `emitRuntimeLog`, `recordFileChange`, `setSessionIsolationMode`, & empty `Scratch` cleanup), catalog & `JSONL` replay service (`SessionCatalogService` with `enrichAuthorityWithCheckoutMetadata` & `loadSessionChangedFiles`), SSE streaming client (`URLSessionLLMStreamingClient`), system integration adapter (`WorkspaceSystemIntegrating`, `MacOSWorkspaceSystemService`), dual-contour hook engine (`BuiltInSessionStartHook`, `ExternalScriptHookRunner` with `SHA-256` verification, `HookPipelineDispatcher`), and `@MainActor` telemetry, changes & `[THK]` fallback streaming coordinator (`WorkspaceRuntimeCoordinator`).
-- [[mod-system-harness]] — Root `SystemHarness/` module (`Dataset/` `.md`/`.json` bundle assets + `DatasetLoader/` + `Topology/` declarative graphs `DefaultOrchestratorHarnessGraph` `[MA]` & `DefaultSubagentHarnessGraph` `[SA]`, `SystemHarnessPromptCompiler`, `DefaultSystemHarnessProvider`, and `SystemHarnessDomainBridges`).
+## 1. Architectural Decisions (`CrossCutting`)
+- [[dec-2026-10-29-foundation-architecture]] — Clean Architecture layer boundaries, centralized design tokens, custom split layout, live localization, and profile persistence.
+- [[dec-2026-11-02-runtime-sandbox-architecture]] — Actor-isolated `AgentKernel`, two-tier `Seatbelt` / `Micro-VM` process sandbox, `git worktree` isolation, `SHA-256` hook gate, and per-agent `JSONL` event store.
 
-## Feature Modules (`agentic-factory/Features` & `Domain`)
-- [[mod-domain]] — Pure `Foundation` domain entities (`AgentActorModels`, `WorkspaceAuthorityModels`, `SandboxExecutionModels`, `AgentHookModels`, `AgentSessionEventModels`, `LLMModelDomainModels`, `InfoTileDomainModels`, `AgentLogModels`, `AgentChangeModels`, `AgentArtifactModels`, `ConversationMessageModels`, `ConversationContentParser`, `SpeechTranscriptionModels`, `InspectorDomainModels`, `InspectorSampleCatalogs`) and contracts (`RuntimeContracts`, `SpeechTranscribing`).
-- [[mod-feature-sidebar]] — Collapsible/expandable sidebar (`SidebarView`, `SidebarViewModel`, `SidebarCatalogBuilder`, `SidebarItemModels`, `SidebarProjectRowView`, `SidebarConversationRowView`, `SidebarArchivedGroupView`) with compact mini-rail, leading/trailing placement, two-level `Projects` tree, standalone `Conversations` list, collapsible `Archived (N)` folders (collapsed by default), and keyboard commands (`SidebarFocusedValues`).
-- [[mod-feature-workspace]] — Central 70% column (`WorkspaceSplitView`, `WorkspaceView`, `WorkspaceViewModel`, `WorkspaceAgentSession`, `WorkspaceSampleTileCatalog`, `WorkspaceTopAreaView`, `WorkspaceTopColumnScaffoldView`, `WorkspaceTopColumn`, `WorkspaceModelModulePopoverView`, `WorkspaceCheckoutSelectorView`, `WorkspaceBottomControlBarView`), cognitive model module tiles (`[THK]` locked top, `[DEC]`, `[EXC]`) with inline `+` fallback chain popover, interactive agent conversation timeline (`mod-feature-agent-output`), bottom control bar (`Branch / Worktree / Scratch` selector pill on `.leading` + `[Prompt | Terminal]` icon switcher on `.trailing`, `⌘J`), and bottom slot toggling between auto-expanding `PromptComposerView` (`100pt ↔ 220pt`) and `WorkspaceTerminalView` (`220pt`).
-- [[mod-feature-workspace-terminal]] — Native interactive PTY terminal feature (`WorkspaceTerminalView`, `WorkspaceTerminalSessionController`, `WorkspaceTerminalSessionPool`, `WorkspaceTerminalThemeAdapter`) powered by `SwiftTerm`, providing per-conversation (`sessionID`) live shell sessions, automatic `rootDirectoryPath` / `worktree` synchronization, respawn on `exit`, dynamic `WarmGraphiteTheme` ↔ `LightTheme` ANSI color mapping, and `350ms` debounced `Inspector -> Changes` refresh.
-- [[mod-feature-agent-output]] — Interactive Event-Sourced agent conversation output timeline (`AgentOutputView`, `AgentOutputViewModel`, `AgentOutputUserTurnBubbleView`, `AgentOutputConfirmUndoModalView`, `AgentOutputProcessAccordionRowView`, `AgentOutputTurnTimelineView`, `AgentOutputPromptAnchorRailView`).
-- [[mod-feature-inspector]] — Auxiliary 30% column (`InspectorView`, `InspectorViewModel`) coordinating isolated tab features (`AgentLogs`, `AgentChanges`, `AgentArtifacts`) via shared `Core/Components/AppInspectorScaffoldPrimitives`.
-- [[mod-feature-agent-logs]] — Isolated `Logs` inspector feature (`AgentLogsView`, `AgentLogsViewModel`, `AgentLogRowView`, `AgentLogsSortCriteria`).
-- [[mod-feature-agent-changes]] — Isolated `Changes` inspector feature (`AgentChangesView`, `AgentChangesViewModel`, `AgentChangedFileRowView`, `AgentChangesSortCriteria`) with honest empty runtime default, deterministic `A -> Z` sorting for folders and files, and Diff Viewer selection readiness.
-- [[mod-feature-agent-artifacts]] — Isolated `Artifacts` inspector feature (`AgentArtifactsView`, `AgentArtifactsViewModel`, `AgentArtifactRowView`, `AgentArtifactsSortCriteria`).
-- [[mod-feature-detail-settings]] — Modal settings window (`SettingsModalView`, `SettingsViewModel`) with `General`, `Appearance` (`ThemeModePickerView`, language selector), `Models` (`ModelsSettingsView` with shared `AppModelCatalogTableView` & Top-5 provider autosuggest), dynamic `Projects` sections, and `Conversations` sections.
-- [[mod-tests-suite]] — Mirrored Unit (`Swift Testing`) and UI (`XCUITest`) verification suites, including real `sandbox-exec` Seatbelt & Git worktree integration tests (`SandboxProcessRunnerTests`, `WorkspaceChangesScannerTests`, `AgentKernelSessionStartTests`, `SessionCatalogServiceTests`, `LLMModelRuntimeTests`) and shared `SandboxTestSupport`.
+## 2. App Shell & Core Infrastructure (`AppShell` & `Core`)
+- [[mod-app-shell]] — Application entry point, window lifecycle, root split-view composition, toolbar controls, and menu command routing.
+- [[mod-core-theme]] — Semantic color palettes, geometry dimensions, typography scale, SF Symbols, and system appearance resolution.
+- [[mod-core-localization]] — Reactive runtime localization, BCP-47 bundle switching, and typed string catalog.
+- [[mod-core-navigation-accessibility]] — Responder-chain focused values and stable accessibility identifiers.
+- [[mod-core-components]] — Shared stateless SwiftUI primitives for info tiles, segmented pickers, inspector scaffolds, and popovers.
+- [[mod-core-sandbox]] — Zero-trust filesystem boundary, `Seatbelt` process runner, Git diff/revert engines, Keychain, and `JSONL` / quarantine stores.
+- [[mod-core-runtime]] — Offline `AgentKernel` actor, autonomous ReAct coding loop and tool executors, in-memory Context Graph & Swift AST scanner, Harness scanner, and LLM SSE streaming client.
+- [[mod-system-harness]] — Bundled `SystemHarness` dataset loader, declarative topology graphs for orchestrator and subagents, and prompt compiler.
+
+## 3. Domain & Feature Modules (`Domain` & `Features`)
+- [[mod-domain]] — Pure `Foundation` business entities, value objects, AST & Context Graph models, ReAct tool schemas, and cross-layer protocol contracts.
+- [[mod-feature-sidebar]] — Collapsible sidebar with `Projects` folder tree, `Conversations` list, search/filter bar, inline rename, and archived groups.
+- [[mod-feature-workspace]] — Central workspace coordinator managing agent tiles, `Pipeline` / `Harness` / `Context` columns, cognitive model popovers, and checkout isolation selector.
+- [[mod-feature-prompt-composer]] — Auto-growing prompt input card with on-device voice dictation and context file/image attachments.
+- [[mod-feature-workspace-terminal]] — Embedded interactive `SwiftTerm` PTY login shell with per-conversation session pooling and dynamic ANSI theme synchronization.
+- [[mod-feature-agent-output]] — Interactive event-sourced conversation timeline with checkpoint undo rollback, tool accordions, and prompt anchor rail.
+- [[mod-feature-inspector]] — Auxiliary inspector column coordinating `Logs`, `Changes`, and `Artifacts` tabs with capsule sort/filter controls.
+- [[mod-feature-agent-logs]] — Real-time newest-first session log stream with actor badges and severity filtering.
+- [[mod-feature-agent-changes]] — Live working-tree diff stream, unpushed commits section, and centered multi-file `STTextView` Diff Viewer modal with hunk/file revert.
+- [[mod-feature-agent-artifacts]] — Zero-Trust quarantined session artifact browser with category filtering and Finder reveal.
+- [[mod-feature-detail-settings]] — Modal settings window for general preferences, theme/language/IDE selection, LLM model catalog management, and project configuration.
+
+## 4. Verification Suite (`Tests`)
+- [[mod-tests-suite]] — Mirrored unit (`Swift Testing`) and UI (`XCUITest`) verification suites covering runtime kernel, Seatbelt sandbox, Git worktrees, Context Graph, ReAct tools, and UI flows.
+
+## 5. Active SDD Contracts (`Contracts`)
+- [[con-theme-palette]] — Semantic color tokens, layout dimensions, typography scale, and system appearance synchronization.
+- [[con-localization-catalog]] — Dynamic BCP-47 locale resolution and dual-language string catalog.
+- [[con-sidebar-command-handling]] — Responder-chain keyboard shortcut routing across sidebar and workspace.
+- [[con-sidebar-projects-conversations]] — Two-level project catalog, conversation lifecycle, and `Scratch -> Project` promotion.
+- [[con-runtime-sandbox]] — Zero-trust path canonicalization, `Seatbelt` process isolation, `SHA-256` hooks, and append-only `JSONL` event store.
+- [[con-runtime-llm-models]] — Cognitive model modules, Keychain credentials, and live SSE streaming.
+- [[con-runtime-agent-manifest]] — Default orchestrator manifest, AAIF `agents.json` schema, and subagent context slicing.
+- [[con-session-workspace-inspector-persistence]] — Per-session `manifest.json` state persistence, honest model toggle, and newest-first logs.
+- [[con-inspector-changes-worktree]] — Sterile Git diff scanning, unpushed commits tracking, and `Branch / Worktree` checkout isolation.
+- [[con-inspector-artifacts-context]] — Zero-Trust artifact quarantine store and prompt context attachments.
+- [[con-runtime-harness-discovery]] — Global/local harness discovery and interactive `Harness -> Pipeline` binding.
+- [[con-runtime-coding-tools-react]] — Autonomous ReAct coding loop, core file/search/command tools, and wire codecs.
+- [[con-runtime-system-harness]] — Bundled markdown/JSON dataset and declarative topology graph compilation.
+- [[con-agent-output-interactive-timeline]] — Interactive turn timeline, checkpoint undo rollback, process accordions, and `JSONL` replay.
+- [[con-workspace-integrated-terminal]] — Embedded `SwiftTerm` PTY terminal, bottom mode switcher, and per-chat session pool.
+- [[con-inspector-diff-viewer-ide]] — Multi-file `STTextView` Diff Viewer modal, selective/global revert, and external IDE launch.
+- [[con-runtime-context-graph]] — In-memory Context Graph, Swift AST lexical scanner, 4-contour validator, `query_context` tool, and 3-level Context UI.

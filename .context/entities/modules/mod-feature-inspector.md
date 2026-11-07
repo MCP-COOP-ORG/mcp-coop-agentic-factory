@@ -1,13 +1,13 @@
 ---
 id: "module:feature.inspector"
 entityType: "Module"
-title: "Features.Inspector — Auxiliary 30% Inspection Column (Logs / Changes / Artifacts)"
+title: "Inspector Column Coordinator"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-02"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "inspector", "logs", "changes", "artifacts", "domain", "sort"]
+tags: ["inspector-column", "tab-coordinator", "logs-changes-artifacts", "segmented-sort"]
 source_files:
   - "agentic-factory/Features/Inspector/Models/InspectorTab.swift"
   - "agentic-factory/Features/Inspector/ViewModels/InspectorViewModel.swift"
@@ -20,7 +20,7 @@ relations:
   - type: "DEPENDS_ON"
     target: "module:core.localization"
   - type: "DEPENDS_ON"
-    target: "module:core.accessibility"
+    target: "module:core.navigation-accessibility"
   - type: "DEPENDS_ON"
     target: "module:core.components"
   - type: "DEPENDS_ON"
@@ -29,23 +29,27 @@ relations:
     target: "module:feature.agent-changes"
   - type: "DEPENDS_ON"
     target: "module:feature.agent-artifacts"
+  - type: "TESTED_BY"
+    target: "module:tests.suite"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Inspector Feature (`Features/Inspector` & `Domain/Models`)
+# Module: Inspector Column Coordinator (`module:feature.inspector`)
 
-## Summary
-The auxiliary column of the main window (`30%` of the workspace split width, minimum `200pt`). Provides real-time inspection of agent activity across three isolated feature tabs (`Logs`, `Changes`, `Artifacts`), each equipped with a centered top capsule sort/filter bar (`AppSegmentedTabPicker` + `AppSortState`) where all icon tabs share uniform dimensions and the first item is always `All / Reset Sort`.
+> Coordinates the 30%-width auxiliary Inspector column, routing top segmented tab selection across isolated `Logs`, `Changes`, and `Artifacts` feature modules.
 
-## Architecture & Responsibilities
-- **`InspectorDomainModels` & `InspectorSampleCatalogs` (`Domain/Models/InspectorDomainModels.swift`, `Domain/Models/InspectorSampleCatalogs.swift`)**:
-  - Pure `Foundation` (`Sendable`, `Equatable`) protocols `InspectorCriterionAssociable`, `InspectorFileNamedItem` (`fileExtensionWithDot`, `fullTooltipText`), `InspectorFileSyntaxTokens` (`normalizeFileName`, `normalizeDirectoryPath`), and static sample fixture catalogs (`AgentLogSampleCatalog`, `AgentChangeSampleCatalog`, `AgentArtifactSampleCatalog`).
-- **`InspectorTab` (`Models/InspectorTab.swift`)**:
-  - Conforms to `AppSegmentedTabItem` with cases `.logs`, `.changes`, and `.artifacts`.
-- **`InspectorViewModel` (`ViewModels/InspectorViewModel.swift`)**:
-  - `@Observable @MainActor` coordinator managing top tab state via `SegmentedTabState<InspectorTab>` and holding isolated per-tab feature ViewModels (`AgentLogsViewModel`, `AgentChangesViewModel`, `AgentArtifactsViewModel`) so each tab preserves its sort and group expansion state across tab switches.
-- **`AppInspectorScaffoldPrimitives` (`Core/Components/AppInspectorScaffoldPrimitives.swift`)**:
-  - Shared contracts (`InspectorSortCriterion`, `InspectorTabViewModelDelegating`, `InspectorStreamTabViewModelDelegating`, `InspectorCollapsibleGroupTabViewModelDelegating`), state machines (`InspectorTabFeatureViewModel<Criterion>`, `InspectorGroupExpansionState<Key>`), and reusable borderless UI primitives (`InspectorTabScaffoldView`, `InspectorItemStreamListView`, `InspectorCollapsibleGroupView`, `InspectorFileNameTextView` + `.inspectorInteractiveFileRowChrome`) promoted into `Core/Components` (`100% DRY` across `AgentLogs`, `AgentChanges`, and `AgentArtifacts`).
-- **`InspectorView` (`Views/InspectorView.swift`)**:
-  - Renders the centered `AppSegmentedTabPicker` header and routes the `AppSurfaceCardView` container to the active tab's isolated feature view (`AgentLogsView`, `AgentChangesView`, or `AgentArtifactsView`).
+## 1. Architectural Responsibility
+- Serves as the `Features` container coordinator for the right-hand `30%` Inspector split column (minimum width `200pt`).
+- Retains child feature view models (`AgentLogsViewModel`, `AgentChangesViewModel`, `AgentArtifactsViewModel`) so sort criteria and group expansion states persist across tab switches.
+- Delegates all tab-specific presentation and filtering logic to `AgentLogs`, `AgentChanges`, and `AgentArtifacts` via shared `AppInspectorScaffoldPrimitives`.
+
+## 2. Key Subsystems & Types
+- **`InspectorTab`** — `CaseIterable` enumeration (`.logs`, `.changes`, `.artifacts`) conforming to `AppSegmentedTabItem` with localized titles and SF Symbols.
+- **`InspectorViewModel`** — `@MainActor @Observable` coordinator holding `SegmentedTabState<InspectorTab>` and owning the lifecycle of the three child tab view models.
+- **`InspectorView`** — Renders the top `AppSegmentedTabPicker` header bar and hosts the active tab's feature view inside a unified `AppSurfaceCardView` container.
+
+## 3. Graph Relations
+- **Implements / Exposes:** None
+- **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]], [[mod-core-components]], [[mod-feature-agent-logs]], [[mod-feature-agent-changes]], [[mod-feature-agent-artifacts]]
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

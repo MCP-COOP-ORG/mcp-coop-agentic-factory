@@ -1,13 +1,13 @@
 ---
 id: "module:core.navigation-accessibility"
 entityType: "Module"
-title: "Core Navigation, Shortcuts & Accessibility IDs"
+title: "Focus & Accessibility Tokens"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-10-29"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "swiftui", "navigation", "accessibility", "xcuitest"]
+tags: ["focused-values", "accessibility-ids", "keyboard-shortcuts", "responder-chain"]
 source_files:
   - "agentic-factory/Core/Navigation/AppFocusedValues.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs.swift"
@@ -18,11 +18,22 @@ relations:
     target: "decision:2026-10-29.foundation-architecture"
 ---
 
-# Module: `Core.Navigation & Accessibility` (`module:core.navigation-accessibility`)
+# Module: Focus & Accessibility Tokens (`module:core.navigation-accessibility`)
 
-## Responsibility
-Houses macOS responder-chain focus protocols (`SidebarCommandHandling`, `FocusedValues`), global keyboard shortcut definitions (`AppShortcuts`), and stable accessibility identifiers (`AppAccessibilityIDs`) shared with UI tests.
+> Defines macOS responder-chain focus protocols, global keyboard shortcut tokens, and stable accessibility identifiers shared between the application and UI test suites.
 
-## Key Types
-* [`SidebarCommandHandling`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Navigation/AppFocusedValues.swift#L12-L18) & [`AppShortcuts`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Navigation/AppFocusedValues.swift#L27-L32)
-* [`AppAccessibilityIDs`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Accessibility/AppAccessibilityIDs.swift#L10-L27)
+## 1. Architectural Responsibility
+- Provides the `Core` navigation command contracts and accessibility identifier registry used across all feature modules and `XCUITest` suites.
+- Routes window-specific keyboard commands (`⌘F`, `⌘J`) through SwiftUI `FocusedValues` rather than global `NotificationCenter` broadcasts.
+- Enforces deterministic UI test automation by centralizing static and parameterized `accessibilityIdentifier` tokens in one place.
+
+## 2. Key Subsystems & Types
+- **`SidebarCommandHandling`** — `@MainActor` protocol exposing responder-chain actions such as focusing the sidebar search field (`requestSearchFocus()`).
+- **`FocusedValues.sidebarCommandHandler`** — Custom `FocusedValueKey` binding the active window's `SidebarViewModel` to the macOS menu command bridge.
+- **`AppShortcuts`** — Centralized keyboard shortcut definitions (`searchSidebar` `⌘F`, `toggleBottomTerminal` `⌘J`) preventing keybinding collisions.
+- **`AppAccessibilityIDs`** — Hierarchical namespace of stable accessibility identifiers for `Sidebar`, `Workspace`, `Inspector`, `PromptComposer`, and `Settings`.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-sidebar-command-handling]]
+- **Depends On:** None
+- **Governed By:** [[dec-2026-10-29-foundation-architecture]]

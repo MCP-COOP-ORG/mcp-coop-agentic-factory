@@ -1,17 +1,21 @@
 ---
 id: "module:core.runtime"
 entityType: "Module"
-title: "Core Offline Agent Runtime Kernel, Session Catalog Service & Dual-Contour Hook Engine"
+title: "Agent Runtime & Context Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-04"
+updated_at: "2026-11-07"
 superseded_by: null
-tags: ["macos", "swift", "actor", "runtime", "catalog", "hooks", "sha256", "telemetry", "llm", "sse", "fallback", "worktree", "changes"]
+tags: ["agent-kernel", "react-loop", "sse-streaming", "context-graph-scanner", "harness-scanner", "hook-dispatcher", "coding-tools"]
 source_files:
   - "agentic-factory/Core/System/WorkspaceSystemService.swift"
   - "agentic-factory/Core/Runtime/Catalog/SessionCatalogService.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/AST/SwiftASTSymbolScanner.swift"
+  - "agentic-factory/Core/Runtime/ContextGraph/TechStack/Dataset/tech-stack-signatures.json"
+  - "agentic-factory/Core/Runtime/ContextGraph/TechStack/BundledTechStackCatalogLoader.swift"
+  - "agentic-factory/Core/Runtime/ContextGraph/TechStack/TechStackManifestDependencyExtractor.swift"
+  - "agentic-factory/Core/Runtime/ContextGraph/TechStack/WorkspaceTechStackScanner.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/ContextGraphNodeParser.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/ContextGraphIntegrityValidator.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/ObsidianGraphBridgeService.swift"
@@ -43,15 +47,23 @@ relations:
   - type: "IMPLEMENTS"
     target: "contract:runtime.sandbox"
   - type: "IMPLEMENTS"
+    target: "contract:runtime.llm-models"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.agent-manifest"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.coding-tools-react"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.harness-discovery"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.context-graph"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.session-workspace-inspector-persistence"
+  - type: "IMPLEMENTS"
     target: "contract:sidebar.projects-conversations"
   - type: "IMPLEMENTS"
     target: "contract:inspector.changes-worktree"
   - type: "IMPLEMENTS"
     target: "contract:inspector.artifacts-context"
-  - type: "IMPLEMENTS"
-    target: "contract:runtime.harness-discovery"
-  - type: "IMPLEMENTS"
-    target: "contract:runtime.context-graph"
   - type: "IMPLEMENTS"
     target: "contract:workspace.agent-output-timeline"
   - type: "DEPENDS_ON"
@@ -60,20 +72,33 @@ relations:
     target: "module:core.sandbox"
   - type: "DEPENDS_ON"
     target: "module:core.localization"
+  - type: "DEPENDS_ON"
+    target: "module:system.harness"
   - type: "GOVERNED_BY"
     target: "decision:2026-11-02.runtime-sandbox-architecture"
   - type: "TESTED_BY"
     target: "module:tests.suite"
 ---
 
-# Module: `Core.Runtime` (`module:core.runtime`)
+# Module: Agent Runtime & Context Engine (`module:core.runtime`)
 
-## Responsibility
-Houses the actor-isolated offline agent runtime (`AgentKernel`), the session & project catalog service with `JSONL` history/log/changes replay (`SessionCatalogService`), the macOS system integration adapter (`WorkspaceSystemIntegrating` / `MacOSWorkspaceSystemService`), the dual-contour hook execution pipeline (`BuiltInSessionStartHook`, `ExternalScriptHookRunner` with `SHA-256` verification against `AppProfileStore.trustedHookDigests`, and `HookPipelineDispatcher`), and the `@MainActor` telemetry, catalog, and changes coordinator (`WorkspaceRuntimeCoordinator`).
+> Orchestrates the actor-isolated agent kernel, autonomous ReAct coding loop, in-memory Context Graph and Swift AST scanner, harness discovery, and LLM streaming pipeline.
 
-## Key Types
-* [`WorkspaceSystemIntegrating` & `MacOSWorkspaceSystemService`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/System/WorkspaceSystemService.swift#L18-L70) — `@MainActor` protocol and macOS implementation isolating `NSOpenPanel`, `NSWorkspace`, and `NSPasteboard` (`AC-1`, `AC-7`, `AC-8`).
-* [`SessionCatalogService`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Runtime/Catalog/SessionCatalogService.swift#L16-L276) — Dedicated `Sendable` service for project registration/deduplication (`AC-2`), manifest mutations, session deletion, `Scratch -> Project` promotion, checkout metadata enrichment (`enrichAuthorityWithCheckoutMetadata`), and per-agent `JSONL` conversation, log, and `.fileChanged` replay (`loadSessionChangedFiles`).
-* [`BuiltInSessionStartHook`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Runtime/Hooks/BuiltInSessionStartHook.swift#L15-L83), [`ExternalScriptHookRunner`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Runtime/Hooks/ExternalScriptHookRunner.swift#L16-L154), & [`HookPipelineDispatcher`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Runtime/Hooks/HookPipelineDispatcher.swift#L15-L89) — Enforces `SHA-256` script digest verification before executing external hooks inside `SandboxProcessRunner` (`AC-9`).
-* [`AgentKernel`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Runtime/Kernel/AgentKernel.swift#L25-L690) — Reentrancy-safe `actor` managing session bootstrap/restoration, auto-titling on first prompt (`makeAutoTitle`), orphan manifest cleanup on unused empty `Scratch` sessions, `SessionStart` and `UserPromptSubmit` hook dispatch, `SubagentContextSlice` encapsulation (`AC-8`), `Scratch -> Project` promotion (`AC-1`), session checkout isolation switching (`setSessionIsolationMode` between `.directCheckout` and `.isolatedSnapshot`), and `JSONL` event persistence including `.fileChanged` (`recordFileChange`).
-* [`WorkspaceRuntimeCoordinator`](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift#L20-L825) — `@MainActor @Observable` coordinator connecting `AgentKernel`, `SessionCatalogService`, `WorkspaceChangesScanning`, `AppProfileStoring`, and `AgentEventBus` to UI callbacks (`onLogRecordEmitted`, `onSidebarCatalogDidChange`, `onConversationHistoryLoaded`, `onSessionLogsReplaced`, `onSessionChangesReplaced`, `onActiveAuthorityDidChange`).
+## 1. Architectural Responsibility
+- Powers the `Core` offline-first agent runtime, bridging background actor execution (`AgentKernel`) to `@MainActor` UI state via `WorkspaceRuntimeCoordinator`.
+- Manages session lifecycle, iterative `[THK] -> Tool Call -> [EXC]` ReAct turns, dual-contour lifecycle hooks, and real-time `JSONL` telemetry streaming.
+- Enforces strict sandbox path validation on all tool executions and zero-fallback `SCHEMA.md` validation on `.context/` knowledge graphs.
+
+## 2. Key Subsystems & Types
+- **`AgentKernel` & `WorkspaceRuntimeCoordinator`** — Reentrancy-safe runtime actor and `@MainActor` coordinator managing sessions, worktree isolation, checkpoint undo, and UI synchronization.
+- **`AgentReActLoopRunner` & `AgentToolDispatcher`** — Autonomous multi-step coding loop and dispatcher routing calls to `read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, and `query_context` executors.
+- **`WorkspaceContextGraphScanner` & `ContextGraphNodeParser`** — Multi-root `.context/` scanner, strict YAML frontmatter parser, 4-contour integrity validator, and Obsidian bridge service.
+- **`SwiftASTSymbolScanner`** — Zero-dependency lexical state machine extracting Swift declarations (`struct`, `class`, `actor`, `enum`, `protocol`, `func`) with `#L` line anchors.
+- **`WorkspaceHarnessScanner` & `HarnessSystemPromptBuilder`** — Discovers global (`~/.mcp-coop/`, `~/.agents/`) and workspace (`.agents/`, `.claude/`) rules, skills, MCP servers, and hooks to compile system prompts.
+- **`URLSessionLLMStreamingClient` & Tool Wire Codecs** — Native SSE streaming client and bidirectional OpenAI/Anthropic tool-call wire codecs with automatic `[THK]/[DEC]/[EXC]` model failover.
+- **`SessionCatalogService` & `HookPipelineDispatcher`** — Project/session catalog manager and dual-contour hook pipeline running built-in Swift hooks alongside sandboxed external scripts.
+
+## 3. Graph Relations
+- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]]
+- **Depends On:** [[mod-domain]], [[mod-core-sandbox]], [[mod-core-localization]], [[mod-system-harness]]
+- **Governed By:** [[dec-2026-11-02-runtime-sandbox-architecture]]
