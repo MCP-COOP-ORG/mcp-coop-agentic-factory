@@ -1,0 +1,7537 @@
+{
+  "version": "2.0.0",
+  "signatures": [
+    {
+      "id": "swift",
+      "name": "Swift",
+      "category": "language",
+      "extensions": [
+        "swift"
+      ],
+      "filenames": [
+        "Package.swift"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "objective-c",
+      "name": "Objective-C",
+      "category": "language",
+      "extensions": [
+        "m",
+        "mm"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "c",
+      "name": "C",
+      "category": "language",
+      "extensions": [
+        "c"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cpp",
+      "name": "C++",
+      "category": "language",
+      "extensions": [
+        "cc",
+        "cpp",
+        "cxx",
+        "hpp",
+        "hxx",
+        "hh"
+      ],
+      "filenames": [
+        "CMakeLists.txt"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "csharp",
+      "name": "C#",
+      "category": "language",
+      "extensions": [
+        "cs",
+        "csx"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "fsharp",
+      "name": "F#",
+      "category": "language",
+      "extensions": [
+        "fs",
+        "fsi",
+        "fsx"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "java",
+      "name": "Java",
+      "category": "language",
+      "extensions": [
+        "java"
+      ],
+      "filenames": [
+        "pom.xml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "kotlin",
+      "name": "Kotlin",
+      "category": "language",
+      "extensions": [
+        "kt",
+        "kts"
+      ],
+      "filenames": [
+        "build.gradle.kts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "scala",
+      "name": "Scala",
+      "category": "language",
+      "extensions": [
+        "scala",
+        "sc"
+      ],
+      "filenames": [
+        "build.sbt"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "groovy",
+      "name": "Groovy",
+      "category": "language",
+      "extensions": [
+        "groovy",
+        "gvy"
+      ],
+      "filenames": [
+        "Jenkinsfile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "clojure",
+      "name": "Clojure",
+      "category": "language",
+      "extensions": [
+        "clj",
+        "cljs",
+        "cljc",
+        "edn"
+      ],
+      "filenames": [
+        "project.clj",
+        "deps.edn"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "typescript",
+      "name": "TypeScript",
+      "category": "language",
+      "extensions": [
+        "ts",
+        "tsx",
+        "mts",
+        "cts"
+      ],
+      "filenames": [
+        "tsconfig.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "javascript",
+      "name": "JavaScript",
+      "category": "language",
+      "extensions": [
+        "js",
+        "jsx",
+        "mjs",
+        "cjs"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "category": "language",
+      "extensions": [
+        "py",
+        "pyi",
+        "ipynb"
+      ],
+      "filenames": [
+        "pyproject.toml",
+        "requirements.txt",
+        "Pipfile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "category": "language",
+      "extensions": [
+        "rs"
+      ],
+      "filenames": [
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "category": "language",
+      "extensions": [
+        "go"
+      ],
+      "filenames": [
+        "go.mod",
+        "go.sum"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "zig",
+      "name": "Zig",
+      "category": "language",
+      "extensions": [
+        "zig",
+        "zon"
+      ],
+      "filenames": [
+        "build.zig",
+        "build.zig.zon"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "nim",
+      "name": "Nim",
+      "category": "language",
+      "extensions": [
+        "nim",
+        "nims"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "crystal",
+      "name": "Crystal",
+      "category": "language",
+      "extensions": [
+        "cr"
+      ],
+      "filenames": [
+        "shard.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "d",
+      "name": "D",
+      "category": "language",
+      "extensions": [
+        "d"
+      ],
+      "filenames": [
+        "dub.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "v",
+      "name": "V",
+      "category": "language",
+      "extensions": [
+        "v"
+      ],
+      "filenames": [
+        "v.mod"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "dart",
+      "name": "Dart",
+      "category": "language",
+      "extensions": [
+        "dart"
+      ],
+      "filenames": [
+        "pubspec.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby",
+      "category": "language",
+      "extensions": [
+        "rb",
+        "erb",
+        "rake"
+      ],
+      "filenames": [
+        "Gemfile",
+        "Rakefile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "category": "language",
+      "extensions": [
+        "php",
+        "phtml"
+      ],
+      "filenames": [
+        "composer.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "perl",
+      "name": "Perl",
+      "category": "language",
+      "extensions": [
+        "pl",
+        "pm"
+      ],
+      "filenames": [
+        "Makefile.PL",
+        "cpanfile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "lua",
+      "name": "Lua",
+      "category": "language",
+      "extensions": [
+        "lua"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "luau",
+      "name": "Luau",
+      "category": "language",
+      "extensions": [
+        "luau"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "r",
+      "name": "R",
+      "category": "language",
+      "extensions": [
+        "r",
+        "rmd"
+      ],
+      "filenames": [
+        "DESCRIPTION"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "julia",
+      "name": "Julia",
+      "category": "language",
+      "extensions": [
+        "jl"
+      ],
+      "filenames": [
+        "Project.toml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "matlab",
+      "name": "MATLAB",
+      "category": "language",
+      "extensions": [
+        "mat"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "elixir",
+      "name": "Elixir",
+      "category": "language",
+      "extensions": [
+        "ex",
+        "exs"
+      ],
+      "filenames": [
+        "mix.exs"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "erlang",
+      "name": "Erlang",
+      "category": "language",
+      "extensions": [
+        "erl",
+        "hrl"
+      ],
+      "filenames": [
+        "rebar.config"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "haskell",
+      "name": "Haskell",
+      "category": "language",
+      "extensions": [
+        "hs",
+        "lhs"
+      ],
+      "filenames": [
+        "cabal.project",
+        "stack.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "ocaml",
+      "name": "OCaml",
+      "category": "language",
+      "extensions": [
+        "ml",
+        "mli"
+      ],
+      "filenames": [
+        "dune",
+        "dune-project"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "gleam",
+      "name": "Gleam",
+      "category": "language",
+      "extensions": [
+        "gleam"
+      ],
+      "filenames": [
+        "gleam.toml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "fortran",
+      "name": "Fortran",
+      "category": "language",
+      "extensions": [
+        "f90",
+        "f95",
+        "f03",
+        "f08",
+        "for"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cobol",
+      "name": "COBOL",
+      "category": "language",
+      "extensions": [
+        "cbl",
+        "cob"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "ada",
+      "name": "Ada",
+      "category": "language",
+      "extensions": [
+        "adb",
+        "ads"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "pascal",
+      "name": "Pascal / Delphi",
+      "category": "language",
+      "extensions": [
+        "pas",
+        "dpr"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "assembly",
+      "name": "Assembly",
+      "category": "language",
+      "extensions": [
+        "asm",
+        "s",
+        "S"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "webassembly",
+      "name": "WebAssembly",
+      "category": "language",
+      "extensions": [
+        "wasm",
+        "wat"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "solidity",
+      "name": "Solidity",
+      "category": "language",
+      "extensions": [
+        "sol"
+      ],
+      "filenames": [
+        "foundry.toml",
+        "hardhat.config.js",
+        "hardhat.config.ts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "move",
+      "name": "Move",
+      "category": "language",
+      "extensions": [
+        "move"
+      ],
+      "filenames": [
+        "Move.toml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cairo",
+      "name": "Cairo",
+      "category": "language",
+      "extensions": [
+        "cairo"
+      ],
+      "filenames": [
+        "Scarb.toml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "vyper",
+      "name": "Vyper",
+      "category": "language",
+      "extensions": [
+        "vy"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "shell",
+      "name": "Shell / Zsh / Bash",
+      "category": "language",
+      "extensions": [
+        "sh",
+        "zsh",
+        "bash",
+        "fish"
+      ],
+      "filenames": [
+        ".zshrc",
+        ".bashrc"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell",
+      "category": "language",
+      "extensions": [
+        "ps1",
+        "psm1",
+        "psd1"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "applescript",
+      "name": "AppleScript",
+      "category": "language",
+      "extensions": [
+        "applescript",
+        "scpt"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "html",
+      "name": "HTML",
+      "category": "language",
+      "extensions": [
+        "html",
+        "htm"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "css",
+      "name": "CSS",
+      "category": "language",
+      "extensions": [
+        "css"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "sass-scss",
+      "name": "Sass / SCSS",
+      "category": "language",
+      "extensions": [
+        "scss",
+        "sass"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "less",
+      "name": "Less",
+      "category": "language",
+      "extensions": [
+        "less"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "sql",
+      "name": "SQL",
+      "category": "language",
+      "extensions": [
+        "sql"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "graphql-lang",
+      "name": "GraphQL Schema",
+      "category": "language",
+      "extensions": [
+        "graphql",
+        "gql"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "protobuf-lang",
+      "name": "Protocol Buffers",
+      "category": "language",
+      "extensions": [
+        "proto"
+      ],
+      "filenames": [
+        "buf.yaml",
+        "buf.gen.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "flatbuffers",
+      "name": "FlatBuffers",
+      "category": "language",
+      "extensions": [
+        "fbs"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "capnproto",
+      "name": "Cap'n Proto",
+      "category": "language",
+      "extensions": [
+        "capnp"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "thrift",
+      "name": "Apache Thrift",
+      "category": "language",
+      "extensions": [
+        "thrift"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "avro",
+      "name": "Apache Avro",
+      "category": "language",
+      "extensions": [
+        "avsc",
+        "avdl"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "hcl",
+      "name": "HCL (HashiCorp)",
+      "category": "language",
+      "extensions": [
+        "hcl",
+        "tf",
+        "tfvars"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "nix-lang",
+      "name": "Nix",
+      "category": "language",
+      "extensions": [
+        "nix"
+      ],
+      "filenames": [
+        "flake.nix",
+        "default.nix",
+        "shell.nix"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "starlark",
+      "name": "Starlark / Bazel",
+      "category": "language",
+      "extensions": [
+        "bzl",
+        "bazel"
+      ],
+      "filenames": [
+        "BUILD",
+        "BUILD.bazel",
+        "WORKSPACE",
+        "MODULE.bazel"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cmake-lang",
+      "name": "CMake",
+      "category": "language",
+      "extensions": [
+        "cmake"
+      ],
+      "filenames": [
+        "CMakeLists.txt"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "makefile-lang",
+      "name": "Makefile",
+      "category": "language",
+      "extensions": [
+        "mk"
+      ],
+      "filenames": [
+        "Makefile",
+        "GNUmakefile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "dockerfile-lang",
+      "name": "Dockerfile",
+      "category": "language",
+      "extensions": [
+        "dockerfile"
+      ],
+      "filenames": [
+        "Dockerfile",
+        "Containerfile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "glsl",
+      "name": "GLSL Shader",
+      "category": "language",
+      "extensions": [
+        "glsl",
+        "vert",
+        "frag",
+        "geom",
+        "comp"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "hlsl",
+      "name": "HLSL Shader",
+      "category": "language",
+      "extensions": [
+        "hlsl",
+        "fx"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "wgsl",
+      "name": "WGSL WebGPU Shader",
+      "category": "language",
+      "extensions": [
+        "wgsl"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "latex",
+      "name": "LaTeX / TeX",
+      "category": "language",
+      "extensions": [
+        "tex",
+        "sty",
+        "cls",
+        "bib"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "typst",
+      "name": "Typst",
+      "category": "language",
+      "extensions": [
+        "typ"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "rst",
+      "name": "reStructuredText",
+      "category": "language",
+      "extensions": [
+        "rst"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "asciidoc",
+      "name": "AsciiDoc",
+      "category": "language",
+      "extensions": [
+        "adoc",
+        "asciidoc"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "svelte-lang",
+      "name": "Svelte",
+      "category": "language",
+      "extensions": [
+        "svelte"
+      ],
+      "filenames": [
+        "svelte.config.js"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "vue-lang",
+      "name": "Vue SFC",
+      "category": "language",
+      "extensions": [
+        "vue"
+      ],
+      "filenames": [
+        "vite.config.ts",
+        "vue.config.js"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "astro-lang",
+      "name": "Astro",
+      "category": "language",
+      "extensions": [
+        "astro"
+      ],
+      "filenames": [
+        "astro.config.mjs",
+        "astro.config.ts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "mdx",
+      "name": "MDX",
+      "category": "language",
+      "extensions": [
+        "mdx"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "prisma-lang",
+      "name": "Prisma Schema",
+      "category": "language",
+      "extensions": [
+        "prisma"
+      ],
+      "filenames": [
+        "schema.prisma"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cue",
+      "name": "CUE",
+      "category": "language",
+      "extensions": [
+        "cue"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "jsonnet",
+      "name": "Jsonnet",
+      "category": "language",
+      "extensions": [
+        "jsonnet",
+        "libsonnet"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "dhall",
+      "name": "Dhall",
+      "category": "language",
+      "extensions": [
+        "dhall"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "pkl",
+      "name": "Apple Pkl",
+      "category": "language",
+      "extensions": [
+        "pkl"
+      ],
+      "filenames": [
+        "PklProject"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "rego",
+      "name": "Open Policy Agent (Rego)",
+      "category": "language",
+      "extensions": [
+        "rego"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "swiftui",
+      "name": "SwiftUI",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "appkit",
+      "name": "AppKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AppKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "uikit",
+      "name": "UIKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "UIKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "webkit",
+      "name": "WebKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "WebKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "metal",
+      "name": "Metal",
+      "category": "ui_framework",
+      "extensions": [
+        "metal"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Metal",
+        "MetalKit",
+        "MetalFX"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "scenekit",
+      "name": "SceneKit",
+      "category": "ui_framework",
+      "extensions": [
+        "scn"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SceneKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "spritekit",
+      "name": "SpriteKit",
+      "category": "ui_framework",
+      "extensions": [
+        "sks"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SpriteKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "realitykit",
+      "name": "RealityKit",
+      "category": "ui_framework",
+      "extensions": [
+        "reality"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "RealityKit",
+        "RealityFoundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "arkit",
+      "name": "ARKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ARKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "widgetkit",
+      "name": "WidgetKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "WidgetKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "swift-charts",
+      "name": "Swift Charts",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Charts"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "pdfkit",
+      "name": "PDFKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PDFKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "mapkit",
+      "name": "MapKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MapKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "quartzcore",
+      "name": "CoreAnimation / QuartzCore",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "QuartzCore",
+        "Quartz"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "coregraphics",
+      "name": "CoreGraphics",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreGraphics"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "coreimage",
+      "name": "CoreImage",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreImage"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "coretext",
+      "name": "CoreText",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreText"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "foundation",
+      "name": "Foundation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Foundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "darwin",
+      "name": "Darwin / POSIX",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Darwin"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "observation",
+      "name": "Swift Observation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Observation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "combine",
+      "name": "Combine",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Combine"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "synchronization",
+      "name": "Swift Synchronization",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Synchronization"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "security",
+      "name": "Apple Security & Keychain",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Security"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "cryptokit",
+      "name": "Apple CryptoKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CryptoKit",
+        "CommonCrypto"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "localauthentication",
+      "name": "LocalAuthentication (TouchID / Biometrics)",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LocalAuthentication"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "speech",
+      "name": "Apple Speech",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Speech"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "avfoundation",
+      "name": "AVFoundation & Audio",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AVFoundation",
+        "AVFAudio",
+        "CoreAudio",
+        "AudioToolbox"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "oslog",
+      "name": "OSLog / Unified Logging",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OSLog",
+        "os"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "uniformtypeidentifiers",
+      "name": "UniformTypeIdentifiers",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "UniformTypeIdentifiers"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "network",
+      "name": "Apple Network",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Network",
+        "NetworkExtension"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "virtualization",
+      "name": "Apple Virtualization",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Virtualization",
+        "Hypervisor"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "coreml",
+      "name": "CoreML",
+      "category": "system_framework",
+      "extensions": [
+        "mlmodel",
+        "mlpackage"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreML",
+        "CreateML"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "vision",
+      "name": "Apple Vision",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Vision",
+        "VisionKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "naturallanguage",
+      "name": "Apple NaturalLanguage",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "NaturalLanguage"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "translation",
+      "name": "Apple Translation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Translation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "foundationmodels",
+      "name": "Apple FoundationModels",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FoundationModels"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "cloudkit",
+      "name": "CloudKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CloudKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "storekit",
+      "name": "StoreKit",
+      "category": "system_framework",
+      "extensions": [
+        "storekit"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "StoreKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "usernotifications",
+      "name": "UserNotifications",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "UserNotifications"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "appintents",
+      "name": "AppIntents & SiriKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AppIntents",
+        "Intents"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "corelocation",
+      "name": "CoreLocation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreLocation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "corebluetooth",
+      "name": "CoreBluetooth",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreBluetooth"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "endpointsecurity",
+      "name": "EndpointSecurity",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "EndpointSecurity"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "servicemanagement",
+      "name": "ServiceManagement / XPC",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ServiceManagement"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "iokit",
+      "name": "IOKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IOKit",
+        "DriverKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "accelerate",
+      "name": "Accelerate / vDSP / BLAS",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Accelerate",
+        "simd"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "javascriptcore",
+      "name": "JavaScriptCore",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "JavaScriptCore"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "swiftdata",
+      "name": "SwiftData",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftData"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "coredata",
+      "name": "CoreData",
+      "category": "database",
+      "extensions": [
+        "xcdatamodeld"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreData"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "swift-testing",
+      "name": "Swift Testing",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Testing"
+      ],
+      "packageKeywords": [
+        "swift-testing"
+      ]
+    },
+    {
+      "id": "xctest",
+      "name": "XCTest / XCUITest",
+      "category": "testing",
+      "extensions": [
+        "xctestplan"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "XCTest"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-avkit",
+      "name": "Apple AVKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AVKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-avrouting",
+      "name": "Apple AVRouting",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AVRouting"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-accessibility",
+      "name": "Apple Accessibility",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Accessibility"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-accessoryaccess",
+      "name": "Apple AccessoryAccess",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AccessoryAccess"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-accounts",
+      "name": "Apple Accounts",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Accounts"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-activitykit",
+      "name": "Apple ActivityKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ActivityKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-adservices",
+      "name": "Apple AdServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AdServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-adsupport",
+      "name": "Apple AdSupport",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AdSupport"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-addressbook",
+      "name": "Apple AddressBook",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AddressBook"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-appintentstypesupport",
+      "name": "Apple AppIntentsTypeSupport",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AppIntentsTypeSupport"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-apptrackingtransparency",
+      "name": "Apple AppTrackingTransparency",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AppTrackingTransparency"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-applescriptkit",
+      "name": "Apple AppleScriptKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AppleScriptKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-applescriptobjc",
+      "name": "Apple AppleScriptObjC",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AppleScriptObjC"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-applicationservices",
+      "name": "Apple ApplicationServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ApplicationServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-audioaccessorykit",
+      "name": "Apple AudioAccessoryKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AudioAccessoryKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-audiounit",
+      "name": "Apple AudioUnit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AudioUnit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-audiovideobridging",
+      "name": "Apple AudioVideoBridging",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AudioVideoBridging"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-authenticationservices",
+      "name": "Apple AuthenticationServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AuthenticationServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-automaticassessmentconfiguration",
+      "name": "Apple AutomaticAssessmentConfiguration",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AutomaticAssessmentConfiguration"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-automator",
+      "name": "Apple Automator",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Automator"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-backgroundassets",
+      "name": "Apple BackgroundAssets",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "BackgroundAssets"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-backgroundtasks",
+      "name": "Apple BackgroundTasks",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "BackgroundTasks"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-browserenginecore",
+      "name": "Apple BrowserEngineCore",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "BrowserEngineCore"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-browserenginekit",
+      "name": "Apple BrowserEngineKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "BrowserEngineKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-businesschat",
+      "name": "Apple BusinessChat",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "BusinessChat"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-cfnetwork",
+      "name": "Apple CFNetwork",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CFNetwork"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-cllogentry",
+      "name": "Apple CLLogEntry",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CLLogEntry"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-calendarstore",
+      "name": "Apple CalendarStore",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CalendarStore"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-callkit",
+      "name": "Apple CallKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CallKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-carkey",
+      "name": "Apple CarKey",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CarKey"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-carbon",
+      "name": "Apple Carbon",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Carbon"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-cinematic",
+      "name": "Apple Cinematic",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Cinematic"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-classkit",
+      "name": "Apple ClassKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ClassKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-classkitui",
+      "name": "Apple ClassKitUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ClassKitUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-cocoa",
+      "name": "Apple Cocoa",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Cocoa"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-collaboration",
+      "name": "Apple Collaboration",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Collaboration"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-colorsync",
+      "name": "Apple ColorSync",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ColorSync"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-compositorservices",
+      "name": "Apple CompositorServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CompositorServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-computegraph",
+      "name": "Apple ComputeGraph",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ComputeGraph"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-contacts",
+      "name": "Apple Contacts",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Contacts"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-contactsui",
+      "name": "Apple ContactsUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ContactsUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coreai",
+      "name": "Apple CoreAI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreAI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coreaudiokit",
+      "name": "Apple CoreAudioKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreAudioKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coreaudiotypes",
+      "name": "Apple CoreAudioTypes",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreAudioTypes"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coredisplay",
+      "name": "Apple CoreDisplay",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreDisplay"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-corefoundation",
+      "name": "Apple CoreFoundation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreFoundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-corehid",
+      "name": "Apple CoreHID",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreHID"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-corehaptics",
+      "name": "Apple CoreHaptics",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreHaptics"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coremidi",
+      "name": "Apple CoreMIDI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreMIDI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coremidiserver",
+      "name": "Apple CoreMIDIServer",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreMIDIServer"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coremedia",
+      "name": "Apple CoreMedia",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreMedia"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coremediaio",
+      "name": "Apple CoreMediaIO",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreMediaIO"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coremotion",
+      "name": "Apple CoreMotion",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreMotion"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coreservices",
+      "name": "Apple CoreServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-corespotlight",
+      "name": "Apple CoreSpotlight",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreSpotlight"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coretelephony",
+      "name": "Apple CoreTelephony",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreTelephony"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-coretransferable",
+      "name": "Apple CoreTransferable",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreTransferable"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-corevideo",
+      "name": "Apple CoreVideo",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreVideo"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-corewlan",
+      "name": "Apple CoreWLAN",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CoreWLAN"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-crashreportextension",
+      "name": "Apple CrashReportExtension",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CrashReportExtension"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-createmlcomponents",
+      "name": "Apple CreateMLComponents",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CreateMLComponents"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-cryptotokenkit",
+      "name": "Apple CryptoTokenKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CryptoTokenKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-dvdplayback",
+      "name": "Apple DVDPlayback",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DVDPlayback"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-datadetection",
+      "name": "Apple DataDetection",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DataDetection"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-declaredagerange",
+      "name": "Apple DeclaredAgeRange",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DeclaredAgeRange"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-developertoolssupport",
+      "name": "Apple DeveloperToolsSupport",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DeveloperToolsSupport"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-deviceactivity",
+      "name": "Apple DeviceActivity",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DeviceActivity"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-devicecheck",
+      "name": "Apple DeviceCheck",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DeviceCheck"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-devicediscoveryextension",
+      "name": "Apple DeviceDiscoveryExtension",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DeviceDiscoveryExtension"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-directoryservice",
+      "name": "Apple DirectoryService",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DirectoryService"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-discrecording",
+      "name": "Apple DiscRecording",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DiscRecording"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-discrecordingui",
+      "name": "Apple DiscRecordingUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DiscRecordingUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-diskarbitration",
+      "name": "Apple DiskArbitration",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DiskArbitration"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-diskimagekit",
+      "name": "Apple DiskImageKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DiskImageKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-dockkit",
+      "name": "Apple DockKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DockKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-eventkit",
+      "name": "Apple EventKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "EventKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-exceptionhandling",
+      "name": "Apple ExceptionHandling",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ExceptionHandling"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-executionpolicy",
+      "name": "Apple ExecutionPolicy",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ExecutionPolicy"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-extensionfoundation",
+      "name": "Apple ExtensionFoundation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ExtensionFoundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-extensionkit",
+      "name": "Apple ExtensionKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ExtensionKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-externalaccessory",
+      "name": "Apple ExternalAccessory",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ExternalAccessory"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-fskit",
+      "name": "Apple FSKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FSKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-familycontrols",
+      "name": "Apple FamilyControls",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FamilyControls"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-fileprovider",
+      "name": "Apple FileProvider",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FileProvider"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-fileproviderui",
+      "name": "Apple FileProviderUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FileProviderUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-financekit",
+      "name": "Apple FinanceKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FinanceKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-financekitui",
+      "name": "Apple FinanceKitUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FinanceKitUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-findersync",
+      "name": "Apple FinderSync",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "FinderSync"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-forcefeedback",
+      "name": "Apple ForceFeedback",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ForceFeedback"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-glkit",
+      "name": "Apple GLKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GLKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-glut",
+      "name": "Apple GLUT",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GLUT"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-gss",
+      "name": "Apple GSS",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GSS"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-gamecontroller",
+      "name": "Apple GameController",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GameController"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-gamekit",
+      "name": "Apple GameKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GameKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-gamesave",
+      "name": "Apple GameSave",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GameSave"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-gameplaykit",
+      "name": "Apple GameplayKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GameplayKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-geotoolbox",
+      "name": "Apple GeoToolbox",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GeoToolbox"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-groupactivities",
+      "name": "Apple GroupActivities",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GroupActivities"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-healthkit",
+      "name": "Apple HealthKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "HealthKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-icadevices",
+      "name": "Apple ICADevices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ICADevices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-iobluetooth",
+      "name": "Apple IOBluetooth",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IOBluetooth"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-iobluetoothui",
+      "name": "Apple IOBluetoothUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IOBluetoothUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-iosurface",
+      "name": "Apple IOSurface",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IOSurface"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-iousbhost",
+      "name": "Apple IOUSBHost",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IOUSBHost"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-identitydocumentservices",
+      "name": "Apple IdentityDocumentServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IdentityDocumentServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-identitydocumentservicesui",
+      "name": "Apple IdentityDocumentServicesUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IdentityDocumentServicesUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-identitylookup",
+      "name": "Apple IdentityLookup",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IdentityLookup"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-imagecapturecore",
+      "name": "Apple ImageCaptureCore",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ImageCaptureCore"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-imageio",
+      "name": "Apple ImageIO",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ImageIO"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-imageplayground",
+      "name": "Apple ImagePlayground",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ImagePlayground"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-immersivemediasupport",
+      "name": "Apple ImmersiveMediaSupport",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ImmersiveMediaSupport"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-inputmethodkit",
+      "name": "Apple InputMethodKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "InputMethodKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-installerplugins",
+      "name": "Apple InstallerPlugins",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "InstallerPlugins"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-instantmessage",
+      "name": "Apple InstantMessage",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "InstantMessage"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-intentsui",
+      "name": "Apple IntentsUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "IntentsUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-javanativefoundation",
+      "name": "Apple JavaNativeFoundation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "JavaNativeFoundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-javaruntimesupport",
+      "name": "Apple JavaRuntimeSupport",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "JavaRuntimeSupport"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-kerberos",
+      "name": "Apple Kerberos",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Kerberos"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-kernel",
+      "name": "Apple Kernel",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Kernel"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-kernelmanagement",
+      "name": "Apple KernelManagement",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "KernelManagement"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-ldap",
+      "name": "Apple LDAP",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LDAP"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-latentsemanticmapping",
+      "name": "Apple LatentSemanticMapping",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LatentSemanticMapping"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-lightweightcoderequirements",
+      "name": "Apple LightweightCodeRequirements",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LightweightCodeRequirements"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-linkpresentation",
+      "name": "Apple LinkPresentation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LinkPresentation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-linksecurity",
+      "name": "Apple LinkSecurity",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LinkSecurity"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-livecommunicationkit",
+      "name": "Apple LiveCommunicationKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LiveCommunicationKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-localauthenticationembeddedui",
+      "name": "Apple LocalAuthenticationEmbeddedUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LocalAuthenticationEmbeddedUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mlcompute",
+      "name": "Apple MLCompute",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MLCompute"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mailkit",
+      "name": "Apple MailKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MailKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-managedapp",
+      "name": "Apple ManagedApp",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ManagedApp"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-managedappdistribution",
+      "name": "Apple ManagedAppDistribution",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ManagedAppDistribution"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-managedsettings",
+      "name": "Apple ManagedSettings",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ManagedSettings"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-matter",
+      "name": "Apple Matter",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Matter"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mattersupport",
+      "name": "Apple MatterSupport",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MatterSupport"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mediaaccessibility",
+      "name": "Apple MediaAccessibility",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaAccessibility"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mediaextension",
+      "name": "Apple MediaExtension",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaExtension"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mediaintelligence",
+      "name": "Apple MediaIntelligence",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaIntelligence"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mediaintents",
+      "name": "Apple MediaIntents",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaIntents"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-medialibrary",
+      "name": "Apple MediaLibrary",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaLibrary"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mediaplayer",
+      "name": "Apple MediaPlayer",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaPlayer"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-mediatoolbox",
+      "name": "Apple MediaToolbox",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MediaToolbox"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-message",
+      "name": "Apple Message",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Message"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-metalperformanceprimitives",
+      "name": "Apple MetalPerformancePrimitives",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MetalPerformancePrimitives"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-metalperformanceshaders",
+      "name": "Apple MetalPerformanceShaders",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MetalPerformanceShaders"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-metalperformanceshadersgraph",
+      "name": "Apple MetalPerformanceShadersGraph",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MetalPerformanceShadersGraph"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-metrickit",
+      "name": "Apple MetricKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MetricKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-modelio",
+      "name": "Apple ModelIO",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ModelIO"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-multipeerconnectivity",
+      "name": "Apple MultipeerConnectivity",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MultipeerConnectivity"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-musickit",
+      "name": "Apple MusicKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MusicKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-musicunderstanding",
+      "name": "Apple MusicUnderstanding",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MusicUnderstanding"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-nearbyinteraction",
+      "name": "Apple NearbyInteraction",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "NearbyInteraction"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-netfs",
+      "name": "Apple NetFS",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "NetFS"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-notificationcenter",
+      "name": "Apple NotificationCenter",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "NotificationCenter"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-nowplaying",
+      "name": "Apple NowPlaying",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "NowPlaying"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-osakit",
+      "name": "Apple OSAKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OSAKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-openal",
+      "name": "Apple OpenAL",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenAL"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-opencl",
+      "name": "Apple OpenCL",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenCL"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-opendirectory",
+      "name": "Apple OpenDirectory",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenDirectory"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-opengl",
+      "name": "Apple OpenGL",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenGL"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-pcsc",
+      "name": "Apple PCSC",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PCSC"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-phase",
+      "name": "Apple PHASE",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PHASE"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-paperkit",
+      "name": "Apple PaperKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PaperKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-paravirtualizedgraphics",
+      "name": "Apple ParavirtualizedGraphics",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ParavirtualizedGraphics"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-passkit",
+      "name": "Apple PassKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PassKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-pencilkit",
+      "name": "Apple PencilKit",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PencilKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-permissionkit",
+      "name": "Apple PermissionKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PermissionKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-photos",
+      "name": "Apple Photos",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Photos"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-photosui",
+      "name": "Apple PhotosUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PhotosUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-preferencepanes",
+      "name": "Apple PreferencePanes",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PreferencePanes"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-proximityreaderstub",
+      "name": "Apple ProximityReaderStub",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ProximityReaderStub"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-pushkit",
+      "name": "Apple PushKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PushKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-pushtotalk",
+      "name": "Apple PushToTalk",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PushToTalk"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-qtkit",
+      "name": "Apple QTKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "QTKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-quicklook",
+      "name": "Apple QuickLook",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "QuickLook"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-quicklookthumbnailing",
+      "name": "Apple QuickLookThumbnailing",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "QuickLookThumbnailing"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-quicklookui",
+      "name": "Apple QuickLookUI",
+      "category": "ui_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "QuickLookUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-relevancekit",
+      "name": "Apple RelevanceKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "RelevanceKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-replaykit",
+      "name": "Apple ReplayKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ReplayKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-ruby",
+      "name": "Apple Ruby",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Ruby"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-safariservices",
+      "name": "Apple SafariServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SafariServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-safetykit",
+      "name": "Apple SafetyKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SafetyKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-screencapturekit",
+      "name": "Apple ScreenCaptureKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ScreenCaptureKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-screensaver",
+      "name": "Apple ScreenSaver",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ScreenSaver"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-screentime",
+      "name": "Apple ScreenTime",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ScreenTime"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-scriptingbridge",
+      "name": "Apple ScriptingBridge",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ScriptingBridge"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-securityfoundation",
+      "name": "Apple SecurityFoundation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SecurityFoundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-securityinterface",
+      "name": "Apple SecurityInterface",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SecurityInterface"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-securityui",
+      "name": "Apple SecurityUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SecurityUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-sensitivecontentanalysis",
+      "name": "Apple SensitiveContentAnalysis",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SensitiveContentAnalysis"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-sensorkit",
+      "name": "Apple SensorKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SensorKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-sharedwithyou",
+      "name": "Apple SharedWithYou",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SharedWithYou"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-sharedwithyoucore",
+      "name": "Apple SharedWithYouCore",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SharedWithYouCore"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-shazamkit",
+      "name": "Apple ShazamKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ShazamKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-social",
+      "name": "Apple Social",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Social"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-soundanalysis",
+      "name": "Apple SoundAnalysis",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SoundAnalysis"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-spatialpreview",
+      "name": "Apple SpatialPreview",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SpatialPreview"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-statereporting",
+      "name": "Apple StateReporting",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "StateReporting"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-stickerfoundation",
+      "name": "Apple StickerFoundation",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "StickerFoundation"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-stickerkit",
+      "name": "Apple StickerKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "StickerKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-suggestedactions",
+      "name": "Apple SuggestedActions",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SuggestedActions"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-swiftuicore",
+      "name": "Apple SwiftUICore",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftUICore"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-symbols",
+      "name": "Apple Symbols",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Symbols"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-syncservices",
+      "name": "Apple SyncServices",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SyncServices"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-system",
+      "name": "Apple System",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "System"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-systemconfiguration",
+      "name": "Apple SystemConfiguration",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SystemConfiguration"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-systemextensions",
+      "name": "Apple SystemExtensions",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SystemExtensions"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-twain",
+      "name": "Apple TWAIN",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "TWAIN"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-tabulardata",
+      "name": "Apple TabularData",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "TabularData"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-tcl",
+      "name": "Apple Tcl",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Tcl"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-telephonymessagingkit",
+      "name": "Apple TelephonyMessagingKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "TelephonyMessagingKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-threadnetwork",
+      "name": "Apple ThreadNetwork",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ThreadNetwork"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-tipkit",
+      "name": "Apple TipKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "TipKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-tk",
+      "name": "Apple Tk",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Tk"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-usdkit",
+      "name": "Apple USDKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "USDKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-usernotificationsui",
+      "name": "Apple UserNotificationsUI",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "UserNotificationsUI"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-videodecodeacceleration",
+      "name": "Apple VideoDecodeAcceleration",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "VideoDecodeAcceleration"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-videosubscriberaccount",
+      "name": "Apple VideoSubscriberAccount",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "VideoSubscriberAccount"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-videotoolbox",
+      "name": "Apple VideoToolbox",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "VideoToolbox"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-visualintelligence",
+      "name": "Apple VisualIntelligence",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "VisualIntelligence"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-weatherkit",
+      "name": "Apple WeatherKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "WeatherKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-wifiaware",
+      "name": "Apple WiFiAware",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "WiFiAware"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-workoutkit",
+      "name": "Apple WorkoutKit",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "WorkoutKit"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-ituneslibrary",
+      "name": "Apple iTunesLibrary",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "iTunesLibrary"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-veclib",
+      "name": "Apple vecLib",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "vecLib"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "apple-vmnet",
+      "name": "Apple vmnet",
+      "category": "system_framework",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "vmnet"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "swiftterm",
+      "name": "SwiftTerm",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftTerm"
+      ],
+      "packageKeywords": [
+        "SwiftTerm"
+      ]
+    },
+    {
+      "id": "sttextview",
+      "name": "STTextView",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "STTextView"
+      ],
+      "packageKeywords": [
+        "STTextView"
+      ]
+    },
+    {
+      "id": "textformation",
+      "name": "TextFormation",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "TextFormation"
+      ],
+      "packageKeywords": [
+        "TextFormation"
+      ]
+    },
+    {
+      "id": "neon-syntax",
+      "name": "Neon Syntax Highlighter",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Neon"
+      ],
+      "packageKeywords": [
+        "Neon"
+      ]
+    },
+    {
+      "id": "swiftsyntax",
+      "name": "SwiftSyntax",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftSyntax",
+        "SwiftParser",
+        "SwiftSyntaxBuilder"
+      ],
+      "packageKeywords": [
+        "swift-syntax"
+      ]
+    },
+    {
+      "id": "swift-argument-parser",
+      "name": "Swift Argument Parser",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ArgumentParser"
+      ],
+      "packageKeywords": [
+        "swift-argument-parser"
+      ]
+    },
+    {
+      "id": "swift-nio",
+      "name": "SwiftNIO",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "NIOCore",
+        "NIOPosix",
+        "NIOHTTP1",
+        "NIO"
+      ],
+      "packageKeywords": [
+        "swift-nio"
+      ]
+    },
+    {
+      "id": "swift-log",
+      "name": "SwiftLog",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Logging"
+      ],
+      "packageKeywords": [
+        "swift-log"
+      ]
+    },
+    {
+      "id": "swift-metrics",
+      "name": "SwiftMetrics",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Metrics"
+      ],
+      "packageKeywords": [
+        "swift-metrics"
+      ]
+    },
+    {
+      "id": "swift-collections",
+      "name": "Swift Collections",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Collections",
+        "OrderedCollections",
+        "DequeModule"
+      ],
+      "packageKeywords": [
+        "swift-collections"
+      ]
+    },
+    {
+      "id": "swift-algorithms",
+      "name": "Swift Algorithms",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Algorithms"
+      ],
+      "packageKeywords": [
+        "swift-algorithms"
+      ]
+    },
+    {
+      "id": "swift-atomics",
+      "name": "Swift Atomics",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Atomics"
+      ],
+      "packageKeywords": [
+        "swift-atomics"
+      ]
+    },
+    {
+      "id": "swift-crypto",
+      "name": "Swift Crypto",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Crypto"
+      ],
+      "packageKeywords": [
+        "swift-crypto"
+      ]
+    },
+    {
+      "id": "swift-numerics",
+      "name": "Swift Numerics",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Numerics",
+        "RealModule"
+      ],
+      "packageKeywords": [
+        "swift-numerics"
+      ]
+    },
+    {
+      "id": "swift-openapi",
+      "name": "Swift OpenAPI Generator",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenAPIRuntime"
+      ],
+      "packageKeywords": [
+        "swift-openapi-generator",
+        "swift-openapi-runtime"
+      ]
+    },
+    {
+      "id": "async-http-client",
+      "name": "AsyncHTTPClient",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AsyncHTTPClient"
+      ],
+      "packageKeywords": [
+        "async-http-client"
+      ]
+    },
+    {
+      "id": "vapor",
+      "name": "Vapor",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Vapor",
+        "Fluent"
+      ],
+      "packageKeywords": [
+        "vapor"
+      ]
+    },
+    {
+      "id": "hummingbird",
+      "name": "Hummingbird",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Hummingbird"
+      ],
+      "packageKeywords": [
+        "hummingbird"
+      ]
+    },
+    {
+      "id": "grpc-swift",
+      "name": "gRPC Swift",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GRPC",
+        "GRPCCore"
+      ],
+      "packageKeywords": [
+        "grpc-swift"
+      ]
+    },
+    {
+      "id": "swift-protobuf",
+      "name": "SwiftProtobuf",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftProtobuf"
+      ],
+      "packageKeywords": [
+        "swift-protobuf"
+      ]
+    },
+    {
+      "id": "alamofire",
+      "name": "Alamofire",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Alamofire"
+      ],
+      "packageKeywords": [
+        "Alamofire"
+      ]
+    },
+    {
+      "id": "moya",
+      "name": "Moya",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Moya"
+      ],
+      "packageKeywords": [
+        "Moya"
+      ]
+    },
+    {
+      "id": "kingfisher",
+      "name": "Kingfisher",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Kingfisher"
+      ],
+      "packageKeywords": [
+        "Kingfisher"
+      ]
+    },
+    {
+      "id": "sdwebimage",
+      "name": "SDWebImage",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SDWebImage"
+      ],
+      "packageKeywords": [
+        "SDWebImage"
+      ]
+    },
+    {
+      "id": "nuke",
+      "name": "Nuke",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Nuke",
+        "NukeUI"
+      ],
+      "packageKeywords": [
+        "Nuke"
+      ]
+    },
+    {
+      "id": "snapkit",
+      "name": "SnapKit",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SnapKit"
+      ],
+      "packageKeywords": [
+        "SnapKit"
+      ]
+    },
+    {
+      "id": "lottie",
+      "name": "Lottie",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Lottie"
+      ],
+      "packageKeywords": [
+        "lottie-ios",
+        "lottie-spm"
+      ]
+    },
+    {
+      "id": "tca",
+      "name": "Composable Architecture (TCA)",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "ComposableArchitecture"
+      ],
+      "packageKeywords": [
+        "swift-composable-architecture"
+      ]
+    },
+    {
+      "id": "swift-dependencies",
+      "name": "Point-Free Dependencies",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Dependencies"
+      ],
+      "packageKeywords": [
+        "swift-dependencies"
+      ]
+    },
+    {
+      "id": "rxswift",
+      "name": "RxSwift",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "RxSwift",
+        "RxCocoa"
+      ],
+      "packageKeywords": [
+        "RxSwift"
+      ]
+    },
+    {
+      "id": "keychainaccess",
+      "name": "KeychainAccess",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "KeychainAccess"
+      ],
+      "packageKeywords": [
+        "KeychainAccess"
+      ]
+    },
+    {
+      "id": "sparkle",
+      "name": "Sparkle macOS Updater",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Sparkle"
+      ],
+      "packageKeywords": [
+        "Sparkle"
+      ]
+    },
+    {
+      "id": "keyboardshortcuts",
+      "name": "KeyboardShortcuts",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "KeyboardShortcuts"
+      ],
+      "packageKeywords": [
+        "KeyboardShortcuts"
+      ]
+    },
+    {
+      "id": "launchatlogin",
+      "name": "LaunchAtLogin",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "LaunchAtLogin"
+      ],
+      "packageKeywords": [
+        "LaunchAtLogin"
+      ]
+    },
+    {
+      "id": "defaults-package",
+      "name": "Sindresorhus Defaults",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Defaults"
+      ],
+      "packageKeywords": [
+        "Defaults"
+      ]
+    },
+    {
+      "id": "pulse-logger",
+      "name": "Pulse Network Logger",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Pulse",
+        "PulseUI"
+      ],
+      "packageKeywords": [
+        "Pulse"
+      ]
+    },
+    {
+      "id": "treesitter",
+      "name": "Tree-sitter / SwiftTreeSitter",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftTreeSitter",
+        "TreeSitter"
+      ],
+      "packageKeywords": [
+        "SwiftTreeSitter",
+        "tree-sitter"
+      ]
+    },
+    {
+      "id": "mlx-swift",
+      "name": "Apple MLX Swift",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MLX",
+        "MLXNN",
+        "MLXLLM"
+      ],
+      "packageKeywords": [
+        "mlx-swift"
+      ]
+    },
+    {
+      "id": "react",
+      "name": "React",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"react\"",
+        "\"react-dom\""
+      ]
+    },
+    {
+      "id": "nextjs",
+      "name": "Next.js",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"next\""
+      ]
+    },
+    {
+      "id": "react-native",
+      "name": "React Native",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"react-native\""
+      ]
+    },
+    {
+      "id": "expo",
+      "name": "Expo",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"expo\""
+      ]
+    },
+    {
+      "id": "vue",
+      "name": "Vue.js",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"vue\""
+      ]
+    },
+    {
+      "id": "nuxt",
+      "name": "Nuxt",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"nuxt\""
+      ]
+    },
+    {
+      "id": "angular",
+      "name": "Angular",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@angular/core\""
+      ]
+    },
+    {
+      "id": "sveltekit",
+      "name": "SvelteKit",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@sveltejs/kit\""
+      ]
+    },
+    {
+      "id": "solidjs",
+      "name": "SolidJS",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"solid-js\""
+      ]
+    },
+    {
+      "id": "remix",
+      "name": "Remix",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@remix-run/react\""
+      ]
+    },
+    {
+      "id": "gatsby",
+      "name": "Gatsby",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"gatsby\""
+      ]
+    },
+    {
+      "id": "qwik",
+      "name": "Qwik",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@builder.io/qwik\""
+      ]
+    },
+    {
+      "id": "tailwindcss",
+      "name": "Tailwind CSS",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"tailwindcss\"",
+        "tailwind.config"
+      ]
+    },
+    {
+      "id": "bootstrap",
+      "name": "Bootstrap",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"bootstrap\""
+      ]
+    },
+    {
+      "id": "shadcn-ui",
+      "name": "shadcn/ui & Radix UI",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@radix-ui/react-"
+      ]
+    },
+    {
+      "id": "mui",
+      "name": "Material UI (MUI)",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@mui/material\""
+      ]
+    },
+    {
+      "id": "antd",
+      "name": "Ant Design",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"antd\""
+      ]
+    },
+    {
+      "id": "chakra-ui",
+      "name": "Chakra UI",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@chakra-ui/react\""
+      ]
+    },
+    {
+      "id": "framer-motion",
+      "name": "Framer Motion",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"framer-motion\"",
+        "\"motion\""
+      ]
+    },
+    {
+      "id": "threejs",
+      "name": "Three.js",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"three\""
+      ]
+    },
+    {
+      "id": "d3js",
+      "name": "D3.js",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"d3\""
+      ]
+    },
+    {
+      "id": "redux",
+      "name": "Redux Toolkit",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@reduxjs/toolkit\"",
+        "\"redux\""
+      ]
+    },
+    {
+      "id": "zustand",
+      "name": "Zustand",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"zustand\""
+      ]
+    },
+    {
+      "id": "tanstack-query",
+      "name": "TanStack Query",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@tanstack/react-query\""
+      ]
+    },
+    {
+      "id": "rxjs",
+      "name": "RxJS",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"rxjs\""
+      ]
+    },
+    {
+      "id": "zod",
+      "name": "Zod",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"zod\""
+      ]
+    },
+    {
+      "id": "trpc",
+      "name": "tRPC",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@trpc/server\"",
+        "\"@trpc/client\""
+      ]
+    },
+    {
+      "id": "apollo-graphql",
+      "name": "Apollo GraphQL",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Apollo"
+      ],
+      "packageKeywords": [
+        "\"@apollo/client\"",
+        "\"@apollo/server\"",
+        "apollo-ios"
+      ]
+    },
+    {
+      "id": "electron",
+      "name": "Electron",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"electron\""
+      ]
+    },
+    {
+      "id": "tauri",
+      "name": "Tauri",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@tauri-apps/api\"",
+        "tauri.conf.json"
+      ]
+    },
+    {
+      "id": "capacitor",
+      "name": "Ionic Capacitor",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@capacitor/core\""
+      ]
+    },
+    {
+      "id": "flutter",
+      "name": "Flutter",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "flutter:"
+      ]
+    },
+    {
+      "id": "express",
+      "name": "Express.js",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"express\""
+      ]
+    },
+    {
+      "id": "fastify",
+      "name": "Fastify",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"fastify\""
+      ]
+    },
+    {
+      "id": "nestjs",
+      "name": "NestJS",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@nestjs/core\""
+      ]
+    },
+    {
+      "id": "hono",
+      "name": "Hono",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"hono\""
+      ]
+    },
+    {
+      "id": "koa",
+      "name": "Koa",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"koa\""
+      ]
+    },
+    {
+      "id": "socket-io",
+      "name": "Socket.IO",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SocketIO"
+      ],
+      "packageKeywords": [
+        "\"socket.io\"",
+        "socket.io-client-swift"
+      ]
+    },
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "fastapi"
+      ]
+    },
+    {
+      "id": "django",
+      "name": "Django",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "django",
+        "manage.py"
+      ]
+    },
+    {
+      "id": "flask",
+      "name": "Flask",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "flask"
+      ]
+    },
+    {
+      "id": "celery",
+      "name": "Celery",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "celery"
+      ]
+    },
+    {
+      "id": "pydantic",
+      "name": "Pydantic",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "pydantic"
+      ]
+    },
+    {
+      "id": "sqlalchemy",
+      "name": "SQLAlchemy",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "sqlalchemy"
+      ]
+    },
+    {
+      "id": "alembic",
+      "name": "Alembic",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "alembic"
+      ]
+    },
+    {
+      "id": "spring-boot",
+      "name": "Spring Boot",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "spring-boot-starter"
+      ]
+    },
+    {
+      "id": "quarkus",
+      "name": "Quarkus",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "io.quarkus"
+      ]
+    },
+    {
+      "id": "micronaut",
+      "name": "Micronaut",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "io.micronaut"
+      ]
+    },
+    {
+      "id": "ktor",
+      "name": "Ktor",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "io.ktor"
+      ]
+    },
+    {
+      "id": "aspnet-core",
+      "name": "ASP.NET Core",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "Microsoft.AspNetCore"
+      ]
+    },
+    {
+      "id": "entity-framework",
+      "name": "Entity Framework Core",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "Microsoft.EntityFrameworkCore"
+      ]
+    },
+    {
+      "id": "laravel",
+      "name": "Laravel",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "laravel/framework"
+      ]
+    },
+    {
+      "id": "symfony",
+      "name": "Symfony",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "symfony/framework-bundle"
+      ]
+    },
+    {
+      "id": "rails",
+      "name": "Ruby on Rails",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "gem 'rails'",
+        "gem \"rails\""
+      ]
+    },
+    {
+      "id": "phoenix",
+      "name": "Phoenix Framework",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        ":phoenix"
+      ]
+    },
+    {
+      "id": "gin",
+      "name": "Gin Web Framework",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "github.com/gin-gonic/gin"
+      ]
+    },
+    {
+      "id": "fiber",
+      "name": "Go Fiber",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "github.com/gofiber/fiber"
+      ]
+    },
+    {
+      "id": "echo",
+      "name": "Go Echo",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "github.com/labstack/echo"
+      ]
+    },
+    {
+      "id": "actix-web",
+      "name": "Actix Web",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "actix-web"
+      ]
+    },
+    {
+      "id": "axum",
+      "name": "Axum",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "axum"
+      ]
+    },
+    {
+      "id": "tokio",
+      "name": "Tokio Async Runtime",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "tokio"
+      ]
+    },
+    {
+      "id": "serde",
+      "name": "Serde",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "serde"
+      ]
+    },
+    {
+      "id": "tonic",
+      "name": "Tonic gRPC",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "tonic"
+      ]
+    },
+    {
+      "id": "openai-sdk",
+      "name": "OpenAI SDK",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenAI"
+      ],
+      "packageKeywords": [
+        "\"openai\"",
+        "openai",
+        "MacPaw/OpenAI"
+      ]
+    },
+    {
+      "id": "anthropic-sdk",
+      "name": "Anthropic Claude SDK",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftAnthropic"
+      ],
+      "packageKeywords": [
+        "\"@anthropic-ai/sdk\"",
+        "anthropic",
+        "SwiftAnthropic"
+      ]
+    },
+    {
+      "id": "google-genai",
+      "name": "Google Gemini / GenAI SDK",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "GoogleGenerativeAI"
+      ],
+      "packageKeywords": [
+        "\"@google/genai\"",
+        "\"@google/generative-ai\"",
+        "google-genai",
+        "generative-ai-swift"
+      ]
+    },
+    {
+      "id": "vercel-ai-sdk",
+      "name": "Vercel AI SDK",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"ai\"",
+        "\"@ai-sdk/openai\""
+      ]
+    },
+    {
+      "id": "langchain",
+      "name": "LangChain / LangGraph",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "langchain",
+        "langgraph",
+        "\"langchain\""
+      ]
+    },
+    {
+      "id": "llamaindex",
+      "name": "LlamaIndex",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "llama-index",
+        "\"llamaindex\""
+      ]
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Ollama"
+      ],
+      "packageKeywords": [
+        "ollama"
+      ]
+    },
+    {
+      "id": "huggingface",
+      "name": "HuggingFace Transformers",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Transformers"
+      ],
+      "packageKeywords": [
+        "transformers",
+        "\"@huggingface/inference\"",
+        "swift-transformers"
+      ]
+    },
+    {
+      "id": "pytorch",
+      "name": "PyTorch",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "torch",
+        "torchvision"
+      ]
+    },
+    {
+      "id": "tensorflow",
+      "name": "TensorFlow",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "TensorFlow"
+      ],
+      "packageKeywords": [
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "jax",
+      "name": "Google JAX",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "jax",
+        "flax"
+      ]
+    },
+    {
+      "id": "scikit-learn",
+      "name": "Scikit-learn",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "scikit-learn"
+      ]
+    },
+    {
+      "id": "pandas",
+      "name": "Pandas",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "pandas"
+      ]
+    },
+    {
+      "id": "numpy",
+      "name": "NumPy",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "numpy"
+      ]
+    },
+    {
+      "id": "polars",
+      "name": "Polars",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "polars"
+      ]
+    },
+    {
+      "id": "onnx-runtime",
+      "name": "ONNX Runtime",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "onnxruntime"
+      ],
+      "packageKeywords": [
+        "onnxruntime",
+        "onnxruntime-node"
+      ]
+    },
+    {
+      "id": "opencv",
+      "name": "OpenCV",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "opencv2"
+      ],
+      "packageKeywords": [
+        "opencv-python"
+      ]
+    },
+    {
+      "id": "whisper",
+      "name": "OpenAI Whisper / WhisperKit",
+      "category": "dependency",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "WhisperKit"
+      ],
+      "packageKeywords": [
+        "openai-whisper",
+        "WhisperKit"
+      ]
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite / GRDB",
+      "category": "database",
+      "extensions": [
+        "sqlite",
+        "sqlite3",
+        "db"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SQLite3",
+        "SQLite",
+        "GRDB"
+      ],
+      "packageKeywords": [
+        "GRDB.swift",
+        "SQLite.swift",
+        "better-sqlite3",
+        "sqlite3"
+      ]
+    },
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "PostgresNIO",
+        "PostgresClientKit"
+      ],
+      "packageKeywords": [
+        "postgres-nio",
+        "\"pg\"",
+        "psycopg",
+        "psycopg2",
+        "asyncpg",
+        "sqlx"
+      ]
+    },
+    {
+      "id": "mysql",
+      "name": "MySQL / MariaDB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MySQLNIO"
+      ],
+      "packageKeywords": [
+        "mysql-nio",
+        "\"mysql2\"",
+        "pymysql"
+      ]
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "MongoSwift",
+        "MongoKitten"
+      ],
+      "packageKeywords": [
+        "\"mongodb\"",
+        "\"mongoose\"",
+        "pymongo",
+        "MongoKitten"
+      ]
+    },
+    {
+      "id": "redis",
+      "name": "Redis / Valkey",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "RediStack"
+      ],
+      "packageKeywords": [
+        "RediStack",
+        "\"redis\"",
+        "\"ioredis\""
+      ]
+    },
+    {
+      "id": "clickhouse",
+      "name": "ClickHouse",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "clickhouse-client",
+        "\"@clickhouse/client\"",
+        "clickhouse-connect"
+      ]
+    },
+    {
+      "id": "duckdb",
+      "name": "DuckDB",
+      "category": "database",
+      "extensions": [
+        "duckdb"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "DuckDB"
+      ],
+      "packageKeywords": [
+        "duckdb"
+      ]
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch / OpenSearch",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@elastic/elasticsearch\"",
+        "elasticsearch",
+        "opensearch-py"
+      ]
+    },
+    {
+      "id": "cassandra",
+      "name": "Apache Cassandra / ScyllaDB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "CassandraClient"
+      ],
+      "packageKeywords": [
+        "cassandra-driver"
+      ]
+    },
+    {
+      "id": "dynamodb",
+      "name": "AWS DynamoDB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "AWSDynamoDB"
+      ],
+      "packageKeywords": [
+        "\"@aws-sdk/client-dynamodb\"",
+        "boto3"
+      ]
+    },
+    {
+      "id": "neo4j",
+      "name": "Neo4j Graph DB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Theo"
+      ],
+      "packageKeywords": [
+        "\"neo4j-driver\"",
+        "neo4j"
+      ]
+    },
+    {
+      "id": "influxdb",
+      "name": "InfluxDB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@influxdata/influxdb-client\"",
+        "influxdb-client"
+      ]
+    },
+    {
+      "id": "realm",
+      "name": "Realm Database",
+      "category": "database",
+      "extensions": [
+        "realm"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Realm",
+        "RealmSwift"
+      ],
+      "packageKeywords": [
+        "realm-swift",
+        "\"realm\""
+      ]
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [
+        "supabase/config.toml"
+      ],
+      "imports": [
+        "Supabase"
+      ],
+      "packageKeywords": [
+        "\"@supabase/supabase-js\"",
+        "supabase-swift"
+      ]
+    },
+    {
+      "id": "firebase",
+      "name": "Google Firebase",
+      "category": "database",
+      "extensions": [],
+      "filenames": [
+        "firebase.json",
+        "GoogleService-Info.plist"
+      ],
+      "pathSuffixes": [],
+      "imports": [
+        "FirebaseCore",
+        "FirebaseAuth",
+        "FirebaseFirestore"
+      ],
+      "packageKeywords": [
+        "\"firebase\"",
+        "\"firebase-admin\"",
+        "firebase-ios-sdk"
+      ]
+    },
+    {
+      "id": "prisma",
+      "name": "Prisma ORM",
+      "category": "database",
+      "extensions": [
+        "prisma"
+      ],
+      "filenames": [
+        "schema.prisma"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@prisma/client\"",
+        "\"prisma\""
+      ]
+    },
+    {
+      "id": "drizzle",
+      "name": "Drizzle ORM",
+      "category": "database",
+      "extensions": [],
+      "filenames": [
+        "drizzle.config.ts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"drizzle-orm\""
+      ]
+    },
+    {
+      "id": "typeorm",
+      "name": "TypeORM",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"typeorm\""
+      ]
+    },
+    {
+      "id": "sequelize",
+      "name": "Sequelize",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"sequelize\""
+      ]
+    },
+    {
+      "id": "qdrant",
+      "name": "Qdrant Vector DB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@qdrant/js-client-rest\"",
+        "qdrant-client"
+      ]
+    },
+    {
+      "id": "milvus",
+      "name": "Milvus Vector DB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@zilliz/milvus2-sdk-node\"",
+        "pymilvus"
+      ]
+    },
+    {
+      "id": "weaviate",
+      "name": "Weaviate Vector DB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "weaviate-client"
+      ]
+    },
+    {
+      "id": "pinecone",
+      "name": "Pinecone Vector DB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@pinecone-database/pinecone\"",
+        "pinecone-client"
+      ]
+    },
+    {
+      "id": "chromadb",
+      "name": "ChromaDB",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "chromadb"
+      ]
+    },
+    {
+      "id": "pgvector",
+      "name": "pgvector",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "pgvector"
+      ]
+    },
+    {
+      "id": "kafka",
+      "name": "Apache Kafka",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SwiftKafka"
+      ],
+      "packageKeywords": [
+        "\"kafkajs\"",
+        "confluent-kafka",
+        "rdkafka"
+      ]
+    },
+    {
+      "id": "rabbitmq",
+      "name": "RabbitMQ",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"amqplib\"",
+        "pika"
+      ]
+    },
+    {
+      "id": "nats",
+      "name": "NATS Messaging",
+      "category": "database",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Nats"
+      ],
+      "packageKeywords": [
+        "\"nats\"",
+        "nats-py"
+      ]
+    },
+    {
+      "id": "jest",
+      "name": "Jest",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        "jest.config.js",
+        "jest.config.ts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"jest\""
+      ]
+    },
+    {
+      "id": "vitest",
+      "name": "Vitest",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        "vitest.config.ts",
+        "vitest.config.js"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"vitest\""
+      ]
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        "playwright.config.ts",
+        "playwright.config.js"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@playwright/test\"",
+        "playwright"
+      ]
+    },
+    {
+      "id": "cypress",
+      "name": "Cypress",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        "cypress.config.ts",
+        "cypress.config.js"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"cypress\""
+      ]
+    },
+    {
+      "id": "puppeteer",
+      "name": "Puppeteer",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"puppeteer\""
+      ]
+    },
+    {
+      "id": "selenium",
+      "name": "Selenium WebDriver",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"selenium-webdriver\"",
+        "selenium"
+      ]
+    },
+    {
+      "id": "appium",
+      "name": "Appium",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"appium\""
+      ]
+    },
+    {
+      "id": "maestro",
+      "name": "Maestro Mobile UI Testing",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [
+        ".maestro/"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "detox",
+      "name": "Detox E2E Testing",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        ".detoxrc.js",
+        ".detoxrc.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"detox\""
+      ]
+    },
+    {
+      "id": "pytest",
+      "name": "Pytest",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        "pytest.ini",
+        "conftest.py"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "pytest"
+      ]
+    },
+    {
+      "id": "junit",
+      "name": "JUnit",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "org.junit.jupiter"
+      ]
+    },
+    {
+      "id": "rspec",
+      "name": "RSpec",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [
+        ".rspec"
+      ],
+      "pathSuffixes": [
+        "spec/spec_helper.rb"
+      ],
+      "imports": [],
+      "packageKeywords": [
+        "gem 'rspec'"
+      ]
+    },
+    {
+      "id": "quick-nimble",
+      "name": "Quick & Nimble",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "Quick",
+        "Nimble"
+      ],
+      "packageKeywords": [
+        "Quick",
+        "Nimble"
+      ]
+    },
+    {
+      "id": "snapshot-testing",
+      "name": "Point-Free SnapshotTesting",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "SnapshotTesting"
+      ],
+      "packageKeywords": [
+        "swift-snapshot-testing"
+      ]
+    },
+    {
+      "id": "k6",
+      "name": "Grafana k6 Load Testing",
+      "category": "testing",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "k6/http"
+      ]
+    },
+    {
+      "id": "xcode-project",
+      "name": "Xcode Build System",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "project.pbxproj"
+      ],
+      "pathSuffixes": [
+        ".xcodeproj",
+        ".xcworkspace"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "xcode-xcstrings",
+      "name": "Xcode String Catalogs (.xcstrings)",
+      "category": "infra_tool",
+      "extensions": [
+        "xcstrings"
+      ],
+      "filenames": [
+        "Localizable.xcstrings"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "macos-entitlements",
+      "name": "macOS Entitlements & App Sandbox",
+      "category": "infra_tool",
+      "extensions": [
+        "entitlements"
+      ],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "spm",
+      "name": "Swift Package Manager",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Package.swift",
+        "Package.resolved"
+      ],
+      "pathSuffixes": [
+        "project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cocoapods",
+      "name": "CocoaPods",
+      "category": "infra_tool",
+      "extensions": [
+        "podspec"
+      ],
+      "filenames": [
+        "Podfile",
+        "Podfile.lock"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "carthage",
+      "name": "Carthage",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Cartfile",
+        "Cartfile.resolved"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "tuist",
+      "name": "Tuist",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Project.swift",
+        "Tuist.swift"
+      ],
+      "pathSuffixes": [
+        "Tuist/"
+      ],
+      "imports": [
+        "ProjectDescription"
+      ],
+      "packageKeywords": []
+    },
+    {
+      "id": "xcodegen",
+      "name": "XcodeGen",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "project.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "fastlane",
+      "name": "Fastlane",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Fastfile",
+        "Appfile"
+      ],
+      "pathSuffixes": [
+        "fastlane/Fastfile"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "swiftlint",
+      "name": "SwiftLint",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".swiftlint.yml",
+        ".swiftlint.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "SwiftLint"
+      ]
+    },
+    {
+      "id": "swiftformat",
+      "name": "SwiftFormat",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".swiftformat"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "SwiftFormat"
+      ]
+    },
+    {
+      "id": "periphery",
+      "name": "Periphery Unused Code Scanner",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".periphery.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "sourcery",
+      "name": "Sourcery Codegen",
+      "category": "infra_tool",
+      "extensions": [
+        "stencil"
+      ],
+      "filenames": [
+        ".sourcery.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "git-scm",
+      "name": "Git & Git Worktree",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".gitignore",
+        ".gitattributes",
+        ".gitmodules"
+      ],
+      "pathSuffixes": [
+        "Git/WorkspaceSnapshotService.swift",
+        "Git/WorkspaceChangesScanner.swift"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "github-actions",
+      "name": "GitHub Actions CI/CD",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [
+        ".github/workflows"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "gitlab-ci",
+      "name": "GitLab CI/CD",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".gitlab-ci.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "circleci",
+      "name": "CircleCI",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".circleci/config.yml"
+      ],
+      "pathSuffixes": [
+        ".circleci/"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "bitrise",
+      "name": "Bitrise CI",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "bitrise.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "codemagic",
+      "name": "Codemagic CI",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "codemagic.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "jenkins",
+      "name": "Jenkins CI",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Jenkinsfile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "docker",
+      "name": "Docker & Containers",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Dockerfile",
+        "docker-compose.yml",
+        "docker-compose.yaml",
+        ".dockerignore"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Chart.yaml",
+        "kustomization.yaml"
+      ],
+      "pathSuffixes": [
+        "k8s/",
+        "helm/"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "terraform",
+      "name": "Terraform / OpenTofu",
+      "category": "infra_tool",
+      "extensions": [
+        "tf",
+        "tfvars"
+      ],
+      "filenames": [
+        ".terraform.lock.hcl"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "ansible",
+      "name": "Ansible",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "ansible.cfg",
+        "playbook.yml"
+      ],
+      "pathSuffixes": [
+        "playbooks/"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "pulumi",
+      "name": "Pulumi",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Pulumi.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@pulumi/pulumi\""
+      ]
+    },
+    {
+      "id": "vite",
+      "name": "Vite",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "vite.config.ts",
+        "vite.config.js",
+        "vite.config.mjs"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"vite\""
+      ]
+    },
+    {
+      "id": "webpack",
+      "name": "Webpack",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "webpack.config.js",
+        "webpack.config.ts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"webpack\""
+      ]
+    },
+    {
+      "id": "turborepo",
+      "name": "Turborepo",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "turbo.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"turbo\""
+      ]
+    },
+    {
+      "id": "nx",
+      "name": "Nx Monorepo",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "nx.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"nx\""
+      ]
+    },
+    {
+      "id": "pnpm",
+      "name": "pnpm",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "yarn",
+      "name": "Yarn",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "yarn.lock",
+        ".yarnrc.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "npm",
+      "name": "npm",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "package-lock.json",
+        "package.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "bun",
+      "name": "Bun",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "bun.lockb",
+        "bun.lock",
+        "bunfig.toml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "deno",
+      "name": "Deno",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "deno.json",
+        "deno.jsonc",
+        "deno.lock"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "uv-python",
+      "name": "uv Python Package Manager",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "uv.lock"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "poetry",
+      "name": "Poetry",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "poetry.lock"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "gradle",
+      "name": "Gradle",
+      "category": "infra_tool",
+      "extensions": [
+        "gradle"
+      ],
+      "filenames": [
+        "build.gradle",
+        "build.gradle.kts",
+        "settings.gradle",
+        "settings.gradle.kts"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "maven",
+      "name": "Apache Maven",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "pom.xml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "bazel",
+      "name": "Bazel",
+      "category": "infra_tool",
+      "extensions": [
+        "bazel",
+        "bzl"
+      ],
+      "filenames": [
+        "WORKSPACE",
+        "MODULE.bazel",
+        "BUILD.bazel"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "eslint",
+      "name": "ESLint",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".eslintrc",
+        ".eslintrc.js",
+        ".eslintrc.json",
+        "eslint.config.js",
+        "eslint.config.mjs"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"eslint\""
+      ]
+    },
+    {
+      "id": "prettier",
+      "name": "Prettier",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".prettierrc",
+        ".prettierrc.json",
+        "prettier.config.js"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"prettier\""
+      ]
+    },
+    {
+      "id": "biome",
+      "name": "Biome",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "biome.json",
+        "biome.jsonc"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"@biomejs/biome\""
+      ]
+    },
+    {
+      "id": "ruff",
+      "name": "Ruff Python Linter",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "ruff.toml",
+        ".ruff.toml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "ruff"
+      ]
+    },
+    {
+      "id": "nginx",
+      "name": "Nginx",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "nginx.conf"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "caddy",
+      "name": "Caddy Server",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "Caddyfile"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus Monitoring",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "prometheus.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "opentelemetry",
+      "name": "OpenTelemetry",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [],
+      "imports": [
+        "OpenTelemetryApi",
+        "OpenTelemetrySdk"
+      ],
+      "packageKeywords": [
+        "\"@opentelemetry/api\"",
+        "opentelemetry-swift",
+        "opentelemetry-api"
+      ]
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry Crash Reporting",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        ".sentryclirc"
+      ],
+      "pathSuffixes": [],
+      "imports": [
+        "Sentry"
+      ],
+      "packageKeywords": [
+        "\"@sentry/node\"",
+        "\"@sentry/react\"",
+        "sentry-cocoa",
+        "sentry-sdk"
+      ]
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "vercel.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare Workers / Pages",
+      "category": "infra_tool",
+      "extensions": [],
+      "filenames": [
+        "wrangler.toml",
+        "wrangler.json"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"wrangler\""
+      ]
+    },
+    {
+      "id": "seatbelt-sandbox",
+      "name": "macOS Seatbelt Sandbox (sandbox-exec)",
+      "category": "agentic_runtime",
+      "extensions": [
+        "sb"
+      ],
+      "filenames": [],
+      "pathSuffixes": [
+        "Sandbox/SeatbeltProfileBuilder.swift",
+        "Sandbox/SandboxProcessRunner.swift"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "obsidian-graph",
+      "name": "Obsidian & Context Graph (.context)",
+      "category": "agentic_runtime",
+      "extensions": [],
+      "filenames": [
+        "SCHEMA.md"
+      ],
+      "pathSuffixes": [
+        ".context/SCHEMA.md",
+        ".context/index.md",
+        ".obsidian/graph.json"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "mcp-harness",
+      "name": "Model Context Protocol (MCP) & Agent Harness",
+      "category": "agentic_runtime",
+      "extensions": [],
+      "filenames": [
+        "system-harness-catalog.json",
+        ".mcp.json",
+        "mcp.json"
+      ],
+      "pathSuffixes": [
+        ".agents/plugins",
+        ".mcp-coop",
+        "Runtime/Harness/WorkspaceHarnessScanner.swift"
+      ],
+      "imports": [],
+      "packageKeywords": [
+        "@modelcontextprotocol/sdk",
+        "mcp"
+      ]
+    },
+    {
+      "id": "jsonl-event-store",
+      "name": "JSONL Event Sourcing & Replay",
+      "category": "agentic_runtime",
+      "extensions": [
+        "jsonl"
+      ],
+      "filenames": [],
+      "pathSuffixes": [
+        "Persistence/JSONLSessionEventStore.swift"
+      ],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "sse-streaming",
+      "name": "Server-Sent Events (SSE) LLM Streaming",
+      "category": "agentic_runtime",
+      "extensions": [],
+      "filenames": [],
+      "pathSuffixes": [
+        "Runtime/LLM/URLSessionLLMStreamingClient.swift"
+      ],
+      "imports": [],
+      "packageKeywords": [
+        "eventsource-parser"
+      ]
+    },
+    {
+      "id": "openapi-spec",
+      "name": "OpenAPI / Swagger Specification",
+      "category": "agentic_runtime",
+      "extensions": [],
+      "filenames": [
+        "openapi.yaml",
+        "openapi.yml",
+        "openapi.json",
+        "swagger.json",
+        "swagger.yaml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": []
+    },
+    {
+      "id": "graphql-api",
+      "name": "GraphQL API",
+      "category": "agentic_runtime",
+      "extensions": [
+        "graphql",
+        "gql"
+      ],
+      "filenames": [
+        "codegen.ts",
+        "codegen.yml"
+      ],
+      "pathSuffixes": [],
+      "imports": [],
+      "packageKeywords": [
+        "\"graphql\""
+      ]
+    }
+  ]
+}

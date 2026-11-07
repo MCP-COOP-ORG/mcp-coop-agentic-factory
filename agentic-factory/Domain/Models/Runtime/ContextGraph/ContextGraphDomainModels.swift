@@ -174,19 +174,22 @@ nonisolated public struct ContextGraphSnapshot: Codable, Sendable, Equatable {
     public let orderedNodes: [ContextGraphNodeDescriptor]
     public let untrackedSwiftRelativePaths: [String]
     public let unindexedNodeIDs: [String]
+    public let techStack: [TechStackItemDescriptor]
 
     public init(
         rootIndexNode: ContextGraphNodeDescriptor? = nil,
         nodesByID: [String: ContextGraphNodeDescriptor] = [:],
         orderedNodes: [ContextGraphNodeDescriptor] = [],
         untrackedSwiftRelativePaths: [String] = [],
-        unindexedNodeIDs: [String] = []
+        unindexedNodeIDs: [String] = [],
+        techStack: [TechStackItemDescriptor] = []
     ) {
         self.rootIndexNode = rootIndexNode
         self.nodesByID = nodesByID
         self.orderedNodes = orderedNodes
         self.untrackedSwiftRelativePaths = untrackedSwiftRelativePaths
         self.unindexedNodeIDs = unindexedNodeIDs
+        self.techStack = techStack
     }
 
     public var isEmpty: Bool { rootIndexNode == nil && orderedNodes.isEmpty }

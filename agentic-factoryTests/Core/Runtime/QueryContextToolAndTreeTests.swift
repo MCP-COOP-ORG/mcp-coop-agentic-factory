@@ -69,7 +69,8 @@ struct QueryContextToolAndTreeTests {
             nodesByID: [TestTokens.modID: modNode, TestTokens.conID: conNode, TestTokens.decID: decNode],
             orderedNodes: [modNode, conNode, decNode],
             untrackedSwiftRelativePaths: [TestTokens.untrackedSource],
-            unindexedNodeIDs: [TestTokens.unindexedID]
+            unindexedNodeIDs: [TestTokens.unindexedID],
+            techStack: [TechStackItemDescriptor(id: "swiftui", name: "SwiftUI", category: .uiFramework, evidenceSummary: "import SwiftUI")]
         )
     }
 
@@ -83,7 +84,8 @@ struct QueryContextToolAndTreeTests {
         #expect(Set(tiles.map(\.id)).count == tiles.count)
 
         #expect(tiles[0].id == TestTokens.rootID && tiles[0].indentationLevel == 0 && tiles[0].pinMode == .pinnedLocked)
-        #expect(tiles[0].topAccessory == .status(.warning) && tiles[0].tags.count == 3)
+        #expect(tiles[0].topAccessory == .status(.warning) && tiles[0].tags.count == 4)
+        #expect(tiles[0].infoTooltip?.contains("Tech Stack: SwiftUI") == true)
 
         #expect(tiles[1].id == TestTokens.modID && tiles[1].indentationLevel == 1)
         #expect(tiles[1].topAccessory == .icon(systemName: AppSymbols.checkmark))
@@ -102,6 +104,7 @@ struct QueryContextToolAndTreeTests {
 
         let withGraph = builder.build(manifest: manifest, harnessCatalog: .empty, disabledHarnessIDs: [], contextGraph: snapshot)
         #expect(withGraph.systemPrompt.contains(AgentToolTokens.contextGraphIndexOpenTag))
+        #expect(withGraph.systemPrompt.contains(TechStackTokens.xmlTechStackSummaryPrefix))
         #expect(withGraph.systemPrompt.contains(TestTokens.modID))
         #expect(withGraph.systemPrompt.contains("status=\"OK\"") && withGraph.systemPrompt.contains("status=\"ERROR\""))
 
@@ -120,6 +123,7 @@ struct QueryContextToolAndTreeTests {
 
         let indexResult = await executor.execute(callID: TestTokens.callID, argumentsJSON: TestTokens.emptyJSON, context: context)
         #expect(!indexResult.isError && indexResult.content.contains(TestTokens.rootAttribute))
+        #expect(indexResult.content.contains(TechStackTokens.xmlTechStackOpenTag))
         #expect(indexResult.content.contains(TestTokens.untrackedSource) && indexResult.content.contains(TestTokens.unindexedID))
 
         let nodeResult = await executor.execute(callID: TestTokens.callID, argumentsJSON: TestTokens.nodeQueryJSON, context: context)

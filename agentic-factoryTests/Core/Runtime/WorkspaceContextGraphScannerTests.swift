@@ -81,6 +81,13 @@ struct WorkspaceContextGraphScannerTests {
         """
 
         static let expectedNodeCount = 3
+        static let expectedLiveRepoNodeCount = 40
+        static let expectedLiveContractCount = 17
+        static let maxAllowedNodeTitleLength = 42
+        static let forbiddenSummaryMarker = "mandatory subagent orientation"
+        static let forbiddenGlobalStackTags: Set<String> = [
+            "macos", "swift", "swiftui", "sdd", "architecture", "clean-architecture", "mvvm"
+        ]
         static let obsidianShowArrowKey = "showArrow"
         static let obsidianColorGroupsKey = "colorGroups"
         static let expectedObsidianPrefix = "obsidian://open?path="
@@ -182,5 +189,58 @@ struct WorkspaceContextGraphScannerTests {
 
         let openURL = ObsidianGraphBridgeService.obsidianOpenURL(forCanonicalFilePath: rootURL.path)
         #expect(openURL?.absoluteString.hasPrefix(TestTokens.expectedObsidianPrefix) == true)
+    }
+
+    @Test("Live Repository Self-Hosting Audit: реальный .context/ проекта проходит 4-контурную валидацию с 0 ошибок и 0 предупреждений")
+    func testLiveRepositoryContextGraphZeroIssues() {
+        let testFileURL = URL(fileURLWithPath: #filePath)
+        let repoRootURL = testFileURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+
+        let scanner = WorkspaceContextGraphScanner()
+        let snapshot = scanner.scanContextGraph(projectRootURL: repoRootURL)
+
+        #expect(!snapshot.isEmpty)
+        #expect(snapshot.orderedNodes.count == TestTokens.expectedLiveRepoNodeCount)
+        #expect(snapshot.untrackedSwiftRelativePaths.isEmpty, "Untracked Swift files: \(snapshot.untrackedSwiftRelativePaths)")
+        #expect(snapshot.unindexedNodeIDs.isEmpty, "Unindexed nodes: \(snapshot.unindexedNodeIDs)")
+
+        let allIssues = snapshot.orderedNodes.flatMap { node in
+            node.validationIssues.map { "\(node.fileStem): [\($0.kind.rawValue)] \($0.message)" }
+        }
+        #expect(allIssues.isEmpty, "Validation issues found: \(allIssues)")
+
+        // Проверка Tag Hygiene Rule (SCHEMA.md п. 2.3), компактности title (<= 42 символов) и чистоты summaryText
+        for node in snapshot.orderedNodes {
+            let LowerTags = Set(node.tags.map { $0.lowercased() })
+            let forbiddenFound = LowerTags.intersection(TestTokens.forbiddenGlobalStackTags)
+            #expect(forbiddenFound.isEmpty, "Forbidden global stack tags in \(node.fileStem): \(forbiddenFound)")
+            #expect(node.title.count <= TestTokens.maxAllowedNodeTitleLength, "Title too long in \(node.fileStem): \(node.title)")
+            #expect(!node.summaryText.isEmpty, "Empty summaryText in \(node.fileStem)")
+            #expect(!node.summaryText.localizedCaseInsensitiveContains(TestTokens.forbiddenSummaryMarker), "Polluted summaryText in \(node.fileStem): \(node.summaryText)")
+        }
+
+        // Проверка отсутствия дублирования source_files между модулями
+        var fileOwnerByPath: [String: String] = [:]
+        var duplicateFileAssignments: [String] = []
+        for node in snapshot.orderedNodes {
+            for file in node.sourceFiles {
+                if let existingOwner = fileOwnerByPath[file] {
+                    duplicateFileAssignments.append("\(file) owned by both \(existingOwner) and \(node.fileStem)")
+                } else {
+                    fileOwnerByPath[file] = node.fileStem
+                }
+            }
+        }
+        #expect(duplicateFileAssignments.isEmpty, "Duplicate source_files across nodes: \(duplicateFileAssignments)")
+
+        let tiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: snapshot)
+        #expect(tiles.count == TestTokens.expectedLiveRepoNodeCount)
+        #expect(!snapshot.techStack.isEmpty)
+        let contractTilesAtLevelTwo = tiles.filter { $0.indentationLevel == 2 }
+        #expect(contractTilesAtLevelTwo.count == TestTokens.expectedLiveContractCount)
     }
 }

@@ -8,11 +8,9 @@
 import Foundation
 
 /// Чистый компилятор системного промпта агента на основе декларативного графа топологии (`AC-4`).
-/// Обходит цепочку узлов `blueprint.promptNodes`, собирая активные правила, каталог навыков и гайдлайны инструментов.
 nonisolated public struct SystemHarnessPromptCompiler: Sendable {
     public init() {}
 
-    /// Компилирует итоговый системный промпт и список разрешённых read-only директорий активных навыков.
     public func compile(
         manifest: AgentManifestDescriptor,
         blueprint: any SystemHarnessBlueprintProtocol,
@@ -69,8 +67,6 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         )
     }
 
-    // MARK: - Секция активных правил (<project_and_global_rules>)
-
     private func buildRulesSection(from rules: [HarnessEntityDescriptor], disabledHarnessIDs: Set<String>) -> String? {
         let activeRules = rules.filter { !disabledHarnessIDs.contains($0.id) }
         guard !activeRules.isEmpty else { return nil }
@@ -93,8 +89,6 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         ].joined(separator: SystemHarnessTokens.lineSeparator)
     }
 
-    // MARK: - Секция каталога навыков (<available_skills> Progressive Disclosure)
-
     private func buildSkillsSection(
         from skills: [HarnessEntityDescriptor],
         disabledHarnessIDs: Set<String>,
@@ -116,7 +110,6 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 "\(AgentToolTokens.skillLocationOpenTag)\(escapeXML(skill.canonicalFilePath))\(AgentToolTokens.skillLocationCloseTag)",
                 AgentToolTokens.skillItemCloseTag
             ])
-
             let dir = URL(fileURLWithPath: skill.canonicalFilePath).deletingLastPathComponent().resolvingSymlinksInPath().path
             if seenDirs.insert(dir).inserted { allowedDirs.append(dir) }
         }
@@ -125,24 +118,19 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         return (lines.joined(separator: AgentToolTokens.newlineString), allowedDirs)
     }
 
-    // MARK: - Секция индекса графа контекста (<context_graph_index>)
-
     nonisolated private enum ContextIndexTokens: Sendable {
-        static let statusError = "ERROR"
-        static let statusWarning = "WARN"
-        static let statusOK = "OK"
-        static let nodePrefix = "  <node id=\""
-        static let kindAttr = "\" kind=\""
-        static let layerAttr = "\" layer=\""
-        static let titleAttr = "\" title=\""
-        static let filesAttr = "\" files=\""
-        static let statusAttr = "\" status=\""
-        static let nodeClose = "\" />"
+        static let statusError = "ERROR", statusWarning = "WARN", statusOK = "OK"
+        static let nodePrefix = "  <node id=\"", kindAttr = "\" kind=\"", layerAttr = "\" layer=\""
+        static let titleAttr = "\" title=\"", filesAttr = "\" files=\"", statusAttr = "\" status=\"", nodeClose = "\" />"
     }
 
     private func buildContextGraphSection(from snapshot: ContextGraphSnapshot) -> String? {
         guard !snapshot.isEmpty else { return nil }
         var lines: [String] = [AgentToolTokens.contextGraphIndexOpenTag]
+        if !snapshot.techStack.isEmpty {
+            let names = snapshot.techStack.map { escapeXML($0.name) }.joined(separator: TechStackTokens.commaSeparator)
+            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
+        }
         for node in snapshot.orderedNodes {
             let status: String = switch node.worstValidationStatus {
             case .error: ContextIndexTokens.statusError

@@ -2,7 +2,7 @@
 //  WorkspaceContextTileTreeBuilder.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Models
-//  Строитель 3-уровневого дерева плиток Workspace -> Context без дублей (SDD AC-4, AC-5 / SRP / Sendable / Zero Magic)
+//  Строитель 3-уровневого дерева плиток Workspace -> Context без дублей с чипом TechStack на [INDEX] (SDD AC-4, AC-5 / SRP / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -59,10 +59,12 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
         let symbolDetails = snapshot.orderedNodes.compactMap { node -> String? in
             node.astSymbols.isEmpty ? nil : "\(Tokens.openBracket)\(node.kind.codeBadge)\(Tokens.closeBracketSpace)\(node.title)\(Tokens.nodeSummarySep)\(node.astSymbols.count)\(Tokens.symbolsSuffix)"
         }
+        let stackDetails = snapshot.techStack.map(\.formattedChipLine)
         let tags: [InfoTileTagItem] = [
             InfoTileTagItem(category: .modules, label: Tokens.nodesLabel, count: snapshot.orderedNodes.count, detailItems: nodeDetails),
             InfoTileTagItem(category: .files, label: Tokens.filesLabel, count: fileDetails.count, detailItems: fileDetails),
-            InfoTileTagItem(category: .symbols, label: Tokens.symbolsLabel, count: snapshot.totalASTSymbolCount, detailItems: symbolDetails)
+            InfoTileTagItem(category: .symbols, label: Tokens.symbolsLabel, count: snapshot.totalASTSymbolCount, detailItems: symbolDetails),
+            InfoTileTagItem(category: .resources, label: TechStackTokens.stackChipLabel, count: snapshot.techStack.count, detailItems: stackDetails)
         ]
         return InfoTileEntity(
             id: rootNode.id,
@@ -74,7 +76,7 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
             topAccessory: rootNode.worstValidationStatus.map(InfoTileTopAccessory.status) ?? .icon(systemName: AppSymbols.checkmark),
             bottomAccessory: .info,
             tags: tags,
-            infoTooltip: makeTooltip(for: rootNode),
+            infoTooltip: makeTooltip(for: rootNode, techStack: snapshot.techStack),
             indentationLevel: Tokens.rootIndentationLevel
         )
     }
@@ -103,9 +105,12 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
         )
     }
 
-    private static func makeTooltip(for node: ContextGraphNodeDescriptor) -> String {
+    private static func makeTooltip(for node: ContextGraphNodeDescriptor, techStack: [TechStackItemDescriptor] = []) -> String {
         var passport = "\(Tokens.openBracket)\(node.kind.codeBadge)\(Tokens.closeBracketSpace)\(node.title)\(Tokens.openParen)\(node.id)\(Tokens.closeParen)\(Tokens.newline)\(Tokens.layerPrefix)\(node.layer.rawValue)\(Tokens.newline)\(Tokens.updatedPrefix)\(node.updatedAt)"
         if !node.summaryText.isEmpty { passport += "\(Tokens.doubleNewline)\(node.summaryText)" }
+        if !techStack.isEmpty {
+            passport += "\(TechStackTokens.tooltipStackHeader)\(techStack.map(\.name).joined(separator: TechStackTokens.commaSeparator))"
+        }
         if !node.validationIssues.isEmpty {
             passport += "\(Tokens.issuesHeader)\(node.validationIssues.map(\.message).joined(separator: Tokens.issueBullet))"
         }

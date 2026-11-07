@@ -18,6 +18,8 @@ nonisolated public enum SwiftASTSyntaxTokens: Sendable {
     public static let locationCloseParen = ")"
     public static let idComponentSeparator = ":"
     public static let swiftFileExtension = "swift"
+    public static let importKeyword = "import"
+    public static let dotSeparator = "."
 }
 
 // MARK: - Тип синтаксического объявления Swift (SwiftASTDeclarationKind — AC-2)
@@ -72,5 +74,16 @@ nonisolated public struct SwiftASTSymbolDescriptor: Codable, Sendable, Equatable
             withInheritance = "\(baseDeclaration)\(SwiftASTSyntaxTokens.signatureColonSeparator)\(joinedInheritance)"
         }
         return "\(withInheritance)\(SwiftASTSyntaxTokens.locationOpenParen)\(SwiftASTSyntaxTokens.lineAnchorPrefix)\(lineNumber)\(SwiftASTSyntaxTokens.locationCloseParen)"
+    }
+}
+
+/// Результат лексического сканирования одного Swift-файла: AST-символы и импортированные модули за единый проход (`0` лишнего I/O).
+nonisolated public struct SwiftFileASTScanResult: Codable, Sendable, Equatable, Hashable {
+    public let symbols: [SwiftASTSymbolDescriptor]
+    public let importedModules: [String]
+
+    public init(symbols: [SwiftASTSymbolDescriptor], importedModules: [String]) {
+        self.symbols = symbols
+        self.importedModules = importedModules
     }
 }

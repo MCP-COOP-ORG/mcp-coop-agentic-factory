@@ -2,7 +2,7 @@
 //  QueryContextToolExecutor.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Tools/Executors
-//  Исполнитель нативного инструмента query_context(node_id?, depth?, include_ast?) для выборки срезов графа контекста из RAM (SDD AC-7 / SRP / OCP / Sendable / Zero Magic)
+//  Исполнитель нативного инструмента query_context(node_id?, depth?, include_ast?) для выборки срезов графа контекста и TechStack из RAM (SDD AC-7 / SRP / OCP / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -56,6 +56,13 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
 
     private func executeIndexQuery(callID: String, snapshot: ContextGraphSnapshot) -> AgentToolResult {
         var lines: [String] = ["\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(Tokens.defaultIndexRoot)\(Tokens.closeQuote)"]
+        if !snapshot.techStack.isEmpty {
+            lines.append(TechStackTokens.xmlTechStackOpenTag)
+            for item in snapshot.techStack {
+                lines.append("\(TechStackTokens.xmlItemPrefix)\(item.id)\(TechStackTokens.xmlNameAttr)\(item.name)\(TechStackTokens.xmlCategoryAttr)\(item.category.rawValue)\(TechStackTokens.xmlEvidenceAttr)\(item.evidenceSummary)\(TechStackTokens.xmlItemSelfClose)")
+            }
+            lines.append(TechStackTokens.xmlTechStackCloseTag)
+        }
         for node in snapshot.orderedNodes {
             lines.append("\(Tokens.indexNodePrefix)\(node.id)\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(node.title)\(Tokens.itemSelfClose)")
         }
