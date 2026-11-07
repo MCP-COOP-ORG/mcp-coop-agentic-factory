@@ -108,12 +108,14 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
     public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
     public private(set) var harnessCatalog: HarnessCatalogSnapshot = .empty
+    public private(set) var contextGraphSnapshot: ContextGraphSnapshot = .empty
     public private(set) var disabledHarnessIDsByAgent: [String: Set<String>] = [:]
     public var activeModelPopoverModule: AgentModelModuleKind? = nil
 
     public var onToggleModelInModule: ((AgentActorTag, AgentModelModuleKind, UUID, Bool) -> Void)?
     public var onHarnessBindingDidChange: ((AgentActorTag, Set<String>) -> Void)?
     public var onOpenModelsSettingsRequested: (() -> Void)?
+    public var onOpenContextNodeRequested: ((String) -> Void)?
 
     // MARK: - Состояние селектора ветки / Worktree и полномочий сессии (AC-2, AC-3)
 
@@ -401,11 +403,13 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
                 agentSnapshot,
                 modelCatalog: modelCatalogConfiguration,
                 harnessCatalog: harnessCatalog,
-                disabledHarnessIDs: disabledHarnessIDs(for: agent)
+                disabledHarnessIDs: disabledHarnessIDs(for: agent),
+                contextGraph: contextGraphSnapshot
             )
         }
 
         applyHarnessCatalog(harnessCatalog)
+        applyContextGraph(contextGraphSnapshot)
     }
 
     private func notifyWorkspaceStateChangedIfNeeded() {
@@ -551,6 +555,23 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         }
         if column.tab == .harness {
             toggleHarnessEntityBinding(id: tile.id, for: .mainAgent)
+        }
+    }
+
+    ///Применяет актуальный слепок графа контекста `ContextGraphSnapshot` к колонке `Workspace -> Context` всех сессий агентов (`AC-1`, `AC-4`, `AC-5`, `AC-9`).
+    public func applyContextGraph(_ snapshot: ContextGraphSnapshot) {
+        isRestoringSnapshot = true
+        defer { isRestoringSnapshot = false }
+        contextGraphSnapshot = snapshot
+        for agent in availableAgents {
+            sessionsByAgent[agent]?.applyContextGraph(snapshot)
+        }
+    }
+
+    /// Обрабатывает нажатие на нижний правый слот плитки (`i`) в колонке: для вкладки `Context` открывает узел в `Obsidian` (`AC-8`).
+    public func handleColumnTileBottomAccessoryTap(_ tile: InfoTileEntity, in column: WorkspaceTopColumnDescriptor) {
+        if column.tab == .context {
+            onOpenContextNodeRequested?(tile.id)
         }
     }
 

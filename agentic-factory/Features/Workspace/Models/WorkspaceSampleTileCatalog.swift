@@ -20,9 +20,6 @@ public enum WorkspaceSampleTileCatalog {
         nonisolated static let rulesLabel = HarnessTokens.rulesTagLabel
         nonisolated static let hooksLabel = HarnessTokens.hooksTagLabel
         nonisolated static let mcpLabel = HarnessTokens.mcpTagLabel
-        nonisolated static let sizeLabel = "Size"
-        nonisolated static let docsLabel = "Docs"
-        nonisolated static let modulesLabel = "Modules"
     }
 
     // MARK: - Константы колонки Agents
@@ -56,10 +53,6 @@ public enum WorkspaceSampleTileCatalog {
 
         nonisolated static let sampleHooksConfigPath = "~/project/.agents/hooks.json"
         nonisolated static let sampleHookGroupName = "safety-gates"
-
-        nonisolated static let contextArchitectureTitle = "Architecture & Product Spec"
-        nonisolated static let contextArchitectureTokensValue = "18K"
-        nonisolated static let contextSessionMemoryTitle = "Active Workspace Graph"
 
         nonisolated static let tripleCount = 3
         nonisolated static let quadCount = 4
@@ -151,27 +144,6 @@ public enum WorkspaceSampleTileCatalog {
     }
 
     // MARK: - Генерация плиток правых колонок (Pipeline / Harness / Context — AC-1, AC-5, AC-6)
-
-    nonisolated private static func makeInactiveColumnTile(
-        kind: InfoTileKind,
-        id: String,
-        codeBadge: String? = nil,
-        title: String,
-        isPinned: Bool = false,
-        tags: [InfoTileTagItem]
-    ) -> InfoTileEntity {
-        InfoTileEntity(
-            id: id,
-            codeBadge: codeBadge,
-            kind: kind,
-            title: title,
-            pinMode: .configurable(isPinned: isPinned),
-            isActive: false,
-            topAccessory: .icon(systemName: AppSymbols.plus),
-            bottomAccessory: .info,
-            tags: tags
-        )
-    }
 
     /// Проецирует обнаруженную сущность харнеса (`Rule`, `Skill`, `HookEvent`, `MCPServer`) в плитку вкладки `Harness`
     /// с ведущим чипом `Local` / `Global` (`tags[0]`) и переключателем `checkmark` (включено) / `+` (отключено) в `topAccessory` (`AC-3..AC-6`).
@@ -267,16 +239,15 @@ public enum WorkspaceSampleTileCatalog {
         )
     }
 
-    /// Строит чистые списки плиток для всех колонок `Pipeline`, `Harness` и `Context` на основе реального `HarnessCatalogSnapshot`
-    /// и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`).
+    /// Строит чистые списки плиток для всех колонок `Pipeline`, `Harness` и `Context` на основе реального `HarnessCatalogSnapshot`,
+    /// `ContextGraphSnapshot` и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`).
     nonisolated public static func makeHarnessAndPipelineColumnTiles(
         for actorTag: AgentActorTag,
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String> = [],
-        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
+        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
+        contextGraph: ContextGraphSnapshot = .empty
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: [InfoTileEntity]]] {
-        let prefix = actorTag.code
-
         let harnessRulesAndSkills = harnessCatalog.rulesAndSkills.map { item in
             makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
         }
@@ -295,41 +266,7 @@ public enum WorkspaceSampleTileCatalog {
             .map(makePipelineTile)
         let pipelineModels = makeModelModuleTiles(for: actorTag, catalog: modelCatalog)
 
-        let contextTiles: [InfoTileEntity] = [
-            makeInactiveColumnTile(
-                kind: .context,
-                id: "\(prefix)_context_architecture",
-                title: ColumnSampleTokens.contextArchitectureTitle,
-                isPinned: true,
-                tags: [
-                    InfoTileTagItem(
-                        category: .files,
-                        label: TagTokens.docsLabel,
-                        count: ColumnSampleTokens.quadCount,
-                        detailItems: [".context/index.md", ".context/architecture/overview.md", ".context/features/workspace-inspector-layout.md", ".context/decisions/tech-stack.md"]
-                    ),
-                    InfoTileTagItem(
-                        category: .tokens,
-                        label: TagTokens.sizeLabel,
-                        valueText: ColumnSampleTokens.contextArchitectureTokensValue,
-                        detailItems: ["18,400 tokens indexed in active memory"]
-                    )
-                ]
-            ),
-            makeInactiveColumnTile(
-                kind: .context,
-                id: "\(prefix)_context_session_memory",
-                title: ColumnSampleTokens.contextSessionMemoryTitle,
-                tags: [
-                    InfoTileTagItem(
-                        category: .modules,
-                        label: TagTokens.modulesLabel,
-                        count: ColumnSampleTokens.tripleCount,
-                        detailItems: ["Domain/Models", "Core/Components", "Features/Workspace"]
-                    )
-                ]
-            )
-        ]
+        let contextTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
 
         return [
             .pipeline: [
@@ -348,18 +285,20 @@ public enum WorkspaceSampleTileCatalog {
         ]
     }
 
-    /// Создаёт стартовое состояние всех колонок `Pipeline`, `Harness` и `Context` (по умолчанию в рантайме `harnessCatalog == .empty` без фейковых моков — `AC-1`).
+    /// Создаёт стартовое состояние всех колонок `Pipeline`, `Harness` и `Context` (по умолчанию в рантайме `harnessCatalog == .empty` и `contextGraph == .empty` без фейковых моков — `AC-1`).
     nonisolated public static func makeDefaultColumnTiles(
         for actorTag: AgentActorTag,
         harnessCatalog: HarnessCatalogSnapshot = .empty,
         disabledHarnessIDs: Set<String> = [],
-        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
+        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
+        contextGraph: ContextGraphSnapshot = .empty
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         let rawColumns = makeHarnessAndPipelineColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
-            modelCatalog: modelCatalog
+            modelCatalog: modelCatalog,
+            contextGraph: contextGraph
         )
         return rawColumns.mapValues { kindMap in
             kindMap.mapValues { InfoTileListState(items: $0) }

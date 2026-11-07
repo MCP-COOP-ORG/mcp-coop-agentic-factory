@@ -33,6 +33,7 @@ public final class WorkspaceRuntimeCoordinator {
     private let diffProvider: any WorkspaceFileDiffProviding
     private let revertService: any WorkspaceChangesReverting
     private let harnessScanner: any WorkspaceHarnessScanning
+    private let contextGraphScanner: any WorkspaceContextGraphScanning
     private let homeDirectoryURL: URL
     private let defaultSceneStateFileURL: URL
     private let telemetrySinkID: String
@@ -59,6 +60,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Актуальный слепок обнаруженного каталога харнеса (`Global` + `Local` — `AC-1..AC-8`).
     public private(set) var activeHarnessCatalog: HarnessCatalogSnapshot = .empty
+
+    /// Актуальный слепок графа контекста в оперативной памяти (`In-Memory Context Graph + AST` — `AC-1..AC-9`).
+    public private(set) var activeContextGraph: ContextGraphSnapshot = .empty
 
     /// Дефолтное состояние сцены (`Workspace` + `Inspector`), сохранённое на диске для восстановления кликов даже без активного чата (`AC-6`).
     public private(set) var defaultSceneStateConfiguration = PersistedSceneStateConfiguration()
@@ -117,6 +121,9 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации обнаруженного каталога харнеса (`Global` + `Local`) с `WorkspaceViewModel` (`AC-1..AC-8`).
     public var onHarnessCatalogDidChange: ((HarnessCatalogSnapshot) -> Void)?
 
+    /// Колбэк синхронизации графа контекста (`ContextGraphSnapshot`) с `WorkspaceViewModel` (`AC-1..AC-9`).
+    public var onContextGraphDidChange: ((ContextGraphSnapshot) -> Void)?
+
     /// Колбэк изменения статуса потоковой генерации ответа для агента (`actorTag`, `isStreaming`, `failureStatus` — `AC-8`).
     public var onStreamingStateChanged: ((AgentActorTag, Bool, InfoTileStatus?) -> Void)?
 
@@ -162,6 +169,7 @@ public final class WorkspaceRuntimeCoordinator {
         diffProvider: any WorkspaceFileDiffProviding = WorkspaceFileDiffProvider(),
         revertService: any WorkspaceChangesReverting = WorkspaceChangesRevertService(),
         harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
+        contextGraphScanner: any WorkspaceContextGraphScanning = WorkspaceContextGraphScanner(),
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
         defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
@@ -178,6 +186,7 @@ public final class WorkspaceRuntimeCoordinator {
         self.diffProvider = diffProvider
         self.revertService = revertService
         self.harnessScanner = harnessScanner
+        self.contextGraphScanner = contextGraphScanner
         self.homeDirectoryURL = homeDirectoryURL
         self.defaultSceneStateFileURL = defaultSceneStateFileURL
         self.modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
@@ -235,6 +244,19 @@ public final class WorkspaceRuntimeCoordinator {
             )
         }
         onHarnessCatalogDidChange?(scannedCatalog)
+        refreshActiveSessionContextGraph()
+    }
+
+    /// Сканирует `.context/` активной рабочей области в оперативную память, выполняет `Swift AST`-анализ и валидацию и уведомляет UI (`AC-1`, `AC-3`, `AC-9`).
+    public func refreshActiveSessionContextGraph() {
+        let scannedGraph = contextGraphScanner.scanContextGraph(workspaceAuthority: activeAuthority)
+        activeContextGraph = scannedGraph
+        onContextGraphDidChange?(scannedGraph)
+    }
+
+    /// Возвращает канонический путь к Markdown-файлу узла графа контекста по его `nodeID` (`AC-8`).
+    public func canonicalContextNodeFilePath(for nodeID: String) -> String? {
+        activeContextGraph.resolveNode(matching: nodeID)?.canonicalFilePath
     }
 
     /// Обновляет множество явно отключённых идентификаторов харнеса для указанного агента и сохраняет актуальные привязки в `agents.json` (`AC-6`, `AC-7`, `AC-8`).
@@ -628,7 +650,8 @@ public final class WorkspaceRuntimeCoordinator {
         let promptOutput = promptBuilder.build(
             manifest: manifest,
             harnessCatalog: activeHarnessCatalog,
-            disabledHarnessIDs: disabledIDs
+            disabledHarnessIDs: disabledIDs,
+            contextGraph: activeContextGraph
         )
 
         let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
@@ -636,6 +659,7 @@ public final class WorkspaceRuntimeCoordinator {
             ? activeChain
             : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
 
+        let currentContextGraph = activeContextGraph
         let toolContext: AgentToolExecutionContext? = activeAuthority.map { authority in
             AgentToolExecutionContext(
                 sessionID: authority.sessionID,
@@ -643,7 +667,8 @@ public final class WorkspaceRuntimeCoordinator {
                 workspaceAuthority: authority,
                 allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths,
                 activeHookTileIDs: activeHookTileIDs,
-                customHooks: customHooks
+                customHooks: customHooks,
+                contextGraphSnapshot: currentContextGraph
             )
         }
 
@@ -733,6 +758,9 @@ public final class WorkspaceRuntimeCoordinator {
 
             onStreamingStateChanged?(actorTag, false, nil)
             onStreamingFinished?(actorTag, nil)
+            if !modifiedPaths.isEmpty {
+                refreshActiveSessionContextGraph()
+            }
             await refreshActiveSessionChanges()
             await refreshActiveSessionArtifacts()
             await refreshSidebarCatalog()

@@ -85,6 +85,9 @@ public struct WorkspaceTopAreaView: View {
                                 ),
                                 onTopAccessoryTap: { tile in
                                     viewModel.handleColumnTileTopAccessoryTap(tile, in: column)
+                                },
+                                onBottomAccessoryTap: { tile in
+                                    viewModel.handleColumnTileBottomAccessoryTap(tile, in: column)
                                 }
                             )
                         }

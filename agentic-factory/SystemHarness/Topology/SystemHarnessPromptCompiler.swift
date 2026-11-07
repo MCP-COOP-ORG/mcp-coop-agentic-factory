@@ -19,7 +19,8 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         harnessProvider: any SystemHarnessProviding,
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
-        includeToolGuidelines: Bool = false
+        includeToolGuidelines: Bool = false,
+        contextGraph: ContextGraphSnapshot = .empty
     ) -> HarnessSystemPromptOutput {
         var sections: [String] = []
         var allowedSkillDirectories: [String] = []
@@ -43,6 +44,11 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 if let xmlSection = skillsResult.xmlSection { sections.append(xmlSection) }
                 for dir in skillsResult.allowedDirectories where !allowedSkillDirectories.contains(dir) {
                     allowedSkillDirectories.append(dir)
+                }
+
+            case .projectContextGraphIndex:
+                if let contextGraphSection = buildContextGraphSection(from: contextGraph) {
+                    sections.append(contextGraphSection)
                 }
 
             case let .toolUseGuidelines(onlyWhenToolsActive):
@@ -117,6 +123,36 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
 
         lines.append(AgentToolTokens.availableSkillsCloseTag)
         return (lines.joined(separator: AgentToolTokens.newlineString), allowedDirs)
+    }
+
+    // MARK: - Секция индекса графа контекста (<context_graph_index>)
+
+    nonisolated private enum ContextIndexTokens: Sendable {
+        static let statusError = "ERROR"
+        static let statusWarning = "WARN"
+        static let statusOK = "OK"
+        static let nodePrefix = "  <node id=\""
+        static let kindAttr = "\" kind=\""
+        static let layerAttr = "\" layer=\""
+        static let titleAttr = "\" title=\""
+        static let filesAttr = "\" files=\""
+        static let statusAttr = "\" status=\""
+        static let nodeClose = "\" />"
+    }
+
+    private func buildContextGraphSection(from snapshot: ContextGraphSnapshot) -> String? {
+        guard !snapshot.isEmpty else { return nil }
+        var lines: [String] = [AgentToolTokens.contextGraphIndexOpenTag]
+        for node in snapshot.orderedNodes {
+            let status: String = switch node.worstValidationStatus {
+            case .error: ContextIndexTokens.statusError
+            case .warning: ContextIndexTokens.statusWarning
+            case .none: ContextIndexTokens.statusOK
+            }
+            lines.append("\(ContextIndexTokens.nodePrefix)\(node.id)\(ContextIndexTokens.kindAttr)\(node.kind.rawValue)\(ContextIndexTokens.layerAttr)\(node.layer.rawValue)\(ContextIndexTokens.titleAttr)\(escapeXML(node.title))\(ContextIndexTokens.filesAttr)\(node.sourceFiles.count)\(ContextIndexTokens.statusAttr)\(status)\(ContextIndexTokens.nodeClose)")
+        }
+        lines.append(AgentToolTokens.contextGraphIndexCloseTag)
+        return lines.joined(separator: SystemHarnessTokens.lineSeparator)
     }
 
     private func escapeXML(_ text: String) -> String {

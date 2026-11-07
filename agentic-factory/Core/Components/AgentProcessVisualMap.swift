@@ -79,6 +79,12 @@ public enum AgentProcessVisualMap: Sendable {
                     activitySymbol: AppSymbols.processCommandActivity,
                     resolveAccentColor: { $0.accentTeal }
                 )
+            case .queryContext:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.tabContext,
+                    activitySymbol: AppSymbols.processAnalyzing,
+                    resolveAccentColor: { $0.accentTeal }
+                )
             }
 
         case .externalHook:
@@ -125,6 +131,8 @@ public enum AgentProcessVisualMap: Sendable {
                 return AppStrings.workspaceOutputToolEditVerb
             case .runCommand:
                 return AppStrings.workspaceOutputToolRunCommandVerb
+            case .queryContext:
+                return AppStrings.workspaceOutputToolSearchVerb
             }
 
         case .externalHook(let hookKind):

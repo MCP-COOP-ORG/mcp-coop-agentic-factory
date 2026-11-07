@@ -17,6 +17,8 @@ nonisolated public enum SystemHarnessPromptNode: Sendable, Equatable, Hashable {
     case projectAndGlobalRules
     /// XML-каталог активных навыков `<available_skills>` для Progressive Disclosure.
     case progressiveSkillsCatalog
+    /// Компактная XML-карта графа контекста в оперативной памяти `<context_graph_index>` (`AC-6`).
+    case projectContextGraphIndex
     /// Инструкции по использованию базовых кодинг-инструментов `<tool_use_guidelines>`.
     case toolUseGuidelines(onlyWhenToolsActive: Bool)
 
@@ -25,6 +27,7 @@ nonisolated public enum SystemHarnessPromptNode: Sendable, Equatable, Hashable {
         .agentIdentityPrompt,
         .projectAndGlobalRules,
         .progressiveSkillsCatalog,
+        .projectContextGraphIndex,
         .toolUseGuidelines(onlyWhenToolsActive: true)
     ]
 }

@@ -248,6 +248,10 @@ public struct ThemeDimensions: Sendable {
         public let borderWidth: CGFloat = 1
         public let draggingDashLength: CGFloat = 4
         public let draggingDashGap: CGFloat = 3
+        /// Шаг горизонтального сдвига плитки слева для каждого уровня иерархии дерева в колонке `Context` (`10pt` — AC-4).
+        public let hierarchyIndentationStep: CGFloat = 10
+        /// Максимальный уровень вложенности плитки в дереве (`0 -> 10pt -> 20pt`).
+        public let maxHierarchyIndentationLevel: Int = 2
 
         nonisolated public init() {}
         nonisolated public static let standard = Tile()

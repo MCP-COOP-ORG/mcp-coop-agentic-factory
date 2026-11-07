@@ -141,6 +141,28 @@
       "requiredParameters": [
         "command"
       ]
+    },
+    {
+      "name": "query_context",
+      "description": "Traverses and queries the persistent context graph and codebase memory.",
+      "properties": [
+        {
+          "name": "node_id",
+          "type": "string",
+          "description": "Target context node ID (e.g. 'module:system.harness') or file stem (e.g. 'mod-system-harness'). Omit to inspect the root graph summary."
+        },
+        {
+          "name": "depth",
+          "type": "integer",
+          "description": "Neighborhood traversal depth around node_id (1 or 2, default 1)."
+        },
+        {
+          "name": "include_ast",
+          "type": "boolean",
+          "description": "Whether to include extracted Swift AST symbol signatures for the node's source_files (default true)."
+        }
+      ],
+      "requiredParameters": []
     }
   ]
 }

@@ -4,3 +4,4 @@ You can inspect, create, edit, and test files inside the active workspace using:
 - `edit_file`: Replace an exact contiguous `target` block with `replacement` in an existing file.
 - `search_codebase`: Search text (`mode: "grep"`) or file names (`mode: "glob"`) across the workspace.
 - `run_command`: Run build/test/git commands inside the Seatbelt sandbox.
+- `query_context`: Query the in-memory `.context/` graph (`node_id`, `depth`, `include_ast`) to retrieve module/contract specifications, validated `source_files`, and Swift AST symbol signatures in a single step.

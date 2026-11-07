@@ -74,6 +74,8 @@ nonisolated public enum AppSymbols {
     public static let tileTagFiles = "doc.text.fill"
     public static let tileTagModules = "square.stack.3d.up.fill"
     public static let tileTagModels = "cpu"
+    public static let tileTagRelations = "point.3.connected.trianglepath.dotted"
+    public static let tileTagSymbols = "curlybraces"
 
     // MARK: Модели LLM и каталог (Models Catalog & Default Star)
     public static let modelDefaultStarFilled = "star.fill"

@@ -41,6 +41,9 @@ struct AppInfoTileListView<Item: InfoTilePresentable>: View {
         let isSelected = state.selectedID == item.id
         let isDragging = state.draggedID == item.id
         let customAccessibilityID = tileAccessibilityIDProvider?(item)
+        let tileMetrics = theme.dimensions.tile
+        let clampedIndentation = min(max(0, item.indentationLevel), tileMetrics.maxHierarchyIndentationLevel)
+        let leadingIndentation = CGFloat(clampedIndentation) * tileMetrics.hierarchyIndentationStep
 
         let baseTile = AppInfoTileView(
             item: item,
@@ -79,6 +82,7 @@ struct AppInfoTileListView<Item: InfoTilePresentable>: View {
                 }
             }
         }
+        .padding(.leading, leadingIndentation)
         .onDrop(
             of: [UTType.plainText],
             delegate: InfoTileDropDelegate(

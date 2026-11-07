@@ -17,6 +17,7 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let editFileToolName = "edit_file"
     public static let searchCodebaseToolName = "search_codebase"
     public static let runCommandToolName = "run_command"
+    public static let queryContextToolName = "query_context"
 
     // Ключи параметров JSON Schema
     public static let pathParam = "path"
@@ -32,6 +33,9 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let commandParam = "command"
     public static let workingDirectoryParam = "working_directory"
     public static let timeoutMsParam = "timeout_ms"
+    public static let nodeIDParam = "node_id"
+    public static let depthParam = "depth"
+    public static let includeASTParam = "include_ast"
 
     // Типы JSON Schema и общие ключи сетевых протоколов (OpenAI & Anthropic — 100% DRY)
     public static let objectSchemaType = "object"
@@ -113,6 +117,10 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let skillLocationCloseTag = "</location>"
     public static let toolGuidelinesOpenTag = "<tool_use_guidelines>"
     public static let toolGuidelinesCloseTag = "</tool_use_guidelines>"
+    public static let contextGraphIndexOpenTag = "<context_graph_index>"
+    public static let contextGraphIndexCloseTag = "</context_graph_index>"
+    public static let projectContextSliceOpenTagPrefix = "<project_context_slice"
+    public static let projectContextSliceCloseTag = "</project_context_slice>"
 
     /// Форматирует компактную инлайн-строку статуса вызова инструмента для потока чата (`▸ [TOOL] read_file(path)` — `AC-7`).
     public static func formatInlineChatStatus(toolName: String, argumentSummary: String) -> String {
@@ -133,6 +141,7 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     case editFile = "edit_file"
     case searchCodebase = "search_codebase"
     case runCommand = "run_command"
+    case queryContext = "query_context"
 
     public var id: String { rawValue }
 

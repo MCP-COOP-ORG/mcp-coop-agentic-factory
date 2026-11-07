@@ -39,6 +39,9 @@ public protocol WorkspaceSystemIntegrating: Sendable {
     /// Открывает целевой файл или директорию в указанной внешней IDE (`AC-2`, `AC-4`).
     @discardableResult
     func openInExternalIDE(targetURL: URL, ide: ExternalIDESelection) -> Bool
+
+    /// Открывает Markdown-узел графа контекста в `Obsidian` через Deep Link `obsidian://open?path=...` (с фолбэком на показ файла в `Finder` — `AC-8`).
+    func openInObsidianOrFinder(canonicalFilePath: String)
 }
 
 public extension WorkspaceSystemIntegrating {
@@ -58,6 +61,8 @@ public extension WorkspaceSystemIntegrating {
     func openInExternalIDE(targetURL: URL, ide: ExternalIDESelection) -> Bool {
         false
     }
+
+    func openInObsidianOrFinder(canonicalFilePath: String) {}
 }
 
 /// Боевая реализация `WorkspaceSystemIntegrating` для macOS (`AC-1`, `AC-5`).
@@ -195,5 +200,17 @@ public struct MacOSWorkspaceSystemService: WorkspaceSystemIntegrating {
         #else
         return false
         #endif
+    }
+
+    public func openInObsidianOrFinder(canonicalFilePath: String) {
+        let fileURL = URL(fileURLWithPath: canonicalFilePath)
+        #if os(macOS)
+        if let obsidianURL = ObsidianGraphBridgeService.obsidianOpenURL(forCanonicalFilePath: canonicalFilePath),
+           NSWorkspace.shared.urlForApplication(toOpen: obsidianURL) != nil {
+            NSWorkspace.shared.open(obsidianURL)
+            return
+        }
+        #endif
+        revealInFinder(url: fileURL)
     }
 }

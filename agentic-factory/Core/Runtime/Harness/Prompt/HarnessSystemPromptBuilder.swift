@@ -40,7 +40,8 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
         includeToolGuidelines: Bool = false,
-        blueprintOverride: (any SystemHarnessBlueprintProtocol)? = nil
+        blueprintOverride: (any SystemHarnessBlueprintProtocol)? = nil,
+        contextGraph: ContextGraphSnapshot = .empty
     ) -> HarnessSystemPromptOutput {
         let blueprint = blueprintOverride ?? systemHarnessProvider.blueprint(for: manifest.actorTag)
         return compiler.compile(
@@ -49,7 +50,8 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
             harnessProvider: systemHarnessProvider,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
-            includeToolGuidelines: includeToolGuidelines
+            includeToolGuidelines: includeToolGuidelines,
+            contextGraph: contextGraph
         )
     }
 }

@@ -216,6 +216,9 @@ private struct RootSplitView: View {
         coordinator.onHarnessCatalogDidChange = { [weak workspaceVM] catalog in
             workspaceVM?.applyHarnessCatalog(catalog)
         }
+        coordinator.onContextGraphDidChange = { [weak workspaceVM] snapshot in
+            workspaceVM?.applyContextGraph(snapshot)
+        }
         coordinator.onModelCatalogDidChange = { [weak workspaceVM] configuration in
             workspaceVM?.applyModelCatalogConfiguration(configuration)
         }
@@ -261,6 +264,11 @@ private struct RootSplitView: View {
         }
         workspaceVM.onRevealInFinderRequested = { [systemService] path in
             systemService.revealInFinder(url: URL(fileURLWithPath: path))
+        }
+        workspaceVM.onOpenContextNodeRequested = { [weak coordinator, systemService] nodeID in
+            if let path = coordinator?.canonicalContextNodeFilePath(for: nodeID) {
+                systemService.openInObsidianOrFinder(canonicalFilePath: path)
+            }
         }
         workspaceVM.onToggleModelInModule = { [weak coordinator] actorTag, module, modelID, isEnabled in
             coordinator?.setModelEnabled(

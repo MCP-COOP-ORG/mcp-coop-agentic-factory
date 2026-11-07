@@ -149,7 +149,7 @@ nonisolated public enum InfoTilePinMode: Sendable, Equatable, Hashable {
 
 // MARK: - Статус выполнения плитки (Status)
 /// Статус, отображаемый кольцом с иконкой в правом верхнем слоте плитки (без зависимости от домена логов).
-nonisolated public enum InfoTileStatus: String, Sendable, Equatable, Hashable, CaseIterable {
+nonisolated public enum InfoTileStatus: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
     case warning
     case error
 }
@@ -172,6 +172,8 @@ nonisolated public enum InfoTileTagCategory: String, Sendable, Equatable, Hashab
     case files
     case modules
     case models
+    case relations
+    case symbols
 }
 
 // MARK: - Правый верхний слот плитки (Top-Right Accessory - AC-1, AC-7)
@@ -264,6 +266,8 @@ nonisolated public protocol InfoTilePresentable: Identifiable, Sendable, Equatab
     var tags: [InfoTileTagItem] { get }
     /// Опциональный детальный текст тултипа для кнопки `i` (`bottomAccessory == .info` — AC-4).
     var infoTooltip: String? { get }
+    /// Уровень иерархического сдвига плитки в дереве (`0` — без отступа, `1` — `+10pt`, `2` — `+20pt` — AC-4).
+    var indentationLevel: Int { get }
 
     /// Возвращает копию сущности с обновлённым режимом закрепления (`pinMode`).
     func withPinMode(_ newPinMode: InfoTilePinMode) -> Self
@@ -273,6 +277,7 @@ nonisolated public protocol InfoTilePresentable: Identifiable, Sendable, Equatab
 
 extension InfoTilePresentable {
     nonisolated public var infoTooltip: String? { nil }
+    nonisolated public var indentationLevel: Int { 0 }
 }
 
 // MARK: - Универсальная доменная сущность плитки (InfoTileEntity)
@@ -288,6 +293,7 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
     public let bottomAccessory: InfoTileBottomAccessory
     public private(set) var tags: [InfoTileTagItem]
     public let infoTooltip: String?
+    public let indentationLevel: Int
 
     public init(
         id: String,
@@ -299,7 +305,8 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         topAccessory: InfoTileTopAccessory = .activityRing(activeCount: nil, isSpinning: false),
         bottomAccessory: InfoTileBottomAccessory = .info,
         tags: [InfoTileTagItem],
-        infoTooltip: String? = nil
+        infoTooltip: String? = nil,
+        indentationLevel: Int = 0
     ) {
         self.id = id
         self.codeBadge = codeBadge.map { InfoTileSyntaxTokens.formatBracketedCode($0) }
@@ -311,6 +318,7 @@ nonisolated public struct InfoTileEntity: InfoTilePresentable, Hashable {
         self.bottomAccessory = bottomAccessory
         self.tags = tags
         self.infoTooltip = infoTooltip
+        self.indentationLevel = max(0, indentationLevel)
     }
 
     /// Единая точка копирования с изменением полей состояния (без дублирования полного инициализатора).

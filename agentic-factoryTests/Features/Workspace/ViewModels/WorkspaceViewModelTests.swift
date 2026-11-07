@@ -306,9 +306,11 @@ struct WorkspaceViewModelTests {
             (.pipeline, .models, .model),
             (.harness, .rulesAndSkills, .skill),
             (.harness, .mcp, .mcp),
-            (.harness, .hooks, .hook),
-            (.context, .context, .context)
+            (.harness, .hooks, .hook)
         ]
+
+        // Колонка Context до применения слепка ContextGraphSnapshot честно пуста (Honest Runtime AC-1)
+        #expect(session.tileListState(for: .context, kind: .context).items.isEmpty)
 
         for (tab, column, expectedKind) in expectedKinds {
             let tiles = session.tileListState(for: tab, kind: column).items

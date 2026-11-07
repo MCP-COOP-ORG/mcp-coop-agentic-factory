@@ -182,6 +182,23 @@ public final class WorkspaceAgentSession: Identifiable {
         }
     }
 
+    /// Синхронизирует колонку `Context` с актуальным снимком графа контекста `ContextGraphSnapshot`,
+    /// сохраняя пользовательские булавки (`Pin`) и выбранный элемент (`AC-1`, `AC-4`, `AC-5`, `AC-9`).
+    public func applyContextGraph(_ contextGraph: ContextGraphSnapshot) {
+        let freshTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
+        let currentState = tileListState(for: .context, kind: .context)
+        let snapshotToRestore = !currentState.items.isEmpty
+            ? currentState.makeSnapshot()
+            : lastRestoredColumnSnapshots[WorkspaceTopTab.context.rawValue]?[WorkspaceTopColumnKind.context.rawValue]
+        let restoredState = InfoTileListState.restoring(
+            from: snapshotToRestore,
+            defaultTiles: freshTiles
+        )
+        var tabMap = columnTilesByTabAndKind[.context] ?? [:]
+        tabMap[.context] = restoredState
+        columnTilesByTabAndKind[.context] = tabMap
+    }
+
     // MARK: - Сериализуемый слепок и восстановление состояния агента для сессии чата (AC-3, AC-5, AC-6, AC-8)
 
     /// Создаёт сериализуемый слепок состояния агента (активная вкладка, порядок и булавки всех колонок, черновик промпта).
@@ -211,13 +228,15 @@ public final class WorkspaceAgentSession: Identifiable {
         _ snapshot: SessionAgentWorkspaceSnapshot?,
         modelCatalog: LLMModelCatalogConfiguration,
         harnessCatalog: HarnessCatalogSnapshot = .empty,
-        disabledHarnessIDs: Set<String> = []
+        disabledHarnessIDs: Set<String> = [],
+        contextGraph: ContextGraphSnapshot = .empty
     ) {
         let defaultColumns = Self.makeDefaultColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
-            modelCatalog: modelCatalog
+            modelCatalog: modelCatalog,
+            contextGraph: contextGraph
         )
         let freshModelTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
             for: actorTag,
@@ -270,13 +289,15 @@ public final class WorkspaceAgentSession: Identifiable {
         for actorTag: AgentActorTag,
         harnessCatalog: HarnessCatalogSnapshot = .empty,
         disabledHarnessIDs: Set<String> = [],
-        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration()
+        modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
+        contextGraph: ContextGraphSnapshot = .empty
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         WorkspaceSampleTileCatalog.makeDefaultColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
-            modelCatalog: modelCatalog
+            modelCatalog: modelCatalog,
+            contextGraph: contextGraph
         )
     }
 }

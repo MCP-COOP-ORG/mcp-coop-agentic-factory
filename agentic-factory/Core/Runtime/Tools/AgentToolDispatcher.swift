@@ -32,7 +32,8 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             WriteFileToolExecutor(),
             EditFileToolExecutor(),
             SearchCodebaseToolExecutor(),
-            RunCommandToolExecutor()
+            RunCommandToolExecutor(),
+            QueryContextToolExecutor()
         ]
 
         var map: [String: any AgentToolExecuting] = [:]
@@ -55,7 +56,7 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) else {
             return ""
         }
-        for key in [AgentToolTokens.pathParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam] {
+        for key in [AgentToolTokens.pathParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam, AgentToolTokens.nodeIDParam] {
             if let value = dict[key] as? String, !value.isEmpty {
                 let singleLine = value.replacingOccurrences(
                     of: AgentToolTokens.newlineString,

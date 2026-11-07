@@ -40,6 +40,8 @@ extension InfoTileTagCategory {
         case .files: AppSymbols.tileTagFiles
         case .modules: AppSymbols.tileTagModules
         case .models: AppSymbols.tileTagModels
+        case .relations: AppSymbols.tileTagRelations
+        case .symbols: AppSymbols.tileTagSymbols
         }
     }
 }

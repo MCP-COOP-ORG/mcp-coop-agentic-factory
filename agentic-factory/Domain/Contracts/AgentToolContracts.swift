@@ -18,6 +18,7 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
     public let allowedReadOnlySkillDirectoryPaths: [String]
     public let activeHookTileIDs: [String]
     public let customHooks: [AgentHookDescriptor]
+    public let contextGraphSnapshot: ContextGraphSnapshot
 
     public init(
         sessionID: UUID = UUID(),
@@ -25,7 +26,8 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         workspaceAuthority: WorkspaceAuthority,
         allowedReadOnlySkillDirectoryPaths: [String] = [],
         activeHookTileIDs: [String] = [],
-        customHooks: [AgentHookDescriptor] = []
+        customHooks: [AgentHookDescriptor] = [],
+        contextGraphSnapshot: ContextGraphSnapshot = .empty
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
@@ -33,6 +35,7 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         self.allowedReadOnlySkillDirectoryPaths = allowedReadOnlySkillDirectoryPaths
         self.activeHookTileIDs = activeHookTileIDs
         self.customHooks = customHooks
+        self.contextGraphSnapshot = contextGraphSnapshot
     }
 }
 
