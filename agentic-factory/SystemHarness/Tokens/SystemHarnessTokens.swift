@@ -22,6 +22,8 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     public static let catalogJSONResourceName = "system-harness-catalog"
     public static let orchestratorPromptResourceName = "system-harness-orchestrator-prompt"
     public static let subagentPromptResourceName = "system-harness-subagent-prompt"
+    public static let decisionPromptResourceName = "system-harness-decision-prompt"
+    public static let executionPromptResourceName = "system-harness-execution-prompt"
     public static let toolGuidelinesResourceName = "system-harness-tool-guidelines"
     public static let skillsIntroResourceName = "system-harness-skills-intro"
 

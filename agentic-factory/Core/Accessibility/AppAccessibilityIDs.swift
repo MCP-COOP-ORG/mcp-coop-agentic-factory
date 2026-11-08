@@ -371,6 +371,8 @@ nonisolated public enum AppAccessibilityIDs {
     // MARK: - Настройки: Модели LLM (Settings -> Models — AC-3)
     public static let settingsNavModels = "settings.nav.models"
     public static let settingsModelsTitle = "settings.models.title"
+    public static let settingsModelsEngineeringModePicker = "settings.models.engineeringModePicker"
+    public static let settingsModelsEngineeringModeSegmentPrefix = "settings.models.engineeringModePicker."
     public static let settingsModelsCatalogTable = "settings.models.catalogTable"
     public static let settingsModelsEmptyState = "settings.models.emptyState"
     public static let settingsModelsRowPrefix = "settings.models.row."
@@ -387,6 +389,10 @@ nonisolated public enum AppAccessibilityIDs {
     public static let settingsModelsTagSegmentPrefix = "settings.models.tag."
     public static let settingsModelsDefaultToggle = "settings.models.field.defaultToggle"
     public static let settingsModelsSaveButton = "settings.models.saveButton"
+
+    public static func settingsModelsEngineeringModeSegment(id: String) -> String {
+        "\(settingsModelsEngineeringModeSegmentPrefix)\(id)"
+    }
 
     public static func settingsModelsTagSegment(id: String) -> String {
         "\(settingsModelsTagSegmentPrefix)\(id)"

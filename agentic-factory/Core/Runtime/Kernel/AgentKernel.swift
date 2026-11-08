@@ -308,10 +308,10 @@ public actor AgentKernel {
 
         var offloadedSteps: [ConversationAgentStepItem] = []
         for var step in steps {
-            if let detail = step.detailContent, detail.utf8.count > SandboxTokens.inlineBlobThresholdBytes {
-                let stepBlobRef = try await sessionStore.offloadBlobIfNeeded(text: detail, sessionID: authority.sessionID)
-                step.blobReference = stepBlobRef
-                step.detailContent = String(detail.prefix(SandboxTokens.previewMaxCharacters))
+            if let detail = step.detailContent {
+                let offloaded = try await offloadTextIfNeeded(detail, sessionID: authority.sessionID)
+                step.blobReference = offloaded.blobReference
+                step.detailContent = offloaded.preview
             }
             offloadedSteps.append(step)
         }
@@ -332,6 +332,47 @@ public actor AgentKernel {
         await eventBus.publish(event)
 
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+    }
+
+    /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`[DEC]` или `[EXC]`) в `events-<agentCode>.jsonl`
+    /// с автоматическим выносом крупных блобов (`> 64 KB`), обеспечивая сохранение памяти узла между ходами и синхронный откат `Undo` (`SDD AC-5, AC-6`).
+    public func recordCognitiveBranchTurn(
+        module: AgentModelModuleKind,
+        requestText: String,
+        responseText: String,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws {
+        guard let authority = state.activeAuthority else {
+            return
+        }
+
+        let offloadedRequest = try await offloadTextIfNeeded(requestText, sessionID: authority.sessionID)
+        let offloadedResponse = try await offloadTextIfNeeded(responseText, sessionID: authority.sessionID)
+
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .cognitiveBranchTurnRecorded(
+                module: module,
+                requestPreview: offloadedRequest.preview,
+                requestBlobReference: offloadedRequest.blobReference,
+                responsePreview: offloadedResponse.preview,
+                responseBlobReference: offloadedResponse.blobReference
+            )
+        )
+    }
+
+    /// Единый хелпер выгрузки текста свыше `64 KB` во внешний `blobs/<sha256>.blob` с формированием превью (`100% DRY`).
+    private func offloadTextIfNeeded(
+        _ text: String,
+        sessionID: UUID
+    ) async throws -> (preview: String, blobReference: SessionBlobReference?) {
+        guard text.utf8.count > SandboxTokens.inlineBlobThresholdBytes else {
+            return (text, nil)
+        }
+        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: text, sessionID: sessionID)
+        let preview = String(text.prefix(SandboxTokens.previewMaxCharacters))
+        return (preview, blobRef)
     }
 
     /// Записывает диагностическое событие рантайма (`info`, `warning`, `success`, `error`) в `events-<agentCode>.jsonl`

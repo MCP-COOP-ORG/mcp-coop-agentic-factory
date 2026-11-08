@@ -5,3 +5,7 @@ You can inspect, create, edit, and test files inside the active workspace using:
 - `search_codebase`: Search text (`mode: "grep"`) or file names (`mode: "glob"`) across the workspace.
 - `run_command`: Run build/test/git commands inside the Seatbelt sandbox.
 - `query_context`: Query the in-memory `.context/` graph (`node_id`, `depth`, `include_ast`) to retrieve module/contract specifications, validated `source_files`, and Swift AST symbol signatures in a single step.
+
+Cognitive Handoff Tools:
+- `consult_decision`: Consult the [DEC] Decision Arbitrator when facing architectural forks, trade-offs, or ambiguity on requirements (`question`, `options`, `context_summary`).
+- `delegate_execution`: Delegate substantive coding, multi-file changes, refactorings, or build/verification tasks to the autonomous [EXC] Execution Engine (`task_specification`, `target_files`, `verification_command`).

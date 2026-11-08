@@ -712,10 +712,11 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
 
     // MARK: - Потоковый вывод ответа LLM и живая индикация статуса на плитках (AC-5, AC-6, AC-8)
 
-    /// Обновляет индикаторы активности на плитке агента и плитке модуля `[THK]`, а также блокировку композера (`AC-8`).
+    /// Обновляет индикаторы активности на плитке агента и активной когнитивной плитке ([THK]/[DEC]/[EXC]), а также блокировку композера (`AC-8`).
     public func applyStreamingState(
         for actorTag: AgentActorTag,
         isStreaming: Bool,
+        activeModule: AgentModelModuleKind = .thinking,
         failureStatus: InfoTileStatus? = nil
     ) {
         isRestoringSnapshot = true
@@ -723,11 +724,17 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         if let session = sessionsByAgent[actorTag] {
             session.promptComposerViewModel.isGeneratingResponse = isStreaming
             var modelsState = session.tileListState(for: .pipeline, kind: .models)
-            let thkTileID = AgentModelModuleKind.thinking.tileID(for: actorTag)
-            let thkAccessory: InfoTileTopAccessory = isStreaming
-                ? .activityRing(activeCount: nil, isSpinning: true)
-                : .icon(systemName: AppSymbols.plus)
-            modelsState.setActivity(for: thkTileID, isActive: isStreaming, topAccessory: thkAccessory)
+            for moduleKind in AgentModelModuleKind.allCases {
+                let isModuleActive = isStreaming && (moduleKind == activeModule)
+                let accessory: InfoTileTopAccessory = isModuleActive
+                    ? .activityRing(activeCount: nil, isSpinning: true)
+                    : .icon(systemName: AppSymbols.plus)
+                modelsState.setActivity(
+                    for: moduleKind.tileID(for: actorTag),
+                    isActive: isModuleActive,
+                    topAccessory: accessory
+                )
+            }
             session.updateTileListState(modelsState, for: .pipeline, kind: .models)
         }
 

@@ -229,6 +229,13 @@ private struct RootSplitView: View {
                 failureStatus: failureStatus
             )
         }
+        coordinator.onActiveCognitiveModuleChanged = { [weak workspaceVM] actorTag, activeModule in
+            workspaceVM?.applyStreamingState(
+                for: actorTag,
+                isStreaming: true,
+                activeModule: activeModule
+            )
+        }
         coordinator.onStreamingChunkEmitted = { [weak workspaceVM] actorTag, chunk in
             workspaceVM?.appendStreamingChunk(chunk, for: actorTag)
         }

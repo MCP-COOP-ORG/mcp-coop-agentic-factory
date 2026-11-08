@@ -52,20 +52,24 @@ struct AppProfileStoreTests {
             // Значения по умолчанию — системные
             #expect(store.themeType == .system)
             #expect(store.language == .system)
+            #expect(store.engineeringMode == .graph)
 
             // Сохраняем настройки в профиль
             store.themeType = .warmGraphite
             store.language = .russian
+            store.engineeringMode = .loop
 
             // Повторная инициализация хранилища поверх того же UserDefaults восстанавливает сохранённый профиль
             let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
             #expect(reloadedStore.themeType == .warmGraphite)
             #expect(reloadedStore.language == .russian)
+            #expect(reloadedStore.engineeringMode == .loop)
 
             // Сброс к значениям по умолчанию возвращает системные режимы
             reloadedStore.resetToDefaults()
             #expect(reloadedStore.themeType == .system)
             #expect(reloadedStore.language == .system)
+            #expect(reloadedStore.engineeringMode == .graph)
             #expect(reloadedStore.trustedHookDigests.isEmpty)
         }
     }
@@ -166,5 +170,44 @@ struct AppProfileStoreTests {
         #expect(picked?.applicationPath == customAppPath)
         #expect(picked?.displayName == "CustomEditor")
         #expect(picked?.id == customAppPath)
+    }
+
+    @Test("AC-9: Engineering mode defaults to .graph, persists .loop and .graph across store reloads, and resets to defaults")
+    func engineeringModePersistenceResetAndTabItemWitness() {
+        AppProfileStore.withIsolatedTestStore { isolatedDefaults, store in
+            // 1. По умолчанию режим инжиниринга — .graph (Graph Engineering)
+            #expect(store.engineeringMode == .graph)
+
+            // 2. Сохраняем .loop
+            store.engineeringMode = .loop
+            #expect(store.engineeringMode == .loop)
+
+            // 3. Перезагрузка поверх того же UserDefaults считывает .loop
+            let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(reloadedStore.engineeringMode == .loop)
+
+            // 4. Сохраняем .graph и проверяем повторное считывание
+            reloadedStore.engineeringMode = .graph
+            let secondReloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(secondReloadedStore.engineeringMode == .graph)
+
+            // 5. Переключаем на .loop и сбрасываем к настройкам по умолчанию -> возвращается .graph
+            secondReloadedStore.engineeringMode = .loop
+            secondReloadedStore.resetToDefaults()
+            #expect(secondReloadedStore.engineeringMode == .graph)
+        }
+
+        // 6. Проверка конформности AgentEngineeringMode: AppSegmentedTabItem (AC-9)
+        let loopItem: any AppSegmentedTabItem = AgentEngineeringMode.loop
+        let graphItem: any AppSegmentedTabItem = AgentEngineeringMode.graph
+
+        #expect(!loopItem.title.isEmpty)
+        #expect(!graphItem.title.isEmpty)
+        #expect(loopItem.title == AppStrings.settingsModelsEngineeringModeLoop)
+        #expect(graphItem.title == AppStrings.settingsModelsEngineeringModeGraph)
+        #expect(loopItem.systemImage == nil)
+        #expect(graphItem.systemImage == nil)
+        #expect(loopItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsEngineeringModePicker).loop")
+        #expect(graphItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsEngineeringModePicker).graph")
     }
 }

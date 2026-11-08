@@ -76,3 +76,4 @@ relations:
 - [[con-workspace-integrated-terminal]] — Embedded `SwiftTerm` PTY terminal, bottom mode switcher, and per-chat session pool.
 - [[con-inspector-diff-viewer-ide]] — Multi-file `STTextView` Diff Viewer modal, selective/global revert, and external IDE launch.
 - [[con-runtime-context-graph]] — In-memory Context Graph, Swift AST lexical scanner, 4-contour validator, `query_context` tool, and 3-level Context UI.
+- [[con-runtime-cognitive-state-graph]] — Cognitive State-Graph (`[THK] ⇄ [DEC] → [EXC]`), 3 isolated memory branches, rotating model tile spinners, and `Loop` vs `Graph` engineering mode switcher.

@@ -1,0 +1,299 @@
+//
+//  WorkspaceRuntimeCoordinator+ExecutionEngine.swift
+//  MCP Coop: Agentic Factory
+//  Core/Runtime/Kernel
+//  Движок запуска когнитивного хода агента: маршрутизация между Loop Engineering (AgentReActLoopRunner) и Graph Engineering (AgentCognitiveGraphRunner) с поддержкой 3 веток памяти и живых спиннеров [THK]/[DEC]/[EXC] (SDD AC-1..AC-9 / SRP / DRY)
+//
+
+import Foundation
+
+/// Унифицированный набор колбэков когнитивного хода, общий для режимов `Loop Engineering` и `Graph Engineering` (`100% DRY`).
+private struct AgentTurnExecutionCallbacks {
+    let onActiveModuleChanged: @MainActor @Sendable (AgentModelModuleKind) -> Void
+    let onChunkEmitted: @MainActor @Sendable (String) -> Void
+    let onPartialStepReset: @MainActor @Sendable () -> Void
+    let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+    let onStepStarted: @MainActor @Sendable (ConversationAgentStepItem) -> Void
+    let onStepCompleted: @MainActor @Sendable (ConversationAgentStepItem) -> Void
+    let onCaptureFileCheckpoint: @Sendable (String) async -> Void
+    let onBranchTurnRecorded: @Sendable (AgentModelModuleKind, String, String) async -> Void
+    let onTurnCheckpointUpdated: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void
+}
+
+extension WorkspaceRuntimeCoordinator {
+    /// Создаёт единый пакет замыканий-колбэков для выполнения хода агента без дублирования между `.loop` и `.graph`.
+    private func makeTurnExecutionCallbacks(
+        actorTag: AgentActorTag,
+        turnResponseEventID: UUID
+    ) -> AgentTurnExecutionCallbacks {
+        let runtimeKernel = kernel
+        return AgentTurnExecutionCallbacks(
+            onActiveModuleChanged: { [weak self] activeModule in
+                self?.onActiveCognitiveModuleChanged?(actorTag, activeModule)
+            },
+            onChunkEmitted: { [weak self] chunk in
+                self?.onStreamingChunkEmitted?(actorTag, chunk)
+            },
+            onPartialStepReset: { [weak self] in
+                self?.onStreamingPartialReset?(actorTag)
+            },
+            onLogEmitted: { logRecord in
+                try? await runtimeKernel.emitRuntimeLog(
+                    level: logRecord.level,
+                    actorTag: logRecord.actorTag,
+                    message: logRecord.message
+                )
+            },
+            onStepStarted: { [weak self] step in
+                self?.onAgentStepStarted?(actorTag, step)
+            },
+            onStepCompleted: { [weak self] step in
+                self?.onAgentStepCompleted?(actorTag, step)
+            },
+            onCaptureFileCheckpoint: { [weak self] relativePath in
+                guard let self, let eventID = await self.kernel.lastSubmittedUserPromptEventID else { return }
+                try? await self.kernel.captureFileCheckpointIfNeeded(
+                    forTurnUserEventID: eventID,
+                    relativePath: relativePath
+                )
+            },
+            onBranchTurnRecorded: { module, requestText, responseText in
+                try? await runtimeKernel.recordCognitiveBranchTurn(
+                    module: module,
+                    requestText: requestText,
+                    responseText: responseText,
+                    actorTag: actorTag
+                )
+            },
+            onTurnCheckpointUpdated: { partialResponse, partialSteps, durationMs, hasFileChanges in
+                try? await runtimeKernel.recordAgentResponse(
+                    partialResponse,
+                    eventID: turnResponseEventID,
+                    steps: partialSteps,
+                    totalDurationMilliseconds: durationMs,
+                    hasFileChangesInTurn: hasFileChanges,
+                    actorTag: actorTag
+                )
+            }
+        )
+    }
+
+    /// Выполняет когнитивный ход агента в выбранном режиме инжиниринга (`profileStore.engineeringMode`: `.loop` или `.graph`)
+    /// с инъекцией активного Харнеса, автоматическим фолбэком моделей и живым переключением спиннеров `[THK]`, `[DEC]`, `[EXC]` (`SDD AC-1..AC-9`).
+    func executeThinkingStreamWithFallback(
+        actorTag: AgentActorTag,
+        activeChain: [LLMModelDescriptor],
+        fallbackPromptText: String,
+        contextSupplement: String = "",
+        currentTurnAttachments: [AgentArtifactItem] = [],
+        activeHookTileIDs: [String] = [],
+        customHooks: [AgentHookDescriptor] = []
+    ) async {
+        onStreamingStateChanged?(actorTag, true, nil)
+        onActiveCognitiveModuleChanged?(actorTag, .thinking)
+
+        let artifactStore = kernel.artifactStore
+        let currentTurnImages = artifactStore.loadImageAttachments(for: currentTurnAttachments)
+
+        let chatMessages: [LLMChatMessage]
+        if let sessionID = activeSessionID,
+           let history = try? await catalogService.loadConversationHistory(sessionID: sessionID, agents: [actorTag]),
+           let agentMessages = history[actorTag],
+           !agentMessages.isEmpty {
+            var mapped = agentMessages.map { msg in
+                LLMChatMessage(
+                    role: msg.role,
+                    content: msg.text,
+                    imageAttachments: artifactStore.loadImageAttachments(for: msg.attachments)
+                )
+            }
+            if let lastIndex = mapped.indices.last, mapped[lastIndex].role == .user {
+                let updatedText = contextSupplement.isEmpty
+                    ? mapped[lastIndex].content
+                    : mapped[lastIndex].content + contextSupplement
+                let updatedImages = mapped[lastIndex].imageAttachments.isEmpty
+                    ? currentTurnImages
+                    : mapped[lastIndex].imageAttachments
+                mapped[lastIndex] = LLMChatMessage(
+                    role: .user,
+                    content: updatedText,
+                    imageAttachments: updatedImages
+                )
+            }
+            chatMessages = mapped
+        } else {
+            chatMessages = [
+                LLMChatMessage(
+                    role: .user,
+                    content: fallbackPromptText,
+                    imageAttachments: currentTurnImages
+                )
+            ]
+        }
+
+        let manifest = agentCatalogConfiguration.manifest(for: actorTag)
+        let disabledIDs = Set(manifest.disabledHarnessIDs)
+        let thinkingPromptOutput = promptBuilder.build(
+            manifest: manifest,
+            harnessCatalog: activeHarnessCatalog,
+            disabledHarnessIDs: disabledIDs,
+            contextGraph: activeContextGraph,
+            moduleKind: .thinking
+        )
+
+        let currentContextGraph = activeContextGraph
+        let toolContext: AgentToolExecutionContext? = activeAuthority.map { authority in
+            AgentToolExecutionContext(
+                sessionID: authority.sessionID,
+                actorTag: actorTag,
+                workspaceAuthority: authority,
+                allowedReadOnlySkillDirectoryPaths: thinkingPromptOutput.allowedReadOnlySkillDirectoryPaths,
+                activeHookTileIDs: activeHookTileIDs,
+                customHooks: customHooks,
+                contextGraphSnapshot: currentContextGraph
+            )
+        }
+
+        let turnResponseEventID = UUID()
+        let callbacks = makeTurnExecutionCallbacks(
+            actorTag: actorTag,
+            turnResponseEventID: turnResponseEventID
+        )
+        let outcome: AgentReActLoopOutcome
+
+        switch profileStore.engineeringMode {
+        case .loop:
+            let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
+            let executionChain = customExecIDs.isEmpty
+                ? activeChain
+                : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
+
+            let loopRunner = AgentReActLoopRunner(
+                keychainStore: keychainStore,
+                llmClient: llmClient,
+                toolDispatcher: toolDispatcher
+            )
+            outcome = await loopRunner.run(
+                actorTag: actorTag,
+                initialMessages: chatMessages,
+                systemPrompt: thinkingPromptOutput.systemPrompt.trimmedNonEmpty,
+                thinkingChain: activeChain,
+                executionChain: executionChain,
+                toolContext: toolContext,
+                onActiveModuleChanged: callbacks.onActiveModuleChanged,
+                onChunkEmitted: callbacks.onChunkEmitted,
+                onPartialStepReset: callbacks.onPartialStepReset,
+                onLogEmitted: callbacks.onLogEmitted,
+                onStepStarted: callbacks.onStepStarted,
+                onStepCompleted: callbacks.onStepCompleted,
+                onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
+                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
+            )
+
+        case .graph:
+            let decisionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .decision)
+            let executionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
+
+            let decisionPromptOutput = promptBuilder.build(
+                manifest: manifest,
+                harnessCatalog: activeHarnessCatalog,
+                disabledHarnessIDs: disabledIDs,
+                contextGraph: activeContextGraph,
+                moduleKind: .decision
+            )
+            let executionPromptOutput = promptBuilder.build(
+                manifest: manifest,
+                harnessCatalog: activeHarnessCatalog,
+                disabledHarnessIDs: disabledIDs,
+                includeToolGuidelines: true,
+                contextGraph: activeContextGraph,
+                moduleKind: .execution
+            )
+
+            let priorBranchHistories: [AgentModelModuleKind: [LLMChatMessage]]
+            if let sessionID = activeSessionID,
+               let loadedBranches = try? await catalogService.loadCognitiveBranchHistories(sessionID: sessionID, actorTag: actorTag) {
+                priorBranchHistories = loadedBranches
+            } else {
+                priorBranchHistories = [:]
+            }
+
+            let graphConfiguration = CognitiveGraphTurnConfiguration(
+                thinkingSystemPrompt: thinkingPromptOutput.systemPrompt.trimmedNonEmpty,
+                decisionSystemPrompt: decisionPromptOutput.systemPrompt.trimmedNonEmpty,
+                executionSystemPrompt: executionPromptOutput.systemPrompt.trimmedNonEmpty,
+                thinkingChain: activeChain,
+                decisionChain: decisionChain,
+                executionChain: executionChain
+            )
+
+            let graphRunner = AgentCognitiveGraphRunner(
+                keychainStore: keychainStore,
+                llmClient: llmClient,
+                toolDispatcher: toolDispatcher
+            )
+
+            outcome = await graphRunner.run(
+                actorTag: actorTag,
+                initialThinkingMessages: chatMessages,
+                priorBranchHistories: priorBranchHistories,
+                configuration: graphConfiguration,
+                toolContext: toolContext,
+                onActiveModuleChanged: callbacks.onActiveModuleChanged,
+                onChunkEmitted: callbacks.onChunkEmitted,
+                onPartialStepReset: callbacks.onPartialStepReset,
+                onLogEmitted: callbacks.onLogEmitted,
+                onStepStarted: callbacks.onStepStarted,
+                onStepCompleted: callbacks.onStepCompleted,
+                onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
+                onBranchTurnRecorded: callbacks.onBranchTurnRecorded,
+                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
+            )
+        }
+
+        switch outcome {
+        case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):
+            for relativePath in modifiedPaths {
+                let nsPath = relativePath as NSString
+                let fileName = nsPath.lastPathComponent
+                let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(
+                    nsPath.deletingLastPathComponent
+                )
+                try? await kernel.recordFileChange(
+                    directoryPath: normalizedDir,
+                    fileName: fileName,
+                    kind: .modified,
+                    actorTag: actorTag
+                )
+            }
+
+            if !accumulatedResponse.isEmpty || !executedSteps.isEmpty {
+                try? await kernel.recordAgentResponse(
+                    accumulatedResponse,
+                    eventID: turnResponseEventID,
+                    steps: executedSteps,
+                    totalDurationMilliseconds: totalDuration,
+                    hasFileChangesInTurn: !modifiedPaths.isEmpty,
+                    actorTag: actorTag
+                )
+                _ = try? await kernel.extractAndRecordResponseArtifacts(
+                    from: accumulatedResponse,
+                    actorTag: actorTag
+                )
+            }
+
+            onStreamingStateChanged?(actorTag, false, nil)
+            onStreamingFinished?(actorTag, nil)
+            if !modifiedPaths.isEmpty {
+                refreshActiveSessionContextGraph()
+            }
+            await refreshActiveSessionChanges()
+            await refreshActiveSessionArtifacts()
+            await refreshSidebarCatalog()
+
+        case let .failed(errorMessage):
+            onStreamingStateChanged?(actorTag, false, .error)
+            onStreamingFinished?(actorTag, errorMessage)
+        }
+    }
+}

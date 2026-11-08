@@ -39,6 +39,8 @@ source_files:
   - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
   - type: "EXPOSES"
+    target: "contract:runtime.cognitive-state-graph"
+  - type: "EXPOSES"
     target: "contract:runtime.sandbox"
   - type: "EXPOSES"
     target: "contract:runtime.llm-models"

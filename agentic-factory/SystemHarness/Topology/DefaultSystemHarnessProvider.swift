@@ -97,4 +97,23 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
     public var maxReActIterationsReachedNotice: String {
         snapshot.maxReActIterationsReachedNotice
     }
+
+    public func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
+        switch module {
+        case .thinking:
+            return defaultSystemPrompt(for: actorTag)
+        case .decision:
+            return snapshot.decisionSystemPrompt
+        case .execution:
+            return snapshot.executionSystemPrompt
+        }
+    }
+
+    public func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition {
+        snapshot.cognitiveToolDefinitionsByKind[kind] ?? AgentToolDefinition(
+            name: kind.rawValue,
+            description: SystemHarnessTokens.emptyString,
+            properties: []
+        )
+    }
 }

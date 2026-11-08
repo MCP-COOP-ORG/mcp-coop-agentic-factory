@@ -18,7 +18,8 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
         includeToolGuidelines: Bool = false,
-        contextGraph: ContextGraphSnapshot = .empty
+        contextGraph: ContextGraphSnapshot = .empty,
+        moduleKind: AgentModelModuleKind = .thinking
     ) -> HarnessSystemPromptOutput {
         var sections: [String] = []
         var allowedSkillDirectories: [String] = []
@@ -26,7 +27,15 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         for node in blueprint.promptNodes {
             switch node {
             case .agentIdentityPrompt:
-                if let basePrompt = manifest.systemPrompt.trimmedNonEmpty { sections.append(basePrompt) }
+                let basePrompt: String? = switch moduleKind {
+                case .thinking:
+                    manifest.systemPrompt.trimmedNonEmpty
+                case .decision:
+                    harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag).trimmedNonEmpty
+                case .execution:
+                    harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag).trimmedNonEmpty
+                }
+                if let basePrompt { sections.append(basePrompt) }
 
             case .projectAndGlobalRules:
                 if let rulesSection = buildRulesSection(from: harnessCatalog.rules, disabledHarnessIDs: disabledHarnessIDs) {
@@ -34,6 +43,7 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 }
 
             case .progressiveSkillsCatalog:
+                guard moduleKind != .decision else { break }
                 let skillsResult = buildSkillsSection(
                     from: harnessCatalog.skills,
                     disabledHarnessIDs: disabledHarnessIDs,
@@ -50,7 +60,9 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 }
 
             case let .toolUseGuidelines(onlyWhenToolsActive):
-                if (!onlyWhenToolsActive || includeToolGuidelines),
+                guard moduleKind != .decision else { break }
+                let shouldInclude = (moduleKind == .execution) || !onlyWhenToolsActive || includeToolGuidelines
+                if shouldInclude,
                    let clean = harnessProvider.toolUseGuidelinesText.trimmedNonEmpty {
                     sections.append([
                         AgentToolTokens.toolGuidelinesOpenTag,

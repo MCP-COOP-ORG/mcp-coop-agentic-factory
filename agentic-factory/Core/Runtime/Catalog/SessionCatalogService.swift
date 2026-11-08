@@ -248,7 +248,7 @@ nonisolated public struct SessionCatalogService: Sendable {
                     pendingExternalHookSteps.removeAll()
                     agentMessages.append(agentMsg)
 
-                case .sessionStarted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved:
+                case .sessionStarted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved, .cognitiveBranchTurnRecorded:
                     break
                 }
             }
@@ -374,6 +374,39 @@ nonisolated public struct SessionCatalogService: Sendable {
         }
 
         return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
+    }
+
+    /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) агента из событий `.cognitiveBranchTurnRecorded` в `events-<agentCode>.jsonl` (`SDD AC-5, AC-6`).
+    /// Поскольку при `Undo` журнал `events-<agentCode>.jsonl` усекается через `truncateEventsFrom`, все 3 ветки откатываются синхронно.
+    public func loadCognitiveBranchHistories(
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async throws -> [AgentModelModuleKind: [LLMChatMessage]] {
+        let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        var histories: [AgentModelModuleKind: [LLMChatMessage]] = [
+            .decision: [],
+            .execution: []
+        ]
+
+        for event in events {
+            guard case let .cognitiveBranchTurnRecorded(module, reqPreview, reqBlobRef, respPreview, respBlobRef) = event.payload else {
+                continue
+            }
+            let resolvedRequest = await resolvePayloadText(
+                preview: reqPreview,
+                blobReference: reqBlobRef,
+                sessionID: sessionID
+            )
+            let resolvedResponse = await resolvePayloadText(
+                preview: respPreview,
+                blobReference: respBlobRef,
+                sessionID: sessionID
+            )
+            histories[module, default: []].append(LLMChatMessage(role: .user, content: resolvedRequest))
+            histories[module, default: []].append(LLMChatMessage(role: .agent, content: resolvedResponse))
+        }
+
+        return histories
     }
 
     private func resolvePayloadText(

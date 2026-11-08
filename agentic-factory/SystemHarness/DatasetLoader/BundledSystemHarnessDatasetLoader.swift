@@ -24,6 +24,8 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
         let mdExt = SystemHarnessTokens.markdownExtension
         let orchestratorPrompt = try readText(named: SystemHarnessTokens.orchestratorPromptResourceName, ext: mdExt, in: directoryURL)
         let subagentPromptTemplate = try readText(named: SystemHarnessTokens.subagentPromptResourceName, ext: mdExt, in: directoryURL)
+        let decisionPrompt = try readText(named: SystemHarnessTokens.decisionPromptResourceName, ext: mdExt, in: directoryURL)
+        let executionPrompt = try readText(named: SystemHarnessTokens.executionPromptResourceName, ext: mdExt, in: directoryURL)
         let toolGuidelines = try readText(named: SystemHarnessTokens.toolGuidelinesResourceName, ext: mdExt, in: directoryURL)
         let skillsIntro = try readText(named: SystemHarnessTokens.skillsIntroResourceName, ext: mdExt, in: directoryURL)
 
@@ -41,9 +43,13 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
         }
 
         var toolsByKind: [AgentToolKind: AgentToolDefinition] = [:]
+        var cognitiveToolsByKind: [AgentCognitiveToolKind: AgentToolDefinition] = [:]
         for tool in catalog.tools {
             if let kind = AgentToolKind(rawValue: tool.name) {
                 toolsByKind[kind] = SystemHarnessTemplateRenderer.renderToolDefinition(tool)
+            }
+            if let cognitiveKind = AgentCognitiveToolKind(rawValue: tool.name) {
+                cognitiveToolsByKind[cognitiveKind] = SystemHarnessTemplateRenderer.renderToolDefinition(tool)
             }
         }
 
@@ -65,7 +71,10 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
             skillsIntroInstruction: SystemHarnessTemplateRenderer.render(skillsIntro),
             maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer.render(catalog.notices.maxReActIterationsReached),
             toolDefinitionsByKind: toolsByKind,
-            commandSummariesByKind: summariesByKind
+            commandSummariesByKind: summariesByKind,
+            decisionSystemPrompt: SystemHarnessTemplateRenderer.render(decisionPrompt),
+            executionSystemPrompt: SystemHarnessTemplateRenderer.render(executionPrompt),
+            cognitiveToolDefinitionsByKind: cognitiveToolsByKind
         )
     }
 

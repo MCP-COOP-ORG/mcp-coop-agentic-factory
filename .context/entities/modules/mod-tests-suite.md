@@ -5,7 +5,7 @@ title: "Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-08"
 superseded_by: null
 tags: ["swift-testing", "xcuitest", "seatbelt-integration", "worktree-tests", "context-graph-tests", "react-loop-tests"]
 source_files:
@@ -14,6 +14,7 @@ source_files:
   - "agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/SessionArtifactStoreTests.swift"
+  - "agentic-factoryTests/Core/Runtime/AgentCognitiveGraphRunnerTests.swift"
   - "agentic-factoryTests/Core/Runtime/AgentKernelSessionStartTests.swift"
   - "agentic-factoryTests/Core/Runtime/AgentReActLoopRunnerTests.swift"
   - "agentic-factoryTests/Core/Runtime/AgentToolExecutorsTests.swift"

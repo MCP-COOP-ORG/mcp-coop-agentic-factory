@@ -101,6 +101,28 @@ public enum AgentProcessVisualMap: Sendable {
                 resolveAccentColor: { $0.statusInfo }
             )
 
+        case .cognitiveNode(let module):
+            switch module {
+            case .thinking:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processThinking,
+                    activitySymbol: AppSymbols.processThinkingActivity,
+                    resolveAccentColor: { $0.accentViolet }
+                )
+            case .decision:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processAnalyzing,
+                    activitySymbol: AppSymbols.processThinkingActivity,
+                    resolveAccentColor: { $0.statusWarning }
+                )
+            case .execution:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processRunningCommand,
+                    activitySymbol: AppSymbols.processMutatingActivity,
+                    resolveAccentColor: { $0.accentTeal }
+                )
+            }
+
         case .custom:
             return defaultFallback
         }
@@ -141,6 +163,16 @@ public enum AgentProcessVisualMap: Sendable {
         case .subagentSpawn:
             return AppStrings.workspaceOutputToolSubagentVerb
 
+        case .cognitiveNode(let module):
+            switch module {
+            case .decision:
+                return AppStrings.workspaceOutputCognitiveDecisionTitle
+            case .execution:
+                return AppStrings.workspaceOutputCognitiveExecutionTitle
+            case .thinking:
+                return module.bracketedBadge
+            }
+
         case .custom(let name):
             return AppStrings.workspaceOutputToolFallbackVerb(name)
         }
@@ -165,6 +197,9 @@ public enum AgentProcessVisualMap: Sendable {
 
         case .tool, .subagentSpawn:
             return localizedDefaultTitle(for: step.kind)
+
+        case .cognitiveNode:
+            return step.title.isEmpty ? localizedDefaultTitle(for: step.kind) : step.title
 
         case .custom:
             return step.title.isEmpty ? localizedDefaultTitle(for: step.kind) : step.title

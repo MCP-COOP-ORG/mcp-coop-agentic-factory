@@ -333,6 +333,22 @@ public enum AppStrings {
         return String(format: format, name)
     }
 
+    public static var workspaceOutputCognitiveDecisionTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.output.cognitive.decision",
+            defaultValue: "Decision Arbitrator [DEC]",
+            comment: "Display title for the cognitive decision arbitrator node"
+        )
+    }
+
+    public static var workspaceOutputCognitiveExecutionTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.output.cognitive.execution",
+            defaultValue: "Code Executor [EXC]",
+            comment: "Display title for the cognitive code execution node"
+        )
+    }
+
     public static var workspaceOutputCodeDefaultLanguage: String {
         LanguageManager.shared.localized(
             "workspace.output.code.defaultLanguage",
@@ -1303,6 +1319,38 @@ public enum AppStrings {
             "settings.models.subtitle",
             defaultValue: "Manage LLM providers, API keys, default model, and module recommendations.",
             comment: "Subtitle for the Models settings section"
+        )
+    }
+
+    public static var settingsModelsEngineeringModeSectionTitle: String {
+        LanguageManager.shared.localized(
+            "settings.models.engineeringMode.sectionTitle",
+            defaultValue: "Engineering Mode",
+            comment: "Section header for runtime engineering mode switcher in Models settings"
+        )
+    }
+
+    public static var settingsModelsEngineeringModeFieldLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.engineeringMode.fieldLabel",
+            defaultValue: "Runtime Architecture",
+            comment: "Field label for runtime architecture picker in Models settings"
+        )
+    }
+
+    public static var settingsModelsEngineeringModeLoop: String {
+        LanguageManager.shared.localized(
+            "settings.models.engineeringMode.loop",
+            defaultValue: "Loop Engineering",
+            comment: "Option for ReAct loop engineering mode"
+        )
+    }
+
+    public static var settingsModelsEngineeringModeGraph: String {
+        LanguageManager.shared.localized(
+            "settings.models.engineeringMode.graph",
+            defaultValue: "Graph Engineering",
+            comment: "Option for state-graph engineering mode"
         )
     }
 

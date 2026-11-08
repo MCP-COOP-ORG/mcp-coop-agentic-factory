@@ -60,6 +60,9 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
     public let maxReActIterationsReachedNotice: String
     public let toolDefinitionsByKind: [AgentToolKind: AgentToolDefinition]
     public let commandSummariesByKind: [AgentHarnessCommandKind: String]
+    public let decisionSystemPrompt: String
+    public let executionSystemPrompt: String
+    public let cognitiveToolDefinitionsByKind: [AgentCognitiveToolKind: AgentToolDefinition]
 
     public init(
         orchestratorSystemPrompt: String,
@@ -70,7 +73,10 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
         skillsIntroInstruction: String,
         maxReActIterationsReachedNotice: String,
         toolDefinitionsByKind: [AgentToolKind: AgentToolDefinition],
-        commandSummariesByKind: [AgentHarnessCommandKind: String]
+        commandSummariesByKind: [AgentHarnessCommandKind: String],
+        decisionSystemPrompt: String = SystemHarnessTokens.emptyString,
+        executionSystemPrompt: String = SystemHarnessTokens.emptyString,
+        cognitiveToolDefinitionsByKind: [AgentCognitiveToolKind: AgentToolDefinition] = [:]
     ) {
         self.orchestratorSystemPrompt = orchestratorSystemPrompt
         self.subagentPromptTemplate = subagentPromptTemplate
@@ -81,5 +87,8 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
         self.maxReActIterationsReachedNotice = maxReActIterationsReachedNotice
         self.toolDefinitionsByKind = toolDefinitionsByKind
         self.commandSummariesByKind = commandSummariesByKind
+        self.decisionSystemPrompt = decisionSystemPrompt
+        self.executionSystemPrompt = executionSystemPrompt
+        self.cognitiveToolDefinitionsByKind = cognitiveToolDefinitionsByKind
     }
 }

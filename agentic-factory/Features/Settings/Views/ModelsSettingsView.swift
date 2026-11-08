@@ -7,17 +7,41 @@
 
 import SwiftUI
 
+// MARK: - Конформность AgentEngineeringMode протоколу AppSegmentedTabItem (AC-9)
+
+extension AgentEngineeringMode: AppSegmentedTabItem {
+    @MainActor
+    public var title: String {
+        switch self {
+        case .loop:
+            return AppStrings.settingsModelsEngineeringModeLoop
+        case .graph:
+            return AppStrings.settingsModelsEngineeringModeGraph
+        }
+    }
+
+    public var systemImage: String? {
+        nil
+    }
+
+    public var accessibilityID: String {
+        AppAccessibilityIDs.settingsModelsEngineeringModeSegment(id: rawValue)
+    }
+}
+
 /// Представление вкладки настроек «Models» (`SettingsSection.models`).
 /// Позволяет пользователю просматривать сохранённые модели LLM, устанавливать модель по умолчанию,
 /// удалять модели и добавлять новые с быстрым выбором провайдера (OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek).
 struct ModelsSettingsView: View {
     let models: [LLMModelDescriptor]
+    var profileStore: any AppProfileStoring = AppProfileStore.shared
     var onSaveModel: ((LLMModelDescriptor, String) -> Void)? = nil
     var onSetDefaultModel: ((UUID) -> Void)? = nil
     var onDeleteModel: ((UUID) -> Void)? = nil
 
     @Environment(\.theme) private var theme
 
+    @State private var selectedEngineeringMode: AgentEngineeringMode = AppProfileStore.shared.engineeringMode
     @State private var titleText: String = ""
     @State private var providerText: String = ""
     @State private var modelIDText: String = ""
@@ -34,8 +58,30 @@ struct ModelsSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settings.contentSpacing) {
+            engineeringModeSectionCard
             catalogSectionCard
             addNewModelSectionCard
+        }
+        .onAppear {
+            selectedEngineeringMode = profileStore.engineeringMode
+        }
+    }
+
+    // MARK: - Секция 0: Режим инжиниринга (Loop vs Graph — AC-9)
+
+    private var engineeringModeSectionCard: some View {
+        SettingsSectionCardView(title: AppStrings.settingsModelsEngineeringModeSectionTitle) {
+            SettingsRowView(title: AppStrings.settingsModelsEngineeringModeFieldLabel) {
+                AppSegmentedTabPicker(
+                    items: AgentEngineeringMode.allCases,
+                    selectedItem: selectedEngineeringMode,
+                    accessibilityID: AppAccessibilityIDs.settingsModelsEngineeringModePicker,
+                    onSelect: { mode in
+                        selectedEngineeringMode = mode
+                        profileStore.engineeringMode = mode
+                    }
+                )
+            }
         }
     }
 

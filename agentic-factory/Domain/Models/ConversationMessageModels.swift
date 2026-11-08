@@ -25,6 +25,8 @@ nonisolated public enum ConversationProcessKind: Sendable, Equatable, Hashable, 
     case externalHook(AgentHookEventKind)
     /// Делегирование задачи вспомогательному саб-агенту (`[SA-1..3]`).
     case subagentSpawn
+    /// Переход управления в специализированный когнитивный узел графа (`[DEC]` или `[EXC]` — `AC-8`).
+    case cognitiveNode(AgentModelModuleKind)
     /// Пользовательский или MCP-инструмент / процесс.
     case custom(String)
 }
@@ -72,6 +74,26 @@ nonisolated public struct ConversationAgentStepItem: Identifiable, Sendable, Equ
         self.status = status
         self.detailContent = detailContent
         self.blobReference = blobReference
+    }
+
+    /// Единая фабрика шага когнитивного узла графа (`.cognitiveNode(module)`) без повторения `kind` и `title: module.bracketedBadge` (`100% DRY`).
+    public static func cognitiveNodeStep(
+        id: UUID,
+        module: AgentModelModuleKind,
+        targetLabel: String,
+        durationMilliseconds: Int? = nil,
+        status: ConversationStepExecutionStatus,
+        detailContent: String
+    ) -> ConversationAgentStepItem {
+        ConversationAgentStepItem(
+            id: id,
+            kind: .cognitiveNode(module),
+            title: module.bracketedBadge,
+            targetLabel: targetLabel,
+            durationMilliseconds: durationMilliseconds,
+            status: status,
+            detailContent: detailContent
+        )
     }
 
     /// Показывает, содержит ли данный шаг модификацию файлов (`diffStat != nil` или вызов `write_file` / `edit_file` — `100% DRY`).

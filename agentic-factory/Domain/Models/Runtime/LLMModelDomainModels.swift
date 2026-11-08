@@ -7,7 +7,17 @@
 
 import Foundation
 
-// MARK: - AC-1: Когнитивные модули пайплайна агента ([THK], [DEC], [EXC])
+// MARK: - AC-1: Когнитивные модули пайплайна агента ([THK], [DEC], [EXC]) и режим инжиниринга (Loop vs Graph)
+
+/// Режим исполнения когнитивного пайплайна агента (`SDD AC-9`):
+/// - `.loop` (`Loop Engineering`): классический линейный цикл `ReAct` (`AgentReActLoopRunner`).
+/// - `.graph` (`Graph Engineering`): управляемый когнитивный граф состояний `[THK] ⇄ [DEC] → [EXC]` с 3 изолированными ветками памяти (`AgentCognitiveGraphRunner`).
+nonisolated public enum AgentEngineeringMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
+    case loop = "loop"
+    case graph = "graph"
+
+    public var id: String { rawValue }
+}
 
 /// Тип когнитивного модуля в контуре пайплайна агента:
 /// - `[THK]` (Thinking / Мышление): обязательный закреплённый модуль (`.pinnedLocked`), генерирующий живые ответы агента в чат.

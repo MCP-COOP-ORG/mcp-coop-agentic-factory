@@ -3455,6 +3455,114 @@
           }
         }
       }
+    },
+    "settings.models.engineeringMode.sectionTitle" : {
+      "comment" : "Section header for runtime engineering mode switcher in Models settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engineering Mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим инжиниринга"
+          }
+        }
+      }
+    },
+    "settings.models.engineeringMode.fieldLabel" : {
+      "comment" : "Field label for runtime architecture picker in Models settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime Architecture"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Архитектура рантайма"
+          }
+        }
+      }
+    },
+    "settings.models.engineeringMode.loop" : {
+      "comment" : "Option for ReAct loop engineering mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loop Engineering"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цикл (Loop)"
+          }
+        }
+      }
+    },
+    "settings.models.engineeringMode.graph" : {
+      "comment" : "Option for state-graph engineering mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graph Engineering"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Граф (Graph)"
+          }
+        }
+      }
+    },
+    "workspace.output.cognitive.decision" : {
+      "comment" : "Display title for the cognitive decision arbitrator node",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decision Arbitrator [DEC]"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Арбитр решений [DEC]"
+          }
+        }
+      }
+    },
+    "workspace.output.cognitive.execution" : {
+      "comment" : "Display title for the cognitive code execution node",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code Executor [EXC]"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исполнитель кода [EXC]"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

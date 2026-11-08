@@ -163,6 +163,54 @@
         }
       ],
       "requiredParameters": []
+    },
+    {
+      "name": "consult_decision",
+      "description": "Consult the [DEC] Decision Arbitrator on architectural choices, trade-offs, or requirement ambiguities.",
+      "properties": [
+        {
+          "name": "question",
+          "type": "string",
+          "description": "Specific architectural or policy question requiring resolution."
+        },
+        {
+          "name": "options",
+          "type": "string",
+          "description": "Available design alternatives or trade-off options."
+        },
+        {
+          "name": "context_summary",
+          "type": "string",
+          "description": "Relevant context summary and architectural constraints."
+        }
+      ],
+      "requiredParameters": [
+        "question"
+      ]
+    },
+    {
+      "name": "delegate_execution",
+      "description": "Delegate technical specification and multi-file code implementation to the autonomous [EXC] Execution Engine.",
+      "properties": [
+        {
+          "name": "task_specification",
+          "type": "string",
+          "description": "Technical specification and requirements for code implementation."
+        },
+        {
+          "name": "target_files",
+          "type": "string",
+          "description": "List or description of files to create, inspect, or modify."
+        },
+        {
+          "name": "verification_command",
+          "type": "string",
+          "description": "Optional build or test shell command to verify the implementation."
+        }
+      ],
+      "requiredParameters": [
+        "task_specification"
+      ]
     }
   ]
 }

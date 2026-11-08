@@ -19,6 +19,8 @@ source_files:
   - "agentic-factory/Features/Settings/Components/ThemeModePickerView.swift"
 relations:
   - type: "IMPLEMENTS"
+    target: "contract:runtime.cognitive-state-graph"
+  - type: "IMPLEMENTS"
     target: "contract:sidebar.projects-conversations"
   - type: "IMPLEMENTS"
     target: "contract:runtime.llm-models"

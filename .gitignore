@@ -42,3 +42,6 @@ Icon?
 *.swp
 *~
 *.lock
+
+## Obsidian local workspace metadata
+.context/.obsidian/

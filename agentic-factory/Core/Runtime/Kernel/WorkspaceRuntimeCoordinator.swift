@@ -22,13 +22,13 @@ public final class WorkspaceRuntimeCoordinator {
 
     public let kernel: AgentKernel
     public var catalogService: SessionCatalogService { kernel.catalogService }
-    private let profileStore: any AppProfileStoring
-    private let modelCatalogStore: any LLMModelCatalogStoring
-    private let agentCatalogStore: any AgentCatalogStoring
-    private let keychainStore: any LLMKeychainStoring
-    private let llmClient: any LLMStreamingClientProtocol
-    private let toolDispatcher: any AgentToolDispatching
-    private let promptBuilder: HarnessSystemPromptBuilder
+    let profileStore: any AppProfileStoring
+    let modelCatalogStore: any LLMModelCatalogStoring
+    let agentCatalogStore: any AgentCatalogStoring
+    let keychainStore: any LLMKeychainStoring
+    let llmClient: any LLMStreamingClientProtocol
+    let toolDispatcher: any AgentToolDispatching
+    let promptBuilder: HarnessSystemPromptBuilder
     private let changesScanner: any WorkspaceChangesScanning
     private let diffProvider: any WorkspaceFileDiffProviding
     private let revertService: any WorkspaceChangesReverting
@@ -126,6 +126,9 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Колбэк изменения статуса потоковой генерации ответа для агента (`actorTag`, `isStreaming`, `failureStatus` — `AC-8`).
     public var onStreamingStateChanged: ((AgentActorTag, Bool, InfoTileStatus?) -> Void)?
+
+    /// Колбэк переключения активного когнитивного модуля (`[THK]`, `[DEC]`, `[EXC]`) для вращения соответствующей плитки в `Workspace -> Pipeline` (`SDD AC-8`).
+    public var onActiveCognitiveModuleChanged: ((AgentActorTag, AgentModelModuleKind) -> Void)?
 
     /// Колбэк доставки очередного потокового SSE-фрагмента текста ответа (`actorTag`, `chunk` — `AC-5`).
     public var onStreamingChunkEmitted: ((AgentActorTag, String) -> Void)?
@@ -592,183 +595,6 @@ public final class WorkspaceRuntimeCoordinator {
         }
 
         return decisions
-    }
-
-    /// Выполняет многошаговый цикл `ReAct` (`[THK]` -> `Tool Call` -> `[EXC]`) с инъекцией активного Харнеса (`Rules` / `<available_skills>`) и автоматическим переключением на фолбэк при ошибках (`AC-2`, `AC-5`, `AC-6`, `AC-7`, `AC-8`).
-    private func executeThinkingStreamWithFallback(
-        actorTag: AgentActorTag,
-        activeChain: [LLMModelDescriptor],
-        fallbackPromptText: String,
-        contextSupplement: String = "",
-        currentTurnAttachments: [AgentArtifactItem] = [],
-        activeHookTileIDs: [String] = [],
-        customHooks: [AgentHookDescriptor] = []
-    ) async {
-        onStreamingStateChanged?(actorTag, true, nil)
-
-        let artifactStore = kernel.artifactStore
-        let currentTurnImages = artifactStore.loadImageAttachments(for: currentTurnAttachments)
-
-        let chatMessages: [LLMChatMessage]
-        if let sessionID = activeSessionID,
-           let history = try? await catalogService.loadConversationHistory(sessionID: sessionID, agents: [actorTag]),
-           let agentMessages = history[actorTag],
-           !agentMessages.isEmpty {
-            var mapped = agentMessages.map { msg in
-                LLMChatMessage(
-                    role: msg.role,
-                    content: msg.text,
-                    imageAttachments: artifactStore.loadImageAttachments(for: msg.attachments)
-                )
-            }
-            if let lastIndex = mapped.indices.last, mapped[lastIndex].role == .user {
-                let updatedText = contextSupplement.isEmpty
-                    ? mapped[lastIndex].content
-                    : mapped[lastIndex].content + contextSupplement
-                let updatedImages = mapped[lastIndex].imageAttachments.isEmpty
-                    ? currentTurnImages
-                    : mapped[lastIndex].imageAttachments
-                mapped[lastIndex] = LLMChatMessage(
-                    role: .user,
-                    content: updatedText,
-                    imageAttachments: updatedImages
-                )
-            }
-            chatMessages = mapped
-        } else {
-            chatMessages = [
-                LLMChatMessage(
-                    role: .user,
-                    content: fallbackPromptText,
-                    imageAttachments: currentTurnImages
-                )
-            ]
-        }
-
-        let manifest = agentCatalogConfiguration.manifest(for: actorTag)
-        let disabledIDs = Set(manifest.disabledHarnessIDs)
-        let promptOutput = promptBuilder.build(
-            manifest: manifest,
-            harnessCatalog: activeHarnessCatalog,
-            disabledHarnessIDs: disabledIDs,
-            contextGraph: activeContextGraph
-        )
-
-        let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
-        let executionChain = customExecIDs.isEmpty
-            ? activeChain
-            : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
-
-        let currentContextGraph = activeContextGraph
-        let toolContext: AgentToolExecutionContext? = activeAuthority.map { authority in
-            AgentToolExecutionContext(
-                sessionID: authority.sessionID,
-                actorTag: actorTag,
-                workspaceAuthority: authority,
-                allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths,
-                activeHookTileIDs: activeHookTileIDs,
-                customHooks: customHooks,
-                contextGraphSnapshot: currentContextGraph
-            )
-        }
-
-        let runner = AgentReActLoopRunner(
-            keychainStore: keychainStore,
-            llmClient: llmClient,
-            toolDispatcher: toolDispatcher
-        )
-
-        let runtimeKernel = kernel
-        let turnResponseEventID = UUID()
-        let outcome = await runner.run(
-            actorTag: actorTag,
-            initialMessages: chatMessages,
-            systemPrompt: promptOutput.systemPrompt.trimmedNonEmpty,
-            thinkingChain: activeChain,
-            executionChain: executionChain,
-            toolContext: toolContext,
-            onChunkEmitted: { [weak self] chunk in
-                self?.onStreamingChunkEmitted?(actorTag, chunk)
-            },
-            onPartialStepReset: { [weak self] in
-                self?.onStreamingPartialReset?(actorTag)
-            },
-            onLogEmitted: { logRecord in
-                try? await runtimeKernel.emitRuntimeLog(
-                    level: logRecord.level,
-                    actorTag: logRecord.actorTag,
-                    message: logRecord.message
-                )
-            },
-            onStepStarted: { [weak self] step in
-                self?.onAgentStepStarted?(actorTag, step)
-            },
-            onStepCompleted: { [weak self] step in
-                self?.onAgentStepCompleted?(actorTag, step)
-            },
-            onCaptureFileCheckpoint: { [weak self] relativePath in
-                guard let self, let eventID = await self.kernel.lastSubmittedUserPromptEventID else { return }
-                try? await self.kernel.captureFileCheckpointIfNeeded(
-                    forTurnUserEventID: eventID,
-                    relativePath: relativePath
-                )
-            },
-            onTurnCheckpointUpdated: { partialResponse, partialSteps, durationMs, hasFileChanges in
-                try? await runtimeKernel.recordAgentResponse(
-                    partialResponse,
-                    eventID: turnResponseEventID,
-                    steps: partialSteps,
-                    totalDurationMilliseconds: durationMs,
-                    hasFileChangesInTurn: hasFileChanges,
-                    actorTag: actorTag
-                )
-            }
-        )
-
-        switch outcome {
-        case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):
-            for relativePath in modifiedPaths {
-                let nsPath = relativePath as NSString
-                let fileName = nsPath.lastPathComponent
-                let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(
-                    nsPath.deletingLastPathComponent
-                )
-                try? await kernel.recordFileChange(
-                    directoryPath: normalizedDir,
-                    fileName: fileName,
-                    kind: .modified,
-                    actorTag: actorTag
-                )
-            }
-
-            if !accumulatedResponse.isEmpty || !executedSteps.isEmpty {
-                try? await kernel.recordAgentResponse(
-                    accumulatedResponse,
-                    eventID: turnResponseEventID,
-                    steps: executedSteps,
-                    totalDurationMilliseconds: totalDuration,
-                    hasFileChangesInTurn: !modifiedPaths.isEmpty,
-                    actorTag: actorTag
-                )
-                _ = try? await kernel.extractAndRecordResponseArtifacts(
-                    from: accumulatedResponse,
-                    actorTag: actorTag
-                )
-            }
-
-            onStreamingStateChanged?(actorTag, false, nil)
-            onStreamingFinished?(actorTag, nil)
-            if !modifiedPaths.isEmpty {
-                refreshActiveSessionContextGraph()
-            }
-            await refreshActiveSessionChanges()
-            await refreshActiveSessionArtifacts()
-            await refreshSidebarCatalog()
-
-        case let .failed(errorMessage):
-            onStreamingStateChanged?(actorTag, false, .error)
-            onStreamingFinished?(actorTag, errorMessage)
-        }
     }
 
     /// Откатывает историю диалога и (опционально) изменения файлов до выбранного хода пользователя (AC-3).
@@ -1508,7 +1334,7 @@ public final class WorkspaceRuntimeCoordinator {
             activeSessionArtifacts.removeAll { $0.runtimeIdentityKey == key }
             onSessionArtifactsReplaced?(activeSessionArtifacts)
 
-        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned:
+        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .cognitiveBranchTurnRecorded:
             break
         }
     }

@@ -106,4 +106,20 @@ nonisolated public protocol SystemHarnessProviding: Sendable {
 
     /// Системное уведомление о достижении максимального числа итераций цикла `ReAct`.
     var maxReActIterationsReachedNotice: String { get }
+
+    /// Возвращает специализированный системный промпт когнитивного узла графа (`[THK]`, `[DEC]`, `[EXC]`) из `SystemHarness/Dataset/` (`SDD AC-10`).
+    func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String
+
+    /// Возвращает декларативную схему когнитивного инструмента перехода графа (`consult_decision`, `delegate_execution`) из `SystemHarness/Dataset/` (`SDD AC-2, AC-10`).
+    func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition
+}
+
+nonisolated public extension SystemHarnessProviding {
+    func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
+        defaultSystemPrompt(for: actorTag)
+    }
+
+    func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition {
+        AgentToolDefinition(name: kind.rawValue, description: "", properties: [])
+    }
 }

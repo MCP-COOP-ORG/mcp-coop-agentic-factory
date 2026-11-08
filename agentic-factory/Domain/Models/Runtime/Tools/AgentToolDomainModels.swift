@@ -19,7 +19,24 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let runCommandToolName = "run_command"
     public static let queryContextToolName = "query_context"
 
-    // Ключи параметров JSON Schema
+    // Имена когнитивных инструментов маршрутизации графа ([THK] -> [DEC], [THK] -> [EXC] — SDD AC-2..AC-4)
+    public static let consultDecisionToolName = "consult_decision"
+    public static let delegateExecutionToolName = "delegate_execution"
+
+    // Ключи параметров JSON Schema когнитивных переходов
+    public static let questionParam = "question"
+    public static let optionsParam = "options"
+    public static let contextSummaryParam = "context_summary"
+    public static let taskSpecificationParam = "task_specification"
+    public static let targetFilesParam = "target_files"
+    public static let verificationCommandParam = "verification_command"
+
+    // Канонические маркеры протокола ответов узлов [DEC] и [EXC] (Zero Magic Strings)
+    public static let decisionResolvedPrefix = "RESOLVED:"
+    public static let decisionEscalateToUserPrefix = "ESCALATE_TO_USER:"
+    public static let executionArchitecturalBlockerPrefix = "ARCHITECTURAL_BLOCKER:"
+
+    // Ключи параметров JSON Schema базовых инструментов
     public static let pathParam = "path"
     public static let startLineParam = "start_line"
     public static let endLineParam = "end_line"
@@ -87,6 +104,10 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let minCommandTimeoutMs: Int = 500
     public static let maxCommandTimeoutMs: Int = 120_000
     public static let maxReActIterations: Int = 15
+    public static let maxExecutionNodeIterations: Int = 10
+    public static let maxGraphTransitionsPerTurn: Int = 8
+    public static let cognitiveStepTargetPreviewMaxLength: Int = 80
+    public static let cognitiveStepDetailSeparator = "\n\n---\n"
 
     // Исполняемая оболочка для run_command в песочнице
     public static let defaultShellExecutablePath = "/bin/zsh"
@@ -259,4 +280,99 @@ nonisolated public struct AgentToolResult: Codable, Sendable, Equatable, Hashabl
 nonisolated public enum LLMStreamEvent: Sendable, Equatable, Hashable {
     case textDelta(String)
     case toolCall(AgentToolCall)
+}
+
+// MARK: - Когнитивные инструменты маршрутизации графа ([THK] ⇄ [DEC] → [EXC] — SDD AC-2..AC-4)
+
+/// Канонический тип когнитивного инструмента перехода между узлами графа (`[THK] -> [DEC]`, `[THK] -> [EXC]`).
+/// Выделен в отдельное перечисление от файловых `AgentToolKind` по принципу единой ответственности (`SRP` / `OCP`).
+nonisolated public enum AgentCognitiveToolKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
+    case consultDecision = "consult_decision"
+    case delegateExecution = "delegate_execution"
+
+    public var id: String { rawValue }
+
+    /// Целевой когнитивный модуль, в который передаётся управление при вызове данного инструмента.
+    public var targetModule: AgentModelModuleKind {
+        switch self {
+        case .consultDecision:
+            return .decision
+        case .delegateExecution:
+            return .execution
+        }
+    }
+}
+
+/// Типизированные аргументы вызова `consult_decision` (`[THK] -> [DEC]` — `AC-3`).
+nonisolated public struct ConsultDecisionToolArguments: Codable, Sendable, Equatable, Hashable {
+    public let question: String
+    public let options: String
+    public let contextSummary: String
+
+    public init(question: String, options: String = "", contextSummary: String = "") {
+        self.question = question
+        self.options = options
+        self.contextSummary = contextSummary
+    }
+}
+
+/// Тип резолюции когнитивного узла решений `[DEC]` (`AC-3`).
+nonisolated public enum DecisionResolutionKind: String, Codable, Sendable, Equatable, Hashable {
+    /// Узел `[DEC]` самостоятельно выбрал оптимальное решение по правилам проекта и вернул ответ в `[THK]`.
+    case resolved
+    /// Недостаточно бизнес-вводных — `[DEC]` требует остановить ход и задать уточняющий вопрос пользователю.
+    case escalateToUser
+}
+
+/// Структурированный вердикт узла `[DEC]` по итогам обработки `consult_decision` (`AC-3`).
+nonisolated public struct ConsultDecisionVerdict: Codable, Sendable, Equatable, Hashable {
+    public let resolution: DecisionResolutionKind
+    public let answer: String
+
+    public init(resolution: DecisionResolutionKind, answer: String) {
+        self.resolution = resolution
+        self.answer = answer
+    }
+}
+
+/// Типизированные аргументы вызова `delegate_execution` (`[THK] -> [EXC]` — `AC-4`).
+nonisolated public struct DelegateExecutionToolArguments: Codable, Sendable, Equatable, Hashable {
+    public let taskSpecification: String
+    public let targetFiles: String
+    public let verificationCommand: String?
+
+    public init(
+        taskSpecification: String,
+        targetFiles: String = "",
+        verificationCommand: String? = nil
+    ) {
+        self.taskSpecification = taskSpecification
+        self.targetFiles = targetFiles
+        self.verificationCommand = verificationCommand
+    }
+}
+
+/// Статус завершения работы кодинг-субграфа `[EXC]` (`AC-4`).
+nonisolated public enum ExecutionCompletionStatus: String, Codable, Sendable, Equatable, Hashable {
+    /// Код успешно написан/проверен в рамках выданного ТЗ.
+    case completed
+    /// Обнаружен архитектурный блокер или противоречие, требующее пересмотра плана в `[THK]`.
+    case architecturalBlocker
+}
+
+/// Структурированный отчёт узла `[EXC]` для возврата в `[THK]` (`AC-4`).
+nonisolated public struct DelegateExecutionReport: Codable, Sendable, Equatable, Hashable {
+    public let status: ExecutionCompletionStatus
+    public let summary: String
+    public let modifiedFiles: [String]
+
+    public init(
+        status: ExecutionCompletionStatus,
+        summary: String,
+        modifiedFiles: [String] = []
+    ) {
+        self.status = status
+        self.summary = summary
+        self.modifiedFiles = modifiedFiles
+    }
 }

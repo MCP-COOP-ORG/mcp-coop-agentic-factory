@@ -2,12 +2,12 @@
 //  AgentReActLoopRunner.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Kernel
-//  Изолированный раннер многошагового цикла ReAct (Think -> Tool Call -> PreToolUse -> Execute -> PostToolUse -> Observe) с маршрутизацией [THK] -> [EXC] и фолбэком моделей (SDD AC-6, AC-7 / SRP / DIP / Sendable / Zero Magic)
+//  Изолированный раннер многошагового цикла ReAct (Loop Engineering: Think -> Tool Call -> PreToolUse -> Execute -> PostToolUse -> Observe) с маршрутизацией [THK] -> [EXC] и фолбэком моделей (SDD AC-6, AC-7 / SRP / DIP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
 
-/// Результат выполнения полного многошагового цикла `ReAct` (`AC-4`, `AC-5`, `AC-7`).
+/// Результат выполнения полного многошагового цикла `ReAct` или когнитивного графа (`AC-4`, `AC-5`, `AC-7`).
 nonisolated public enum AgentReActLoopOutcome: Sendable, Equatable {
     case succeeded(
         accumulatedResponse: String,
@@ -38,13 +38,10 @@ nonisolated public enum AgentReActLoopOutcome: Sendable, Equatable {
     }
 }
 
-/// Изолированный сервис выполнения многошагового цикла `ReAct` для кодинг-агента (`AC-7`).
+/// Изолированный сервис выполнения линейного многошагового цикла `ReAct` (`Loop Engineering` — `AC-7`).
+/// Переиспользует `CognitiveNodeChainExecutor` для потоковых вызовов LLM и файловых инструментов (`100% DRY`).
 nonisolated public struct AgentReActLoopRunner: Sendable {
-    private static let newlineString = "\n"
-    private static let paragraphSeparator = "\n\n"
-
-    private let keychainStore: any LLMKeychainStoring
-    private let llmClient: any LLMStreamingClientProtocol
+    private let chainExecutor: CognitiveNodeChainExecutor
     private let toolDispatcher: any AgentToolDispatching
     private let systemHarnessProvider: any SystemHarnessProviding
     private let maxIterationsOverride: Int?
@@ -56,8 +53,11 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         maxIterations: Int? = nil
     ) {
-        self.keychainStore = keychainStore
-        self.llmClient = llmClient
+        self.chainExecutor = CognitiveNodeChainExecutor(
+            keychainStore: keychainStore,
+            llmClient: llmClient,
+            toolDispatcher: toolDispatcher
+        )
         self.toolDispatcher = toolDispatcher
         self.systemHarnessProvider = systemHarnessProvider
         self.maxIterationsOverride = maxIterations
@@ -71,6 +71,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         thinkingChain: [LLMModelDescriptor],
         executionChain: [LLMModelDescriptor],
         toolContext: AgentToolExecutionContext?,
+        onActiveModuleChanged: (@MainActor @Sendable (AgentModelModuleKind) -> Void)? = nil,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
         onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
@@ -99,18 +100,19 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             : []
 
         for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex...effectiveMaxIterations {
-            let activeChain = resolveStepChain(
+            let (activeModule, activeChain) = resolveStepModuleAndChain(
                 for: iteration,
                 routePolicy: routePolicy,
                 thinkingChain: thinkingChain,
                 executionChain: executionChain
             )
+            await onActiveModuleChanged?(activeModule)
 
             let priorResponseSnapshot = totalAccumulatedResponse
             let currentStepsSnapshot = executedSteps
             let hasModifiedPathsSnapshot = !allModifiedRelativePaths.isEmpty
 
-            let stepResult = await executeSingleStepWithFallback(
+            let stepResult = await chainExecutor.executeStepWithFallback(
                 actorTag: actorTag,
                 chain: activeChain,
                 messages: conversationMessages,
@@ -118,6 +120,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 tools: activeTools,
                 priorAccumulatedResponse: priorResponseSnapshot,
                 canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty),
+                emitChunksToChat: true,
                 onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset,
                 onLogEmitted: onLogEmitted,
@@ -125,7 +128,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     await onTurnCheckpointUpdated?(
                         partialCombinedResponse,
                         currentStepsSnapshot,
-                        Self.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                        CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
                         hasModifiedPathsSnapshot
                     )
                 }
@@ -136,12 +139,12 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 return .failed(errorMessage: errorMessage)
 
             case let .success(stepText, toolCalls):
-                totalAccumulatedResponse = Self.combineStepTexts(
+                totalAccumulatedResponse = CognitiveNodeChainExecutor.combineStepTexts(
                     prior: totalAccumulatedResponse,
                     addition: stepText
                 )
 
-                let loopTotalDurationMs = Self.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+                let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
                 if !totalAccumulatedResponse.isEmpty || !executedSteps.isEmpty {
                     await onTurnCheckpointUpdated?(
                         totalAccumulatedResponse,
@@ -169,7 +172,6 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     )
                 }
 
-                // Записываем сообщение ассистента с вызовами инструментов в контекст цикла
                 conversationMessages.append(
                     LLMChatMessage(
                         role: .agent,
@@ -178,85 +180,29 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     )
                 )
 
-                // Выполняем каждый запрошенный инструмент через AgentToolDispatcher (PreToolUse -> Exec -> PostToolUse)
                 for call in toolCalls {
-                    let summary = toolDispatcher.summarizeArguments(for: call)
-                    let resolvedToolKind = AgentToolKind(rawValue: call.toolName)
-                    let isFileMutation = resolvedToolKind?.isFileMutation == true
-                    let isFileTool = resolvedToolKind?.isFileOperation == true
-                    let targetPath = summary.isEmpty ? nil : summary
-
-                    if isFileMutation, let targetPath {
-                        await onCaptureFileCheckpoint?(targetPath)
-                    }
-
-                    var oldContent: String? = nil
-                    if isFileMutation, let targetPath {
-                        let fileURL = toolContext.workspaceAuthority.rootDirectoryURL.appendingPathComponent(targetPath)
-                        oldContent = try? String(contentsOf: fileURL, encoding: .utf8)
-                    }
-
-                    let stepID = UUID()
-                    let processKind: ConversationProcessKind
-                    if let toolKind = resolvedToolKind {
-                        processKind = .tool(toolKind)
-                    } else {
-                        processKind = .custom(call.toolName)
-                    }
-
-                    let runningStep = ConversationAgentStepItem(
-                        id: stepID,
-                        kind: processKind,
-                        title: call.toolName,
-                        targetLabel: targetPath,
-                        filePath: isFileTool ? targetPath : nil,
-                        status: .running
-                    )
-                    await onStepStarted?(runningStep)
-
-                    let toolClock = ContinuousClock()
-                    let toolStartTime = toolClock.now
-
-                    let outcome = await toolDispatcher.dispatch(call: call, context: toolContext)
-                    let toolDurationMs = Self.elapsedMilliseconds(from: toolStartTime, using: toolClock)
-
-                    var diffStat: AgentDiffLineStat? = nil
-                    if isFileMutation, let targetPath {
-                        let fileURL = toolContext.workspaceAuthority.rootDirectoryURL.appendingPathComponent(targetPath)
-                        let newContent = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
-                        diffStat = ConversationContentParser.computeLineDiffStat(oldText: oldContent, newText: newContent)
-                    }
-
-                    let completedStep = ConversationAgentStepItem(
-                        id: stepID,
-                        kind: processKind,
-                        title: call.toolName,
-                        targetLabel: targetPath,
-                        filePath: isFileTool ? targetPath : nil,
-                        diffStat: diffStat,
-                        durationMilliseconds: toolDurationMs,
-                        status: outcome.result.isError ? .failed : .succeeded,
-                        detailContent: outcome.result.content
+                    let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
+                        call: call,
+                        toolContext: toolContext,
+                        onStepStarted: onStepStarted,
+                        onStepCompleted: onStepCompleted,
+                        onCaptureFileCheckpoint: onCaptureFileCheckpoint,
+                        onLogEmitted: onLogEmitted
                     )
                     executedSteps.append(completedStep)
-                    await onStepCompleted?(completedStep)
 
-                    for log in outcome.emittedLogs {
-                        await onLogEmitted(log)
-                    }
-
-                    for modifiedPath in outcome.result.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
+                    for modifiedPath in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
                         allModifiedRelativePaths.append(modifiedPath)
                     }
 
                     await onTurnCheckpointUpdated?(
                         totalAccumulatedResponse,
                         executedSteps,
-                        Self.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                        CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
                         !allModifiedRelativePaths.isEmpty
                     )
 
-                    conversationMessages.append(LLMChatMessage.toolResult(outcome.result))
+                    conversationMessages.append(LLMChatMessage.toolResult(toolResult))
                 }
 
                 if iteration == effectiveMaxIterations {
@@ -271,8 +217,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             }
         }
 
-        let loopTotalDurationMs = Self.elapsedMilliseconds(from: loopStartTime, using: loopClock)
-
+        let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
         return .succeeded(
             accumulatedResponse: totalAccumulatedResponse,
             modifiedRelativePaths: allModifiedRelativePaths,
@@ -281,147 +226,22 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         )
     }
 
-    // MARK: - Маршрутизация цепочки моделей по политике графа и одиночный шаг запроса
-
-    private func resolveStepChain(
+    private func resolveStepModuleAndChain(
         for iteration: Int,
         routePolicy: SystemHarnessCognitiveRoutePolicy,
         thinkingChain: [LLMModelDescriptor],
         executionChain: [LLMModelDescriptor]
-    ) -> [LLMModelDescriptor] {
+    ) -> (AgentModelModuleKind, [LLMModelDescriptor]) {
         let isInitialStep = (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex)
         let targetModule = isInitialStep ? routePolicy.initialStepModule : routePolicy.toolContinuationModule
         let primaryChain = (targetModule == .execution) ? executionChain : thinkingChain
         if !primaryChain.isEmpty {
-            return primaryChain
+            return (targetModule, primaryChain)
         }
         guard routePolicy.fallbackToInitialModule else {
-            return []
+            return (targetModule, [])
         }
-        return (routePolicy.initialStepModule == .execution) ? executionChain : thinkingChain
-    }
-
-    private enum SingleStepResult: Sendable {
-        case success(text: String, toolCalls: [AgentToolCall])
-        case failure(errorMessage: String)
-    }
-
-    private func executeSingleStepWithFallback(
-        actorTag: AgentActorTag,
-        chain: [LLMModelDescriptor],
-        messages: [LLMChatMessage],
-        systemPrompt: String?,
-        tools: [AgentToolDefinition],
-        priorAccumulatedResponse: String,
-        canResetEntireMessageOnFailure: Bool,
-        onChunkEmitted: @MainActor @Sendable (String) -> Void,
-        onPartialStepReset: @MainActor @Sendable () -> Void,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStreamingCheckpoint: @Sendable (String) async -> Void
-    ) async -> SingleStepResult {
-        for (index, model) in chain.enumerated() {
-            let startMessage = await MainActor.run {
-                AppStrings.runtimeLLMRequestStarted(
-                    modelTitle: model.title,
-                    provider: model.provider,
-                    modelID: model.modelIdentifier
-                )
-            }
-            await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: startMessage))
-
-            do {
-                guard let rawKey = try keychainStore.loadAPIKey(forModelID: model.id),
-                      let apiKey = rawKey.trimmedNonEmpty else {
-                    throw LLMRuntimeError.missingAPIKey(modelTitle: model.title)
-                }
-
-                let request = LLMChatRequest(
-                    model: model,
-                    apiKey: apiKey,
-                    messages: messages,
-                    systemPrompt: systemPrompt,
-                    tools: tools
-                )
-
-                var stepText = ""
-                var stepToolCalls: [AgentToolCall] = []
-                var lastCheckpointedLength = 0
-
-                for try await event in llmClient.streamChatEvents(request: request) {
-                    switch event {
-                    case let .textDelta(chunk):
-                        guard !chunk.isEmpty else { continue }
-                        if stepText.isEmpty && Self.needsParagraphSeparator(prior: priorAccumulatedResponse, addition: chunk) {
-                            await onChunkEmitted(Self.paragraphSeparator)
-                        }
-                        stepText += chunk
-                        await onChunkEmitted(chunk)
-
-                        if stepText.count - lastCheckpointedLength >= SandboxTokens.streamingPersistenceCheckpointCharacterInterval {
-                            lastCheckpointedLength = stepText.count
-                            let combined = Self.combineStepTexts(prior: priorAccumulatedResponse, addition: stepText)
-                            await onStreamingCheckpoint(combined)
-                        }
-
-                    case let .toolCall(call):
-                        stepToolCalls.append(call)
-                    }
-                }
-
-                let successMessage = await MainActor.run {
-                    AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
-                }
-                await onLogEmitted(AgentRuntimeLogRecord(level: .success, actorTag: actorTag, message: successMessage))
-                return .success(text: stepText, toolCalls: stepToolCalls)
-            } catch {
-                if canResetEntireMessageOnFailure {
-                    await onPartialStepReset()
-                }
-                let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
-                let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
-
-                if canFallback, index + 1 < chain.count {
-                    let nextModel = chain[index + 1]
-                    let fallbackMessage = await MainActor.run {
-                        AppStrings.runtimeLLMFallbackTriggered(
-                            failedModel: model.title,
-                            nextModel: nextModel.title,
-                            reason: reason
-                        )
-                    }
-                    await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: fallbackMessage))
-                    continue
-                } else {
-                    let failedMessage = await MainActor.run {
-                        AppStrings.runtimeLLMRequestFailed(modelTitle: model.title, reason: reason)
-                    }
-                    await onLogEmitted(AgentRuntimeLogRecord(level: .error, actorTag: actorTag, message: failedMessage))
-                    return .failure(errorMessage: failedMessage)
-                }
-            }
-        }
-
-        let noModelMsg = await MainActor.run { AppStrings.runtimeLLMNoModelConfigured }
-        return .failure(errorMessage: noModelMsg)
-    }
-
-    private static func elapsedMilliseconds(from start: ContinuousClock.Instant, using clock: ContinuousClock) -> Int {
-        max(
-            SandboxTokens.minimumDurationMilliseconds,
-            SandboxTokens.elapsedMilliseconds(from: start, to: clock.now)
-        )
-    }
-
-    private static func needsParagraphSeparator(prior: String, addition: String) -> Bool {
-        !prior.isEmpty && !addition.isEmpty && !prior.hasSuffix(newlineString) && !addition.hasPrefix(newlineString)
-    }
-
-    private static func combineStepTexts(prior: String, addition: String) -> String {
-        guard !addition.isEmpty else { return prior }
-        guard !prior.isEmpty else { return addition }
-        if needsParagraphSeparator(prior: prior, addition: addition) {
-            return prior + paragraphSeparator + addition
-        }
-        return prior + addition
+        let fallbackModule = routePolicy.initialStepModule
+        return (fallbackModule, (fallbackModule == .execution) ? executionChain : thinkingChain)
     }
 }

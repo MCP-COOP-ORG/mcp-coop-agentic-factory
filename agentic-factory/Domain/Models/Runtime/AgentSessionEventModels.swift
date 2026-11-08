@@ -143,6 +143,14 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
     )
     /// Удалён черновой прикреплённый артефакт до отправки промпта по кнопке `×` на чипсе в композере (`AC-6`, `AC-8`).
     case artifactRemoved(fileName: String, kind: AgentArtifactKind)
+    /// Записан изолированный обмен внутри когнитивной ветки (`[DEC]` или `[EXC]`) для сохранения памяти узла между ходами и синхронного отката `Undo` (`SDD AC-5, AC-6`).
+    case cognitiveBranchTurnRecorded(
+        module: AgentModelModuleKind,
+        requestPreview: String,
+        requestBlobReference: SessionBlobReference? = nil,
+        responsePreview: String,
+        responseBlobReference: SessionBlobReference? = nil
+    )
 
     private enum CodingKeys: String, CodingKey {
         case sessionStarted
@@ -154,6 +162,7 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case fileChanged
         case artifactProduced
         case artifactRemoved
+        case cognitiveBranchTurnRecorded
     }
 
     private enum SessionStartedKeys: String, CodingKey {
@@ -206,6 +215,14 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
     private enum ArtifactRemovedKeys: String, CodingKey {
         case fileName
         case kind
+    }
+
+    private enum CognitiveBranchTurnRecordedKeys: String, CodingKey {
+        case module
+        case requestPreview
+        case requestBlobReference
+        case responsePreview
+        case responseBlobReference
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -268,6 +285,14 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             var nested = container.nestedContainer(keyedBy: ArtifactRemovedKeys.self, forKey: .artifactRemoved)
             try nested.encode(fileName, forKey: .fileName)
             try nested.encode(kind, forKey: .kind)
+
+        case let .cognitiveBranchTurnRecorded(module, requestPreview, requestBlobRef, responsePreview, responseBlobRef):
+            var nested = container.nestedContainer(keyedBy: CognitiveBranchTurnRecordedKeys.self, forKey: .cognitiveBranchTurnRecorded)
+            try nested.encode(module, forKey: .module)
+            try nested.encode(requestPreview, forKey: .requestPreview)
+            try nested.encodeIfPresent(requestBlobRef, forKey: .requestBlobReference)
+            try nested.encode(responsePreview, forKey: .responsePreview)
+            try nested.encodeIfPresent(responseBlobRef, forKey: .responseBlobReference)
         }
     }
 
@@ -332,6 +357,20 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             let fileName = try nested.decode(String.self, forKey: .fileName)
             let kind = try nested.decode(AgentArtifactKind.self, forKey: .kind)
             self = .artifactRemoved(fileName: fileName, kind: kind)
+        } else if container.contains(.cognitiveBranchTurnRecorded) {
+            let nested = try container.nestedContainer(keyedBy: CognitiveBranchTurnRecordedKeys.self, forKey: .cognitiveBranchTurnRecorded)
+            let module = try nested.decode(AgentModelModuleKind.self, forKey: .module)
+            let requestPreview = try nested.decode(String.self, forKey: .requestPreview)
+            let requestBlobRef = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .requestBlobReference)
+            let responsePreview = try nested.decode(String.self, forKey: .responsePreview)
+            let responseBlobRef = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .responseBlobReference)
+            self = .cognitiveBranchTurnRecorded(
+                module: module,
+                requestPreview: requestPreview,
+                requestBlobReference: requestBlobRef,
+                responsePreview: responsePreview,
+                responseBlobReference: responseBlobRef
+            )
         } else {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unknown AgentSessionEventPayload case")

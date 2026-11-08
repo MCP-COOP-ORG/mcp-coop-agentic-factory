@@ -872,4 +872,81 @@ struct WorkspaceViewModelTests {
         viewModel.removeTerminalSession(for: chatSessionID)
         #expect(viewModel.terminalSessionPool.existingController(for: chatSessionID) == nil)
     }
+
+    @Test("AC-8: Dynamically rotates spinning activity ring across [THK], [DEC], and [EXC] model tiles during streaming and resets on completion")
+    func dynamicModelTileSpinnerRotationDuringStreaming() {
+        let viewModel = WorkspaceViewModel(availableAgents: [.mainAgent])
+        guard let session = viewModel.session(for: .mainAgent) else {
+            Issue.record("Failed to find session for main agent")
+            return
+        }
+
+        let thkID = AgentModelModuleKind.thinking.tileID(for: .mainAgent)
+        let decID = AgentModelModuleKind.decision.tileID(for: .mainAgent)
+        let excID = AgentModelModuleKind.execution.tileID(for: .mainAgent)
+
+        let initialModels = session.tileListState(for: .pipeline, kind: .models)
+        #expect(initialModels.items.count == 3)
+        #expect(initialModels.items.allSatisfy { !$0.isActive })
+
+        // 1. Стриминг в модуле [THK]: только [THK] активен и вращает activityRing
+        viewModel.applyStreamingState(for: .mainAgent, isStreaming: true, activeModule: .thinking)
+        let thkStreamingModels = session.tileListState(for: .pipeline, kind: .models)
+
+        let thk1 = thkStreamingModels.items.first(where: { $0.id == thkID })
+        let dec1 = thkStreamingModels.items.first(where: { $0.id == decID })
+        let exc1 = thkStreamingModels.items.first(where: { $0.id == excID })
+
+        #expect(thk1?.isActive == true)
+        #expect(thk1?.topAccessory == .activityRing(activeCount: nil, isSpinning: true))
+        #expect(dec1?.isActive == false)
+        #expect(dec1?.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(exc1?.isActive == false)
+        #expect(exc1?.topAccessory == .icon(systemName: AppSymbols.plus))
+
+        // 2. Стриминг переходит в модуль [DEC]: спиннер перемещается на [DEC], а [THK] и [EXC] сбрасываются
+        viewModel.applyStreamingState(for: .mainAgent, isStreaming: true, activeModule: .decision)
+        let decStreamingModels = session.tileListState(for: .pipeline, kind: .models)
+
+        let thk2 = decStreamingModels.items.first(where: { $0.id == thkID })
+        let dec2 = decStreamingModels.items.first(where: { $0.id == decID })
+        let exc2 = decStreamingModels.items.first(where: { $0.id == excID })
+
+        #expect(thk2?.isActive == false)
+        #expect(thk2?.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(dec2?.isActive == true)
+        #expect(dec2?.topAccessory == .activityRing(activeCount: nil, isSpinning: true))
+        #expect(exc2?.isActive == false)
+        #expect(exc2?.topAccessory == .icon(systemName: AppSymbols.plus))
+
+        // 3. Стриминг переходит в модуль [EXC]: спиннер перемещается на [EXC], а [THK] и [DEC] сбрасываются
+        viewModel.applyStreamingState(for: .mainAgent, isStreaming: true, activeModule: .execution)
+        let excStreamingModels = session.tileListState(for: .pipeline, kind: .models)
+
+        let thk3 = excStreamingModels.items.first(where: { $0.id == thkID })
+        let dec3 = excStreamingModels.items.first(where: { $0.id == decID })
+        let exc3 = excStreamingModels.items.first(where: { $0.id == excID })
+
+        #expect(thk3?.isActive == false)
+        #expect(thk3?.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(dec3?.isActive == false)
+        #expect(dec3?.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(exc3?.isActive == true)
+        #expect(exc3?.topAccessory == .activityRing(activeCount: nil, isSpinning: true))
+
+        // 4. Завершение стриминга (isStreaming == false): все 3 плитки сбрасывают спиннер
+        viewModel.applyStreamingState(for: .mainAgent, isStreaming: false)
+        let finishedModels = session.tileListState(for: .pipeline, kind: .models)
+
+        let thk4 = finishedModels.items.first(where: { $0.id == thkID })
+        let dec4 = finishedModels.items.first(where: { $0.id == decID })
+        let exc4 = finishedModels.items.first(where: { $0.id == excID })
+
+        #expect(thk4?.isActive == false)
+        #expect(thk4?.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(dec4?.isActive == false)
+        #expect(dec4?.topAccessory == .icon(systemName: AppSymbols.plus))
+        #expect(exc4?.isActive == false)
+        #expect(exc4?.topAccessory == .icon(systemName: AppSymbols.plus))
+    }
 }

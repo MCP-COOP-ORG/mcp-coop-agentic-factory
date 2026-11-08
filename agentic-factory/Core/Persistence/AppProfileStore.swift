@@ -12,6 +12,7 @@ import Foundation
 public protocol AppProfileStoring: AnyObject {
     var themeType: ThemeType { get set }
     var language: AppLanguage { get set }
+    var engineeringMode: AgentEngineeringMode { get set }
     var trustedHookDigests: Set<String> { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
@@ -24,6 +25,11 @@ public protocol AppProfileStoring: AnyObject {
 public extension AppProfileStoring {
     var externalIDE: ExternalIDESelection? {
         get { nil }
+        set {}
+    }
+
+    var engineeringMode: AgentEngineeringMode {
+        get { .graph }
         set {}
     }
 }
@@ -39,6 +45,7 @@ public final class AppProfileStore: AppProfileStoring {
     public enum StorageKey: String, CaseIterable, Sendable {
         case themeType = "app.profile.themeType"
         case language = "app.profile.language"
+        case engineeringMode = "app.profile.engineeringMode"
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
@@ -61,6 +68,12 @@ public final class AppProfileStore: AppProfileStoring {
     public var language: AppLanguage {
         get { value(forKey: .language, default: .system) }
         set { setValue(newValue, forKey: .language) }
+    }
+
+    /// Выбранный режим исполнения когнитивного пайплайна (Loop vs Graph, по умолчанию `.graph` — `SDD AC-9`).
+    public var engineeringMode: AgentEngineeringMode {
+        get { value(forKey: .engineeringMode, default: .graph) }
+        set { setValue(newValue, forKey: .engineeringMode) }
     }
 
     /// Реестр доверенных SHA-256 дайджестов внешних скриптов хуков (`AC-9`).

@@ -5,7 +5,7 @@ title: "Bundled System Harness Graph"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-05"
-updated_at: "2026-11-07"
+updated_at: "2026-11-08"
 superseded_by: null
 tags: ["system-harness", "bundled-dataset", "topology-graph", "prompt-compiler", "template-renderer"]
 source_files:
@@ -13,6 +13,8 @@ source_files:
   - "agentic-factory/SystemHarness/Dataset/system-harness-catalog.json"
   - "agentic-factory/SystemHarness/Dataset/system-harness-orchestrator-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-subagent-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-decision-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-execution-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-tool-guidelines.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-skills-intro.md"
   - "agentic-factory/SystemHarness/DatasetLoader/SystemHarnessDatasetModels.swift"
