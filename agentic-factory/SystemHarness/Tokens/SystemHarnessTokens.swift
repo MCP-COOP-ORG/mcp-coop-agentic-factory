@@ -21,10 +21,13 @@ nonisolated public enum SystemHarnessTokens: Sendable {
 
     public static let catalogJSONResourceName = "system-harness-catalog"
     public static let orchestratorPromptResourceName = "system-harness-orchestrator-prompt"
+    public static let loopWorkflowResourceName = "system-harness-loop-workflow"
+    public static let graphWorkflowResourceName = "system-harness-graph-workflow"
     public static let subagentPromptResourceName = "system-harness-subagent-prompt"
     public static let decisionPromptResourceName = "system-harness-decision-prompt"
     public static let executionPromptResourceName = "system-harness-execution-prompt"
     public static let toolGuidelinesResourceName = "system-harness-tool-guidelines"
+    public static let graphToolGuidelinesResourceName = "system-harness-graph-tool-guidelines"
     public static let skillsIntroResourceName = "system-harness-skills-intro"
 
     // MARK: - Идентификаторы встроенных графов топологии (AC-4, AC-5)

@@ -28,6 +28,8 @@ struct HarnessSystemPromptBuilderTests {
     private static let skillBodyContent = "# Skill body"
     private static let skillReferenceFileName = "actors.md"
     private static let skillDescription = "Swift 6 strict concurrency and actor isolation guidelines."
+    private static let loopWorkflowMarker = "Loop Engineering Protocol"
+    private static let graphWorkflowMarker = "Cognitive Graph Routing Protocol"
 
     @Test("AC-2: Injects active Rules and <available_skills> XML catalog, and excludes disabled harness IDs")
     func buildsPromptWithActiveRulesAndSkillsAndExcludesDisabled() throws {
@@ -103,9 +105,56 @@ struct HarnessSystemPromptBuilderTests {
             disabledHarnessIDs: [ruleEntity.id, skillEntity.id]
         )
 
-        #expect(disabledOutput.systemPrompt == manifest.systemPrompt)
+        #expect(disabledOutput.systemPrompt.contains(manifest.systemPrompt))
         #expect(!disabledOutput.systemPrompt.contains(AgentToolTokens.rulesSectionOpenTag))
         #expect(!disabledOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
         #expect(disabledOutput.allowedReadOnlySkillDirectoryPaths.isEmpty)
+    }
+
+    @Test("AC-1 & AC-2: Separates Loop Engineering vs Graph Engineering workflows and <tool_use_guidelines> across [THK], [DEC], [EXC]")
+    func separatesLoopAndGraphWorkflowsAndToolGuidelines() {
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let builder = HarnessSystemPromptBuilder()
+
+        // 1. Loop Engineering (.loop): содержит Loop Workflow и только 6 базовых инструментов без consult_decision / delegate_execution
+        let loopOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .thinking,
+            engineeringMode: .loop
+        )
+        #expect(loopOutput.systemPrompt.contains(Self.loopWorkflowMarker))
+        #expect(!loopOutput.systemPrompt.contains(Self.graphWorkflowMarker))
+        #expect(loopOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
+        #expect(!loopOutput.systemPrompt.contains(AgentToolTokens.optionsParam))
+        #expect(!loopOutput.systemPrompt.contains(AgentToolTokens.taskSpecificationParam))
+
+        // 2. Graph Engineering [THK] (.graph, .thinking): содержит Graph Workflow + consult_decision и delegate_execution
+        let graphThinkingOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .thinking,
+            engineeringMode: .graph
+        )
+        #expect(graphThinkingOutput.systemPrompt.contains(Self.graphWorkflowMarker))
+        #expect(graphThinkingOutput.systemPrompt.contains(AgentToolTokens.consultDecisionToolName))
+        #expect(graphThinkingOutput.systemPrompt.contains(AgentToolTokens.delegateExecutionToolName))
+
+        // 3. Graph Engineering [EXC] (.graph, .execution): содержит только 6 базовых инструментов без consult_decision / delegate_execution
+        let graphExecutionOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .execution,
+            engineeringMode: .graph
+        )
+        #expect(graphExecutionOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
+        #expect(!graphExecutionOutput.systemPrompt.contains(AgentToolTokens.consultDecisionToolName))
+        #expect(!graphExecutionOutput.systemPrompt.contains(AgentToolTokens.delegateExecutionToolName))
     }
 }

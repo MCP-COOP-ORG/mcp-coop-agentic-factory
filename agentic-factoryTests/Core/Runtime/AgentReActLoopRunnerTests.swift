@@ -347,4 +347,108 @@ struct AgentReActLoopRunnerTests {
         #expect(executedSteps[2].status == .succeeded)
         #expect(accumulatedResponse == Self.e2eLoopFinalAnswer)
     }
+
+    @Test("E2E Case 2: Loop Mode full engineering workflow (edit README.md + create new file in nested target folder without root duplication + actionable unknown tool recovery)")
+    @MainActor
+    func e2eLoopModeFullEngineeringWorkflowWithParentSubpathWrite() async throws {
+        let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.tempDirPrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceRoot) }
+
+        let readmeURL = workspaceRoot.appendingPathComponent("README.md")
+        try Data("# Project\n\n## Runtime\nBase runtime.".utf8).write(to: readmeURL)
+
+        let existingDomainDir = workspaceRoot.appendingPathComponent("agentic-factory/Domain/Models/Runtime", isDirectory: true)
+        try FileManager.default.createDirectory(at: existingDomainDir, withIntermediateDirectories: true)
+        let existingModelURL = existingDomainDir.appendingPathComponent("LLMModelDomainModels.swift")
+        try Data("public enum AgentEngineeringMode: String { case loop, graph }".utf8).write(to: existingModelURL)
+
+        let toolContext = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
+        let keychain = InMemoryKeychainStore()
+        try keychain.saveAPIKey(Self.testAPIKey, forModelID: Self.thkModel.id)
+        try keychain.saveAPIKey(Self.testAPIKey, forModelID: Self.excModel.id)
+
+        let builder = HarnessSystemPromptBuilder()
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let loopPromptOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .thinking,
+            engineeringMode: .loop
+        )
+
+        let mockClient = MockReActEventStreamingClient()
+        // Шаг 1 ([THK]): модель читает README.md и LLMModelDomainModels.swift
+        mockClient.enqueueStep { request in
+            #expect(request.systemPrompt?.contains("Loop Engineering Protocol") == true)
+            #expect(request.tools.count == AgentToolKind.allCases.count)
+            return [
+                .toolCall(AgentToolCall(
+                    id: "call_read_readme",
+                    toolName: AgentToolKind.readFile.rawValue,
+                    argumentsJSON: #"{"path":"README.md"}"#
+                )),
+                .toolCall(AgentToolCall(
+                    id: "call_read_models",
+                    toolName: AgentToolKind.readFile.rawValue,
+                    argumentsJSON: #"{"path":"Domain/Models/Runtime/LLMModelDomainModels.swift"}"#
+                ))
+            ]
+        }
+        // Шаг 2 ([EXC]): модель обновляет README.md через edit_file и создаёт новый дескриптор через write_file (передав короткий путь Domain/Models/Runtime/AgentRuntimeDiagnosticDescriptor.swift)
+        mockClient.enqueueStep { _ in
+            [
+                .toolCall(AgentToolCall(
+                    id: "call_edit_readme",
+                    toolName: AgentToolKind.editFile.rawValue,
+                    argumentsJSON: #"{"path":"README.md","target":"Base runtime.","replacement":"Base runtime: Loop and Graph modes."}"#
+                )),
+                .toolCall(AgentToolCall(
+                    id: "call_write_descriptor",
+                    toolName: AgentToolKind.writeFile.rawValue,
+                    argumentsJSON: #"{"path":"Domain/Models/Runtime/AgentRuntimeDiagnosticDescriptor.swift","content":"public struct AgentRuntimeDiagnosticDescriptor {\n    public let mode: AgentEngineeringMode\n}"}"#
+                ))
+            ]
+        }
+        // Шаг 3 ([EXC]): финальный отчёт пользователю
+        mockClient.enqueueStep { _ in
+            [
+                .textDelta("Updated README.md and created AgentRuntimeDiagnosticDescriptor.swift.")
+            ]
+        }
+
+        let runner = AgentReActLoopRunner(
+            keychainStore: keychain,
+            llmClient: mockClient,
+            toolDispatcher: AgentToolDispatcher()
+        )
+
+        let outcome = await runner.run(
+            actorTag: .mainAgent,
+            initialMessages: [LLMChatMessage(role: .user, content: "Document Loop vs Graph and create diagnostic descriptor")],
+            systemPrompt: loopPromptOutput.systemPrompt,
+            thinkingChain: [Self.thkModel],
+            executionChain: [Self.excModel],
+            toolContext: toolContext,
+            onChunkEmitted: { _ in },
+            onPartialStepReset: {},
+            onLogEmitted: { _ in }
+        )
+
+        guard case let .succeeded(accumulatedResponse, modifiedRelativePaths, executedSteps, _) = outcome else {
+            Issue.record("Expected E2E Case 2 Loop Mode workflow to succeed")
+            return
+        }
+
+        #expect(executedSteps.count == 4)
+        #expect(executedSteps.allSatisfy { $0.status == .succeeded })
+        #expect(modifiedRelativePaths == [
+            "README.md",
+            "agentic-factory/Domain/Models/Runtime/AgentRuntimeDiagnosticDescriptor.swift"
+        ])
+        #expect(FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent("agentic-factory/Domain/Models/Runtime/AgentRuntimeDiagnosticDescriptor.swift").path))
+        #expect(!FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent("Domain/Models/Runtime/AgentRuntimeDiagnosticDescriptor.swift").path))
+        #expect(accumulatedResponse == "Updated README.md and created AgentRuntimeDiagnosticDescriptor.swift.")
+    }
 }

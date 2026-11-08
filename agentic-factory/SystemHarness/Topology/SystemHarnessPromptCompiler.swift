@@ -19,7 +19,8 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         disabledHarnessIDs: Set<String>,
         includeToolGuidelines: Bool = false,
         contextGraph: ContextGraphSnapshot = .empty,
-        moduleKind: AgentModelModuleKind = .thinking
+        moduleKind: AgentModelModuleKind = .thinking,
+        engineeringMode: AgentEngineeringMode = .graph
     ) -> HarnessSystemPromptOutput {
         var sections: [String] = []
         var allowedSkillDirectories: [String] = []
@@ -36,6 +37,14 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                     harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag).trimmedNonEmpty
                 }
                 if let basePrompt { sections.append(basePrompt) }
+                if let workflowPrompt = harnessProvider.workflowInstructions(
+                    for: engineeringMode,
+                    module: moduleKind,
+                    actorTag: manifest.actorTag
+                ).trimmedNonEmpty,
+                   !(basePrompt?.contains(workflowPrompt) ?? false) {
+                    sections.append(workflowPrompt)
+                }
 
             case .projectAndGlobalRules:
                 if let rulesSection = buildRulesSection(from: harnessCatalog.rules, disabledHarnessIDs: disabledHarnessIDs) {
@@ -62,8 +71,12 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
             case let .toolUseGuidelines(onlyWhenToolsActive):
                 guard moduleKind != .decision else { break }
                 let shouldInclude = (moduleKind == .execution) || !onlyWhenToolsActive || includeToolGuidelines
+                let guidelinesText = harnessProvider.toolUseGuidelines(
+                    for: engineeringMode,
+                    module: moduleKind
+                )
                 if shouldInclude,
-                   let clean = harnessProvider.toolUseGuidelinesText.trimmedNonEmpty {
+                   let clean = guidelinesText.trimmedNonEmpty {
                     sections.append([
                         AgentToolTokens.toolGuidelinesOpenTag,
                         clean,

@@ -133,13 +133,15 @@ extension WorkspaceRuntimeCoordinator {
 
         let manifest = agentCatalogConfiguration.manifest(for: actorTag)
         let disabledIDs = Set(manifest.disabledHarnessIDs)
+        let activeEngineeringMode = profileStore.engineeringMode
         let thinkingPromptOutput = promptBuilder.build(
             manifest: manifest,
             harnessCatalog: activeHarnessCatalog,
             disabledHarnessIDs: disabledIDs,
             includeToolGuidelines: activeAuthority != nil,
             contextGraph: activeContextGraph,
-            moduleKind: .thinking
+            moduleKind: .thinking,
+            engineeringMode: activeEngineeringMode
         )
 
         let currentContextGraph = activeContextGraph
@@ -200,7 +202,8 @@ extension WorkspaceRuntimeCoordinator {
                 harnessCatalog: activeHarnessCatalog,
                 disabledHarnessIDs: disabledIDs,
                 contextGraph: activeContextGraph,
-                moduleKind: .decision
+                moduleKind: .decision,
+                engineeringMode: .graph
             )
             let executionPromptOutput = promptBuilder.build(
                 manifest: manifest,
@@ -208,7 +211,8 @@ extension WorkspaceRuntimeCoordinator {
                 disabledHarnessIDs: disabledIDs,
                 includeToolGuidelines: true,
                 contextGraph: activeContextGraph,
-                moduleKind: .execution
+                moduleKind: .execution,
+                engineeringMode: .graph
             )
 
             let priorBranchHistories: [AgentModelModuleKind: [LLMChatMessage]]

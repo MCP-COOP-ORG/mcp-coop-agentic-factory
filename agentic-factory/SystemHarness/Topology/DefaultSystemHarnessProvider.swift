@@ -109,6 +109,36 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
         }
     }
 
+    public func workflowInstructions(
+        for mode: AgentEngineeringMode,
+        module: AgentModelModuleKind,
+        actorTag: AgentActorTag
+    ) -> String {
+        guard module == .thinking, actorTag == .mainAgent else {
+            return SystemHarnessTokens.emptyString
+        }
+        switch mode {
+        case .loop:
+            return snapshot.loopWorkflowPrompt
+        case .graph:
+            return snapshot.graphWorkflowPrompt
+        }
+    }
+
+    public func toolUseGuidelines(
+        for mode: AgentEngineeringMode,
+        module: AgentModelModuleKind
+    ) -> String {
+        switch (mode, module) {
+        case (.graph, .thinking):
+            return snapshot.graphThinkingToolUseGuidelines
+        case (.loop, _), (.graph, .execution):
+            return snapshot.toolUseGuidelines
+        case (.graph, .decision):
+            return SystemHarnessTokens.emptyString
+        }
+    }
+
     public func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition {
         snapshot.cognitiveToolDefinitionsByKind[kind] ?? AgentToolDefinition(
             name: kind.rawValue,

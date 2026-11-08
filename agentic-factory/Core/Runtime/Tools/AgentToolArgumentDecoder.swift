@@ -114,17 +114,29 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
                 intent: intent,
                 authority: context.workspaceAuthority
             )
-            if intent == .read,
-               !trimmed.hasPrefix(SandboxTokens.pathSeparator),
-               !FileManager.default.fileExists(atPath: validated.path),
-               let fallbackURL = resolveSingleSubdirectoryFallback(
-                   relativeSubpath: trimmed,
-                   rootURL: rootURL,
-                   authority: context.workspaceAuthority,
-                   boundaryValidator: boundaryValidator
-               ) {
-                let fallbackRelPath = makeRelativePath(from: rootURL.path, to: fallbackURL.path)
-                return (fallbackURL, fallbackRelPath)
+            if !trimmed.hasPrefix(SandboxTokens.pathSeparator),
+               !FileManager.default.fileExists(atPath: validated.path) {
+                if let fallbackURL = resolveSingleSubdirectoryFallback(
+                    relativeSubpath: trimmed,
+                    intent: intent,
+                    rootURL: rootURL,
+                    authority: context.workspaceAuthority,
+                    boundaryValidator: boundaryValidator
+                ) {
+                    let fallbackRelPath = makeRelativePath(from: rootURL.path, to: fallbackURL.path)
+                    return (fallbackURL, fallbackRelPath)
+                }
+                if intent == .write,
+                   !FileManager.default.fileExists(atPath: validated.deletingLastPathComponent().path),
+                   let parentFallbackURL = resolveSingleSubdirectoryParentFallback(
+                       relativeSubpath: trimmed,
+                       rootURL: rootURL,
+                       authority: context.workspaceAuthority,
+                       boundaryValidator: boundaryValidator
+                   ) {
+                    let fallbackRelPath = makeRelativePath(from: rootURL.path, to: parentFallbackURL.path)
+                    return (parentFallbackURL, fallbackRelPath)
+                }
             }
             let relPath = makeRelativePath(from: rootURL.path, to: validated.path)
             return (validated, relPath)
@@ -195,6 +207,7 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
     /// проверяет единственное совпадение внутри видимых подпапок первого уровня рабочей области (`Anthropic ACI Smart Subpath Resolution`).
     private static func resolveSingleSubdirectoryFallback(
         relativeSubpath: String,
+        intent: WorkspaceAccessIntent,
         rootURL: URL,
         authority: WorkspaceAuthority,
         boundaryValidator: any WorkspaceBoundaryValidating
@@ -205,7 +218,7 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
             guard FileManager.default.fileExists(atPath: nestedCandidate.path),
                   let validated = try? boundaryValidator.validatePath(
                       nestedCandidate,
-                      intent: .read,
+                      intent: intent,
                       authority: authority
                   ) else {
                 continue
@@ -214,6 +227,43 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
         }
 
         return matchedURLs.count == 1 ? matchedURLs[0] : nil
+    }
+
+    /// Для `write_file` при создании нового файла: если родительская папка (например, `Domain/Models/Runtime`) не существует в корне,
+    /// но существует ровно в одной подпапке верхнего уровня (`agentic-factory/Domain/Models/Runtime`), разрешает путь внутри неё,
+    /// предотвращая создание фантомных дублирующих папок в корне рабочей области.
+    private static func resolveSingleSubdirectoryParentFallback(
+        relativeSubpath: String,
+        rootURL: URL,
+        authority: WorkspaceAuthority,
+        boundaryValidator: any WorkspaceBoundaryValidating
+    ) -> URL? {
+        let nsSubpath = relativeSubpath as NSString
+        let parentSubpath = nsSubpath.deletingLastPathComponent
+        guard !parentSubpath.isEmpty, parentSubpath != AgentToolTokens.currentDirectoryDot else {
+            return nil
+        }
+
+        var matchedFileURLs: [URL] = []
+        var isDir: ObjCBool = false
+        for dirURL in visibleTopLevelDirectoryURLs(in: rootURL) {
+            let nestedParentURL = dirURL.appendingPathComponent(parentSubpath)
+            guard FileManager.default.fileExists(atPath: nestedParentURL.path, isDirectory: &isDir),
+                  isDir.boolValue else {
+                continue
+            }
+            let nestedFileURL = dirURL.appendingPathComponent(relativeSubpath)
+            guard let validated = try? boundaryValidator.validatePath(
+                nestedFileURL,
+                intent: .write,
+                authority: authority
+            ) else {
+                continue
+            }
+            matchedFileURLs.append(validated)
+        }
+
+        return matchedFileURLs.count == 1 ? matchedFileURLs[0] : nil
     }
 
     private static func resolveAllowedReadOnlySkillURL(

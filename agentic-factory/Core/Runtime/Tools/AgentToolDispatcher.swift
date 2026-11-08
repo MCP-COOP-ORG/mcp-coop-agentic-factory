@@ -11,6 +11,9 @@ import Foundation
 nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     private enum Messages {
         static let unknownToolPrefix = "Unsupported or unregistered tool: "
+        static let availableToolsInfix = ". Available workspace tools: "
+        static let directToolHintSuffix = ". Call these tools directly."
+        static let commaSeparator = ", "
         static let hookBlockedPrefix = "Tool execution blocked by PreToolUse hook: "
         static let defaultBlockReason = "Policy denied tool execution."
         static let startedVerb = "Invoking"
@@ -77,7 +80,8 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         var logs: [AgentRuntimeLogRecord] = []
 
         guard let executor = executorsByName[call.toolName] else {
-            let errText = "\(Messages.unknownToolPrefix)\(call.toolName)"
+            let availableNames = orderedDefinitions.map(\.name).joined(separator: Messages.commaSeparator)
+            let errText = "\(Messages.unknownToolPrefix)\(call.toolName)\(Messages.availableToolsInfix)\(availableNames)\(Messages.directToolHintSuffix)"
             logs.append(AgentRuntimeLogRecord(level: .error, actorTag: context.actorTag, message: "\(AgentToolTokens.logToolPrefix) \(errText)"))
             return AgentToolDispatchOutcome(
                 result: AgentToolResult(toolCallID: call.id, toolName: call.toolName, content: errText, isError: true),

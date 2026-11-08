@@ -33,6 +33,10 @@ struct AgentToolExecutorsTests {
     private static let recursiveSwiftGlobPattern = "**/*.swift"
     private static let expectedNormalizedSwiftPattern = ".swift"
     private static let subpathReadArgsJSON = #"{"path":"App/Greeter.swift","start_line":1,"end_line":3}"#
+    private static let subpathEditArgsJSON = #"{"path":"App/Greeter.swift","target":"let greeting = \"Hello Agentic Factory\"","replacement":"let greeting = \"Hello Smart Subpath\""}"#
+    private static let subpathNewFileWriteArgsJSON = #"{"path":"App/Descriptor.swift","content":"struct Descriptor {}"}"#
+    private static let expectedNewDescriptorRelativePath = "Sources/App/Descriptor.swift"
+    private static let phantomRootDescriptorRelativePath = "App/Descriptor.swift"
     private static let subpathSearchArgsJSON = #"{"query":"Agentic Factory","path":"App","file_pattern":"**/*.swift","mode":"grep"}"#
     private static let missingReadArgsJSON = #"{"path":"NonExistentFolder/Missing.swift"}"#
     private static let missingSearchArgsJSON = #"{"query":"Greeter","path":"NonExistentFolder"}"#
@@ -155,6 +159,24 @@ struct AgentToolExecutorsTests {
         )
         #expect(subpathSearchResult.isError == false)
         #expect(subpathSearchResult.content.contains(Self.expectedGrepMatchPrefix))
+
+        let subpathEditResult = await editExecutor.execute(
+            callID: Self.callID,
+            argumentsJSON: Self.subpathEditArgsJSON,
+            context: context
+        )
+        #expect(subpathEditResult.isError == false)
+        #expect(subpathEditResult.modifiedRelativePaths == [Self.greeterRelativePath])
+
+        let subpathNewWriteResult = await writeExecutor.execute(
+            callID: Self.callID,
+            argumentsJSON: Self.subpathNewFileWriteArgsJSON,
+            context: context
+        )
+        #expect(subpathNewWriteResult.isError == false)
+        #expect(subpathNewWriteResult.modifiedRelativePaths == [Self.expectedNewDescriptorRelativePath])
+        #expect(FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent(Self.expectedNewDescriptorRelativePath).path))
+        #expect(!FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent(Self.phantomRootDescriptorRelativePath).path))
 
         // 8. Actionable ACI Error Feedback при обращении к несуществующему пути
         let missingReadResult = await readExecutor.execute(

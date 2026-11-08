@@ -52,10 +52,13 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
 /// Полный снимок встроенного датасета системного харнеса с разрешёнными шаблонами и схемами инструментов (`AC-1`, `AC-4`).
 nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
     public let orchestratorSystemPrompt: String
+    public let loopWorkflowPrompt: String
+    public let graphWorkflowPrompt: String
     public let subagentPromptTemplate: String
     public let orchestratorDescription: String
     public let subagentDescription: String
     public let toolUseGuidelines: String
+    public let graphThinkingToolUseGuidelines: String
     public let skillsIntroInstruction: String
     public let maxReActIterationsReachedNotice: String
     public let toolDefinitionsByKind: [AgentToolKind: AgentToolDefinition]
@@ -66,10 +69,13 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
 
     public init(
         orchestratorSystemPrompt: String,
+        loopWorkflowPrompt: String = SystemHarnessTokens.emptyString,
+        graphWorkflowPrompt: String = SystemHarnessTokens.emptyString,
         subagentPromptTemplate: String,
         orchestratorDescription: String,
         subagentDescription: String,
         toolUseGuidelines: String,
+        graphThinkingToolUseGuidelines: String = SystemHarnessTokens.emptyString,
         skillsIntroInstruction: String,
         maxReActIterationsReachedNotice: String,
         toolDefinitionsByKind: [AgentToolKind: AgentToolDefinition],
@@ -79,10 +85,13 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
         cognitiveToolDefinitionsByKind: [AgentCognitiveToolKind: AgentToolDefinition] = [:]
     ) {
         self.orchestratorSystemPrompt = orchestratorSystemPrompt
+        self.loopWorkflowPrompt = loopWorkflowPrompt
+        self.graphWorkflowPrompt = graphWorkflowPrompt
         self.subagentPromptTemplate = subagentPromptTemplate
         self.orchestratorDescription = orchestratorDescription
         self.subagentDescription = subagentDescription
         self.toolUseGuidelines = toolUseGuidelines
+        self.graphThinkingToolUseGuidelines = graphThinkingToolUseGuidelines.isEmpty ? toolUseGuidelines : graphThinkingToolUseGuidelines
         self.skillsIntroInstruction = skillsIntroInstruction
         self.maxReActIterationsReachedNotice = maxReActIterationsReachedNotice
         self.toolDefinitionsByKind = toolDefinitionsByKind

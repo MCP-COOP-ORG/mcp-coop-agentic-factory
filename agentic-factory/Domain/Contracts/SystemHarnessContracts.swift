@@ -110,6 +110,12 @@ nonisolated public protocol SystemHarnessProviding: Sendable {
     /// Возвращает специализированный системный промпт когнитивного узла графа (`[THK]`, `[DEC]`, `[EXC]`) из `SystemHarness/Dataset/` (`SDD AC-10`).
     func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String
 
+    /// Возвращает секцию протокола выполнения для выбранного инженерного режима (`.loop` или `.graph`) и узла (`[THK]`, `[DEC]`, `[EXC]`).
+    func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind, actorTag: AgentActorTag) -> String
+
+    /// Возвращает инструкции `<tool_use_guidelines>` с учётом инженерного режима (`.loop` vs `.graph`) и активного когнитивного узла.
+    func toolUseGuidelines(for mode: AgentEngineeringMode, module: AgentModelModuleKind) -> String
+
     /// Возвращает декларативную схему когнитивного инструмента перехода графа (`consult_decision`, `delegate_execution`) из `SystemHarness/Dataset/` (`SDD AC-2, AC-10`).
     func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition
 }
@@ -117,6 +123,14 @@ nonisolated public protocol SystemHarnessProviding: Sendable {
 nonisolated public extension SystemHarnessProviding {
     func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
         defaultSystemPrompt(for: actorTag)
+    }
+
+    func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
+        ""
+    }
+
+    func toolUseGuidelines(for mode: AgentEngineeringMode, module: AgentModelModuleKind) -> String {
+        toolUseGuidelinesText
     }
 
     func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition {

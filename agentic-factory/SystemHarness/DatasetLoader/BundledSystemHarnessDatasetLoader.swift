@@ -23,10 +23,13 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
     public static func loadSnapshot(fromDirectory directoryURL: URL) throws -> SystemHarnessDatasetSnapshot {
         let mdExt = SystemHarnessTokens.markdownExtension
         let orchestratorPrompt = try readText(named: SystemHarnessTokens.orchestratorPromptResourceName, ext: mdExt, in: directoryURL)
+        let loopWorkflow = (try? readText(named: SystemHarnessTokens.loopWorkflowResourceName, ext: mdExt, in: directoryURL)) ?? SystemHarnessTokens.emptyString
+        let graphWorkflow = (try? readText(named: SystemHarnessTokens.graphWorkflowResourceName, ext: mdExt, in: directoryURL)) ?? SystemHarnessTokens.emptyString
         let subagentPromptTemplate = try readText(named: SystemHarnessTokens.subagentPromptResourceName, ext: mdExt, in: directoryURL)
         let decisionPrompt = try readText(named: SystemHarnessTokens.decisionPromptResourceName, ext: mdExt, in: directoryURL)
         let executionPrompt = try readText(named: SystemHarnessTokens.executionPromptResourceName, ext: mdExt, in: directoryURL)
         let toolGuidelines = try readText(named: SystemHarnessTokens.toolGuidelinesResourceName, ext: mdExt, in: directoryURL)
+        let graphToolGuidelines = (try? readText(named: SystemHarnessTokens.graphToolGuidelinesResourceName, ext: mdExt, in: directoryURL)) ?? toolGuidelines
         let skillsIntro = try readText(named: SystemHarnessTokens.skillsIntroResourceName, ext: mdExt, in: directoryURL)
 
         let catalogURL = directoryURL
@@ -64,10 +67,13 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
 
         return SystemHarnessDatasetSnapshot(
             orchestratorSystemPrompt: SystemHarnessTemplateRenderer.render(orchestratorPrompt),
+            loopWorkflowPrompt: SystemHarnessTemplateRenderer.render(loopWorkflow),
+            graphWorkflowPrompt: SystemHarnessTemplateRenderer.render(graphWorkflow),
             subagentPromptTemplate: SystemHarnessTemplateRenderer.render(subagentPromptTemplate),
             orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.orchestratorDescription),
             subagentDescription: SystemHarnessTemplateRenderer.render(catalog.roles.subagentDescription),
             toolUseGuidelines: SystemHarnessTemplateRenderer.render(toolGuidelines),
+            graphThinkingToolUseGuidelines: SystemHarnessTemplateRenderer.render(graphToolGuidelines),
             skillsIntroInstruction: SystemHarnessTemplateRenderer.render(skillsIntro),
             maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer.render(catalog.notices.maxReActIterationsReached),
             toolDefinitionsByKind: toolsByKind,
