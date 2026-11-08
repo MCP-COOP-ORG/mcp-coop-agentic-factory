@@ -105,7 +105,7 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let maxCommandTimeoutMs: Int = 120_000
     public static let maxReActIterations: Int = 15
     public static let maxExecutionNodeIterations: Int = 10
-    public static let maxGraphTransitionsPerTurn: Int = 8
+    public static let maxGraphTransitionsPerTurn: Int = 16
     public static let cognitiveStepTargetPreviewMaxLength: Int = 80
     public static let cognitiveStepDetailSeparator = "\n\n---\n"
 

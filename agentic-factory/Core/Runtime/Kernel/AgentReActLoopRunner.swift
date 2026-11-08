@@ -167,6 +167,20 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 }
 
                 if toolCalls.isEmpty {
+                    if totalAccumulatedResponse.trimmedNonEmpty == nil, !executedSteps.isEmpty {
+                        let fallbackText = CognitiveNodeChainExecutor.fallbackCompletionSummary(
+                            modifiedPaths: allModifiedRelativePaths,
+                            executedSteps: executedSteps
+                        )
+                        await onChunkEmitted(fallbackText)
+                        totalAccumulatedResponse = fallbackText
+                        await onTurnCheckpointUpdated?(
+                            totalAccumulatedResponse,
+                            executedSteps,
+                            loopTotalDurationMs,
+                            !allModifiedRelativePaths.isEmpty
+                        )
+                    }
                     return .succeeded(
                         accumulatedResponse: totalAccumulatedResponse,
                         modifiedRelativePaths: allModifiedRelativePaths,
@@ -230,6 +244,20 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         }
 
         let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+        if totalAccumulatedResponse.trimmedNonEmpty == nil, !executedSteps.isEmpty {
+            let fallbackText = CognitiveNodeChainExecutor.fallbackCompletionSummary(
+                modifiedPaths: allModifiedRelativePaths,
+                executedSteps: executedSteps
+            )
+            await onChunkEmitted(fallbackText)
+            totalAccumulatedResponse = fallbackText
+            await onTurnCheckpointUpdated?(
+                totalAccumulatedResponse,
+                executedSteps,
+                loopTotalDurationMs,
+                !allModifiedRelativePaths.isEmpty
+            )
+        }
         return .succeeded(
             accumulatedResponse: totalAccumulatedResponse,
             modifiedRelativePaths: allModifiedRelativePaths,

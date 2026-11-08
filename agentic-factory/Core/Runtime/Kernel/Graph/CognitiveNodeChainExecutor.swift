@@ -233,4 +233,22 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         }
         return prior + addition
     }
+
+    private enum FallbackSummaryTokens {
+        static let completedWithFilesPrefix = "Выполнение завершено. Обновлены файлы: "
+        static let completedStepsPrefix = "Выполнение завершено (выполнено шагов: "
+        static let completedStepsSuffix = ")."
+        static let fileListSeparator = ", "
+    }
+
+    /// Формирует детерминированное итоговое уведомление о завершении хода, если модель завершила инструментальные шаги без финального текстового блока.
+    public static func fallbackCompletionSummary(
+        modifiedPaths: [String],
+        executedSteps: [ConversationAgentStepItem]
+    ) -> String {
+        if !modifiedPaths.isEmpty {
+            return "\(FallbackSummaryTokens.completedWithFilesPrefix)\(modifiedPaths.joined(separator: FallbackSummaryTokens.fileListSeparator))."
+        }
+        return "\(FallbackSummaryTokens.completedStepsPrefix)\(executedSteps.count)\(FallbackSummaryTokens.completedStepsSuffix)"
+    }
 }

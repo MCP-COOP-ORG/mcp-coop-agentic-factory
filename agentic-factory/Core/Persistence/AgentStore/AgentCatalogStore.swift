@@ -45,7 +45,11 @@ nonisolated public struct AgentCatalogStore: AgentCatalogStoring, Sendable {
             defaultValue: AgentCatalogConfiguration.defaultOrchestratorConfiguration(),
             persistDefaultIfMissing: true
         )
+        let original = config
         config.synchronizeSystemHarnessDefaults(using: systemHarnessProvider)
+        if config != original {
+            try? SandboxTokens.saveJSONConfig(config, to: configFileURL)
+        }
         return config
     }
 

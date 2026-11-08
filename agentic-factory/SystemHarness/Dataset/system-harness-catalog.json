@@ -205,7 +205,7 @@
         {
           "name": "verification_command",
           "type": "string",
-          "description": "Optional build or test shell command to verify the implementation."
+          "description": "Optional shell command to run ONLY when the user explicitly requests terminal/build/test execution. Leave empty otherwise."
         }
       ],
       "requiredParameters": [

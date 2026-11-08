@@ -74,18 +74,31 @@ nonisolated public final class InMemoryKeychainStore: LLMKeychainStoring, Sendab
 /// При установленной переменной `MCP_COOP_PROFILE_ROOT` автоматически переключается
 /// на `InMemoryKeychainStore.shared`, исключая системные модальные запросы пароля в тестах (`AC-2`).
 nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
+    private enum Tokens {
+        static let cacheSeparator = ":"
+        static let missingKeySentinel = ""
+    }
+
+    /// Потокобезопасный in-memory кэш ключей на время жизни процесса (исключает повторные обращения к Keychain на каждом шаге ReAct/Graph).
+    private static let runtimeCache = Mutex<[String: String]>([:])
+
     /// Имя сервиса в Keychain (`SandboxTokens.keychainLLMServiceName`).
     public let serviceName: String
+
+    /// Корневая домашняя директория для локального защищённого хранилища `llm-keys.json` (`0o600`).
+    private let homeDirectoryURL: URL
 
     /// Опциональный фолбэк на хранилище в памяти при работе в тестовом или изолированном профиле.
     private let fallbackInMemoryStore: InMemoryKeychainStore?
 
     public init(
         serviceName: String = SandboxTokens.keychainLLMServiceName,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
         useInMemoryWhenProfileOverridden: Bool = true,
         customInMemoryStore: InMemoryKeychainStore? = nil
     ) {
         self.serviceName = serviceName
+        self.homeDirectoryURL = homeDirectoryURL
 
         if let customInMemoryStore {
             self.fallbackInMemoryStore = customInMemoryStore
@@ -97,34 +110,35 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
         }
     }
 
-    /// Сохраняет API-ключ в связку ключей под аккаунтом `modelID.uuidString`.
+    /// Сохраняет API-ключ в локальное защищённое хранилище `0o600` (`~/.mcp-coop/config/llm-keys.json`) и оперативный кэш процесса.
     public func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {
         if let fallbackInMemoryStore {
             try fallbackInMemoryStore.saveAPIKey(apiKey, forModelID: modelID)
             return
         }
 
-        // Удаляем предыдущую запись, если она уже существовала
-        let deleteQuery = baseKeychainQuery(for: modelID)
-        SecItemDelete(deleteQuery as CFDictionary)
-
-        // Добавляем новую запись с флагом kSecAttrAccessibleAfterFirstUnlock
-        var addQuery = deleteQuery
-        addQuery[kSecValueData as String] = Data(apiKey.utf8)
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-
-        let status = SecItemAdd(addQuery as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw KeychainError.osStatusError(status, message: "Failed to save API key to macOS Keychain")
-        }
+        let cacheKey = makeCacheKey(for: modelID)
+        Self.runtimeCache.withLock { $0[cacheKey] = apiKey }
+        try saveKeyToLocalVault(apiKey, forModelID: modelID)
     }
 
-    /// Загружает API-ключ из связки ключей по идентификатору модели `modelID`.
+    /// Загружает API-ключ по идентификатору модели `modelID` (сначала из in-memory кэша и `0o600` vault-файла, с однократной авто-миграцией из системного Keychain).
     public func loadAPIKey(forModelID modelID: UUID) throws -> String? {
         if let fallbackInMemoryStore {
             return try fallbackInMemoryStore.loadAPIKey(forModelID: modelID)
         }
 
+        let cacheKey = makeCacheKey(for: modelID)
+        if let cached = Self.runtimeCache.withLock({ $0[cacheKey] }) {
+            return cached.isEmpty ? nil : cached
+        }
+
+        if let vaultKey = loadKeyFromLocalVault(forModelID: modelID), !vaultKey.isEmpty {
+            Self.runtimeCache.withLock { $0[cacheKey] = vaultKey }
+            return vaultKey
+        }
+
+        // Однократная миграция из системного macOS Keychain (если ключ был сохранён в предыдущих сборках)
         var query = baseKeychainQuery(for: modelID)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -133,6 +147,7 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
 
         if status == errSecItemNotFound {
+            Self.runtimeCache.withLock { $0[cacheKey] = Tokens.missingKeySentinel }
             return nil
         }
 
@@ -144,23 +159,75 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
             throw KeychainError.unexpectedDataFormat
         }
 
+        Self.runtimeCache.withLock { $0[cacheKey] = apiKey }
+        try? saveKeyToLocalVault(apiKey, forModelID: modelID)
         return apiKey
     }
 
-    /// Удаляет API-ключ из связки ключей по идентификатору модели `modelID`.
+    /// Удаляет API-ключ по идентификатору модели `modelID` из кэша, локального `0o600` хранилища и системного Keychain.
     public func deleteAPIKey(forModelID modelID: UUID) throws {
         if let fallbackInMemoryStore {
             try fallbackInMemoryStore.deleteAPIKey(forModelID: modelID)
             return
         }
 
+        let cacheKey = makeCacheKey(for: modelID)
+        Self.runtimeCache.withLock { _ = $0.removeValue(forKey: cacheKey) }
+        try? deleteKeyFromLocalVault(forModelID: modelID)
+
         let query = baseKeychainQuery(for: modelID)
         let status = SecItemDelete(query as CFDictionary)
-        if status == errSecItemNotFound || status == errSecSuccess {
+        if status == errSecItemNotFound || status == errSecSuccess || status == errSecInteractionNotAllowed {
             return
         }
+    }
 
-        throw KeychainError.osStatusError(status, message: "Failed to delete API key from macOS Keychain")
+    private func makeCacheKey(for modelID: UUID) -> String {
+        "\(serviceName)\(Tokens.cacheSeparator)\(modelID.uuidString)"
+    }
+
+    private var vaultFileURL: URL {
+        SandboxTokens.llmKeysVaultFileURL(homeDirectoryURL: homeDirectoryURL)
+    }
+
+    private func loadKeyFromLocalVault(forModelID modelID: UUID) -> String? {
+        guard let dict = try? SandboxTokens.loadJSONConfig(
+            from: vaultFileURL,
+            defaultValue: [String: String](),
+            persistDefaultIfMissing: false
+        ) else {
+            return nil
+        }
+        return dict[modelID.uuidString]
+    }
+
+    private func saveKeyToLocalVault(_ apiKey: String, forModelID modelID: UUID) throws {
+        var dict = (try? SandboxTokens.loadJSONConfig(
+            from: vaultFileURL,
+            defaultValue: [String: String](),
+            persistDefaultIfMissing: false
+        )) ?? [:]
+        dict[modelID.uuidString] = apiKey
+        try SandboxTokens.saveJSONConfig(dict, to: vaultFileURL)
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: SandboxTokens.ownerOnlyFilePermissions],
+            ofItemAtPath: vaultFileURL.path
+        )
+    }
+
+    private func deleteKeyFromLocalVault(forModelID modelID: UUID) throws {
+        guard FileManager.default.fileExists(atPath: vaultFileURL.path) else { return }
+        var dict = (try? SandboxTokens.loadJSONConfig(
+            from: vaultFileURL,
+            defaultValue: [String: String](),
+            persistDefaultIfMissing: false
+        )) ?? [:]
+        dict.removeValue(forKey: modelID.uuidString)
+        try SandboxTokens.saveJSONConfig(dict, to: vaultFileURL)
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: SandboxTokens.ownerOnlyFilePermissions],
+            ofItemAtPath: vaultFileURL.path
+        )
     }
 
     private func baseKeychainQuery(for modelID: UUID) -> [String: Any] {

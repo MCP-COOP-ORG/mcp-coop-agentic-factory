@@ -139,27 +139,27 @@ public struct AgentOutputProcessAccordionRowView: View {
 
     @ViewBuilder
     private func trailingActivityIcon(descriptor: AgentProcessVisualDescriptor) -> some View {
-        if step.status == .failed {
+        switch step.status {
+        case .failed:
             Image(systemName: AppSymbols.logError)
                 .font(theme.typography.chevron)
                 .foregroundStyle(theme.statusError)
-        } else {
+        case .running:
+            Image(systemName: descriptor.activitySymbol)
+                .font(theme.typography.chevron)
+                .foregroundStyle(statusColor(for: .running))
+                .rotationEffect(.degrees(isSpinning ? AppAnimations.tileActivityFullRotationDegrees : 0))
+                .animation(AppAnimations.tileActivityOrbitAnimation, value: isSpinning)
+                .onAppear {
+                    isSpinning = true
+                }
+                .onDisappear {
+                    isSpinning = false
+                }
+        case .succeeded, .warning:
             Image(systemName: descriptor.activitySymbol)
                 .font(theme.typography.chevron)
                 .foregroundStyle(statusColor(for: step.status))
-                .rotationEffect(.degrees(step.status == .running && isSpinning ? AppAnimations.tileActivityFullRotationDegrees : 0))
-                .animation(
-                    step.status == .running ? AppAnimations.tileActivityOrbitAnimation : .default,
-                    value: isSpinning
-                )
-                .onAppear {
-                    if step.status == .running {
-                        isSpinning = true
-                    }
-                }
-                .onChange(of: step.status) { _, newStatus in
-                    isSpinning = (newStatus == .running)
-                }
         }
     }
 

@@ -1186,4 +1186,69 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(executedSteps[5].title == AgentToolKind.editFile.rawValue)
         #expect(accumulatedResponse == Tokens.e2ePipelineFinalAnswer)
     }
+
+    @Test("E2E Case 3: Graph runner emits fallback completion summary when tool iterations complete without final text")
+    @MainActor
+    func emitsFallbackCompletionSummaryWhenSilentToolCallsExhaustTransitions() async throws {
+        let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.tempDirPrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceRoot) }
+
+        let readmeURL = workspaceRoot.appendingPathComponent(Tokens.e2eReadmeFileName)
+        try Data(Tokens.e2eReadmeInitialContent.utf8).write(to: readmeURL)
+
+        let keychain = try Self.makeKeychain()
+        let mockClient = MockCognitiveEventStreamingClient()
+        let toolContext = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
+
+        // Единственная итерация (maxGraphTransitions = 1) выполняет silent tool call edit_file без текста
+        mockClient.enqueueStep { _ in
+            let editReadmeArgs = #"{"path":"\#(Tokens.e2eReadmeFileName)","target":"\#(Tokens.e2eReadmeTargetLine)","replacement":"- Architecture: Modular\n- Rate Limiting: Token Bucket"}"#
+            return [
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eThkEditReadmeCallID,
+                    toolName: AgentToolKind.editFile.rawValue,
+                    argumentsJSON: editReadmeArgs
+                ))
+            ]
+        }
+
+        let runner = AgentCognitiveGraphRunner(
+            keychainStore: keychain,
+            llmClient: mockClient,
+            maxGraphTransitions: 1
+        )
+        let emittedChunks = Mutex<[String]>([])
+        let config = CognitiveGraphTurnConfiguration(
+            thinkingSystemPrompt: nil,
+            decisionSystemPrompt: nil,
+            executionSystemPrompt: nil,
+            thinkingChain: [Self.thkModel],
+            decisionChain: [Self.decModel],
+            executionChain: [Self.excModel]
+        )
+
+        let outcome = await runner.run(
+            actorTag: .mainAgent,
+            initialThinkingMessages: [LLMChatMessage(role: .user, content: Tokens.e2ePipelineGoal)],
+            configuration: config,
+            toolContext: toolContext,
+            onChunkEmitted: { chunk in
+                emittedChunks.withLock { $0.append(chunk) }
+            },
+            onPartialStepReset: {},
+            onLogEmitted: { _ in }
+        )
+
+        guard case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, _) = outcome else {
+            Issue.record("Expected fallback summary turn to succeed")
+            return
+        }
+
+        #expect(AgentToolTokens.maxGraphTransitionsPerTurn == 16)
+        #expect(modifiedPaths == [Tokens.e2eReadmeFileName])
+        #expect(executedSteps.count == 1)
+        #expect(!accumulatedResponse.isEmpty)
+        #expect(accumulatedResponse.contains(Tokens.e2eReadmeFileName))
+        #expect(emittedChunks.withLock({ $0.joined() }) == accumulatedResponse)
+    }
 }
