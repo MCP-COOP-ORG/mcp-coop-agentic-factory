@@ -53,15 +53,8 @@ nonisolated public struct AgentToolExecutionOutput: Codable, Sendable, Equatable
     public let content: String
     public let isError: Bool
 
-    public var output: String { content }
-
     public init(content: String, isError: Bool = false) {
         self.content = content
-        self.isError = isError
-    }
-
-    public init(output: String, isError: Bool = false) {
-        self.content = output
         self.isError = isError
     }
 }
@@ -189,6 +182,9 @@ nonisolated public protocol MCPSessionPooling: Sendable {
 
     /// Обновляет `MCP Roots` при смене папки проекта, `Scratch` или `git worktree` (`notifications/roots/list_changed` — `AC-7`).
     func updateActiveRoots(_ roots: [URL]) async
+
+    /// Регистрирует обработчик контролируемой эскалации (`Elicitation` / `Sampling` — `AC-9`).
+    func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async
 }
 
 // MARK: - Контракт прикрепления внешних ресурсов MCP в карантин сессии (AC-12)

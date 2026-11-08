@@ -7,10 +7,7 @@
 
 import Foundation
 
-// MARK: - Синонимы доменных типов для совместимости тестов и API (Zero Breaking Changes)
-
-public typealias MCPServerRuntimeSnapshot = MCPServerSessionSnapshot
-public typealias MCPUserEscalationEvent = MCPUserEscalationRequest
+// MARK: - Вспомогательные аксессуары плиток MCP (AC-11)
 
 nonisolated public enum MCPAccessoryKind: Equatable, Sendable {
     case connected, needsAuth, starting, error, unknown
@@ -68,30 +65,9 @@ extension WorkspaceAgentSession {
     }
 }
 
-nonisolated extension MCPServerSessionSnapshot {
-    public static func ready(serverID: String, toolsCount: Int = 4, title: String = "TestServer") -> MCPServerSessionSnapshot {
-        let tools = (1...toolsCount).map { MCPDiscoveredToolDescriptor(serverID: serverID, serverTitle: title, toolName: "tool_\($0)", description: "Mock \($0)") }
-        return MCPServerSessionSnapshot(serverID: serverID, serverTitle: title, scope: .global, transport: .stdio(command: "test", args: []), status: .connected(toolsCount: toolsCount, resourcesCount: 0, promptsCount: 0), discoveredTools: tools)
-    }
-    public static func needsAuth(serverID: String, title: String = "TestServer") -> MCPServerSessionSnapshot {
-        MCPServerSessionSnapshot(serverID: serverID, serverTitle: title, scope: .global, transport: .stdio(command: "test", args: []), status: .authRequired(reason: "Auth required"))
-    }
-    public static func connecting(serverID: String, title: String = "TestServer") -> MCPServerSessionSnapshot {
-        MCPServerSessionSnapshot(serverID: serverID, serverTitle: title, scope: .global, transport: .stdio(command: "test", args: []), status: .connecting)
-    }
-    public static func failed(serverID: String, title: String = "TestServer", message: String = "Process failed") -> MCPServerSessionSnapshot {
-        MCPServerSessionSnapshot(serverID: serverID, serverTitle: title, scope: .global, transport: .stdio(command: "test", args: []), status: .error(message: message))
-    }
-}
-
 // MARK: - Расширение WorkspaceViewModel
 
 extension WorkspaceViewModel {
-    public var activeMCPPopoverTileID: String? {
-        get { activeMCPPopoverServerID }
-        set { activeMCPPopoverServerID = newValue }
-    }
-
     public var pendingMCPEscalations: [MCPUserEscalationRequest] {
         get { [activeMCPEscalationRequest].compactMap { $0 } }
         set { activeMCPEscalationRequest = newValue.first }

@@ -13,11 +13,6 @@ nonisolated public struct MCPProgressiveDisclosureResult: Sendable, Equatable {
     public let availableToolsXML: String?
     public let isLazyMode: Bool
 
-    /// Алиас для аппендикса системного промпта со списком инструментов (`<available_mcp_tools>`).
-    public var systemPromptCatalogAppendix: String? {
-        availableToolsXML
-    }
-
     public init(
         tools: [AgentToolDefinition],
         availableToolsXML: String? = nil,
@@ -110,21 +105,6 @@ nonisolated public struct MCPProgressiveDisclosureCompiler: Sendable {
                 isLazyMode: true
             )
         }
-    }
-
-    /// Удобный вызов с именованным параметром `isExecutionNodeActive`.
-    public func compileTools(
-        from snapshots: [MCPServerSessionSnapshot],
-        boundServerNames: [String],
-        moduleKind: AgentModelModuleKind?,
-        isExecutionNodeActive: Bool
-    ) -> MCPProgressiveDisclosureResult {
-        compileTools(
-            from: snapshots,
-            boundServerNames: boundServerNames,
-            moduleKind: moduleKind,
-            isExecutionModuleActive: isExecutionNodeActive
-        )
     }
 
     /// Выполняет локальный поиск дескрипторов инструментов по ключевому слову и опциональному фильтру сервера (`search_mcp_tools` — `AC-6`).

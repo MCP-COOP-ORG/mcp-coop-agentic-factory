@@ -58,7 +58,7 @@ nonisolated public enum MCPHTTPTransportFactory: Sendable {
             let storage = MCPKeychainTokenStorage(serverID: serverID, keychain: keychain)
             let authEndpoint = URL(string: oauthConfig.authorizationEndpoint)
             let tokenEndpoint = URL(string: oauthConfig.tokenEndpoint)
-            let redirectURI = URL(string: "\(oauthConfig.callbackScheme)://oauth/callback")
+            let redirectURI = URL(string: "\(oauthConfig.callbackScheme)\(MCPDomainTokens.oauthCallbackPath)")
 
             let configuration = OAuthConfiguration(
                 grantType: .authorizationCode,
@@ -82,7 +82,10 @@ nonisolated public enum MCPHTTPTransportFactory: Sendable {
                 endpoint: endpoint,
                 requestModifier: { request in
                     var modified = request
-                    modified.setValue("Bearer \(staticToken)", forHTTPHeaderField: "Authorization")
+                    modified.setValue(
+                        "\(MCPDomainTokens.httpBearerPrefix)\(staticToken)",
+                        forHTTPHeaderField: MCPDomainTokens.httpAuthorizationHeader
+                    )
                     return modified
                 },
                 logger: logger

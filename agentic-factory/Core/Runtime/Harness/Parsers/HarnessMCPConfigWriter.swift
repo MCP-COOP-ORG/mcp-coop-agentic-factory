@@ -105,20 +105,6 @@ nonisolated public struct HarnessMCPConfigWriter: MCPConnectorConfigWriting, Sen
         try writeJSONAtomically(rootJSON, to: targetURL)
     }
 
-    /// Удобный метод удаления сервера по ID для локальной или глобальной рабочей области (`AC-10`).
-    public func removeServer(
-        id: String,
-        scope: HarnessScope,
-        projectRootURL: URL
-    ) throws {
-        try removeServer(
-            serverKey: id,
-            scope: scope,
-            workspaceRootURL: projectRootURL,
-            homeDirectoryURL: projectRootURL
-        )
-    }
-
     // MARK: - Приватные вспомогательные методы
 
     private func resolveConfigFileURL(
@@ -128,10 +114,7 @@ nonisolated public struct HarnessMCPConfigWriter: MCPConnectorConfigWriting, Sen
     ) throws -> URL {
         switch scope {
         case .global:
-            return homeDirectoryURL
-                .appendingPathComponent(SandboxTokens.userProfileRootFolderName, isDirectory: true)
-                .appendingPathComponent(SandboxTokens.configFolderName, isDirectory: true)
-                .appendingPathComponent(SandboxTokens.mcpConfigFileName, isDirectory: false)
+            return SandboxTokens.mcpConfigFileURL(homeDirectoryURL: homeDirectoryURL)
         case .local:
             guard let workspaceRootURL else {
                 throw HarnessMCPConfigWriterError.missingWorkspaceRoot
@@ -166,23 +149,5 @@ nonisolated public struct HarnessMCPConfigWriter: MCPConnectorConfigWriting, Sen
         }
 
         try data.write(to: fileURL, options: [.atomic])
-    }
-}
-
-// MARK: - Удобные инициализаторы MCPServerConfigurationDraft для тестов и маппинга секретов
-
-extension MCPServerConfigurationDraft {
-    public init(
-        id: String,
-        scope: HarnessScope,
-        transport: HarnessMCPTransportKind,
-        secretEnvMappings: [String: String] = [:]
-    ) {
-        self.init(
-            serverKey: id,
-            scope: scope,
-            transport: transport,
-            envKeyNames: Array(secretEnvMappings.keys).sorted()
-        )
     }
 }

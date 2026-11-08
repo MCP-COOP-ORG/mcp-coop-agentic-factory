@@ -29,8 +29,9 @@ public actor MCPSandboxStdioTransport: Transport {
     private let scopedServerSecrets: [String: String]
 
     private var channel: SandboxStreamingProcessChannel?
-    private var innerTransport: StdioTransport?
-    private var innerStream: AsyncThrowingStream<Data, Swift.Error>?
+    private var stdioTransport: StdioTransport?
+    private var messageStream: AsyncThrowingStream<Data, Swift.Error>?
+    private var cachedStderrLines: [String] = []
     private var isConnected: Bool = false
 
     public init(
@@ -67,16 +68,22 @@ public actor MCPSandboxStdioTransport: Transport {
             allowedRoots: allowedRoots,
             scopedServerSecrets: scopedServerSecrets
         )
-        self.channel = runningChannel
-
-        let stdio = StdioTransport(
+        let innerTransport = StdioTransport(
             input: runningChannel.stdoutReadDescriptor,
             output: runningChannel.stdinWriteDescriptor,
             logger: logger
         )
-        try await stdio.connect()
-        self.innerTransport = stdio
-        self.innerStream = await stdio.receive()
+        do {
+            try await innerTransport.connect()
+        } catch {
+            await runningChannel.terminate()
+            throw error
+        }
+
+        self.channel = runningChannel
+        self.stdioTransport = innerTransport
+        self.messageStream = await innerTransport.receive()
+        self.cachedStderrLines = []
         self.isConnected = true
         logger.debug("MCPSandboxStdioTransport connected successfully")
     }
@@ -84,41 +91,49 @@ public actor MCPSandboxStdioTransport: Transport {
     public func disconnect() async {
         guard isConnected else { return }
         isConnected = false
-        innerStream = nil
 
-        if let innerTransport {
-            await innerTransport.disconnect()
-            self.innerTransport = nil
+        if let channel {
+            cachedStderrLines = channel.recentStderrLines()
+        }
+        if let stdioTransport {
+            await stdioTransport.disconnect()
+            self.stdioTransport = nil
         }
         if let channel {
             await channel.terminate()
             self.channel = nil
         }
+        messageStream = nil
         logger.debug("MCPSandboxStdioTransport disconnected")
     }
 
     // MARK: - Передача и приём сообщений
 
     public func send(_ data: Data) async throws {
-        guard isConnected, let innerTransport else {
+        guard isConnected, let stdioTransport else {
             throw MCPError.transportError(Errno(rawValue: ENOTCONN))
         }
-        try await innerTransport.send(data)
+        try await stdioTransport.send(data)
     }
 
     public func receive() -> AsyncThrowingStream<Data, Swift.Error> {
-        guard let innerStream else {
+        guard isConnected, let messageStream else {
             return AsyncThrowingStream { continuation in
-                continuation.finish(throwing: MCPError.transportError(Errno(rawValue: ENOTCONN)))
+                continuation.finish(throwing: MCPError.connectionClosed)
             }
         }
-        return innerStream
+        return messageStream
     }
 
     // MARK: - Диагностика
 
     /// Возвращает кольцевой буфер недавних строк `stderr` дочернего процесса.
     public func recentStderrLines() -> [String] {
-        channel?.recentStderrLines() ?? []
+        if let channel {
+            let liveLines = channel.recentStderrLines()
+            cachedStderrLines = liveLines
+            return liveLines
+        }
+        return cachedStderrLines
     }
 }

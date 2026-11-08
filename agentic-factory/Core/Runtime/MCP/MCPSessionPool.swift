@@ -8,6 +8,7 @@
 import Foundation
 import Logging
 import MCP
+import Synchronization
 
 // MARK: - Пул живых клиентских сессий MCP (MCPSessionPool)
 
@@ -27,10 +28,22 @@ public actor MCPSessionPool: MCPSessionPooling {
         static let emptyResourcePrefix = "Empty resource response for '"
         static let emptyResourceSuffix = "'"
         static let newlineSeparator = "\n"
-        static let emptyJSONObject = "{}"
+        static let imagePlaceholderPrefix = "[Image: "
+        static let imageBase64CharsInfix = ", "
+        static let imagePlaceholderSuffix = " base64 chars]"
+        static let audioPlaceholderPrefix = "[Audio: "
+        static let resourcePlaceholderPrefix = "[Resource: "
+        static let resourceLinkPlaceholderPrefix = "[ResourceLink: "
+        static let bracketClose = "]"
+        static let handshakeTimeoutErrorPrefix = "MCP handshake timed out after "
+        static let toolCallTimeoutErrorPrefix = "MCP operation timed out after "
+        static let millisecondsSuffix = " ms"
     }
 
     private let keychain: any MCPKeychainStoring
+    private let schemaAdapter = MCPToolSchemaAdapter()
+    private let handshakeTimeoutMilliseconds: Int
+    private let toolCallTimeoutMilliseconds: Int
     private var activeRoots: [URL] = []
     private var sessions: [String: (client: Client, transport: any Transport)] = [:]
     private var snapshots: [String: MCPServerSessionSnapshot] = [:]
@@ -38,9 +51,13 @@ public actor MCPSessionPool: MCPSessionPooling {
 
     public init(
         keychain: any MCPKeychainStoring,
+        handshakeTimeoutMilliseconds: Int = SandboxTokens.mcpHandshakeTimeoutMilliseconds,
+        toolCallTimeoutMilliseconds: Int = SandboxTokens.mcpToolCallTimeoutMilliseconds,
         escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)? = nil
     ) {
         self.keychain = keychain
+        self.handshakeTimeoutMilliseconds = handshakeTimeoutMilliseconds
+        self.toolCallTimeoutMilliseconds = toolCallTimeoutMilliseconds
         self.escalationHandler = escalationHandler
     }
 
@@ -77,7 +94,13 @@ public actor MCPSessionPool: MCPSessionPooling {
         workspaceAuthority: WorkspaceAuthority?
     ) async -> MCPServerSessionSnapshot {
         guard case let .mcpServer(transportKind, envKeys) = server.payload else {
-            let snap = MCPServerSessionSnapshot(serverID: server.id, serverTitle: server.title, scope: server.scope, transport: .stdio(command: "", args: []), status: .error(message: "Not an MCP server entity"))
+            let snap = MCPServerSessionSnapshot(
+                serverID: server.id,
+                serverTitle: server.title,
+                scope: server.scope,
+                transport: .stdio(command: "", args: []),
+                status: .error(message: Tokens.notMCPServerError)
+            )
             snapshots[server.id] = snap
             return snap
         }
@@ -85,8 +108,12 @@ public actor MCPSessionPool: MCPSessionPooling {
         let missingKeys = envKeys.filter { (try? keychain.loadServerSecret(serverID: server.id, keyName: $0))?.isEmpty ?? true }
         if !missingKeys.isEmpty {
             let snap = MCPServerSessionSnapshot(
-                serverID: server.id, serverTitle: server.title, scope: server.scope, transport: transportKind, requiredEnvKeys: envKeys,
-                status: .authRequired(reason: "Missing secrets in Keychain: \(missingKeys.joined(separator: ", "))")
+                serverID: server.id,
+                serverTitle: server.title,
+                scope: server.scope,
+                transport: transportKind,
+                requiredEnvKeys: envKeys,
+                status: .authRequired(reason: "\(Tokens.missingSecretsPrefix)\(missingKeys.joined(separator: Tokens.commaSeparator))")
             )
             snapshots[server.id] = snap
             return snap
@@ -98,16 +125,37 @@ public actor MCPSessionPool: MCPSessionPooling {
         switch transportKind {
         case let .stdio(command, args):
             guard let authority = workspaceAuthority else {
-                let snap = MCPServerSessionSnapshot(serverID: server.id, serverTitle: server.title, scope: server.scope, transport: transportKind, requiredEnvKeys: envKeys, status: .error(message: "WorkspaceAuthority required for local Stdio server"))
+                let snap = MCPServerSessionSnapshot(
+                    serverID: server.id,
+                    serverTitle: server.title,
+                    scope: server.scope,
+                    transport: transportKind,
+                    requiredEnvKeys: envKeys,
+                    status: .error(message: Tokens.authorityRequiredError)
+                )
                 snapshots[server.id] = snap
                 return snap
             }
             let secrets = keychain.loadConfiguredSecrets(for: server.id, keyNames: envKeys)
-            transport = MCPSandboxStdioTransport(executablePath: command, arguments: args, workingDirectoryURL: authority.rootDirectoryURL, authority: authority, allowedRoots: activeRoots, scopedServerSecrets: secrets)
+            transport = MCPSandboxStdioTransport(
+                executablePath: command,
+                arguments: args,
+                workingDirectoryURL: authority.rootDirectoryURL,
+                authority: authority,
+                allowedRoots: activeRoots,
+                scopedServerSecrets: secrets
+            )
 
         case let .streamableHTTP(urlStr):
             guard let url = URL(string: urlStr) else {
-                let snap = MCPServerSessionSnapshot(serverID: server.id, serverTitle: server.title, scope: server.scope, transport: transportKind, requiredEnvKeys: envKeys, status: .error(message: "Invalid server URL: \(urlStr)"))
+                let snap = MCPServerSessionSnapshot(
+                    serverID: server.id,
+                    serverTitle: server.title,
+                    scope: server.scope,
+                    transport: transportKind,
+                    requiredEnvKeys: envKeys,
+                    status: .error(message: "\(Tokens.invalidServerURLPrefix)\(urlStr)")
+                )
                 snapshots[server.id] = snap
                 return snap
             }
@@ -141,46 +189,69 @@ public actor MCPSessionPool: MCPSessionPooling {
         }
 
         do {
-            try await client.connect(transport: transport)
-            let (tools, _) = try await client.listTools()
-            let (resources, _) = (try? await client.listResources()) ?? ([], nil)
+            let handshakeTimeoutMs = handshakeTimeoutMilliseconds
+            let (tools, resources) = try await Self.withBoundedTimeout(
+                milliseconds: handshakeTimeoutMs,
+                timeoutMessage: "\(Tokens.handshakeTimeoutErrorPrefix)\(handshakeTimeoutMs)\(Tokens.millisecondsSuffix)",
+                onTimeout: {
+                    await client.disconnect()
+                    await transport.disconnect()
+                }
+            ) {
+                _ = try await client.connect(transport: transport)
+                let (listedTools, _) = try await client.listTools()
+                let (listedResources, _) = (try? await client.listResources()) ?? ([], nil)
+                return (listedTools, listedResources)
+            }
 
             let discoveredTools = tools.map { tool in
-                let hints = MCPToolAnnotationHints(
-                    readOnlyHint: tool.annotations.readOnlyHint ?? false,
-                    destructiveHint: tool.annotations.destructiveHint ?? false,
-                    idempotentHint: tool.annotations.idempotentHint ?? false,
-                    openWorldHint: tool.annotations.openWorldHint ?? true
+                schemaAdapter.makeDiscoveredDescriptor(
+                    from: tool,
+                    serverID: server.id,
+                    serverTitle: server.title
                 )
-                let schemaJSON = (try? String(data: JSONEncoder().encode(tool.inputSchema), encoding: .utf8)) ?? Tokens.emptyJSONObject
-                return MCPDiscoveredToolDescriptor(serverID: server.id, serverTitle: server.title, toolName: tool.name, description: tool.description ?? "", inputSchemaJSON: schemaJSON, annotations: hints)
             }
             let discoveredResources = resources.map { res in
-                MCPDiscoveredResourceDescriptor(serverID: server.id, serverTitle: server.title, uri: res.uri, name: res.name, description: res.description, mimeType: res.mimeType)
+                MCPDiscoveredResourceDescriptor(
+                    serverID: server.id,
+                    serverTitle: server.title,
+                    uri: res.uri,
+                    name: res.name,
+                    description: res.description,
+                    mimeType: res.mimeType
+                )
             }
             let recentStderr = await (transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
             let snapshot = MCPServerSessionSnapshot(
-                serverID: server.id, serverTitle: server.title, scope: server.scope, transport: transportKind, requiredEnvKeys: envKeys,
+                serverID: server.id,
+                serverTitle: server.title,
+                scope: server.scope,
+                transport: transportKind,
+                requiredEnvKeys: envKeys,
                 status: .connected(toolsCount: discoveredTools.count, resourcesCount: discoveredResources.count, promptsCount: 0),
-                discoveredTools: discoveredTools, discoveredResources: discoveredResources, recentStderrLines: recentStderr
+                discoveredTools: discoveredTools,
+                discoveredResources: discoveredResources,
+                recentStderrLines: recentStderr
             )
             sessions[server.id] = (client, transport)
             snapshots[server.id] = snapshot
             return snapshot
         } catch {
             let recentStderr = await (transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
+            await client.disconnect()
             await transport.disconnect()
-            let snapshot = MCPServerSessionSnapshot(serverID: server.id, serverTitle: server.title, scope: server.scope, transport: transportKind, requiredEnvKeys: envKeys, status: .error(message: error.localizedDescription), recentStderrLines: recentStderr)
+            let snapshot = MCPServerSessionSnapshot(
+                serverID: server.id,
+                serverTitle: server.title,
+                scope: server.scope,
+                transport: transportKind,
+                requiredEnvKeys: envKeys,
+                status: .error(message: error.localizedDescription),
+                recentStderrLines: recentStderr
+            )
             snapshots[server.id] = snapshot
             return snapshot
         }
-    }
-
-    public func connectServer(
-        server: HarnessEntityDescriptor,
-        workspaceAuthority: WorkspaceAuthority? = nil
-    ) async -> MCPServerSessionSnapshot {
-        await connectOrCheckServer(server: server, workspaceAuthority: workspaceAuthority)
     }
 
     public func disconnectServer(serverID: String) async {
@@ -207,8 +278,8 @@ public actor MCPSessionPool: MCPSessionPooling {
     public func callTool(
         serverID: String, toolName: String, argumentsJSON: String, workspaceAuthority: WorkspaceAuthority?
     ) async throws -> AgentToolExecutionOutput {
-        guard let (client, _) = sessions[serverID] else {
-            throw MCPError.internalError("MCP server '\(serverID)' is not connected")
+        guard let (client, transport) = sessions[serverID] else {
+            throw MCPError.internalError("\(Tokens.notConnectedPrefix)\(serverID)\(Tokens.notConnectedSuffix)")
         }
         let args: [String: Value]? = {
             guard let data = argumentsJSON.data(using: .utf8),
@@ -216,35 +287,67 @@ public actor MCPSessionPool: MCPSessionPooling {
             return decoded
         }()
 
-        let (contents, isError) = try await client.callTool(name: toolName, arguments: args)
+        let timeoutMs = toolCallTimeoutMilliseconds
+        let (contents, isError) = try await Self.withBoundedTimeout(
+            milliseconds: timeoutMs,
+            timeoutMessage: "\(Tokens.toolCallTimeoutErrorPrefix)\(timeoutMs)\(Tokens.millisecondsSuffix)",
+            onTimeout: {
+                await client.disconnect()
+                await transport.disconnect()
+            }
+        ) {
+            try await client.callTool(name: toolName, arguments: args)
+        }
         var textBlocks: [String] = []
         for content in contents {
             switch content {
             case let .text(text, _, _):
                 textBlocks.append(text)
             case let .image(data, mimeType, _, _):
-                textBlocks.append("[Image: \(mimeType), \(data.count) base64 chars]")
+                textBlocks.append("\(Tokens.imagePlaceholderPrefix)\(mimeType)\(Tokens.imageBase64CharsInfix)\(data.count)\(Tokens.imagePlaceholderSuffix)")
             case let .audio(_, mimeType, _, _):
-                textBlocks.append("[Audio: \(mimeType)]")
+                textBlocks.append("\(Tokens.audioPlaceholderPrefix)\(mimeType)\(Tokens.bracketClose)")
             case let .resource(resource, _, _):
-                textBlocks.append(resource.text ?? resource.blob ?? "[Resource: \(resource.uri)]")
+                textBlocks.append(resource.text ?? resource.blob ?? "\(Tokens.resourcePlaceholderPrefix)\(resource.uri)\(Tokens.bracketClose)")
             case let .resourceLink(uri, name, _, _, _, _):
-                textBlocks.append("[ResourceLink: \(name) (\(uri))]")
+                textBlocks.append("\(Tokens.resourceLinkPlaceholderPrefix)\(name) (\(uri))\(Tokens.bracketClose)")
             }
         }
-        return AgentToolExecutionOutput(content: textBlocks.joined(separator: "\n"), isError: isError ?? false)
+        return AgentToolExecutionOutput(content: textBlocks.joined(separator: Tokens.newlineSeparator), isError: isError ?? false)
     }
 
     public func readResource(
         serverID: String, uri: String, workspaceAuthority: WorkspaceAuthority?
     ) async throws -> MCPResourceReadPayload {
-        guard let (client, _) = sessions[serverID] else { throw MCPError.internalError("MCP server '\(serverID)' is not connected") }
-        let contents = try await client.readResource(uri: uri)
-        guard let content = contents.first else { throw MCPError.internalError("Empty resource response for '\(uri)'") }
+        guard let (client, transport) = sessions[serverID] else {
+            throw MCPError.internalError("\(Tokens.notConnectedPrefix)\(serverID)\(Tokens.notConnectedSuffix)")
+        }
+        let timeoutMs = toolCallTimeoutMilliseconds
+        let contents = try await Self.withBoundedTimeout(
+            milliseconds: timeoutMs,
+            timeoutMessage: "\(Tokens.toolCallTimeoutErrorPrefix)\(timeoutMs)\(Tokens.millisecondsSuffix)",
+            onTimeout: {
+                await client.disconnect()
+                await transport.disconnect()
+            }
+        ) {
+            try await client.readResource(uri: uri)
+        }
+        guard let content = contents.first else {
+            throw MCPError.internalError("\(Tokens.emptyResourcePrefix)\(uri)\(Tokens.emptyResourceSuffix)")
+        }
 
         let data = content.text.map { Data($0.utf8) } ?? (content.blob.flatMap { Data(base64Encoded: $0) } ?? Data())
-        let lastComponent = URL(string: uri)?.lastPathComponent
-        let suggestedName = (lastComponent?.isEmpty == false) ? lastComponent! : "resource.bin"
+        let parsedURL = URL(string: uri)
+        let lastComponent = parsedURL?.lastPathComponent
+        let hostComponent = parsedURL?.host
+        let suggestedName: String = if let lastComponent, !lastComponent.isEmpty, lastComponent != SandboxTokens.pathSeparator {
+            lastComponent
+        } else if let hostComponent, !hostComponent.isEmpty {
+            hostComponent
+        } else {
+            Tokens.fallbackResourceFileName
+        }
         return MCPResourceReadPayload(serverID: serverID, uri: uri, suggestedFileName: suggestedName, mimeType: content.mimeType, data: data)
     }
 
@@ -268,5 +371,38 @@ public actor MCPSessionPool: MCPSessionPooling {
             kind: .urlElicitation(url: urlString, purpose: message)
         )
         return await escalationHandler(request)
+    }
+
+    /// Выполняет асинхронную операцию с жёстким таймаутом в миллисекундах, принудительно закрывая транспорт до выхода из TaskGroup.
+    private static func withBoundedTimeout<T: Sendable>(
+        milliseconds: Int,
+        timeoutMessage: String,
+        onTimeout: @escaping @Sendable () async -> Void,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        let didTimeOut = Mutex(false)
+        do {
+            return try await withThrowingTaskGroup(of: T.self) { group in
+                group.addTask {
+                    try await operation()
+                }
+                group.addTask {
+                    try await Task.sleep(for: .milliseconds(milliseconds))
+                    didTimeOut.withLock { $0 = true }
+                    await onTimeout()
+                    throw MCPError.internalError(timeoutMessage)
+                }
+                guard let firstResult = try await group.next() else {
+                    throw MCPError.internalError(timeoutMessage)
+                }
+                group.cancelAll()
+                return firstResult
+            }
+        } catch {
+            if didTimeOut.withLock({ $0 }) {
+                throw MCPError.internalError(timeoutMessage)
+            }
+            throw error
+        }
     }
 }

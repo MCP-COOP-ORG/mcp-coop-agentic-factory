@@ -54,7 +54,7 @@ struct MCPToolRoutingAndDisclosureTests {
             argumentsJSON: String,
             workspaceAuthority: WorkspaceAuthority?
         ) async throws -> AgentToolExecutionOutput {
-            AgentToolExecutionOutput(output: "Mock result for \(serverID):\(toolName)", isError: false)
+            AgentToolExecutionOutput(content: "Mock result for \(serverID):\(toolName)", isError: false)
         }
 
         func readResource(
@@ -73,6 +73,7 @@ struct MCPToolRoutingAndDisclosureTests {
         }
 
         func updateActiveRoots(_ roots: [URL]) async {}
+        func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async {}
     }
 
     // MARK: - Сценарий 1: Каталог пресетов коннекторов (AC-10)
@@ -154,10 +155,10 @@ struct MCPToolRoutingAndDisclosureTests {
 
         let writer = HarnessMCPConfigWriter()
         let draft = MCPServerConfigurationDraft(
-            id: "github",
+            serverKey: "github",
             scope: .local,
             transport: .stdio(command: "npx", args: ["-y", "@modelcontextprotocol/server-github"]),
-            secretEnvMappings: ["GITHUB_TOKEN": "GITHUB_TOKEN"]
+            envKeyNames: ["GITHUB_TOKEN"]
         )
 
         // 1. Запись конфигурации в .mcp.json
@@ -193,7 +194,12 @@ struct MCPToolRoutingAndDisclosureTests {
         }
 
         // 4. Удаление сервера через removeServer
-        try writer.removeServer(id: "github", scope: .local, projectRootURL: tempDirectory)
+        try writer.removeServer(
+            serverKey: "github",
+            scope: .local,
+            workspaceRootURL: tempDirectory,
+            homeDirectoryURL: tempDirectory
+        )
 
         let afterRemovalDescriptors = HarnessMCPConfigParser.parseConfigFile(at: targetConfigFileURL, scope: .local)
         #expect(afterRemovalDescriptors.isEmpty, "Server should be removed from configuration")
@@ -283,11 +289,11 @@ struct MCPToolRoutingAndDisclosureTests {
             from: [eagerSnapshot],
             boundServerNames: ["server_a"],
             moduleKind: .execution,
-            isExecutionNodeActive: true
+            isExecutionModuleActive: true
         )
         #expect(!eagerResult.isLazyMode)
         #expect(eagerResult.tools.count == 15)
-        #expect(eagerResult.systemPromptCatalogAppendix == nil)
+        #expect(eagerResult.availableToolsXML == nil)
 
         // Подготовка 25 инструментов (> 20, Lazy)
         var lazyTools: [MCPDiscoveredToolDescriptor] = []
@@ -316,12 +322,12 @@ struct MCPToolRoutingAndDisclosureTests {
             from: [lazySnapshot],
             boundServerNames: ["server_b"],
             moduleKind: .execution,
-            isExecutionNodeActive: true
+            isExecutionModuleActive: true
         )
         #expect(lazyResult.isLazyMode)
         #expect(lazyResult.tools.contains(where: { $0.name == MCPDomainTokens.lazyBridgeToolName }))
-        #expect(lazyResult.tools.contains(where: { $0.name == "search_mcp_tools" }))
-        let appendix = lazyResult.systemPromptCatalogAppendix ?? ""
+        #expect(lazyResult.tools.contains(where: { $0.name == MCPDomainTokens.searchToolsName }))
+        let appendix = lazyResult.availableToolsXML ?? ""
         #expect(appendix.contains("<\(MCPDomainTokens.availableMCPToolsXMLTag)>"))
         #expect(appendix.contains("server_id=\"server_b\""))
 
@@ -363,17 +369,17 @@ struct MCPToolRoutingAndDisclosureTests {
             from: [mixedSnapshot],
             boundServerNames: ["github"],
             moduleKind: .decision,
-            isExecutionNodeActive: true
+            isExecutionModuleActive: true
         )
         #expect(decResult.tools.isEmpty)
-        #expect(decResult.systemPromptCatalogAppendix == nil)
+        #expect(decResult.availableToolsXML == nil)
 
         // [THK] при активном [EXC]: доступны ТОЛЬКО readOnlySafe инструменты
         let thkActiveExecResult = compiler.compileTools(
             from: [mixedSnapshot],
             boundServerNames: ["github"],
             moduleKind: .thinking,
-            isExecutionNodeActive: true
+            isExecutionModuleActive: true
         )
         #expect(thkActiveExecResult.tools.count == 1)
         #expect(thkActiveExecResult.tools.first?.name == "mcp__github__get_issue")
@@ -383,7 +389,7 @@ struct MCPToolRoutingAndDisclosureTests {
             from: [mixedSnapshot],
             boundServerNames: ["github"],
             moduleKind: .thinking,
-            isExecutionNodeActive: false
+            isExecutionModuleActive: false
         )
         #expect(soloThkResult.tools.count == 3)
 
@@ -392,7 +398,7 @@ struct MCPToolRoutingAndDisclosureTests {
             from: [mixedSnapshot],
             boundServerNames: ["github"],
             moduleKind: .execution,
-            isExecutionNodeActive: true
+            isExecutionModuleActive: true
         )
         #expect(excResult.tools.count == 3)
 
@@ -448,6 +454,16 @@ struct MCPToolRoutingAndDisclosureTests {
         #expect(executor.canHandle(toolName: "call_mcp_tool"))
         #expect(executor.canHandle(toolName: "search_mcp_tools"))
 
+        let searchOutput = await executor.execute(
+            toolName: MCPDomainTokens.searchToolsName,
+            argumentsJSON: #"{"query":"issue"}"#,
+            moduleKind: .thinking,
+            isExecutionModuleActive: true,
+            workspaceAuthority: nil
+        )
+        #expect(!searchOutput.isError)
+        #expect(searchOutput.content == "[]")
+
         // Базовые кодинг-инструменты НЕ должны перехватываться MCP-исполнителем
         #expect(!executor.canHandle(toolName: "read_file"))
         #expect(!executor.canHandle(toolName: "write_file"))
@@ -455,5 +471,190 @@ struct MCPToolRoutingAndDisclosureTests {
         #expect(!executor.canHandle(toolName: "search_codebase"))
         #expect(!executor.canHandle(toolName: "run_command"))
         #expect(!executor.canHandle(toolName: "query_context"))
+    }
+
+    // MARK: - Сценарий 6: Гейт [THK] vs [EXC] в MCPToolCallExecutor и конвейер хуков AgentToolDispatcher (AC-5, AC-8)
+
+    private struct MockHookDispatcher: AgentHookDispatching, Sendable {
+        let allowPreToolUse: Bool
+
+        func dispatch(
+            payload: AgentHookPayload,
+            authority: WorkspaceAuthority,
+            customHooks: [AgentHookDescriptor]
+        ) async throws(SandboxExecutionError) -> [AgentHookDecision] {
+            if payload.eventKind == .preToolUse && !allowPreToolUse {
+                return [
+                    AgentHookDecision(
+                        hookID: "security-gate",
+                        eventKind: .preToolUse,
+                        verdict: .block,
+                        reason: "Blocked by test PreToolUse policy",
+                        emittedLogs: [
+                            AgentRuntimeLogRecord(level: .warning, actorTag: payload.actorTag, message: "PreToolUse blocked")
+                        ]
+                    )
+                ]
+            }
+            return [
+                AgentHookDecision(
+                    hookID: "audit-hook",
+                    eventKind: payload.eventKind,
+                    verdict: .allow,
+                    emittedLogs: [
+                        AgentRuntimeLogRecord(level: .info, actorTag: payload.actorTag, message: "Hook \(payload.eventKind.rawValue) passed")
+                    ]
+                )
+            ]
+        }
+    }
+
+    @Test("AC-5 & AC-8: MCPToolCallExecutor enforces [THK] read-only gate and executes mutating/lazy tools in [EXC]")
+    func mcpToolCallExecutorThinkingGateAndLazyBridgeExecution() async {
+        let githubSnapshot = MCPServerSessionSnapshot(
+            serverID: "github",
+            serverTitle: "GitHub",
+            scope: .local,
+            transport: .stdio(command: "echo", args: []),
+            status: .connected(toolsCount: 2, resourcesCount: 0, promptsCount: 0),
+            discoveredTools: [
+                MCPDiscoveredToolDescriptor(
+                    serverID: "github",
+                    serverTitle: "GitHub",
+                    toolName: "get_issue",
+                    description: "Read issue",
+                    annotations: MCPToolAnnotationHints(readOnlyHint: true, destructiveHint: false)
+                ),
+                MCPDiscoveredToolDescriptor(
+                    serverID: "github",
+                    serverTitle: "GitHub",
+                    toolName: "delete_repo",
+                    description: "Delete repository",
+                    annotations: MCPToolAnnotationHints(readOnlyHint: false, destructiveHint: true)
+                )
+            ]
+        )
+        let pool = MockMCPSessionPool(snapshots: ["github": githubSnapshot])
+        let executor = MCPToolCallExecutor(sessionPool: pool)
+
+        // 1. В узле [THK] при активном [EXC] read-only инструмент разрешён
+        let readOnlyThk = await executor.execute(
+            toolName: "mcp__github__get_issue",
+            argumentsJSON: #"{"issue_number":42}"#,
+            moduleKind: .thinking,
+            isExecutionModuleActive: true,
+            workspaceAuthority: nil
+        )
+        #expect(!readOnlyThk.isError)
+        #expect(readOnlyThk.content == "Mock result for github:get_issue")
+
+        // 2. В узле [THK] при активном [EXC] мутирующий/деструктивный инструмент блокируется гейтом
+        let destructiveThk = await executor.execute(
+            toolName: "mcp__github__delete_repo",
+            argumentsJSON: #"{"repo":"agentic-factory"}"#,
+            moduleKind: .thinking,
+            isExecutionModuleActive: true,
+            workspaceAuthority: nil
+        )
+        #expect(destructiveThk.isError)
+        #expect(destructiveThk.content.contains("blocked in [THK]"))
+
+        // 3. В узле [EXC] мутирующий инструмент выполняется успешно
+        let destructiveExc = await executor.execute(
+            toolName: "mcp__github__delete_repo",
+            argumentsJSON: #"{"repo":"agentic-factory"}"#,
+            moduleKind: .execution,
+            isExecutionModuleActive: true,
+            workspaceAuthority: nil
+        )
+        #expect(!destructiveExc.isError)
+        #expect(destructiveExc.content == "Mock result for github:delete_repo")
+
+        // 4. Ленивый мост call_mcp_tool также блокирует мутацию в [THK] и разрешает в [EXC]
+        let lazyBlockedThk = await executor.execute(
+            toolName: MCPDomainTokens.lazyBridgeToolName,
+            argumentsJSON: #"{"server_id":"github","tool_name":"delete_repo","arguments":{"repo":"test"}}"#,
+            moduleKind: .thinking,
+            isExecutionModuleActive: true,
+            workspaceAuthority: nil
+        )
+        #expect(lazyBlockedThk.isError)
+
+        let lazyAllowedExc = await executor.execute(
+            toolName: MCPDomainTokens.lazyBridgeToolName,
+            argumentsJSON: #"{"server_id":"github","tool_name":"delete_repo","arguments":{"repo":"test"}}"#,
+            moduleKind: .execution,
+            isExecutionModuleActive: true,
+            workspaceAuthority: nil
+        )
+        #expect(!lazyAllowedExc.isError)
+        #expect(lazyAllowedExc.content == "Mock result for github:delete_repo")
+    }
+
+    @Test("AC-8: AgentToolDispatcher routes MCP tools through PreToolUse and PostToolUse hooks and summarizes call_mcp_tool")
+    func agentToolDispatcherMCPHookPipeline() async throws {
+        let tempDir = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testTempPrefix)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let authority = WorkspaceAuthority(
+            sessionID: Self.testSessionID,
+            mode: .scratch(sessionID: Self.testSessionID),
+            rootDirectoryURL: tempDir
+        )
+        let context = AgentToolExecutionContext(
+            sessionID: Self.testSessionID,
+            actorTag: .mainAgent,
+            workspaceAuthority: authority,
+            activeModuleKind: .execution,
+            isExecutionModuleActive: true
+        )
+        let githubSnapshot = MCPServerSessionSnapshot(
+            serverID: "github",
+            serverTitle: "GitHub",
+            scope: .local,
+            transport: .stdio(command: "echo", args: []),
+            status: .connected(toolsCount: 1, resourcesCount: 0, promptsCount: 0),
+            discoveredTools: [
+                MCPDiscoveredToolDescriptor(
+                    serverID: "github",
+                    serverTitle: "GitHub",
+                    toolName: "get_issue",
+                    description: "Read issue",
+                    annotations: MCPToolAnnotationHints(readOnlyHint: true, destructiveHint: false)
+                )
+            ]
+        )
+        let pool = MockMCPSessionPool(snapshots: ["github": githubSnapshot])
+        let mcpExecutor = MCPToolCallExecutor(sessionPool: pool)
+
+        // 1. Сценарий разрешённого вызова через PreToolUse + PostToolUse
+        let allowingDispatcher = AgentToolDispatcher(
+            executors: [],
+            hookDispatcher: MockHookDispatcher(allowPreToolUse: true),
+            mcpToolExecutor: mcpExecutor
+        )
+        let lazyCall = AgentToolCall(
+            id: "call-lazy-1",
+            toolName: MCPDomainTokens.lazyBridgeToolName,
+            argumentsJSON: #"{"server_id":"github","tool_name":"get_issue","arguments":{"number":1}}"#
+        )
+        #expect(allowingDispatcher.summarizeArguments(for: lazyCall) == "github:get_issue")
+
+        let allowedOutcome = await allowingDispatcher.dispatch(call: lazyCall, context: context)
+        #expect(!allowedOutcome.result.isError)
+        #expect(allowedOutcome.result.content == "Mock result for github:get_issue")
+        #expect(allowedOutcome.argumentSummary == "github:get_issue")
+        #expect(allowedOutcome.emittedLogs.contains(where: { $0.message.contains("Hook pre_tool_use passed") }))
+        #expect(allowedOutcome.emittedLogs.contains(where: { $0.message.contains("Hook post_tool_use passed") }))
+
+        // 2. Сценарий блокировки вызова хуком PreToolUse
+        let blockingDispatcher = AgentToolDispatcher(
+            executors: [],
+            hookDispatcher: MockHookDispatcher(allowPreToolUse: false),
+            mcpToolExecutor: mcpExecutor
+        )
+        let blockedOutcome = await blockingDispatcher.dispatch(call: lazyCall, context: context)
+        #expect(blockedOutcome.result.isError)
+        #expect(blockedOutcome.result.content.contains("Tool execution blocked by PreToolUse hook"))
     }
 }

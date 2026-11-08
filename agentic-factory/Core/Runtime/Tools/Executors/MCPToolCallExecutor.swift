@@ -7,13 +7,9 @@
 
 import Foundation
 
-/// Исполнитель вызовов MCP-инструментов (прямых `mcp__<server>__<tool>` и ленивых `call_mcp_tool`) (`AC-1`, `AC-5`, `AC-6`).
+/// Исполнитель вызовов MCP-инструментов (прямых `mcp__<server>__<tool>`, ленивых `call_mcp_tool` и поиска `search_mcp_tools`) (`AC-1`, `AC-5`, `AC-6`).
 nonisolated public struct MCPToolCallExecutor: Sendable {
     private enum Tokens {
-        static let paramServerID = "server_id"
-        static let paramToolName = "tool_name"
-        static let paramArgumentsJSON = "arguments_json"
-        static let searchToolsName = "search_mcp_tools"
         static let invalidBridgeArgumentsError = "Invalid arguments for call_mcp_tool: required 'server_id', 'tool_name', 'arguments_json'."
         static let invalidNamespacedToolNameError = "Invalid MCP namespaced tool name format. Expected 'mcp__<server>__<tool>'."
 
@@ -23,15 +19,20 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
     }
 
     private let sessionPool: any MCPSessionPooling
+    private let disclosureCompiler: MCPProgressiveDisclosureCompiler
 
-    public init(sessionPool: any MCPSessionPooling) {
+    public init(
+        sessionPool: any MCPSessionPooling,
+        disclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler()
+    ) {
         self.sessionPool = sessionPool
+        self.disclosureCompiler = disclosureCompiler
     }
 
     /// Проверяет, относится ли данный инструмент к контуру MCP (прямой `mcp__...`, ленивый `call_mcp_tool` или `search_mcp_tools`).
     public func canHandle(toolName: String) -> Bool {
         toolName == MCPDomainTokens.lazyBridgeToolName
-            || toolName == Tokens.searchToolsName
+            || toolName == MCPDomainTokens.searchToolsName
             || toolName.hasPrefix(MCPDomainTokens.toolNamePrefix)
     }
 
@@ -43,6 +44,10 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         isExecutionModuleActive: Bool,
         workspaceAuthority: WorkspaceAuthority?
     ) async -> AgentToolExecutionOutput {
+        if toolName == MCPDomainTokens.searchToolsName {
+            return await executeSearchTool(from: argumentsJSON)
+        }
+
         let parsedTarget: (serverID: String, toolName: String, innerArgsJSON: String)?
         if toolName == MCPDomainTokens.lazyBridgeToolName {
             parsedTarget = parseLazyBridgeCall(from: argumentsJSON)
@@ -54,7 +59,7 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
             let errorText = toolName == MCPDomainTokens.lazyBridgeToolName
                 ? Tokens.invalidBridgeArgumentsError
                 : Tokens.invalidNamespacedToolNameError
-            return AgentToolExecutionOutput(output: errorText, isError: true)
+            return AgentToolExecutionOutput(content: errorText, isError: true)
         }
 
         // Проверка гейта [THK]: блокировка мутирующих инструментов при активном [EXC] (AC-5)
@@ -62,7 +67,7 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
             let isAllowed = await isToolAllowedInThinking(serverID: target.serverID, toolName: target.toolName)
             if !isAllowed {
                 let reason = Tokens.thinkingGateBlockedError(toolName: target.toolName, serverID: target.serverID)
-                return AgentToolExecutionOutput(output: reason, isError: true)
+                return AgentToolExecutionOutput(content: reason, isError: true)
             }
         }
 
@@ -74,7 +79,7 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
                 workspaceAuthority: workspaceAuthority
             )
         } catch {
-            return AgentToolExecutionOutput(output: error.localizedDescription, isError: true)
+            return AgentToolExecutionOutput(content: error.localizedDescription, isError: true)
         }
     }
 
@@ -96,22 +101,35 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         return AgentToolResult(
             toolCallID: call.id,
             toolName: call.toolName,
-            content: output.output,
+            content: output.content,
             isError: output.isError
         )
     }
 
     // MARK: - Приватные методы разрешения вызовов и проверки аннотаций
 
+    private func executeSearchTool(from argumentsJSON: String) async -> AgentToolExecutionOutput {
+        let dict = (try? AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)) ?? [:]
+        let query = (dict[MCPDomainTokens.searchQueryParam] as? String) ?? ""
+        let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String
+        let snapshots = Array(await sessionPool.currentSnapshots().values)
+        let jsonResult = disclosureCompiler.executeSearchMCPToolsJSON(
+            query: query,
+            serverID: serverID,
+            in: snapshots
+        )
+        return AgentToolExecutionOutput(content: jsonResult, isError: false)
+    }
+
     private func parseLazyBridgeCall(from argumentsJSON: String) -> (String, String, String)? {
         guard let data = argumentsJSON.data(using: .utf8),
               let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let serverID = dict[Tokens.paramServerID] as? String,
-              let toolName = dict[Tokens.paramToolName] as? String else {
+              let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String,
+              let toolName = dict[MCPDomainTokens.lazyBridgeToolNameParam] as? String else {
             return nil
         }
 
-        let rawInner = dict[Tokens.paramArgumentsJSON]
+        let rawInner = dict[MCPDomainTokens.lazyBridgeArgumentsJSONParam]
         let innerArgsJSON: String
         if let stringArgs = rawInner as? String {
             innerArgsJSON = stringArgs
@@ -130,16 +148,9 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         toolName: String,
         argumentsJSON: String
     ) async -> (String, String, String)? {
-        guard toolName.hasPrefix(MCPDomainTokens.toolNamePrefix) else {
+        guard let (serverSlug, actualToolName) = MCPToolSchemaAdapter.parseNamespacedToolName(toolName) else {
             return nil
         }
-        let stripped = String(toolName.dropFirst(MCPDomainTokens.toolNamePrefix.count))
-        let parts = stripped.components(separatedBy: MCPDomainTokens.toolNameSeparator)
-        guard parts.count >= 2 else {
-            return nil
-        }
-        let serverSlug = parts[0]
-        let actualToolName = parts.dropFirst().joined(separator: MCPDomainTokens.toolNameSeparator)
 
         let snapshots = await sessionPool.currentSnapshots()
         let matchingSnapshot = snapshots.values.first { snapshot in

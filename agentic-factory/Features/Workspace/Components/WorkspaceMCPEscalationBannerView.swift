@@ -13,7 +13,6 @@ struct WorkspaceMCPEscalationBannerView: View {
         static let commaSeparator = ", "
         static let colonSeparator = ": "
         static let arrowSeparator = " → "
-        static let maxLines = 2
     }
 
     let request: MCPUserEscalationRequest
@@ -54,7 +53,7 @@ struct WorkspaceMCPEscalationBannerView: View {
                 Text(descriptionText)
                     .font(theme.typography.tileTag)
                     .foregroundStyle(theme.textSecondary)
-                    .lineLimit(Tokens.maxLines)
+                    .lineLimit(theme.dimensions.workspace.mcpEscalationBannerMaxLines)
             }
 
             Spacer(minLength: tileMetrics.rowHorizontalPadding)

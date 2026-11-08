@@ -56,6 +56,10 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let mcpStderrRingBufferMaxLines: Int = 40
     /// Грейс-период в миллисекундах между `SIGTERM` и `SIGKILL` при остановке долгоживущего MCP-подпроцесса.
     public static let mcpProcessShutdownGraceMilliseconds: Int = 400
+    /// Интервал опроса завершения MCP-подпроцесса в миллисекундах перед принудительным `SIGKILL`.
+    public static let mcpProcessTerminationPollMilliseconds: Int = 25
+    /// Wildcard-токен разрешения исходящих сетевых хостов в профиле Seatbelt для MCP-серверов.
+    public static let wildcardHostname = "*"
 
     // MARK: - Каталоги и файлы обнаружения харнеса (`Global` + `Local` — AC-1, AC-2, AC-3, AC-4)
 

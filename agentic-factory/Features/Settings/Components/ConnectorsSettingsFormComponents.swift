@@ -21,18 +21,7 @@ struct ConnectorServerRowView: View {
     }
 
     private var statusColor: Color {
-        switch status {
-        case .connected:
-            return theme.statusSuccess
-        case .authRequired:
-            return theme.statusWarning
-        case .error:
-            return theme.statusError
-        case .connecting:
-            return theme.statusInfo
-        case .disconnected:
-            return theme.textMuted
-        }
+        theme.mcpStatusColor(for: status)
     }
 
     private var statusIcon: String {
@@ -52,7 +41,7 @@ struct ConnectorServerRowView: View {
 
     private var toolsCountBadge: String? {
         guard let snapshot, !snapshot.discoveredTools.isEmpty else { return nil }
-        return "\(MCPDomainTokens.toolsTagLabel) (\(snapshot.discoveredTools.count))"
+        return "\(AppStrings.mcpToolsTagLabel) (\(snapshot.discoveredTools.count))"
     }
 
     var body: some View {
@@ -88,7 +77,7 @@ struct ConnectorServerRowView: View {
                     }
                 }
 
-                Text(status.shortBadgeText)
+                Text(AppStrings.mcpStatusBadge(for: status))
                     .font(theme.typography.tileTag)
                     .foregroundStyle(statusColor)
             }
@@ -122,12 +111,6 @@ struct ConnectorServerRowView: View {
 
 /// Горизонтальная витрина карточек популярных пресетов MCP (`AC-10`).
 struct ConnectorPresetChipsBarView: View {
-    private enum Metrics {
-        static let cardWidth: CGFloat = 220
-        static let cardHeight: CGFloat = 110
-        static let summaryLineLimit: Int = 2
-    }
-
     let presets: [MCPConnectorPresetDescriptor]
     let onSelectPreset: (MCPConnectorPresetDescriptor) -> Void
 
@@ -150,10 +133,10 @@ struct ConnectorPresetChipsBarView: View {
                                     .foregroundStyle(theme.textPrimary)
                             }
 
-                            Text(preset.summary)
+                            Text(AppStrings.settingsConnectorPresetSummary(for: preset))
                                 .font(theme.typography.tileTag)
                                 .foregroundStyle(theme.textSecondary)
-                                .lineLimit(Metrics.summaryLineLimit)
+                                .lineLimit(settingsMetrics.connectorPresetSummaryLineLimit)
                                 .multilineTextAlignment(.leading)
 
                             HStack {
@@ -169,7 +152,11 @@ struct ConnectorPresetChipsBarView: View {
                             }
                         }
                         .padding(settingsMetrics.modelFormFieldSpacing)
-                        .frame(width: Metrics.cardWidth, height: Metrics.cardHeight, alignment: .topLeading)
+                        .frame(
+                            width: settingsMetrics.connectorPresetCardWidth,
+                            height: settingsMetrics.connectorPresetCardHeight,
+                            alignment: .topLeading
+                        )
                         .background(theme.surfaceSidebar)
                         .clipShape(RoundedRectangle(cornerRadius: settingsMetrics.cardCornerRadius, style: .continuous))
                         .overlay(

@@ -10,12 +10,8 @@ import SwiftUI
 /// Всплывающее окно быстрой настройки, проверки статуса и ввода секретов для выбранного MCP-сервера (`AC-11`).
 struct WorkspaceMCPServerPopoverView: View {
     private enum Tokens {
-        static let readOnlyBadge = "[Read-Only]"
-        static let destructiveBadge = "[Destructive]"
         static let stderrLabel = "stderr"
         static let newline = "\n"
-        static let maxStderrLines = 3
-        static let toolsListMaxHeight: CGFloat = 120
     }
 
     let descriptor: HarnessEntityDescriptor
@@ -35,13 +31,7 @@ struct WorkspaceMCPServerPopoverView: View {
     private var status: MCPServerRuntimeStatus { snapshot?.status ?? .disconnected }
 
     private var statusColor: Color {
-        switch status {
-        case .connected: return theme.statusSuccess
-        case .authRequired: return theme.statusWarning
-        case .error: return theme.statusError
-        case .connecting: return theme.statusInfo
-        case .disconnected: return theme.textMuted
-        }
+        theme.mcpStatusColor(for: status)
     }
 
     var body: some View {
@@ -89,7 +79,7 @@ struct WorkspaceMCPServerPopoverView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPPopoverHeader)
 
             HStack(spacing: tileMetrics.topRowItemSpacing) {
-                Text(status.shortBadgeText)
+                Text(AppStrings.mcpStatusBadge(for: status))
                     .font(theme.typography.tileTag)
                     .foregroundStyle(statusColor)
                     .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPPopoverStatusBadge)
@@ -106,7 +96,7 @@ struct WorkspaceMCPServerPopoverView: View {
     private var discoveredToolsSection: some View {
         let tileMetrics = theme.dimensions.tile
         return VStack(alignment: .leading, spacing: tileMetrics.tagVerticalSpacing) {
-            Text(MCPDomainTokens.toolsTagLabel)
+            Text(AppStrings.mcpToolsTagLabel)
                 .font(theme.typography.tileTag)
                 .foregroundStyle(theme.textSecondary)
             if let tools = snapshot?.discoveredTools, !tools.isEmpty {
@@ -119,11 +109,11 @@ struct WorkspaceMCPServerPopoverView: View {
                                     .foregroundStyle(theme.textPrimary)
                                 Spacer()
                                 if tool.annotations.readOnlyHint {
-                                    Text(Tokens.readOnlyBadge)
+                                    Text(AppStrings.mcpReadOnlyBadge)
                                         .font(theme.typography.tileTag)
                                         .foregroundStyle(theme.statusSuccess)
                                 } else if tool.annotations.destructiveHint {
-                                    Text(Tokens.destructiveBadge)
+                                    Text(AppStrings.mcpDestructiveBadge)
                                         .font(theme.typography.tileTag)
                                         .foregroundStyle(theme.statusError)
                                 }
@@ -131,9 +121,9 @@ struct WorkspaceMCPServerPopoverView: View {
                         }
                     }
                 }
-                .frame(maxHeight: Tokens.toolsListMaxHeight)
+                .frame(maxHeight: theme.dimensions.workspace.mcpPopoverToolsListMaxHeight)
             } else {
-                Text(MCPDomainTokens.statusDisconnectedBadge)
+                Text(AppStrings.mcpStatusBadge(for: .disconnected))
                     .font(theme.typography.tileTag)
                     .foregroundStyle(theme.textMuted)
             }
@@ -157,7 +147,8 @@ struct WorkspaceMCPServerPopoverView: View {
     }
 
     private func stderrSection(_ lines: [String]) -> some View {
-        let tailText = lines.suffix(Tokens.maxStderrLines).joined(separator: Tokens.newline)
+        let maxLines = theme.dimensions.workspace.mcpPopoverMaxStderrLines
+        let tailText = lines.suffix(maxLines).joined(separator: Tokens.newline)
         return VStack(alignment: .leading, spacing: theme.dimensions.tile.tagVerticalSpacing) {
             Text(Tokens.stderrLabel)
                 .font(theme.typography.tileTag)
@@ -165,7 +156,7 @@ struct WorkspaceMCPServerPopoverView: View {
             Text(tailText)
                 .font(theme.typography.tileTag)
                 .foregroundStyle(theme.textMuted)
-                .lineLimit(Tokens.maxStderrLines)
+                .lineLimit(maxLines)
         }
     }
 

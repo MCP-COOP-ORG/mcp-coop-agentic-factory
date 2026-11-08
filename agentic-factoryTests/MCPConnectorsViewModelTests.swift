@@ -15,7 +15,51 @@ import Testing
 @MainActor
 struct MCPConnectorsViewModelTests {
 
-    // MARK: - Тестовые фикстуры дескрипторов харнеса и серверов MCP
+    // MARK: - Тестовые фикстуры снимков и дескрипторов харнеса (только в тестовом таргете)
+
+    private static func makeReadySnapshot(serverID: String, toolsCount: Int = 4, title: String = "TestServer") -> MCPServerSessionSnapshot {
+        let tools = (1...toolsCount).map {
+            MCPDiscoveredToolDescriptor(serverID: serverID, serverTitle: title, toolName: "tool_\($0)", description: "Mock \($0)")
+        }
+        return MCPServerSessionSnapshot(
+            serverID: serverID,
+            serverTitle: title,
+            scope: .global,
+            transport: .stdio(command: "test", args: []),
+            status: .connected(toolsCount: toolsCount, resourcesCount: 0, promptsCount: 0),
+            discoveredTools: tools
+        )
+    }
+
+    private static func makeNeedsAuthSnapshot(serverID: String, title: String = "TestServer") -> MCPServerSessionSnapshot {
+        MCPServerSessionSnapshot(
+            serverID: serverID,
+            serverTitle: title,
+            scope: .global,
+            transport: .stdio(command: "test", args: []),
+            status: .authRequired(reason: "Auth required")
+        )
+    }
+
+    private static func makeConnectingSnapshot(serverID: String, title: String = "TestServer") -> MCPServerSessionSnapshot {
+        MCPServerSessionSnapshot(
+            serverID: serverID,
+            serverTitle: title,
+            scope: .global,
+            transport: .stdio(command: "test", args: []),
+            status: .connecting
+        )
+    }
+
+    private static func makeFailedSnapshot(serverID: String, title: String = "TestServer", message: String = "Process failed") -> MCPServerSessionSnapshot {
+        MCPServerSessionSnapshot(
+            serverID: serverID,
+            serverTitle: title,
+            scope: .global,
+            transport: .stdio(command: "test", args: []),
+            status: .error(message: message)
+        )
+    }
 
     private static func makeSampleHarnessCatalog() -> HarnessCatalogSnapshot {
         let server1 = HarnessEntityDescriptor(
@@ -128,11 +172,11 @@ struct MCPConnectorsViewModelTests {
         viewModel.applyHarnessCatalog(catalog)
 
         // Формируем 4 снимка с различными статусами рантайма
-        let snapshots: [String: MCPServerRuntimeSnapshot] = [
-            "mcp-server-github": .ready(serverID: "mcp-server-github", toolsCount: 4, title: "github"),
-            "mcp-server-postgres": .needsAuth(serverID: "mcp-server-postgres", title: "postgres"),
-            "mcp-server-slack": .connecting(serverID: "mcp-server-slack", title: "slack"),
-            "mcp-server-linear": .failed(serverID: "mcp-server-linear", title: "linear", message: "Connection refused")
+        let snapshots: [String: MCPServerSessionSnapshot] = [
+            "mcp-server-github": Self.makeReadySnapshot(serverID: "mcp-server-github", toolsCount: 4, title: "github"),
+            "mcp-server-postgres": Self.makeNeedsAuthSnapshot(serverID: "mcp-server-postgres", title: "postgres"),
+            "mcp-server-slack": Self.makeConnectingSnapshot(serverID: "mcp-server-slack", title: "slack"),
+            "mcp-server-linear": Self.makeFailedSnapshot(serverID: "mcp-server-linear", title: "linear", message: "Connection refused")
         ]
 
         viewModel.applyMCPServerSnapshots(snapshots)
@@ -204,12 +248,12 @@ struct MCPConnectorsViewModelTests {
         #expect(initialMCPEnabled == true)
 
         viewModel.handleHarnessTileSingleClick(mcpTile)
-        #expect(viewModel.activeMCPPopoverTileID == mcpTile.id)
+        #expect(viewModel.activeMCPPopoverServerID == mcpTile.id)
 
         let mcpTileAfterClick = viewModel.activeSession.harnessItems.first(where: { $0.id == mcpTile.id })
         #expect(mcpTileAfterClick?.isEnabled == initialMCPEnabled)
 
-        // 2. Одиночный клик по плитке навыка (skill) переключает isEnabled и сбрасывает activeMCPPopoverTileID
+        // 2. Одиночный клик по плитке навыка (skill) переключает isEnabled и сбрасывает activeMCPPopoverServerID
         guard let skillTile = viewModel.activeSession.harnessItems.first(where: { $0.id == "skill-clean-arch" }) else {
             Issue.record("Skill tile not found in harnessItems")
             return
@@ -218,7 +262,7 @@ struct MCPConnectorsViewModelTests {
         #expect(initialSkillEnabled == true)
 
         viewModel.handleHarnessTileSingleClick(skillTile)
-        #expect(viewModel.activeMCPPopoverTileID == nil)
+        #expect(viewModel.activeMCPPopoverServerID == nil)
 
         let skillTileAfterClick = viewModel.activeSession.harnessItems.first(where: { $0.id == skillTile.id })
         #expect(skillTileAfterClick?.isEnabled == false)
@@ -267,7 +311,7 @@ struct MCPConnectorsViewModelTests {
     func dismissPendingMCPEscalationClearsEvent() {
         let viewModel = WorkspaceViewModel()
 
-        let sampleEvent = MCPUserEscalationEvent(
+        let sampleEvent = MCPUserEscalationRequest(
             serverID: "mcp-server-github",
             serverTitle: "github",
             kind: .destructiveToolConfirmation(
@@ -352,5 +396,127 @@ struct MCPConnectorsViewModelTests {
         #expect(attachedServerID == "server-1")
         #expect(attachedURI == "github://repo/file.swift")
         #expect(viewModel.isMCPResourcePickerPresented == false)
+    }
+
+    // MARK: - 7. Интеграционные тесты WorkspaceRuntimeCoordinator+MCPConnectors (AC-9, AC-10)
+
+    private actor CoordinatorMockSessionPool: MCPSessionPooling {
+        private var storedSnapshots: [String: MCPServerSessionSnapshot] = [:]
+
+        func synchronizeCatalog(
+            servers: [HarnessEntityDescriptor],
+            workspaceAuthority: WorkspaceAuthority?
+        ) async -> [String: MCPServerSessionSnapshot] {
+            for server in servers {
+                _ = await connectOrCheckServer(server: server, workspaceAuthority: workspaceAuthority)
+            }
+            return storedSnapshots
+        }
+
+        func connectOrCheckServer(
+            server: HarnessEntityDescriptor,
+            workspaceAuthority: WorkspaceAuthority?
+        ) async -> MCPServerSessionSnapshot {
+            let snap = MCPServerSessionSnapshot(
+                serverID: server.id,
+                serverTitle: server.title,
+                scope: server.scope,
+                transport: .stdio(command: "echo", args: []),
+                status: .connected(toolsCount: 2, resourcesCount: 1, promptsCount: 0)
+            )
+            storedSnapshots[server.id] = snap
+            return snap
+        }
+
+        func disconnectServer(serverID: String) async {
+            storedSnapshots.removeValue(forKey: serverID)
+        }
+
+        func currentSnapshots() async -> [String: MCPServerSessionSnapshot] {
+            storedSnapshots
+        }
+
+        func callTool(
+            serverID: String,
+            toolName: String,
+            argumentsJSON: String,
+            workspaceAuthority: WorkspaceAuthority?
+        ) async throws -> AgentToolExecutionOutput {
+            AgentToolExecutionOutput(content: "ok", isError: false)
+        }
+
+        func readResource(
+            serverID: String,
+            uri: String,
+            workspaceAuthority: WorkspaceAuthority?
+        ) async throws -> MCPResourceReadPayload {
+            MCPResourceReadPayload(serverID: serverID, uri: uri, suggestedFileName: "res.txt", mimeType: "text/plain", data: Data())
+        }
+
+        func updateActiveRoots(_ roots: [URL]) async {}
+        func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async {}
+    }
+
+    @Test("AC-9 & AC-10: WorkspaceRuntimeCoordinator saves/deletes MCP server configuration with Keychain secrets and resolves async escalation continuations")
+    func coordinatorSaveDeleteServerAndEscalationContinuation() async throws {
+        let tempHome = try SandboxTestSupport.makeTemporaryDirectory(prefix: "mcpcoop-coord-mcp-")
+        defer { try? FileManager.default.removeItem(at: tempHome) }
+
+        let memoryKeychain = InMemoryKeychainStore()
+        let mockPool = CoordinatorMockSessionPool()
+        let coordinator = WorkspaceRuntimeCoordinator(
+            keychainStore: memoryKeychain,
+            mcpKeychainStore: memoryKeychain,
+            mcpSessionPool: mockPool,
+            harnessScanner: WorkspaceHarnessScanner(),
+            homeDirectoryURL: tempHome,
+            defaultSceneStateFileURL: tempHome.appendingPathComponent("scene_state.json")
+        )
+
+        // 1. Сохранение глобального MCP-коннектора через координатор (AC-10)
+        let draft = MCPServerConfigurationDraft(
+            serverKey: "github",
+            scope: .global,
+            transport: .stdio(command: "npx", args: ["-y", "@modelcontextprotocol/server-github"]),
+            envKeyNames: ["GITHUB_PERSONAL_ACCESS_TOKEN"]
+        )
+        let savedSnapshot = try await coordinator.saveMCPServerConfiguration(
+            draft,
+            secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_coord_secret_999"]
+        )
+        let verifiedSnapshot = try #require(savedSnapshot)
+        #expect(verifiedSnapshot.serverTitle == "github")
+        #expect(verifiedSnapshot.status == MCPServerRuntimeStatus.connected(toolsCount: 2, resourcesCount: 1, promptsCount: 0))
+
+        // Проверяем, что секрет сохранён в InMemoryKeychainStore, а не в файл
+        let storedSecret = try memoryKeychain.loadServerSecret(
+            serverID: verifiedSnapshot.serverID,
+            keyName: "GITHUB_PERSONAL_ACCESS_TOKEN"
+        )
+        #expect(storedSecret == "ghp_coord_secret_999")
+
+        // 2. Удаление MCP-коннектора очищает .mcp.json / mcp_config.json и удаляет секреты из Keychain
+        let savedDescriptor = try #require(coordinator.activeHarnessCatalog.mcpServers.first(where: { $0.title == "github" }))
+        try await coordinator.deleteMCPServerConfiguration(savedDescriptor)
+        #expect(coordinator.mcpServerSnapshots[savedDescriptor.id] == nil)
+        #expect(try memoryKeychain.loadServerSecret(serverID: savedDescriptor.id, keyName: "GITHUB_PERSONAL_ACCESS_TOKEN") == nil)
+
+        // 3. Проверка неблокирующей эскалации через CheckedContinuation (AC-9)
+        let escalationRequest = MCPUserEscalationRequest(
+            serverID: "mcp-server-github",
+            serverTitle: "github",
+            kind: .urlElicitation(url: "https://github.com/login/oauth", purpose: "Authorize repository access")
+        )
+
+        let decisionTask = Task { @MainActor in
+            await coordinator.presentMCPEscalationRequest(escalationRequest)
+        }
+        await Task.yield()
+        #expect(coordinator.activeMCPEscalationRequest?.id == escalationRequest.id)
+
+        coordinator.resolveActiveMCPEscalation(approved: true)
+        let decision = await decisionTask.value
+        #expect(decision == true)
+        #expect(coordinator.activeMCPEscalationRequest == nil)
     }
 }

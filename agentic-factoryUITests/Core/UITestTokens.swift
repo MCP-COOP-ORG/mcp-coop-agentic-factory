@@ -133,6 +133,11 @@ enum UITestTokens {
         static let workspacePromptAddContextHeader = "workspace.prompt.addContext.header"
         static let workspacePromptAddContextFilesOption = "workspace.prompt.addContext.files"
         static let workspacePromptAddContextImagesOption = "workspace.prompt.addContext.images"
+        static let workspacePromptAddContextConnectorsOption = "workspace.prompt.addContext.connectors"
+        static let workspacePromptConnectorsResourceSheet = "workspace.prompt.connectorsResourceSheet"
+        static let workspacePromptConnectorsResourceSearchField = "workspace.prompt.connectorsResourceSearch"
+        static let workspacePromptConnectorsResourceEmptyState = "workspace.prompt.connectorsResourceEmpty"
+        static let workspacePromptConnectorsResourceCloseButton = "workspace.prompt.connectorsResourceClose"
         static let workspacePromptAttachmentsBar = "workspace.prompt.attachmentsBar"
         static let workspacePromptAttachmentChipPrefix = "workspace.prompt.attachment.chip."
         static let workspacePromptAttachmentRemovePrefix = "workspace.prompt.attachment.remove."
@@ -287,6 +292,17 @@ enum UITestTokens {
             "\(settingsModelsProviderSuggestionPrefix)\(id)"
         }
 
+        // MARK: Настройки: Коннекторы MCP (Settings -> Connectors — AC-10)
+        static let settingsNavConnectors = "settings.nav.connectors"
+        static let settingsConnectorsTitle = "settings.connectors.title"
+        static let settingsConnectorsPresetsGrid = "settings.connectors.presetsGrid"
+        static let settingsConnectorsEmptyState = "settings.connectors.emptyState"
+        static let settingsConnectorsAddForm = "settings.connectors.addForm"
+        static let settingsConnectorsNameField = "settings.connectors.nameField"
+        static let settingsConnectorsEndpointField = "settings.connectors.endpointField"
+        static let settingsConnectorsSaveButton = "settings.connectors.saveButton"
+        static let settingsConnectorsPresetGitHub = "settings.connectors.preset.github"
+
         // MARK: Просмотрщик изменений диффа (Diff Viewer Modal & Cards — AC-1..6)
         static let diffViewerModal = "diffViewer.modal"
         static let diffViewerCloseButton = "diffViewer.close"
@@ -360,6 +376,8 @@ enum UITestTokens {
         static let notInProjectGroup = "Not in a project"
         static let general = "General"
         static let appearance = "Appearance"
+        static let connectors = "Connectors"
+        static let presetGitHubKey = "github"
         static let languageEnglish = "English (en)"
         static let languageRussian = "Русский (ru)"
     }
@@ -392,6 +410,7 @@ enum UITestTokens {
         static let appearance = "Внешний вид"
         static let conversations = "Диалоги"
         static let models = "Модели"
+        static let connectors = "Коннекторы"
         static let settingsGroup = "Настройки"
         static let projectsGroup = "Проекты"
         static let notInProjectGroup = "Вне проектов"

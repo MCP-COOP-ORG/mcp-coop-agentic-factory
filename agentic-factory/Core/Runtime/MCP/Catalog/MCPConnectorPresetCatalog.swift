@@ -106,14 +106,9 @@ nonisolated public enum MCPConnectorPresetCatalog: Sendable {
         )
     ]
 
-    /// Находит дескриптор пресета по его уникальному идентификатору.
-    public static func preset(forID id: String) -> MCPConnectorPresetDescriptor? {
-        allPresets.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }
-    }
-
-    /// Удобный алиас для поиска пресета по id.
+    /// Находит дескриптор пресета по его уникальному идентификатору (регистронезависимо).
     public static func preset(id: String) -> MCPConnectorPresetDescriptor? {
-        preset(forID: id)
+        allPresets.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }
     }
 
     /// Формирует дескриптор сущности харнеса `HarnessEntityDescriptor` из выбранного пресета (`AC-10`).

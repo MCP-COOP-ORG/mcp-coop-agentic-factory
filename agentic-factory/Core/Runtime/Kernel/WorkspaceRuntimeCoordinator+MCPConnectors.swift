@@ -8,11 +8,11 @@
 import Foundation
 
 extension WorkspaceRuntimeCoordinator {
-    /// Привязывает обработчик интерактивной эскалации (`Elicitation` / `Sampling`) к актору `MCPSessionPool` (`AC-9`).
+    /// Привязывает обработчик интерактивной эскалации (`Elicitation` / `Sampling`) к `MCPSessionPooling` (`AC-9`, `100% DIP`).
     func configureMCPEscalationHandlerIfNeeded() {
-        guard let concretePool = mcpSessionPool as? MCPSessionPool else { return }
+        let pool = mcpSessionPool
         Task { [weak self] in
-            await concretePool.setEscalationHandler { [weak self] request in
+            await pool.setEscalationHandler { [weak self] request in
                 guard let self else { return false }
                 return await self.presentMCPEscalationRequest(request)
             }
@@ -82,13 +82,7 @@ extension WorkspaceRuntimeCoordinator {
             return nil
         }
 
-        for (keyName, rawValue) in secrets {
-            let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                try? mcpKeychainStore.saveServerSecret(trimmed, serverID: savedDescriptor.id, keyName: keyName)
-            }
-        }
-
+        persistSecrets(secrets, for: savedDescriptor.id)
         return await connectOrTestMCPServer(savedDescriptor)
     }
 
@@ -118,13 +112,17 @@ extension WorkspaceRuntimeCoordinator {
         for server: HarnessEntityDescriptor,
         secrets: [String: String]
     ) async -> MCPServerSessionSnapshot {
+        persistSecrets(secrets, for: server.id)
+        return await connectOrTestMCPServer(server)
+    }
+
+    private func persistSecrets(_ secrets: [String: String], for serverID: String) {
         for (keyName, rawValue) in secrets {
             let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
-                try? mcpKeychainStore.saveServerSecret(trimmed, serverID: server.id, keyName: keyName)
+                try? mcpKeychainStore.saveServerSecret(trimmed, serverID: serverID, keyName: keyName)
             }
         }
-        return await connectOrTestMCPServer(server)
     }
 
     /// Считывает ресурс с подключённого MCP-сервера (`readResource`), помещает его в карантин артефактов сессии и возвращает `AgentArtifactItem` (`AC-12`).

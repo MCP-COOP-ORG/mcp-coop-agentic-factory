@@ -16,18 +16,13 @@ nonisolated public enum MCPToolSafetyProfile: String, Codable, Sendable, Equatab
 /// Транслятор схем MCP-инструментов в формат деклараций рантайма кодинг-агента (`AC-5`, `AC-6`).
 nonisolated public struct MCPToolSchemaAdapter: Sendable {
     private enum Tokens {
-        static let readOnlyBadgePrefix = "[Read-Only] "
-        static let destructiveBadgePrefix = "[Destructive] "
+        static let readOnlyBadgePrefix = "\(MCPDomainTokens.readOnlyBadge) "
+        static let destructiveBadgePrefix = "\(MCPDomainTokens.destructiveBadge) "
         static let lazyBridgeDescription = "Invokes a tool on a connected MCP server/connector by server ID and tool name."
-        static let searchToolsName = "search_mcp_tools"
         static let searchToolsDescription = "Search available MCP tools across connected servers by query keyword and optional server_id."
-        static let paramServerID = "server_id"
         static let paramServerIDDesc = "Unique identifier or title of the target MCP server."
-        static let paramToolName = "tool_name"
         static let paramToolNameDesc = "Name of the target tool to execute on the MCP server."
-        static let paramArgumentsJSON = "arguments_json"
         static let paramArgumentsJSONDesc = "JSON object string containing key-value arguments for the tool."
-        static let paramQuery = "query"
         static let paramQueryDesc = "Keyword query to filter available MCP tools."
     }
 
@@ -104,25 +99,31 @@ nonisolated public struct MCPToolSchemaAdapter: Sendable {
     /// Создаёт декларацию ленивого мостового инструмента `call_mcp_tool` (`AC-6`).
     public func makeLazyBridgeToolDefinition() -> AgentToolDefinition {
         AgentToolDefinition(
-            name: MCPDomainTokens.lazyBridgeToolName, description: Tokens.lazyBridgeDescription,
+            name: MCPDomainTokens.lazyBridgeToolName,
+            description: Tokens.lazyBridgeDescription,
             properties: [
-                AgentToolParameterProperty(name: Tokens.paramServerID, type: AgentToolTokens.stringSchemaType, description: Tokens.paramServerIDDesc),
-                AgentToolParameterProperty(name: Tokens.paramToolName, type: AgentToolTokens.stringSchemaType, description: Tokens.paramToolNameDesc),
-                AgentToolParameterProperty(name: Tokens.paramArgumentsJSON, type: AgentToolTokens.stringSchemaType, description: Tokens.paramArgumentsJSONDesc)
+                AgentToolParameterProperty(name: MCPDomainTokens.lazyBridgeServerIDParam, type: AgentToolTokens.stringSchemaType, description: Tokens.paramServerIDDesc),
+                AgentToolParameterProperty(name: MCPDomainTokens.lazyBridgeToolNameParam, type: AgentToolTokens.stringSchemaType, description: Tokens.paramToolNameDesc),
+                AgentToolParameterProperty(name: MCPDomainTokens.lazyBridgeArgumentsJSONParam, type: AgentToolTokens.stringSchemaType, description: Tokens.paramArgumentsJSONDesc)
             ],
-            requiredParameters: [Tokens.paramServerID, Tokens.paramToolName, Tokens.paramArgumentsJSON]
+            requiredParameters: [
+                MCPDomainTokens.lazyBridgeServerIDParam,
+                MCPDomainTokens.lazyBridgeToolNameParam,
+                MCPDomainTokens.lazyBridgeArgumentsJSONParam
+            ]
         )
     }
 
     /// Создаёт декларацию инструмента поиска MCP-инструментов `search_mcp_tools` (`AC-6`).
     public func makeSearchMCPToolsDefinition() -> AgentToolDefinition {
         AgentToolDefinition(
-            name: Tokens.searchToolsName, description: Tokens.searchToolsDescription,
+            name: MCPDomainTokens.searchToolsName,
+            description: Tokens.searchToolsDescription,
             properties: [
-                AgentToolParameterProperty(name: Tokens.paramQuery, type: AgentToolTokens.stringSchemaType, description: Tokens.paramQueryDesc),
-                AgentToolParameterProperty(name: Tokens.paramServerID, type: AgentToolTokens.stringSchemaType, description: Tokens.paramServerIDDesc)
+                AgentToolParameterProperty(name: MCPDomainTokens.searchQueryParam, type: AgentToolTokens.stringSchemaType, description: Tokens.paramQueryDesc),
+                AgentToolParameterProperty(name: MCPDomainTokens.lazyBridgeServerIDParam, type: AgentToolTokens.stringSchemaType, description: Tokens.paramServerIDDesc)
             ],
-            requiredParameters: [Tokens.paramQuery]
+            requiredParameters: [MCPDomainTokens.searchQueryParam]
         )
     }
 

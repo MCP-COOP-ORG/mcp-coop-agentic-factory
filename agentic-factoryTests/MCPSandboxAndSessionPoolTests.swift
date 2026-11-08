@@ -253,7 +253,7 @@ struct MCPSandboxAndSessionPoolTests {
             rootDirectoryURL: workspaceURL
         )
 
-        let snapshot = await pool.connectServer(server: invalidServer, workspaceAuthority: authority)
+        let snapshot = await pool.connectOrCheckServer(server: invalidServer, workspaceAuthority: authority)
         #expect(snapshot.status.isFailed)
         #expect(snapshot.status.errorMessage != nil)
 
@@ -290,5 +290,176 @@ struct MCPSandboxAndSessionPoolTests {
             return true
         }
         #expect(escalationExpectation.withLock { !$0 })
+    }
+
+    @Test(
+        "AC-1, AC-2 & AC-4: MCPSessionPool transitions from .authRequired to .connected, performs live sandboxed Stdio JSON-RPC round-trip, and enforces handshake timeout",
+        .timeLimit(.minutes(1))
+    )
+    func sessionPoolAuthRequiredAndLiveMockStdioJSONRPCRoundTrip() async throws {
+        let workspaceURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testWorkspacePrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceURL) }
+
+        // Создаём локальный mock JSON-RPC респондер на чистых встроенных операциях /bin/sh (без внешних сабпроцессов и буферизации)
+        let scriptURL = workspaceURL.appendingPathComponent("mock_mcp_stdio.sh")
+        let scriptContent = #"""
+        #!/bin/sh
+        echo "mock_stdio_stderr_diagnostic" >&2
+        while IFS= read -r line; do
+            after_id=${line#*'"id":'}
+            req_id=${after_id%%,*}
+            req_id=${req_id%%"}"*}
+            case "$line" in
+                *'"method":"initialize"'*|*'"method": "initialize"'*)
+                    printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{},"resources":{}},"serverInfo":{"name":"MockStdioMCP","version":"1.0.0"}}}\n' "$req_id"
+                    ;;
+                *tools*list*)
+                    printf '{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"inspect_repo","description":"Read repository summary","inputSchema":{"type":"object","properties":{"repo":{"type":"string"}},"required":["repo"]},"annotations":{"readOnlyHint":true,"destructiveHint":false}}]}}\n' "$req_id"
+                    ;;
+                *resources*list*)
+                    printf '{"jsonrpc":"2.0","id":%s,"result":{"resources":[{"uri":"memo://architecture","name":"Architecture Memo","description":"Core GoT summary","mimeType":"text/plain"}]}}\n' "$req_id"
+                    ;;
+                *tools*call*)
+                    printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"Repo status: clean (%s)"}],"isError":false}}\n' "$req_id" "$SCOPED_TOKEN"
+                    ;;
+                *resources*read*)
+                    printf '{"jsonrpc":"2.0","id":%s,"result":{"contents":[{"uri":"memo://architecture","mimeType":"text/plain","text":"# Architecture Memo Content"}]}}\n' "$req_id"
+                    ;;
+            esac
+        done
+        """#
+        try Data(scriptContent.utf8).write(to: scriptURL, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+
+        let memoryStore = InMemoryKeychainStore()
+        let pool = MCPSessionPool(
+            keychain: memoryStore,
+            handshakeTimeoutMilliseconds: 3_000,
+            toolCallTimeoutMilliseconds: 3_000
+        )
+        let sessionID = UUID()
+        let authority = WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .scratch(sessionID: sessionID),
+            rootDirectoryURL: workspaceURL
+        )
+        let serverDescriptor = HarnessEntityDescriptor(
+            id: "mock-stdio-server",
+            kind: .mcpServer,
+            scope: .local,
+            title: "mock-stdio",
+            sourceDisplayPath: ".mcp.json",
+            canonicalFilePath: workspaceURL.appendingPathComponent(".mcp.json").path,
+            payload: .mcpServer(
+                transport: .stdio(command: "/bin/sh", args: [scriptURL.path]),
+                envKeys: ["SCOPED_TOKEN"]
+            )
+        )
+
+        // 1. При отсутствии секрета в Keychain пул обязан вернуть .authRequired без запуска процесса
+        let authRequiredSnapshot = await pool.connectOrCheckServer(
+            server: serverDescriptor,
+            workspaceAuthority: authority
+        )
+        #expect(authRequiredSnapshot.status.requiresAuthentication)
+
+        // 2. Сохраняем секрет в InMemoryKeychainStore и переподключаем сервер
+        try memoryStore.saveServerSecret("token_verified_777", serverID: serverDescriptor.id, keyName: "SCOPED_TOKEN")
+        let connectedSnapshot = await pool.connectOrCheckServer(
+            server: serverDescriptor,
+            workspaceAuthority: authority
+        )
+        #expect(connectedSnapshot.status == MCPServerRuntimeStatus.connected(toolsCount: 1, resourcesCount: 1, promptsCount: 0))
+        #expect(connectedSnapshot.discoveredTools.count == 1)
+        #expect(connectedSnapshot.discoveredTools.first?.toolName == "inspect_repo")
+        #expect(connectedSnapshot.discoveredTools.first?.annotations.readOnlyHint == true)
+        #expect(connectedSnapshot.discoveredResources.count == 1)
+        #expect(connectedSnapshot.discoveredResources.first?.uri == "memo://architecture")
+        #expect(connectedSnapshot.recentStderrLines.contains(where: { $0.contains("mock_stdio_stderr_diagnostic") }))
+
+        // 3. Вызов инструмента через живую сессию подтверждает проброс секрета в стерильное окружение
+        let toolOutput = try await pool.callTool(
+            serverID: serverDescriptor.id,
+            toolName: "inspect_repo",
+            argumentsJSON: #"{"repo":"agentic-factory"}"#,
+            workspaceAuthority: authority
+        )
+        #expect(!toolOutput.isError)
+        #expect(toolOutput.content == "Repo status: clean (token_verified_777)")
+
+        // 4. Чтение ресурса через живую сессию
+        let resourcePayload = try await pool.readResource(
+            serverID: serverDescriptor.id,
+            uri: "memo://architecture",
+            workspaceAuthority: authority
+        )
+        #expect(resourcePayload.suggestedFileName == "architecture")
+        #expect(String(data: resourcePayload.data, encoding: .utf8) == "# Architecture Memo Content")
+
+        // 5. Проверка принудительного прерывания по таймауту (Bounded Handshake Timeout) при зависшем процессе
+        let fastTimeoutPool = MCPSessionPool(
+            keychain: memoryStore,
+            handshakeTimeoutMilliseconds: 250,
+            toolCallTimeoutMilliseconds: 250
+        )
+        let hangingDescriptor = HarnessEntityDescriptor(
+            id: "hanging-stdio-server",
+            kind: .mcpServer,
+            scope: .local,
+            title: "hanging-stdio",
+            sourceDisplayPath: ".mcp.json",
+            canonicalFilePath: workspaceURL.appendingPathComponent(".mcp.json").path,
+            payload: .mcpServer(
+                transport: .stdio(command: "/bin/sh", args: ["-c", "while IFS= read -r _; do :; done"]),
+                envKeys: []
+            )
+        )
+        let timeoutSnapshot = await fastTimeoutPool.connectOrCheckServer(
+            server: hangingDescriptor,
+            workspaceAuthority: authority
+        )
+        #expect(timeoutSnapshot.status.isFailed)
+        #expect(timeoutSnapshot.status.errorMessage?.contains("timed out") == true)
+
+        await fastTimeoutPool.disconnectAll()
+        await pool.disconnectAll()
+    }
+
+    @Test("AC-4: MCPHTTPTransportFactory creates HTTPClientTransport for OAuth 2.1, static Bearer token, and unauthenticated endpoints")
+    func httpTransportFactoryConfigurations() async throws {
+        let memoryStore = InMemoryKeychainStore()
+        let endpoint = try #require(URL(string: "https://mcp.example.com/mcp"))
+
+        // 1. Ветка с конфигурацией OAuth 2.1 + PKCE
+        let oauthConfig = MCPOAuthConfiguration(
+            authorizationEndpoint: "https://mcp.example.com/oauth/authorize",
+            tokenEndpoint: "https://mcp.example.com/oauth/token",
+            clientID: "client-123"
+        )
+        let oauthTransport = MCPHTTPTransportFactory.makeTransport(
+            endpoint: endpoint,
+            serverID: "oauth-server",
+            keychain: memoryStore,
+            oauthConfig: oauthConfig
+        )
+        #expect(await oauthTransport.endpoint == endpoint)
+
+        // 2. Ветка со статическим Bearer-токеном из Keychain
+        try memoryStore.saveServerSecret("static_bearer_xyz", serverID: "bearer-server", keyName: "API_TOKEN")
+        let bearerTransport = MCPHTTPTransportFactory.makeTransport(
+            endpoint: endpoint,
+            serverID: "bearer-server",
+            keychain: memoryStore,
+            requiredEnvKeys: ["API_TOKEN"]
+        )
+        #expect(await bearerTransport.endpoint == endpoint)
+
+        // 3. Ветка без авторизации
+        let openTransport = MCPHTTPTransportFactory.makeTransport(
+            endpoint: endpoint,
+            serverID: "open-server",
+            keychain: memoryStore
+        )
+        #expect(await openTransport.endpoint == endpoint)
     }
 }

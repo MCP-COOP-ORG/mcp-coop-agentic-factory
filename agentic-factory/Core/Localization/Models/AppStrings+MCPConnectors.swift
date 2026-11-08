@@ -268,4 +268,74 @@ public extension AppStrings {
             comment: "Button to open credential setup when an MCP server requires authentication"
         )
     }
+
+    // MARK: - Локализованные статусы сессии, бейджи инструментов и описания пресетов (AC-10, AC-11)
+    static var mcpToolsTagLabel: String {
+        LanguageManager.shared.localized(
+            "workspace.mcp.toolsTag",
+            defaultValue: MCPDomainTokens.toolsTagLabel,
+            comment: "Label for discovered MCP tools section and badge"
+        )
+    }
+
+    static var mcpReadOnlyBadge: String {
+        LanguageManager.shared.localized(
+            "workspace.mcp.readOnlyBadge",
+            defaultValue: MCPDomainTokens.readOnlyBadge,
+            comment: "Badge for read-only MCP tools"
+        )
+    }
+
+    static var mcpDestructiveBadge: String {
+        LanguageManager.shared.localized(
+            "workspace.mcp.destructiveBadge",
+            defaultValue: MCPDomainTokens.destructiveBadge,
+            comment: "Badge for destructive MCP tools"
+        )
+    }
+
+    /// Возвращает локализованный бейдж статуса рантайм-сессии MCP-сервера для UI (`en` / `ru`).
+    static func mcpStatusBadge(for status: MCPServerRuntimeStatus) -> String {
+        switch status {
+        case .disconnected:
+            return LanguageManager.shared.localized(
+                "workspace.mcp.status.disconnected",
+                defaultValue: MCPDomainTokens.statusDisconnectedBadge,
+                comment: "Idle or disconnected MCP server status badge"
+            )
+        case .connecting:
+            return LanguageManager.shared.localized(
+                "workspace.mcp.status.connecting",
+                defaultValue: MCPDomainTokens.statusConnectingBadge,
+                comment: "Connecting MCP server status badge"
+            )
+        case .connected:
+            return LanguageManager.shared.localized(
+                "workspace.mcp.status.connected",
+                defaultValue: MCPDomainTokens.statusConnectedBadge,
+                comment: "Connected MCP server status badge"
+            )
+        case .authRequired:
+            return LanguageManager.shared.localized(
+                "workspace.mcp.status.authRequired",
+                defaultValue: MCPDomainTokens.statusAuthRequiredBadge,
+                comment: "Authentication required MCP server status badge"
+            )
+        case .error:
+            return LanguageManager.shared.localized(
+                "workspace.mcp.status.error",
+                defaultValue: MCPDomainTokens.statusErrorBadge,
+                comment: "Error MCP server status badge"
+            )
+        }
+    }
+
+    /// Возвращает локализованное описание пресета коннектора из каталога `MCPConnectorPresetCatalog` (`en` / `ru`).
+    static func settingsConnectorPresetSummary(for preset: MCPConnectorPresetDescriptor) -> String {
+        LanguageManager.shared.localized(
+            "settings.connectors.preset.\(preset.id).summary",
+            defaultValue: preset.summary,
+            comment: "Localized summary description for MCP connector preset \(preset.id)"
+        )
+    }
 }

@@ -16,6 +16,14 @@ nonisolated public enum MCPDomainTokens: Sendable {
     public static let lazyBridgeServerIDParam = "server_id"
     public static let lazyBridgeToolNameParam = "tool_name"
     public static let lazyBridgeArgumentsJSONParam = "arguments_json"
+    public static let searchToolsName = "search_mcp_tools"
+    public static let searchQueryParam = "query"
+    public static let readOnlyBadge = "[Read-Only]"
+    public static let destructiveBadge = "[Destructive]"
+    public static let defaultOAuthCallbackScheme = "mcp-coop"
+    public static let oauthCallbackPath = "://oauth/callback"
+    public static let httpAuthorizationHeader = "Authorization"
+    public static let httpBearerPrefix = "Bearer "
     public static let summaryColonSeparator = ":"
     public static let statusConnectedBadge = "Connected"
     public static let statusConnectingBadge = "Connecting"
@@ -220,7 +228,7 @@ nonisolated public struct MCPOAuthConfiguration: Codable, Sendable, Equatable, H
         tokenEndpoint: String,
         clientID: String,
         scopes: [String] = [],
-        callbackScheme: String = "mcp-coop"
+        callbackScheme: String = MCPDomainTokens.defaultOAuthCallbackScheme
     ) {
         self.authorizationEndpoint = authorizationEndpoint
         self.tokenEndpoint = tokenEndpoint

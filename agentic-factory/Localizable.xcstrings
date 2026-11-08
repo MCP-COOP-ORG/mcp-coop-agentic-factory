@@ -3563,6 +3563,924 @@
           }
         }
       }
+    },
+    "settings.connectors.title" : {
+      "comment" : "Title for the Connectors (MCP) section in settings sidebar and page header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectors"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коннекторы"
+          }
+        }
+      }
+    },
+    "settings.connectors.subtitle" : {
+      "comment" : "Subtitle description on the Connectors settings page",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect MCP servers, configure OAuth 2.1 or Keychain secrets, and manage external tools and resources."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключайте MCP-серверы, настраивайте OAuth 2.1 или секреты в связке ключей (Keychain) и управляйте внешними инструментами и ресурсами."
+          }
+        }
+      }
+    },
+    "settings.connectors.presets.title" : {
+      "comment" : "Section header for the preset connectors catalog in Settings -> Connectors",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popular Connectors Catalog"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог популярных коннекторов"
+          }
+        }
+      }
+    },
+    "settings.connectors.connected.title" : {
+      "comment" : "Section header for the table of configured MCP servers in Settings -> Connectors",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configured MCP Servers & Connectors"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настроенные MCP-серверы и коннекторы"
+          }
+        }
+      }
+    },
+    "settings.connectors.connected.empty" : {
+      "comment" : "Empty placeholder shown when no MCP servers are configured",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No MCP connectors configured yet. Pick a preset above or add a custom server below."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-коннекторы ещё не настроены. Выберите готовый пресет выше или добавьте свой сервер ниже."
+          }
+        }
+      }
+    },
+    "settings.connectors.add.title" : {
+      "comment" : "Section header for the form to add a custom MCP server or preset",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add or Update MCP Connector"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить или обновить MCP-коннектор"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.name.label" : {
+      "comment" : "Label for the server key field in Connectors settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server Key"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ сервера"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.name.placeholder" : {
+      "comment" : "Placeholder for the server key field in Connectors settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. github or postgres-prod"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "например, github или postgres-prod"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.scope.label" : {
+      "comment" : "Label for the Global vs Local scope picker in Connectors settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration Scope"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Область конфигурации"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.transport.label" : {
+      "comment" : "Label for the Stdio vs HTTP transport picker in Connectors settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transport Protocol"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Протокол транспорта"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.endpoint.label" : {
+      "comment" : "Label for the binary command or Streamable HTTP URL field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command or HTTP URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команда или HTTP URL"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.endpoint.placeholder" : {
+      "comment" : "Placeholder for the binary command or Streamable HTTP URL field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "npx or https://mcp.example.com/mcp"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "npx или https://mcp.example.com/mcp"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.args.label" : {
+      "comment" : "Label for the stdio arguments field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arguments (space-separated)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Аргументы (через пробел)"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.args.placeholder" : {
+      "comment" : "Placeholder for the stdio arguments field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-y @modelcontextprotocol/server-github"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-y @modelcontextprotocol/server-github"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.envKeys.label" : {
+      "comment" : "Label for the comma-separated secret environment variable names",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Required Secret Keys (Keychain)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключи секретов (Keychain)"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.envKeys.placeholder" : {
+      "comment" : "Placeholder for the secret environment variable names",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GITHUB_PERSONAL_ACCESS_TOKEN"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GITHUB_PERSONAL_ACCESS_TOKEN"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.secretValue.label" : {
+      "comment" : "Label for the primary secret value SecureField",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secret / API Token (Saved in Keychain)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Секрет / API-токен (в связке ключей Keychain)"
+          }
+        }
+      }
+    },
+    "settings.connectors.field.secretValue.placeholder" : {
+      "comment" : "Placeholder for the primary secret value SecureField",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored securely in macOS Keychain (never written to disk)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Безопасно хранится в macOS Keychain (не пишется на диск)"
+          }
+        }
+      }
+    },
+    "settings.connectors.saveButton" : {
+      "comment" : "Button title to save the MCP connector configuration",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Connector"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить коннектор"
+          }
+        }
+      }
+    },
+    "settings.connectors.healthCheckTooltip" : {
+      "comment" : "Tooltip for the Health Check button on an MCP server row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Connection Health Check"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить соединение (Health Check)"
+          }
+        }
+      }
+    },
+    "settings.connectors.oauthSignInButton" : {
+      "comment" : "Button title to start OAuth 2.1 + PKCE sign-in for a connector",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In (OAuth 2.1)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти (OAuth 2.1)"
+          }
+        }
+      }
+    },
+    "settings.connectors.deleteTooltip" : {
+      "comment" : "Tooltip for the delete button on an MCP server row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Connector"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить коннектор"
+          }
+        }
+      }
+    },
+    "workspace.mcpPopover.subtitle" : {
+      "comment" : "Subtitle inside the Workspace MCP tile popover",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live MCP session telemetry, Keychain credentials, and discovered capabilities."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Живая телеметрия MCP-сессии, секреты Keychain и обнаруженные возможности."
+          }
+        }
+      }
+    },
+    "workspace.mcpPopover.saveSecrets" : {
+      "comment" : "Button to save entered secrets into Keychain and reconnect the MCP server",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Keychain & Reconnect"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить в Keychain и переподключить"
+          }
+        }
+      }
+    },
+    "workspace.mcpPopover.openSettings" : {
+      "comment" : "Button in the MCP popover to open Settings -> Connectors",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Connectors in Settings…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управлять коннекторами в настройках…"
+          }
+        }
+      }
+    },
+    "workspace.prompt.addContext.connectors" : {
+      "comment" : "Menu option in + Add Context to attach resources from connected MCP servers",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectors"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коннекторы"
+          }
+        }
+      }
+    },
+    "workspace.prompt.connectorsPicker.title" : {
+      "comment" : "Header title for the MCP Connectors resource picker sheet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach Resource from MCP Connectors"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прикрепить ресурс из MCP-коннекторов"
+          }
+        }
+      }
+    },
+    "workspace.prompt.connectorsPicker.searchPlaceholder" : {
+      "comment" : "Search field placeholder inside the MCP Connectors resource picker",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter resources by name, URI, or server…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск ресурсов по имени, URI или серверу…"
+          }
+        }
+      }
+    },
+    "workspace.prompt.connectorsPicker.empty" : {
+      "comment" : "Empty state text when no MCP resources are available to attach",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No MCP resources discovered. Connect an MCP server with resources or check Settings -> Connectors."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ресурсы MCP не обнаружены. Подключите MCP-сервер с ресурсами или проверьте Настройки -> Коннекторы."
+          }
+        }
+      }
+    },
+    "workspace.mcpEscalation.approveOnce" : {
+      "comment" : "Button to approve a destructive MCP tool or URL elicitation once",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Once"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить один раз"
+          }
+        }
+      }
+    },
+    "workspace.mcpEscalation.deny" : {
+      "comment" : "Button to deny an MCP escalation request",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deny"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отклонить"
+          }
+        }
+      }
+    },
+    "workspace.mcpEscalation.configureAuth" : {
+      "comment" : "Button to open credential setup when an MCP server requires authentication",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure Credentials"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настроить учётные данные"
+          }
+        }
+      }
+    },
+    "workspace.mcp.toolsTag" : {
+      "comment" : "Label for discovered MCP tools section and badge",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tools"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инструменты"
+          }
+        }
+      }
+    },
+    "workspace.mcp.readOnlyBadge" : {
+      "comment" : "Badge for read-only MCP tools",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-Only"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только чтение"
+          }
+        }
+      }
+    },
+    "workspace.mcp.destructiveBadge" : {
+      "comment" : "Badge for destructive MCP tools",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destructive"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Деструктивный"
+          }
+        }
+      }
+    },
+    "workspace.mcp.status.disconnected" : {
+      "comment" : "Idle or disconnected MCP server status badge",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idle"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отключён"
+          }
+        }
+      }
+    },
+    "workspace.mcp.status.connecting" : {
+      "comment" : "Connecting MCP server status badge",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключение"
+          }
+        }
+      }
+    },
+    "workspace.mcp.status.connected" : {
+      "comment" : "Connected MCP server status badge",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключён"
+          }
+        }
+      }
+    },
+    "workspace.mcp.status.authRequired" : {
+      "comment" : "Authentication required MCP server status badge",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auth Required"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Требуется вход"
+          }
+        }
+      }
+    },
+    "workspace.mcp.status.error" : {
+      "comment" : "Error MCP server status badge",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ошибка"
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.filesystem.summary" : {
+      "comment" : "Localized summary description for MCP connector preset filesystem",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct scoped filesystem MCP provider for external directories and assets."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изолированный доступ к внешним папкам и файлам через файловый MCP-сервер."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.git.summary" : {
+      "comment" : "Localized summary description for MCP connector preset git",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read repository history, branches, commits, diffs, and staging status."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтение истории репозитория, веток, коммитов, диффов и статуса индекса Git."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.fetch.summary" : {
+      "comment" : "Localized summary description for MCP connector preset fetch",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read and convert web pages and REST endpoints to markdown."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка и конвертация веб-страниц и REST-ответов в Markdown."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.memory.summary" : {
+      "comment" : "Localized summary description for MCP connector preset memory",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persistent knowledge graph memory across agent turns and conversations."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Долговременный граф памяти между ходами агентов и сессиями."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.github.summary" : {
+      "comment" : "Localized summary description for MCP connector preset github",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse repositories, inspect pull requests, read issues, and manage GitHub workflows."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Просмотр репозиториев, пул-реквестов, задач (issues) и управление GitHub Actions."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.postgres.summary" : {
+      "comment" : "Localized summary description for MCP connector preset postgres",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspect database schemas, query tables read-only, and verify relational migrations."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инспекция схем БД, безопасные запросы на чтение и проверка миграций PostgreSQL."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.sqlite.summary" : {
+      "comment" : "Localized summary description for MCP connector preset sqlite",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspect SQLite databases, query tables read-only, and analyze local database files."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инспекция баз SQLite, запросы на чтение к таблицам и анализ локальных файлов БД."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.brave-search.summary" : {
+      "comment" : "Localized summary description for MCP connector preset brave-search",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web and local news search via Brave Search API for external grounding."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Веб-поиск и поиск новостей через Brave Search API для внешней верификации."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.linear.summary" : {
+      "comment" : "Localized summary description for MCP connector preset linear",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Linear issue tracking, cycles, project updates, and team triage."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизация задач Linear, спринтов, статусов проектов и командного триажа."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.slack.summary" : {
+      "comment" : "Localized summary description for MCP connector preset slack",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send notifications, search workspace channels, and read thread discussions."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправка уведомлений, поиск по каналам рабочего пространства и чтение тредов Slack."
+          }
+        }
+      }
+    },
+    "settings.connectors.preset.sentry.summary" : {
+      "comment" : "Localized summary description for MCP connector preset sentry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Query crash diagnostics, breadcrumbs, unresolved error events, and stacktraces."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Анализ сбоев, хлебных крошек (breadcrumbs), нерешённых ошибок и стектрейсов в Sentry."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

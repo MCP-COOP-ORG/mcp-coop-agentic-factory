@@ -38,7 +38,8 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
     private let stderrPipe: Pipe
     public let stdinWriteDescriptor: FileDescriptor
     public let stdoutReadDescriptor: FileDescriptor
-    private let stderrLines = Mutex<[String]>([])
+    private let stderrReadDescriptor: FileDescriptor
+    private let stderrState = Mutex<(lines: [String], remainder: Data)>(([], Data()))
     private let isClosed = Mutex<Bool>(false)
 
     private init(
@@ -47,7 +48,8 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
         stdoutPipe: Pipe,
         stderrPipe: Pipe,
         stdinWriteDescriptor: FileDescriptor,
-        stdoutReadDescriptor: FileDescriptor
+        stdoutReadDescriptor: FileDescriptor,
+        stderrReadDescriptor: FileDescriptor
     ) {
         self.process = process
         self.stdinPipe = stdinPipe
@@ -55,6 +57,7 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
         self.stderrPipe = stderrPipe
         self.stdinWriteDescriptor = stdinWriteDescriptor
         self.stdoutReadDescriptor = stdoutReadDescriptor
+        self.stderrReadDescriptor = stderrReadDescriptor
     }
 
     // MARK: - Фабричный запуск процесса под sandbox-exec
@@ -73,7 +76,7 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
         guard FileManager.default.isExecutableFile(atPath: SandboxTokens.sandboxExecBinaryPath) else {
             throw ChannelError.executableNotFound(path: SandboxTokens.sandboxExecBinaryPath)
         }
-        if executablePath.hasPrefix("/"), !FileManager.default.isExecutableFile(atPath: executablePath) {
+        if executablePath.hasPrefix(SandboxTokens.pathSeparator), !FileManager.default.isExecutableFile(atPath: executablePath) {
             throw ChannelError.executableNotFound(path: executablePath)
         }
 
@@ -85,7 +88,11 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
         let profile = profileBuilder.buildProfile(
             for: authority,
             sessionTempDirectoryURL: sessionTempURL,
-            policy: .mcpStdioServer(allowedRoots: allowedRoots, workspaceReadOnly: false, allowedOutboundHostnames: ["*"])
+            policy: .mcpStdioServer(
+                allowedRoots: allowedRoots,
+                workspaceReadOnly: false,
+                allowedOutboundHostnames: [SandboxTokens.wildcardHostname]
+            )
         )
 
         let process = Process()
@@ -115,6 +122,12 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
 
         let inDesc = FileDescriptor(rawValue: inPipe.fileHandleForWriting.fileDescriptor)
         let outDesc = FileDescriptor(rawValue: outPipe.fileHandleForReading.fileDescriptor)
+        let errDesc = FileDescriptor(rawValue: errPipe.fileHandleForReading.fileDescriptor)
+
+        let errFlags = fcntl(errDesc.rawValue, F_GETFL)
+        if errFlags >= 0 {
+            _ = fcntl(errDesc.rawValue, F_SETFL, errFlags | O_NONBLOCK)
+        }
 
         let channel = SandboxStreamingProcessChannel(
             process: process,
@@ -122,38 +135,47 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
             stdoutPipe: outPipe,
             stderrPipe: errPipe,
             stdinWriteDescriptor: inDesc,
-            stdoutReadDescriptor: outDesc
+            stdoutReadDescriptor: outDesc,
+            stderrReadDescriptor: errDesc
         )
-
-        // Асинхронный захват диагностического потока stderr в кольцевой буфер
-        let errHandle = errPipe.fileHandleForReading
-        errHandle.readabilityHandler = { [weak channel] handle in
-            let data = handle.availableData
-            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
-            channel?.appendStderr(text)
-        }
 
         return channel
     }
 
-    // MARK: - Кольцевой буфер stderr
+    // MARK: - Неблокирующее чтение кольцевого буфера stderr
 
-    private func appendStderr(_ text: String) {
-        let lines = text.components(separatedBy: .newlines).filter { !$0.isEmpty }
-        guard !lines.isEmpty else { return }
+    private func drainAvailableStderr() {
+        guard !isClosed.withLock({ $0 }) else { return }
+        var chunkBuffer = [UInt8](repeating: 0, count: 4096)
+        var collected = Data()
+        while true {
+            let bytesRead = Darwin.read(stderrReadDescriptor.rawValue, &chunkBuffer, chunkBuffer.count)
+            if bytesRead > 0 {
+                collected.append(contentsOf: chunkBuffer[..<bytesRead])
+            } else {
+                break
+            }
+        }
+        guard !collected.isEmpty else { return }
 
-        stderrLines.withLock { ring in
-            ring.append(contentsOf: lines)
-            if ring.count > SandboxTokens.mcpStderrRingBufferMaxLines {
-                let excess = ring.count - SandboxTokens.mcpStderrRingBufferMaxLines
-                ring.removeFirst(excess)
+        stderrState.withLock { state in
+            state.remainder.append(collected)
+            guard let text = String(data: state.remainder, encoding: .utf8) else { return }
+            state.remainder.removeAll(keepingCapacity: true)
+            let newLines = text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+            guard !newLines.isEmpty else { return }
+            state.lines.append(contentsOf: newLines)
+            if state.lines.count > SandboxTokens.mcpStderrRingBufferMaxLines {
+                let excess = state.lines.count - SandboxTokens.mcpStderrRingBufferMaxLines
+                state.lines.removeFirst(excess)
             }
         }
     }
 
     /// Возвращает последние диагностические строки `stderr` для панели инспектора.
     public func recentStderrLines() -> [String] {
-        stderrLines.withLock { Array($0) }
+        drainAvailableStderr()
+        return stderrState.withLock { Array($0.lines) }
     }
 
     public var isRunning: Bool {
@@ -165,6 +187,7 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
     /// Выполняет корректную остановку процесса внутри защищённого щита отмены задачи.
     public func terminate() async {
         await withTaskCancellationShield {
+            drainAvailableStderr()
             let alreadyClosed = isClosed.withLock { closed in
                 if closed { return true }
                 closed = true
@@ -172,14 +195,12 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
             }
             guard !alreadyClosed else { return }
 
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
-
             if process.isRunning {
                 process.terminate()
                 let graceMs = SandboxTokens.mcpProcessShutdownGraceMilliseconds
                 let deadline = ContinuousClock.now + .milliseconds(graceMs)
                 while process.isRunning && ContinuousClock.now < deadline {
-                    try? await Task.sleep(for: .milliseconds(25))
+                    try? await Task.sleep(for: .milliseconds(SandboxTokens.mcpProcessTerminationPollMilliseconds))
                 }
                 if process.isRunning {
                     kill(process.processIdentifier, SIGKILL)
@@ -193,7 +214,6 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
     }
 
     deinit {
-        stderrPipe.fileHandleForReading.readabilityHandler = nil
         if process.isRunning {
             kill(process.processIdentifier, SIGKILL)
         }

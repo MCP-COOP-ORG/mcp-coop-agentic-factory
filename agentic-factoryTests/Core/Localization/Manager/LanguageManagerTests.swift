@@ -58,6 +58,18 @@ struct LanguageManagerTests {
         #expect(AppStrings.settingsLanguageLabel == "Language")
         #expect(AppStrings.workspaceTitle == "Workspace")
         #expect(AppStrings.logsTitle == "Logs")
+        #expect(AppStrings.settingsConnectorsTitle == "Connectors")
+        #expect(AppStrings.settingsConnectorsPresetsSectionTitle == "Popular Connectors Catalog")
+        #expect(AppStrings.settingsConnectorsSaveButton == "Save Connector")
+        #expect(AppStrings.workspaceMCPPopoverSaveSecretsButton == "Save to Keychain & Reconnect")
+        #expect(AppStrings.workspacePromptAddContextConnectorsTitle == "Connectors")
+        #expect(AppStrings.workspacePromptConnectorsPickerTitle == "Attach Resource from MCP Connectors")
+        #expect(AppStrings.workspaceMCPEscalationApproveOnce == "Allow Once")
+        #expect(AppStrings.mcpStatusBadge(for: .connected(toolsCount: 1, resourcesCount: 0, promptsCount: 0)) == "Connected")
+        #expect(AppStrings.mcpStatusBadge(for: .authRequired(reason: "Missing token")) == "Auth Required")
+        if let githubPreset = MCPConnectorPresetCatalog.preset(id: "github") {
+            #expect(AppStrings.settingsConnectorPresetSummary(for: githubPreset).contains("Browse repositories"))
+        }
 
         // Проверяем принудительный русский язык (ru)
         shared.currentLanguage = .russian
@@ -72,5 +84,17 @@ struct LanguageManagerTests {
         #expect(AppStrings.settingsLanguageLabel == "Язык")
         #expect(AppStrings.workspaceTitle == "Рабочая область")
         #expect(AppStrings.logsTitle == "Логи")
+        #expect(AppStrings.settingsConnectorsTitle == "Коннекторы")
+        #expect(AppStrings.settingsConnectorsPresetsSectionTitle == "Каталог популярных коннекторов")
+        #expect(AppStrings.settingsConnectorsSaveButton == "Сохранить коннектор")
+        #expect(AppStrings.workspaceMCPPopoverSaveSecretsButton == "Сохранить в Keychain и переподключить")
+        #expect(AppStrings.workspacePromptAddContextConnectorsTitle == "Коннекторы")
+        #expect(AppStrings.workspacePromptConnectorsPickerTitle == "Прикрепить ресурс из MCP-коннекторов")
+        #expect(AppStrings.workspaceMCPEscalationApproveOnce == "Разрешить один раз")
+        #expect(AppStrings.mcpStatusBadge(for: .connected(toolsCount: 1, resourcesCount: 0, promptsCount: 0)) == "Подключён")
+        #expect(AppStrings.mcpStatusBadge(for: .authRequired(reason: "Missing token")) == "Требуется вход")
+        if let githubPreset = MCPConnectorPresetCatalog.preset(id: "github") {
+            #expect(AppStrings.settingsConnectorPresetSummary(for: githubPreset).contains("Просмотр репозиториев"))
+        }
     }
 }

@@ -9,12 +9,6 @@ import SwiftUI
 
 /// Модальный лист выбора обнаруженных MCP-ресурсов для прикрепления в контекст промпта (`AC-12`).
 public struct PromptConnectorsResourcePickerSheet: View {
-    private enum Metrics {
-        static let sheetWidth: CGFloat = 540
-        static let sheetHeight: CGFloat = 420
-        static let uriLineLimit: Int = 1
-    }
-
     public let resources: [MCPDiscoveredResourceDescriptor]
     public let onAttach: (String, String) -> Void
     public let onOpenSettings: () -> Void
@@ -44,6 +38,7 @@ public struct PromptConnectorsResourcePickerSheet: View {
     }
 
     public var body: some View {
+        let promptMetrics = theme.dimensions.prompt
         VStack(spacing: .zero) {
             headerBar
             AppDivider(.horizontal)
@@ -51,7 +46,7 @@ public struct PromptConnectorsResourcePickerSheet: View {
             AppDivider(.horizontal)
             contentList
         }
-        .frame(width: Metrics.sheetWidth, height: Metrics.sheetHeight)
+        .frame(width: promptMetrics.connectorsPickerSheetWidth, height: promptMetrics.connectorsPickerSheetHeight)
         .background(theme.surfaceContent)
         .clipShape(RoundedRectangle(cornerRadius: theme.dimensions.settings.cornerRadius, style: .continuous))
         .accessibilityElement(children: .contain)
@@ -160,7 +155,7 @@ public struct PromptConnectorsResourcePickerSheet: View {
                 Text(resource.uri)
                     .font(theme.typography.tileTag)
                     .foregroundStyle(theme.textMuted)
-                    .lineLimit(Metrics.uriLineLimit)
+                    .lineLimit(theme.dimensions.prompt.connectorsPickerURILineLimit)
             }
             Spacer()
             Button(AppStrings.workspacePromptAddContextConnectorsTitle) {

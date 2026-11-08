@@ -187,12 +187,15 @@ public struct ThemeDimensions: Sendable {
         public let outputUndoCheckboxSize: CGFloat = 16
         public let outputUndoCheckboxCornerRadius: CGFloat = 4
 
-        // Метрики поповера выбора активных моделей модуля ([THK] / [DEC] / [EXC] — AC-4)
+        // Метрики поповера выбора активных моделей модуля ([THK] / [DEC] / [EXC] — AC-4) и поповера/баннера MCP (AC-9, AC-11)
         public let modelPopoverWidth: CGFloat = 460
         public let modelPopoverMinHeight: CGFloat = 220
         public let modelPopoverMaxHeight: CGFloat = 380
         public let modelPopoverPadding: CGFloat = 14
         public let modelPopoverSectionSpacing: CGFloat = 10
+        public let mcpPopoverToolsListMaxHeight: CGFloat = 120
+        public let mcpPopoverMaxStderrLines: Int = 3
+        public let mcpEscalationBannerMaxLines: Int = 2
 
         // Метрики селектора ветки и режима Worktree слева над PromptComposerView (AC-2)
         public let checkoutBarBottomSpacing: CGFloat = 6
@@ -283,6 +286,9 @@ public struct ThemeDimensions: Sendable {
         public let terminalVerticalPadding: CGFloat = 10
         public let terminalFontSize: CGFloat = 12
         public let terminalCommandRefreshDebounceMilliseconds: Int = 350
+        public let connectorsPickerSheetWidth: CGFloat = 540
+        public let connectorsPickerSheetHeight: CGFloat = 420
+        public let connectorsPickerURILineLimit: Int = 1
 
         nonisolated public var reservedChromeHeight: CGFloat {
             topPadding + bottomPadding + controlsSpacing + sendButtonSize
@@ -364,6 +370,9 @@ public struct ThemeDimensions: Sendable {
         public let modelProviderChipHorizontalPadding: CGFloat = 8
         public let modelProviderChipVerticalPadding: CGFloat = 4
         public let modelProviderChipCornerRadius: CGFloat = 6
+        public let connectorPresetCardWidth: CGFloat = 220
+        public let connectorPresetCardHeight: CGFloat = 110
+        public let connectorPresetSummaryLineLimit: Int = 2
 
         nonisolated public init() {}
         nonisolated public static let standard = Settings()
@@ -576,6 +585,22 @@ public extension ThemePalette {
     var statusBadgeCutout: Color { surfaceWindow }
     var dimensions: ThemeDimensions { .standard }
     var typography: ThemeTypography { .standard }
+
+    /// Возвращает семантический цвет для рантайм-статуса MCP-сервера (`100% DRY` для Settings и Workspace Popover).
+    func mcpStatusColor(for status: MCPServerRuntimeStatus) -> Color {
+        switch status {
+        case .connected:
+            return statusSuccess
+        case .authRequired:
+            return statusWarning
+        case .error:
+            return statusError
+        case .connecting:
+            return statusInfo
+        case .disconnected:
+            return textMuted
+        }
+    }
 }
 
 #if os(macOS)

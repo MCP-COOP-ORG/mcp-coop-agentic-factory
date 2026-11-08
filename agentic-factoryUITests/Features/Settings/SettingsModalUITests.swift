@@ -123,6 +123,38 @@ final class SettingsModalUITests: BaseUITestCase {
             "В форме добавления модели должно быть защищённое поле API Key"
         )
 
+        // Переходим во вкладку Connectors в подгруппе Settings (AC-10)
+        let navConnectorsButton = app.buttons[UITestTokens.IDs.settingsNavConnectors].firstMatch
+        XCTAssertTrue(navConnectorsButton.exists, "В подгруппе Settings должен быть пункт Connectors")
+        navConnectorsButton.click()
+
+        let connectorsTitle = app.staticTexts[UITestTokens.IDs.settingsConnectorsTitle].firstMatch
+        XCTAssertTrue(
+            connectorsTitle.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "После клика по Connectors должен отображаться заголовок раздела Connectors"
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)[UITestTokens.IDs.settingsConnectorsPresetsGrid].firstMatch.exists,
+            "В разделе Connectors должна отображаться витрина популярных пресетов MCP"
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)[UITestTokens.IDs.settingsConnectorsAddForm].firstMatch.exists,
+            "В разделе Connectors должна отображаться форма добавления коннектора"
+        )
+        let connectorNameField = app.textFields[UITestTokens.IDs.settingsConnectorsNameField].firstMatch
+        XCTAssertTrue(connectorNameField.exists, "В форме коннектора должно быть поле Server Key")
+
+        // Проверяем автозаполнение формы при клике по карточке пресета GitHub MCP
+        let githubPresetCard = app.buttons[UITestTokens.IDs.settingsConnectorsPresetGitHub].firstMatch
+        if githubPresetCard.exists {
+            githubPresetCard.click()
+            XCTAssertEqual(
+                connectorNameField.value as? String,
+                UITestTokens.Titles.presetGitHubKey,
+                "Клик по карточке пресета GitHub MCP должен автозаполнять поле Server Key значением 'github'"
+            )
+        }
+
         // Переходим во вкладку Conversations в подгруппе Not in Project
         let navConversationsButton = app.buttons[UITestTokens.IDs.settingsNavConversations].firstMatch
         XCTAssertTrue(navConversationsButton.exists, "В подгруппе Not in Project должен быть пункт Conversations")

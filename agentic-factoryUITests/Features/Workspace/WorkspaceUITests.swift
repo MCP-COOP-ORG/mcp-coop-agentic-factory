@@ -321,4 +321,38 @@ final class WorkspaceUITests: BaseUITestCase {
         )
         XCTAssertFalse(terminalContainer.exists, "Контейнер терминала должен скрыться после возврата в режим промпта")
     }
+
+    /// Проверяет открытие меню `+ Add Context -> Connectors` и отображение модального листа `PromptConnectorsResourcePickerSheet` (`AC-12`).
+    @MainActor
+    func testPromptAddContextMenuOpensConnectorsResourcePickerSheet() throws {
+        let app = launchApp()
+
+        let addContextButton = app.buttons[UITestTokens.IDs.workspacePromptAddContextMenu].firstMatch
+        XCTAssertTrue(
+            addContextButton.waitForExistence(timeout: UITestTokens.launchWaitTimeout),
+            "Кнопка + Add Context должна присутствовать в нижней панели композера промпта"
+        )
+        addContextButton.click()
+
+        let connectorsOption = app.buttons[UITestTokens.IDs.workspacePromptAddContextConnectorsOption].firstMatch
+        XCTAssertTrue(
+            connectorsOption.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "В поповере + Add Context должен отображаться пункт Connectors (AC-12)"
+        )
+        connectorsOption.click()
+
+        let resourceSheet = app.descendants(matching: .any)[UITestTokens.IDs.workspacePromptConnectorsResourceSheet].firstMatch
+        XCTAssertTrue(
+            resourceSheet.waitForExistence(timeout: UITestTokens.modalTransitionTimeout),
+            "По клику на пункт Connectors должен открываться лист выбора ресурсов MCP"
+        )
+        XCTAssertTrue(
+            app.staticTexts[UITestTokens.IDs.workspacePromptConnectorsResourceEmptyState].firstMatch.exists,
+            "При отсутствии подключённых MCP-ресурсов должен отображаться плейсхолдер пустого состояния"
+        )
+
+        let closeButton = app.buttons[UITestTokens.IDs.workspacePromptConnectorsResourceCloseButton].firstMatch
+        XCTAssertTrue(closeButton.exists, "В шапке листа выбора ресурсов должна быть кнопка закрытия")
+        closeButton.click()
+    }
 }
