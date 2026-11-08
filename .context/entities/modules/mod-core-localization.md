@@ -12,6 +12,7 @@ source_files:
   - "agentic-factory/Core/Localization/Manager/LanguageManager.swift"
   - "agentic-factory/Core/Localization/Models/AppLanguage.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings.swift"
+  - "agentic-factory/Core/Localization/Models/AppStrings+MCPConnectors.swift"
   - "agentic-factory/Localizable.xcstrings"
   - "agentic-factory/Info.plist"
 relations:

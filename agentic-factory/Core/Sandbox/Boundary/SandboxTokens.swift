@@ -39,6 +39,23 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let agentsConfigFileName = "agents.json"
     public static let defaultSceneStateConfigFileName = "workspace-scene-state.json"
     public static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
+    public static let keychainMCPServiceName = "com.mcp-coop.agentic-factory.mcp-secrets"
+    public static let keychainMCPAccountSeparator = "::"
+    public static let oauthAccessTokenSecretKey = "__oauth_access_token__"
+    public static let oauthRefreshTokenSecretKey = "__oauth_refresh_token__"
+
+    // MARK: - Пороги и таймауты живого MCP-рантайма (SDD AC-1, AC-2, AC-6)
+
+    /// Максимальное число MCP-инструментов для прямой (`Eager`) инжекции полных JSON-схем (`<= 20` — `AC-6`).
+    public static let mcpEagerToolsLimit: Int = 20
+    /// Таймаут установки соединения и `initialize` рукопожатия MCP-сервера (`15 000 мс`).
+    public static let mcpHandshakeTimeoutMilliseconds: Int = 15_000
+    /// Таймаут вызова `tools/call` или чтения `resources/read` (`30 000 мс`).
+    public static let mcpToolCallTimeoutMilliseconds: Int = 30_000
+    /// Максимальное число хранимых строк диагностики `stderr` для одного локального `Stdio` MCP-сервера.
+    public static let mcpStderrRingBufferMaxLines: Int = 40
+    /// Грейс-период в миллисекундах между `SIGTERM` и `SIGKILL` при остановке долгоживущего MCP-подпроцесса.
+    public static let mcpProcessShutdownGraceMilliseconds: Int = 400
 
     // MARK: - Каталоги и файлы обнаружения харнеса (`Global` + `Local` — AC-1, AC-2, AC-3, AC-4)
 

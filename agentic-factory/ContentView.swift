@@ -43,6 +43,8 @@ struct ContentView: View {
                     initialSection: requestedSettingsSection,
                     projects: sidebarViewModel.projects,
                     models: runtimeCoordinator.modelCatalogConfiguration.models,
+                    mcpServers: runtimeCoordinator.activeHarnessCatalog.mcpServers,
+                    mcpSnapshots: runtimeCoordinator.mcpServerSnapshots,
                     onSaveModel: { descriptor, apiKey in
                         runtimeCoordinator.saveModel(descriptor, apiKey: apiKey)
                     },
@@ -51,6 +53,15 @@ struct ContentView: View {
                     },
                     onDeleteModel: { modelID in
                         runtimeCoordinator.deleteModel(id: modelID)
+                    },
+                    onSaveMCPConnector: { draft, secrets in
+                        Task { try? await runtimeCoordinator.saveMCPServerConfiguration(draft, secrets: secrets) }
+                    },
+                    onTestMCPConnector: { server in
+                        Task { await runtimeCoordinator.connectOrTestMCPServer(server) }
+                    },
+                    onDeleteMCPConnector: { server in
+                        Task { try? await runtimeCoordinator.deleteMCPServerConfiguration(server) }
                     },
                     themeManager: themeManager,
                     languageManager: languageManager
@@ -216,6 +227,12 @@ private struct RootSplitView: View {
         coordinator.onHarnessCatalogDidChange = { [weak workspaceVM] catalog in
             workspaceVM?.applyHarnessCatalog(catalog)
         }
+        coordinator.onMCPServerSnapshotsDidChange = { [weak workspaceVM] snapshots in
+            workspaceVM?.applyMCPServerSnapshots(snapshots)
+        }
+        coordinator.onMCPEscalationRequestDidChange = { [weak workspaceVM] request in
+            workspaceVM?.applyMCPEscalationRequest(request)
+        }
         coordinator.onContextGraphDidChange = { [weak workspaceVM] snapshot in
             workspaceVM?.applyContextGraph(snapshot)
         }
@@ -359,6 +376,10 @@ private struct RootSplitView: View {
             }
         }
         workspaceVM.onRequestAttachContext = { [weak coordinator, weak workspaceVM, systemService] actorTag, mode in
+            if mode == .connectors {
+                workspaceVM?.isMCPResourcePickerPresented = true
+                return
+            }
             let pickedURLs = systemService.pickContextFiles(mode: mode)
             guard !pickedURLs.isEmpty else { return }
             Task {
@@ -368,6 +389,26 @@ private struct RootSplitView: View {
                 ) ?? []
                 workspaceVM?.appendPendingAttachments(attached, for: actorTag)
             }
+        }
+        workspaceVM.onQuickAuthSaveAndReconnect = { [weak coordinator] server, secrets in
+            Task { await coordinator?.saveQuickAuthSecretsAndReconnect(for: server, secrets: secrets) }
+        }
+        workspaceVM.onTestMCPServerRequested = { [weak coordinator] server in
+            Task { await coordinator?.connectOrTestMCPServer(server) }
+        }
+        workspaceVM.onResolveMCPEscalation = { [weak coordinator] approved in
+            coordinator?.resolveActiveMCPEscalation(approved: approved)
+        }
+        workspaceVM.onAttachMCPResourceRequested = { [weak coordinator, weak workspaceVM] serverID, uri in
+            Task {
+                if let artifact = await coordinator?.attachMCPResourceToActiveSession(serverID: serverID, uri: uri) {
+                    workspaceVM?.appendPendingAttachments([artifact], for: .mainAgent)
+                }
+            }
+        }
+        workspaceVM.onOpenConnectorsSettingsRequested = {
+            requestedSettingsSection = .connectors
+            showSettings = true
         }
         workspaceVM.onRemovePendingAttachment = { [weak coordinator] actorTag, item in
             Task {

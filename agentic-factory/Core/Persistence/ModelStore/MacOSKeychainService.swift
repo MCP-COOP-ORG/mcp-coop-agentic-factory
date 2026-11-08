@@ -2,10 +2,7 @@
 //  MacOSKeychainService.swift
 //  MCP Coop: Agentic Factory
 //  Core/Persistence/ModelStore
-//  Безопасное хранилище API-ключей моделей в системном macOS Keychain с поддержкой тестового InMemory-хранилища (AC-2 / Sendable / Zero Magic)
-//  Навигация для ИИ (Related Files):
-//  - Контракт Keychain-хранилища: Domain/Contracts/RuntimeContracts.swift
-//  - Системные токены сервиса: Core/Sandbox/Boundary/SandboxTokens.swift
+//  Безопасное хранилище API-ключей моделей и секретов MCP-серверов в системном macOS Keychain с тестовым InMemory-хранилищем (AC-2, AC-4 / Sendable / Zero Magic / 100% DRY)
 //
 
 import Foundation
@@ -14,7 +11,7 @@ import Synchronization
 
 // MARK: - Ошибки Keychain (KeychainError)
 
-/// Ошибки при работе с системной связкой ключей macOS Keychain (`AC-2`).
+/// Ошибки при работе со связкой ключей macOS Keychain (`AC-2`, `AC-4`).
 public enum KeychainError: Error, LocalizedError, Sendable, Equatable {
     case osStatusError(OSStatus, message: String)
     case unexpectedDataFormat
@@ -22,69 +19,74 @@ public enum KeychainError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case let .osStatusError(status, message):
-            let secMessage = (SecCopyErrorMessageString(status, nil) as String?) ?? "OSStatus \(status)"
-            return "\(message): \(secMessage) (\(status))"
+            let secMsg = (SecCopyErrorMessageString(status, nil) as String?) ?? "OSStatus \(status)"
+            return "\(message): \(secMsg) (\(status))"
         case .unexpectedDataFormat:
             return "Unexpected data format returned from Keychain."
         }
     }
 }
 
-// MARK: - Тестовое потокобезопасное InMemory-хранилище (InMemoryKeychainStore)
+// MARK: - Тестовое хранилище в памяти (InMemoryKeychainStore)
 
-/// Потокобезопасная реализация `LLMKeychainStoring` в оперативной памяти на базе `Synchronization.Mutex`.
-/// Применяется в юнит- и UI-тестах для изоляции от системного окна разрешений macOS Keychain.
-nonisolated public final class InMemoryKeychainStore: LLMKeychainStoring, Sendable {
-    private let storage = Mutex<[UUID: String]>([:])
+/// Потокобезопасная реализация `LLMKeychainStoring` и `MCPKeychainStoring` в оперативной памяти на базе `Synchronization.Mutex`.
+nonisolated public final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStoring, Sendable {
+    private let llmStorage = Mutex<[UUID: String]>([:])
+    private let mcpStorage = Mutex<[String: String]>([:])
 
-    /// Глобальный разделяемый инстанс для тестовых профилей окружения.
     public static let shared = InMemoryKeychainStore()
 
     public init() {}
 
-    /// Сохраняет ключ в памяти по идентификатору модели.
+    // MARK: LLMKeychainStoring
     public func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {
-        storage.withLock { $0[modelID] = apiKey }
+        llmStorage.withLock { $0[modelID] = apiKey }
     }
 
-    /// Загружает сохранённый ключ из памяти.
     public func loadAPIKey(forModelID modelID: UUID) throws -> String? {
-        storage.withLock { $0[modelID] }
+        llmStorage.withLock { $0[modelID] }
     }
 
-    /// Удаляет сохранённый ключ из памяти.
     public func deleteAPIKey(forModelID modelID: UUID) throws {
-        storage.withLock { _ = $0.removeValue(forKey: modelID) }
+        llmStorage.withLock { _ = $0.removeValue(forKey: modelID) }
     }
 
-    /// Полностью очищает все ключи в тестовом хранилище.
+    // MARK: MCPKeychainStoring
+    public func saveServerSecret(_ secretValue: String, serverID: String, keyName: String) throws {
+        let account = Self.makeMCPAccount(serverID: serverID, keyName: keyName)
+        mcpStorage.withLock { $0[account] = secretValue }
+    }
+
+    public func loadServerSecret(serverID: String, keyName: String) throws -> String? {
+        let account = Self.makeMCPAccount(serverID: serverID, keyName: keyName)
+        return mcpStorage.withLock { $0[account] }
+    }
+
+    public func deleteServerSecret(serverID: String, keyName: String) throws {
+        let account = Self.makeMCPAccount(serverID: serverID, keyName: keyName)
+        mcpStorage.withLock { _ = $0.removeValue(forKey: account) }
+    }
+
+    public static func makeMCPAccount(serverID: String, keyName: String) -> String {
+        "\(serverID)\(SandboxTokens.keychainMCPAccountSeparator)\(keyName)"
+    }
+
     public func reset() {
-        storage.withLock { $0.removeAll() }
-    }
-
-    /// Количество ключей, хранящихся в памяти (для тестов).
-    public var count: Int {
-        storage.withLock { $0.count }
+        llmStorage.withLock { $0.removeAll() }
+        mcpStorage.withLock { $0.removeAll() }
     }
 }
 
-// MARK: - Реализация для macOS Keychain (MacOSKeychainService)
+// MARK: - Системная реализация для macOS Keychain (MacOSKeychainService)
 
-/// Продакшн-хранилище API-ключей исключительно в системной связке ключей macOS (`Security.framework`).
-/// Никогда не сохраняет секреты на диск в открытом виде; использует только краткоживущий in-memory кэш процесса
-/// для предотвращения повторных вызовов `SecItemCopyMatching` на промежуточных шагах одного сеанса (`AC-2`).
-nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
+/// Продакшн-хранилище API-ключей и MCP-секретов в системной связке ключей macOS (`AC-2`, `AC-4`).
+nonisolated public struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sendable {
     private enum Tokens {
         static let cacheSeparator = ":"
     }
 
-    /// Потокобезопасный in-memory кэш ключей только в оперативной памяти процесса (без записи на диск).
     private static let runtimeCache = Mutex<[String: String]>([:])
-
-    /// Имя сервиса в Keychain (`SandboxTokens.keychainLLMServiceName`).
     public let serviceName: String
-
-    /// Опциональный фолбэк на хранилище в памяти при работе в тестовом или изолированном профиле.
     private let fallbackInMemoryStore: InMemoryKeychainStore?
 
     public init(
@@ -93,107 +95,114 @@ nonisolated public struct MacOSKeychainService: LLMKeychainStoring, Sendable {
         customInMemoryStore: InMemoryKeychainStore? = nil
     ) {
         self.serviceName = serviceName
-
         if let customInMemoryStore {
             self.fallbackInMemoryStore = customInMemoryStore
-        } else if useInMemoryWhenProfileOverridden,
-                  SandboxTokens.isRunningInIsolatedTestEnvironment {
+        } else if useInMemoryWhenProfileOverridden, SandboxTokens.isRunningInIsolatedTestEnvironment {
             self.fallbackInMemoryStore = .shared
         } else {
             self.fallbackInMemoryStore = nil
         }
     }
 
-    /// Сохраняет или обновляет API-ключ в системном macOS Keychain по идентификатору модели `modelID`.
+    // MARK: - LLMKeychainStoring
     public func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {
-        if let fallbackInMemoryStore {
-            try fallbackInMemoryStore.saveAPIKey(apiKey, forModelID: modelID)
-            return
-        }
+        if let fallbackInMemoryStore { return try fallbackInMemoryStore.saveAPIKey(apiKey, forModelID: modelID) }
+        try saveValue(apiKey, service: serviceName, account: modelID.uuidString)
+    }
 
-        let data = Data(apiKey.utf8)
-        let query = baseKeychainQuery(for: modelID)
-        let attributesToUpdate: [String: Any] = [
-            kSecValueData as String: data
-        ]
+    public func loadAPIKey(forModelID modelID: UUID) throws -> String? {
+        if let fallbackInMemoryStore { return try fallbackInMemoryStore.loadAPIKey(forModelID: modelID) }
+        return try loadValue(service: serviceName, account: modelID.uuidString)
+    }
 
-        let updateStatus = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
-        if updateStatus == errSecItemNotFound {
+    public func deleteAPIKey(forModelID modelID: UUID) throws {
+        if let fallbackInMemoryStore { return try fallbackInMemoryStore.deleteAPIKey(forModelID: modelID) }
+        try deleteValue(service: serviceName, account: modelID.uuidString)
+    }
+
+    // MARK: - MCPKeychainStoring
+    public func saveServerSecret(_ secretValue: String, serverID: String, keyName: String) throws {
+        let account = InMemoryKeychainStore.makeMCPAccount(serverID: serverID, keyName: keyName)
+        if let fallbackInMemoryStore { return try fallbackInMemoryStore.saveServerSecret(secretValue, serverID: serverID, keyName: keyName) }
+        try saveValue(secretValue, service: SandboxTokens.keychainMCPServiceName, account: account)
+    }
+
+    public func loadServerSecret(serverID: String, keyName: String) throws -> String? {
+        let account = InMemoryKeychainStore.makeMCPAccount(serverID: serverID, keyName: keyName)
+        if let fallbackInMemoryStore { return try fallbackInMemoryStore.loadServerSecret(serverID: serverID, keyName: keyName) }
+        return try loadValue(service: SandboxTokens.keychainMCPServiceName, account: account)
+    }
+
+    public func deleteServerSecret(serverID: String, keyName: String) throws {
+        let account = InMemoryKeychainStore.makeMCPAccount(serverID: serverID, keyName: keyName)
+        if let fallbackInMemoryStore { return try fallbackInMemoryStore.deleteServerSecret(serverID: serverID, keyName: keyName) }
+        try deleteValue(service: SandboxTokens.keychainMCPServiceName, account: account)
+    }
+
+    // MARK: - Общие низкоуровневые операции SecItem (100% DRY)
+
+    private func saveValue(_ value: String, service: String, account: String) throws {
+        let data = Data(value.utf8)
+        let query = baseQuery(service: service, account: account)
+        let updateAttrs: [String: Any] = [kSecValueData as String: data]
+        let status = SecItemUpdate(query as CFDictionary, updateAttrs as CFDictionary)
+
+        if status == errSecItemNotFound {
             var addQuery = query
             addQuery[kSecValueData as String] = data
             addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
             guard addStatus == errSecSuccess else {
-                throw KeychainError.osStatusError(addStatus, message: "Failed to save API key to macOS Keychain")
+                throw KeychainError.osStatusError(addStatus, message: "Failed to save secret to macOS Keychain")
             }
-        } else if updateStatus != errSecSuccess {
-            throw KeychainError.osStatusError(updateStatus, message: "Failed to update API key in macOS Keychain")
+        } else if status != errSecSuccess {
+            throw KeychainError.osStatusError(status, message: "Failed to update secret in macOS Keychain")
         }
 
-        let cacheKey = makeCacheKey(for: modelID)
-        Self.runtimeCache.withLock { $0[cacheKey] = apiKey }
+        let cacheKey = "\(service)\(Tokens.cacheSeparator)\(account)"
+        Self.runtimeCache.withLock { $0[cacheKey] = value }
     }
 
-    /// Загружает API-ключ из системного macOS Keychain по идентификатору модели `modelID` (с кэшированием в RAM на время работы процесса).
-    public func loadAPIKey(forModelID modelID: UUID) throws -> String? {
-        if let fallbackInMemoryStore {
-            return try fallbackInMemoryStore.loadAPIKey(forModelID: modelID)
-        }
-
-        let cacheKey = makeCacheKey(for: modelID)
+    private func loadValue(service: String, account: String) throws -> String? {
+        let cacheKey = "\(service)\(Tokens.cacheSeparator)\(account)"
         if let cached = Self.runtimeCache.withLock({ $0[cacheKey] }) {
             return cached
         }
 
-        var query = baseKeychainQuery(for: modelID)
+        var query = baseQuery(service: service, account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-
-        if status == errSecItemNotFound {
-            return nil
-        }
-
+        if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess else {
-            throw KeychainError.osStatusError(status, message: "Failed to load API key from macOS Keychain")
+            throw KeychainError.osStatusError(status, message: "Failed to load secret from macOS Keychain")
         }
-
-        guard let data = result as? Data, let apiKey = String(data: data, encoding: .utf8) else {
+        guard let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
             throw KeychainError.unexpectedDataFormat
         }
 
-        Self.runtimeCache.withLock { $0[cacheKey] = apiKey }
-        return apiKey
+        Self.runtimeCache.withLock { $0[cacheKey] = value }
+        return value
     }
 
-    /// Удаляет API-ключ из системного macOS Keychain и очищает его из оперативного кэша процесса.
-    public func deleteAPIKey(forModelID modelID: UUID) throws {
-        if let fallbackInMemoryStore {
-            try fallbackInMemoryStore.deleteAPIKey(forModelID: modelID)
-            return
-        }
-
-        let cacheKey = makeCacheKey(for: modelID)
+    private func deleteValue(service: String, account: String) throws {
+        let cacheKey = "\(service)\(Tokens.cacheSeparator)\(account)"
         Self.runtimeCache.withLock { _ = $0.removeValue(forKey: cacheKey) }
 
-        let query = baseKeychainQuery(for: modelID)
+        let query = baseQuery(service: service, account: account)
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainError.osStatusError(status, message: "Failed to delete API key from macOS Keychain")
+            throw KeychainError.osStatusError(status, message: "Failed to delete secret from macOS Keychain")
         }
     }
 
-    private func makeCacheKey(for modelID: UUID) -> String {
-        "\(serviceName)\(Tokens.cacheSeparator)\(modelID.uuidString)"
-    }
-
-    private func baseKeychainQuery(for modelID: UUID) -> [String: Any] {
+    private func baseQuery(service: String, account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceName,
-            kSecAttrAccount as String: modelID.uuidString
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
         ]
     }
 }

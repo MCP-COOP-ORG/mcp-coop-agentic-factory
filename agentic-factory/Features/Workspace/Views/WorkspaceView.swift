@@ -38,15 +38,9 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
             HStack(alignment: .top, spacing: workspaceMetrics.columnSpacing) {
                 if isMirrored {
                     auxiliaryColumn(widths.auxiliaryWidth)
-                    WorkspaceView(
-                        viewModel: viewModel,
-                        width: widths.workspaceWidth
-                    )
+                    WorkspaceView(viewModel: viewModel, width: widths.workspaceWidth)
                 } else {
-                    WorkspaceView(
-                        viewModel: viewModel,
-                        width: widths.workspaceWidth
-                    )
+                    WorkspaceView(viewModel: viewModel, width: widths.workspaceWidth)
                     auxiliaryColumn(widths.auxiliaryWidth)
                 }
             }
@@ -113,9 +107,18 @@ public struct WorkspaceView: View {
                     // Линия 1pt между верхней (30%) и нижней (70%) областями с центральным бейджем активного агента ([MA] / [SA-1])
                     WorkspaceSectionDividerView(agentBadge: viewModel.activeAgentBadge)
 
-                    // Нижняя область Workspace: 70% высоты (минимум 300pt), привязанная по графу к активной сессии агента (с сохранением истории и черновика промпта)
+                    // Нижняя область Workspace: 70% высоты (минимум 300pt)
                     VStack(alignment: .leading, spacing: .zero) {
                         AgentOutputView(viewModel: viewModel.activeOutputViewModel)
+
+                        if let escalation = viewModel.activeMCPEscalationRequest {
+                            WorkspaceMCPEscalationBannerView(
+                                request: escalation,
+                                onApprove: { viewModel.resolveEscalation(approved: true) },
+                                onDecline: { viewModel.resolveEscalation(approved: false) },
+                                onConfigure: { viewModel.requestOpenConnectorsSettings() }
+                            )
+                        }
 
                         WorkspaceBottomControlBarView(
                             authority: viewModel.activeWorkspaceAuthority,
@@ -123,15 +126,9 @@ public struct WorkspaceView: View {
                             isPopoverPresented: $viewModel.isCheckoutPopoverPresented,
                             availableInputModes: viewModel.availableBottomInputModes,
                             selectedInputMode: viewModel.selectedBottomInputMode,
-                            onSelectIsolationMode: { mode in
-                                viewModel.selectIsolationMode(mode)
-                            },
-                            onPromoteScratchToProject: { project in
-                                viewModel.promoteActiveScratch(to: project)
-                            },
-                            onSelectInputMode: { mode in
-                                viewModel.selectBottomInputMode(mode)
-                            }
+                            onSelectIsolationMode: { viewModel.selectIsolationMode($0) },
+                            onPromoteScratchToProject: { viewModel.promoteActiveScratch(to: $0) },
+                            onSelectInputMode: { viewModel.selectBottomInputMode($0) }
                         )
                         .padding(.bottom, workspaceMetrics.checkoutBarBottomSpacing)
 
@@ -157,10 +154,19 @@ public struct WorkspaceView: View {
         }
         .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
+        .sheet(isPresented: $viewModel.isMCPResourcePickerPresented) {
+            PromptConnectorsResourcePickerSheet(
+                resources: viewModel.availableMCPResources,
+                onAttach: { serverID, uri in
+                    viewModel.attachMCPResource(serverID: serverID, uri: uri)
+                },
+                onOpenSettings: {
+                    viewModel.requestOpenConnectorsSettings()
+                }
+            )
+        }
     }
 
-    /// Единая верхняя шапка колонки `Workspace`: заголовок с иконкой прижат влево (`.leading`),
-    /// а переключатель вкладок `Pipeline / Harness / Context` отцентрирован в этой же строке (`.center`).
     private var workspaceHeaderBar: some View {
         ZStack(alignment: .center) {
             AppColumnHeaderView(
@@ -169,14 +175,11 @@ public struct WorkspaceView: View {
                 alignment: .leading,
                 titleAccessibilityID: AppAccessibilityIDs.workspaceTitle
             )
-
             AppSegmentedTabPicker(
                 items: viewModel.availableTabs,
                 selectedItem: viewModel.selectedTab,
                 accessibilityID: AppAccessibilityIDs.workspaceTopTabPicker,
-                onSelect: { tab in
-                    viewModel.selectTab(tab)
-                }
+                onSelect: { viewModel.selectTab($0) }
             )
         }
         .frame(maxWidth: .infinity)
@@ -186,13 +189,8 @@ public struct WorkspaceView: View {
 #Preview {
     let theme = WarmGraphiteTheme()
     return WorkspaceSplitView { auxiliaryWidth in
-        AppSurfaceCardView(
-            surfaceColor: theme.surfaceSidebar,
-            expandsVertically: true
-        ) {
-            Color.clear
-        }
-        .frame(width: auxiliaryWidth)
+        AppSurfaceCardView(surfaceColor: theme.surfaceSidebar, expandsVertically: true) { Color.clear }
+            .frame(width: auxiliaryWidth)
     }
     .appTheme(theme)
 }

@@ -5,13 +5,15 @@ title: "Runtime & Sandbox Architecture"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-07"
+updated_at: "2026-11-08"
 superseded_by: null
-tags: ["agent-kernel", "seatbelt", "worktree-isolation", "hook-sha256", "jsonl-event-store", "cve-2026-48124"]
+tags: ["agent-kernel", "seatbelt", "worktree-isolation", "hook-sha256", "jsonl-event-store", "cve-2026-48124", "mcp-stdio-sandbox"]
 source_files: []
 relations:
   - type: "EXPOSES"
     target: "contract:runtime.sandbox"
+  - type: "EXPOSES"
+    target: "contract:runtime.mcp-connectors"
 ---
 
 # Decision Log: Runtime & Sandbox Architecture (`decision:2026-11-02.runtime-sandbox-architecture`)
@@ -39,3 +41,7 @@ relations:
 ### `DEC-2026-11-02-05`: Per-Agent Append-Only `JSONL` Event Sourcing & Blob Offloading
 - **Context:** Multi-agent sessions require crash-safe conversation, tool, log, and diff replay without bloating event streams with large payloads.
 - **Decision:** Persist each agent's timeline in `events-<agentCode>.jsonl` (`JSONLSessionEventStore`), offload payloads `> 64 KB` to `blobs/<sha256>.blob` (`SessionBlobStore`), and broadcast updates through `AgentEventBus` ([[mod-core-sandbox]], [[mod-core-runtime]]).
+
+### `DEC-2026-11-08-06`: Scoped MCP Server Seatbelt Policy & Official `swift-sdk` Streaming Transport
+- **Context:** Official `modelcontextprotocol/swift-sdk` clients require long-lived bidirectional `stdin/stdout` streams and outbound network connectivity for API-backed connectors, whereas one-shot bash commands in `SandboxProcessRunner` enforce `(deny network*)` and strip all secret keys in `CleanEnvironmentBuilder`.
+- **Decision:** Introduce `SandboxStreamingProcessChannel` and `.mcpStdioServer(allowedRoots:)` in `SeatbeltProfileBuilder` + `CleanEnvironmentBuilder` under [[con-runtime-mcp-connectors]], allowing outbound network, `MCP Roots`-scoped file access, and Keychain-backed per-server secret injection while maintaining hard denials on `~/.ssh`, `~/.aws`, `.git/hooks`, `.git/config`, `.agents`, and `.env*`.

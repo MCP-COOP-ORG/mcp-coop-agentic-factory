@@ -434,6 +434,66 @@ nonisolated public struct HarnessEntityDescriptor: Identifiable, Codable, Sendab
         return tags
     }
 
+    /// Формирует список чипов-тегов второго ряда для плитки MCP с учётом живого снимка рантайм-сессии (`Connected`, `Tools (N)`, `Resources (N)` — `AC-11`).
+    public func makeMCPTileTags(runtimeSnapshot: MCPServerSessionSnapshot?) -> [InfoTileTagItem] {
+        guard case let .mcpServer(transport, envKeys) = payload else {
+            return makeTileTags()
+        }
+        var tags: [InfoTileTagItem] = [
+            scope.makeScopeTagItem(
+                sourceDisplayPath: sourceDisplayPath,
+                pluginName: pluginName
+            ),
+            InfoTileTagItem(
+                category: .commands,
+                label: HarnessTokens.commandsTagLabel,
+                valueText: transport.shortLabel,
+                detailItems: [transport.endpointDescription]
+            )
+        ]
+
+        if let runtimeSnapshot {
+            tags.append(
+                InfoTileTagItem(
+                    category: .events,
+                    label: MCPDomainTokens.statusTagLabel,
+                    valueText: runtimeSnapshot.status.shortBadgeText,
+                    detailItems: runtimeSnapshot.recentStderrLines
+                )
+            )
+            if !runtimeSnapshot.discoveredTools.isEmpty {
+                tags.append(
+                    InfoTileTagItem(
+                        category: .skills,
+                        label: MCPDomainTokens.toolsTagLabel,
+                        count: runtimeSnapshot.discoveredTools.count,
+                        detailItems: runtimeSnapshot.discoveredTools.map(\.toolName)
+                    )
+                )
+            }
+            if !runtimeSnapshot.discoveredResources.isEmpty {
+                tags.append(
+                    InfoTileTagItem(
+                        category: .resources,
+                        label: MCPDomainTokens.resourcesTagLabel,
+                        count: runtimeSnapshot.discoveredResources.count,
+                        detailItems: runtimeSnapshot.discoveredResources.map(\.name)
+                    )
+                )
+            }
+        } else if !envKeys.isEmpty {
+            tags.append(
+                InfoTileTagItem(
+                    category: .resources,
+                    label: HarnessTokens.resourcesTagLabel,
+                    count: envKeys.count,
+                    detailItems: envKeys
+                )
+            )
+        }
+        return tags
+    }
+
     /// Формирует структурированный текст нативного тултипа для кнопки `i` в правом нижнем углу плитки (`AC-2..AC-4`).
     public func formattedInfoTooltip() -> String {
         var lines: [String] = [title]

@@ -43,7 +43,8 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
         blueprintOverride: (any SystemHarnessBlueprintProtocol)? = nil,
         contextGraph: ContextGraphSnapshot = .empty,
         moduleKind: AgentModelModuleKind = .thinking,
-        engineeringMode: AgentEngineeringMode = .graph
+        engineeringMode: AgentEngineeringMode = .graph,
+        mcpLazyToolsXMLSection: String? = nil
     ) -> HarnessSystemPromptOutput {
         let blueprint = blueprintOverride ?? systemHarnessProvider.blueprint(for: manifest.actorTag)
         return compiler.compile(
@@ -55,7 +56,8 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
             includeToolGuidelines: includeToolGuidelines,
             contextGraph: contextGraph,
             moduleKind: moduleKind,
-            engineeringMode: engineeringMode
+            engineeringMode: engineeringMode,
+            mcpLazyToolsXMLSection: mcpLazyToolsXMLSection
         )
     }
 }

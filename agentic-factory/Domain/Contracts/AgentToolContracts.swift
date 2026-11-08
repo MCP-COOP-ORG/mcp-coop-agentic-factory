@@ -19,6 +19,10 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
     public let activeHookTileIDs: [String]
     public let customHooks: [AgentHookDescriptor]
     public let contextGraphSnapshot: ContextGraphSnapshot
+    /// Активный когнитивный модуль (`[THK]`, `[DEC]`, `[EXC]`) для проверки гейта мутирующих MCP-инструментов (`AC-5`).
+    public let activeModuleKind: AgentModelModuleKind?
+    /// Признак того, что узел исполнения `[EXC]` активен и обязан принимать мутирующие вызовы (`AC-5`).
+    public let isExecutionModuleActive: Bool
 
     public init(
         sessionID: UUID = UUID(),
@@ -27,7 +31,9 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         allowedReadOnlySkillDirectoryPaths: [String] = [],
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = [],
-        contextGraphSnapshot: ContextGraphSnapshot = .empty
+        contextGraphSnapshot: ContextGraphSnapshot = .empty,
+        activeModuleKind: AgentModelModuleKind? = nil,
+        isExecutionModuleActive: Bool = false
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
@@ -36,6 +42,26 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         self.activeHookTileIDs = activeHookTileIDs
         self.customHooks = customHooks
         self.contextGraphSnapshot = contextGraphSnapshot
+        self.activeModuleKind = activeModuleKind
+        self.isExecutionModuleActive = isExecutionModuleActive
+    }
+
+    /// Возвращает копию контекста с привязкой к текущему когнитивному узлу графа/цикла (`AC-5`).
+    public func withCognitiveRouting(
+        moduleKind: AgentModelModuleKind?,
+        isExecutionModuleActive: Bool
+    ) -> AgentToolExecutionContext {
+        AgentToolExecutionContext(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            workspaceAuthority: workspaceAuthority,
+            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
+            activeHookTileIDs: activeHookTileIDs,
+            customHooks: customHooks,
+            contextGraphSnapshot: contextGraphSnapshot,
+            activeModuleKind: moduleKind,
+            isExecutionModuleActive: isExecutionModuleActive
+        )
     }
 }
 

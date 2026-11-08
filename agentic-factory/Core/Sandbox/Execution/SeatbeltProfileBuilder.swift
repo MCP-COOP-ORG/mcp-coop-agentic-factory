@@ -2,17 +2,29 @@
 //  SeatbeltProfileBuilder.swift
 //  MCP Coop: Agentic Factory
 //  Core/Sandbox/Execution
-//  Генератор профилей macOS Seatbelt (`sandbox-exec`) по принципу Deny-Default с полной блокировкой сети, экранированием литеральных путей и принудительной защитой от записи в критические директории (AC-3, AC-5 / CVE-2026-48124 / Sendable / Zero Magic)
+//  Генератор профилей macOS Seatbelt (`sandbox-exec`) по принципу Deny-Default с поддержкой стандартных команд и долгоживущих MCP-серверов (AC-3, AC-5 / CVE-2026-48124 / Sendable / Zero Magic)
 //
 
 import Darwin
 import Foundation
 
-/// Построитель строгих профилей `Seatbelt` (`SBPL version 1`) для изоляции дочерних процессов агента (`AC-3`, `AC-5`).
-/// Гарантирует:
-/// 1. Базовый запрет всех операций `(deny default)` и полное отключение сети `(deny network*)`.
-/// 2. Безопасное экранирование символов `\` и `"` в путях для исключения инъекций правил и glob-путаницы.
-/// 3. Точечный запрет модификации `.git/hooks`, `.git/config`, `.agents` и `.env` поверх разрешённого на запись корня рабочей области (`CVE-2026-48124`).
+// MARK: - Политика исполнения в песочнице (SandboxExecutionPolicyKind)
+
+/// Политика профилирования Seatbelt: стандартная изолированная команда или долгоживущий MCP-сервер (`AC-3`).
+nonisolated public enum SandboxExecutionPolicyKind: Sendable, Equatable {
+    /// Однократная изолированная команда (без доступа к сети, запись только в корень сессии/скретча).
+    case standardCommand
+    /// Долгоживущий локальный Stdio MCP-сервер (разрешён исходящий сетевой трафик, локальные сокеты, чтение/запись в заданные корни).
+    case mcpStdioServer(
+        allowedRoots: [URL] = [],
+        workspaceReadOnly: Bool = false,
+        allowedOutboundHostnames: [String] = []
+    )
+}
+
+// MARK: - Построитель профиля Seatbelt (SeatbeltProfileBuilder)
+
+/// Построитель строгих профилей `Seatbelt` (`SBPL version 1`) для изоляции дочерних процессов (`AC-3`, `AC-5`).
 nonisolated public struct SeatbeltProfileBuilder: Sendable {
     // MARK: - Константы синтаксиса SBPL (Zero Magic Strings)
 
@@ -21,6 +33,10 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         static let denyDefault = "(deny default)"
         static let importBsdProfile = "(import \"bsd.sb\")"
         static let denyNetwork = "(deny network*)"
+        static let allowNetworkOutbound = "(allow network-outbound)"
+        static let allowSystemSocket = "(allow system-socket)"
+        static let allowNetworkBindLocal = "(allow network-bind (local ip \"localhost:*\"))"
+        static let allowNetworkInboundLocal = "(allow network-inbound (local ip \"localhost:*\"))"
         static let allowProcessExec = "(allow process-exec*)"
         static let allowProcessFork = "(allow process-fork)"
         static let allowProcessInfo = "(allow process-info*)"
@@ -31,6 +47,7 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         static let allowFileReadPrefix = "(allow file-read*"
         static let allowFileWritePrefix = "(allow file-write*"
         static let denyFileWritePrefix = "(deny file-write*"
+        static let denyFileReadWritePrefix = "(deny file-read* file-write*"
         static let subpathPrefix = "(subpath \""
         static let subpathSuffix = "\")"
         static let closingParenthesis = ")"
@@ -39,16 +56,20 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         static let doubleQuote = "\""
         static let escapedDoubleQuote = "\\\""
         static let lineBreak = "\n"
+        static let dotSSH = "/.ssh"
+        static let dotAWS = "/.aws"
+        static let dotGNUPG = "/.gnupg"
     }
 
     public init() {}
 
     // MARK: - Генерация профиля Seatbelt (AC-3, AC-5)
 
-    /// Формирует полный текст профиля `sandbox-exec` для заданного паспорта полномочий `WorkspaceAuthority` и временной папки сессии.
+    /// Формирует полный текст профиля `sandbox-exec` с учётом политики `SandboxExecutionPolicyKind`.
     public func buildProfile(
         for authority: WorkspaceAuthority,
-        sessionTempDirectoryURL: URL
+        sessionTempDirectoryURL: URL = FileManager.default.temporaryDirectory,
+        policy: SandboxExecutionPolicyKind = .standardCommand
     ) -> String {
         let canonicalRootPath = Self.resolveKernelPath(
             Self.trimmedTrailingSlash(from: authority.rootDirectoryPath)
@@ -63,8 +84,22 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         var lines: [String] = [
             Directives.version,
             Directives.denyDefault,
-            Directives.importBsdProfile,
-            Directives.denyNetwork,
+            Directives.importBsdProfile
+        ]
+
+        switch policy {
+        case .standardCommand:
+            lines.append(Directives.denyNetwork)
+        case let .mcpStdioServer(_, _, allowedOutboundHostnames):
+            lines.append(Directives.allowSystemSocket)
+            lines.append(Directives.allowNetworkBindLocal)
+            lines.append(Directives.allowNetworkInboundLocal)
+            if !allowedOutboundHostnames.isEmpty {
+                lines.append(Directives.allowNetworkOutbound)
+            }
+        }
+
+        lines.append(contentsOf: [
             Directives.allowProcessExec,
             Directives.allowProcessFork,
             Directives.allowProcessInfo,
@@ -72,7 +107,7 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
             Directives.allowFileMapExecutable,
             Directives.allowSysctlRead,
             Directives.allowMachLookup
-        ]
+        ])
 
         for systemSubpath in SandboxTokens.seatbeltReadOnlySystemSubpaths {
             let escapedSystemPath = Self.escapePath(systemSubpath)
@@ -82,19 +117,57 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedRootPath))
         lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedTempPath))
 
-        if authority.capabilities.contains(.writeWorkspace) {
-            let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
-            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
-            lines.append("\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)")
-
-            for protectedSubpath in ProtectedPathPolicy.protectedRelativeSubpaths {
-                let rawProtectedPath = "\(canonicalRootPath)\(SandboxTokens.pathSeparator)\(protectedSubpath)"
-                let escapedProtectedPath = Self.escapePath(rawProtectedPath)
-                lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileWritePrefix, escapedPath: escapedProtectedPath))
+        switch policy {
+        case .standardCommand:
+            if authority.capabilities.contains(.writeWorkspace) {
+                let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
+                let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
+                lines.append("\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)")
+                appendProtectedDenials(to: &lines, rootPath: canonicalRootPath)
             }
+
+        case let .mcpStdioServer(allowedRoots, workspaceReadOnly, _):
+            var allRoots = [canonicalRootPath]
+            for rootURL in allowedRoots {
+                let resolved = Self.resolveKernelPath(Self.trimmedTrailingSlash(from: rootURL.path))
+                if !allRoots.contains(resolved) {
+                    allRoots.append(resolved)
+                }
+            }
+
+            for root in allRoots {
+                let escaped = Self.escapePath(root)
+                lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escaped))
+                if !workspaceReadOnly {
+                    lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileWritePrefix, escapedPath: escaped))
+                    appendProtectedDenials(to: &lines, rootPath: root)
+                }
+            }
+
+            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
+            lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
+            appendHostCredentialsDenials(to: &lines)
         }
 
         return lines.joined(separator: Directives.lineBreak)
+    }
+
+    private func appendProtectedDenials(to lines: inout [String], rootPath: String) {
+        for protectedSubpath in ProtectedPathPolicy.protectedRelativeSubpaths {
+            let rawProtectedPath = "\(rootPath)\(SandboxTokens.pathSeparator)\(protectedSubpath)"
+            let escapedProtectedPath = Self.escapePath(rawProtectedPath)
+            lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileWritePrefix, escapedPath: escapedProtectedPath))
+        }
+    }
+
+    private func appendHostCredentialsDenials(to lines: inout [String]) {
+        let homePath = FileManager.default.homeDirectoryForCurrentUser.path
+        let sshPath = Self.escapePath(Self.resolveKernelPath("\(homePath)\(Directives.dotSSH)"))
+        let awsPath = Self.escapePath(Self.resolveKernelPath("\(homePath)\(Directives.dotAWS)"))
+        let gnupgPath = Self.escapePath(Self.resolveKernelPath("\(homePath)\(Directives.dotGNUPG)"))
+        lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileReadWritePrefix, escapedPath: sshPath))
+        lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileReadWritePrefix, escapedPath: awsPath))
+        lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileReadWritePrefix, escapedPath: gnupgPath))
     }
 
     // MARK: - Экранирование путей (Защита от инъекций в SBPL)

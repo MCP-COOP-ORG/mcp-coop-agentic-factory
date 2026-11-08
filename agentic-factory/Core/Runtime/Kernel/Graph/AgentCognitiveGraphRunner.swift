@@ -15,6 +15,8 @@ nonisolated public struct CognitiveGraphTurnConfiguration: Sendable {
     public let thinkingChain: [LLMModelDescriptor]
     public let decisionChain: [LLMModelDescriptor]
     public let executionChain: [LLMModelDescriptor]
+    public let mcpThinkingTools: [AgentToolDefinition]
+    public let mcpExecutionTools: [AgentToolDefinition]
 
     public init(
         thinkingSystemPrompt: String?,
@@ -22,7 +24,9 @@ nonisolated public struct CognitiveGraphTurnConfiguration: Sendable {
         executionSystemPrompt: String?,
         thinkingChain: [LLMModelDescriptor],
         decisionChain: [LLMModelDescriptor],
-        executionChain: [LLMModelDescriptor]
+        executionChain: [LLMModelDescriptor],
+        mcpThinkingTools: [AgentToolDefinition] = [],
+        mcpExecutionTools: [AgentToolDefinition] = []
     ) {
         self.thinkingSystemPrompt = thinkingSystemPrompt
         self.decisionSystemPrompt = decisionSystemPrompt
@@ -30,6 +34,8 @@ nonisolated public struct CognitiveGraphTurnConfiguration: Sendable {
         self.thinkingChain = thinkingChain
         self.decisionChain = decisionChain
         self.executionChain = executionChain
+        self.mcpThinkingTools = mcpThinkingTools
+        self.mcpExecutionTools = mcpExecutionTools
     }
 }
 
@@ -110,12 +116,18 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         var thinkingTools: [AgentToolDefinition] = isExecutionNodeActive
             ? workspaceTools.filter { AgentToolKind(rawValue: $0.name)?.isAllowedInThinkingWhenExecutionActive == true }
             : workspaceTools
+        if toolContext != nil {
+            thinkingTools.append(contentsOf: configuration.mcpThinkingTools)
+        }
         if !configuration.decisionChain.isEmpty {
             thinkingTools.append(systemHarnessProvider.cognitiveToolDefinition(for: .consultDecision))
         }
         if isExecutionNodeActive {
             thinkingTools.append(systemHarnessProvider.cognitiveToolDefinition(for: .delegateExecution))
         }
+        let executionNodeTools: [AgentToolDefinition] = (toolContext != nil)
+            ? (workspaceTools + configuration.mcpExecutionTools)
+            : []
 
         for transitionIndex in 1...maxGraphTransitions {
             await onActiveModuleChanged?(.thinking)
@@ -304,8 +316,11 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                                 priorExecutionHistory: branchStore.messages(for: .execution),
                                 executionSystemPrompt: configuration.executionSystemPrompt ?? configuration.thinkingSystemPrompt,
                                 executionChain: activeExecChain,
-                                workspaceTools: workspaceTools,
-                                toolContext: toolContext,
+                                workspaceTools: executionNodeTools,
+                                toolContext: toolContext?.withCognitiveRouting(
+                                    moduleKind: .execution,
+                                    isExecutionModuleActive: true
+                                ),
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onCaptureFileCheckpoint: onCaptureFileCheckpoint,
@@ -374,10 +389,14 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             executedSteps.append(blockedStep)
                             branchStore.append(LLMChatMessage.toolResult(blockedResult), to: .thinking)
                         } else {
-                            // Прямой вызов исследовательского или точечного файлового инструмента в узле [THK] (AC-2)
+                            // Прямой вызов исследовательского, MCP или точечного файлового инструмента в узле [THK] (AC-2, AC-5)
+                            let thinkingToolContext = toolContext.withCognitiveRouting(
+                                moduleKind: .thinking,
+                                isExecutionModuleActive: isExecutionNodeActive
+                            )
                             let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
                                 call: call,
-                                toolContext: toolContext,
+                                toolContext: thinkingToolContext,
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onCaptureFileCheckpoint: onCaptureFileCheckpoint,

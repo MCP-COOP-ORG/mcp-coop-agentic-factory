@@ -2,10 +2,7 @@
 //  SettingsModalView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings/Views
-//  Адаптивное модальное окно настроек на базе дизайн-токенов ThemePalette (AC-8 / Zero Magic Numbers & Strings)
-//  Навигация для ИИ (Related Files):
-//  - Модели разделов и групп: Features/Settings/Models/SettingsSection.swift
-//  - Стейт-машина настроек: Features/Settings/ViewModels/SettingsViewModel.swift
+//  Адаптивное модальное окно настроек на базе дизайн-токенов ThemePalette (AC-8, AC-10 / Zero Magic)
 //
 
 import SwiftUI
@@ -17,9 +14,14 @@ struct SettingsModalView: View {
     let initialSection: SettingsSection
     let projects: [ProjectResourceConfig]
     let models: [LLMModelDescriptor]
+    let mcpServers: [HarnessEntityDescriptor]
+    let mcpSnapshots: [String: MCPServerSessionSnapshot]
     let onSaveModel: ((LLMModelDescriptor, String) -> Void)?
     let onSetDefaultModel: ((UUID) -> Void)?
     let onDeleteModel: ((UUID) -> Void)?
+    let onSaveMCPConnector: ((MCPServerConfigurationDraft, [String: String]) -> Void)?
+    let onTestMCPConnector: ((HarnessEntityDescriptor) -> Void)?
+    let onDeleteMCPConnector: ((HarnessEntityDescriptor) -> Void)?
     let themeManager: ThemeManager
     let languageManager: LanguageManager
 
@@ -32,9 +34,14 @@ struct SettingsModalView: View {
         initialSection: SettingsSection = .general,
         projects: [ProjectResourceConfig] = [],
         models: [LLMModelDescriptor] = [],
+        mcpServers: [HarnessEntityDescriptor] = [],
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:],
         onSaveModel: ((LLMModelDescriptor, String) -> Void)? = nil,
         onSetDefaultModel: ((UUID) -> Void)? = nil,
         onDeleteModel: ((UUID) -> Void)? = nil,
+        onSaveMCPConnector: ((MCPServerConfigurationDraft, [String: String]) -> Void)? = nil,
+        onTestMCPConnector: ((HarnessEntityDescriptor) -> Void)? = nil,
+        onDeleteMCPConnector: ((HarnessEntityDescriptor) -> Void)? = nil,
         themeManager: ThemeManager? = nil,
         languageManager: LanguageManager? = nil
     ) {
@@ -43,17 +50,17 @@ struct SettingsModalView: View {
         self.initialSection = initialSection
         self.projects = projects
         self.models = models
+        self.mcpServers = mcpServers
+        self.mcpSnapshots = mcpSnapshots
         self.onSaveModel = onSaveModel
         self.onSetDefaultModel = onSetDefaultModel
         self.onDeleteModel = onDeleteModel
+        self.onSaveMCPConnector = onSaveMCPConnector
+        self.onTestMCPConnector = onTestMCPConnector
+        self.onDeleteMCPConnector = onDeleteMCPConnector
         self.themeManager = themeManager ?? .shared
         self.languageManager = languageManager ?? .shared
-        self._viewModel = State(
-            initialValue: SettingsViewModel(
-                initialSection: initialSection,
-                projects: projects
-            )
-        )
+        self._viewModel = State(initialValue: SettingsViewModel(initialSection: initialSection, projects: projects))
     }
 
     private var targetWidth: CGFloat {
@@ -79,28 +86,17 @@ struct SettingsModalView: View {
         .frame(width: targetWidth, height: targetHeight)
         .background(theme.surfaceContent)
         .clipShape(RoundedRectangle(cornerRadius: theme.dimensions.settingsCornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: theme.dimensions.settingsCornerRadius, style: .continuous)
-                .stroke(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
-        )
+        .overlay(RoundedRectangle(cornerRadius: theme.dimensions.settingsCornerRadius, style: .continuous).stroke(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.settingsModal)
-        .onChange(of: projects) { _, newProjects in
-            viewModel.projects = newProjects
-        }
-        .onChange(of: initialSection) { _, newSection in
-            viewModel.selectSection(newSection)
-        }
+        .onChange(of: projects) { _, newProjects in viewModel.projects = newProjects }
+        .onChange(of: initialSection) { _, newSection in viewModel.selectSection(newSection) }
     }
-
-    // MARK: - Левая колонка подгрупп навигации
 
     private func settingsSidebar(width: CGFloat) -> some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: theme.dimensions.settingsSidebarGroupSpacing) {
-                ForEach(viewModel.sidebarGroups) { group in
-                    settingsSidebarGroupView(group)
-                }
+                ForEach(viewModel.sidebarGroups) { group in settingsSidebarGroupView(group) }
             }
             .padding(.horizontal, theme.dimensions.sidebarHorizontalPadding)
             .padding(.top, theme.dimensions.settingsHeaderTopPadding)
@@ -144,8 +140,6 @@ struct SettingsModalView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - Правая колонка выбранного раздела
-
     private func settingsDetailColumn(width: CGFloat) -> some View {
         VStack(spacing: .zero) {
             HStack {
@@ -185,16 +179,16 @@ struct SettingsModalView: View {
         case .general, .conversations, .project:
             GeneralSettingsView()
         case .appearance:
-            AppearanceSettingsView(
-                themeManager: themeManager,
-                languageManager: languageManager
-            )
+            AppearanceSettingsView(themeManager: themeManager, languageManager: languageManager)
         case .models:
-            ModelsSettingsView(
-                models: models,
-                onSaveModel: onSaveModel,
-                onSetDefaultModel: onSetDefaultModel,
-                onDeleteModel: onDeleteModel
+            ModelsSettingsView(models: models, onSaveModel: onSaveModel, onSetDefaultModel: onSetDefaultModel, onDeleteModel: onDeleteModel)
+        case .connectors:
+            ConnectorsSettingsView(
+                servers: mcpServers,
+                snapshots: mcpSnapshots,
+                onSaveConnector: onSaveMCPConnector,
+                onTestConnector: onTestMCPConnector,
+                onDeleteConnector: onDeleteMCPConnector
             )
         }
     }

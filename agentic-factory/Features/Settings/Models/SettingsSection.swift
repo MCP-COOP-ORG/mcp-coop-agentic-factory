@@ -62,18 +62,20 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
     case general
     case appearance
     case models
+    case connectors
     case conversations
     case project(ProjectResourceConfig)
 
     private static let generalRawValue = "general"
     private static let appearanceRawValue = "appearance"
     private static let modelsRawValue = "models"
+    private static let connectorsRawValue = "connectors"
     private static let conversationsRawValue = "conversations"
     private static let projectRawValuePrefix = "project."
 
     /// Статические разделы по умолчанию (без динамических проектов).
     public static var allCases: [SettingsSection] {
-        [.general, .appearance, .models, .conversations]
+        [.general, .appearance, .models, .connectors, .conversations]
     }
 
     public var rawValue: String {
@@ -84,6 +86,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return Self.appearanceRawValue
         case .models:
             return Self.modelsRawValue
+        case .connectors:
+            return Self.connectorsRawValue
         case .conversations:
             return Self.conversationsRawValue
         case let .project(config):
@@ -96,7 +100,7 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
     /// Подгруппа левого меню, к которой принадлежит данный раздел.
     public var group: SettingsSidebarGroupKind {
         switch self {
-        case .general, .appearance, .models:
+        case .general, .appearance, .models, .connectors:
             return .settings
         case .project:
             return .projects
@@ -115,10 +119,24 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppStrings.settingsAppearanceTitle
         case .models:
             return AppStrings.settingsModelsTitle
+        case .connectors:
+            return AppStrings.settingsConnectorsTitle
         case .conversations:
             return AppStrings.conversationsSectionTitle
         case let .project(config):
             return config.name
+        }
+    }
+
+    /// Системное имя иконки SF Symbols раздела.
+    public var iconName: String {
+        switch self {
+        case .general: return AppSymbols.settings
+        case .appearance: return AppSymbols.themeSystem
+        case .models: return AppSymbols.tileTagModels
+        case .connectors: return AppSymbols.connectorPlug
+        case .conversations: return AppSymbols.conversations
+        case .project: return AppSymbols.folder
         }
     }
 
@@ -132,6 +150,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppStrings.settingsAppearanceSubtitle
         case .models:
             return AppStrings.settingsModelsSubtitle
+        case .connectors:
+            return AppStrings.settingsConnectorsSubtitle
         case .conversations:
             return AppStrings.settingsConversationsSubtitle
         case .project:
@@ -148,6 +168,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppAccessibilityIDs.settingsNavAppearance
         case .models:
             return AppAccessibilityIDs.settingsNavModels
+        case .connectors:
+            return AppAccessibilityIDs.settingsNavConnectors
         case .conversations:
             return AppAccessibilityIDs.settingsNavConversations
         case let .project(config):
@@ -164,6 +186,8 @@ public enum SettingsSection: CaseIterable, Identifiable, Equatable, Hashable, Se
             return AppAccessibilityIDs.settingsAppearanceTitle
         case .models:
             return AppAccessibilityIDs.settingsModelsTitle
+        case .connectors:
+            return AppAccessibilityIDs.settingsConnectorsTitle
         case .conversations:
             return AppAccessibilityIDs.settingsConversationsTitle
         case let .project(config):

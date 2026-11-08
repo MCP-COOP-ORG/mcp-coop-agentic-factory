@@ -20,7 +20,8 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         includeToolGuidelines: Bool = false,
         contextGraph: ContextGraphSnapshot = .empty,
         moduleKind: AgentModelModuleKind = .thinking,
-        engineeringMode: AgentEngineeringMode = .graph
+        engineeringMode: AgentEngineeringMode = .graph,
+        mcpLazyToolsXMLSection: String? = nil
     ) -> HarnessSystemPromptOutput {
         var sections: [String] = []
         var allowedSkillDirectories: [String] = []
@@ -61,6 +62,9 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 if let xmlSection = skillsResult.xmlSection { sections.append(xmlSection) }
                 for dir in skillsResult.allowedDirectories where !allowedSkillDirectories.contains(dir) {
                     allowedSkillDirectories.append(dir)
+                }
+                if let mcpXML = mcpLazyToolsXMLSection?.trimmedNonEmpty {
+                    sections.append(mcpXML)
                 }
 
             case .projectContextGraphIndex:

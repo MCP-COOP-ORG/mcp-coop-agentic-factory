@@ -151,6 +151,22 @@ nonisolated public enum AppSymbols {
     public static let openInExternalIDE = "arrow.up.forward.app"
     public static let revertChanges = "arrow.uturn.backward"
     public static let expandDiffContext = "arrow.up.and.down.text.horizontal"
+
+    // MARK: Коннекторы и живой рантайм MCP (Connectors & Live MCP Runtime — AC-9..AC-12)
+    public static let connectorPlug = "cable.connector.horizontal"
+    public static let connectorHealthy = "checkmark.circle.fill"
+    public static let connectorAuthRequired = "key.fill"
+    public static let connectorConnecting = "arrow.triangle.2.circlepath"
+    public static let connectorError = "exclamationmark.octagon.fill"
+    public static let connectorHealthCheck = "waveform.path.ecg"
+    public static let connectorOAuthSignIn = "person.badge.key.fill"
+    public static let connectorEscalationShield = "exclamationmark.shield.fill"
+    public static let connectorPresetGitHub = "chevron.left.forwardslash.chevron.right"
+    public static let connectorPresetLinear = "list.bullet.rectangle.portrait"
+    public static let connectorPresetSlack = "bubble.left.and.bubble.right.fill"
+    public static let connectorPresetPostgres = "cylinder.split.1x2.fill"
+    public static let connectorPresetSentry = "ladybug.fill"
+    public static let connectorPresetFilesystem = "externaldrive.fill"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)

@@ -117,6 +117,19 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public var onOpenModelsSettingsRequested: (() -> Void)?
     public var onOpenContextNodeRequested: ((String) -> Void)?
 
+    // MARK: - Живой рантайм MCP, поповер и баннер эскалации (AC-9, AC-11, AC-12)
+
+    public internal(set) var mcpServerSnapshots: [String: MCPServerSessionSnapshot] = [:]
+    public var activeMCPPopoverServerID: String? = nil
+    public internal(set) var activeMCPEscalationRequest: MCPUserEscalationRequest? = nil
+    public var isMCPResourcePickerPresented: Bool = false
+
+    public var onOpenConnectorsSettingsRequested: (() -> Void)?
+    public var onQuickAuthSaveAndReconnect: ((HarnessEntityDescriptor, [String: String]) -> Void)?
+    public var onTestMCPServerRequested: ((HarnessEntityDescriptor) -> Void)?
+    public var onResolveMCPEscalation: ((Bool) -> Void)?
+    public var onAttachMCPResourceRequested: ((String, String) -> Void)?
+
     // MARK: - Состояние селектора ветки / Worktree и полномочий сессии (AC-2, AC-3)
 
     public private(set) var activeWorkspaceAuthority: WorkspaceAuthority?
@@ -455,7 +468,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             guard let session = sessionsByAgent[agent] else { continue }
             session.applyHarnessCatalog(
                 catalog,
-                disabledHarnessIDs: disabledHarnessIDs(for: agent)
+                disabledHarnessIDs: disabledHarnessIDs(for: agent),
+                mcpSnapshots: mcpServerSnapshots
             )
         }
 
@@ -568,10 +582,12 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         }
     }
 
-    /// Обрабатывает нажатие на нижний правый слот плитки (`i`) в колонке: для вкладки `Context` открывает узел в `Obsidian` (`AC-8`).
+    /// Обрабатывает нажатие на нижний правый слот плитки (`i`) в колонке: для вкладки `Context` открывает узел в `Obsidian` (`AC-8`), для `MCP` открывает поповер (`AC-11`).
     public func handleColumnTileBottomAccessoryTap(_ tile: InfoTileEntity, in column: WorkspaceTopColumnDescriptor) {
         if column.tab == .context {
             onOpenContextNodeRequested?(tile.id)
+        } else if column.kind == .mcp {
+            activeMCPPopoverServerID = tile.id
         }
     }
 

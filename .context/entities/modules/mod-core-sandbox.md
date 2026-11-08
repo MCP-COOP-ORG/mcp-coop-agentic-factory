@@ -20,6 +20,7 @@ source_files:
   - "agentic-factory/Core/Sandbox/Execution/SeatbeltProfileBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/CleanEnvironmentBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/SandboxProcessRunner.swift"
+  - "agentic-factory/Core/Sandbox/Execution/SandboxStreamingProcessChannel.swift"
   - "agentic-factory/Core/Persistence/AppProfileStore.swift"
   - "agentic-factory/Core/Persistence/AgentStore/AgentCatalogStore.swift"
   - "agentic-factory/Core/Persistence/ModelStore/ModelCatalogStore.swift"
@@ -30,6 +31,8 @@ source_files:
   - "agentic-factory/Core/Persistence/SessionStore/JSONLSessionEventStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/ProjectConfigStore.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"
     target: "contract:runtime.sandbox"
   - type: "IMPLEMENTS"

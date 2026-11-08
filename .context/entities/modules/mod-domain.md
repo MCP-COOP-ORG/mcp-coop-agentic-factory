@@ -10,12 +10,14 @@ superseded_by: null
 tags: ["domain-entities", "runtime-contracts", "value-objects", "event-models", "ast-models", "tool-contracts"]
 source_files:
   - "agentic-factory/Domain/Contracts/AgentToolContracts.swift"
+  - "agentic-factory/Domain/Contracts/MCPRuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
   - "agentic-factory/Domain/Contracts/SystemHarnessContracts.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/SwiftASTDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/TechStackDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/ContextGraphDomainModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/MCP/MCPConnectorDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/Tools/AgentToolDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentManifestDomainModels.swift"
@@ -38,6 +40,8 @@ source_files:
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
   - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
+  - type: "EXPOSES"
+    target: "contract:runtime.mcp-connectors"
   - type: "EXPOSES"
     target: "contract:runtime.cognitive-state-graph"
   - type: "EXPOSES"

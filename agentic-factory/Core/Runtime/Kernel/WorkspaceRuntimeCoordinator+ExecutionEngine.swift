@@ -134,6 +134,31 @@ extension WorkspaceRuntimeCoordinator {
         let manifest = agentCatalogConfiguration.manifest(for: actorTag)
         let disabledIDs = Set(manifest.disabledHarnessIDs)
         let activeEngineeringMode = profileStore.engineeringMode
+        let activeMCPSnapshots = Array(mcpServerSnapshots.values)
+        let boundMCPServerNames = manifest.boundMCPServers.filter { !disabledIDs.contains($0) }
+
+        let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
+        let resolvedExecutionChain: [LLMModelDescriptor] = switch activeEngineeringMode {
+        case .loop:
+            customExecIDs.isEmpty ? activeChain : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
+        case .graph:
+            modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
+        }
+        let isExecutionActive = !resolvedExecutionChain.isEmpty && (activeEngineeringMode == .graph || !customExecIDs.isEmpty)
+
+        let thinkingMCPDisclosure = mcpDisclosureCompiler.compileTools(
+            from: activeMCPSnapshots,
+            boundServerNames: boundMCPServerNames,
+            moduleKind: .thinking,
+            isExecutionModuleActive: isExecutionActive
+        )
+        let executionMCPDisclosure = mcpDisclosureCompiler.compileTools(
+            from: activeMCPSnapshots,
+            boundServerNames: boundMCPServerNames,
+            moduleKind: .execution,
+            isExecutionModuleActive: isExecutionActive
+        )
+
         let thinkingPromptOutput = promptBuilder.build(
             manifest: manifest,
             harnessCatalog: activeHarnessCatalog,
@@ -141,7 +166,8 @@ extension WorkspaceRuntimeCoordinator {
             includeToolGuidelines: activeAuthority != nil,
             contextGraph: activeContextGraph,
             moduleKind: .thinking,
-            engineeringMode: activeEngineeringMode
+            engineeringMode: activeEngineeringMode,
+            mcpLazyToolsXMLSection: thinkingMCPDisclosure.availableToolsXML
         )
 
         let currentContextGraph = activeContextGraph
@@ -166,11 +192,6 @@ extension WorkspaceRuntimeCoordinator {
 
         switch profileStore.engineeringMode {
         case .loop:
-            let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
-            let executionChain = customExecIDs.isEmpty
-                ? activeChain
-                : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
-
             let loopRunner = AgentReActLoopRunner(
                 keychainStore: keychainStore,
                 llmClient: llmClient,
@@ -181,8 +202,12 @@ extension WorkspaceRuntimeCoordinator {
                 initialMessages: chatMessages,
                 systemPrompt: thinkingPromptOutput.systemPrompt.trimmedNonEmpty,
                 thinkingChain: activeChain,
-                executionChain: executionChain,
+                executionChain: resolvedExecutionChain,
                 toolContext: toolContext,
+                mcpToolsByModule: [
+                    .thinking: thinkingMCPDisclosure.tools,
+                    .execution: executionMCPDisclosure.tools
+                ],
                 onActiveModuleChanged: callbacks.onActiveModuleChanged,
                 onChunkEmitted: callbacks.onChunkEmitted,
                 onPartialStepReset: callbacks.onPartialStepReset,
@@ -195,7 +220,6 @@ extension WorkspaceRuntimeCoordinator {
 
         case .graph:
             let decisionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .decision)
-            let executionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
 
             let decisionPromptOutput = promptBuilder.build(
                 manifest: manifest,
@@ -212,7 +236,8 @@ extension WorkspaceRuntimeCoordinator {
                 includeToolGuidelines: true,
                 contextGraph: activeContextGraph,
                 moduleKind: .execution,
-                engineeringMode: .graph
+                engineeringMode: .graph,
+                mcpLazyToolsXMLSection: executionMCPDisclosure.availableToolsXML
             )
 
             let priorBranchHistories: [AgentModelModuleKind: [LLMChatMessage]]
@@ -229,7 +254,9 @@ extension WorkspaceRuntimeCoordinator {
                 executionSystemPrompt: executionPromptOutput.systemPrompt.trimmedNonEmpty,
                 thinkingChain: activeChain,
                 decisionChain: decisionChain,
-                executionChain: executionChain
+                executionChain: resolvedExecutionChain,
+                mcpThinkingTools: thinkingMCPDisclosure.tools,
+                mcpExecutionTools: executionMCPDisclosure.tools
             )
 
             let graphRunner = AgentCognitiveGraphRunner(

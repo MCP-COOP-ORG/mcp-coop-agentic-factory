@@ -14,7 +14,10 @@ source_files:
   - "agentic-factory/Features/PromptComposer/ViewModels/PromptComposerViewModel.swift"
   - "agentic-factory/Features/PromptComposer/Components/PromptNativeTextEditor.swift"
   - "agentic-factory/Features/PromptComposer/Components/PromptAccessoryBarView.swift"
+  - "agentic-factory/Features/PromptComposer/Components/PromptConnectorsResourcePickerSheet.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"
     target: "contract:inspector.artifacts-context"
   - type: "DEPENDS_ON"

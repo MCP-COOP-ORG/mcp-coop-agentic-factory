@@ -146,12 +146,18 @@ public enum WorkspaceSampleTileCatalog {
     // MARK: - Генерация плиток правых колонок (Pipeline / Harness / Context — AC-1, AC-5, AC-6)
 
     /// Проецирует обнаруженную сущность харнеса (`Rule`, `Skill`, `HookEvent`, `MCPServer`) в плитку вкладки `Harness`
-    /// с ведущим чипом `Local` / `Global` (`tags[0]`) и переключателем `checkmark` (включено) / `+` (отключено) в `topAccessory` (`AC-3..AC-6`).
+    /// с ведущим чипом `Local` / `Global` (`tags[0]`) и переключателем `checkmark` (включено) / `+` (отключено) в `topAccessory` (`AC-3..AC-6`, `AC-11`).
     nonisolated public static func makeHarnessTile(
         from descriptor: HarnessEntityDescriptor,
-        isDisabled: Bool
+        isDisabled: Bool,
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:]
     ) -> InfoTileEntity {
-        InfoTileEntity(
+        let tags: [InfoTileTagItem] = if descriptor.kind == .mcpServer {
+            descriptor.makeMCPTileTags(runtimeSnapshot: mcpSnapshots[descriptor.id])
+        } else {
+            descriptor.makeTileTags()
+        }
+        return InfoTileEntity(
             id: descriptor.id,
             codeBadge: descriptor.kind.codeBadge,
             kind: descriptor.kind.tileKind,
@@ -160,26 +166,47 @@ public enum WorkspaceSampleTileCatalog {
             isActive: false,
             topAccessory: .icon(systemName: isDisabled ? AppSymbols.plus : AppSymbols.checkmark),
             bottomAccessory: .info,
-            tags: descriptor.makeTileTags(),
+            tags: tags,
             infoTooltip: descriptor.formattedInfoTooltip()
         )
     }
 
     /// Проецирует активную сущность харнеса (`HookEvent` или `MCPServer`) в плитку вкладки `Pipeline`
-    /// с ведущим чипом `Local` / `Global` (`tags[0]`) и кольцом активности в `topAccessory` (`AC-5`, `AC-6`).
+    /// с ведущим чипом `Local` / `Global` (`tags[0]`) и кольцом активности или бейджем статуса в `topAccessory` (`AC-5`, `AC-6`, `AC-11`).
     nonisolated public static func makePipelineTile(
-        from descriptor: HarnessEntityDescriptor
+        from descriptor: HarnessEntityDescriptor,
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:]
     ) -> InfoTileEntity {
-        InfoTileEntity(
+        let tags: [InfoTileTagItem] = if descriptor.kind == .mcpServer {
+            descriptor.makeMCPTileTags(runtimeSnapshot: mcpSnapshots[descriptor.id])
+        } else {
+            descriptor.makeTileTags()
+        }
+        let topAccessory: InfoTileTopAccessory
+        if descriptor.kind == .mcpServer, let snapshot = mcpSnapshots[descriptor.id] {
+            switch snapshot.status {
+            case .error:
+                topAccessory = .status(.error)
+            case .authRequired:
+                topAccessory = .status(.warning)
+            case .connecting:
+                topAccessory = .activityRing(activeCount: nil, isSpinning: true)
+            case .connected, .disconnected:
+                topAccessory = .activityRing(activeCount: nil, isSpinning: false)
+            }
+        } else {
+            topAccessory = .activityRing(activeCount: nil, isSpinning: false)
+        }
+        return InfoTileEntity(
             id: descriptor.id,
             codeBadge: nil,
             kind: descriptor.kind.tileKind,
             title: descriptor.title,
             pinMode: .configurable(isPinned: false),
             isActive: false,
-            topAccessory: .activityRing(activeCount: nil, isSpinning: false),
+            topAccessory: topAccessory,
             bottomAccessory: .info,
-            tags: descriptor.makeTileTags(),
+            tags: tags,
             infoTooltip: descriptor.formattedInfoTooltip()
         )
     }
@@ -240,30 +267,31 @@ public enum WorkspaceSampleTileCatalog {
     }
 
     /// Строит чистые списки плиток для всех колонок `Pipeline`, `Harness` и `Context` на основе реального `HarnessCatalogSnapshot`,
-    /// `ContextGraphSnapshot` и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`).
+    /// `ContextGraphSnapshot` и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`, `AC-11`).
     nonisolated public static func makeHarnessAndPipelineColumnTiles(
         for actorTag: AgentActorTag,
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String> = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
-        contextGraph: ContextGraphSnapshot = .empty
+        contextGraph: ContextGraphSnapshot = .empty,
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:]
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: [InfoTileEntity]]] {
         let harnessRulesAndSkills = harnessCatalog.rulesAndSkills.map { item in
-            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
+            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
         }
         let harnessMCP = harnessCatalog.mcpServers.map { item in
-            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
+            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
         }
         let harnessHooks = harnessCatalog.hooks.map { item in
-            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id))
+            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
         }
 
         let pipelineHooks = harnessCatalog.hooks
             .filter { !disabledHarnessIDs.contains($0.id) }
-            .map(makePipelineTile)
+            .map { makePipelineTile(from: $0, mcpSnapshots: mcpSnapshots) }
         let pipelineMCP = harnessCatalog.mcpServers
             .filter { !disabledHarnessIDs.contains($0.id) }
-            .map(makePipelineTile)
+            .map { makePipelineTile(from: $0, mcpSnapshots: mcpSnapshots) }
         let pipelineModels = makeModelModuleTiles(for: actorTag, catalog: modelCatalog)
 
         let contextTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)

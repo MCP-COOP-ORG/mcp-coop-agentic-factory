@@ -14,6 +14,8 @@ nonisolated public enum PromptContextAttachmentMode: String, CaseIterable, Ident
     case files
     /// Выбор только изображений и скриншотов (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.heic`).
     case images
+    /// Выбор и карантинное прикрепление внешних ресурсов из подключённых MCP-серверов (`Connectors` — `AC-12`).
+    case connectors
 
     public var id: String { rawValue }
 }

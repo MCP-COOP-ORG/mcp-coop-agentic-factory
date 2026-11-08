@@ -147,16 +147,18 @@ public final class WorkspaceAgentSession: Identifiable {
     }
 
     /// Синхронизирует колонки `Harness` (`Rules / Skills`, `MCP`, `Hooks`) и `Pipeline` (`Hooks`, `MCP`)
-    /// с актуальным каталогом харнеса и множеством отключённых идентификаторов `disabledHarnessIDs`,
-    /// сохраняя пользовательские булавки (`Pin`), выбранный элемент и порядок `Drag-and-Drop` (`AC-6`, `AC-8`).
+    /// с актуальным каталогом харнеса, живыми снимками MCP и множеством отключённых идентификаторов `disabledHarnessIDs`,
+    /// сохраняя пользовательские булавки (`Pin`), выбранный элемент и порядок `Drag-and-Drop` (`AC-6`, `AC-8`, `AC-11`).
     public func applyHarnessCatalog(
         _ harnessCatalog: HarnessCatalogSnapshot,
-        disabledHarnessIDs: Set<String>
+        disabledHarnessIDs: Set<String>,
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:]
     ) {
         let rawColumns = WorkspaceSampleTileCatalog.makeHarnessAndPipelineColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
-            disabledHarnessIDs: disabledHarnessIDs
+            disabledHarnessIDs: disabledHarnessIDs,
+            mcpSnapshots: mcpSnapshots
         )
         let targetColumns: [(WorkspaceTopTab, WorkspaceTopColumnKind)] = [
             (.harness, .rulesAndSkills),

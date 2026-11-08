@@ -112,6 +112,29 @@ public struct WorkspaceTopAreaView: View {
                                 }
                             )
                         }
+                        .popover(
+                            isPresented: Binding<Bool>(
+                                get: { column.kind == .mcp && viewModel.activeMCPPopoverServerID != nil },
+                                set: { if !$0 { viewModel.activeMCPPopoverServerID = nil } }
+                            ),
+                            arrowEdge: .bottom
+                        ) {
+                            if let descriptor = viewModel.activeMCPPopoverServerDescriptor {
+                                WorkspaceMCPServerPopoverView(
+                                    descriptor: descriptor,
+                                    snapshot: viewModel.activeMCPPopoverSnapshot,
+                                    onSaveSecrets: { secrets in
+                                        viewModel.handleQuickAuthSave(for: descriptor, secrets: secrets)
+                                    },
+                                    onTestServer: {
+                                        viewModel.handleTestMCPServer(descriptor)
+                                    },
+                                    onOpenSettings: {
+                                        viewModel.requestOpenConnectorsSettings()
+                                    }
+                                )
+                            }
+                        }
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel(columnAccessibilityLabel(for: column))
                         .accessibilityIdentifier(column.columnAccessibilityID)

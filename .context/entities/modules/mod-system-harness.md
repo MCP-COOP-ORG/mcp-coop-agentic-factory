@@ -30,6 +30,8 @@ source_files:
   - "agentic-factory/SystemHarness/Topology/SystemHarnessDomainBridges.swift"
 relations:
   - type: "IMPLEMENTS"
+    target: "contract:runtime.mcp-connectors"
+  - type: "IMPLEMENTS"
     target: "contract:runtime.system-harness"
   - type: "IMPLEMENTS"
     target: "contract:runtime.cognitive-state-graph"

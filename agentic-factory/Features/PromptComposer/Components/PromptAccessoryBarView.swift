@@ -11,7 +11,7 @@ import SwiftUI
 
 /// Визуальные и локализованные атрибуты режимов прикрепления контекста (`+ Add Context`) внутри модуля `Features/PromptComposer` (без кросс-фичевой связности с `Features/AgentArtifacts`).
 extension PromptContextAttachmentMode {
-    /// Локализованный заголовок пункта меню (`Files` / `Images`).
+    /// Локализованный заголовок пункта меню (`Files` / `Images` / `Connectors`).
     @MainActor
     public var title: String {
         switch self {
@@ -19,6 +19,8 @@ extension PromptContextAttachmentMode {
             return AppStrings.workspacePromptAddContextFilesTitle
         case .images:
             return AppStrings.workspacePromptAddContextImagesTitle
+        case .connectors:
+            return AppStrings.workspacePromptAddContextConnectorsTitle
         }
     }
 
@@ -29,6 +31,8 @@ extension PromptContextAttachmentMode {
             return AppSymbols.artifactAttachment
         case .images:
             return AppSymbols.artifactImage
+        case .connectors:
+            return AppSymbols.connectorPlug
         }
     }
 
@@ -39,6 +43,8 @@ extension PromptContextAttachmentMode {
             return AppAccessibilityIDs.workspacePromptAddContextFilesOption
         case .images:
             return AppAccessibilityIDs.workspacePromptAddContextImagesOption
+        case .connectors:
+            return AppAccessibilityIDs.workspacePromptAddContextConnectorsOption
         }
     }
 }

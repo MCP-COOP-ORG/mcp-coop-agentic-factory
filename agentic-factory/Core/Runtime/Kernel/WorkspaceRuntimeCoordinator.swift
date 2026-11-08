@@ -26,15 +26,20 @@ public final class WorkspaceRuntimeCoordinator {
     let modelCatalogStore: any LLMModelCatalogStoring
     let agentCatalogStore: any AgentCatalogStoring
     let keychainStore: any LLMKeychainStoring
+    public let mcpKeychainStore: any MCPKeychainStoring
+    public let mcpSessionPool: any MCPSessionPooling
+    public let mcpConfigWriter: any MCPConnectorConfigWriting
+    public let mcpResourceAttachmentService: any MCPResourceAttaching
+    public let mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler
     let llmClient: any LLMStreamingClientProtocol
     let toolDispatcher: any AgentToolDispatching
     let promptBuilder: HarnessSystemPromptBuilder
     private let changesScanner: any WorkspaceChangesScanning
     private let diffProvider: any WorkspaceFileDiffProviding
     private let revertService: any WorkspaceChangesReverting
-    private let harnessScanner: any WorkspaceHarnessScanning
+    let harnessScanner: any WorkspaceHarnessScanning
     private let contextGraphScanner: any WorkspaceContextGraphScanning
-    private let homeDirectoryURL: URL
+    let homeDirectoryURL: URL
     private let defaultSceneStateFileURL: URL
     private let telemetrySinkID: String
 
@@ -151,6 +156,19 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации персистентного `eventID` только что записанного пользовательского промпта с UI (AC-3).
     public var onUserPromptRecorded: ((AgentActorTag, UUID) -> Void)?
 
+    /// Живые слепки подключений и интроспекции MCP-серверов (`serverID -> MCPServerSessionSnapshot` — `AC-1`, `AC-10`, `AC-11`).
+    public internal(set) var mcpServerSnapshots: [String: MCPServerSessionSnapshot] = [:]
+
+    /// Активный запрос эскалации от MCP-сервера (`Elicitation` / `Sampling`) для отображения баннера подтверждения в `Workspace` (`AC-9`).
+    public internal(set) var activeMCPEscalationRequest: MCPUserEscalationRequest?
+
+    /// Колбэк синхронизации живых статусов MCP-серверов с `WorkspaceViewModel` и `Settings` (`AC-10`, `AC-11`).
+    public var onMCPServerSnapshotsDidChange: (([String: MCPServerSessionSnapshot]) -> Void)?
+
+    /// Колбэк уведомления об изменении активного баннера эскалации MCP (`AC-9`).
+    public var onMCPEscalationRequestDidChange: ((MCPUserEscalationRequest?) -> Void)?
+
+    var pendingMCPEscalationContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
     private var emittedArtifactWarningsBySession: [UUID: Set<AgentArtifactSecurityWarning>] = [:]
@@ -165,8 +183,13 @@ public final class WorkspaceRuntimeCoordinator {
         modelCatalogStore: any LLMModelCatalogStoring = ModelCatalogStore(),
         agentCatalogStore: any AgentCatalogStoring = AgentCatalogStore(),
         keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
+        mcpKeychainStore: (any MCPKeychainStoring)? = nil,
+        mcpSessionPool: (any MCPSessionPooling)? = nil,
+        mcpConfigWriter: any MCPConnectorConfigWriting = HarnessMCPConfigWriter(),
+        mcpResourceAttachmentService: (any MCPResourceAttaching)? = nil,
+        mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
-        toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
+        toolDispatcher: (any AgentToolDispatching)? = nil,
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
         diffProvider: any WorkspaceFileDiffProviding = WorkspaceFileDiffProvider(),
@@ -177,13 +200,27 @@ public final class WorkspaceRuntimeCoordinator {
         defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
     ) {
+        let resolvedMCPKeychain: any MCPKeychainStoring = mcpKeychainStore
+            ?? (keychainStore as? any MCPKeychainStoring)
+            ?? MacOSKeychainService()
+        let resolvedSessionPool: any MCPSessionPooling = mcpSessionPool ?? MCPSessionPool(keychain: resolvedMCPKeychain)
+        let resolvedAttachmentService: any MCPResourceAttaching = mcpResourceAttachmentService
+            ?? MCPResourceAttachmentService(sessionPool: resolvedSessionPool, artifactStore: kernel.artifactStore)
+        let resolvedToolDispatcher: any AgentToolDispatching = toolDispatcher
+            ?? AgentToolDispatcher(mcpToolExecutor: MCPToolCallExecutor(sessionPool: resolvedSessionPool))
+
         self.kernel = kernel
         self.profileStore = profileStore ?? AppProfileStore.shared
         self.modelCatalogStore = modelCatalogStore
         self.agentCatalogStore = agentCatalogStore
         self.keychainStore = keychainStore
+        self.mcpKeychainStore = resolvedMCPKeychain
+        self.mcpSessionPool = resolvedSessionPool
+        self.mcpConfigWriter = mcpConfigWriter
+        self.mcpResourceAttachmentService = resolvedAttachmentService
+        self.mcpDisclosureCompiler = mcpDisclosureCompiler
         self.llmClient = llmClient
-        self.toolDispatcher = toolDispatcher
+        self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
         self.changesScanner = changesScanner
         self.diffProvider = diffProvider
@@ -205,6 +242,7 @@ public final class WorkspaceRuntimeCoordinator {
             await mainActorHandler(event)
         }
         kernel.eventBus.registerKnowledgeBaseSink(sink)
+        configureMCPEscalationHandlerIfNeeded()
     }
 
     // MARK: - Управление каталогом агентов, манифестов и обнаружением харнеса (AC-1..AC-8)
@@ -248,6 +286,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
         onHarnessCatalogDidChange?(scannedCatalog)
         refreshActiveSessionContextGraph()
+        scheduleMCPRuntimeSync()
     }
 
     /// Сканирует `.context/` активной рабочей области в оперативную память, выполняет `Swift AST`-анализ и валидацию и уведомляет UI (`AC-1`, `AC-3`, `AC-9`).

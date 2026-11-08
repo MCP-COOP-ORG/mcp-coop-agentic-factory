@@ -11,6 +11,7 @@ tags: ["focused-values", "accessibility-ids", "keyboard-shortcuts", "responder-c
 source_files:
   - "agentic-factory/Core/Navigation/AppFocusedValues.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+MCPConnectors.swift"
 relations:
   - type: "EXPOSES"
     target: "contract:navigation.sidebar-command-handling"

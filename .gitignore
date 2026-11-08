@@ -45,3 +45,6 @@ Icon?
 
 ## Obsidian local workspace metadata
 .context/.obsidian/
+
+## Local agent harness & plugins
+.agents/

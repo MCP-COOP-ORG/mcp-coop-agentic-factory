@@ -25,10 +25,12 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     private let executorsByName: [String: any AgentToolExecuting]
     private let orderedDefinitions: [AgentToolDefinition]
     private let hookDispatcher: any AgentHookDispatching
+    private let mcpToolExecutor: MCPToolCallExecutor?
 
     public init(
         executors: [any AgentToolExecuting]? = nil,
-        hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher()
+        hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
+        mcpToolExecutor: MCPToolCallExecutor? = nil
     ) {
         let resolvedExecutors: [any AgentToolExecuting] = executors ?? [
             ReadFileToolExecutor(),
@@ -48,6 +50,7 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         self.executorsByName = map
         self.orderedDefinitions = defs
         self.hookDispatcher = hookDispatcher
+        self.mcpToolExecutor = mcpToolExecutor
     }
 
     public var registeredDefinitions: [AgentToolDefinition] {
@@ -58,6 +61,11 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     public func summarizeArguments(for call: AgentToolCall) -> String {
         guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) else {
             return ""
+        }
+        if call.toolName == MCPDomainTokens.lazyBridgeToolName,
+           let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String,
+           let toolName = dict[MCPDomainTokens.lazyBridgeToolNameParam] as? String {
+            return String("\(serverID)\(MCPDomainTokens.summaryColonSeparator)\(toolName)".prefix(Messages.maxSummaryLength))
         }
         for key in [AgentToolTokens.pathParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam, AgentToolTokens.nodeIDParam] {
             if let value = dict[key] as? String, !value.isEmpty {
@@ -71,7 +79,7 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         return ""
     }
 
-    /// Проверяет `PreToolUse` хук, вызывает соответствующий `AgentToolExecuting` и прогоняет `PostToolUse` хук (`AC-6`).
+    /// Проверяет `PreToolUse` хук, вызывает соответствующий `AgentToolExecuting` (или `MCPToolCallExecutor`) и прогоняет `PostToolUse` хук (`AC-6`, `AC-8`).
     public func dispatch(
         call: AgentToolCall,
         context: AgentToolExecutionContext
@@ -79,7 +87,10 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         let summary = summarizeArguments(for: call)
         var logs: [AgentRuntimeLogRecord] = []
 
-        guard let executor = executorsByName[call.toolName] else {
+        let directExecutor = executorsByName[call.toolName]
+        let canExecuteViaMCP = (directExecutor == nil) && (mcpToolExecutor?.canHandle(toolName: call.toolName) == true)
+
+        guard directExecutor != nil || canExecuteViaMCP else {
             let availableNames = orderedDefinitions.map(\.name).joined(separator: Messages.commaSeparator)
             let errText = "\(Messages.unknownToolPrefix)\(call.toolName)\(Messages.availableToolsInfix)\(availableNames)\(Messages.directToolHintSuffix)"
             logs.append(AgentRuntimeLogRecord(level: .error, actorTag: context.actorTag, message: "\(AgentToolTokens.logToolPrefix) \(errText)"))
@@ -129,11 +140,23 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         )
 
-        let toolResult = await executor.execute(
-            callID: call.id,
-            argumentsJSON: call.argumentsJSON,
-            context: context
-        )
+        let toolResult: AgentToolResult
+        if let directExecutor {
+            toolResult = await directExecutor.execute(
+                callID: call.id,
+                argumentsJSON: call.argumentsJSON,
+                context: context
+            )
+        } else if let mcpToolExecutor {
+            toolResult = await mcpToolExecutor.execute(
+                call: call,
+                context: context,
+                moduleKind: context.activeModuleKind,
+                isExecutionModuleActive: context.isExecutionModuleActive
+            )
+        } else {
+            toolResult = AgentToolResult(toolCallID: call.id, toolName: call.toolName, content: Messages.defaultBlockReason, isError: true)
+        }
 
         let statusVerb = toolResult.isError ? Messages.failedVerb : Messages.completedVerb
         let statusLevel: AgentLogLevel = toolResult.isError ? .warning : .success

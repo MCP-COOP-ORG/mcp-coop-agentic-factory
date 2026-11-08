@@ -71,6 +71,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         thinkingChain: [LLMModelDescriptor],
         executionChain: [LLMModelDescriptor],
         toolContext: AgentToolExecutionContext?,
+        mcpToolsByModule: [AgentModelModuleKind: [AgentToolDefinition]] = [:],
         onActiveModuleChanged: (@MainActor @Sendable (AgentModelModuleKind) -> Void)? = nil,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
@@ -95,9 +96,10 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         )
 
         let allowedToolNames = Set(blueprint.allowedToolKinds.map(\.rawValue))
-        let activeTools: [AgentToolDefinition] = (toolContext != nil)
+        let baseWorkspaceTools: [AgentToolDefinition] = (toolContext != nil)
             ? toolDispatcher.registeredDefinitions.filter { allowedToolNames.contains($0.name) }
             : []
+        let hasSeparateExecutionChain = !executionChain.isEmpty && (executionChain != thinkingChain)
 
         for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex...effectiveMaxIterations {
             let (activeModule, activeChain) = resolveStepModuleAndChain(
@@ -107,6 +109,9 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 executionChain: executionChain
             )
             await onActiveModuleChanged?(activeModule)
+
+            let moduleMCPTools = (toolContext != nil) ? (mcpToolsByModule[activeModule] ?? []) : []
+            let activeTools = baseWorkspaceTools + moduleMCPTools
 
             let priorResponseSnapshot = totalAccumulatedResponse
             let currentStepsSnapshot = executedSteps
@@ -207,9 +212,13 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 )
 
                 for call in toolCalls {
+                    let stepToolContext = toolContext.withCognitiveRouting(
+                        moduleKind: activeModule,
+                        isExecutionModuleActive: hasSeparateExecutionChain
+                    )
                     let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
                         call: call,
-                        toolContext: toolContext,
+                        toolContext: stepToolContext,
                         onStepStarted: onStepStarted,
                         onStepCompleted: onStepCompleted,
                         onCaptureFileCheckpoint: onCaptureFileCheckpoint,
