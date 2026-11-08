@@ -5,7 +5,7 @@ title: "Agent Runtime & Context Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-07"
+updated_at: "2026-11-08"
 superseded_by: null
 tags: ["agent-kernel", "react-loop", "sse-streaming", "context-graph-scanner", "harness-scanner", "hook-dispatcher", "coding-tools"]
 source_files:
@@ -99,8 +99,8 @@ relations:
 
 ## 2. Key Subsystems & Types
 - **`AgentKernel` & `WorkspaceRuntimeCoordinator`** — Reentrancy-safe runtime actor and `@MainActor` coordinator managing sessions, worktree isolation, checkpoint undo, and UI synchronization.
-- **`AgentReActLoopRunner` & `AgentToolDispatcher`** — Autonomous multi-step coding loop and dispatcher routing calls to `read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, and `query_context` executors.
-- **`WorkspaceContextGraphScanner` & `ContextGraphNodeParser`** — Multi-root `.context/` scanner, strict YAML frontmatter parser, 4-contour integrity validator, and Obsidian bridge service.
+- **`AgentReActLoopRunner`, `AgentCognitiveGraphRunner` & `AgentToolDispatcher`** — Autonomous multi-step ReAct loop and `[THK] ⇄ [DEC] → [EXC]` state-graph runners with `AgentToolArgumentDecoder` smart subpath resolution (`resolveSingleSubdirectoryFallback` / `resolveSingleSubdirectoryParentFallback`) and actionable tool dispatch feedback.
+- **`WorkspaceContextGraphScanner`, `ContextGraphNodeParser` & `QueryContextToolExecutor`** — Multi-root `.context/` scanner, strict YAML frontmatter parser, 4-contour integrity validator, Obsidian bridge service, and compact `<neighbor_node>` slice executor.
 - **`SwiftASTSymbolScanner`** — Zero-dependency lexical state machine extracting Swift declarations (`struct`, `class`, `actor`, `enum`, `protocol`, `func`) with `#L` line anchors.
 - **`WorkspaceHarnessScanner` & `HarnessSystemPromptBuilder`** — Discovers global (`~/.mcp-coop/`, `~/.agents/`) and workspace (`.agents/`, `.claude/`) rules, skills, MCP servers, and hooks to compile system prompts.
 - **`URLSessionLLMStreamingClient` & Tool Wire Codecs** — Native SSE streaming client and bidirectional OpenAI/Anthropic tool-call wire codecs with automatic `[THK]/[DEC]/[EXC]` model failover.

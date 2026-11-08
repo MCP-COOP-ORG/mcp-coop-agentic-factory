@@ -226,7 +226,7 @@ struct WorkspaceContextGraphScannerTests {
         // Проверка отсутствия дублирования source_files между модулями
         var fileOwnerByPath: [String: String] = [:]
         var duplicateFileAssignments: [String] = []
-        for node in snapshot.orderedNodes {
+        for node in snapshot.orderedNodes where node.kind == .module {
             for file in node.sourceFiles {
                 if let existingOwner = fileOwnerByPath[file] {
                     duplicateFileAssignments.append("\(file) owned by both \(existingOwner) and \(node.fileStem)")

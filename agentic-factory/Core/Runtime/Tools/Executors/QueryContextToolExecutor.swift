@@ -94,7 +94,7 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
 
         var effectiveSourceFiles = targetNode.sourceFiles
         var effectiveASTSymbols = targetNode.astSymbols
-        if targetNode.kind != .module || effectiveSourceFiles.isEmpty {
+        if effectiveSourceFiles.isEmpty || effectiveASTSymbols.isEmpty {
             for mod in directModuleNeighbors {
                 for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
                     effectiveSourceFiles.append(file)

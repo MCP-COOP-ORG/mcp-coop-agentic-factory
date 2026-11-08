@@ -37,6 +37,21 @@ The project adheres to the **Agentic Factory Architectural Standards**:
 2. **Setup**: The project uses local Swift packages for modularity. Ensure the workspace is opened via `AgenticFactory.xcworkspace`.
 3. **Context-Aware Development**: Always reference the `.context/` directory when introducing new features to maintain architectural integrity.
 
+## ⚙️ Runtime Engineering Modes & Cognitive Graph
+
+The runtime supports two distinct agent engineering modes (**Loop Engineering** vs **Graph Engineering**):
+
+- **Loop Engineering (`.loop`)**:
+  - *Mechanism*: Classical linear `ReAct` loop (`AgentReActLoopRunner`).
+  - *Characteristics*: Single agent event stream, sequential tool execution without explicit multi-module cognitive branching.
+- **Graph Engineering (`.graph`)**:
+  - *Mechanism*: Stateful multi-node cognitive graph (`AgentCognitiveGraphRunner`) executing the `[THK] ⇄ [DEC] → [EXC]` state machine.
+  - *Graph Nodes*:
+    1. **`[THK]` (Thinking / Мышление)**: Pinned mandatory entry/exit node. Owns user communication, context graph discovery (`query_context`, `read_file`, `search_codebase`), and trivial single-file edits (`write_file`, `edit_file`).
+    2. **`[DEC]` (Decision / Решения)**: Configurable decision arbitrator node. Evaluates `consult_decision` to resolve ambiguities or escalate to the user (`ESCALATE_TO_USER`).
+    3. **`[EXC]` (Execution / Исполнение)**: Autonomous coding sub-loop node (`delegate_execution`). Handles multi-file refactoring, code generation, and verification (`run_command`) with dedicated loop iterations and blocker return.
+  - *Memory Isolation*: Maintains 3 independent persistent conversation histories per agent (`.thinking`, `.decision`, `.execution`) persisted in `events-<agentCode>.jsonl` with synchronous multi-branch `Undo` rollback.
+
 ## 📋 Engineering Rules
 
 - **Plan-First**: Propose architectural plans before implementing changes.

@@ -12,10 +12,13 @@ source_files:
   - "agentic-factory/SystemHarness/Tokens/SystemHarnessTokens.swift"
   - "agentic-factory/SystemHarness/Dataset/system-harness-catalog.json"
   - "agentic-factory/SystemHarness/Dataset/system-harness-orchestrator-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-loop-workflow.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-graph-workflow.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-subagent-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-decision-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-execution-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-tool-guidelines.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-graph-tool-guidelines.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-skills-intro.md"
   - "agentic-factory/SystemHarness/DatasetLoader/SystemHarnessDatasetModels.swift"
   - "agentic-factory/SystemHarness/DatasetLoader/SystemHarnessTemplateRenderer.swift"
@@ -28,6 +31,8 @@ source_files:
 relations:
   - type: "IMPLEMENTS"
     target: "contract:runtime.system-harness"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.cognitive-state-graph"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "GOVERNED_BY"
@@ -40,20 +45,20 @@ relations:
 
 # Module: Bundled System Harness Graph (`module:system.harness`)
 
-> Encapsulates the bundled Markdown and JSON system harness dataset, template renderer, and declarative instruction topology graphs for `[MA]` and `[SA]` agents.
+> Encapsulates the bundled Markdown and JSON system harness dataset, template renderer, and declarative instruction topology graphs for `[MA]` and `[SA]` agents across `Loop Engineering` and `Graph Engineering` modes.
 
 ## 1. Architectural Responsibility
-- Isolates all built-in system prompts, tool usage guidelines, and default agent blueprints inside `SystemHarness/` with zero hardcoded prose in `Core` or `Domain`.
-- Compiles ordered instruction graphs (`DefaultOrchestratorHarnessGraph` and `DefaultSubagentHarnessGraph`) by merging bundled dataset templates with runtime context variables.
+- Isolates all built-in system prompts, mode-specific workflows (`system-harness-loop-workflow.md`, `system-harness-graph-workflow.md`), tool usage guidelines (`system-harness-tool-guidelines.md`, `system-harness-graph-tool-guidelines.md`), and default agent blueprints inside `SystemHarness/` with zero hardcoded prose in `Core` or `Domain`.
+- Compiles ordered instruction graphs (`DefaultOrchestratorHarnessGraph` and `DefaultSubagentHarnessGraph`) by merging bundled dataset templates with runtime context variables and active `(AgentEngineeringMode, AgentModelModuleKind)` routing state.
 - Exposes read-only system blueprints and compiled prompts to `Core.Runtime` through `SystemHarnessProviding` (`DefaultSystemHarnessProvider`).
 
 ## 2. Key Subsystems & Types
-- **`BundledSystemHarnessDatasetLoader` & `SystemHarnessDatasetModels`** — Loads and validates `system-harness-catalog.json` and companion `.md` prompt templates from `Bundle.main`.
+- **`BundledSystemHarnessDatasetLoader` & `SystemHarnessDatasetModels`** — Loads and validates `system-harness-catalog.json` and companion `.md` prompt, workflow, and tool guideline templates from `Bundle.main`.
 - **`SystemHarnessTemplateRenderer` & `SystemHarnessTokens`** — Performs deterministic `{{PLACEHOLDER}}` substitution using strongly typed token keys.
 - **`DefaultOrchestratorHarnessGraph` & `DefaultSubagentHarnessGraph`** — Declarative instruction and tool-access topology graphs for main orchestrator (`[MA]`) and subagent (`[SA]`) roles.
-- **`SystemHarnessPromptCompiler` & `DefaultSystemHarnessProvider`** — Compiles role-specific system prompts and bridges catalog definitions into `Domain` manifest descriptors via `SystemHarnessDomainBridges`.
+- **`SystemHarnessPromptCompiler` & `DefaultSystemHarnessProvider`** — Compiles role- and mode-specific system prompts (`workflowInstructions(for:module:actorTag:)`, `toolUseGuidelines(for:module:)`) and bridges catalog definitions into `Domain` manifest descriptors via `SystemHarnessDomainBridges`.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-system-harness]]
+- **Implements / Exposes:** [[con-runtime-system-harness]], [[con-runtime-cognitive-state-graph]]
 - **Depends On:** [[mod-domain]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]
