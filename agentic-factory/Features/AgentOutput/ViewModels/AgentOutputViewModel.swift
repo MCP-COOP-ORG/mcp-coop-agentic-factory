@@ -256,14 +256,57 @@ public final class AgentOutputViewModel {
         }
     }
 
-    /// Удаляет незавершённое потоковое сообщение агента при переключении на фолбэк-модель после обрыва потока.
+    /// Завершает потоковую генерацию при ошибке выполнения, сохраняя все уже выполненные шаги (`executionSteps`, `externalHookSteps`) и накопленный текст хода.
+    public func finishStreamingWithError(_ errorMessage: String, totalDurationMilliseconds: Int? = nil) {
+        let trimmedError = errorMessage.trimmedNonEmpty ?? errorMessage
+        guard let lastIndex = messages.indices.last,
+              messages[lastIndex].role == .agent,
+              messages[lastIndex].isStreaming else {
+            appendAgentMessage(trimmedError)
+            return
+        }
+
+        messages[lastIndex].isStreaming = false
+
+        for stepIndex in messages[lastIndex].executionSteps.indices {
+            if messages[lastIndex].executionSteps[stepIndex].status == .running {
+                messages[lastIndex].executionSteps[stepIndex].status = .failed
+            }
+        }
+        for hookIndex in messages[lastIndex].externalHookSteps.indices {
+            if messages[lastIndex].externalHookSteps[hookIndex].status == .running {
+                messages[lastIndex].externalHookSteps[hookIndex].status = .failed
+            }
+        }
+
+        if messages[lastIndex].text.trimmedNonEmpty == nil {
+            messages[lastIndex].text = trimmedError
+        } else {
+            messages[lastIndex].text += "\(CognitiveNodeChainExecutor.paragraphSeparator)\(trimmedError)"
+        }
+
+        if let totalDurationMilliseconds {
+            messages[lastIndex].totalWorkedDurationMilliseconds = totalDurationMilliseconds
+        } else {
+            let sumDuration = messages[lastIndex].resolvedWorkedDurationMilliseconds
+            if sumDuration > 0 {
+                messages[lastIndex].totalWorkedDurationMilliseconds = sumDuration
+            }
+        }
+    }
+
+    /// Сбрасывает незавершённое потоковое сообщение агента при переключении на фолбэк-модель на первом шаге (если в ходе ещё нет выполненных шагов инструментов, удаляет пустой черновик; если шаги уже есть — сохраняет их).
     public func discardActiveStreamingMessageIfNeeded() {
         guard let lastIndex = messages.indices.last,
               messages[lastIndex].role == .agent,
               messages[lastIndex].isStreaming else {
             return
         }
-        messages.remove(at: lastIndex)
+        if messages[lastIndex].executionSteps.isEmpty && messages[lastIndex].externalHookSteps.isEmpty {
+            messages.remove(at: lastIndex)
+        } else {
+            messages[lastIndex].text = ""
+        }
     }
 
     // MARK: - Управление раскрытием элементов интерфейса (AC-1, AC-4, AC-6)

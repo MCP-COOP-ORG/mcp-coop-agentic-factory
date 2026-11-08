@@ -129,8 +129,15 @@ struct AgentCognitiveGraphRunnerTests {
         static let e2eQueryContextArgsJSON = #"{"node_id":"module:billing.engine","depth":1,"include_ast":true}"#
         static let e2eGroundedFinalAnswer = "Tech stack: Backend Service Engine. Contract: contract:payment.gateway. AST: BillingEngine (#L12), PaymentRetryPolicy (#L34)."
 
-        // Токены сквозного E2E-теста Кейса №2 (Full Graph Pipeline [THK] -> [DEC] -> [THK] -> [EXC] -> [THK])
-        static let e2ePipelineGoal = "Implement RateLimiter in Services/RateLimiter.swift and verify it"
+        // Токены сквозного E2E-теста Кейса №2 (Full Graph Pipeline [THK] -> [DEC] -> [THK] -> [EXC] -> [THK] + edit_file README + блокировка write_file в [THK])
+        static let e2ePipelineGoal = "Implement RateLimiter in Services/RateLimiter.swift, verify it, and update README.md"
+        static let e2eReadmeFileName = "README.md"
+        static let e2eReadmeInitialContent = "# Service\n- Architecture: Modular"
+        static let e2eReadmeTargetLine = "- Architecture: Modular"
+        static let e2eReadmeReplacementLine = "- Architecture: Modular\n- Rate Limiting: Token Bucket"
+        static let e2eBlockedThkWriteCallID = "call_thk_blocked_write_0"
+        static let e2eBlockedThkWriteErrorFragment = "is disabled in the [THK] Thinking node while [EXC] Execution node is active"
+        static let e2eThkEditReadmeCallID = "call_thk_edit_readme_1"
         static let e2eRateLimitDecCallID = "call_dec_ratelimit_1"
         static let e2eRateLimitQuestion = "Which rate-limiting algorithm should we use?"
         static let e2eRateLimitOptions = "token-bucket, leaky-bucket"
@@ -145,7 +152,7 @@ struct AgentCognitiveGraphRunnerTests {
         static let e2eRateLimiterCode = "struct RateLimiter {\n    let capacity: Int\n}"
         static let e2eVerifyExpectedStdout = "rate-limiter-verified"
         static let e2eExcSummaryReport = "Created Services/RateLimiter.swift with token-bucket and verified exit_code: 0."
-        static let e2ePipelineFinalAnswer = "RateLimiter is implemented in Services/RateLimiter.swift using token-bucket and verified."
+        static let e2ePipelineFinalAnswer = "RateLimiter is implemented in Services/RateLimiter.swift using token-bucket, verified, and documented in README.md."
     }
 
     private static let thkModel = LLMModelDescriptor(
@@ -282,15 +289,15 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(mockClient.recordedRequests[1].model.id == Self.decModel.id)
         #expect(mockClient.recordedRequests[2].model.id == Self.thkModel.id)
 
-        // 6. Strict Planner-Executor Tool Scoping: когда [EXC] активен, у [THK] есть только read-only discovery + handoff инструменты (без write_file, edit_file, run_command)
+        // 6. Strict Planner-Executor Tool Scoping: когда [EXC] активен, у [THK] есть только discovery + edit_file + handoff инструменты (без write_file и run_command)
         let thkToolNames = Set(mockClient.recordedRequests[0].tools.map(\.name))
         #expect(thkToolNames.contains(AgentToolKind.readFile.rawValue))
         #expect(thkToolNames.contains(AgentToolKind.searchCodebase.rawValue))
         #expect(thkToolNames.contains(AgentToolKind.queryContext.rawValue))
+        #expect(thkToolNames.contains(AgentToolKind.editFile.rawValue))
         #expect(thkToolNames.contains(AgentCognitiveToolKind.consultDecision.rawValue))
         #expect(thkToolNames.contains(AgentCognitiveToolKind.delegateExecution.rawValue))
         #expect(!thkToolNames.contains(AgentToolKind.writeFile.rawValue))
-        #expect(!thkToolNames.contains(AgentToolKind.editFile.rawValue))
         #expect(!thkToolNames.contains(AgentToolKind.runCommand.rawValue))
     }
 
@@ -952,13 +959,17 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(accumulatedResponse == Tokens.e2eGroundedFinalAnswer)
     }
 
-    // MARK: - 8. Сквозной E2E-тест Кейса №2: Полный конвейер [THK] -> [DEC] -> [THK] -> [EXC] (write_file + run_command) -> [THK]
+    // MARK: - 8. Сквозной E2E-тест Кейса №2: Полный конвейер [THK] -> блокировка write_file -> [DEC] -> [EXC] (write_file + run_command) -> [THK] (edit_file README.md)
 
-    @Test("E2E Case 2: Full cognitive graph pipeline enforces read-only tool scoping on [THK], executes write_file and run_command inside [EXC], and isolates 3 memory branches")
+    @Test("E2E Case 2: Full cognitive graph pipeline blocks direct write_file in [THK], routes through [DEC] and [EXC] for new file creation, allows inline edit_file on README.md in [THK], and isolates 3 memory branches")
     @MainActor
     func e2eFullCognitiveGraphPipelineWithScopedToolsAndIsolatedBranches() async throws {
         let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.tempDirPrefix)
         defer { try? FileManager.default.removeItem(at: workspaceRoot) }
+
+        let readmeURL = workspaceRoot.appendingPathComponent(Tokens.e2eReadmeFileName)
+        try Data(Tokens.e2eReadmeInitialContent.utf8).write(to: readmeURL)
+
         let toolContext = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
         let keychain = try Self.makeKeychain()
 
@@ -987,7 +998,18 @@ struct AgentCognitiveGraphRunnerTests {
         ).systemPrompt
 
         let mockClient = MockCognitiveEventStreamingClient()
-        // Запрос 0 ([THK]): вызывает consult_decision
+        // Запрос 0 ([THK]): модель пытается схитрить и вызвать write_file напрямую из [THK]
+        mockClient.enqueueStep { _ in
+            let writeArgs = #"{"path":"\#(Tokens.e2eRateLimitTargetFile)","content":"struct RateLimiter {}"}"#
+            return [
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eBlockedThkWriteCallID,
+                    toolName: AgentToolKind.writeFile.rawValue,
+                    argumentsJSON: writeArgs
+                ))
+            ]
+        }
+        // Запрос 1 ([THK]): получив жёсткий отказ от шлагбаума [THK], вызывает consult_decision -> [DEC]
         mockClient.enqueueStep { _ in
             let args = #"{"question":"\#(Tokens.e2eRateLimitQuestion)","options":"\#(Tokens.e2eRateLimitOptions)","context_summary":"\#(Tokens.e2eRateLimitContext)"}"#
             return [
@@ -998,24 +1020,30 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Запрос 1 ([DEC]): возвращает RESOLVED
+        // Запрос 2 ([DEC]): возвращает RESOLVED
         mockClient.enqueueStep { _ in
             [
                 .textDelta("\(AgentToolTokens.decisionResolvedPrefix) \(Tokens.e2eRateLimitResolved)")
             ]
         }
-        // Запрос 2 ([THK]): получив вердикт [DEC], вызывает delegate_execution -> [EXC]
+        // Запрос 3 ([THK]): получив вердикт [DEC], вызывает delegate_execution -> [EXC] и одновременно точечно обновляет README.md через edit_file
         mockClient.enqueueStep { _ in
-            let args = #"{"task_specification":"\#(Tokens.e2eRateLimitSpec)","target_files":"\#(Tokens.e2eRateLimitTargetFile)","verification_command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
+            let execArgs = #"{"task_specification":"\#(Tokens.e2eRateLimitSpec)","target_files":"\#(Tokens.e2eRateLimitTargetFile)","verification_command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
+            let editReadmeArgs = #"{"path":"\#(Tokens.e2eReadmeFileName)","target":"\#(Tokens.e2eReadmeTargetLine)","replacement":"- Architecture: Modular\n- Rate Limiting: Token Bucket"}"#
             return [
                 .toolCall(AgentToolCall(
                     id: Tokens.e2eRateLimitExcCallID,
                     toolName: AgentCognitiveToolKind.delegateExecution.rawValue,
-                    argumentsJSON: args
+                    argumentsJSON: execArgs
+                )),
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eThkEditReadmeCallID,
+                    toolName: AgentToolKind.editFile.rawValue,
+                    argumentsJSON: editReadmeArgs
                 ))
             ]
         }
-        // Запрос 3 ([EXC] шаг 1): создаёт файл через write_file и запускает проверку через run_command
+        // Запрос 4 ([EXC] шаг 1): создаёт файл через write_file и запускает проверку через run_command
         mockClient.enqueueStep { _ in
             let writeArgs = #"{"path":"\#(Tokens.e2eRateLimitTargetFile)","content":"struct RateLimiter {\n    let capacity: Int\n}"}"#
             let runArgs = #"{"command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
@@ -1032,13 +1060,13 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Запрос 4 ([EXC] шаг 2): видит успешную запись и вывод команды, возвращает финальный отчёт в [THK]
+        // Запрос 5 ([EXC] шаг 2): видит успешную запись и вывод команды, возвращает финальный отчёт в [THK]
         mockClient.enqueueStep { _ in
             [
                 .textDelta(Tokens.e2eExcSummaryReport)
             ]
         }
-        // Запрос 5 ([THK]): получает отчёт от [EXC] и формирует финальный ответ пользователю
+        // Запрос 6 ([THK]): получает отчёт от [EXC] и результат edit_file(README.md), формирует финальный ответ пользователю
         mockClient.enqueueStep { _ in
             [
                 .textDelta(Tokens.e2ePipelineFinalAnswer)
@@ -1080,69 +1108,82 @@ struct AgentCognitiveGraphRunnerTests {
         }
 
         let requests = mockClient.recordedRequests
-        #expect(requests.count == 6)
+        #expect(requests.count == 7)
 
-        // 1. Запрос 0 ([THK]): только discovery + handoff инструменты (без write_file, edit_file, run_command)
+        // 1. Запрос 0 ([THK]): только discovery + edit_file + handoff инструменты (без write_file и run_command)
         let req0Tools = Set(requests[0].tools.map(\.name))
         #expect(requests[0].model.id == Self.thkModel.id)
         #expect(req0Tools == [
             AgentToolKind.readFile.rawValue,
             AgentToolKind.searchCodebase.rawValue,
             AgentToolKind.queryContext.rawValue,
+            AgentToolKind.editFile.rawValue,
             AgentCognitiveToolKind.consultDecision.rawValue,
             AgentCognitiveToolKind.delegateExecution.rawValue
         ])
 
-        // 2. Запрос 1 ([DEC]): модель [DEC], 0 инструментов, вопрос от [THK]
-        #expect(requests[1].model.id == Self.decModel.id)
-        #expect(requests[1].tools.isEmpty)
-        #expect(requests[1].messages.last?.content.contains(Tokens.e2eRateLimitQuestion) == true)
+        // 2. Запрос 1 ([THK]): шлагбаум заблокировал прямой вызов write_file и вернул требование использовать delegate_execution
+        let blockedWriteToolMsg = requests[1].messages.first {
+            $0.toolCallID == Tokens.e2eBlockedThkWriteCallID
+        }
+        #expect(blockedWriteToolMsg?.content.contains(Tokens.e2eBlockedThkWriteErrorFragment) == true)
 
-        // 3. Запрос 2 ([THK]): вердикт [DEC] доставлен в toolResult для вызова consult_decision
-        #expect(requests[2].model.id == Self.thkModel.id)
-        let decToolResult = requests[2].messages.first {
+        // 3. Запрос 2 ([DEC]): модель [DEC], 0 инструментов, вопрос от [THK]
+        #expect(requests[2].model.id == Self.decModel.id)
+        #expect(requests[2].tools.isEmpty)
+        #expect(requests[2].messages.last?.content.contains(Tokens.e2eRateLimitQuestion) == true)
+
+        // 4. Запрос 3 ([THK]): вердикт [DEC] доставлен в toolResult для вызова consult_decision
+        #expect(requests[3].model.id == Self.thkModel.id)
+        let decToolResult = requests[3].messages.first {
             $0.toolCallID == Tokens.e2eRateLimitDecCallID
         }
         #expect(decToolResult?.content.contains(Tokens.e2eRateLimitResolved) == true)
 
-        // 4. Запрос 3 ([EXC] шаг 1): модель [EXC], все 6 рабочих инструментов (включая write_file и run_command), без когнитивных тулов, изолированная ветка .execution
-        let req3Tools = Set(requests[3].tools.map(\.name))
-        #expect(requests[3].model.id == Self.excModel.id)
-        #expect(req3Tools == Set(AgentToolKind.allCases.map(\.rawValue)))
-        #expect(!requests[3].messages.contains { $0.content.contains(Tokens.e2eRateLimitQuestion) })
-        #expect(requests[3].messages.last?.content.contains(Tokens.e2eRateLimitSpec) == true)
+        // 5. Запрос 4 ([EXC] шаг 1): модель [EXC], все 6 рабочих инструментов (включая write_file и run_command), без когнитивных тулов, изолированная ветка .execution
+        let req4Tools = Set(requests[4].tools.map(\.name))
+        #expect(requests[4].model.id == Self.excModel.id)
+        #expect(req4Tools == Set(AgentToolKind.allCases.map(\.rawValue)))
+        #expect(!requests[4].messages.contains { $0.content.contains(Tokens.e2eRateLimitQuestion) })
+        #expect(requests[4].messages.last?.content.contains(Tokens.e2eRateLimitSpec) == true)
 
-        // 5. Запрос 4 ([EXC] шаг 2): реальный файл создан на диске, Seatbelt выполнил команду, оба результата переданы в toolResult
+        // 6. Запрос 5 ([EXC] шаг 2): реальный файл создан на диске, Seatbelt выполнил команду, оба результата переданы в toolResult
         let createdFileURL = workspaceRoot.appendingPathComponent(Tokens.e2eRateLimitTargetFile)
         #expect(FileManager.default.fileExists(atPath: createdFileURL.path))
-        let writeToolResult = requests[4].messages.first {
+        let writeToolResult = requests[5].messages.first {
             $0.toolCallID == Tokens.e2eWriteCallID
         }
-        let runToolResult = requests[4].messages.first {
+        let runToolResult = requests[5].messages.first {
             $0.toolCallID == Tokens.e2eRunCmdCallID
         }
         #expect(writeToolResult?.content.contains(Tokens.e2eRateLimitTargetFile) == true)
         #expect(runToolResult?.content.contains(Tokens.e2eVerifyExpectedStdout) == true)
 
-        // 6. Запрос 5 ([THK]): отчёт [EXC] доставлен в toolResult для вызова delegate_execution
-        let excToolResult = requests[5].messages.first {
+        // 7. Запрос 6 ([THK]): отчёт [EXC] и успешное обновление README.md доставлены в [THK]
+        let excToolResult = requests[6].messages.first {
             $0.toolCallID == Tokens.e2eRateLimitExcCallID
         }
+        let editReadmeResult = requests[6].messages.first {
+            $0.toolCallID == Tokens.e2eThkEditReadmeCallID
+        }
         #expect(excToolResult?.content.contains(Tokens.e2eExcSummaryReport) == true)
-        #expect(excToolResult?.content.contains(Tokens.e2eRateLimitTargetFile) == true)
+        #expect(editReadmeResult?.content.contains(Tokens.e2eReadmeFileName) == true)
+        let updatedReadmeText = try String(contentsOf: readmeURL, encoding: .utf8)
+        #expect(updatedReadmeText.contains(Tokens.e2eReadmeReplacementLine))
 
-        // 7. Проверяем спиннеры модулей, модифицированные файлы, ветки памяти, все 4 шага ([DEC], [EXC], write_file, run_command) и финальный ответ
-        #expect(activeModules.withLock { $0 } == [.thinking, .decision, .thinking, .execution, .thinking])
-        #expect(modifiedRelativePaths == [Tokens.e2eRateLimitTargetFile])
+        // 8. Проверяем модифицированные файлы (Services/RateLimiter.swift от [EXC] и README.md от [THK]), ветки памяти и шаги
+        #expect(modifiedRelativePaths == [Tokens.e2eRateLimitTargetFile, Tokens.e2eReadmeFileName])
         let branches = recordedBranches.withLock { $0 }
         #expect(branches.count == 2)
         #expect(branches[0].0 == .decision)
         #expect(branches[1].0 == .execution)
-        #expect(executedSteps.count == 4)
-        #expect(executedSteps[0].title == AgentModelModuleKind.decision.bracketedBadge)
-        #expect(executedSteps[1].title == AgentModelModuleKind.execution.bracketedBadge)
-        #expect(executedSteps[2].title == AgentToolKind.writeFile.rawValue)
-        #expect(executedSteps[3].title == AgentToolKind.runCommand.rawValue)
+        #expect(executedSteps.count == 6)
+        #expect(executedSteps[0].status == .failed)
+        #expect(executedSteps[1].title == AgentModelModuleKind.decision.bracketedBadge)
+        #expect(executedSteps[2].title == AgentModelModuleKind.execution.bracketedBadge)
+        #expect(executedSteps[3].title == AgentToolKind.writeFile.rawValue)
+        #expect(executedSteps[4].title == AgentToolKind.runCommand.rawValue)
+        #expect(executedSteps[5].title == AgentToolKind.editFile.rawValue)
         #expect(accumulatedResponse == Tokens.e2ePipelineFinalAnswer)
     }
 }

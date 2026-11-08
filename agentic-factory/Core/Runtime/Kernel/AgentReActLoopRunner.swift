@@ -119,7 +119,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 systemPrompt: systemPrompt,
                 tools: activeTools,
                 priorAccumulatedResponse: priorResponseSnapshot,
-                canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty),
+                canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty),
                 emitChunksToChat: true,
                 onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset,
@@ -136,6 +136,18 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
             switch stepResult {
             case let .failure(errorMessage):
+                if !totalAccumulatedResponse.isEmpty || !executedSteps.isEmpty {
+                    let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
+                        prior: totalAccumulatedResponse,
+                        addition: errorMessage
+                    )
+                    await onTurnCheckpointUpdated?(
+                        combinedFailureText,
+                        executedSteps,
+                        CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                        !allModifiedRelativePaths.isEmpty
+                    )
+                }
                 return .failed(errorMessage: errorMessage)
 
             case let .success(stepText, toolCalls):

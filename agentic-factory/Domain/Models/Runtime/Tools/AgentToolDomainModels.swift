@@ -177,12 +177,24 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
         self == .readFile || isFileMutation
     }
 
-    /// Показывает, относится ли инструмент к чистым read-only инструментам исследования и ориентации (`read_file`, `search_codebase`, `query_context`), разрешённым узлу `[THK]` при активном `[EXC]` (`LangGraph Supervisor-Executor Tool Scoping`).
+    /// Показывает, относится ли инструмент к чистым read-only инструментам исследования и ориентации (`read_file`, `search_codebase`, `query_context`).
     public var isReadOnlyDiscovery: Bool {
         switch self {
         case .readFile, .searchCodebase, .queryContext:
             return true
         case .writeFile, .editFile, .runCommand:
+            return false
+        }
+    }
+
+    /// Показывает, разрешён ли прямой вызов инструмента внутри узла `[THK]` при активном узле исполнения `[EXC]` (`SDD AC-2`).
+    /// Узел `[THK]` может исследовать контекст (`read_file`, `search_codebase`, `query_context`) и вносить точечные правки в существующие файлы (`edit_file`),
+    /// но создание новых файлов с нуля (`write_file`) и выполнение команд (`run_command`) обязано делегироваться в `[EXC]` через `delegate_execution`.
+    public var isAllowedInThinkingWhenExecutionActive: Bool {
+        switch self {
+        case .readFile, .searchCodebase, .queryContext, .editFile:
+            return true
+        case .writeFile, .runCommand:
             return false
         }
     }

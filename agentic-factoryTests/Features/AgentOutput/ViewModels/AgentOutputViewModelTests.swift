@@ -611,4 +611,55 @@ struct AgentOutputViewModelTests {
         )
         #expect(viewModel.activeVisibleUserMessageID == secondMsg.id)
     }
+
+    @Test("AC-4 & AC-8: Ошибка во время стриминга (finishStreamingWithError) сохраняет все выполненные шаги инструментов и узлов графа, не затирая диалог")
+    func finishStreamingWithErrorPreservesExecutionStepsAndDialog() {
+        let viewModel = AgentOutputViewModel()
+        _ = viewModel.appendUserPrompt(TestTokens.firstPrompt)
+
+        let queryStep = ConversationAgentStepItem(
+            kind: .tool(.queryContext),
+            title: AgentToolKind.queryContext.rawValue,
+            durationMilliseconds: TestTokens.stepDurationMs,
+            status: .succeeded
+        )
+        let decStep = ConversationAgentStepItem.cognitiveNodeStep(
+            id: UUID(),
+            module: .decision,
+            targetLabel: TestTokens.shortPrompt,
+            durationMilliseconds: TestTokens.stepDurationMs,
+            status: .succeeded,
+            detailContent: TestTokens.initialAgentResponse
+        )
+        let runningExcStep = ConversationAgentStepItem.cognitiveNodeStep(
+            id: UUID(),
+            module: .execution,
+            targetLabel: TestTokens.editFilePath,
+            status: .running,
+            detailContent: TestTokens.refactorPrompt
+        )
+
+        viewModel.upsertExecutionStep(queryStep)
+        viewModel.upsertExecutionStep(decStep)
+        viewModel.upsertExecutionStep(runningExcStep)
+        viewModel.appendStreamingChunk(TestTokens.initialAgentResponse)
+
+        // Даже при вызове discardActiveStreamingMessageIfNeeded шаги не должны удаляться
+        viewModel.discardActiveStreamingMessageIfNeeded()
+        #expect(viewModel.messages.count == 2)
+        #expect(viewModel.messages[1].executionSteps.count == 3)
+
+        // При завершении с ошибкой (например 429) все 3 шага сохраняются, а незавершённый шаг переводится в .failed
+        viewModel.appendStreamingChunk(TestTokens.initialAgentResponse)
+        viewModel.finishStreamingWithError(TestTokens.secondPrompt)
+
+        #expect(viewModel.messages.count == 2)
+        #expect(!viewModel.messages[1].isStreaming)
+        #expect(viewModel.messages[1].executionSteps.count == 3)
+        #expect(viewModel.messages[1].executionSteps[0].status == .succeeded)
+        #expect(viewModel.messages[1].executionSteps[1].status == .succeeded)
+        #expect(viewModel.messages[1].executionSteps[2].status == .failed)
+        #expect(viewModel.messages[1].text.contains(TestTokens.initialAgentResponse))
+        #expect(viewModel.messages[1].text.contains(TestTokens.secondPrompt))
+    }
 }

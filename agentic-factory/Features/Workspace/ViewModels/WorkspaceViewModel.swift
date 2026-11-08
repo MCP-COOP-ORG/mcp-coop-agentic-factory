@@ -786,8 +786,7 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             return
         }
         if let errorMessage = errorMessage?.trimmedNonEmpty {
-            outputVM.discardActiveStreamingMessageIfNeeded()
-            outputVM.appendAgentMessage(errorMessage)
+            outputVM.finishStreamingWithError(errorMessage)
         } else {
             outputVM.finishStreaming()
         }

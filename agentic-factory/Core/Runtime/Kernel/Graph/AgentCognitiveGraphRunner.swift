@@ -37,6 +37,11 @@ nonisolated public struct CognitiveGraphTurnConfiguration: Sendable {
 /// Управляет переходами между узлами `[THK]`, `[DEC]` и `[EXC]`, динамически переключает спиннер активной плитки в `Workspace -> Pipeline`,
 /// изолирует 3 ветки контекста (`CognitiveBranchContextStore`) и сохраняет обмены веток в `JSONL` для синхронного `Undo`.
 nonisolated public struct AgentCognitiveGraphRunner: Sendable {
+    private enum Messages {
+        static let blockedToolInThinkingPrefix = "Tool '"
+        static let blockedToolInThinkingSuffix = "' is disabled in the [THK] Thinking node while [EXC] Execution node is active. You MUST call 'delegate_execution' to delegate new file creation (write_file) or command execution (run_command) to [EXC]."
+    }
+
     private let chainExecutor: CognitiveNodeChainExecutor
     private let decisionRunner: CognitiveDecisionNodeRunner
     private let executionRunner: CognitiveExecutionNodeRunner
@@ -103,7 +108,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
 
         let isExecutionNodeActive = !configuration.executionChain.isEmpty && toolContext != nil
         var thinkingTools: [AgentToolDefinition] = isExecutionNodeActive
-            ? workspaceTools.filter { AgentToolKind(rawValue: $0.name)?.isReadOnlyDiscovery == true }
+            ? workspaceTools.filter { AgentToolKind(rawValue: $0.name)?.isAllowedInThinkingWhenExecutionActive == true }
             : workspaceTools
         if !configuration.decisionChain.isEmpty {
             thinkingTools.append(systemHarnessProvider.cognitiveToolDefinition(for: .consultDecision))
@@ -126,7 +131,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                 systemPrompt: configuration.thinkingSystemPrompt,
                 tools: thinkingTools,
                 priorAccumulatedResponse: priorResponseSnapshot,
-                canResetEntireMessageOnFailure: (transitionIndex == 1 && totalAccumulatedResponse.isEmpty),
+                canResetEntireMessageOnFailure: (transitionIndex == 1 && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty),
                 emitChunksToChat: true,
                 onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset,
@@ -143,6 +148,18 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
 
             switch stepOutcome {
             case let .failure(errorMessage):
+                if !totalAccumulatedResponse.isEmpty || !executedSteps.isEmpty {
+                    let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
+                        prior: totalAccumulatedResponse,
+                        addition: errorMessage
+                    )
+                    await onTurnCheckpointUpdated?(
+                        combinedFailureText,
+                        executedSteps,
+                        CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
+                        !allModifiedRelativePaths.isEmpty
+                    )
+                }
                 return .failed(errorMessage: errorMessage)
 
             case let .success(stepText, toolCalls):
@@ -201,7 +218,18 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             )
 
                             switch decisionOutcome {
-                            case let .failed(errorMessage):
+                            case let .failed(errorMessage, failedStep):
+                                executedSteps.append(failedStep)
+                                let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
+                                    prior: totalAccumulatedResponse,
+                                    addition: errorMessage
+                                )
+                                await onTurnCheckpointUpdated?(
+                                    combinedFailureText,
+                                    executedSteps,
+                                    CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
+                                    !allModifiedRelativePaths.isEmpty
+                                )
                                 return .failed(errorMessage: errorMessage)
 
                             case let .succeeded(verdict, promptText, rawResponseText, completedStep):
@@ -273,6 +301,16 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             switch execOutcome {
                             case let .failed(errorMessage, partialSteps):
                                 executedSteps.append(contentsOf: partialSteps)
+                                let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
+                                    prior: totalAccumulatedResponse,
+                                    addition: errorMessage
+                                )
+                                await onTurnCheckpointUpdated?(
+                                    combinedFailureText,
+                                    executedSteps,
+                                    CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
+                                    !allModifiedRelativePaths.isEmpty
+                                )
                                 return .failed(errorMessage: errorMessage)
 
                             case let .succeeded(report, promptText, rawResponseText, nodeSteps):
@@ -299,20 +337,44 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             }
                         }
                     } else if let toolContext {
-                        // Прямой вызов исследовательского или точечного файлового инструмента в узле [THK] (AC-2)
-                        let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
-                            call: call,
-                            toolContext: toolContext,
-                            onStepStarted: onStepStarted,
-                            onStepCompleted: onStepCompleted,
-                            onCaptureFileCheckpoint: onCaptureFileCheckpoint,
-                            onLogEmitted: onLogEmitted
-                        )
-                        executedSteps.append(completedStep)
-                        for path in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(path) {
-                            allModifiedRelativePaths.append(path)
+                        if isExecutionNodeActive,
+                           let toolKind = AgentToolKind(rawValue: call.toolName),
+                           !toolKind.isAllowedInThinkingWhenExecutionActive {
+                            let blockedMessage = "\(Messages.blockedToolInThinkingPrefix)\(call.toolName)\(Messages.blockedToolInThinkingSuffix)"
+                            let blockedResult = AgentToolResult(
+                                toolCallID: call.id,
+                                toolName: call.toolName,
+                                content: blockedMessage,
+                                isError: true
+                            )
+                            let blockedStep = ConversationAgentStepItem(
+                                id: UUID(),
+                                kind: .tool(toolKind),
+                                title: call.toolName,
+                                durationMilliseconds: 0,
+                                status: .failed,
+                                detailContent: blockedMessage
+                            )
+                            await onStepStarted?(blockedStep)
+                            await onStepCompleted?(blockedStep)
+                            executedSteps.append(blockedStep)
+                            branchStore.append(LLMChatMessage.toolResult(blockedResult), to: .thinking)
+                        } else {
+                            // Прямой вызов исследовательского или точечного файлового инструмента в узле [THK] (AC-2)
+                            let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
+                                call: call,
+                                toolContext: toolContext,
+                                onStepStarted: onStepStarted,
+                                onStepCompleted: onStepCompleted,
+                                onCaptureFileCheckpoint: onCaptureFileCheckpoint,
+                                onLogEmitted: onLogEmitted
+                            )
+                            executedSteps.append(completedStep)
+                            for path in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(path) {
+                                allModifiedRelativePaths.append(path)
+                            }
+                            branchStore.append(LLMChatMessage.toolResult(toolResult), to: .thinking)
                         }
-                        branchStore.append(LLMChatMessage.toolResult(toolResult), to: .thinking)
                     }
 
                     await onTurnCheckpointUpdated?(

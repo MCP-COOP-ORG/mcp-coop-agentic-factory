@@ -15,8 +15,10 @@ struct QueryContextToolAndTreeTests {
         static let callID = "call-ctx-1"
         static let emptyJSON = "{}"
         static let nodeQueryJSON = "{\"node_id\": \"module:core-runtime\", \"depth\": 1, \"include_ast\": true}"
+        static let contractQueryJSON = "{\"node_id\": \"contract:core-runtime\", \"depth\": 2, \"include_ast\": true}"
         static let stemQueryJSON = "{\"node_id\": \"mod-core-runtime\"}"
         static let missingQueryJSON = "{\"node_id\": \"nonexistent-node\"}"
+        static let neighborNodeTag = "<neighbor_node id="
 
         static let rootID = "graph:index", rootStem = "index", rootTitle = "index.md"
         static let modID = "module:core-runtime", modStem = "mod-core-runtime", modTitle = "Core Runtime"
@@ -130,6 +132,16 @@ struct QueryContextToolAndTreeTests {
         let nodeResult = await executor.execute(callID: TestTokens.callID, argumentsJSON: TestTokens.nodeQueryJSON, context: context)
         #expect(!nodeResult.isError && nodeResult.content.contains(TestTokens.symbolName))
         #expect(nodeResult.content.contains(TestTokens.conID))
+        #expect(nodeResult.content.contains(TestTokens.neighborNodeTag))
+        #expect(!nodeResult.content.contains("# Con"))
+
+        // Запрос узла контракта автоматически подтягивает AST-символы связанного модуля и сжимает соседей в 1-строчные <neighbor_node>
+        let contractResult = await executor.execute(callID: TestTokens.callID, argumentsJSON: TestTokens.contractQueryJSON, context: context)
+        #expect(!contractResult.isError)
+        #expect(contractResult.content.contains(TestTokens.symbolName))
+        #expect(contractResult.content.contains(TestTokens.modSource))
+        #expect(contractResult.content.contains(TestTokens.neighborNodeTag))
+        #expect(!contractResult.content.contains("# Mod"))
 
         let stemResult = await executor.execute(callID: TestTokens.callID, argumentsJSON: TestTokens.stemQueryJSON, context: context)
         #expect(!stemResult.isError && stemResult.content.contains(TestTokens.modRootAttr))

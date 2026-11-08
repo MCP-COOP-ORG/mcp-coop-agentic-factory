@@ -15,7 +15,7 @@ nonisolated public enum CognitiveDecisionNodeOutcome: Sendable, Equatable {
         rawResponseText: String,
         completedStep: ConversationAgentStepItem
     )
-    case failed(errorMessage: String)
+    case failed(errorMessage: String, failedStep: ConversationAgentStepItem)
 }
 
 /// Специализированный раннер когнитивного узла `[DEC]` (`SDD AC-3`).
@@ -82,7 +82,7 @@ nonisolated public struct CognitiveDecisionNodeRunner: Sendable {
                 detailContent: errorMessage
             )
             await onStepCompleted?(failedStep)
-            return .failed(errorMessage: errorMessage)
+            return .failed(errorMessage: errorMessage, failedStep: failedStep)
 
         case let .success(rawText, _):
             let verdict = CognitiveBranchContextStore.parseDecisionVerdict(from: rawText)

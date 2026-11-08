@@ -24,8 +24,10 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         static let fileItemPrefix = "    <file path=\"", itemSelfClose = "\" />"
         static let unindexedNodePrefix = "    <node id=\""
         static let indexNodePrefix = "  <node id=\"", kindAttr = "\" kind=\"", typeAttr = "\" type=\"", layerAttr = "\" layer=\"", titleAttr = "\" title=\""
+        static let neighborNodePrefix = "  <neighbor_node id=\"", summaryAttr = "\" summary=\"", filesAttr = "\" files=\""
         static let contextNodePrefix = "  <context_node id=\""
         static let issueOpenPrefix = "      <issue severity=\"", issueClose = "</issue>"
+        static let maxPropagatedASTSymbols: Int = 60
     }
 
     public let kind: AgentToolKind = .queryContext
@@ -87,32 +89,80 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
             return errorResult(callID: callID, content: "\(Tokens.nodeNotFoundPrefix)\(nodeID)")
         }
         let nodes = collectNodes(root: targetNode, depth: depth, snapshot: snapshot)
+        let neighborNodes = Array(nodes.dropFirst())
+        let directModuleNeighbors = collectDirectModuleNeighbors(for: targetNode, snapshot: snapshot)
+
+        var effectiveSourceFiles = targetNode.sourceFiles
+        var effectiveASTSymbols = targetNode.astSymbols
+        if targetNode.kind != .module || effectiveSourceFiles.isEmpty {
+            for mod in directModuleNeighbors {
+                for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
+                    effectiveSourceFiles.append(file)
+                }
+                for sym in mod.astSymbols where effectiveASTSymbols.count < Tokens.maxPropagatedASTSymbols {
+                    effectiveASTSymbols.append(sym)
+                }
+            }
+        }
+
         var lines: [String] = ["\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(targetNode.id)\(Tokens.depthAttr)\(depth)\(Tokens.closeQuote)"]
-        if !targetNode.sourceFiles.isEmpty {
+        if !effectiveSourceFiles.isEmpty {
             lines.append(Tokens.targetSourceFilesOpen)
-            for file in targetNode.sourceFiles {
+            for file in effectiveSourceFiles {
                 let suffix = targetNode.missingSourceFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
                 lines.append("\(Tokens.fileItemPrefix)\(file)\(suffix)\(Tokens.itemSelfClose)")
             }
             lines.append(Tokens.targetSourceFilesClose)
         }
-        if includeAST && !targetNode.astSymbols.isEmpty {
+        if includeAST && !effectiveASTSymbols.isEmpty {
             lines.append(Tokens.astSymbolsOpen)
-            for symbol in targetNode.astSymbols { lines.append("\(Tokens.indentFourSpaces)\(symbol.formattedSignature)") }
+            for symbol in effectiveASTSymbols {
+                lines.append("\(Tokens.indentFourSpaces)\(symbol.formattedSignature)")
+            }
             lines.append(Tokens.astSymbolsClose)
         }
-        for node in nodes {
-            lines.append("\(Tokens.contextNodePrefix)\(node.id)\(Tokens.typeAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.closeQuote)")
-            lines.append(node.markdownBody)
-            if !node.validationIssues.isEmpty {
-                lines.append(Tokens.issuesOpen)
-                for issue in node.validationIssues { lines.append("\(Tokens.issueOpenPrefix)\(issue.severity.rawValue)\(Tokens.closeQuote)\(issue.message)\(Tokens.issueClose)") }
-                lines.append(Tokens.issuesClose)
+
+        // Полный текст выводится только для самого запрошенного корневого узла (экономия токенов)
+        lines.append("\(Tokens.contextNodePrefix)\(targetNode.id)\(Tokens.typeAttr)\(targetNode.kind.rawValue)\(Tokens.layerAttr)\(targetNode.layer.rawValue)\(Tokens.closeQuote)")
+        lines.append(targetNode.markdownBody)
+        if !targetNode.validationIssues.isEmpty {
+            lines.append(Tokens.issuesOpen)
+            for issue in targetNode.validationIssues {
+                lines.append("\(Tokens.issueOpenPrefix)\(issue.severity.rawValue)\(Tokens.closeQuote)\(issue.message)\(Tokens.issueClose)")
             }
-            lines.append(Tokens.contextNodeClose)
+            lines.append(Tokens.issuesClose)
         }
+        lines.append(Tokens.contextNodeClose)
+
+        // Для соседних узлов выводятся только компактные 1-строчные резюме без склейки их полных markdown-тел
+        for neighbor in neighborNodes {
+            lines.append("\(Tokens.neighborNodePrefix)\(neighbor.id)\(Tokens.typeAttr)\(neighbor.kind.rawValue)\(Tokens.layerAttr)\(neighbor.layer.rawValue)\(Tokens.titleAttr)\(neighbor.title)\(Tokens.summaryAttr)\(neighbor.summaryText)\(Tokens.filesAttr)\(neighbor.sourceFiles.count)\(Tokens.itemSelfClose)")
+        }
+
         lines.append(AgentToolTokens.projectContextSliceCloseTag)
         return successResult(callID: callID, content: lines.joined(separator: AgentToolTokens.newlineString))
+    }
+
+    private func collectDirectModuleNeighbors(
+        for root: ContextGraphNodeDescriptor,
+        snapshot: ContextGraphSnapshot
+    ) -> [ContextGraphNodeDescriptor] {
+        var modules: [ContextGraphNodeDescriptor] = []
+        var seen: Set<String> = []
+        for edge in root.relations {
+            guard let targetID = edge.resolvedNodeID,
+                  let targetNode = snapshot.nodesByID[targetID],
+                  targetNode.kind == .module,
+                  seen.insert(targetNode.id).inserted else { continue }
+            modules.append(targetNode)
+        }
+        for candidate in snapshot.orderedNodes where candidate.kind == .module && !seen.contains(candidate.id) {
+            if candidate.relations.contains(where: { $0.resolvedNodeID == root.id }) {
+                seen.insert(candidate.id)
+                modules.append(candidate)
+            }
+        }
+        return modules
     }
 
     private func collectNodes(root: ContextGraphNodeDescriptor, depth: Int, snapshot: ContextGraphSnapshot) -> [ContextGraphNodeDescriptor] {
