@@ -111,6 +111,21 @@ struct AgentReActLoopRunnerTests {
     private static let blockedPolicyReason = "Forbidden by custom security policy"
     private static let expectedStepCount = 3
 
+    // Токены сквозного E2E-теста Кейса №1 (Loop Mode + ACI Subpath Resolution & Actionable Error Recovery)
+    private static let e2eLoopGoal = "Find and inspect the Order entity"
+    private static let e2eNestedOrderRelPath = "backend-service/Domain/Entities/Order.swift"
+    private static let e2eOrderSourceContent = "struct Order {\n    let id: String\n}"
+    private static let e2eSearchWrongCallID = "call_search_wrong_1"
+    private static let e2eSearchWrongArgsJSON = #"{"query":"Order","path":"WrongFolder","file_pattern":"**/*.swift","mode":"grep"}"#
+    private static let e2eExpectedActionableHint = "Search path not found in workspace: WrongFolder. Available top-level directories in workspace: backend-service."
+    private static let e2eSearchSubpathCallID = "call_search_subpath_2"
+    private static let e2eSearchSubpathArgsJSON = #"{"query":"Order","path":"Domain/Entities","file_pattern":"**/*.swift","mode":"grep"}"#
+    private static let e2eExpectedGrepHit = "backend-service/Domain/Entities/Order.swift:1: struct Order {"
+    private static let e2eReadSubpathCallID = "call_read_subpath_3"
+    private static let e2eReadSubpathArgsJSON = #"{"path":"Domain/Entities/Order.swift","start_line":1,"end_line":3}"#
+    private static let e2eExpectedNumberedLine = "1: struct Order {"
+    private static let e2eLoopFinalAnswer = "Found Order struct in backend-service/Domain/Entities/Order.swift."
+
     @Test("AC-7: Executes multi-step ReAct loop, routes step 1 via [THK] and step 2 via [EXC], emits inline ▸ [TOOL] status, and records file changes")
     @MainActor
     func multiStepReActLoopAndModelRouting() async throws {
@@ -222,5 +237,114 @@ struct AgentReActLoopRunnerTests {
         #expect(outcome.result.isError == true)
         #expect(outcome.result.content.contains(Self.blockedPolicyReason))
         #expect(!FileManager.default.fileExists(atPath: workspaceRoot.appendingPathComponent(Self.blockedFileName).path))
+    }
+
+    @Test("E2E Case 1: Loop Mode recovers from wrong search path via Actionable ACI Error hint, auto-resolves nested subpath without package prefix, and normalizes **/*.swift glob")
+    @MainActor
+    func e2eLoopModeACISubpathResolutionAndActionableErrorRecovery() async throws {
+        let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.tempDirPrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceRoot) }
+
+        // Создаём вложенный файл внутри пакета верхнего уровня: backend-service/Domain/Entities/Order.swift
+        let orderFileURL = workspaceRoot.appendingPathComponent(Self.e2eNestedOrderRelPath)
+        try FileManager.default.createDirectory(
+            at: orderFileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data(Self.e2eOrderSourceContent.utf8).write(to: orderFileURL)
+
+        let toolContext = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
+        let keychain = InMemoryKeychainStore()
+        try keychain.saveAPIKey(Self.testAPIKey, forModelID: Self.thkModel.id)
+        try keychain.saveAPIKey(Self.testAPIKey, forModelID: Self.excModel.id)
+
+        let mockClient = MockReActEventStreamingClient()
+        // Шаг 1 ([THK]): модель ошибочно ищет в несуществующей папке WrongFolder с маской **/*.swift
+        mockClient.enqueueStep { _ in
+            [
+                .toolCall(AgentToolCall(
+                    id: Self.e2eSearchWrongCallID,
+                    toolName: AgentToolKind.searchCodebase.rawValue,
+                    argumentsJSON: Self.e2eSearchWrongArgsJSON
+                ))
+            ]
+        }
+        // Шаг 2 ([EXC]): модель получает Actionable Error со списком папок верхнего уровня и вызывает search_codebase по подпути Domain/Entities
+        mockClient.enqueueStep { _ in
+            [
+                .toolCall(AgentToolCall(
+                    id: Self.e2eSearchSubpathCallID,
+                    toolName: AgentToolKind.searchCodebase.rawValue,
+                    argumentsJSON: Self.e2eSearchSubpathArgsJSON
+                ))
+            ]
+        }
+        // Шаг 3 ([EXC]): получив совпадение из backend-service/Domain/Entities/Order.swift, модель читает файл по короткому подпути Domain/Entities/Order.swift
+        mockClient.enqueueStep { _ in
+            [
+                .toolCall(AgentToolCall(
+                    id: Self.e2eReadSubpathCallID,
+                    toolName: AgentToolKind.readFile.rawValue,
+                    argumentsJSON: Self.e2eReadSubpathArgsJSON
+                ))
+            ]
+        }
+        // Шаг 4 ([EXC]): модель получает содержимое файла и возвращает финальный ответ
+        mockClient.enqueueStep { _ in
+            [
+                .textDelta(Self.e2eLoopFinalAnswer)
+            ]
+        }
+
+        let runner = AgentReActLoopRunner(
+            keychainStore: keychain,
+            llmClient: mockClient,
+            toolDispatcher: AgentToolDispatcher()
+        )
+
+        let outcome = await runner.run(
+            actorTag: .mainAgent,
+            initialMessages: [LLMChatMessage(role: .user, content: Self.e2eLoopGoal)],
+            systemPrompt: Self.systemPromptText,
+            thinkingChain: [Self.thkModel],
+            executionChain: [Self.excModel],
+            toolContext: toolContext,
+            onChunkEmitted: { _ in },
+            onPartialStepReset: {},
+            onLogEmitted: { _ in }
+        )
+
+        guard case let .succeeded(accumulatedResponse, _, executedSteps, _) = outcome else {
+            Issue.record("Expected E2E Case 1 Loop Mode turn to succeed")
+            return
+        }
+
+        let requests = mockClient.recordedRequests
+        #expect(requests.count == 4)
+
+        // 1. В запросе шага 2 проверяем, что агент отправил модели Actionable Error с подсказкой папки backend-service
+        let wrongPathToolMsg = requests[1].messages.first {
+            $0.toolCallID == Self.e2eSearchWrongCallID
+        }
+        #expect(wrongPathToolMsg?.content == Self.e2eExpectedActionableHint)
+
+        // 2. В запросе шага 3 проверяем, что подпуть "Domain/Entities" и маска "**/*.swift" автоматически нашли backend-service/Domain/Entities/Order.swift
+        let subpathSearchToolMsg = requests[2].messages.first {
+            $0.toolCallID == Self.e2eSearchSubpathCallID
+        }
+        #expect(subpathSearchToolMsg?.content.contains(Self.e2eExpectedGrepHit) == true)
+
+        // 3. В запросе шага 4 проверяем, что read_file("Domain/Entities/Order.swift") автоматически прочитал backend-service/Domain/Entities/Order.swift
+        let subpathReadToolMsg = requests[3].messages.first {
+            $0.toolCallID == Self.e2eReadSubpathCallID
+        }
+        #expect(subpathReadToolMsg?.content.contains(Self.e2eExpectedNumberedLine) == true)
+
+        // 4. Проверяем статусы шагов (первый шаг .failed из-за WrongFolder, второй и третий .succeeded) и финальный ответ
+        #expect(executedSteps.count == 3)
+        #expect(executedSteps[0].status == .failed)
+        #expect(executedSteps[1].status == .succeeded)
+        #expect(executedSteps[2].status == .succeeded)
+        #expect(accumulatedResponse == Self.e2eLoopFinalAnswer)
     }
 }

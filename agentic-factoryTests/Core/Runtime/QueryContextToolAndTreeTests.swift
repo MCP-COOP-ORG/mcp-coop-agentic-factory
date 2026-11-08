@@ -104,6 +104,7 @@ struct QueryContextToolAndTreeTests {
 
         let withGraph = builder.build(manifest: manifest, harnessCatalog: .empty, disabledHarnessIDs: [], contextGraph: snapshot)
         #expect(withGraph.systemPrompt.contains(AgentToolTokens.contextGraphIndexOpenTag))
+        #expect(withGraph.systemPrompt.contains(SystemHarnessTokens.contextIndexTOCInstruction))
         #expect(withGraph.systemPrompt.contains(TechStackTokens.xmlTechStackSummaryPrefix))
         #expect(withGraph.systemPrompt.contains(TestTokens.modID))
         #expect(withGraph.systemPrompt.contains("status=\"OK\"") && withGraph.systemPrompt.contains("status=\"ERROR\""))

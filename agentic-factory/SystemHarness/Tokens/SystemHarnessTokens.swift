@@ -57,6 +57,7 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     public static let xmlLessThanEscaped = "&lt;"
     public static let xmlGreaterThanRaw = ">"
     public static let xmlGreaterThanEscaped = "&gt;"
+    public static let contextIndexTOCInstruction = "  <!-- TABLE OF CONTENTS ONLY: This index lists node IDs and titles only. It does NOT contain relations, contracts, source file paths, or AST line numbers (#L). You MUST call the query_context(node_id, depth, include_ast) tool to inspect any node's contracts, source_files, or AST symbol signatures (#L). NEVER guess or hallucinate #L line numbers. -->"
 
     /// Базовая таблица подстановки системных числовых констант из `AgentToolTokens` (`100% DRY`).
     public static var defaultSystemTemplateVariables: [String: String] {

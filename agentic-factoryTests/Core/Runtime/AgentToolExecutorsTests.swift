@@ -30,6 +30,13 @@ struct AgentToolExecutorsTests {
     private static let seatbeltCommandArgsJSON = #"{"command":"echo 'Hello from Seatbelt' && pwd"}"#
     private static let expectedExitCodeZero = "exit_code: 0"
     private static let expectedSeatbeltEcho = "Hello from Seatbelt"
+    private static let recursiveSwiftGlobPattern = "**/*.swift"
+    private static let expectedNormalizedSwiftPattern = ".swift"
+    private static let subpathReadArgsJSON = #"{"path":"App/Greeter.swift","start_line":1,"end_line":3}"#
+    private static let subpathSearchArgsJSON = #"{"query":"Agentic Factory","path":"App","file_pattern":"**/*.swift","mode":"grep"}"#
+    private static let missingReadArgsJSON = #"{"path":"NonExistentFolder/Missing.swift"}"#
+    private static let missingSearchArgsJSON = #"{"query":"Greeter","path":"NonExistentFolder"}"#
+    private static let expectedTopDirsHintFragment = "Available top-level directories in workspace: Sources."
 
     @Test("AC-4: write_file, read_file, edit_file, and search_codebase operate inside WorkspaceAuthority and enforce CVE-2026-48124 boundary")
     func fileToolsLifecycleAndBoundaryProtection() async throws {
@@ -129,6 +136,42 @@ struct AgentToolExecutorsTests {
             context: context
         )
         #expect(blockedSkillWrite.isError == true)
+
+        // 7. ACI Smart Subpath Resolution и нормализация glob (**/*.swift -> .swift)
+        #expect(SearchCodebaseToolExecutor.normalizeFilePattern(Self.recursiveSwiftGlobPattern) == Self.expectedNormalizedSwiftPattern)
+
+        let subpathReadResult = await readExecutor.execute(
+            callID: Self.callID,
+            argumentsJSON: Self.subpathReadArgsJSON,
+            context: context
+        )
+        #expect(subpathReadResult.isError == false)
+        #expect(subpathReadResult.content.contains(Self.expectedReadLine2))
+
+        let subpathSearchResult = await searchExecutor.execute(
+            callID: Self.callID,
+            argumentsJSON: Self.subpathSearchArgsJSON,
+            context: context
+        )
+        #expect(subpathSearchResult.isError == false)
+        #expect(subpathSearchResult.content.contains(Self.expectedGrepMatchPrefix))
+
+        // 8. Actionable ACI Error Feedback при обращении к несуществующему пути
+        let missingReadResult = await readExecutor.execute(
+            callID: Self.callID,
+            argumentsJSON: Self.missingReadArgsJSON,
+            context: context
+        )
+        #expect(missingReadResult.isError == true)
+        #expect(missingReadResult.content.contains(Self.expectedTopDirsHintFragment))
+
+        let missingSearchResult = await searchExecutor.execute(
+            callID: Self.callID,
+            argumentsJSON: Self.missingSearchArgsJSON,
+            context: context
+        )
+        #expect(missingSearchResult.isError == true)
+        #expect(missingSearchResult.content.contains(Self.expectedTopDirsHintFragment))
     }
 
     @Test("AC-5: run_command executes inside Seatbelt sandbox and returns exit_code, stdout, and stderr")

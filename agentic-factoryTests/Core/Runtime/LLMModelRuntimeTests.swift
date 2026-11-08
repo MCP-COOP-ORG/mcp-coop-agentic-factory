@@ -471,8 +471,14 @@ struct LLMModelRuntimeTests {
             #expect(lastRequest?.messages[0] == LLMChatMessage(role: .user, content: Self.firstUserPrompt))
             #expect(lastRequest?.messages[1] == LLMChatMessage(role: .agent, content: Self.expectedResponseTurn1))
             #expect(lastRequest?.messages[2] == LLMChatMessage(role: .user, content: Self.secondUserPrompt))
-            #expect(mockClient.recordedRequests.first?.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
-            #expect(lastRequest?.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
+            let expectedSystemPrompt = HarnessSystemPromptBuilder().build(
+                manifest: .defaultManifest(for: .mainAgent),
+                harnessCatalog: .empty,
+                disabledHarnessIDs: [],
+                includeToolGuidelines: true
+            ).systemPrompt
+            #expect(mockClient.recordedRequests.first?.systemPrompt == expectedSystemPrompt)
+            #expect(lastRequest?.systemPrompt == expectedSystemPrompt)
 
             // Имитируем перезапуск приложения: новый координатор + новая WorkspaceViewModel полностью восстанавливают весь диалог (4 сообщения) из JSONL (AC-7)
             let restartedCoordinator = harness.makeRestartedCoordinator()

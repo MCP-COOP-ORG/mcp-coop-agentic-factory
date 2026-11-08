@@ -101,11 +101,14 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
             ? toolDispatcher.registeredDefinitions.filter { allowedToolNames.contains($0.name) }
             : []
 
-        var thinkingTools = workspaceTools
+        let isExecutionNodeActive = !configuration.executionChain.isEmpty && toolContext != nil
+        var thinkingTools: [AgentToolDefinition] = isExecutionNodeActive
+            ? workspaceTools.filter { AgentToolKind(rawValue: $0.name)?.isReadOnlyDiscovery == true }
+            : workspaceTools
         if !configuration.decisionChain.isEmpty {
             thinkingTools.append(systemHarnessProvider.cognitiveToolDefinition(for: .consultDecision))
         }
-        if !configuration.executionChain.isEmpty && toolContext != nil {
+        if isExecutionNodeActive {
             thinkingTools.append(systemHarnessProvider.cognitiveToolDefinition(for: .delegateExecution))
         }
 

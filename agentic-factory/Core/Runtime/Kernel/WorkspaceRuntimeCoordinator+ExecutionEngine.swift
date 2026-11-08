@@ -137,6 +137,7 @@ extension WorkspaceRuntimeCoordinator {
             manifest: manifest,
             harnessCatalog: activeHarnessCatalog,
             disabledHarnessIDs: disabledIDs,
+            includeToolGuidelines: activeAuthority != nil,
             contextGraph: activeContextGraph,
             moduleKind: .thinking
         )

@@ -11,8 +11,10 @@ import Foundation
 nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
     private enum Messages {
         static let noMatchesFound = "No matches found."
+        static let pathNotFoundPrefix = "Search path not found in workspace: "
         static let matchSeparator = ":"
         static let matchTextSeparator = ": "
+        static let recursiveGlobPrefix = "**/"
     }
 
     public let kind: AgentToolKind = .searchCodebase
@@ -46,6 +48,17 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
                 .resolvingSymlinksInPath()
                 .standardizedFileURL
                 .path
+
+            guard FileManager.default.fileExists(atPath: resolvedRoot.canonicalURL.path) else {
+                return errorResult(
+                    callID: callID,
+                    content: AgentToolArgumentDecoder.formatMissingPathError(
+                        prefix: Messages.pathNotFoundPrefix,
+                        rawPath: rawPath,
+                        in: context.workspaceAuthority.rootDirectoryURL
+                    )
+                )
+            }
 
             let candidateFiles = collectCandidateFiles(
                 under: resolvedRoot.canonicalURL,
@@ -114,9 +127,7 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
         }
 
         var files: [(url: URL, relativePath: String)] = []
-        let normalizedFilter = filePattern?
-            .replacingOccurrences(of: AgentToolTokens.globWildcard, with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedFilter = Self.normalizeFilePattern(filePattern)
 
         while let itemURL = enumerator.nextObject() as? URL {
             let name = itemURL.lastPathComponent
@@ -144,5 +155,15 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
         }
 
         return files.sorted { $0.relativePath < $1.relativePath }
+    }
+
+    /// Нормализует glob-паттерн (`**/*.swift`, `*.swift`, `**/Models/*.swift`) к чистому фрагменту пути или расширения файла.
+    static func normalizeFilePattern(_ rawPattern: String?) -> String? {
+        guard let rawPattern else { return nil }
+        let cleaned = rawPattern
+            .replacingOccurrences(of: Messages.recursiveGlobPrefix, with: "")
+            .replacingOccurrences(of: AgentToolTokens.globWildcard, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
     }
 }

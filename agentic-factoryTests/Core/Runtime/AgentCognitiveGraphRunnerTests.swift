@@ -103,6 +103,49 @@ struct AgentCognitiveGraphRunnerTests {
         static let skillTitle = "swift-guidelines"
         static let skillFileName = "SKILL.md"
         static let skillDescription = "Swift guidelines and best practices"
+
+        // Токены сквозного E2E-теста Кейса №3 (Context Graph Grounding)
+        static let e2eGraphPrompt = "Using only query_context, list the tech stack, contracts, and AST #L symbols for module:billing.engine"
+        static let e2eRootID = "graph:index"
+        static let e2eRootStem = "index"
+        static let e2eRootTitle = "index.md"
+        static let e2eBillingModuleID = "module:billing.engine"
+        static let e2eBillingModuleStem = "mod-billing-engine"
+        static let e2eBillingModuleTitle = "Billing Engine"
+        static let e2ePaymentContractID = "contract:payment.gateway"
+        static let e2ePaymentContractStem = "con-payment-gateway"
+        static let e2ePaymentContractTitle = "Payment Gateway Contract"
+        static let e2eBillingSourcePath = "src/Billing/BillingEngine.swift"
+        static let e2eSymbolBillingEngine = "BillingEngine"
+        static let e2eSymbolRetryPolicy = "PaymentRetryPolicy"
+        static let e2eSymbolConformance = "Sendable"
+        static let e2eLine12 = 12
+        static let e2eLine34 = 34
+        static let e2eExpectedLine12Tag = "#L12"
+        static let e2eExpectedLine34Tag = "#L34"
+        static let e2eTechStackID = "backend-engine"
+        static let e2eTechStackName = "Backend Service Engine"
+        static let e2eQueryContextCallID = "call_qctx_e2e_1"
+        static let e2eQueryContextArgsJSON = #"{"node_id":"module:billing.engine","depth":1,"include_ast":true}"#
+        static let e2eGroundedFinalAnswer = "Tech stack: Backend Service Engine. Contract: contract:payment.gateway. AST: BillingEngine (#L12), PaymentRetryPolicy (#L34)."
+
+        // Токены сквозного E2E-теста Кейса №2 (Full Graph Pipeline [THK] -> [DEC] -> [THK] -> [EXC] -> [THK])
+        static let e2ePipelineGoal = "Implement RateLimiter in Services/RateLimiter.swift and verify it"
+        static let e2eRateLimitDecCallID = "call_dec_ratelimit_1"
+        static let e2eRateLimitQuestion = "Which rate-limiting algorithm should we use?"
+        static let e2eRateLimitOptions = "token-bucket, leaky-bucket"
+        static let e2eRateLimitContext = "API Gateway burst traffic"
+        static let e2eRateLimitResolved = "Use token-bucket algorithm for burst tolerance."
+        static let e2eRateLimitExcCallID = "call_exc_ratelimit_1"
+        static let e2eRateLimitSpec = "Create Services/RateLimiter.swift implementing token-bucket and run verification"
+        static let e2eRateLimitTargetFile = "Services/RateLimiter.swift"
+        static let e2eRateLimitVerifyCmd = "echo 'rate-limiter-verified'"
+        static let e2eWriteCallID = "call_exc_write_1"
+        static let e2eRunCmdCallID = "call_exc_run_1"
+        static let e2eRateLimiterCode = "struct RateLimiter {\n    let capacity: Int\n}"
+        static let e2eVerifyExpectedStdout = "rate-limiter-verified"
+        static let e2eExcSummaryReport = "Created Services/RateLimiter.swift with token-bucket and verified exit_code: 0."
+        static let e2ePipelineFinalAnswer = "RateLimiter is implemented in Services/RateLimiter.swift using token-bucket and verified."
     }
 
     private static let thkModel = LLMModelDescriptor(
@@ -238,6 +281,17 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(mockClient.recordedRequests[0].model.id == Self.thkModel.id)
         #expect(mockClient.recordedRequests[1].model.id == Self.decModel.id)
         #expect(mockClient.recordedRequests[2].model.id == Self.thkModel.id)
+
+        // 6. Strict Planner-Executor Tool Scoping: когда [EXC] активен, у [THK] есть только read-only discovery + handoff инструменты (без write_file, edit_file, run_command)
+        let thkToolNames = Set(mockClient.recordedRequests[0].tools.map(\.name))
+        #expect(thkToolNames.contains(AgentToolKind.readFile.rawValue))
+        #expect(thkToolNames.contains(AgentToolKind.searchCodebase.rawValue))
+        #expect(thkToolNames.contains(AgentToolKind.queryContext.rawValue))
+        #expect(thkToolNames.contains(AgentCognitiveToolKind.consultDecision.rawValue))
+        #expect(thkToolNames.contains(AgentCognitiveToolKind.delegateExecution.rawValue))
+        #expect(!thkToolNames.contains(AgentToolKind.writeFile.rawValue))
+        #expect(!thkToolNames.contains(AgentToolKind.editFile.rawValue))
+        #expect(!thkToolNames.contains(AgentToolKind.runCommand.rawValue))
     }
 
     // MARK: - 2. Эскалация [THK] -> consult_decision -> [DEC] (ESCALATE_TO_USER)
@@ -467,10 +521,13 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(accumulatedResponse.contains(Tokens.noModelsText))
         #expect(mockClient.recordedRequests.count == 1)
 
-        // Проверяем, что когнитивные handoff-инструменты не переданы в LLM
+        // Проверяем, что когнитивные handoff-инструменты не переданы в LLM, но все 6 инструментов рабочей области доступны
         let offeredTools = mockClient.recordedRequests[0].tools
         #expect(!offeredTools.contains { $0.name == AgentCognitiveToolKind.consultDecision.rawValue })
         #expect(!offeredTools.contains { $0.name == AgentCognitiveToolKind.delegateExecution.rawValue })
+        #expect(offeredTools.contains { $0.name == AgentToolKind.writeFile.rawValue })
+        #expect(offeredTools.contains { $0.name == AgentToolKind.editFile.rawValue })
+        #expect(offeredTools.contains { $0.name == AgentToolKind.runCommand.rawValue })
     }
 
     // MARK: - 5. Сохранение 3 веток в JSONLSessionEventStore и синхронный откат Undo (AC-5, AC-6)
@@ -695,5 +752,397 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(thkOutput.systemPrompt.contains(manifest.systemPrompt))
         #expect(thkOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
         #expect(thkOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
+    }
+
+    // MARK: - 7. Сквозной E2E-тест Кейса №3: Context Graph Grounding через query_context без галлюцинаций
+
+    @Test("E2E Case 3: [THK] receives <context_graph_index> with TOC guardrail and <tool_use_guidelines>, calls query_context, and receives exact CON relations and AST #L symbols in role: .tool")
+    @MainActor
+    func e2eContextGraphGroundingViaQueryContextWithoutHallucinations() async throws {
+        let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.tempDirPrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceRoot) }
+        let keychain = try Self.makeKeychain()
+
+        let astSymbols = [
+            SwiftASTSymbolDescriptor(
+                kind: .structDecl,
+                name: Tokens.e2eSymbolBillingEngine,
+                inheritanceTypes: [Tokens.e2eSymbolConformance],
+                relativeFilePath: Tokens.e2eBillingSourcePath,
+                lineNumber: Tokens.e2eLine12
+            ),
+            SwiftASTSymbolDescriptor(
+                kind: .structDecl,
+                name: Tokens.e2eSymbolRetryPolicy,
+                inheritanceTypes: [Tokens.e2eSymbolConformance],
+                relativeFilePath: Tokens.e2eBillingSourcePath,
+                lineNumber: Tokens.e2eLine34
+            )
+        ]
+        let rootNode = ContextGraphNodeDescriptor(
+            id: Tokens.e2eRootID,
+            fileStem: Tokens.e2eRootStem,
+            kind: .index,
+            layer: .crossCutting,
+            title: Tokens.e2eRootTitle,
+            summaryText: "Root index",
+            markdownBody: "# Root",
+            updatedAt: "2026-11-08",
+            tags: [],
+            sourceFiles: [],
+            missingSourceFiles: [],
+            relations: [],
+            astSymbols: [],
+            validationIssues: [],
+            canonicalFilePath: workspaceRoot.appendingPathComponent("index.md").path,
+            relativeDisplayPath: ".context/index.md"
+        )
+        let contractNode = ContextGraphNodeDescriptor(
+            id: Tokens.e2ePaymentContractID,
+            fileStem: Tokens.e2ePaymentContractStem,
+            kind: .contract,
+            layer: .domain,
+            title: Tokens.e2ePaymentContractTitle,
+            summaryText: "Payment gateway contract",
+            markdownBody: "# Contract",
+            updatedAt: "2026-11-08",
+            tags: [],
+            sourceFiles: [],
+            missingSourceFiles: [],
+            relations: [],
+            astSymbols: [],
+            validationIssues: [],
+            canonicalFilePath: workspaceRoot.appendingPathComponent("con.md").path,
+            relativeDisplayPath: ".context/entities/contracts/con.md"
+        )
+        let billingModuleNode = ContextGraphNodeDescriptor(
+            id: Tokens.e2eBillingModuleID,
+            fileStem: Tokens.e2eBillingModuleStem,
+            kind: .module,
+            layer: .core,
+            title: Tokens.e2eBillingModuleTitle,
+            summaryText: "Billing engine module",
+            markdownBody: "# Billing Engine",
+            updatedAt: "2026-11-08",
+            tags: [],
+            sourceFiles: [Tokens.e2eBillingSourcePath],
+            missingSourceFiles: [],
+            relations: [
+                ContextRelationEdge(
+                    kind: .implements,
+                    rawTarget: Tokens.e2ePaymentContractID,
+                    resolvedNodeID: Tokens.e2ePaymentContractID,
+                    isBroken: false
+                )
+            ],
+            astSymbols: astSymbols,
+            validationIssues: [],
+            canonicalFilePath: workspaceRoot.appendingPathComponent("mod.md").path,
+            relativeDisplayPath: ".context/entities/modules/mod.md"
+        )
+        let contextSnapshot = ContextGraphSnapshot(
+            rootIndexNode: rootNode,
+            nodesByID: [
+                Tokens.e2eBillingModuleID: billingModuleNode,
+                Tokens.e2ePaymentContractID: contractNode
+            ],
+            orderedNodes: [billingModuleNode, contractNode],
+            untrackedSwiftRelativePaths: [],
+            unindexedNodeIDs: [],
+            techStack: [
+                TechStackItemDescriptor(
+                    id: Tokens.e2eTechStackID,
+                    name: Tokens.e2eTechStackName,
+                    category: .uiFramework,
+                    evidenceSummary: "Service manifest"
+                )
+            ]
+        )
+
+        let promptBuilder = HarnessSystemPromptBuilder()
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let thinkingPromptOutput = promptBuilder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            contextGraph: contextSnapshot,
+            moduleKind: .thinking
+        )
+
+        let authority = SandboxTestSupport.makeProjectAuthority(rootURL: workspaceRoot)
+        let toolContext = AgentToolExecutionContext(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            workspaceAuthority: authority,
+            contextGraphSnapshot: contextSnapshot
+        )
+
+        let mockClient = MockCognitiveEventStreamingClient()
+        // Шаг 1: Мок [THK] получает <context_graph_index> + TOC guardrail и вызывает query_context
+        mockClient.enqueueStep { _ in
+            [
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eQueryContextCallID,
+                    toolName: AgentToolKind.queryContext.rawValue,
+                    argumentsJSON: Tokens.e2eQueryContextArgsJSON
+                ))
+            ]
+        }
+        // Шаг 2: Мок [THK] получает XML-срез из role: .tool и формирует точный ответ
+        mockClient.enqueueStep { _ in
+            [
+                .textDelta(Tokens.e2eGroundedFinalAnswer)
+            ]
+        }
+
+        let runner = AgentCognitiveGraphRunner(keychainStore: keychain, llmClient: mockClient)
+        let config = CognitiveGraphTurnConfiguration(
+            thinkingSystemPrompt: thinkingPromptOutput.systemPrompt,
+            decisionSystemPrompt: nil,
+            executionSystemPrompt: nil,
+            thinkingChain: [Self.thkModel],
+            decisionChain: [],
+            executionChain: []
+        )
+
+        let outcome = await runner.run(
+            actorTag: .mainAgent,
+            initialThinkingMessages: [LLMChatMessage(role: .user, content: Tokens.e2eGraphPrompt)],
+            configuration: config,
+            toolContext: toolContext,
+            onChunkEmitted: { _ in },
+            onPartialStepReset: {},
+            onLogEmitted: { _ in }
+        )
+
+        guard case let .succeeded(accumulatedResponse, _, executedSteps, _) = outcome else {
+            Issue.record("Expected E2E Case 3 turn to succeed")
+            return
+        }
+
+        let requests = mockClient.recordedRequests
+        #expect(requests.count == 2)
+
+        // 1. Проверяем, ЧТО агент отправил в модель на Шаге 1 (systemPrompt + tools)
+        let step1Request = requests[0]
+        #expect(step1Request.systemPrompt?.contains(AgentToolTokens.contextGraphIndexOpenTag) == true)
+        #expect(step1Request.systemPrompt?.contains(SystemHarnessTokens.contextIndexTOCInstruction) == true)
+        #expect(step1Request.systemPrompt?.contains(Tokens.e2eTechStackName) == true)
+        #expect(step1Request.systemPrompt?.contains(Tokens.e2eBillingModuleID) == true)
+        #expect(step1Request.systemPrompt?.contains(AgentToolTokens.toolGuidelinesOpenTag) == true)
+        #expect(step1Request.tools.contains { $0.name == AgentToolKind.queryContext.rawValue })
+
+        // 2. Проверяем, ЧТО агент отправил в модель на Шаге 2 после исполнения query_context (toolCallID)
+        let step2Request = requests[1]
+        let toolResultMsg = step2Request.messages.first {
+            $0.toolCallID == Tokens.e2eQueryContextCallID
+        }
+        #expect(toolResultMsg != nil)
+        #expect(toolResultMsg?.content.contains(Tokens.e2ePaymentContractID) == true)
+        #expect(toolResultMsg?.content.contains(Tokens.e2eSymbolBillingEngine) == true)
+        #expect(toolResultMsg?.content.contains(Tokens.e2eExpectedLine12Tag) == true)
+        #expect(toolResultMsg?.content.contains(Tokens.e2eSymbolRetryPolicy) == true)
+        #expect(toolResultMsg?.content.contains(Tokens.e2eExpectedLine34Tag) == true)
+
+        // 3. Проверяем шаг в таймлайне и финальный ответ
+        #expect(executedSteps.count == 1)
+        #expect(executedSteps[0].title == AgentToolKind.queryContext.rawValue)
+        #expect(executedSteps[0].status == .succeeded)
+        #expect(accumulatedResponse == Tokens.e2eGroundedFinalAnswer)
+    }
+
+    // MARK: - 8. Сквозной E2E-тест Кейса №2: Полный конвейер [THK] -> [DEC] -> [THK] -> [EXC] (write_file + run_command) -> [THK]
+
+    @Test("E2E Case 2: Full cognitive graph pipeline enforces read-only tool scoping on [THK], executes write_file and run_command inside [EXC], and isolates 3 memory branches")
+    @MainActor
+    func e2eFullCognitiveGraphPipelineWithScopedToolsAndIsolatedBranches() async throws {
+        let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.tempDirPrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceRoot) }
+        let toolContext = SandboxTestSupport.makeProjectToolContext(rootURL: workspaceRoot)
+        let keychain = try Self.makeKeychain()
+
+        let promptBuilder = HarnessSystemPromptBuilder()
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let thkPrompt = promptBuilder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .thinking
+        ).systemPrompt
+        let decPrompt = promptBuilder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: false,
+            moduleKind: .decision
+        ).systemPrompt
+        let excPrompt = promptBuilder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .execution
+        ).systemPrompt
+
+        let mockClient = MockCognitiveEventStreamingClient()
+        // Запрос 0 ([THK]): вызывает consult_decision
+        mockClient.enqueueStep { _ in
+            let args = #"{"question":"\#(Tokens.e2eRateLimitQuestion)","options":"\#(Tokens.e2eRateLimitOptions)","context_summary":"\#(Tokens.e2eRateLimitContext)"}"#
+            return [
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eRateLimitDecCallID,
+                    toolName: AgentCognitiveToolKind.consultDecision.rawValue,
+                    argumentsJSON: args
+                ))
+            ]
+        }
+        // Запрос 1 ([DEC]): возвращает RESOLVED
+        mockClient.enqueueStep { _ in
+            [
+                .textDelta("\(AgentToolTokens.decisionResolvedPrefix) \(Tokens.e2eRateLimitResolved)")
+            ]
+        }
+        // Запрос 2 ([THK]): получив вердикт [DEC], вызывает delegate_execution -> [EXC]
+        mockClient.enqueueStep { _ in
+            let args = #"{"task_specification":"\#(Tokens.e2eRateLimitSpec)","target_files":"\#(Tokens.e2eRateLimitTargetFile)","verification_command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
+            return [
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eRateLimitExcCallID,
+                    toolName: AgentCognitiveToolKind.delegateExecution.rawValue,
+                    argumentsJSON: args
+                ))
+            ]
+        }
+        // Запрос 3 ([EXC] шаг 1): создаёт файл через write_file и запускает проверку через run_command
+        mockClient.enqueueStep { _ in
+            let writeArgs = #"{"path":"\#(Tokens.e2eRateLimitTargetFile)","content":"struct RateLimiter {\n    let capacity: Int\n}"}"#
+            let runArgs = #"{"command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
+            return [
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eWriteCallID,
+                    toolName: AgentToolKind.writeFile.rawValue,
+                    argumentsJSON: writeArgs
+                )),
+                .toolCall(AgentToolCall(
+                    id: Tokens.e2eRunCmdCallID,
+                    toolName: AgentToolKind.runCommand.rawValue,
+                    argumentsJSON: runArgs
+                ))
+            ]
+        }
+        // Запрос 4 ([EXC] шаг 2): видит успешную запись и вывод команды, возвращает финальный отчёт в [THK]
+        mockClient.enqueueStep { _ in
+            [
+                .textDelta(Tokens.e2eExcSummaryReport)
+            ]
+        }
+        // Запрос 5 ([THK]): получает отчёт от [EXC] и формирует финальный ответ пользователю
+        mockClient.enqueueStep { _ in
+            [
+                .textDelta(Tokens.e2ePipelineFinalAnswer)
+            ]
+        }
+
+        let runner = AgentCognitiveGraphRunner(keychainStore: keychain, llmClient: mockClient)
+        let activeModules = Mutex<[AgentModelModuleKind]>([])
+        let recordedBranches = Mutex<[(AgentModelModuleKind, String, String)]>([])
+
+        let config = CognitiveGraphTurnConfiguration(
+            thinkingSystemPrompt: thkPrompt,
+            decisionSystemPrompt: decPrompt,
+            executionSystemPrompt: excPrompt,
+            thinkingChain: [Self.thkModel],
+            decisionChain: [Self.decModel],
+            executionChain: [Self.excModel]
+        )
+
+        let outcome = await runner.run(
+            actorTag: .mainAgent,
+            initialThinkingMessages: [LLMChatMessage(role: .user, content: Tokens.e2ePipelineGoal)],
+            configuration: config,
+            toolContext: toolContext,
+            onActiveModuleChanged: { module in
+                activeModules.withLock { $0.append(module) }
+            },
+            onChunkEmitted: { _ in },
+            onPartialStepReset: {},
+            onLogEmitted: { _ in },
+            onBranchTurnRecorded: { module, req, resp in
+                recordedBranches.withLock { $0.append((module, req, resp)) }
+            }
+        )
+
+        guard case let .succeeded(accumulatedResponse, modifiedRelativePaths, executedSteps, _) = outcome else {
+            Issue.record("Expected E2E Case 2 full pipeline to succeed")
+            return
+        }
+
+        let requests = mockClient.recordedRequests
+        #expect(requests.count == 6)
+
+        // 1. Запрос 0 ([THK]): только discovery + handoff инструменты (без write_file, edit_file, run_command)
+        let req0Tools = Set(requests[0].tools.map(\.name))
+        #expect(requests[0].model.id == Self.thkModel.id)
+        #expect(req0Tools == [
+            AgentToolKind.readFile.rawValue,
+            AgentToolKind.searchCodebase.rawValue,
+            AgentToolKind.queryContext.rawValue,
+            AgentCognitiveToolKind.consultDecision.rawValue,
+            AgentCognitiveToolKind.delegateExecution.rawValue
+        ])
+
+        // 2. Запрос 1 ([DEC]): модель [DEC], 0 инструментов, вопрос от [THK]
+        #expect(requests[1].model.id == Self.decModel.id)
+        #expect(requests[1].tools.isEmpty)
+        #expect(requests[1].messages.last?.content.contains(Tokens.e2eRateLimitQuestion) == true)
+
+        // 3. Запрос 2 ([THK]): вердикт [DEC] доставлен в toolResult для вызова consult_decision
+        #expect(requests[2].model.id == Self.thkModel.id)
+        let decToolResult = requests[2].messages.first {
+            $0.toolCallID == Tokens.e2eRateLimitDecCallID
+        }
+        #expect(decToolResult?.content.contains(Tokens.e2eRateLimitResolved) == true)
+
+        // 4. Запрос 3 ([EXC] шаг 1): модель [EXC], все 6 рабочих инструментов (включая write_file и run_command), без когнитивных тулов, изолированная ветка .execution
+        let req3Tools = Set(requests[3].tools.map(\.name))
+        #expect(requests[3].model.id == Self.excModel.id)
+        #expect(req3Tools == Set(AgentToolKind.allCases.map(\.rawValue)))
+        #expect(!requests[3].messages.contains { $0.content.contains(Tokens.e2eRateLimitQuestion) })
+        #expect(requests[3].messages.last?.content.contains(Tokens.e2eRateLimitSpec) == true)
+
+        // 5. Запрос 4 ([EXC] шаг 2): реальный файл создан на диске, Seatbelt выполнил команду, оба результата переданы в toolResult
+        let createdFileURL = workspaceRoot.appendingPathComponent(Tokens.e2eRateLimitTargetFile)
+        #expect(FileManager.default.fileExists(atPath: createdFileURL.path))
+        let writeToolResult = requests[4].messages.first {
+            $0.toolCallID == Tokens.e2eWriteCallID
+        }
+        let runToolResult = requests[4].messages.first {
+            $0.toolCallID == Tokens.e2eRunCmdCallID
+        }
+        #expect(writeToolResult?.content.contains(Tokens.e2eRateLimitTargetFile) == true)
+        #expect(runToolResult?.content.contains(Tokens.e2eVerifyExpectedStdout) == true)
+
+        // 6. Запрос 5 ([THK]): отчёт [EXC] доставлен в toolResult для вызова delegate_execution
+        let excToolResult = requests[5].messages.first {
+            $0.toolCallID == Tokens.e2eRateLimitExcCallID
+        }
+        #expect(excToolResult?.content.contains(Tokens.e2eExcSummaryReport) == true)
+        #expect(excToolResult?.content.contains(Tokens.e2eRateLimitTargetFile) == true)
+
+        // 7. Проверяем спиннеры модулей, модифицированные файлы, ветки памяти, все 4 шага ([DEC], [EXC], write_file, run_command) и финальный ответ
+        #expect(activeModules.withLock { $0 } == [.thinking, .decision, .thinking, .execution, .thinking])
+        #expect(modifiedRelativePaths == [Tokens.e2eRateLimitTargetFile])
+        let branches = recordedBranches.withLock { $0 }
+        #expect(branches.count == 2)
+        #expect(branches[0].0 == .decision)
+        #expect(branches[1].0 == .execution)
+        #expect(executedSteps.count == 4)
+        #expect(executedSteps[0].title == AgentModelModuleKind.decision.bracketedBadge)
+        #expect(executedSteps[1].title == AgentModelModuleKind.execution.bracketedBadge)
+        #expect(executedSteps[2].title == AgentToolKind.writeFile.rawValue)
+        #expect(executedSteps[3].title == AgentToolKind.runCommand.rawValue)
+        #expect(accumulatedResponse == Tokens.e2ePipelineFinalAnswer)
     }
 }

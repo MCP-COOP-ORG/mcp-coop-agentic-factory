@@ -40,7 +40,14 @@ nonisolated public struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
             )
 
             guard let content = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
-                return errorResult(callID: callID, content: "\(Messages.fileNotFoundPrefix)\(rawPath)")
+                return errorResult(
+                    callID: callID,
+                    content: AgentToolArgumentDecoder.formatMissingPathError(
+                        prefix: Messages.fileNotFoundPrefix,
+                        rawPath: rawPath,
+                        in: context.workspaceAuthority.rootDirectoryURL
+                    )
+                )
             }
 
             if content.isEmpty {

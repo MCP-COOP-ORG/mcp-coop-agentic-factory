@@ -24,6 +24,9 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
         static let missingParameterSuffix = "'."
         static let outsideWorkspacePrefix = "Access denied by sandbox boundary: "
         static let protectedPathPrefix = "Write blocked on protected path: "
+        static let availableTopDirsPrefix = " Available top-level directories in workspace: "
+        static let dotPrefix = "."
+        static let commaSeparator = ", "
     }
 
     /// Декодирует JSON-строку аргументов вызова инструмента в словарь `[String: Any]`.
@@ -111,6 +114,18 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
                 intent: intent,
                 authority: context.workspaceAuthority
             )
+            if intent == .read,
+               !trimmed.hasPrefix(SandboxTokens.pathSeparator),
+               !FileManager.default.fileExists(atPath: validated.path),
+               let fallbackURL = resolveSingleSubdirectoryFallback(
+                   relativeSubpath: trimmed,
+                   rootURL: rootURL,
+                   authority: context.workspaceAuthority,
+                   boundaryValidator: boundaryValidator
+               ) {
+                let fallbackRelPath = makeRelativePath(from: rootURL.path, to: fallbackURL.path)
+                return (fallbackURL, fallbackRelPath)
+            }
             let relPath = makeRelativePath(from: rootURL.path, to: validated.path)
             return (validated, relPath)
         } catch {
@@ -126,6 +141,25 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
         }
     }
 
+    /// Формирует подсказку со списком видимых папок верхнего уровня рабочей области для Actionable ACI Error Feedback.
+    public static func availableTopLevelDirectoriesHint(in workspaceRootURL: URL) -> String {
+        let dirNames = visibleTopLevelDirectoryURLs(in: workspaceRootURL)
+            .map(\.lastPathComponent)
+            .sorted()
+        guard !dirNames.isEmpty else { return "" }
+        return "\(Messages.availableTopDirsPrefix)\(dirNames.joined(separator: Messages.commaSeparator))."
+    }
+
+    /// Единый DRY-форматтер ошибки отсутствующего пути с подсказкой доступных папок верхнего уровня.
+    public static func formatMissingPathError(
+        prefix: String,
+        rawPath: String,
+        in workspaceRootURL: URL
+    ) -> String {
+        let topDirsHint = availableTopLevelDirectoriesHint(in: workspaceRootURL)
+        return "\(prefix)\(rawPath).\(topDirsHint)"
+    }
+
     /// Обрезает слишком длинный текстовый вывод инструмента до `AgentToolTokens.maxOutputBytes` (`AC-4`, `AC-5`).
     public static func truncateOutputIfNeeded(_ text: String, maxBytes: Int = AgentToolTokens.maxOutputBytes) -> String {
         let utf8 = text.utf8
@@ -136,6 +170,51 @@ nonisolated public enum AgentToolArgumentDecoder: Sendable {
     }
 
     // MARK: - Private Helpers
+
+    private static func visibleTopLevelDirectoryURLs(in workspaceRootURL: URL) -> [URL] {
+        let rootURL = workspaceRootURL.resolvingSymlinksInPath().standardizedFileURL
+        guard let items = try? FileManager.default.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        return items.filter { url in
+            let name = url.lastPathComponent
+            guard !name.hasPrefix(Messages.dotPrefix),
+                  !AgentToolTokens.ignoredSearchDirectories.contains(name),
+                  (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+                return false
+            }
+            return true
+        }
+    }
+
+    /// Если модель передала путь без корневой папки таргета (например, `Core/Theme/...` или `Domain` вместо `agentic-factory/Domain`),
+    /// проверяет единственное совпадение внутри видимых подпапок первого уровня рабочей области (`Anthropic ACI Smart Subpath Resolution`).
+    private static func resolveSingleSubdirectoryFallback(
+        relativeSubpath: String,
+        rootURL: URL,
+        authority: WorkspaceAuthority,
+        boundaryValidator: any WorkspaceBoundaryValidating
+    ) -> URL? {
+        var matchedURLs: [URL] = []
+        for dirURL in visibleTopLevelDirectoryURLs(in: rootURL) {
+            let nestedCandidate = dirURL.appendingPathComponent(relativeSubpath)
+            guard FileManager.default.fileExists(atPath: nestedCandidate.path),
+                  let validated = try? boundaryValidator.validatePath(
+                      nestedCandidate,
+                      intent: .read,
+                      authority: authority
+                  ) else {
+                continue
+            }
+            matchedURLs.append(validated)
+        }
+
+        return matchedURLs.count == 1 ? matchedURLs[0] : nil
+    }
 
     private static func resolveAllowedReadOnlySkillURL(
         candidateURL: URL,

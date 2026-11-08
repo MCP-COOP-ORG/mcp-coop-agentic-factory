@@ -138,7 +138,10 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
 
     private func buildContextGraphSection(from snapshot: ContextGraphSnapshot) -> String? {
         guard !snapshot.isEmpty else { return nil }
-        var lines: [String] = [AgentToolTokens.contextGraphIndexOpenTag]
+        var lines: [String] = [
+            AgentToolTokens.contextGraphIndexOpenTag,
+            SystemHarnessTokens.contextIndexTOCInstruction
+        ]
         if !snapshot.techStack.isEmpty {
             let names = snapshot.techStack.map { escapeXML($0.name) }.joined(separator: TechStackTokens.commaSeparator)
             lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")

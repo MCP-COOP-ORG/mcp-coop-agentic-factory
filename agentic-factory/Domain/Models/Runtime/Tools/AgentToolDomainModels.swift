@@ -115,7 +115,8 @@ nonisolated public enum AgentToolTokens: Sendable {
 
     // Игнорируемые служебные директории при поиске по коду
     public static let ignoredSearchDirectories: Set<String> = [
-        ".git", ".build", "DerivedData", "node_modules", ".swiftpm", "xcuserdata"
+        ".git", ".build", "DerivedData", "node_modules", ".swiftpm", "xcuserdata",
+        ".venv", "venv", "__pycache__", "target", "dist"
     ]
 
     // Форматирование строк статуса в потоке чата и логах
@@ -174,6 +175,16 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     /// Показывает, работает ли данный инструмент с конкретным файлом рабочей области (`read_file`, `write_file`, `edit_file` — `100% DRY`).
     public var isFileOperation: Bool {
         self == .readFile || isFileMutation
+    }
+
+    /// Показывает, относится ли инструмент к чистым read-only инструментам исследования и ориентации (`read_file`, `search_codebase`, `query_context`), разрешённым узлу `[THK]` при активном `[EXC]` (`LangGraph Supervisor-Executor Tool Scoping`).
+    public var isReadOnlyDiscovery: Bool {
+        switch self {
+        case .readFile, .searchCodebase, .queryContext:
+            return true
+        case .writeFile, .editFile, .runCommand:
+            return false
+        }
     }
 }
 
