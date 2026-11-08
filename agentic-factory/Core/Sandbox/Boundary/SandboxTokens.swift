@@ -37,7 +37,6 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let pluginManifestFileName = "plugin.json"
     public static let modelsConfigFileName = "models.json"
     public static let agentsConfigFileName = "agents.json"
-    public static let llmKeysVaultFileName = "llm-keys.json"
     public static let defaultSceneStateConfigFileName = "workspace-scene-state.json"
     public static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
 
@@ -344,14 +343,6 @@ nonisolated public enum SandboxTokens: Sendable {
     ) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL)
             .appendingPathComponent(agentsConfigFileName, isDirectory: false)
-    }
-
-    /// Возвращает путь к защищённому (`0o600`) хранилищу API-ключей моделей `~/.mcp-coop/config/llm-keys.json` (`AC-2`).
-    public static func llmKeysVaultFileURL(
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> URL {
-        configRootURL(homeDirectoryURL: homeDirectoryURL)
-            .appendingPathComponent(llmKeysVaultFileName, isDirectory: false)
     }
 
     /// Возвращает путь к файлу дефолтного состояния рабочей сцены `~/.mcp-coop/config/workspace-scene-state.json` (`AC-6`).
