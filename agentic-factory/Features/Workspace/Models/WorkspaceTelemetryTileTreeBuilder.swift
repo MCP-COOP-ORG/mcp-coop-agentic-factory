@@ -2,7 +2,7 @@
 //  WorkspaceTelemetryTileTreeBuilder.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Models
-//  Строитель 3-уровневого дерева плашек телеметрии ([SUM] -> [TURN] -> [THK]/[DEC]/[EXC]) для вкладки Workspace -> Telemetry (SDD AC-3, AC-4 / SRP / Sendable / Zero Magic)
+//  Строитель 3-уровневого дерева плашек телеметрии ([SUM] -> [TURN] -> [THK]/[DEC]/[EXC]) для вкладки Workspace -> Telemetry (SDD AC-3, AC-4 / SRP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -15,15 +15,7 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
         static let stepIndentationLevel = 2
 
         static let tokSuffix = " tok"
-        static let openBracket = "["
-        static let closeBracket = "]"
-        static let closeBracketSpace = "] "
-        static let openParen = " ("
-        static let closeParen = ")"
-        static let newline = "\n"
-        static let doubleNewline = "\n\n"
-        static let bullet = "• "
-        static let bulletNewline = "\n• "
+        static let closeBracketSpace = "\(InfoTileSyntaxTokens.codeClosingBracket) "
         static let middleDot = " · "
         static let turnPrefix = "Turn #"
         static let stepPrefix = "Step #"
@@ -72,16 +64,13 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
     /// Формирует плоский упорядоченный список информационных плиток (`InfoTileEntity`) с 3 уровнями иерархии (`indentationLevel: 0..2`).
     /// Корневая плашка `[SUM]` отображается всегда (даже в пустой сессии с `0` счётчиками).
     public static func buildTiles(from snapshot: AgentSessionTelemetrySnapshot) -> [InfoTileEntity] {
-        var result: [InfoTileEntity] = []
-        result.append(makeSummaryTile(from: snapshot))
-
+        var result: [InfoTileEntity] = [makeSummaryTile(from: snapshot)]
         for turn in snapshot.turns {
             result.append(makeTurnTile(from: turn))
             for step in turn.steps {
                 result.append(makeStepTile(from: step))
             }
         }
-
         return result
     }
 
@@ -90,81 +79,30 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
     private static func makeSummaryTile(from snapshot: AgentSessionTelemetrySnapshot) -> InfoTileEntity {
         let totalUsage = snapshot.totalUsage
         let totalDuration = snapshot.totalDurationMilliseconds
-
-        let inputDetails: [String] = [
-            "\(Tokens.totalInputPrefix)\(totalUsage.inputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.uncachedInputPrefix)\(totalUsage.uncachedInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheReadPrefix)\(totalUsage.cacheReadInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheWritePrefix)\(totalUsage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
-        ]
-
-        let cachedDetails: [String] = [
-            "\(Tokens.cacheHitRatePrefix)\(totalUsage.cacheHitPercentage)%",
-            "\(Tokens.cacheReadPrefix)\(totalUsage.cacheReadInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheWritePrefix)\(totalUsage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
-        ]
-
-        let outputDetails: [String] = [
-            "\(Tokens.outputTokensPrefix)\(totalUsage.outputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.reasoningTokensPrefix)\(totalUsage.reasoningOutputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.totalTokensPrefix)\(totalUsage.totalTokens)\(Tokens.tokSuffix)"
-        ]
+        let formattedDuration = AgentTelemetryTokens.formatDuration(milliseconds: totalDuration)
 
         let durationDetails: [String] = [
             "\(Tokens.turnsCountPrefix)\(snapshot.turns.count)",
             "\(Tokens.totalStepsPrefix)\(snapshot.totalStepsCount)",
             "\(Tokens.totalToolCallsPrefix)\(snapshot.totalToolCallsCount)",
-            "\(Tokens.totalDurationPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: totalDuration))"
+            "\(Tokens.totalDurationPrefix)\(formattedDuration)"
         ]
+        let trailingTag = InfoTileTagItem(
+            category: .duration,
+            label: Tokens.tagTurnsLabel,
+            valueText: "\(snapshot.turns.count)\(Tokens.middleDot)\(formattedDuration)",
+            detailItems: durationDetails
+        )
 
-        let tags: [InfoTileTagItem] = [
-            InfoTileTagItem(
-                category: .inputTokens,
-                label: Tokens.tagInLabel,
-                valueText: AgentTelemetryTokens.formatCompactTokens(totalUsage.inputTokens),
-                detailItems: inputDetails
-            ),
-            InfoTileTagItem(
-                category: .cachedTokens,
-                label: Tokens.tagCachedLabel,
-                valueText: AgentTelemetryTokens.formatCachedTokens(
-                    cached: totalUsage.cacheReadInputTokens,
-                    totalInput: totalUsage.inputTokens
-                ),
-                detailItems: cachedDetails
-            ),
-            InfoTileTagItem(
-                category: .outputTokens,
-                label: Tokens.tagOutLabel,
-                valueText: AgentTelemetryTokens.formatCompactTokens(totalUsage.outputTokens),
-                detailItems: outputDetails
-            ),
-            InfoTileTagItem(
-                category: .duration,
-                label: Tokens.tagTurnsLabel,
-                valueText: "\(snapshot.turns.count)\(Tokens.middleDot)\(AgentTelemetryTokens.formatDuration(milliseconds: totalDuration))",
-                detailItems: durationDetails
-            )
-        ]
-
-        let passport = [
-            "\(Tokens.openBracket)\(AgentTelemetryTokens.badgeSummary)\(Tokens.closeBracketSpace)\(AppStrings.telemetrySessionSummaryTitle) [\(snapshot.agentActor.code)]",
+        let headerLines: [String] = [
+            "\(InfoTileSyntaxTokens.formatBracketedCode(AgentTelemetryTokens.badgeSummary)) \(AppStrings.telemetrySessionSummaryTitle) \(InfoTileSyntaxTokens.formatBracketedCode(snapshot.agentActor.code))",
             "\(Tokens.sessionIDPrefix)\(snapshot.sessionID.uuidString)",
             "\(Tokens.agentActorPrefix)\(snapshot.agentActor.code)",
             "\(Tokens.turnsCountPrefix)\(snapshot.turns.count)",
             "\(Tokens.totalStepsPrefix)\(snapshot.totalStepsCount)",
             "\(Tokens.totalToolCallsPrefix)\(snapshot.totalToolCallsCount)",
-            "\(Tokens.totalDurationPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: totalDuration))",
-            "",
-            Tokens.tokenUsageHeader,
-            "\(Tokens.bullet)\(Tokens.totalTokensPrefix)\(totalUsage.totalTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.totalInputPrefix)\(totalUsage.inputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.uncachedInputPrefix)\(totalUsage.uncachedInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.cacheReadPrefix)\(totalUsage.cacheReadInputTokens)\(Tokens.tokSuffix) (\(totalUsage.cacheHitPercentage)%)",
-            "\(Tokens.bullet)\(Tokens.cacheWritePrefix)\(totalUsage.cacheCreationInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.outputTokensPrefix)\(totalUsage.outputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.reasoningTokensPrefix)\(totalUsage.reasoningOutputTokens)\(Tokens.tokSuffix)"
-        ].joined(separator: Tokens.newline)
+            "\(Tokens.totalDurationPrefix)\(formattedDuration)"
+        ]
 
         return InfoTileEntity(
             id: AgentTelemetryTokens.summaryTileID(for: snapshot.agentActor),
@@ -178,8 +116,8 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
                 isSpinning: snapshot.isAnyTurnRunning
             ),
             bottomAccessory: .info,
-            tags: tags,
-            infoTooltip: passport,
+            tags: makeTokenUsageTags(from: totalUsage, trailingTag: trailingTag),
+            infoTooltip: makePassport(headerLines: headerLines, usage: totalUsage),
             indentationLevel: Tokens.rootIndentationLevel
         )
     }
@@ -188,89 +126,36 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makeTurnTile(from turn: AgentTelemetryTurnSummary) -> InfoTileEntity {
         let turnUsage = turn.aggregatedUsage
-        let turnDuration = turn.totalDurationMilliseconds
-
-        let inputDetails: [String] = [
-            "\(Tokens.totalInputPrefix)\(turnUsage.inputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.uncachedInputPrefix)\(turnUsage.uncachedInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheReadPrefix)\(turnUsage.cacheReadInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheWritePrefix)\(turnUsage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
-        ]
-
-        let cachedDetails: [String] = [
-            "\(Tokens.cacheHitRatePrefix)\(turnUsage.cacheHitPercentage)%",
-            "\(Tokens.cacheReadPrefix)\(turnUsage.cacheReadInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheWritePrefix)\(turnUsage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
-        ]
-
-        let outputDetails: [String] = [
-            "\(Tokens.outputTokensPrefix)\(turnUsage.outputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.reasoningTokensPrefix)\(turnUsage.reasoningOutputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.totalTokensPrefix)\(turnUsage.totalTokens)\(Tokens.tokSuffix)"
-        ]
+        let formattedDuration = AgentTelemetryTokens.formatDuration(milliseconds: turn.totalDurationMilliseconds)
+        let modeTitle = turn.engineeringMode.rawValue.capitalized
 
         let durationDetails: [String] = [
             "\(Tokens.totalStepsPrefix)\(turn.steps.count)",
-            "\(Tokens.engineeringModePrefix)\(turn.engineeringMode.rawValue.capitalized)",
+            "\(Tokens.engineeringModePrefix)\(modeTitle)",
             "\(Tokens.totalToolCallsPrefix)\(turn.totalToolCallsCount)",
-            "\(Tokens.totalDurationPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: turnDuration))"
+            "\(Tokens.totalDurationPrefix)\(formattedDuration)"
         ]
+        let trailingTag = InfoTileTagItem(
+            category: .duration,
+            label: Tokens.tagStepsLabel,
+            valueText: "\(turn.steps.count)\(Tokens.middleDot)\(formattedDuration)",
+            detailItems: durationDetails
+        )
 
-        let tags: [InfoTileTagItem] = [
-            InfoTileTagItem(
-                category: .inputTokens,
-                label: Tokens.tagInLabel,
-                valueText: AgentTelemetryTokens.formatCompactTokens(turnUsage.inputTokens),
-                detailItems: inputDetails
-            ),
-            InfoTileTagItem(
-                category: .cachedTokens,
-                label: Tokens.tagCachedLabel,
-                valueText: AgentTelemetryTokens.formatCachedTokens(
-                    cached: turnUsage.cacheReadInputTokens,
-                    totalInput: turnUsage.inputTokens
-                ),
-                detailItems: cachedDetails
-            ),
-            InfoTileTagItem(
-                category: .outputTokens,
-                label: Tokens.tagOutLabel,
-                valueText: AgentTelemetryTokens.formatCompactTokens(turnUsage.outputTokens),
-                detailItems: outputDetails
-            ),
-            InfoTileTagItem(
-                category: .duration,
-                label: Tokens.tagStepsLabel,
-                valueText: "\(turn.steps.count)\(Tokens.middleDot)\(AgentTelemetryTokens.formatDuration(milliseconds: turnDuration))",
-                detailItems: durationDetails
-            )
-        ]
-
-        let passport = [
-            "\(Tokens.openBracket)\(AgentTelemetryTokens.badgeTurn)\(Tokens.closeBracketSpace)\(Tokens.turnPrefix)\(turn.turnIndex)",
+        let headerLines: [String] = [
+            "\(InfoTileSyntaxTokens.formatBracketedCode(AgentTelemetryTokens.badgeTurn)) \(Tokens.turnPrefix)\(turn.turnIndex)",
             "\(Tokens.promptPrefix)\(turn.promptPreview)",
-            "\(Tokens.engineeringModePrefix)\(turn.engineeringMode.rawValue.capitalized)",
+            "\(Tokens.engineeringModePrefix)\(modeTitle)",
             "\(Tokens.totalStepsPrefix)\(turn.steps.count)",
             "\(Tokens.totalToolCallsPrefix)\(turn.totalToolCallsCount)",
-            "\(Tokens.totalDurationPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: turnDuration))",
-            "",
-            Tokens.tokenUsageHeader,
-            "\(Tokens.bullet)\(Tokens.totalTokensPrefix)\(turnUsage.totalTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.totalInputPrefix)\(turnUsage.inputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.uncachedInputPrefix)\(turnUsage.uncachedInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.cacheReadPrefix)\(turnUsage.cacheReadInputTokens)\(Tokens.tokSuffix) (\(turnUsage.cacheHitPercentage)%)",
-            "\(Tokens.bullet)\(Tokens.cacheWritePrefix)\(turnUsage.cacheCreationInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.outputTokensPrefix)\(turnUsage.outputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.reasoningTokensPrefix)\(turnUsage.reasoningOutputTokens)\(Tokens.tokSuffix)"
-        ].joined(separator: Tokens.newline)
-
-        let title = "\(Tokens.turnPrefix)\(turn.turnIndex)\(Tokens.colonSpace)\(turn.promptPreview)"
+            "\(Tokens.totalDurationPrefix)\(formattedDuration)"
+        ]
 
         return InfoTileEntity(
             id: AgentTelemetryTokens.turnTileID(for: turn.id),
             codeBadge: AgentTelemetryTokens.badgeTurn,
             kind: .telemetry,
-            title: title,
+            title: "\(Tokens.turnPrefix)\(turn.turnIndex)\(Tokens.colonSpace)\(turn.promptPreview)",
             pinMode: .none,
             isActive: turn.isRunning,
             topAccessory: .activityRing(
@@ -278,8 +163,8 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
                 isSpinning: turn.isRunning
             ),
             bottomAccessory: .info,
-            tags: tags,
-            infoTooltip: passport,
+            tags: makeTokenUsageTags(from: turnUsage, trailingTag: trailingTag),
+            infoTooltip: makePassport(headerLines: headerLines, usage: turnUsage),
             indentationLevel: Tokens.turnIndentationLevel
         )
     }
@@ -288,45 +173,94 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makeStepTile(from step: AgentTelemetryStepRecord) -> InfoTileEntity {
         let usage = step.usage
+        let formattedTTFT = AgentTelemetryTokens.formatDuration(milliseconds: step.ttftMilliseconds)
+        let formattedDuration = AgentTelemetryTokens.formatDuration(milliseconds: step.durationMilliseconds)
+        let speedText = AgentTelemetryTokens.formatTokensPerSecond(
+            outputTokens: usage.outputTokens,
+            durationMilliseconds: step.durationMilliseconds
+        )
+        let modeTitle = step.engineeringMode.rawValue.capitalized
 
+        let modelDetails: [String] = [
+            "\(Tokens.providerPrefix)\(step.providerKind)",
+            "\(Tokens.modelIDPrefix)\(step.modelID)",
+            "\(Tokens.engineeringModePrefix)\(modeTitle)",
+            "\(Tokens.systemPromptTokensPrefix)\(step.systemPromptTokens)\(Tokens.tokSuffix)",
+            "\(Tokens.ttftPrefix)\(formattedTTFT)",
+            "\(Tokens.durationPrefix)\(formattedDuration)",
+            "\(Tokens.speedPrefix)\(speedText)",
+            "\(Tokens.finishStatusPrefix)\(step.finishStatus.rawValue)"
+        ]
+        let toolsValueText = "\(step.modelDisplayName)\(Tokens.middleDot)\(Tokens.toolsSummaryPrefix)\(step.toolCallsEmittedCount)\(Tokens.slash)\(step.declaredToolCount)\(Tokens.toolsSummarySuffix)"
+        let trailingTag = InfoTileTagItem(
+            category: .models,
+            label: Tokens.tagModelLabel,
+            valueText: toolsValueText,
+            detailItems: modelDetails
+        )
+
+        let headerLines: [String] = [
+            "\(InfoTileSyntaxTokens.formatBracketedCode(step.moduleKind.rawValue)) \(Tokens.stepPrefix)\(step.stepIndex)",
+            "\(Tokens.modelIDPrefix)\(step.modelDisplayName) (\(step.modelID))",
+            "\(Tokens.providerPrefix)\(step.providerKind)",
+            "\(Tokens.engineeringModePrefix)\(modeTitle)",
+            "\(Tokens.finishStatusPrefix)\(step.finishStatus.rawValue)",
+            "\(Tokens.systemPromptTokensPrefix)\(step.systemPromptTokens)\(Tokens.tokSuffix)",
+            "\(Tokens.declaredToolsPrefix)\(step.declaredToolCount)",
+            "\(Tokens.emittedToolsPrefix)\(step.toolCallsEmittedCount)",
+            "\(Tokens.ttftPrefix)\(formattedTTFT)",
+            "\(Tokens.durationPrefix)\(formattedDuration)",
+            "\(Tokens.speedPrefix)\(speedText)"
+        ]
+
+        let topAccessory: InfoTileTopAccessory = if step.finishStatus == .failed {
+            .status(.error)
+        } else {
+            .activityRing(
+                activeCount: step.toolCallsEmittedCount > 0 ? step.toolCallsEmittedCount : nil,
+                isSpinning: false
+            )
+        }
+
+        return InfoTileEntity(
+            id: AgentTelemetryTokens.stepTileID(for: step.id),
+            codeBadge: step.moduleKind.rawValue,
+            kind: .telemetry,
+            title: "\(Tokens.stepPrefix)\(step.stepIndex)\(Tokens.middleDot)\(step.modelDisplayName)",
+            pinMode: .none,
+            isActive: false,
+            topAccessory: topAccessory,
+            bottomAccessory: .info,
+            tags: makeTokenUsageTags(from: usage, trailingTag: trailingTag),
+            infoTooltip: makePassport(headerLines: headerLines, usage: usage),
+            indentationLevel: Tokens.stepIndentationLevel
+        )
+    }
+
+    // MARK: - Единые переиспользуемые построители чипов и паспорта токенов (100% DRY)
+
+    private static func makeTokenUsageTags(
+        from usage: LLMTokenUsage,
+        trailingTag: InfoTileTagItem
+    ) -> [InfoTileTagItem] {
         let inputDetails: [String] = [
             "\(Tokens.totalInputPrefix)\(usage.inputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.uncachedInputPrefix)\(usage.uncachedInputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.cacheReadPrefix)\(usage.cacheReadInputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
         ]
-
         let cachedDetails: [String] = [
-            "\(Tokens.cacheHitRatePrefix)\(usage.cacheHitPercentage)%",
+            "\(Tokens.cacheHitRatePrefix)\(usage.cacheHitPercentage)\(AgentTelemetryTokens.percentSuffix)",
             "\(Tokens.cacheReadPrefix)\(usage.cacheReadInputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
         ]
-
         let outputDetails: [String] = [
             "\(Tokens.outputTokensPrefix)\(usage.outputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.reasoningTokensPrefix)\(usage.reasoningOutputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.totalTokensPrefix)\(usage.totalTokens)\(Tokens.tokSuffix)"
         ]
 
-        let speedText = AgentTelemetryTokens.formatTokensPerSecond(
-            outputTokens: usage.outputTokens,
-            durationMilliseconds: step.durationMilliseconds
-        )
-
-        let modelDetails: [String] = [
-            "\(Tokens.providerPrefix)\(step.providerKind)",
-            "\(Tokens.modelIDPrefix)\(step.modelID)",
-            "\(Tokens.engineeringModePrefix)\(step.engineeringMode.rawValue.capitalized)",
-            "\(Tokens.systemPromptTokensPrefix)\(step.systemPromptTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.ttftPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: step.ttftMilliseconds))",
-            "\(Tokens.durationPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: step.durationMilliseconds))",
-            "\(Tokens.speedPrefix)\(speedText)",
-            "\(Tokens.finishStatusPrefix)\(step.finishStatus.rawValue)"
-        ]
-
-        let toolsValueText = "\(step.modelDisplayName)\(Tokens.middleDot)\(Tokens.toolsSummaryPrefix)\(step.toolCallsEmittedCount)\(Tokens.slash)\(step.declaredToolCount)\(Tokens.toolsSummarySuffix)"
-
-        let tags: [InfoTileTagItem] = [
+        return [
             InfoTileTagItem(
                 category: .inputTokens,
                 label: Tokens.tagInLabel,
@@ -348,61 +282,26 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
                 valueText: AgentTelemetryTokens.formatCompactTokens(usage.outputTokens),
                 detailItems: outputDetails
             ),
-            InfoTileTagItem(
-                category: .models,
-                label: Tokens.tagModelLabel,
-                valueText: toolsValueText,
-                detailItems: modelDetails
-            )
+            trailingTag
         ]
+    }
 
-        let passport = [
-            "\(Tokens.openBracket)\(step.moduleKind.rawValue)\(Tokens.closeBracketSpace)\(Tokens.stepPrefix)\(step.stepIndex)",
-            "\(Tokens.modelIDPrefix)\(step.modelDisplayName) (\(step.modelID))",
-            "\(Tokens.providerPrefix)\(step.providerKind)",
-            "\(Tokens.engineeringModePrefix)\(step.engineeringMode.rawValue.capitalized)",
-            "\(Tokens.finishStatusPrefix)\(step.finishStatus.rawValue)",
-            "\(Tokens.systemPromptTokensPrefix)\(step.systemPromptTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.declaredToolsPrefix)\(step.declaredToolCount)",
-            "\(Tokens.emittedToolsPrefix)\(step.toolCallsEmittedCount)",
-            "\(Tokens.ttftPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: step.ttftMilliseconds))",
-            "\(Tokens.durationPrefix)\(AgentTelemetryTokens.formatDuration(milliseconds: step.durationMilliseconds))",
-            "\(Tokens.speedPrefix)\(speedText)",
+    private static func makePassport(
+        headerLines: [String],
+        usage: LLMTokenUsage
+    ) -> String {
+        let bullet = InfoTileSyntaxTokens.tooltipBulletPrefix
+        let usageLines: [String] = [
             "",
             Tokens.tokenUsageHeader,
-            "\(Tokens.bullet)\(Tokens.totalTokensPrefix)\(usage.totalTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.totalInputPrefix)\(usage.inputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.uncachedInputPrefix)\(usage.uncachedInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.cacheReadPrefix)\(usage.cacheReadInputTokens)\(Tokens.tokSuffix) (\(usage.cacheHitPercentage)%)",
-            "\(Tokens.bullet)\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.outputTokensPrefix)\(usage.outputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.bullet)\(Tokens.reasoningTokensPrefix)\(usage.reasoningOutputTokens)\(Tokens.tokSuffix)"
-        ].joined(separator: Tokens.newline)
-
-        let topAccessory: InfoTileTopAccessory
-        if step.finishStatus == .failed {
-            topAccessory = .status(.error)
-        } else {
-            topAccessory = .activityRing(
-                activeCount: step.toolCallsEmittedCount > 0 ? step.toolCallsEmittedCount : nil,
-                isSpinning: false
-            )
-        }
-
-        let title = "\(Tokens.stepPrefix)\(step.stepIndex)\(Tokens.middleDot)\(step.modelDisplayName)"
-
-        return InfoTileEntity(
-            id: AgentTelemetryTokens.stepTileID(for: step.id),
-            codeBadge: step.moduleKind.rawValue,
-            kind: .telemetry,
-            title: title,
-            pinMode: .none,
-            isActive: false,
-            topAccessory: topAccessory,
-            bottomAccessory: .info,
-            tags: tags,
-            infoTooltip: passport,
-            indentationLevel: Tokens.stepIndentationLevel
-        )
+            "\(bullet)\(Tokens.totalTokensPrefix)\(usage.totalTokens)\(Tokens.tokSuffix)",
+            "\(bullet)\(Tokens.totalInputPrefix)\(usage.inputTokens)\(Tokens.tokSuffix)",
+            "\(bullet)\(Tokens.uncachedInputPrefix)\(usage.uncachedInputTokens)\(Tokens.tokSuffix)",
+            "\(bullet)\(Tokens.cacheReadPrefix)\(usage.cacheReadInputTokens)\(Tokens.tokSuffix) (\(usage.cacheHitPercentage)\(AgentTelemetryTokens.percentSuffix))",
+            "\(bullet)\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)",
+            "\(bullet)\(Tokens.outputTokensPrefix)\(usage.outputTokens)\(Tokens.tokSuffix)",
+            "\(bullet)\(Tokens.reasoningTokensPrefix)\(usage.reasoningOutputTokens)\(Tokens.tokSuffix)"
+        ]
+        return (headerLines + usageLines).joined(separator: InfoTileSyntaxTokens.tooltipLineSeparator)
     }
 }

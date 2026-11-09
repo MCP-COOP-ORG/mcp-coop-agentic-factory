@@ -19,8 +19,12 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
         static let issuesHeader = "\n\nIssues:\n• ", issueBullet = "\n• "
         static let tokenAuditHeader = "\n\nToken Weight Audit:\n• "
         static let nodeSummarySep = ": ", symbolsSuffix = " symbols"
-        static let openBracket = "[", closeBracketSpace = "] ", openParen = " (", closeParen = ")"
-        static let newline = "\n", doubleNewline = "\n\n"
+        static let openBracket = InfoTileSyntaxTokens.codeOpeningBracket
+        static let closeBracketSpace = "\(InfoTileSyntaxTokens.codeClosingBracket) "
+        static let openParen = " \(InfoTileSyntaxTokens.tagCountOpeningParenthesis)"
+        static let closeParen = InfoTileSyntaxTokens.tagCountClosingParenthesis
+        static let newline = InfoTileSyntaxTokens.tooltipLineSeparator
+        static let doubleNewline = "\n\n"
         static let tokSuffix = " tok"
         static let systemPromptHeaderPrefix = "System Prompt Header (<context_graph_index>): "
         static let directIndexReadFilePrefix = "Direct index.md (read_file): "

@@ -20,11 +20,27 @@ nonisolated public enum AgentTelemetryTokens: Sendable {
 
     public static let maxPromptPreviewCharacters = 72
     public static let ellipsisSuffix = "…"
+    public static let singleSpace = " "
     public static let thousandThreshold = 1_000
-    public static let tenThousandThreshold = 10_000
     public static let millionThreshold = 1_000_000
     public static let millisecondsPerSecond = 1_000.0
     public static let subSecondThresholdMilliseconds = 1_000
+    public static let decimalScaleFactor = 10.0
+    public static let percentageScaleFactor = 100.0
+    public static let maxPercentage = 100
+
+    public static let millionsFormat = "%.1fM"
+    public static let thousandsFormat = "%.1fK"
+    public static let zeroSecondsLabel = "0s"
+    public static let millisecondsSuffix = "ms"
+    public static let secondsFormat = "%.1fs"
+    public static let zeroTokensPerSecondLabel = "0 tok/s"
+    public static let tokensPerSecondFormat = "%.1f tok/s"
+    public static let percentSuffix = "%"
+    public static let stepLogPrefix = " [In: "
+    public static let stepLogCachedSeparator = ", Cached: "
+    public static let stepLogOutputSeparator = ", Out: "
+    public static let stepLogSuffix = "]"
 
     public static func summaryTileID(for agentActor: AgentActorTag) -> String {
         "\(agentActor.code)\(summaryTileIDSuffix)"
@@ -44,7 +60,7 @@ nonisolated public enum AgentTelemetryTokens: Sendable {
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-            .joined(separator: " ")
+            .joined(separator: singleSpace)
         guard singleLine.count > maxPromptPreviewCharacters else {
             return singleLine
         }
@@ -55,12 +71,12 @@ nonisolated public enum AgentTelemetryTokens: Sendable {
     public static func formatCompactTokens(_ count: Int) -> String {
         let safeCount = max(0, count)
         if safeCount >= millionThreshold {
-            let millions = (Double(safeCount) / (Double(millionThreshold) / 10.0)).rounded() / 10.0
-            return String(format: "%.1fM", millions)
+            let millions = (Double(safeCount) / (Double(millionThreshold) / decimalScaleFactor)).rounded() / decimalScaleFactor
+            return String(format: millionsFormat, millions)
         }
         if safeCount >= thousandThreshold {
-            let thousands = (Double(safeCount) / (Double(thousandThreshold) / 10.0)).rounded() / 10.0
-            return String(format: "%.1fK", thousands)
+            let thousands = (Double(safeCount) / (Double(thousandThreshold) / decimalScaleFactor)).rounded() / decimalScaleFactor
+            return String(format: thousandsFormat, thousands)
         }
         return "\(safeCount)"
     }
@@ -71,35 +87,43 @@ nonisolated public enum AgentTelemetryTokens: Sendable {
         let safeTotal = max(0, totalInput)
         let hitPercent: Int
         if safeTotal > 0 {
-            hitPercent = Int(((Double(safeCached) / Double(safeTotal)) * 100.0).rounded())
+            hitPercent = Int(((Double(safeCached) / Double(safeTotal)) * percentageScaleFactor).rounded())
         } else {
             hitPercent = 0
         }
-        return "\(formatCompactTokens(safeCached)) (\(min(100, max(0, hitPercent)))%)"
+        return "\(formatCompactTokens(safeCached)) (\(min(maxPercentage, max(0, hitPercent)))\(percentSuffix))"
     }
 
     /// Форматирует длительность в миллисекундах в человекочитаемый вид (`"420ms"`, `"1.8s"`, `"12.4s"`).
     public static func formatDuration(milliseconds: Int) -> String {
         let safeMs = max(0, milliseconds)
         if safeMs == 0 {
-            return "0s"
+            return zeroSecondsLabel
         }
         if safeMs < subSecondThresholdMilliseconds {
-            return "\(safeMs)ms"
+            return "\(safeMs)\(millisecondsSuffix)"
         }
         let seconds = Double(safeMs) / millisecondsPerSecond
-        return String(format: "%.1fs", seconds)
+        return String(format: secondsFormat, seconds)
     }
 
     /// Вычисляет и форматирует скорость генерации (`"48.2 tok/s"`).
     public static func formatTokensPerSecond(outputTokens: Int, durationMilliseconds: Int) -> String {
         guard outputTokens > 0, durationMilliseconds > 0 else {
-            return "0 tok/s"
+            return zeroTokensPerSecondLabel
         }
         let seconds = Double(durationMilliseconds) / millisecondsPerSecond
-        guard seconds > 0 else { return "0 tok/s" }
+        guard seconds > 0 else { return zeroTokensPerSecondLabel }
         let rate = Double(outputTokens) / seconds
-        return String(format: "%.1f tok/s", rate)
+        return String(format: tokensPerSecondFormat, rate)
+    }
+
+    /// Формирует компактный суффикс телеметрии для строки лога завершённого шага LLM (`" [In: 1.2K, Cached: 900 (75%), Out: 350]"`).
+    public static func formatStepLogSummary(usage: LLMTokenUsage) -> String {
+        let inFormatted = formatCompactTokens(usage.inputTokens)
+        let cachedFormatted = formatCachedTokens(cached: usage.cacheReadInputTokens, totalInput: usage.inputTokens)
+        let outFormatted = formatCompactTokens(usage.outputTokens)
+        return "\(stepLogPrefix)\(inFormatted)\(stepLogCachedSeparator)\(cachedFormatted)\(stepLogOutputSeparator)\(outFormatted)\(stepLogSuffix)"
     }
 }
 

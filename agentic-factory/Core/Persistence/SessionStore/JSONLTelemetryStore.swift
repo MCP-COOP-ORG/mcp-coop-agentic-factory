@@ -26,8 +26,8 @@ public actor JSONLTelemetryStore: SessionTelemetryStoring {
         sessionsRootURL: URL? = nil,
         telemetryRootURL: URL? = nil
     ) {
-        self.sessionsRootURL = sessionsRootURL ?? SandboxTokens.defaultSessionsRootDirectoryURL()
-        self.telemetryRootURL = telemetryRootURL ?? SandboxTokens.defaultTelemetryRootDirectoryURL()
+        self.sessionsRootURL = sessionsRootURL ?? SandboxTokens.sessionsRootURL()
+        self.telemetryRootURL = telemetryRootURL ?? SandboxTokens.telemetryRootURL()
 
         let configuredEncoder = JSONEncoder()
         configuredEncoder.outputFormatting = [.sortedKeys]

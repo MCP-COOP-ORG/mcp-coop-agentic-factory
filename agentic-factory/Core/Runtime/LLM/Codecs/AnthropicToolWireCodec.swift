@@ -175,41 +175,20 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
             switch eventType {
             case Tokens.eventMessageStart:
                 let messageDict = json[Tokens.messageKey] as? [String: Any]
-                let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any]) ?? (json[Tokens.usageKey] as? [String: Any])
-                if let usageDict {
-                    if let input = usageDict[Tokens.inputTokensKey] as? Int { uncachedInputTokens = input }
-                    if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int { cacheReadInputTokens = cacheRead }
-                    if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int { cacheCreationInputTokens = cacheCreation }
-                    if let output = usageDict[Tokens.outputTokensKey] as? Int { outputTokens = output }
-                    hasUsageData = true
+                if let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any]) ?? (json[Tokens.usageKey] as? [String: Any]) {
+                    absorbUsageDictionary(usageDict)
                 }
                 return []
 
             case Tokens.eventMessageDelta:
                 if let usageDict = json[Tokens.usageKey] as? [String: Any] {
-                    if let output = usageDict[Tokens.outputTokensKey] as? Int { outputTokens = output }
-                    if let input = usageDict[Tokens.inputTokensKey] as? Int { uncachedInputTokens = input }
-                    if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int { cacheReadInputTokens = cacheRead }
-                    if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int { cacheCreationInputTokens = cacheCreation }
-                    hasUsageData = true
+                    absorbUsageDictionary(usageDict)
                 }
                 return []
 
             case Tokens.eventMessageStop:
-                if hasUsageData && !didEmitUsage {
-                    didEmitUsage = true
-                    let totalInputTokens = uncachedInputTokens + cacheReadInputTokens + cacheCreationInputTokens
-                    return [
-                        .usage(
-                            LLMTokenUsage(
-                                inputTokens: totalInputTokens,
-                                outputTokens: outputTokens,
-                                cacheReadInputTokens: cacheReadInputTokens,
-                                cacheCreationInputTokens: cacheCreationInputTokens,
-                                reasoningOutputTokens: 0
-                            )
-                        )
-                    ]
+                if let usageEvent = takePendingUsageEventIfNeeded() {
+                    return [usageEvent]
                 }
                 return []
 
@@ -273,22 +252,33 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
                 }
                 activeToolBlocksByIndex.removeAll()
             }
-            if hasUsageData && !didEmitUsage {
-                didEmitUsage = true
-                let totalInputTokens = uncachedInputTokens + cacheReadInputTokens + cacheCreationInputTokens
-                events.append(
-                    .usage(
-                        LLMTokenUsage(
-                            inputTokens: totalInputTokens,
-                            outputTokens: outputTokens,
-                            cacheReadInputTokens: cacheReadInputTokens,
-                            cacheCreationInputTokens: cacheCreationInputTokens,
-                            reasoningOutputTokens: 0
-                        )
-                    )
-                )
+            if let usageEvent = takePendingUsageEventIfNeeded() {
+                events.append(usageEvent)
             }
             return events
+        }
+
+        private mutating func absorbUsageDictionary(_ usageDict: [String: Any]) {
+            if let input = usageDict[Tokens.inputTokensKey] as? Int { uncachedInputTokens = input }
+            if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int { cacheReadInputTokens = cacheRead }
+            if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int { cacheCreationInputTokens = cacheCreation }
+            if let output = usageDict[Tokens.outputTokensKey] as? Int { outputTokens = output }
+            hasUsageData = true
+        }
+
+        private mutating func takePendingUsageEventIfNeeded() -> LLMStreamEvent? {
+            guard hasUsageData, !didEmitUsage else { return nil }
+            didEmitUsage = true
+            let totalInputTokens = uncachedInputTokens + cacheReadInputTokens + cacheCreationInputTokens
+            return .usage(
+                LLMTokenUsage(
+                    inputTokens: totalInputTokens,
+                    outputTokens: outputTokens,
+                    cacheReadInputTokens: cacheReadInputTokens,
+                    cacheCreationInputTokens: cacheCreationInputTokens,
+                    reasoningOutputTokens: 0
+                )
+            )
         }
     }
 }

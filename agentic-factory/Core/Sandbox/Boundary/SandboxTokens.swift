@@ -471,27 +471,6 @@ nonisolated public enum SandboxTokens: Sendable {
             .appendingPathComponent(sessionsFolderName, isDirectory: true)
     }
 
-    /// Возвращает корневую директорию глобального харнеса и профиля `~/.mcp-coop/`.
-    public static func defaultGlobalHarnessRootURL(
-        fileManager: FileManager = .default
-    ) -> URL {
-        userProfileRootURL()
-    }
-
-    /// Возвращает стандартную корневую директорию сессий `~/.mcp-coop/sessions`.
-    public static func defaultSessionsRootDirectoryURL(
-        fileManager: FileManager = .default
-    ) -> URL {
-        sessionsRootURL()
-    }
-
-    /// Возвращает директорию глобальной аналитической телеметрии `~/.mcp-coop/telemetry`.
-    public static func defaultTelemetryRootDirectoryURL(
-        fileManager: FileManager = .default
-    ) -> URL {
-        defaultGlobalHarnessRootURL(fileManager: fileManager).appendingPathComponent(telemetryDirectoryName, isDirectory: true)
-    }
-
     /// Возвращает директорию глобальной аналитической телеметрии `~/.mcp-coop/telemetry`.
     public static func telemetryRootURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser

@@ -200,7 +200,7 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                 let successMessage = await MainActor.run {
                     AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
                 }
-                let telemetrySummary = " [In: \(AgentTelemetryTokens.formatCompactTokens(resolvedUsage.inputTokens)), Cached: \(AgentTelemetryTokens.formatCachedTokens(cached: resolvedUsage.cacheReadInputTokens, totalInput: resolvedUsage.inputTokens)), Out: \(AgentTelemetryTokens.formatCompactTokens(resolvedUsage.outputTokens))]"
+                let telemetrySummary = AgentTelemetryTokens.formatStepLogSummary(usage: resolvedUsage)
                 await onLogEmitted(AgentRuntimeLogRecord(level: .success, actorTag: actorTag, message: successMessage + telemetrySummary))
                 return .success(text: stepText, toolCalls: stepToolCalls)
             } catch {
