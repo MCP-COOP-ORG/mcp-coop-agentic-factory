@@ -5,7 +5,7 @@ title: "index.md"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-08"
+updated_at: "2026-11-09"
 superseded_by: null
 tags: ["architecture-map", "entry-point", "got-index"]
 source_files: []
@@ -78,3 +78,4 @@ relations:
 - [[con-runtime-context-graph]] — In-memory Context Graph, Swift AST lexical scanner, 4-contour validator, `query_context` tool, and 3-level Context UI.
 - [[con-runtime-cognitive-state-graph]] — Cognitive State-Graph (`[THK] ⇄ [DEC] → [EXC]`), 3 isolated memory branches, rotating model tile spinners, and `Loop` vs `Graph` engineering mode switcher.
 - [[con-runtime-mcp-connectors]] — Official `modelcontextprotocol/swift-sdk` client runtime, streaming `Seatbelt` transport, `Keychain` / `OAuth 2.1 + PKCE`, `ToolAnnotations` cognitive routing, `Progressive Disclosure`, and `Connectors` UX.
+- [[con-runtime-token-telemetry]] — End-to-end LLM token telemetry, `.context/` progressive disclosure token weight audit, 3-level `Telemetry` tile hierarchy, and dual-write OTel GenAI `JSONL` ledger.

@@ -5,7 +5,7 @@ title: "Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-08"
+updated_at: "2026-11-09"
 superseded_by: null
 tags: ["swift-testing", "xcuitest", "seatbelt-integration", "worktree-tests", "context-graph-tests", "react-loop-tests"]
 source_files:
@@ -13,6 +13,7 @@ source_files:
   - "agentic-factoryTests/Core/Localization/Models/AppLanguageTests.swift"
   - "agentic-factoryTests/Core/Persistence/AppProfileStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/JSONLSessionEventStoreTests.swift"
+  - "agentic-factoryTests/Core/Persistence/JSONLTelemetryStoreTests.swift"
   - "agentic-factoryTests/Core/Persistence/SessionArtifactStoreTests.swift"
   - "agentic-factoryTests/Core/Runtime/AgentCognitiveGraphRunnerTests.swift"
   - "agentic-factoryTests/Core/Runtime/AgentKernelSessionStartTests.swift"
@@ -20,6 +21,7 @@ source_files:
   - "agentic-factoryTests/Core/Runtime/AgentToolExecutorsTests.swift"
   - "agentic-factoryTests/Core/Runtime/HarnessSystemPromptBuilderTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMModelRuntimeTests.swift"
+  - "agentic-factoryTests/Core/Runtime/LLMTokenUsageCodecTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMToolWireCodecTests.swift"
   - "agentic-factoryTests/Core/Runtime/QueryContextToolAndTreeTests.swift"
   - "agentic-factoryTests/Core/Runtime/SessionCatalogServiceTests.swift"
@@ -54,6 +56,7 @@ source_files:
   - "agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift"
   - "agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift"
   - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
+  - "agentic-factoryTests/Features/Workspace/WorkspaceTelemetryTileTreeBuilderTests.swift"
   - "agentic-factoryTests/Features/WorkspaceTerminal/WorkspaceTerminalSessionPoolTests.swift"
   - "agentic-factoryTests/MCPSandboxAndSessionPoolTests.swift"
   - "agentic-factoryTests/MCPToolRoutingAndDisclosureTests.swift"

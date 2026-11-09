@@ -7,6 +7,16 @@
 
 import Foundation
 
+/// Потокобезопасный счётчик индекса шага LLM внутри активного хода (`1, 2, 3...`).
+private actor TurnStepIndexCounter {
+    private var current: Int = 0
+
+    func next() -> Int {
+        current += 1
+        return current
+    }
+}
+
 /// Унифицированный набор колбэков когнитивного хода, общий для режимов `Loop Engineering` и `Graph Engineering` (`100% DRY`).
 private struct AgentTurnExecutionCallbacks {
     let onActiveModuleChanged: @MainActor @Sendable (AgentModelModuleKind) -> Void
@@ -18,15 +28,25 @@ private struct AgentTurnExecutionCallbacks {
     let onCaptureFileCheckpoint: @Sendable (String) async -> Void
     let onBranchTurnRecorded: @Sendable (AgentModelModuleKind, String, String) async -> Void
     let onTurnCheckpointUpdated: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void
+    let onStepTelemetryEmitted: @Sendable (CognitiveStepTelemetryReport) async -> Void
 }
 
 extension WorkspaceRuntimeCoordinator {
     /// Создаёт единый пакет замыканий-колбэков для выполнения хода агента без дублирования между `.loop` и `.graph`.
     private func makeTurnExecutionCallbacks(
         actorTag: AgentActorTag,
-        turnResponseEventID: UUID
+        turnResponseEventID: UUID,
+        turnID: UUID,
+        turnIndex: Int,
+        promptPreview: String,
+        projectID: UUID?,
+        projectName: String,
+        sessionID: UUID,
+        engineeringMode: AgentEngineeringMode,
+        activeRunningTurn: AgentTelemetryTurnSummary
     ) -> AgentTurnExecutionCallbacks {
         let runtimeKernel = kernel
+        let stepCounter = TurnStepIndexCounter()
         return AgentTurnExecutionCallbacks(
             onActiveModuleChanged: { [weak self] activeModule in
                 self?.onActiveCognitiveModuleChanged?(actorTag, activeModule)
@@ -74,6 +94,33 @@ extension WorkspaceRuntimeCoordinator {
                     hasFileChangesInTurn: hasFileChanges,
                     actorTag: actorTag
                 )
+            },
+            onStepTelemetryEmitted: { [weak self] report in
+                let stepIdx = await stepCounter.next()
+                let record = AgentTelemetryStepRecord(
+                    projectID: projectID,
+                    projectName: projectName,
+                    sessionID: sessionID,
+                    turnID: turnID,
+                    turnIndex: turnIndex,
+                    promptPreview: promptPreview,
+                    stepIndex: stepIdx,
+                    agentActor: report.actorTag,
+                    engineeringMode: engineeringMode,
+                    moduleKind: report.moduleKind,
+                    providerKind: report.providerKind,
+                    modelID: report.modelID,
+                    modelDisplayName: report.modelDisplayName,
+                    usage: report.usage,
+                    systemPromptTokens: report.systemPromptTokens,
+                    declaredToolCount: report.declaredToolCount,
+                    toolCallsEmittedCount: report.toolCallsEmittedCount,
+                    ttftMilliseconds: report.ttftMilliseconds,
+                    durationMilliseconds: report.durationMilliseconds,
+                    finishStatus: report.finishStatus
+                )
+                try? await runtimeKernel.recordTelemetryStep(record)
+                await self?.refreshActiveSessionTelemetry(activeRunningTurn: activeRunningTurn)
             }
         )
     }
@@ -184,9 +231,36 @@ extension WorkspaceRuntimeCoordinator {
         }
 
         let turnResponseEventID = UUID()
+        let resolvedSessionID = activeSessionID ?? UUID()
+        let resolvedTurnID = (await kernel.lastSubmittedUserPromptEventID) ?? turnResponseEventID
+        let existingTurnsCount = activeSessionTelemetryByAgent[actorTag]?.turns.count ?? 0
+        let resolvedTurnIndex = existingTurnsCount + 1
+        let resolvedProjectID = activeAuthority.flatMap { authority in
+            projects.first(where: { $0.rootDirectoryPath == authority.projectRootDirectoryURL.path })?.id
+        }
+        let resolvedProjectName = activeAuthority?.projectFolderDisplayName ?? AppStrings.workspaceCheckoutScratchBadge
+        let activeRunningTurn = AgentTelemetryTurnSummary(
+            id: resolvedTurnID,
+            turnIndex: resolvedTurnIndex,
+            promptPreview: fallbackPromptText,
+            agentActor: actorTag,
+            engineeringMode: activeEngineeringMode,
+            startedAt: Date(),
+            isRunning: true
+        )
+        await refreshActiveSessionTelemetry(activeRunningTurn: activeRunningTurn)
+
         let callbacks = makeTurnExecutionCallbacks(
             actorTag: actorTag,
-            turnResponseEventID: turnResponseEventID
+            turnResponseEventID: turnResponseEventID,
+            turnID: resolvedTurnID,
+            turnIndex: resolvedTurnIndex,
+            promptPreview: fallbackPromptText,
+            projectID: resolvedProjectID,
+            projectName: resolvedProjectName,
+            sessionID: resolvedSessionID,
+            engineeringMode: activeEngineeringMode,
+            activeRunningTurn: activeRunningTurn
         )
         let outcome: AgentReActLoopOutcome
 
@@ -215,7 +289,8 @@ extension WorkspaceRuntimeCoordinator {
                 onStepStarted: callbacks.onStepStarted,
                 onStepCompleted: callbacks.onStepCompleted,
                 onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
-                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
+                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
+                onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
             )
 
         case .graph:
@@ -279,9 +354,12 @@ extension WorkspaceRuntimeCoordinator {
                 onStepCompleted: callbacks.onStepCompleted,
                 onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
                 onBranchTurnRecorded: callbacks.onBranchTurnRecorded,
-                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
+                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
+                onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
             )
         }
+
+        await refreshActiveSessionTelemetry(activeRunningTurn: nil)
 
         switch outcome {
         case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):

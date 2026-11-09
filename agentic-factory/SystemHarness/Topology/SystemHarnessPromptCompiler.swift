@@ -134,9 +134,9 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
             let desc = if case let .skill(description, _, _, _, _) = skill.payload, !description.isEmpty { description } else { skill.title }
             lines.append(contentsOf: [
                 AgentToolTokens.skillItemOpenTag,
-                "\(AgentToolTokens.skillNameOpenTag)\(escapeXML(skill.title))\(AgentToolTokens.skillNameCloseTag)",
-                "\(AgentToolTokens.skillDescriptionOpenTag)\(escapeXML(desc))\(AgentToolTokens.skillDescriptionCloseTag)",
-                "\(AgentToolTokens.skillLocationOpenTag)\(escapeXML(skill.canonicalFilePath))\(AgentToolTokens.skillLocationCloseTag)",
+                "\(AgentToolTokens.skillNameOpenTag)\(QueryContextToolExecutor.escapeXML(skill.title))\(AgentToolTokens.skillNameCloseTag)",
+                "\(AgentToolTokens.skillDescriptionOpenTag)\(QueryContextToolExecutor.escapeXML(desc))\(AgentToolTokens.skillDescriptionCloseTag)",
+                "\(AgentToolTokens.skillLocationOpenTag)\(QueryContextToolExecutor.escapeXML(skill.canonicalFilePath))\(AgentToolTokens.skillLocationCloseTag)",
                 AgentToolTokens.skillItemCloseTag
             ])
             let dir = URL(fileURLWithPath: skill.canonicalFilePath).deletingLastPathComponent().resolvingSymlinksInPath().path
@@ -147,37 +147,8 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         return (lines.joined(separator: AgentToolTokens.newlineString), allowedDirs)
     }
 
-    nonisolated private enum ContextIndexTokens: Sendable {
-        static let statusError = "ERROR", statusWarning = "WARN", statusOK = "OK"
-        static let nodePrefix = "  <node id=\"", kindAttr = "\" kind=\"", layerAttr = "\" layer=\""
-        static let titleAttr = "\" title=\"", filesAttr = "\" files=\"", statusAttr = "\" status=\"", nodeClose = "\" />"
-    }
-
     private func buildContextGraphSection(from snapshot: ContextGraphSnapshot) -> String? {
         guard !snapshot.isEmpty else { return nil }
-        var lines: [String] = [
-            AgentToolTokens.contextGraphIndexOpenTag,
-            SystemHarnessTokens.contextIndexTOCInstruction
-        ]
-        if !snapshot.techStack.isEmpty {
-            let names = snapshot.techStack.map { escapeXML($0.name) }.joined(separator: TechStackTokens.commaSeparator)
-            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
-        }
-        for node in snapshot.orderedNodes {
-            let status: String = switch node.worstValidationStatus {
-            case .error: ContextIndexTokens.statusError
-            case .warning: ContextIndexTokens.statusWarning
-            case .none: ContextIndexTokens.statusOK
-            }
-            lines.append("\(ContextIndexTokens.nodePrefix)\(node.id)\(ContextIndexTokens.kindAttr)\(node.kind.rawValue)\(ContextIndexTokens.layerAttr)\(node.layer.rawValue)\(ContextIndexTokens.titleAttr)\(escapeXML(node.title))\(ContextIndexTokens.filesAttr)\(node.sourceFiles.count)\(ContextIndexTokens.statusAttr)\(status)\(ContextIndexTokens.nodeClose)")
-        }
-        lines.append(AgentToolTokens.contextGraphIndexCloseTag)
-        return lines.joined(separator: SystemHarnessTokens.lineSeparator)
-    }
-
-    private func escapeXML(_ text: String) -> String {
-        text.replacingOccurrences(of: SystemHarnessTokens.xmlAmpersandRaw, with: SystemHarnessTokens.xmlAmpersandEscaped)
-            .replacingOccurrences(of: SystemHarnessTokens.xmlLessThanRaw, with: SystemHarnessTokens.xmlLessThanEscaped)
-            .replacingOccurrences(of: SystemHarnessTokens.xmlGreaterThanRaw, with: SystemHarnessTokens.xmlGreaterThanEscaped)
+        return QueryContextToolExecutor.buildSystemPromptIndexBlock(from: snapshot)
     }
 }

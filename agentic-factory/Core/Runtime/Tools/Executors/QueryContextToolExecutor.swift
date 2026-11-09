@@ -88,6 +88,22 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         guard let targetNode = snapshot.resolveNode(matching: nodeID) else {
             return errorResult(callID: callID, content: "\(Tokens.nodeNotFoundPrefix)\(nodeID)")
         }
+        let content = Self.formatSliceResponse(
+            target: targetNode,
+            snapshot: snapshot,
+            depth: depth,
+            includeAST: includeAST
+        )
+        return successResult(callID: callID, content: content)
+    }
+
+    /// Формирует структурированный XML-ответ среза графа контекста для указанного целевого узла (`AC-1`, `AC-7`).
+    public static func formatSliceResponse(
+        target targetNode: ContextGraphNodeDescriptor,
+        snapshot: ContextGraphSnapshot,
+        depth: Int = ContextGraphTokens.defaultQueryDepth,
+        includeAST: Bool = true
+    ) -> String {
         let nodes = collectNodes(root: targetNode, depth: depth, snapshot: snapshot)
         let neighborNodes = Array(nodes.dropFirst())
         let directModuleNeighbors = collectDirectModuleNeighbors(for: targetNode, snapshot: snapshot)
@@ -140,10 +156,41 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         }
 
         lines.append(AgentToolTokens.projectContextSliceCloseTag)
-        return successResult(callID: callID, content: lines.joined(separator: AgentToolTokens.newlineString))
+        return lines.joined(separator: AgentToolTokens.newlineString)
     }
 
-    private func collectDirectModuleNeighbors(
+    /// Формирует компактную XML-шапку `<context_graph_index>` для включения в системный промпт (`AC-1`, `AC-6`).
+    public static func buildSystemPromptIndexBlock(from snapshot: ContextGraphSnapshot) -> String {
+        guard !snapshot.isEmpty else { return "" }
+        var lines: [String] = [
+            AgentToolTokens.contextGraphIndexOpenTag,
+            SystemHarnessTokens.contextIndexTOCInstruction
+        ]
+        if !snapshot.techStack.isEmpty {
+            let names = snapshot.techStack.map { escapeXML($0.name) }.joined(separator: TechStackTokens.commaSeparator)
+            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
+        }
+        for node in snapshot.orderedNodes {
+            let status: String = switch node.worstValidationStatus {
+            case .error: "ERROR"
+            case .warning: "WARN"
+            case .none: "OK"
+            }
+            lines.append("  <node id=\"\(node.id)\" kind=\"\(node.kind.rawValue)\" layer=\"\(node.layer.rawValue)\" title=\"\(escapeXML(node.title))\" files=\"\(node.sourceFiles.count)\" status=\"\(status)\" />")
+        }
+        lines.append(AgentToolTokens.contextGraphIndexCloseTag)
+        return lines.joined(separator: AgentToolTokens.newlineString)
+    }
+
+    public static func escapeXML(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&apos;")
+    }
+
+    private static func collectDirectModuleNeighbors(
         for root: ContextGraphNodeDescriptor,
         snapshot: ContextGraphSnapshot
     ) -> [ContextGraphNodeDescriptor] {
@@ -165,7 +212,7 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         return modules
     }
 
-    private func collectNodes(root: ContextGraphNodeDescriptor, depth: Int, snapshot: ContextGraphSnapshot) -> [ContextGraphNodeDescriptor] {
+    private static func collectNodes(root: ContextGraphNodeDescriptor, depth: Int, snapshot: ContextGraphSnapshot) -> [ContextGraphNodeDescriptor] {
         var result = [root], visited: Set<String> = [root.id], currentLevel = [root]
         for _ in 1...depth {
             var nextLevel: [ContextGraphNodeDescriptor] = []

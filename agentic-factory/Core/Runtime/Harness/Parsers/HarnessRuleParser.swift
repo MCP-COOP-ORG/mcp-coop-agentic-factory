@@ -7,6 +7,22 @@
 
 import Foundation
 
+/// Утилита детерминированной оценки количества токенов по байтам UTF-8 (`UTF-8 byteLength / 4`).
+nonisolated public enum HarnessRuleParser: Sendable {
+    /// Оценивает количество токенов для произвольной текстовой строки (`max(1, (utf8Count + 3) / 4)`).
+    public static func estimateTokens(for text: String) -> Int {
+        let byteCount = text.utf8.count
+        guard byteCount > 0 else { return 0 }
+        return max(HarnessTokens.minEstimatedTokens, (byteCount + HarnessTokens.charsPerTokenEstimate - 1) / HarnessTokens.charsPerTokenEstimate)
+    }
+
+    /// Оценивает количество токенов по известному размеру UTF-8 байтов (`max(1, (bytes + 3) / 4)`).
+    public static func estimateTokens(forByteCount byteCount: Int) -> Int {
+        guard byteCount > 0 else { return 0 }
+        return max(HarnessTokens.minEstimatedTokens, (byteCount + HarnessTokens.charsPerTokenEstimate - 1) / HarnessTokens.charsPerTokenEstimate)
+    }
+}
+
 nonisolated extension WorkspaceHarnessScanner {
     // MARK: - Парсинг Rules (AGENTS.md, CLAUDE.md, GEMINI.md, rules/*.md — AC-3)
 
@@ -66,10 +82,7 @@ nonisolated extension WorkspaceHarnessScanner {
         let (firstH1Heading, sectionHeadings) = extractMarkdownHeadings(from: rawContent)
         let resolvedTitle = firstH1Heading ?? fileURL.lastPathComponent
         let sectionCount = max(ParserTokens.minimumSectionCount, sectionHeadings.count)
-        let estimatedTokens = max(
-            HarnessTokens.minEstimatedTokens,
-            rawContent.utf8.count / HarnessTokens.charsPerTokenEstimate
-        )
+        let estimatedTokens = HarnessRuleParser.estimateTokens(for: rawContent)
         let sourceDisplayPath = formatSourceDisplayPath(
             for: fileURL,
             baseURL: displayBaseURL,

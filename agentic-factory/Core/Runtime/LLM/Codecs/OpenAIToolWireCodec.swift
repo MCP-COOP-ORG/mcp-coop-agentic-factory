@@ -9,6 +9,20 @@ import Foundation
 
 /// Кодек формирования JSON-тела запроса и сборки потоковых `tool_calls` для протокола `.openAICompatible` (`AC-3`).
 nonisolated public enum OpenAIToolWireCodec: Sendable {
+    private enum Tokens {
+        static let streamOptionsKey = "stream_options"
+        static let includeUsageKey = "include_usage"
+        static let usageKey = "usage"
+        static let promptTokensKey = "prompt_tokens"
+        static let completionTokensKey = "completion_tokens"
+        static let promptTokensDetailsKey = "prompt_tokens_details"
+        static let cachedTokensKey = "cached_tokens"
+        static let promptCacheHitTokensKey = "prompt_cache_hit_tokens"
+        static let cacheCreationInputTokensKey = "cache_creation_input_tokens"
+        static let completionTokensDetailsKey = "completion_tokens_details"
+        static let reasoningTokensKey = "reasoning_tokens"
+    }
+
     private enum Keys {
         static let toolCalls = "tool_calls"
         static let toolCallID = "tool_call_id"
@@ -109,6 +123,7 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
         var body: [String: Any] = [
             AgentToolTokens.wireModelKey: request.model.modelIdentifier,
             AgentToolTokens.wireStreamKey: true,
+            Tokens.streamOptionsKey: [Tokens.includeUsageKey: true],
             AgentToolTokens.wireMessagesKey: messagesArray
         ]
 
@@ -182,12 +197,42 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
 
         /// Обрабатывает JSON-объект одной строки `data:` и возвращает готовые текстовые дельты или одиночные вызовы.
         public mutating func consume(json: [String: Any]) -> [LLMStreamEvent] {
-            guard let choices = json[Keys.choices] as? [[String: Any]],
-                  let firstChoice = choices.first else {
-                return []
+            var events: [LLMStreamEvent] = []
+
+            if let usageDict = json[Tokens.usageKey] as? [String: Any] {
+                let promptTokens = (usageDict[Tokens.promptTokensKey] as? Int) ?? 0
+                let completionTokens = (usageDict[Tokens.completionTokensKey] as? Int) ?? 0
+
+                let promptDetails = usageDict[Tokens.promptTokensDetailsKey] as? [String: Any]
+                let cachedFromDetails = promptDetails?[Tokens.cachedTokensKey] as? Int
+                let cacheHitTopLevel = usageDict[Tokens.promptCacheHitTokensKey] as? Int
+                let cacheRead = cachedFromDetails ?? cacheHitTopLevel ?? 0
+                let cacheCreation = (promptDetails?[Tokens.cacheCreationInputTokensKey] as? Int)
+                    ?? (usageDict[Tokens.cacheCreationInputTokensKey] as? Int)
+                    ?? 0
+
+                let completionDetails = usageDict[Tokens.completionTokensDetailsKey] as? [String: Any]
+                let reasoningTokens = (completionDetails?[Tokens.reasoningTokensKey] as? Int) ?? 0
+
+                if promptTokens > 0 || completionTokens > 0 || cacheRead > 0 {
+                    events.append(
+                        .usage(
+                            LLMTokenUsage(
+                                inputTokens: promptTokens,
+                                outputTokens: completionTokens,
+                                cacheReadInputTokens: cacheRead,
+                                cacheCreationInputTokens: cacheCreation,
+                                reasoningOutputTokens: reasoningTokens
+                            )
+                        )
+                    )
+                }
             }
 
-            var events: [LLMStreamEvent] = []
+            guard let choices = json[Keys.choices] as? [[String: Any]],
+                  let firstChoice = choices.first else {
+                return events
+            }
 
             if let delta = firstChoice[AgentToolTokens.wireDeltaKey] as? [String: Any] {
                 if let content = delta[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {

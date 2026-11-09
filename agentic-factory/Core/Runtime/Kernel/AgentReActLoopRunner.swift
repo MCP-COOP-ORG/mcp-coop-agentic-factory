@@ -79,7 +79,8 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
-        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil
+        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> AgentReActLoopOutcome {
         let loopClock = ContinuousClock()
         let loopStartTime = loopClock.now
@@ -119,6 +120,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
             let stepResult = await chainExecutor.executeStepWithFallback(
                 actorTag: actorTag,
+                moduleKind: activeModule,
                 chain: activeChain,
                 messages: conversationMessages,
                 systemPrompt: systemPrompt,
@@ -136,7 +138,8 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                         CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
                         hasModifiedPathsSnapshot
                     )
-                }
+                },
+                onStepTelemetryEmitted: onStepTelemetryEmitted
             )
 
             switch stepResult {

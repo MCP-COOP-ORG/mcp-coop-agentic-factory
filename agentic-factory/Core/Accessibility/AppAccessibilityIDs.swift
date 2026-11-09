@@ -82,6 +82,7 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspaceTabPipeline = "workspace.tab.pipeline"
     public static let workspaceTabHarness = "workspace.tab.harness"
     public static let workspaceTabContext = "workspace.tab.context"
+    public static let workspaceTabTelemetry = "workspace.tab.telemetry"
 
     public static let workspaceTopArea = "workspace.top.area"
     public static let workspaceAgentsPanel = "workspace.top.agentsPanel"

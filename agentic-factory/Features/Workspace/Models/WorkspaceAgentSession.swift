@@ -22,6 +22,7 @@ public final class WorkspaceAgentSession: Identifiable {
     private var tabState: SegmentedTabState<WorkspaceTopTab>
     private var columnTilesByTabAndKind: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]]
     private var lastRestoredColumnSnapshots: [String: [String: SessionTileListSnapshot]] = [:]
+    public private(set) var telemetrySnapshot: AgentSessionTelemetrySnapshot
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
     public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
@@ -55,6 +56,7 @@ public final class WorkspaceAgentSession: Identifiable {
         columnTilesByTabAndKind: [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]]? = nil,
         outputViewModel: AgentOutputViewModel? = nil,
         promptComposerViewModel: PromptComposerViewModel? = nil,
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil,
         onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
         onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)? = nil
     ) {
@@ -64,8 +66,10 @@ public final class WorkspaceAgentSession: Identifiable {
             initialTab: initialTab,
             onTabSelected: onTabSelected
         )
+        let resolvedTelemetry = telemetrySnapshot ?? .empty(sessionID: UUID(), agentActor: actorTag)
+        self.telemetrySnapshot = resolvedTelemetry
         self.columnTilesByTabAndKind = columnTilesByTabAndKind
-            ?? Self.makeDefaultColumnTiles(for: actorTag)
+            ?? Self.makeDefaultColumnTiles(for: actorTag, telemetrySnapshot: resolvedTelemetry)
 
         let resolvedOutputViewModel = outputViewModel ?? AgentOutputViewModel()
         let resolvedPromptComposerViewModel = promptComposerViewModel ?? PromptComposerViewModel()
@@ -201,6 +205,25 @@ public final class WorkspaceAgentSession: Identifiable {
         columnTilesByTabAndKind[.context] = tabMap
     }
 
+    /// Синхронизирует колонку `Telemetry` с актуальным снимком телеметрии сессии `AgentSessionTelemetrySnapshot`,
+    /// перестраивая 3-уровневое дерево плашек `[SUM] -> [TURN] -> [THK]/[DEC]/[EXC]` (`AC-3`, `AC-4`, `AC-6`).
+    public func applyTelemetrySnapshot(_ snapshot: AgentSessionTelemetrySnapshot) {
+        self.telemetrySnapshot = snapshot
+        let freshTiles = WorkspaceTelemetryTileTreeBuilder.buildTiles(from: snapshot)
+        let currentState = tileListState(for: .telemetry, kind: .telemetry)
+        let snapshotToRestore = !currentState.items.isEmpty
+            ? currentState.makeSnapshot()
+            : lastRestoredColumnSnapshots[WorkspaceTopTab.telemetry.rawValue]?[WorkspaceTopColumnKind.telemetry.rawValue]
+        let restoredState = InfoTileListState.restoring(
+            from: snapshotToRestore,
+            defaultTiles: freshTiles,
+            fallbackSelectedID: freshTiles.first?.id
+        )
+        var tabMap = columnTilesByTabAndKind[.telemetry] ?? [:]
+        tabMap[.telemetry] = restoredState
+        columnTilesByTabAndKind[.telemetry] = tabMap
+    }
+
     // MARK: - Сериализуемый слепок и восстановление состояния агента для сессии чата (AC-3, AC-5, AC-6, AC-8)
 
     /// Создаёт сериализуемый слепок состояния агента (активная вкладка, порядок и булавки всех колонок, черновик промпта).
@@ -231,14 +254,19 @@ public final class WorkspaceAgentSession: Identifiable {
         modelCatalog: LLMModelCatalogConfiguration,
         harnessCatalog: HarnessCatalogSnapshot = .empty,
         disabledHarnessIDs: Set<String> = [],
-        contextGraph: ContextGraphSnapshot = .empty
+        contextGraph: ContextGraphSnapshot = .empty,
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
     ) {
+        if let telemetrySnapshot {
+            self.telemetrySnapshot = telemetrySnapshot
+        }
         let defaultColumns = Self.makeDefaultColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
             modelCatalog: modelCatalog,
-            contextGraph: contextGraph
+            contextGraph: contextGraph,
+            telemetrySnapshot: self.telemetrySnapshot
         )
         let freshModelTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
             for: actorTag,
@@ -292,14 +320,16 @@ public final class WorkspaceAgentSession: Identifiable {
         harnessCatalog: HarnessCatalogSnapshot = .empty,
         disabledHarnessIDs: Set<String> = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
-        contextGraph: ContextGraphSnapshot = .empty
+        contextGraph: ContextGraphSnapshot = .empty,
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         WorkspaceSampleTileCatalog.makeDefaultColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
             modelCatalog: modelCatalog,
-            contextGraph: contextGraph
+            contextGraph: contextGraph,
+            telemetrySnapshot: telemetrySnapshot
         )
     }
 }

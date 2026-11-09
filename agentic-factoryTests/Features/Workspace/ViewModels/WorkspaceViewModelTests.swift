@@ -36,52 +36,60 @@ struct WorkspaceViewModelTests {
         #expect(WorkspaceTopColumnKind.models.headerTitle == "Models")
         #expect(WorkspaceTopColumnKind.rulesAndSkills.headerTitle == "Rules / Skills")
         #expect(WorkspaceTopColumnKind.context.headerTitle == "Context")
+        #expect(WorkspaceTopColumnKind.telemetry.headerTitle == "Telemetry")
 
         languageManager.currentLanguage = .russian
         #expect(viewModel.title == "Рабочая область")
         #expect(viewModel.agentsHeaderTitle == "Агенты")
-        // Заголовки колонок в Pipeline, Harness и Context являются непереводимыми техническими терминами
+        // Заголовки колонок в Pipeline, Harness, Context и Telemetry являются непереводимыми техническими терминами
         #expect(WorkspaceTopColumnKind.hooks.headerTitle == "Hooks")
         #expect(WorkspaceTopColumnKind.mcp.headerTitle == "MCP")
         #expect(WorkspaceTopColumnKind.models.headerTitle == "Models")
         #expect(WorkspaceTopColumnKind.rulesAndSkills.headerTitle == "Rules / Skills")
         #expect(WorkspaceTopColumnKind.context.headerTitle == "Context")
+        #expect(WorkspaceTopColumnKind.telemetry.headerTitle == "Telemetry")
     }
 
-    @Test("Initializes with Pipeline, Harness, Context tabs, icons via AppSegmentedTabItem witness, column descriptors (Pipeline: Hooks/MCP/Models, Harness: Rules & Skills/MCP/Hooks, Context: Context), and defaults to Pipeline")
+    @Test("Initializes with Pipeline, Harness, Context, Telemetry tabs, icons via AppSegmentedTabItem witness, column descriptors (Pipeline: Hooks/MCP/Models, Harness: Rules & Skills/MCP/Hooks, Context: Context, Telemetry: Telemetry), and defaults to Pipeline")
     func defaultTabsAndInitialSelection() {
         let viewModel = WorkspaceViewModel()
 
-        #expect(viewModel.availableTabs == [.pipeline, .harness, .context])
+        #expect(viewModel.availableTabs == [.pipeline, .harness, .context, .telemetry])
         #expect(viewModel.selectedTab == .pipeline)
         #expect(WorkspaceTopTab.pipeline.title == "Pipeline")
         #expect(WorkspaceTopTab.harness.title == "Harness")
         #expect(WorkspaceTopTab.context.title == "Context")
+        #expect(WorkspaceTopTab.telemetry.title == "Telemetry")
         #expect(WorkspaceTopTab.pipeline.systemImage == AppSymbols.tabPipeline)
         #expect(WorkspaceTopTab.harness.systemImage == AppSymbols.tabHarness)
         #expect(WorkspaceTopTab.context.systemImage == AppSymbols.tabContext)
+        #expect(WorkspaceTopTab.telemetry.systemImage == AppSymbols.tabTelemetry)
 
         // Проверка через протокольный witness AppSegmentedTabItem (исключает возврат дефолтного nil)
         let segmentedItems: [any AppSegmentedTabItem] = WorkspaceTopTab.allCases
         #expect(segmentedItems.map(\.systemImage) == [
             AppSymbols.tabPipeline,
             AppSymbols.tabHarness,
-            AppSymbols.tabContext
+            AppSymbols.tabContext,
+            AppSymbols.tabTelemetry
         ])
 
         #expect(WorkspaceTopTab.pipeline.accessibilityID == AppAccessibilityIDs.workspaceTabPipeline)
         #expect(WorkspaceTopTab.harness.accessibilityID == AppAccessibilityIDs.workspaceTabHarness)
         #expect(WorkspaceTopTab.context.accessibilityID == AppAccessibilityIDs.workspaceTabContext)
+        #expect(WorkspaceTopTab.telemetry.accessibilityID == AppAccessibilityIDs.workspaceTabTelemetry)
 
         // Канонические виды колонок для каждой секции верхней области Workspace
         #expect(WorkspaceTopTab.pipeline.defaultColumnKinds == [.hooks, .mcp, .models])
         #expect(WorkspaceTopTab.harness.defaultColumnKinds == [.rulesAndSkills, .mcp, .hooks])
         #expect(WorkspaceTopTab.context.defaultColumnKinds == [.context])
+        #expect(WorkspaceTopTab.telemetry.defaultColumnKinds == [.telemetry])
 
-        // Переменные количества колонок по умолчанию: pipelineColumnCount = 3, harnessColumnCount = 3, contextColumnCount = 1
+        // Переменные количества колонок по умолчанию: pipelineColumnCount = 3, harnessColumnCount = 3, contextColumnCount = 1, telemetryColumnCount = 1
         #expect(viewModel.pipelineColumnCount == 3)
         #expect(viewModel.harnessColumnCount == 3)
         #expect(viewModel.contextColumnCount == 1)
+        #expect(viewModel.telemetryColumnCount == 1)
         #expect(viewModel.activeTopColumnCount == 3)
 
         let pipelineColumns = viewModel.columns(for: .pipeline)
@@ -106,6 +114,11 @@ struct WorkspaceViewModelTests {
         #expect(contextColumns.map(\.kind) == [.context])
         #expect(contextColumns.map(\.headerTitle) == ["Context"])
         #expect(contextColumns.map(\.headerSystemImage) == [AppSymbols.workspaceColumnContext])
+
+        let telemetryColumns = viewModel.columns(for: .telemetry)
+        #expect(telemetryColumns.map(\.kind) == [.telemetry])
+        #expect(telemetryColumns.map(\.headerTitle) == ["Telemetry"])
+        #expect(telemetryColumns.map(\.headerSystemImage) == [AppSymbols.workspaceColumnTelemetry])
     }
 
     @Test("Switches selected tab and triggers onTabSelected callback only when tab changes")
@@ -120,7 +133,7 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.selectedTab == .pipeline)
         #expect(callbackHistory.isEmpty)
 
-        // Переключение на .harness (3 колонки) и .context (1 колонка) обновляет состояние и вызывает колбэк
+        // Переключение на .harness (3 колонки), .context (1 колонка) и .telemetry (1 колонка) обновляет состояние и вызывает колбэк
         viewModel.selectTab(.harness)
         #expect(viewModel.selectedTab == .harness)
         #expect(viewModel.activeTopColumnCount == 3)
@@ -132,6 +145,12 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.activeTopColumnCount == 1)
         #expect(viewModel.activeTopColumns.map(\.kind) == [.context])
         #expect(callbackHistory == [.harness, .context])
+
+        viewModel.selectTab(.telemetry)
+        #expect(viewModel.selectedTab == .telemetry)
+        #expect(viewModel.activeTopColumnCount == 1)
+        #expect(viewModel.activeTopColumns.map(\.kind) == [.telemetry])
+        #expect(callbackHistory == [.harness, .context, .telemetry])
     }
 
     @Test("Reconfigures available tabs and falls back to first available tab when active tab is removed")

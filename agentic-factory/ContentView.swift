@@ -236,6 +236,9 @@ private struct RootSplitView: View {
         coordinator.onContextGraphDidChange = { [weak workspaceVM] snapshot in
             workspaceVM?.applyContextGraph(snapshot)
         }
+        coordinator.onSessionTelemetryDidChange = { [weak workspaceVM] snapshots, sessionID in
+            workspaceVM?.applySessionTelemetry(snapshots, defaultSessionID: sessionID)
+        }
         coordinator.onModelCatalogDidChange = { [weak workspaceVM] configuration in
             workspaceVM?.applyModelCatalogConfiguration(configuration)
         }

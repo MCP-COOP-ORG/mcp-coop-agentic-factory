@@ -2,7 +2,7 @@
 //  WorkspaceTopTab.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Models
-//  Типобезопасная модель вкладок верхней шапки центральной рабочей области (Pipeline / Harness / Context)
+//  Типобезопасная модель вкладок верхней шапки центральной рабочей области (Pipeline / Harness / Context / Telemetry)
 //
 
 import Foundation
@@ -12,6 +12,7 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSe
     case pipeline
     case harness
     case context
+    case telemetry
 
     public var id: String { rawValue }
 
@@ -25,6 +26,8 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSe
             AppStrings.workspaceTabHarness
         case .context:
             AppStrings.workspaceTabContext
+        case .telemetry:
+            AppStrings.workspaceTabTelemetry
         }
     }
 
@@ -38,6 +41,8 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSe
             AppSymbols.tabHarness
         case .context:
             AppSymbols.tabContext
+        case .telemetry:
+            AppSymbols.tabTelemetry
         }
     }
 
@@ -50,13 +55,16 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSe
             AppAccessibilityIDs.workspaceTabHarness
         case .context:
             AppAccessibilityIDs.workspaceTabContext
+        case .telemetry:
+            AppAccessibilityIDs.workspaceTabTelemetry
         }
     }
 
     /// Канонический набор колонок по умолчанию для каждой вкладки верхней секции `Workspace`:
     /// - `Pipeline`: `[.hooks, .mcp, .models]` (для отображения рантайм-состояния агента);
     /// - `Harness`: `[.rulesAndSkills, .mcp, .hooks]` (для отображения доступных и инжектированных команд/ресурсов харнеса);
-    /// - `Context`: `[.context]` (одиночная колонка контекста с подзаголовком `Context`).
+    /// - `Context`: `[.context]` (одиночная колонка контекста с подзаголовком `Context`);
+    /// - `Telemetry`: `[.telemetry]` (одиночная колонка телеметрии с подзаголовком `Telemetry`).
     nonisolated public var defaultColumnKinds: [WorkspaceTopColumnKind] {
         switch self {
         case .pipeline:
@@ -65,6 +73,8 @@ public enum WorkspaceTopTab: String, CaseIterable, Identifiable, Sendable, AppSe
             [.rulesAndSkills, .mcp, .hooks]
         case .context:
             [.context]
+        case .telemetry:
+            [.telemetry]
         }
     }
 }

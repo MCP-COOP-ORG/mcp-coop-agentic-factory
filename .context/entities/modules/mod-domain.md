@@ -5,19 +5,21 @@ title: "Pure Business Domain Layer"
 layer: "Domain"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-09"
 superseded_by: null
 tags: ["domain-entities", "runtime-contracts", "value-objects", "event-models", "ast-models", "tool-contracts"]
 source_files:
   - "agentic-factory/Domain/Contracts/AgentToolContracts.swift"
   - "agentic-factory/Domain/Contracts/MCPRuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
+  - "agentic-factory/Domain/Contracts/SessionTelemetryContracts.swift"
   - "agentic-factory/Domain/Contracts/SpeechTranscribing.swift"
   - "agentic-factory/Domain/Contracts/SystemHarnessContracts.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/SwiftASTDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/TechStackDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/ContextGraphDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/MCP/MCPConnectorDomainModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/Telemetry/AgentTelemetryDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/Tools/AgentToolDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentManifestDomainModels.swift"
@@ -40,6 +42,8 @@ source_files:
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
   - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
+  - type: "EXPOSES"
+    target: "contract:runtime.token-telemetry"
   - type: "EXPOSES"
     target: "contract:runtime.mcp-connectors"
   - type: "EXPOSES"
@@ -97,6 +101,6 @@ relations:
 - **`AgentChangeModels`, `AgentFileDiffModels`, `AgentArtifactModels` & `AgentLogModels`** — Domain entities for changed files, unified diff hunks, quarantined artifacts, external IDEs, and actor-badged logs.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-system-harness]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-workspace-integrated-terminal]]
+- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-system-harness]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-workspace-integrated-terminal]]
 - **Depends On:** None
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

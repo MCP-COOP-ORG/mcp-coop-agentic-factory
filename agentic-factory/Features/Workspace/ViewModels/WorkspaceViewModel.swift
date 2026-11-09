@@ -44,6 +44,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     nonisolated public static let defaultHarnessColumnCount: Int = WorkspaceTopTab.harness.defaultColumnKinds.count
     /// Количество колонок по умолчанию для секции `Context` (`1`: `Context`).
     nonisolated public static let defaultContextColumnCount: Int = WorkspaceTopTab.context.defaultColumnKinds.count
+    /// Количество колонок по умолчанию для секции `Telemetry` (`1`: `Telemetry`).
+    nonisolated public static let defaultTelemetryColumnCount: Int = WorkspaceTopTab.telemetry.defaultColumnKinds.count
 
     /// Ограничивает произвольное число колонок допустимым диапазоном `0...5`.
     nonisolated public static func clampColumnCount(_ count: Int) -> Int {
@@ -68,6 +70,12 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public var contextColumnCount: Int {
         get { columnCount(for: .context) }
         set { configureColumnCount(newValue, for: .context) }
+    }
+
+    /// Количество колонок (`0...5`) для секции `Telemetry`.
+    public var telemetryColumnCount: Int {
+        get { columnCount(for: .telemetry) }
+        set { configureColumnCount(newValue, for: .telemetry) }
     }
 
     // MARK: - Состояние агентов, их плиток и сессий
@@ -217,6 +225,7 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         pipelineColumnCount: Int = WorkspaceViewModel.defaultPipelineColumnCount,
         harnessColumnCount: Int = WorkspaceViewModel.defaultHarnessColumnCount,
         contextColumnCount: Int = WorkspaceViewModel.defaultContextColumnCount,
+        telemetryColumnCount: Int = WorkspaceViewModel.defaultTelemetryColumnCount,
         terminalSessionPool: WorkspaceTerminalSessionPool? = nil,
         sessionFactory: ((AgentActorTag, [WorkspaceTopTab], WorkspaceTopTab) -> WorkspaceAgentSession)? = nil,
         onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
@@ -258,7 +267,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         self.columnCountsByTab = [
             .pipeline: Self.clampColumnCount(pipelineColumnCount),
             .harness: Self.clampColumnCount(harnessColumnCount),
-            .context: Self.clampColumnCount(contextColumnCount)
+            .context: Self.clampColumnCount(contextColumnCount),
+            .telemetry: Self.clampColumnCount(telemetryColumnCount)
         ]
         self.terminalSessionPool.onTerminalCommandSubmitted = { [weak self] in
             self?.onTerminalActivityDidOccur?()
@@ -580,6 +590,22 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         for agent in availableAgents {
             sessionsByAgent[agent]?.applyContextGraph(snapshot)
         }
+    }
+
+    /// Применяет актуальные снимки телеметрии расхода токенов `AgentSessionTelemetrySnapshot` ко всем сессиям агентов (`AC-2..AC-6`).
+    public func applySessionTelemetry(
+        _ snapshotsByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot],
+        defaultSessionID: UUID = UUID()
+    ) {
+        for agent in availableAgents {
+            let snapshot = snapshotsByAgent[agent] ?? .empty(sessionID: defaultSessionID, agentActor: agent)
+            sessionsByAgent[agent]?.applyTelemetrySnapshot(snapshot)
+        }
+    }
+
+    /// Применяет снимок телеметрии к сессии конкретного агента (`AC-3`, `AC-6`).
+    public func applyAgentTelemetry(_ snapshot: AgentSessionTelemetrySnapshot) {
+        sessionsByAgent[snapshot.agentActor]?.applyTelemetrySnapshot(snapshot)
     }
 
     /// Обрабатывает нажатие на нижний правый слот плитки (`i`) в колонке: для вкладки `Context` открывает узел в `Obsidian` (`AC-8`), для `MCP` открывает поповер (`AC-11`).

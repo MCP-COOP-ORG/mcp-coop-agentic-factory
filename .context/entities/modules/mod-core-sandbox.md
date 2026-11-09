@@ -5,7 +5,7 @@ title: "Process Sandbox & Session Store"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-07"
+updated_at: "2026-11-09"
 superseded_by: null
 tags: ["seatbelt", "path-canonicalizer", "worktree-snapshot", "changes-scanner", "diff-provider", "jsonl-store", "keychain"]
 source_files:
@@ -29,8 +29,11 @@ source_files:
   - "agentic-factory/Core/Persistence/SessionStore/SessionBlobStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/SessionArtifactStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/JSONLSessionEventStore.swift"
+  - "agentic-factory/Core/Persistence/SessionStore/JSONLTelemetryStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/ProjectConfigStore.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.token-telemetry"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"
@@ -76,6 +79,6 @@ relations:
 - **`AppProfileStore`, `ProjectConfigStore`, `AgentCatalogStore`, `ModelCatalogStore` & `MacOSKeychainService`** — Persists user preferences, project configs, AAIF agent manifests, LLM model catalogs, and Keychain API keys.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]]
+- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-runtime-token-telemetry]]
 - **Depends On:** [[mod-domain]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

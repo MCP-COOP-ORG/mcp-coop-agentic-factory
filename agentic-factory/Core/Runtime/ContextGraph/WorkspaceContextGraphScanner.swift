@@ -41,7 +41,7 @@ nonisolated public struct WorkspaceContextGraphScanner: WorkspaceContextGraphSca
         guard let contextDirURL = resolveContextDirectoryURL(in: projectRootURL) else { return .empty }
         obsidianBridge.synchronizeObsidianGraphConfigIfNeeded(in: contextDirURL, fileManager: fileManager)
 
-        let parsedNodes = collectAndParseNodes(in: contextDirURL, projectRootURL: projectRootURL)
+        let (parsedNodes, rawBytesByNodeID) = collectAndParseNodes(in: contextDirURL, projectRootURL: projectRootURL)
         guard !parsedNodes.isEmpty else { return .empty }
 
         let (symbolsByPath, importCountsByModule) = scanASTAndImports(for: parsedNodes, projectRootURL: projectRootURL)
@@ -61,13 +61,18 @@ nonisolated public struct WorkspaceContextGraphScanner: WorkspaceContextGraphSca
             fileManager: fileManager
         )
 
-        return ContextGraphSnapshot(
+        let initialSnapshot = ContextGraphSnapshot(
             rootIndexNode: rootNode,
             nodesByID: nodesByID,
             orderedNodes: ordered,
             untrackedSwiftRelativePaths: validationResult.untrackedSwiftRelativePaths,
             unindexedNodeIDs: validationResult.unindexedNodeIDs,
             techStack: detectedStack
+        )
+
+        return ContextGraphTokenEstimator.enrich(
+            snapshot: initialSnapshot,
+            rawBytesByNodeID: rawBytesByNodeID
         )
     }
 
@@ -80,13 +85,22 @@ nonisolated public struct WorkspaceContextGraphScanner: WorkspaceContextGraphSca
         return nil
     }
 
-    private func collectAndParseNodes(in contextDirURL: URL, projectRootURL: URL) -> [ParsedRawContextNode] {
+    private func collectAndParseNodes(
+        in contextDirURL: URL,
+        projectRootURL: URL
+    ) -> (nodes: [ParsedRawContextNode], rawBytesByNodeID: [String: Int]) {
         let indexURL = contextDirURL.appendingPathComponent(ContextGraphTokens.indexFileName)
         guard fileManager.fileExists(atPath: indexURL.path),
               let indexNode = nodeParser.parseNodeFile(at: indexURL, relativeDisplayPath: relativePath(for: indexURL, from: projectRootURL)),
-              indexNode.kind == .index else { return [] }
+              indexNode.kind == .index else { return ([], [:]) }
 
         var results: [ParsedRawContextNode] = [indexNode]
+        var rawBytesByNodeID: [String: Int] = [:]
+
+        if let indexData = try? Data(contentsOf: indexURL) {
+            rawBytesByNodeID[indexNode.id] = indexData.count
+        }
+
         let entitiesURL = contextDirURL.appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
         let subfolders = [ContextGraphTokens.modulesFolderName, ContextGraphTokens.contractsFolderName, ContextGraphTokens.decisionsFolderName]
 
@@ -96,10 +110,13 @@ nonisolated public struct WorkspaceContextGraphScanner: WorkspaceContextGraphSca
             for file in files where file.pathExtension == SandboxTokens.markdownFileExtension {
                 if let node = nodeParser.parseNodeFile(at: file, relativeDisplayPath: relativePath(for: file, from: projectRootURL)) {
                     results.append(node)
+                    if let fileData = try? Data(contentsOf: file) {
+                        rawBytesByNodeID[node.id] = fileData.count
+                    }
                 }
             }
         }
-        return results
+        return (results, rawBytesByNodeID)
     }
 
     private func scanASTAndImports(

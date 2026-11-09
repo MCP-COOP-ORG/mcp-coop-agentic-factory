@@ -158,6 +158,73 @@ nonisolated public struct ContextGraphNodeDescriptor: Codable, Sendable, Equatab
     public let validationIssues: [ContextValidationIssue]
     public let canonicalFilePath: String
     public let relativeDisplayPath: String
+    /// Оценка веса самого `.md`-файла узла в токенах при прямом чтении (`read_file` — `AC-1`).
+    public let markdownTokens: Int
+    /// Оценка веса среза графа при запросе через `query_context(node_id, depth: 1, include_ast: true)` (`AC-1`).
+    public let querySliceTokens: Int
+
+    public init(
+        id: String,
+        fileStem: String,
+        kind: ContextEntityKind,
+        layer: ContextArchitectureLayer,
+        title: String,
+        summaryText: String,
+        markdownBody: String,
+        updatedAt: String,
+        tags: [String],
+        sourceFiles: [String],
+        missingSourceFiles: [String],
+        relations: [ContextRelationEdge],
+        astSymbols: [SwiftASTSymbolDescriptor],
+        validationIssues: [ContextValidationIssue],
+        canonicalFilePath: String,
+        relativeDisplayPath: String,
+        markdownTokens: Int = 0,
+        querySliceTokens: Int = 0
+    ) {
+        self.id = id
+        self.fileStem = fileStem
+        self.kind = kind
+        self.layer = layer
+        self.title = title
+        self.summaryText = summaryText
+        self.markdownBody = markdownBody
+        self.updatedAt = updatedAt
+        self.tags = tags
+        self.sourceFiles = sourceFiles
+        self.missingSourceFiles = missingSourceFiles
+        self.relations = relations
+        self.astSymbols = astSymbols
+        self.validationIssues = validationIssues
+        self.canonicalFilePath = canonicalFilePath
+        self.relativeDisplayPath = relativeDisplayPath
+        self.markdownTokens = max(0, markdownTokens)
+        self.querySliceTokens = max(0, querySliceTokens)
+    }
+
+    public func withTokenEstimates(markdownTokens: Int, querySliceTokens: Int) -> ContextGraphNodeDescriptor {
+        ContextGraphNodeDescriptor(
+            id: id,
+            fileStem: fileStem,
+            kind: kind,
+            layer: layer,
+            title: title,
+            summaryText: summaryText,
+            markdownBody: markdownBody,
+            updatedAt: updatedAt,
+            tags: tags,
+            sourceFiles: sourceFiles,
+            missingSourceFiles: missingSourceFiles,
+            relations: relations,
+            astSymbols: astSymbols,
+            validationIssues: validationIssues,
+            canonicalFilePath: canonicalFilePath,
+            relativeDisplayPath: relativeDisplayPath,
+            markdownTokens: markdownTokens,
+            querySliceTokens: querySliceTokens
+        )
+    }
 
     public var worstValidationStatus: InfoTileStatus? {
         if validationIssues.contains(where: { $0.severity == .error }) { return .error }
@@ -175,6 +242,12 @@ nonisolated public struct ContextGraphSnapshot: Codable, Sendable, Equatable {
     public let untrackedSwiftRelativePaths: [String]
     public let unindexedNodeIDs: [String]
     public let techStack: [TechStackItemDescriptor]
+    /// Вес компактной XML-шапки `<context_graph_index>` в системном промпте (`AC-1`).
+    public let systemPromptIndexTokens: Int
+    /// Вес корневого файла `index.md` при прямом чтении (`AC-1`).
+    public let indexMarkdownTokens: Int
+    /// Суммарный вес всех `.md`-файлов графа `.context/` (`AC-1`).
+    public let totalMarkdownTokens: Int
 
     public init(
         rootIndexNode: ContextGraphNodeDescriptor? = nil,
@@ -182,7 +255,10 @@ nonisolated public struct ContextGraphSnapshot: Codable, Sendable, Equatable {
         orderedNodes: [ContextGraphNodeDescriptor] = [],
         untrackedSwiftRelativePaths: [String] = [],
         unindexedNodeIDs: [String] = [],
-        techStack: [TechStackItemDescriptor] = []
+        techStack: [TechStackItemDescriptor] = [],
+        systemPromptIndexTokens: Int = 0,
+        indexMarkdownTokens: Int = 0,
+        totalMarkdownTokens: Int = 0
     ) {
         self.rootIndexNode = rootIndexNode
         self.nodesByID = nodesByID
@@ -190,6 +266,9 @@ nonisolated public struct ContextGraphSnapshot: Codable, Sendable, Equatable {
         self.untrackedSwiftRelativePaths = untrackedSwiftRelativePaths
         self.unindexedNodeIDs = unindexedNodeIDs
         self.techStack = techStack
+        self.systemPromptIndexTokens = max(0, systemPromptIndexTokens)
+        self.indexMarkdownTokens = max(0, indexMarkdownTokens)
+        self.totalMarkdownTokens = max(0, totalMarkdownTokens)
     }
 
     public var isEmpty: Bool { rootIndexNode == nil && orderedNodes.isEmpty }

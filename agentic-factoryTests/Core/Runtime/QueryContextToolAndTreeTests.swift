@@ -86,8 +86,10 @@ struct QueryContextToolAndTreeTests {
         #expect(Set(tiles.map(\.id)).count == tiles.count)
 
         #expect(tiles[0].id == TestTokens.rootID && tiles[0].indentationLevel == 0 && tiles[0].pinMode == .pinnedLocked)
-        #expect(tiles[0].topAccessory == .status(.warning) && tiles[0].tags.count == 4)
+        #expect(tiles[0].topAccessory == .status(.warning) && tiles[0].tags.count == 5)
+        #expect(tiles[0].tags.contains { $0.category == .tokens })
         #expect(tiles[0].infoTooltip?.contains("Tech Stack: SwiftUI") == true)
+        #expect(tiles[0].infoTooltip?.contains("Token Weight Audit:") == true)
 
         #expect(tiles[1].id == TestTokens.modID && tiles[1].indentationLevel == 1)
         #expect(tiles[1].topAccessory == .icon(systemName: AppSymbols.checkmark))

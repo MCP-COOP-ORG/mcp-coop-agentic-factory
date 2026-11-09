@@ -732,13 +732,24 @@ public enum AppStrings {
     nonisolated public static let workspaceTabPipeline = "Pipeline"
     nonisolated public static let workspaceTabHarness = "Harness"
     nonisolated public static let workspaceTabContext = "Context"
+    nonisolated public static let workspaceTabTelemetry = "Telemetry"
 
-    /// Непереводимые технические названия подзаголовков колонок в `Pipeline`, `Harness` и `Context` (единые на всех языках).
+    /// Непереводимые технические названия подзаголовков колонок в `Pipeline`, `Harness`, `Context` и `Telemetry` (единые на всех языках).
     nonisolated public static let workspaceColumnHooks = "Hooks"
     nonisolated public static let workspaceColumnMCP = "MCP"
     nonisolated public static let workspaceColumnModels = "Models"
     nonisolated public static let workspaceColumnRulesAndSkills = "Rules / Skills"
     nonisolated public static let workspaceColumnContext = "Context"
+    nonisolated public static let workspaceColumnTelemetry = "Telemetry"
+
+    // MARK: Телеметрия расхода токенов и плашки сессии (Token Telemetry & Summary Tiles)
+    nonisolated public static let telemetrySessionSummaryTitle = "Session Summary"
+    nonisolated public static let telemetryTagInputLabel = "In"
+    nonisolated public static let telemetryTagCachedLabel = "Cached"
+    nonisolated public static let telemetryTagOutputLabel = "Out"
+    nonisolated public static let telemetryTagTurnsLabel = "Turns"
+    nonisolated public static let telemetryTagStepsLabel = "Steps"
+    nonisolated public static let telemetryTagModelLabel = "Model"
 
     // MARK: Модули моделей пайплайна и поповер выбора ([THK] / [DEC] / [EXC] — AC-1, AC-4)
     public static var workspaceModelNotConnectedTitle: String {

@@ -274,7 +274,8 @@ public enum WorkspaceSampleTileCatalog {
         disabledHarnessIDs: Set<String> = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
         contextGraph: ContextGraphSnapshot = .empty,
-        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:]
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:],
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: [InfoTileEntity]]] {
         let harnessRulesAndSkills = harnessCatalog.rulesAndSkills.map { item in
             makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
@@ -295,6 +296,8 @@ public enum WorkspaceSampleTileCatalog {
         let pipelineModels = makeModelModuleTiles(for: actorTag, catalog: modelCatalog)
 
         let contextTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
+        let resolvedTelemetrySnapshot = telemetrySnapshot ?? .empty(sessionID: UUID(), agentActor: actorTag)
+        let telemetryTiles = WorkspaceTelemetryTileTreeBuilder.buildTiles(from: resolvedTelemetrySnapshot)
 
         return [
             .pipeline: [
@@ -309,24 +312,29 @@ public enum WorkspaceSampleTileCatalog {
             ],
             .context: [
                 .context: contextTiles
+            ],
+            .telemetry: [
+                .telemetry: telemetryTiles
             ]
         ]
     }
 
-    /// Создаёт стартовое состояние всех колонок `Pipeline`, `Harness` и `Context` (по умолчанию в рантайме `harnessCatalog == .empty` и `contextGraph == .empty` без фейковых моков — `AC-1`).
+    /// Создаёт стартовое состояние всех колонок `Pipeline`, `Harness`, `Context` и `Telemetry` (по умолчанию в рантайме `harnessCatalog == .empty` и `contextGraph == .empty` без фейковых моков — `AC-1`).
     nonisolated public static func makeDefaultColumnTiles(
         for actorTag: AgentActorTag,
         harnessCatalog: HarnessCatalogSnapshot = .empty,
         disabledHarnessIDs: Set<String> = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
-        contextGraph: ContextGraphSnapshot = .empty
+        contextGraph: ContextGraphSnapshot = .empty,
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         let rawColumns = makeHarnessAndPipelineColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
             modelCatalog: modelCatalog,
-            contextGraph: contextGraph
+            contextGraph: contextGraph,
+            telemetrySnapshot: telemetrySnapshot
         )
         return rawColumns.mapValues { kindMap in
             kindMap.mapValues { InfoTileListState(items: $0) }

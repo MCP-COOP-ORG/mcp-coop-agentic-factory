@@ -85,6 +85,7 @@ nonisolated public enum InfoTileKind: String, Sendable, Equatable, Hashable, Cas
     case model
     case skill
     case context
+    case telemetry
     case generic
 }
 
@@ -167,6 +168,10 @@ nonisolated public enum InfoTileTagCategory: String, Sendable, Equatable, Hashab
     case commands
     case resources
     case tokens
+    case inputTokens
+    case cachedTokens
+    case outputTokens
+    case duration
     case rules
     case suites
     case files

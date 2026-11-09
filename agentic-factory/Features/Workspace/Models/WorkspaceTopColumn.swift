@@ -21,6 +21,8 @@ public enum WorkspaceTopColumnKind: String, Sendable, Equatable, Hashable, CaseI
     case rulesAndSkills
     /// Одиночная карточка контекста активного агента (`Context`).
     case context
+    /// Одиночная карточка телеметрии расхода токенов активного агента (`Telemetry`).
+    case telemetry
 
     /// Непереводимый технический заголовок подшапки колонки.
     nonisolated public var headerTitle: String {
@@ -35,6 +37,8 @@ public enum WorkspaceTopColumnKind: String, Sendable, Equatable, Hashable, CaseI
             AppStrings.workspaceColumnRulesAndSkills
         case .context:
             AppStrings.workspaceColumnContext
+        case .telemetry:
+            AppStrings.workspaceColumnTelemetry
         }
     }
 
@@ -51,6 +55,8 @@ public enum WorkspaceTopColumnKind: String, Sendable, Equatable, Hashable, CaseI
             AppSymbols.workspaceColumnRulesAndSkills
         case .context:
             AppSymbols.workspaceColumnContext
+        case .telemetry:
+            AppSymbols.workspaceColumnTelemetry
         }
     }
 }

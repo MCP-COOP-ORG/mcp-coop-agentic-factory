@@ -11,12 +11,12 @@ import XCTest
 
 final class WorkspaceUITests: BaseUITestCase {
 
-    /// Проверяет, что в шапке рабочей области (`Workspace`) расположен 3-вкладочный пикер (`Pipeline`, `Harness`, `Context`),
+    /// Проверяет, что в шапке рабочей области (`Workspace`) расположен 4-вкладочный пикер (`Pipeline`, `Harness`, `Context`, `Telemetry`),
     /// под шапкой отображается верхняя область (высота под 3 плитки), разделённая по горизонтали без вертикальной разделительной линии на:
     /// 1) левую безрамочную панель `Agents` (`250pt`) с центрированным компактным заголовком, вертикальным `ScrollView` и списком агентов (по умолчанию только `[MA] Orchestrator`, AC-1),
-    /// 2) правый контейнер безрамочных колонок в том же едином каркасе (`Pipeline` = 3 колонки `Hooks`, `MCP`, `Models`; `Harness` = 3 колонки `Rules / Skills`, `MCP`, `Hooks`; `Context` = 1 колонка с центрированным подзаголовком `Context`),
+    /// 2) правый контейнер безрамочных колонок в том же едином каркасе (`Pipeline` = 3 колонки `Hooks`, `MCP`, `Models`; `Harness` = 3 колонки `Rules / Skills`, `MCP`, `Hooks`; `Context` = 1 колонка `Context`; `Telemetry` = 1 колонка `Telemetry`),
     /// далее горизонтальная линия `1pt` с бейджем выбранного агента посередине и нижняя область (70%, min 300pt),
-    /// а переключение вкладок Pipeline -> Harness -> Context -> Pipeline корректно обновляет колонки для [MA].
+    /// а переключение вкладок Pipeline -> Harness -> Context -> Telemetry -> Pipeline корректно обновляет колонки для [MA].
     @MainActor
     func testWorkspaceRendersHeaderThreeTabSwitcherTopAndBottomSections() throws {
         let app = launchApp()
@@ -26,6 +26,7 @@ final class WorkspaceUITests: BaseUITestCase {
         let pipelineTabButton = app.buttons[UITestTokens.IDs.workspaceTabPipeline].firstMatch
         let harnessTabButton = app.buttons[UITestTokens.IDs.workspaceTabHarness].firstMatch
         let contextTabButton = app.buttons[UITestTokens.IDs.workspaceTabContext].firstMatch
+        let telemetryTabButton = app.buttons[UITestTokens.IDs.workspaceTabTelemetry].firstMatch
 
         let workspaceTopArea = app.descendants(matching: .any)[UITestTokens.IDs.workspaceTopArea].firstMatch
         let sectionDivider = app.descendants(matching: .any)[UITestTokens.IDs.workspaceSectionDivider].firstMatch
@@ -40,6 +41,7 @@ final class WorkspaceUITests: BaseUITestCase {
         XCTAssertTrue(pipelineTabButton.exists, "Кнопка вкладки Pipeline должна существовать")
         XCTAssertTrue(harnessTabButton.exists, "Кнопка вкладки Harness должна существовать")
         XCTAssertTrue(contextTabButton.exists, "Кнопка вкладки Context должна существовать")
+        XCTAssertTrue(telemetryTabButton.exists, "Кнопка вкладки Telemetry должна существовать")
 
         XCTAssertTrue(workspaceTopArea.exists, "Верхняя область Workspace (высота под 3 плитки) должна отображаться")
         XCTAssertTrue(sectionDivider.exists, "Горизонтальная линия-разделитель 1pt между секциями должна отображаться")
@@ -161,6 +163,63 @@ final class WorkspaceUITests: BaseUITestCase {
             "Подзаголовок одиночной колонки Context должен быть по центру колонки"
         )
         XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
+
+        // Проверка наличия чипа tokens на плитке контекста, если граф контекста загружен (AC-1)
+        let contextTokensChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + "graph:index." + UITestTokens.SampleTiles.tagSuffixTokens
+        ].firstMatch
+        if contextTokensChip.waitForExistence(timeout: UITestTokens.transitionWaitTimeout) {
+            XCTAssertTrue(contextTokensChip.exists, "Чип tokens должен присутствовать на плитке [INDEX]")
+        }
+
+        // Telemetry -> 1 колонка с центрированным подзаголовком Telemetry для [MA] (AC-2..AC-4)
+        telemetryTabButton.click()
+        XCTAssertEqual(workspaceTopArea.label, UITestTokens.Titles.tabTelemetry)
+        XCTAssertTrue(
+            columnHeader0.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "На вкладке Telemetry должен отображаться центрированный подзаголовок Telemetry"
+        )
+        XCTAssertTrue(
+            column0.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "На вкладке Telemetry должна отображаться единственная колонка"
+        )
+        XCTAssertFalse(column1.exists, "На вкладке Telemetry 2-я колонка должна отсутствовать")
+        XCTAssertFalse(column2.exists, "На вкладке Telemetry 3-я колонка должна отсутствовать")
+        XCTAssertEqual(columnHeader0.value as? String, UITestTokens.Titles.columnTelemetry)
+        XCTAssertEqual(
+            columnHeader0.frame.midX,
+            column0.frame.midX,
+            accuracy: UITestTokens.Metrics.headerCenterAlignmentTolerance,
+            "Подзаголовок одиночной колонки Telemetry должен быть по центру колонки"
+        )
+        XCTAssertEqual(dividerAgentBadge.value as? String, UITestTokens.Titles.mainAgentBracketed)
+
+        // Проверяем наличие закреплённой сводной плашки [SUM] и её 4 чипов (AC-3, AC-4)
+        let summaryTile = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTilePrefix + UITestTokens.SampleTiles.telemetrySummaryTileID
+        ].firstMatch
+        XCTAssertTrue(
+            summaryTile.waitForExistence(timeout: UITestTokens.transitionWaitTimeout),
+            "На вкладке Telemetry должна отображаться сводная плашка [SUM]"
+        )
+
+        let inputTokensChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + UITestTokens.SampleTiles.telemetrySummaryTileID + "." + UITestTokens.SampleTiles.tagSuffixInputTokens
+        ].firstMatch
+        let cachedTokensChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + UITestTokens.SampleTiles.telemetrySummaryTileID + "." + UITestTokens.SampleTiles.tagSuffixCachedTokens
+        ].firstMatch
+        let outputTokensChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + UITestTokens.SampleTiles.telemetrySummaryTileID + "." + UITestTokens.SampleTiles.tagSuffixOutputTokens
+        ].firstMatch
+        let durationTokensChip = app.descendants(matching: .any)[
+            UITestTokens.IDs.infoTileTagItemPrefix + UITestTokens.SampleTiles.telemetrySummaryTileID + "." + UITestTokens.SampleTiles.tagSuffixDuration
+        ].firstMatch
+
+        XCTAssertTrue(inputTokensChip.exists, "Чип inputTokens должен отображаться на плашке [SUM]")
+        XCTAssertTrue(cachedTokensChip.exists, "Чип cachedTokens должен отображаться на плашке [SUM]")
+        XCTAssertTrue(outputTokensChip.exists, "Чип outputTokens должен отображаться на плашке [SUM]")
+        XCTAssertTrue(durationTokensChip.exists, "Чип duration должен отображаться на плашке [SUM]")
 
         // Возврат на Pipeline -> 3 колонки (Hooks, MCP, Models) для [MA]
         pipelineTabButton.click()

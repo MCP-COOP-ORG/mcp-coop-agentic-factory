@@ -5,7 +5,7 @@ title: "Workspace Column Coordinator"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-09"
 superseded_by: null
 tags: ["workspace-column", "pipeline-harness-context", "info-tile-grid", "cognitive-modules", "checkout-selector", "context-tree"]
 source_files:
@@ -13,6 +13,7 @@ source_files:
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopColumn.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceAgentSession.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceContextTileTreeBuilder.swift"
+  - "agentic-factory/Features/Workspace/Models/WorkspaceTelemetryTileTreeBuilder.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceSampleTileCatalog.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceBottomControlBarView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceCheckoutSelectorView.swift"
@@ -26,6 +27,8 @@ source_files:
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+MCPConnectors.swift"
   - "agentic-factory/Features/Workspace/Views/WorkspaceView.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.token-telemetry"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"
@@ -90,6 +93,6 @@ relations:
 - **`WorkspaceBottomControlBarView` & `WorkspaceCheckoutSelectorView`** — Renders the `Local Checkout` / `Worktree` selector pill on the leading edge and `[Prompt | Terminal]` picker on the trailing edge.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-workspace-integrated-terminal]]
+- **Implements / Exposes:** [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-workspace-integrated-terminal]], [[con-runtime-token-telemetry]]
 - **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]], [[mod-core-components]], [[mod-core-runtime]], [[mod-feature-inspector]], [[mod-feature-agent-output]], [[mod-feature-prompt-composer]], [[mod-feature-workspace-terminal]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

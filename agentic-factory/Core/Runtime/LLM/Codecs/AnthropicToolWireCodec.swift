@@ -9,6 +9,18 @@ import Foundation
 
 /// Кодек формирования JSON-тела запроса и сборки потоковых блоков `tool_use` для протокола `.anthropicMessages` (`AC-3`).
 nonisolated public enum AnthropicToolWireCodec: Sendable {
+    private enum Tokens {
+        static let eventMessageStart = "message_start"
+        static let eventMessageDelta = "message_delta"
+        static let eventMessageStop = "message_stop"
+        static let messageKey = "message"
+        static let usageKey = "usage"
+        static let inputTokensKey = "input_tokens"
+        static let outputTokensKey = "output_tokens"
+        static let cacheReadInputTokensKey = "cache_read_input_tokens"
+        static let cacheCreationInputTokensKey = "cache_creation_input_tokens"
+    }
+
     private enum Keys {
         static let maxTokens = "max_tokens"
         static let system = "system"
@@ -146,6 +158,12 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
         }
 
         private var activeToolBlocksByIndex: [Int: PartialToolUse] = [:]
+        private var uncachedInputTokens: Int = 0
+        private var cacheReadInputTokens: Int = 0
+        private var cacheCreationInputTokens: Int = 0
+        private var outputTokens: Int = 0
+        private var hasUsageData: Bool = false
+        private var didEmitUsage: Bool = false
 
         public init() {}
 
@@ -155,6 +173,46 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
             let blockIndex = (json[AgentToolTokens.wireIndexKey] as? Int) ?? 0
 
             switch eventType {
+            case Tokens.eventMessageStart:
+                let messageDict = json[Tokens.messageKey] as? [String: Any]
+                let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any]) ?? (json[Tokens.usageKey] as? [String: Any])
+                if let usageDict {
+                    if let input = usageDict[Tokens.inputTokensKey] as? Int { uncachedInputTokens = input }
+                    if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int { cacheReadInputTokens = cacheRead }
+                    if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int { cacheCreationInputTokens = cacheCreation }
+                    if let output = usageDict[Tokens.outputTokensKey] as? Int { outputTokens = output }
+                    hasUsageData = true
+                }
+                return []
+
+            case Tokens.eventMessageDelta:
+                if let usageDict = json[Tokens.usageKey] as? [String: Any] {
+                    if let output = usageDict[Tokens.outputTokensKey] as? Int { outputTokens = output }
+                    if let input = usageDict[Tokens.inputTokensKey] as? Int { uncachedInputTokens = input }
+                    if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int { cacheReadInputTokens = cacheRead }
+                    if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int { cacheCreationInputTokens = cacheCreation }
+                    hasUsageData = true
+                }
+                return []
+
+            case Tokens.eventMessageStop:
+                if hasUsageData && !didEmitUsage {
+                    didEmitUsage = true
+                    let totalInputTokens = uncachedInputTokens + cacheReadInputTokens + cacheCreationInputTokens
+                    return [
+                        .usage(
+                            LLMTokenUsage(
+                                inputTokens: totalInputTokens,
+                                outputTokens: outputTokens,
+                                cacheReadInputTokens: cacheReadInputTokens,
+                                cacheCreationInputTokens: cacheCreationInputTokens,
+                                reasoningOutputTokens: 0
+                            )
+                        )
+                    ]
+                }
+                return []
+
             case Keys.contentBlockStartEvent:
                 if let block = json[Keys.contentBlock] as? [String: Any],
                    let blockType = block[AgentToolTokens.schemaTypeKey] as? String,
@@ -205,15 +263,31 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
 
         /// Финализирует незакрытые блоки `tool_use`, если поток завершился без `content_block_stop`.
         public mutating func flushFinishedToolCalls() -> [LLMStreamEvent] {
-            guard !activeToolBlocksByIndex.isEmpty else { return [] }
-            let sortedIndices = activeToolBlocksByIndex.keys.sorted()
             var events: [LLMStreamEvent] = []
-            for idx in sortedIndices {
-                guard let block = activeToolBlocksByIndex[idx] else { continue }
-                let resolvedArgs = block.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : block.argumentsJSON
-                events.append(.toolCall(AgentToolCall(id: block.id, toolName: block.name, argumentsJSON: resolvedArgs)))
+            if !activeToolBlocksByIndex.isEmpty {
+                let sortedIndices = activeToolBlocksByIndex.keys.sorted()
+                for idx in sortedIndices {
+                    guard let block = activeToolBlocksByIndex[idx] else { continue }
+                    let resolvedArgs = block.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : block.argumentsJSON
+                    events.append(.toolCall(AgentToolCall(id: block.id, toolName: block.name, argumentsJSON: resolvedArgs)))
+                }
+                activeToolBlocksByIndex.removeAll()
             }
-            activeToolBlocksByIndex.removeAll()
+            if hasUsageData && !didEmitUsage {
+                didEmitUsage = true
+                let totalInputTokens = uncachedInputTokens + cacheReadInputTokens + cacheCreationInputTokens
+                events.append(
+                    .usage(
+                        LLMTokenUsage(
+                            inputTokens: totalInputTokens,
+                            outputTokens: outputTokens,
+                            cacheReadInputTokens: cacheReadInputTokens,
+                            cacheCreationInputTokens: cacheCreationInputTokens,
+                            reasoningOutputTokens: 0
+                        )
+                    )
+                )
+            }
             return events
         }
     }

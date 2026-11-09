@@ -5,7 +5,7 @@ title: "Agent Runtime & Context Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-08"
+updated_at: "2026-11-09"
 superseded_by: null
 tags: ["agent-kernel", "react-loop", "sse-streaming", "context-graph-scanner", "harness-scanner", "hook-dispatcher", "coding-tools"]
 source_files:
@@ -18,6 +18,7 @@ source_files:
   - "agentic-factory/Core/Runtime/ContextGraph/TechStack/WorkspaceTechStackScanner.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/ContextGraphNodeParser.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/ContextGraphIntegrityValidator.swift"
+  - "agentic-factory/Core/Runtime/ContextGraph/ContextGraphTokenEstimator.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/ObsidianGraphBridgeService.swift"
   - "agentic-factory/Core/Runtime/ContextGraph/WorkspaceContextGraphScanner.swift"
   - "agentic-factory/Core/Runtime/Harness/WorkspaceHarnessScanner.swift"
@@ -61,6 +62,8 @@ source_files:
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+MCPConnectors.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+ExecutionEngine.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.token-telemetry"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"
@@ -120,6 +123,6 @@ relations:
 - **`SessionCatalogService` & `HookPipelineDispatcher`** — Project/session catalog manager and dual-contour hook pipeline running built-in Swift hooks alongside sandboxed external scripts.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]]
+- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]]
 - **Depends On:** [[mod-domain]], [[mod-core-sandbox]], [[mod-core-localization]], [[mod-system-harness]]
 - **Governed By:** [[dec-2026-11-02-runtime-sandbox-architecture]]

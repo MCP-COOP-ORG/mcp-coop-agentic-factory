@@ -77,12 +77,14 @@ enum UITestTokens {
         static let workspaceTabPipeline = "workspace.tab.pipeline"
         static let workspaceTabHarness = "workspace.tab.harness"
         static let workspaceTabContext = "workspace.tab.context"
+        static let workspaceTabTelemetry = "workspace.tab.telemetry"
 
         static let workspaceTopArea = "workspace.top.area"
         static let workspaceAgentsPanel = "workspace.top.agentsPanel"
         static let workspaceAgentsHeader = "workspace.top.agentsHeader"
         static let workspaceAgentsScrollView = "workspace.top.agentsScrollView"
         static let workspaceAgentsPanelDivider = "workspace.top.agentsDivider"
+        static let infoTilePrefix = "info.tile."
         static let infoTileTopAccessoryPrefix = "info.tile.topAccessory."
         static let infoTileTagItemPrefix = "info.tile.tag."
         static let workspaceAgentMain = "workspace.top.agent.MA"
@@ -355,11 +357,13 @@ enum UITestTokens {
         static let tabPipeline = "Pipeline"
         static let tabHarness = "Harness"
         static let tabContext = "Context"
+        static let tabTelemetry = "Telemetry"
         static let columnHooks = "Hooks"
         static let columnMCP = "MCP"
         static let columnModels = "Models"
         static let columnRulesAndSkills = "Rules / Skills"
         static let columnContext = "Context"
+        static let columnTelemetry = "Telemetry"
         static let tabLogs = "Logs"
         static let tabChanges = "Changes"
         static let tabArtifacts = "Artifacts"
@@ -403,6 +407,14 @@ enum UITestTokens {
         static let zeroMCPChipLabel = "MCP (0)"
         static let zeroModelsChipLabel = "Models (0)"
         static let preToolScriptsChipLabel = "Scripts (2)"
+
+        // Метки и суффиксы идентификаторов телеметрии (AC-3, AC-4) и аудита контекста (AC-1)
+        static let telemetrySummaryTileID = "MA_telemetry_summary"
+        static let tagSuffixTokens = "tokens"
+        static let tagSuffixInputTokens = "inputTokens"
+        static let tagSuffixCachedTokens = "cachedTokens"
+        static let tagSuffixOutputTokens = "outputTokens"
+        static let tagSuffixDuration = "duration"
     }
 
     enum RussianTitles {

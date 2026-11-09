@@ -14,11 +14,19 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
         static let moduleIndentationLevel = 1
         static let contractIndentationLevel = 2
         static let nodesLabel = "Nodes", filesLabel = "Files", symbolsLabel = "Symbols", relationsLabel = "Relations"
+        static let tagTokensLabel = "Tokens"
         static let layerPrefix = "Layer: ", updatedPrefix = "Updated: "
         static let issuesHeader = "\n\nIssues:\n• ", issueBullet = "\n• "
+        static let tokenAuditHeader = "\n\nToken Weight Audit:\n• "
         static let nodeSummarySep = ": ", symbolsSuffix = " symbols"
         static let openBracket = "[", closeBracketSpace = "] ", openParen = " (", closeParen = ")"
         static let newline = "\n", doubleNewline = "\n\n"
+        static let tokSuffix = " tok"
+        static let systemPromptHeaderPrefix = "System Prompt Header (<context_graph_index>): "
+        static let directIndexReadFilePrefix = "Direct index.md (read_file): "
+        static let directNodeReadFilePrefix = "Direct .md (read_file): "
+        static let fullGraphPrefix = "Full Graph (.md sum): "
+        static let graphSlicePrefix = "Graph Slice (query_context): "
     }
 
     public static func makeContextTiles(from snapshot: ContextGraphSnapshot) -> [InfoTileEntity] {
@@ -60,10 +68,17 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
             node.astSymbols.isEmpty ? nil : "\(Tokens.openBracket)\(node.kind.codeBadge)\(Tokens.closeBracketSpace)\(node.title)\(Tokens.nodeSummarySep)\(node.astSymbols.count)\(Tokens.symbolsSuffix)"
         }
         let stackDetails = snapshot.techStack.map(\.formattedChipLine)
+        let indexTokens = snapshot.indexMarkdownTokens > 0 ? snapshot.indexMarkdownTokens : rootNode.markdownTokens
+        let tokenDetails: [String] = [
+            "\(Tokens.systemPromptHeaderPrefix)\(snapshot.systemPromptIndexTokens)\(Tokens.tokSuffix)",
+            "\(Tokens.directIndexReadFilePrefix)\(indexTokens)\(Tokens.tokSuffix)",
+            "\(Tokens.fullGraphPrefix)\(snapshot.totalMarkdownTokens)\(Tokens.tokSuffix)"
+        ]
         let tags: [InfoTileTagItem] = [
             InfoTileTagItem(category: .modules, label: Tokens.nodesLabel, count: snapshot.orderedNodes.count, detailItems: nodeDetails),
             InfoTileTagItem(category: .files, label: Tokens.filesLabel, count: fileDetails.count, detailItems: fileDetails),
             InfoTileTagItem(category: .symbols, label: Tokens.symbolsLabel, count: snapshot.totalASTSymbolCount, detailItems: symbolDetails),
+            InfoTileTagItem(category: .tokens, label: Tokens.tagTokensLabel, valueText: AgentTelemetryTokens.formatCompactTokens(indexTokens), detailItems: tokenDetails),
             InfoTileTagItem(category: .resources, label: TechStackTokens.stackChipLabel, count: snapshot.techStack.count, detailItems: stackDetails)
         ]
         return InfoTileEntity(
@@ -76,7 +91,7 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
             topAccessory: rootNode.worstValidationStatus.map(InfoTileTopAccessory.status) ?? .icon(systemName: AppSymbols.checkmark),
             bottomAccessory: .info,
             tags: tags,
-            infoTooltip: makeTooltip(for: rootNode, techStack: snapshot.techStack),
+            infoTooltip: makeTooltip(for: rootNode, techStack: snapshot.techStack, tokenAuditLines: tokenDetails),
             indentationLevel: Tokens.rootIndentationLevel
         )
     }
@@ -85,10 +100,15 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
         let fileDetails = node.sourceFiles.map { file in
             node.missingSourceFiles.contains(file) ? "\(file)\(ContextGraphTokens.missingFileSuffix)" : file
         }
+        let tokenDetails: [String] = [
+            "\(Tokens.directNodeReadFilePrefix)\(node.markdownTokens)\(Tokens.tokSuffix)",
+            "\(Tokens.graphSlicePrefix)\(node.querySliceTokens)\(Tokens.tokSuffix)"
+        ]
         let tags: [InfoTileTagItem] = [
             InfoTileTagItem(category: .files, label: Tokens.filesLabel, count: node.sourceFiles.count, detailItems: fileDetails),
             InfoTileTagItem(category: .relations, label: Tokens.relationsLabel, count: node.relations.count, detailItems: node.relations.map(\.formattedTooltipLine)),
-            InfoTileTagItem(category: .symbols, label: Tokens.symbolsLabel, count: node.astSymbols.count, detailItems: node.astSymbols.map(\.formattedSignature))
+            InfoTileTagItem(category: .symbols, label: Tokens.symbolsLabel, count: node.astSymbols.count, detailItems: node.astSymbols.map(\.formattedSignature)),
+            InfoTileTagItem(category: .tokens, label: Tokens.tagTokensLabel, valueText: AgentTelemetryTokens.formatCompactTokens(node.markdownTokens), detailItems: tokenDetails)
         ]
         return InfoTileEntity(
             id: node.id,
@@ -100,16 +120,23 @@ nonisolated public enum WorkspaceContextTileTreeBuilder: Sendable {
             topAccessory: node.worstValidationStatus.map(InfoTileTopAccessory.status) ?? .icon(systemName: AppSymbols.checkmark),
             bottomAccessory: .info,
             tags: tags,
-            infoTooltip: makeTooltip(for: node),
+            infoTooltip: makeTooltip(for: node, tokenAuditLines: tokenDetails),
             indentationLevel: indentation
         )
     }
 
-    private static func makeTooltip(for node: ContextGraphNodeDescriptor, techStack: [TechStackItemDescriptor] = []) -> String {
+    private static func makeTooltip(
+        for node: ContextGraphNodeDescriptor,
+        techStack: [TechStackItemDescriptor] = [],
+        tokenAuditLines: [String] = []
+    ) -> String {
         var passport = "\(Tokens.openBracket)\(node.kind.codeBadge)\(Tokens.closeBracketSpace)\(node.title)\(Tokens.openParen)\(node.id)\(Tokens.closeParen)\(Tokens.newline)\(Tokens.layerPrefix)\(node.layer.rawValue)\(Tokens.newline)\(Tokens.updatedPrefix)\(node.updatedAt)"
         if !node.summaryText.isEmpty { passport += "\(Tokens.doubleNewline)\(node.summaryText)" }
         if !techStack.isEmpty {
             passport += "\(TechStackTokens.tooltipStackHeader)\(techStack.map(\.name).joined(separator: TechStackTokens.commaSeparator))"
+        }
+        if !tokenAuditLines.isEmpty {
+            passport += "\(Tokens.tokenAuditHeader)\(tokenAuditLines.joined(separator: Tokens.issueBullet))"
         }
         if !node.validationIssues.isEmpty {
             passport += "\(Tokens.issuesHeader)\(node.validationIssues.map(\.message).joined(separator: Tokens.issueBullet))"

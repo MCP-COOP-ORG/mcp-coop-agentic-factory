@@ -299,10 +299,11 @@ nonisolated public struct AgentToolResult: Codable, Sendable, Equatable, Hashabl
 
 // MARK: - Унифицированное событие потокового ответа LLM (LLMStreamEvent)
 
-/// Событие потокового ответа LLM: текстовый дельта-фрагмент либо собранный вызов инструмента (`AC-3`).
+/// Событие потокового ответа LLM: текстовый дельта-фрагмент, собранный вызов инструмента либо финальная сводка токенов (`AC-3`, `AC-5`).
 nonisolated public enum LLMStreamEvent: Sendable, Equatable, Hashable {
     case textDelta(String)
     case toolCall(AgentToolCall)
+    case usage(LLMTokenUsage)
 }
 
 // MARK: - Когнитивные инструменты маршрутизации графа ([THK] ⇄ [DEC] → [EXC] — SDD AC-2..AC-4)

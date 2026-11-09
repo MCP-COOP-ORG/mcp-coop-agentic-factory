@@ -37,7 +37,8 @@ nonisolated public struct CognitiveDecisionNodeRunner: Sendable {
         decisionChain: [LLMModelDescriptor],
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> CognitiveDecisionNodeOutcome {
         let promptText = CognitiveBranchContextStore.formatDecisionPrompt(from: arguments)
         var branchMessages = priorDecisionHistory
@@ -59,6 +60,7 @@ nonisolated public struct CognitiveDecisionNodeRunner: Sendable {
 
         let stepOutcome = await chainExecutor.executeStepWithFallback(
             actorTag: actorTag,
+            moduleKind: .decision,
             chain: decisionChain,
             messages: branchMessages,
             systemPrompt: decisionSystemPrompt,
@@ -66,7 +68,8 @@ nonisolated public struct CognitiveDecisionNodeRunner: Sendable {
             emitChunksToChat: false,
             onChunkEmitted: { _ in },
             onPartialStepReset: {},
-            onLogEmitted: onLogEmitted
+            onLogEmitted: onLogEmitted,
+            onStepTelemetryEmitted: onStepTelemetryEmitted
         )
 
         let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: nodeClock)

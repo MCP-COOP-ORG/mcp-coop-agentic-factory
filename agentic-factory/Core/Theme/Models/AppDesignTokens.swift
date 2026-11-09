@@ -46,13 +46,16 @@ nonisolated public enum AppSymbols {
     public static let tabPipeline = "point.3.connected.trianglepath.dotted"
     public static let tabHarness = "wrench.and.screwdriver"
     public static let tabContext = "square.stack.3d.up"
+    public static let tabTelemetry = "waveform.path.ecg"
+    public static let workspaceTabTelemetry = tabTelemetry
 
-    /// Иконки подзаголовков колонок в `Pipeline` (`Hooks`, `MCP`, `Models`), `Harness` (`Rules / Skills`, `MCP`, `Hooks`) и `Context` (`Context`).
+    /// Иконки подзаголовков колонок в `Pipeline` (`Hooks`, `MCP`, `Models`), `Harness` (`Rules / Skills`, `MCP`, `Hooks`), `Context` (`Context`) и `Telemetry` (`Telemetry`).
     public static let workspaceColumnHooks = "link"
     public static let workspaceColumnMCP = "server.rack"
     public static let workspaceColumnModels = "cpu.fill"
     public static let workspaceColumnRulesAndSkills = "slider.horizontal.3"
     public static let workspaceColumnContext = "square.stack.3d.up"
+    public static let workspaceColumnTelemetry = "waveform.path.ecg"
 
     // MARK: Универсальная информационная плитка (Info Tile: Pin, Grip, Info, Activity)
     public static let tilePinFilled = "pin.fill"
@@ -69,6 +72,10 @@ nonisolated public enum AppSymbols {
     public static let tileTagCommands = "command"
     public static let tileTagResources = "shippingbox.fill"
     public static let tileTagTokens = "number"
+    public static let tileTagInputTokens = "arrow.down.circle"
+    public static let tileTagCachedTokens = "bolt.horizontal.circle"
+    public static let tileTagOutputTokens = "arrow.up.circle"
+    public static let tileTagDuration = "clock"
     public static let tileTagRules = "checklist"
     public static let tileTagSuites = "checkmark.seal.fill"
     public static let tileTagFiles = "doc.text.fill"

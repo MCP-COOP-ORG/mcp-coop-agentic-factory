@@ -94,7 +94,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
         onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)? = nil,
-        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil
+        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> AgentReActLoopOutcome {
         let graphClock = ContinuousClock()
         let startTime = graphClock.now
@@ -138,6 +139,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
 
             let stepOutcome = await chainExecutor.executeStepWithFallback(
                 actorTag: actorTag,
+                moduleKind: .thinking,
                 chain: configuration.thinkingChain,
                 messages: branchStore.messages(for: .thinking),
                 systemPrompt: configuration.thinkingSystemPrompt,
@@ -155,7 +157,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                         CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
                         hasModifiedSnapshot
                     )
-                }
+                },
+                onStepTelemetryEmitted: onStepTelemetryEmitted
             )
 
             switch stepOutcome {
@@ -240,7 +243,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                                 decisionChain: activeDecisionChain,
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
-                                onLogEmitted: onLogEmitted
+                                onLogEmitted: onLogEmitted,
+                                onStepTelemetryEmitted: onStepTelemetryEmitted
                             )
 
                             switch decisionOutcome {
@@ -324,7 +328,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onCaptureFileCheckpoint: onCaptureFileCheckpoint,
-                                onLogEmitted: onLogEmitted
+                                onLogEmitted: onLogEmitted,
+                                onStepTelemetryEmitted: onStepTelemetryEmitted
                             )
 
                             switch execOutcome {

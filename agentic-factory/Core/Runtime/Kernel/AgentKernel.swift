@@ -61,6 +61,7 @@ public actor AgentKernel {
     private let sessionStore: any SessionEventStoring
     private let projectConfigStore: any ProjectConfigStoring
     public nonisolated let artifactStore: any SessionArtifactStoring
+    public nonisolated let telemetryStore: any SessionTelemetryStoring
     public nonisolated let catalogService: SessionCatalogService
     public nonisolated let eventBus: AgentEventBus
 
@@ -87,6 +88,7 @@ public actor AgentKernel {
         sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
         projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
+        telemetryStore: any SessionTelemetryStoring = JSONLTelemetryStore(),
         eventBus: AgentEventBus = AgentEventBus()
     ) {
         self.scratchProvider = scratchProvider
@@ -96,6 +98,7 @@ public actor AgentKernel {
         self.sessionStore = sessionStore
         self.projectConfigStore = projectConfigStore
         self.artifactStore = artifactStore
+        self.telemetryStore = telemetryStore
         self.catalogService = SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,
@@ -898,19 +901,25 @@ public actor AgentKernel {
             actorTag: actorTag
         )
 
+        var rolledBackTurnIDs: [UUID] = [eventID]
+        for event in removedEvents {
+            if case .userPromptSubmitted = event.payload {
+                if !rolledBackTurnIDs.contains(event.id) {
+                    rolledBackTurnIDs.append(event.id)
+                }
+            }
+        }
+
+        try? await telemetryStore.truncateStepRecords(
+            sessionID: authority.sessionID,
+            agentActor: actorTag,
+            removingTurnIDs: Set(rolledBackTurnIDs)
+        )
+
         if revertFileChanges {
             let rootURL = authority.rootDirectoryURL.standardizedFileURL
             let sessionDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
             let checkpointsBaseDir = sessionDir.appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
-
-            var rolledBackTurnIDs: [UUID] = [eventID]
-            for event in removedEvents {
-                if case .userPromptSubmitted = event.payload {
-                    if !rolledBackTurnIDs.contains(event.id) {
-                        rolledBackTurnIDs.append(event.id)
-                    }
-                }
-            }
 
             var earliestCheckpointsByPath: [String: TurnFileBackupEntry] = [:]
 
@@ -959,6 +968,30 @@ public actor AgentKernel {
 
         state = .ready(authority)
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+    }
+
+    // MARK: - Персистентная телеметрия расхода токенов (SDD AC-5, AC-6)
+
+    /// Персистентно сохраняет запись шага телеметрии в `telemetry-<agentCode>.jsonl` и глобальный `token-ledger.jsonl` (`AC-5`).
+    public func recordTelemetryStep(_ record: AgentTelemetryStepRecord) async throws {
+        try await telemetryStore.appendStepRecord(record)
+    }
+
+    /// Загружает сохранённые снимки телеметрии по всем агентам указанной сессии (`AC-6`).
+    public func loadSessionTelemetrySnapshots(
+        sessionID: UUID,
+        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+    ) async -> [AgentActorTag: AgentSessionTelemetrySnapshot] {
+        var result: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
+        for agent in agents {
+            let records = (try? await telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: agent)) ?? []
+            result[agent] = AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: sessionID,
+                agentActor: agent,
+                from: records
+            )
+        }
+        return result
     }
 
     @discardableResult

@@ -88,6 +88,10 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let blobFileExtension = "blob"
     public static let newlineByte: UInt8 = 0x0A
     public static let tempDirectoryPrefix = "mcp-coop-session-"
+    public static let telemetryDirectoryName = "telemetry"
+    public static let telemetryGlobalLedgerFileName = "token-ledger.jsonl"
+    public static let sessionTelemetryFilePrefix = "telemetry-"
+    public static let sessionTelemetryFileExtension = ".jsonl"
 
     // MARK: - Права доступа и числовые лимиты (Zero Magic Numbers)
 
@@ -316,6 +320,11 @@ nonisolated public enum SandboxTokens: Sendable {
         "\(agentEventsFilePrefix)\(actorTag.code).\(jsonlFileExtension)"
     }
 
+    /// Формирует имя файла журнала телеметрии токенов для указанного агента (`telemetry-MA.jsonl`, `telemetry-SA-1.jsonl`).
+    public static func sessionTelemetryFileName(for actorTag: AgentActorTag) -> String {
+        "\(sessionTelemetryFilePrefix)\(actorTag.code)\(sessionTelemetryFileExtension)"
+    }
+
     // MARK: - Каноническая иерархия ~/.mcp-coop/ и общие утилиты песочницы (100% DRY)
 
     /// Возвращает корневую скрытую директорию профиля `~/.mcp-coop` (или переопределённый путь для изолированных Unit/UI-тестов).
@@ -462,6 +471,35 @@ nonisolated public enum SandboxTokens: Sendable {
             .appendingPathComponent(sessionsFolderName, isDirectory: true)
     }
 
+    /// Возвращает корневую директорию глобального харнеса и профиля `~/.mcp-coop/`.
+    public static func defaultGlobalHarnessRootURL(
+        fileManager: FileManager = .default
+    ) -> URL {
+        userProfileRootURL()
+    }
+
+    /// Возвращает стандартную корневую директорию сессий `~/.mcp-coop/sessions`.
+    public static func defaultSessionsRootDirectoryURL(
+        fileManager: FileManager = .default
+    ) -> URL {
+        sessionsRootURL()
+    }
+
+    /// Возвращает директорию глобальной аналитической телеметрии `~/.mcp-coop/telemetry`.
+    public static func defaultTelemetryRootDirectoryURL(
+        fileManager: FileManager = .default
+    ) -> URL {
+        defaultGlobalHarnessRootURL(fileManager: fileManager).appendingPathComponent(telemetryDirectoryName, isDirectory: true)
+    }
+
+    /// Возвращает директорию глобальной аналитической телеметрии `~/.mcp-coop/telemetry`.
+    public static func telemetryRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(telemetryDirectoryName, isDirectory: true)
+    }
+
     /// Гарантированно инициализирует полную структуру директорий `~/.mcp-coop/` с правами `0o700`.
     public static func bootstrapUserProfileHierarchy(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -479,7 +517,8 @@ nonisolated public enum SandboxTokens: Sendable {
             sandboxProfilesRootURL(homeDirectoryURL: homeDirectoryURL),
             scratchRootURL(homeDirectoryURL: homeDirectoryURL),
             worktreesRootURL(homeDirectoryURL: homeDirectoryURL),
-            sessionsRootURL(homeDirectoryURL: homeDirectoryURL)
+            sessionsRootURL(homeDirectoryURL: homeDirectoryURL),
+            telemetryRootURL(homeDirectoryURL: homeDirectoryURL)
         ]
         for directoryURL in directories {
             try ensureOwnerOnlyDirectory(at: directoryURL, using: fileManager)

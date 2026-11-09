@@ -45,7 +45,8 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> CognitiveExecutionNodeOutcome {
         let promptText = CognitiveBranchContextStore.formatExecutionPrompt(from: arguments)
         var branchMessages = priorExecutionHistory
@@ -73,6 +74,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         for _ in 1...maxIterations {
             let stepOutcome = await chainExecutor.executeStepWithFallback(
                 actorTag: actorTag,
+                moduleKind: .execution,
                 chain: executionChain,
                 messages: branchMessages,
                 systemPrompt: executionSystemPrompt,
@@ -80,7 +82,8 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
                 emitChunksToChat: false,
                 onChunkEmitted: { _ in },
                 onPartialStepReset: {},
-                onLogEmitted: onLogEmitted
+                onLogEmitted: onLogEmitted,
+                onStepTelemetryEmitted: onStepTelemetryEmitted
             )
 
             switch stepOutcome {

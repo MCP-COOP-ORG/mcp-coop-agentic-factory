@@ -129,6 +129,12 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации графа контекста (`ContextGraphSnapshot`) с `WorkspaceViewModel` (`AC-1..AC-9`).
     public var onContextGraphDidChange: ((ContextGraphSnapshot) -> Void)?
 
+    /// Актуальные снимки телеметрии расхода токенов по каждому агенту активной сессии (`AC-2..AC-6`).
+    public private(set) var activeSessionTelemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
+
+    /// Колбэк синхронизации снимков телеметрии расхода токенов с `WorkspaceViewModel` (`AC-2..AC-6`).
+    public var onSessionTelemetryDidChange: (([AgentActorTag: AgentSessionTelemetrySnapshot], UUID) -> Void)?
+
     /// Колбэк изменения статуса потоковой генерации ответа для агента (`actorTag`, `isStreaming`, `failureStatus` — `AC-8`).
     public var onStreamingStateChanged: ((AgentActorTag, Bool, InfoTileStatus?) -> Void)?
 
@@ -296,6 +302,33 @@ public final class WorkspaceRuntimeCoordinator {
         onContextGraphDidChange?(scannedGraph)
     }
 
+    /// Перезагружает снимки телеметрии расхода токенов активной сессии из `JSONLTelemetryStore` и синхронизирует `WorkspaceViewModel` (`AC-2..AC-6`).
+    public func refreshActiveSessionTelemetry(activeRunningTurn: AgentTelemetryTurnSummary? = nil) async {
+        guard let sessionID = activeSessionID else {
+            activeSessionTelemetryByAgent = [:]
+            onSessionTelemetryDidChange?([:], UUID())
+            return
+        }
+        var snapshots = await kernel.loadSessionTelemetrySnapshots(
+            sessionID: sessionID,
+            agents: AgentActorTag.defaultWorkspaceAgents
+        )
+        if let activeRunningTurn {
+            let records = (try? await kernel.telemetryStore.loadStepRecords(
+                sessionID: sessionID,
+                agentActor: activeRunningTurn.agentActor
+            )) ?? []
+            snapshots[activeRunningTurn.agentActor] = AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: sessionID,
+                agentActor: activeRunningTurn.agentActor,
+                from: records,
+                activeRunningTurn: activeRunningTurn
+            )
+        }
+        activeSessionTelemetryByAgent = snapshots
+        onSessionTelemetryDidChange?(snapshots, sessionID)
+    }
+
     /// Возвращает канонический путь к Markdown-файлу узла графа контекста по его `nodeID` (`AC-8`).
     public func canonicalContextNodeFilePath(for nodeID: String) -> String? {
         activeContextGraph.resolveNode(matching: nodeID)?.canonicalFilePath
@@ -459,6 +492,7 @@ public final class WorkspaceRuntimeCoordinator {
                 defaultSceneStateConfiguration.inspectorSnapshot
             )
             refreshActiveSessionHarness()
+            await refreshActiveSessionTelemetry()
             onActiveAuthorityDidChange?(activeAuthority, projects)
             onSessionChangesReplaced?([])
             onSessionArtifactsReplaced?([])
@@ -661,6 +695,7 @@ public final class WorkspaceRuntimeCoordinator {
                 )
                 onSessionLogsReplaced?(updatedLogs)
             }
+            await refreshActiveSessionTelemetry()
             await refreshActiveSessionChanges()
             await refreshActiveSessionArtifacts()
             await refreshSidebarCatalog()
@@ -1300,6 +1335,7 @@ public final class WorkspaceRuntimeCoordinator {
         emittedLogRecords = logRecords
         onSessionLogsReplaced?(logRecords)
 
+        await refreshActiveSessionTelemetry()
         await refreshActiveSessionChanges()
         await refreshActiveSessionArtifacts()
         await refreshSidebarCatalog()

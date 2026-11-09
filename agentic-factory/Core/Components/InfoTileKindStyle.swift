@@ -14,7 +14,7 @@ extension InfoTileKind {
         case .agent: theme.statusInfo
         case .hook: theme.accentViolet
         case .mcp: theme.statusWarning
-        case .model: theme.accentTeal
+        case .model, .telemetry: theme.accentTeal
         case .skill: theme.statusSuccess
         case .context, .generic: theme.textSecondary
         }
@@ -35,6 +35,10 @@ extension InfoTileTagCategory {
         case .commands: AppSymbols.tileTagCommands
         case .resources: AppSymbols.tileTagResources
         case .tokens: AppSymbols.tileTagTokens
+        case .inputTokens: AppSymbols.tileTagInputTokens
+        case .cachedTokens: AppSymbols.tileTagCachedTokens
+        case .outputTokens: AppSymbols.tileTagOutputTokens
+        case .duration: AppSymbols.tileTagDuration
         case .rules: AppSymbols.tileTagRules
         case .suites: AppSymbols.tileTagSuites
         case .files: AppSymbols.tileTagFiles

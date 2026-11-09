@@ -455,6 +455,81 @@ nonisolated public struct LLMChatRequest: Sendable, Equatable, Hashable {
     }
 }
 
+/// Нормализованная статистика расхода токенов одного обращения к LLM по конвенциям OpenTelemetry GenAI (`SDD AC-4, AC-5`).
+nonisolated public struct LLMTokenUsage: Sendable, Equatable, Hashable, Codable {
+    /// Общее количество входных токенов (`uncached + cacheRead + cacheCreation`).
+    public let inputTokens: Int
+    /// Количество сгенерированных выходных токенов (включая `reasoningOutputTokens`, если провайдер включает их в `completion_tokens`).
+    public let outputTokens: Int
+    /// Количество входных токенов, прочитанных из кэша промпта (`cached_tokens` / `cache_read_input_tokens`).
+    public let cacheReadInputTokens: Int
+    /// Количество входных токенов, записанных в кэш промпта (`cache_creation_input_tokens`).
+    public let cacheCreationInputTokens: Int
+    /// Количество токенов внутреннего рассуждения (`reasoning_tokens`), если провайдер возвращает их отдельно.
+    public let reasoningOutputTokens: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case inputTokens = "input_tokens"
+        case outputTokens = "output_tokens"
+        case cacheReadInputTokens = "cache_read_input_tokens"
+        case cacheCreationInputTokens = "cache_creation_input_tokens"
+        case reasoningOutputTokens = "reasoning_output_tokens"
+    }
+
+    public init(
+        inputTokens: Int,
+        outputTokens: Int,
+        cacheReadInputTokens: Int = 0,
+        cacheCreationInputTokens: Int = 0,
+        reasoningOutputTokens: Int = 0
+    ) {
+        self.inputTokens = max(0, inputTokens)
+        self.outputTokens = max(0, outputTokens)
+        self.cacheReadInputTokens = max(0, cacheReadInputTokens)
+        self.cacheCreationInputTokens = max(0, cacheCreationInputTokens)
+        self.reasoningOutputTokens = max(0, reasoningOutputTokens)
+    }
+
+    /// Некешированный остаток входных токенов (`inputTokens - cacheRead - cacheCreation`).
+    public var uncachedInputTokens: Int {
+        max(0, inputTokens - cacheReadInputTokens - cacheCreationInputTokens)
+    }
+
+    /// Суммарное количество токенов шага (`inputTokens + outputTokens`).
+    public var totalTokens: Int {
+        inputTokens + outputTokens
+    }
+
+    /// Доля попадания в кэш входного контекста (`0.0 ... 1.0`).
+    public var cacheHitRate: Double {
+        guard inputTokens > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(cacheReadInputTokens) / Double(inputTokens)))
+    }
+
+    /// Процент попадания в кэш в целых процентах (`0 ... 100`).
+    public var cacheHitPercentage: Int {
+        Int((cacheHitRate * 100.0).rounded())
+    }
+
+    public static let zero = LLMTokenUsage(
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadInputTokens: 0,
+        cacheCreationInputTokens: 0,
+        reasoningOutputTokens: 0
+    )
+
+    public static func + (lhs: LLMTokenUsage, rhs: LLMTokenUsage) -> LLMTokenUsage {
+        LLMTokenUsage(
+            inputTokens: lhs.inputTokens + rhs.inputTokens,
+            outputTokens: lhs.outputTokens + rhs.outputTokens,
+            cacheReadInputTokens: lhs.cacheReadInputTokens + rhs.cacheReadInputTokens,
+            cacheCreationInputTokens: lhs.cacheCreationInputTokens + rhs.cacheCreationInputTokens,
+            reasoningOutputTokens: lhs.reasoningOutputTokens + rhs.reasoningOutputTokens
+        )
+    }
+}
+
 // MARK: - AC-6: Ошибки рантайма взаимодействия с LLM (LLMRuntimeError)
 
 /// Ошибки взаимодействия с LLM, определяющие необходимость переключения на следующий фолбэк в цепочке (`AC-6`).
