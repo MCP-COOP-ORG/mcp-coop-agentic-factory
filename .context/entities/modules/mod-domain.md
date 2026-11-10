@@ -43,6 +43,8 @@ source_files:
   - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
   - type: "EXPOSES"
+    target: "contract:runtime.agent-caching"
+  - type: "EXPOSES"
     target: "contract:runtime.token-telemetry"
   - type: "EXPOSES"
     target: "contract:runtime.mcp-connectors"

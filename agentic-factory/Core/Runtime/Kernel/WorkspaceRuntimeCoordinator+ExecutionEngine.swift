@@ -117,7 +117,8 @@ extension WorkspaceRuntimeCoordinator {
                     toolCallsEmittedCount: report.toolCallsEmittedCount,
                     ttftMilliseconds: report.ttftMilliseconds,
                     durationMilliseconds: report.durationMilliseconds,
-                    finishStatus: report.finishStatus
+                    finishStatus: report.finishStatus,
+                    cacheAnalytics: report.cacheAnalytics
                 )
                 try? await runtimeKernel.recordTelemetryStep(record)
                 await self?.refreshActiveSessionTelemetry(activeRunningTurn: activeRunningTurn)
@@ -280,7 +281,9 @@ extension WorkspaceRuntimeCoordinator {
             let loopRunner = AgentReActLoopRunner(
                 keychainStore: keychainStore,
                 llmClient: llmClient,
-                toolDispatcher: toolDispatcher
+                toolDispatcher: toolDispatcher,
+                promptCacheCoordinator: kernel.promptCacheCoordinator,
+                readCacheStore: kernel.readCacheStore
             )
             outcome = await loopRunner.run(
                 actorTag: actorTag,
@@ -336,7 +339,9 @@ extension WorkspaceRuntimeCoordinator {
             let graphRunner = AgentCognitiveGraphRunner(
                 keychainStore: keychainStore,
                 llmClient: llmClient,
-                toolDispatcher: toolDispatcher
+                toolDispatcher: toolDispatcher,
+                promptCacheCoordinator: kernel.promptCacheCoordinator,
+                readCacheStore: kernel.readCacheStore
             )
 
             outcome = await graphRunner.run(

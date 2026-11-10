@@ -60,13 +60,17 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         llmClient: any LLMStreamingClientProtocol,
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
+        readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         maxGraphTransitions: Int = AgentToolTokens.maxGraphTransitionsPerTurn,
         maxExecutionNodeIterations: Int = AgentToolTokens.maxExecutionNodeIterations
     ) {
         let sharedExecutor = CognitiveNodeChainExecutor(
             keychainStore: keychainStore,
             llmClient: llmClient,
-            toolDispatcher: toolDispatcher
+            toolDispatcher: toolDispatcher,
+            promptCacheCoordinator: promptCacheCoordinator,
+            readCacheStore: readCacheStore
         )
         self.chainExecutor = sharedExecutor
         self.decisionRunner = CognitiveDecisionNodeRunner(chainExecutor: sharedExecutor)
@@ -129,6 +133,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         let executionNodeTools: [AgentToolDefinition] = (toolContext != nil)
             ? (workspaceTools + configuration.mcpExecutionTools)
             : []
+        let resolvedSessionID = toolContext?.sessionID ?? UUID()
+        var liveContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
         for transitionIndex in 1...maxGraphTransitions {
             await onActiveModuleChanged?(.thinking)
@@ -138,12 +144,15 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
             let hasModifiedSnapshot = !allModifiedRelativePaths.isEmpty
 
             let stepOutcome = await chainExecutor.executeStepWithFallback(
+                sessionID: resolvedSessionID,
                 actorTag: actorTag,
                 moduleKind: .thinking,
                 chain: configuration.thinkingChain,
                 messages: branchStore.messages(for: .thinking),
                 systemPrompt: configuration.thinkingSystemPrompt,
                 tools: thinkingTools,
+                contextGraph: liveContextGraph,
+                branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .thinking),
                 priorAccumulatedResponse: priorResponseSnapshot,
                 canResetEntireMessageOnFailure: (transitionIndex == 1 && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty),
                 emitChunksToChat: true,
@@ -236,11 +245,14 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
 
                             await onActiveModuleChanged?(.decision)
                             let decisionOutcome = await decisionRunner.runDecisionNode(
+                                sessionID: resolvedSessionID,
                                 actorTag: actorTag,
                                 arguments: decisionArgs,
                                 priorDecisionHistory: branchStore.messages(for: .decision),
                                 decisionSystemPrompt: configuration.decisionSystemPrompt ?? configuration.thinkingSystemPrompt,
                                 decisionChain: activeDecisionChain,
+                                contextGraph: liveContextGraph,
+                                branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .decision),
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onLogEmitted: onLogEmitted,
@@ -315,6 +327,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
 
                             await onActiveModuleChanged?(.execution)
                             let execOutcome = await executionRunner.runExecutionNode(
+                                sessionID: resolvedSessionID,
                                 actorTag: actorTag,
                                 arguments: execArgs,
                                 priorExecutionHistory: branchStore.messages(for: .execution),
@@ -325,6 +338,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                                     moduleKind: .execution,
                                     isExecutionModuleActive: true
                                 ),
+                                branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .execution),
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onCaptureFileCheckpoint: onCaptureFileCheckpoint,
@@ -351,6 +365,13 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                                 executedSteps.append(contentsOf: nodeSteps)
                                 for path in report.modifiedFiles where !allModifiedRelativePaths.contains(path) {
                                     allModifiedRelativePaths.append(path)
+                                }
+                                if !report.modifiedFiles.isEmpty,
+                                   let toolContext,
+                                   toolContext.contextGraphMode.isEnabled {
+                                    liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
+                                        workspaceAuthority: toolContext.workspaceAuthority
+                                    )
                                 }
                                 branchStore.appendBranchExchange(
                                     module: .execution,
@@ -410,6 +431,12 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             executedSteps.append(completedStep)
                             for path in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(path) {
                                 allModifiedRelativePaths.append(path)
+                            }
+                            if !toolResult.modifiedRelativePaths.isEmpty,
+                               toolContext.contextGraphMode.isEnabled {
+                                liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
+                                    workspaceAuthority: toolContext.workspaceAuthority
+                                )
                             }
                             branchStore.append(LLMChatMessage.toolResult(toolResult), to: .thinking)
                         }

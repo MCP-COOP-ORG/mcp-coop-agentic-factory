@@ -4535,6 +4535,24 @@
           }
         }
       }
+    },
+    "telemetry.savedLocally.prefix" : {
+      "comment" : "Prefix for the single summary line of locally saved tokens across Contours #2–#5 in the Telemetry tile passport and Cached chip details",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved Locally (Contours #2–#5): "
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локально сэкономлено (Контуры #2–#5): "
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

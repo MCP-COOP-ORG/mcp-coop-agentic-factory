@@ -251,4 +251,121 @@ struct JSONLTelemetryStoreTests {
         #expect(otherSessionRecords.count == 1)
         #expect(otherSessionRecords.first?.id == recordOtherSession.id)
     }
+
+    // MARK: - 4. 5-Contour Cache Analytics JSONL Round-Trip & Legacy Backward Compatibility (SDD con-runtime-agent-caching AC-6)
+
+    @Test("AC-6: appendStepRecord persists full 5-contour cache_analytics in snake_case JSONL and loadStepRecords round-trips all fields")
+    func fiveContourCacheAnalyticsJSONLRoundTrip() async throws {
+        let tempRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: TestTokens.tempDirectoryPrefix)
+        defer { try? FileManager.default.removeItem(at: tempRootURL) }
+
+        let sessionsURL = tempRootURL.appendingPathComponent("sessions", isDirectory: true)
+        let telemetryURL = tempRootURL.appendingPathComponent("telemetry", isDirectory: true)
+        let store = JSONLTelemetryStore(sessionsRootURL: sessionsURL, telemetryRootURL: telemetryURL)
+
+        let sessionID = UUID()
+        let turnID = UUID()
+        let expectedAnalytics = AgentStepCacheAnalytics(
+            windowState: .hot,
+            cacheBustReason: .none,
+            prefixHash: "a1b2c3d4e5f6",
+            isSystemPromptPinned: true,
+            branchIsolatedSavedTokens: 450,
+            progressiveDisclosureSavedTokens: 2_100,
+            readCacheHitsCount: 2,
+            readCacheSavedTokens: 980,
+            compactionApplied: true,
+            compactedMessagesCount: 3,
+            compactionSavedTokens: 1_450
+        )
+        #expect(expectedAnalytics.totalLocallySavedTokens == 450 + 2_100 + 980 + 1_450)
+
+        let record = AgentTelemetryStepRecord(
+            projectName: TestTokens.testProjectName,
+            sessionID: sessionID,
+            turnID: turnID,
+            turnIndex: 1,
+            promptPreview: TestTokens.testPromptPreview,
+            stepIndex: 2,
+            agentActor: .mainAgent,
+            engineeringMode: .graph,
+            moduleKind: .execution,
+            providerKind: TestTokens.testProviderKind,
+            modelID: TestTokens.testModelID,
+            modelDisplayName: TestTokens.testModelDisplayName,
+            usage: LLMTokenUsage(
+                inputTokens: 2_400,
+                outputTokens: 320,
+                cacheReadInputTokens: 1_900,
+                cacheCreationInputTokens: 0,
+                reasoningOutputTokens: 0
+            ),
+            systemPromptTokens: 600,
+            declaredToolCount: 6,
+            toolCallsEmittedCount: 1,
+            ttftMilliseconds: 180,
+            durationMilliseconds: 940,
+            finishStatus: .completed,
+            cacheAnalytics: expectedAnalytics
+        )
+
+        try await store.appendStepRecord(record)
+
+        // 1. Проверяем наличие всех ключей snake_case 5-контурной аналитики в обоих JSONL-файлах
+        let sessionFileURL = store.sessionTelemetryFileURL(for: sessionID, agentActor: .mainAgent)
+        let ledgerFileURL = store.globalTelemetryLedgerFileURL()
+        let sessionJSONText = String(decoding: try Data(contentsOf: sessionFileURL), as: UTF8.self)
+        let ledgerJSONText = String(decoding: try Data(contentsOf: ledgerFileURL), as: UTF8.self)
+
+        for jsonText in [sessionJSONText, ledgerJSONText] {
+            #expect(jsonText.contains("\"cache_analytics\""))
+            #expect(jsonText.contains("\"window_state\":\"hot\""))
+            #expect(jsonText.contains("\"cache_bust_reason\":\"none\""))
+            #expect(jsonText.contains("\"prefix_hash\":\"a1b2c3d4e5f6\""))
+            #expect(jsonText.contains("\"is_system_prompt_pinned\":true"))
+            #expect(jsonText.contains("\"branch_isolated_saved_tokens\":450"))
+            #expect(jsonText.contains("\"progressive_disclosure_saved_tokens\":2100"))
+            #expect(jsonText.contains("\"read_cache_hits_count\":2"))
+            #expect(jsonText.contains("\"read_cache_saved_tokens\":980"))
+            #expect(jsonText.contains("\"compaction_applied\":true"))
+            #expect(jsonText.contains("\"compacted_messages_count\":3"))
+            #expect(jsonText.contains("\"compaction_saved_tokens\":1450"))
+        }
+
+        // 2. Загружаем записи обратно и сверяем полное совпадение и агрегацию по ходу и сессии
+        let loaded = try await store.loadStepRecords(sessionID: sessionID, agentActor: .mainAgent)
+        #expect(loaded.count == 1)
+        #expect(loaded[0].cacheAnalytics == expectedAnalytics)
+        #expect(loaded[0].cacheAnalytics.totalLocallySavedTokens == 4_980)
+
+        let snapshot = AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID,
+            agentActor: .mainAgent,
+            from: loaded
+        )
+        #expect(snapshot.totalLocallySavedTokens == 4_980)
+        #expect(snapshot.turns.first?.totalLocallySavedTokens == 4_980)
+    }
+
+    @Test("AC-6: Legacy JSONL record without cache_analytics field decodes cleanly with cacheAnalytics == .zero")
+    func legacyJSONLWithoutCacheAnalyticsDecodesWithZeroFallback() throws {
+        let baseRecord = Self.makeStepRecord(sessionID: UUID(), turnID: UUID())
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let fullData = try encoder.encode(baseRecord)
+
+        var jsonObject = try #require(try JSONSerialization.jsonObject(with: fullData) as? [String: Any])
+        jsonObject.removeValue(forKey: "cache_analytics")
+        #expect(jsonObject["cache_analytics"] == nil)
+
+        let legacyData = try JSONSerialization.data(withJSONObject: jsonObject)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(AgentTelemetryStepRecord.self, from: legacyData)
+        #expect(decoded.id == baseRecord.id)
+        #expect(decoded.cacheAnalytics == .zero)
+        #expect(decoded.cacheAnalytics.totalLocallySavedTokens == 0)
+        #expect(decoded.cacheAnalytics.windowState == .coldExpired)
+        #expect(decoded.cacheAnalytics.cacheBustReason == .none)
+    }
 }

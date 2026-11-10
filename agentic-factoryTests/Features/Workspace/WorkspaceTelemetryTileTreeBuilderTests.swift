@@ -379,4 +379,94 @@ struct WorkspaceTelemetryTileTreeBuilderTests {
         #expect(resetTiles.count == 1)
         #expect(resetTiles[0].codeBadge == "[SUM]")
     }
+
+    // MARK: - 5. 5-контурная аналитика и строка локальной экономии токенов (SDD con-runtime-agent-caching AC-6)
+
+    @Test("AC-6: 5-contour cache analytics preserves 4 chips and embeds localized Saved Locally summary in tooltip and Cached chip details")
+    func fiveContourCacheAnalyticsEmbedsSavedLocallySummary() {
+        let analytics = AgentStepCacheAnalytics(
+            windowState: .hot,
+            cacheBustReason: .none,
+            prefixHash: "a1b2c3d4e5f6",
+            isSystemPromptPinned: true,
+            branchIsolatedSavedTokens: 400,
+            progressiveDisclosureSavedTokens: 1_100,
+            readCacheSavedTokens: 300,
+            compactionApplied: true,
+            compactedMessagesCount: 1,
+            compactionSavedTokens: 700
+        )
+        #expect(analytics.totalLocallySavedTokens == 2_500)
+
+        let step = AgentTelemetryStepRecord(
+            id: TestTokens.step1UUID,
+            projectName: TestTokens.projectName,
+            sessionID: TestTokens.sessionUUID,
+            turnID: TestTokens.turnUUID,
+            turnIndex: 1,
+            promptPreview: TestTokens.promptText,
+            stepIndex: 1,
+            agentActor: .mainAgent,
+            engineeringMode: .graph,
+            moduleKind: .thinking,
+            providerKind: TestTokens.providerKind,
+            modelID: TestTokens.modelThinkingID,
+            modelDisplayName: TestTokens.modelThinkingName,
+            usage: LLMTokenUsage(inputTokens: 12_000, outputTokens: 600, cacheReadInputTokens: 9_000),
+            systemPromptTokens: 1_200,
+            declaredToolCount: 6,
+            toolCallsEmittedCount: 1,
+            ttftMilliseconds: 350,
+            durationMilliseconds: 1_400,
+            finishStatus: .completed,
+            cacheAnalytics: analytics
+        )
+
+        let turn = AgentTelemetryTurnSummary(
+            id: TestTokens.turnUUID,
+            turnIndex: 1,
+            promptPreview: TestTokens.promptText,
+            agentActor: .mainAgent,
+            engineeringMode: .graph,
+            isRunning: false,
+            steps: [step]
+        )
+        #expect(turn.totalLocallySavedTokens == 2_500)
+
+        let snapshot = AgentSessionTelemetrySnapshot(
+            sessionID: TestTokens.sessionUUID,
+            agentActor: .mainAgent,
+            turns: [turn]
+        )
+        #expect(snapshot.totalLocallySavedTokens == 2_500)
+
+        let tiles = WorkspaceTelemetryTileTreeBuilder.buildTiles(from: snapshot)
+        #expect(tiles.count == 3) // [SUM], [TURN], [THK]
+
+        let expectedSavedLine = "\(AppStrings.resolvedTelemetrySavedLocallyPrefix())2500 tok"
+
+        // 1. Уровень 0 [SUM]: ровно 4 чипа, строка локальной экономии в infoTooltip и в detailItems Cached-чипа
+        let sumTile = tiles[0]
+        #expect(sumTile.codeBadge == "[SUM]")
+        #expect(sumTile.tags.count == 4)
+        let sumCachedChip = sumTile.tags.first { $0.category == .cachedTokens }
+        #expect(sumCachedChip?.detailItems.contains(where: { $0.contains(expectedSavedLine) }) == true)
+        #expect(sumTile.infoTooltip?.contains(expectedSavedLine) == true)
+
+        // 2. Уровень 1 [TURN]: ровно 4 чипа, строка локальной экономии в infoTooltip и в detailItems Cached-чипа
+        let turnTile = tiles[1]
+        #expect(turnTile.codeBadge == "[TURN]")
+        #expect(turnTile.tags.count == 4)
+        let turnCachedChip = turnTile.tags.first { $0.category == .cachedTokens }
+        #expect(turnCachedChip?.detailItems.contains(where: { $0.contains(expectedSavedLine) }) == true)
+        #expect(turnTile.infoTooltip?.contains(expectedSavedLine) == true)
+
+        // 3. Уровень 2 [THK]: ровно 4 чипа, строка локальной экономии в infoTooltip и в detailItems Cached-чипа
+        let thkTile = tiles[2]
+        #expect(thkTile.codeBadge == "[THK]")
+        #expect(thkTile.tags.count == 4)
+        let thkCachedChip = thkTile.tags.first { $0.category == .cachedTokens }
+        #expect(thkCachedChip?.detailItems.contains(where: { $0.contains(expectedSavedLine) }) == true)
+        #expect(thkTile.infoTooltip?.contains(expectedSavedLine) == true)
+    }
 }

@@ -1032,6 +1032,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
 
         revertedPathsBySession[authority.sessionID, default: []].insert(fileItem.relativePath)
+        kernel.readCacheStore.invalidateFile(sessionID: authority.sessionID, relativePath: fileItem.relativePath)
         let logMsg = AppStrings.runtimeChangesFileReverted(relativePath: fileItem.relativePath)
         try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
         refreshActiveSessionContextGraph()
@@ -1064,6 +1065,7 @@ public final class WorkspaceRuntimeCoordinator {
         for item in filesToRevert {
             revertedPathsBySession[authority.sessionID, default: []].insert(item.relativePath)
         }
+        kernel.readCacheStore.invalidateSession(authority.sessionID)
         let logMsg = AppStrings.runtimeChangesAllFilesReverted(count: revertedCount)
         try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
         refreshActiveSessionContextGraph()

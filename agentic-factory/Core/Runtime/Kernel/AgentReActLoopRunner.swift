@@ -51,12 +51,16 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         llmClient: any LLMStreamingClientProtocol,
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
+        readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         maxIterations: Int? = nil
     ) {
         self.chainExecutor = CognitiveNodeChainExecutor(
             keychainStore: keychainStore,
             llmClient: llmClient,
-            toolDispatcher: toolDispatcher
+            toolDispatcher: toolDispatcher,
+            promptCacheCoordinator: promptCacheCoordinator,
+            readCacheStore: readCacheStore
         )
         self.toolDispatcher = toolDispatcher
         self.systemHarnessProvider = systemHarnessProvider
@@ -101,6 +105,8 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             blueprint: blueprint
         ) ?? []
         let hasSeparateExecutionChain = !executionChain.isEmpty && (executionChain != thinkingChain)
+        let resolvedSessionID = toolContext?.sessionID ?? UUID()
+        var liveContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
         for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex...effectiveMaxIterations {
             let (activeModule, activeChain) = resolveStepModuleAndChain(
@@ -119,12 +125,14 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             let hasModifiedPathsSnapshot = !allModifiedRelativePaths.isEmpty
 
             let stepResult = await chainExecutor.executeStepWithFallback(
+                sessionID: resolvedSessionID,
                 actorTag: actorTag,
                 moduleKind: activeModule,
                 chain: activeChain,
                 messages: conversationMessages,
                 systemPrompt: systemPrompt,
                 tools: activeTools,
+                contextGraph: liveContextGraph,
                 priorAccumulatedResponse: priorResponseSnapshot,
                 canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty),
                 emitChunksToChat: true,
@@ -231,6 +239,12 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
                     for modifiedPath in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
                         allModifiedRelativePaths.append(modifiedPath)
+                    }
+                    if !toolResult.modifiedRelativePaths.isEmpty,
+                       toolContext.contextGraphMode.isEnabled {
+                        liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
+                            workspaceAuthority: toolContext.workspaceAuthority
+                        )
                     }
 
                     await onTurnCheckpointUpdated?(

@@ -5,7 +5,7 @@ title: "Workspace Column Coordinator"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-09"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["workspace-column", "pipeline-harness-context", "info-tile-grid", "cognitive-modules", "checkout-selector", "context-tree"]
 source_files:
@@ -27,6 +27,8 @@ source_files:
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+MCPConnectors.swift"
   - "agentic-factory/Features/Workspace/Views/WorkspaceView.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.agent-caching"
   - type: "IMPLEMENTS"
     target: "contract:runtime.token-telemetry"
   - type: "IMPLEMENTS"

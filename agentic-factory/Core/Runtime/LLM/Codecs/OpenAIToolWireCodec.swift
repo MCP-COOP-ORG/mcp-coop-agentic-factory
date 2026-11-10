@@ -46,10 +46,26 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
     public static func encodeRequestBody(for request: LLMChatRequest) throws -> Data {
         var messagesArray: [[String: Any]] = []
 
-        if let systemPrompt = request.systemPrompt?.trimmedNonEmpty {
+        let isExplicitBreakpointEnabled = request.cacheHints?.isExplicitBreakpointEnabled ?? true
+        let shouldInjectOpenRouter = isExplicitBreakpointEnabled
+            && LLMPromptCacheWirePolicy.shouldInjectOpenRouterCacheControl(for: request.model)
+
+        if let trimmedSystem = request.systemPrompt?.trimmedNonEmpty {
+            let systemContent: Any
+            if shouldInjectOpenRouter {
+                systemContent = [
+                    [
+                        AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
+                        AgentCacheTokens.textBlockKey: trimmedSystem,
+                        AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                    ]
+                ]
+            } else {
+                systemContent = trimmedSystem
+            }
             messagesArray.append([
                 AgentToolTokens.wireRoleKey: AgentToolTokens.wireSystemRole,
-                AgentToolTokens.wireContentKey: systemPrompt
+                AgentToolTokens.wireContentKey: systemContent
             ])
         }
 
@@ -120,6 +136,32 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
             }
         }
 
+        // Инъекция точки останова KV-кеша на последний блок последнего сообщения для моделей Anthropic/Gemini через OpenRouter (Контур #1, SDD AC-1)
+        if shouldInjectOpenRouter, !messagesArray.isEmpty {
+            let lastIndex = messagesArray.count - 1
+            var lastMessage = messagesArray[lastIndex]
+            let role = lastMessage[AgentToolTokens.wireRoleKey] as? String
+            if role == AgentToolTokens.wireUserRole || role == AgentToolTokens.wireAssistantRole {
+                if let text = lastMessage[AgentToolTokens.wireContentKey] as? String, !text.isEmpty {
+                    lastMessage[AgentToolTokens.wireContentKey] = [
+                        [
+                            AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
+                            AgentCacheTokens.textBlockKey: text,
+                            AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                        ]
+                    ]
+                    messagesArray[lastIndex] = lastMessage
+                } else if var parts = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]], !parts.isEmpty {
+                    let lastPartIndex = parts.count - 1
+                    var lastPart = parts[lastPartIndex]
+                    lastPart[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                    parts[lastPartIndex] = lastPart
+                    lastMessage[AgentToolTokens.wireContentKey] = parts
+                    messagesArray[lastIndex] = lastMessage
+                }
+            }
+        }
+
         var body: [String: Any] = [
             AgentToolTokens.wireModelKey: request.model.modelIdentifier,
             AgentToolTokens.wireStreamKey: true,
@@ -127,11 +169,18 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
             AgentToolTokens.wireMessagesKey: messagesArray
         ]
 
-        if !request.tools.isEmpty {
-            body[AgentToolTokens.wireToolsKey] = request.tools.map { encodeToolDefinition($0) }
+        // Маршрутизация на закреплённые GPU-воркеры OpenAI через prompt_cache_key (Контур #1, SDD AC-1)
+        if LLMPromptCacheWirePolicy.shouldInjectOpenAIPromptCacheKey(for: request.model, cacheHints: request.cacheHints) {
+            body[AgentCacheTokens.promptCacheKeyField] = request.cacheHints?.promptCacheKey
         }
 
-        return try JSONSerialization.data(withJSONObject: body)
+        // Каноническая сортировка инструментов для предотвращения инвалидации байтового префикса (Контур #1, SDD AC-1)
+        let sortedTools = LLMPromptCacheWirePolicy.canonicalSortedTools(request.tools)
+        if !sortedTools.isEmpty {
+            body[AgentToolTokens.wireToolsKey] = sortedTools.map { encodeToolDefinition($0) }
+        }
+
+        return try LLMPromptCacheWirePolicy.serializeCanonicalJSON(body)
     }
 
     private static func encodeToolDefinition(_ definition: AgentToolDefinition) -> [String: Any] {

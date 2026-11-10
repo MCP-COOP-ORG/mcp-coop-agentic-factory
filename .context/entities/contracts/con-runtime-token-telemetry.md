@@ -5,7 +5,7 @@ title: "Agent Token Telemetry & Context Audit"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-11-09"
-updated_at: "2026-11-09"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["token-telemetry", "otel-genai", "prompt-caching", "context-token-audit", "jsonl-ledger"]
 source_files:

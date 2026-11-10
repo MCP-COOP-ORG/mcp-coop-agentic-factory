@@ -27,6 +27,7 @@ nonisolated public struct CognitiveStepTelemetryReport: Sendable, Equatable {
     public let ttftMilliseconds: Int
     public let durationMilliseconds: Int
     public let finishStatus: AgentTelemetryStepFinishStatus
+    public let cacheAnalytics: AgentStepCacheAnalytics
 
     public init(
         actorTag: AgentActorTag,
@@ -40,7 +41,8 @@ nonisolated public struct CognitiveStepTelemetryReport: Sendable, Equatable {
         toolCallsEmittedCount: Int,
         ttftMilliseconds: Int,
         durationMilliseconds: Int,
-        finishStatus: AgentTelemetryStepFinishStatus
+        finishStatus: AgentTelemetryStepFinishStatus,
+        cacheAnalytics: AgentStepCacheAnalytics = .zero
     ) {
         self.actorTag = actorTag
         self.moduleKind = moduleKind
@@ -54,6 +56,7 @@ nonisolated public struct CognitiveStepTelemetryReport: Sendable, Equatable {
         self.ttftMilliseconds = max(0, ttftMilliseconds)
         self.durationMilliseconds = max(0, durationMilliseconds)
         self.finishStatus = finishStatus
+        self.cacheAnalytics = cacheAnalytics
     }
 }
 
@@ -66,25 +69,35 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
     private let toolDispatcher: any AgentToolDispatching
+    public let promptCacheCoordinator: BranchPromptCacheCoordinator
+    public let readCacheStore: ToolOutputReadCacheStore
 
     public init(
         keychainStore: any LLMKeychainStoring,
         llmClient: any LLMStreamingClientProtocol,
-        toolDispatcher: any AgentToolDispatching = AgentToolDispatcher()
+        toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
+        promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
+        readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore()
     ) {
         self.keychainStore = keychainStore
         self.llmClient = llmClient
         self.toolDispatcher = toolDispatcher
+        self.promptCacheCoordinator = promptCacheCoordinator
+        self.readCacheStore = readCacheStore
     }
 
     /// Выполняет одиночный потоковый запрос к цепочке моделей `chain` с автоматическим фолбэком при сетевых, квотных или ключевых ошибках (`SDD AC-7`).
     public func executeStepWithFallback(
+        sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
         moduleKind: AgentModelModuleKind = .thinking,
         chain: [LLMModelDescriptor],
         messages: [LLMChatMessage],
         systemPrompt: String?,
         tools: [AgentToolDefinition],
+        contextGraph: ContextGraphSnapshot = .empty,
+        branchIsolatedSavedTokens: Int = 0,
+        progressiveDisclosureSavedTokens: Int? = nil,
         priorAccumulatedResponse: String = "",
         canResetEntireMessageOnFailure: Bool = false,
         emitChunksToChat: Bool = true,
@@ -94,7 +107,58 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         onStreamingCheckpoint: (@Sendable (String) async -> Void)? = nil,
         onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> CognitiveSingleStepOutcome {
-        let systemPromptTokens = systemPrompt.map { HarnessRuleParser.estimateTokens(for: $0) } ?? 0
+        let branchKey = ReadCacheBranchKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+
+        // 1. Контур #1: Подготовка префикса с 5-минутной заморозкой systemPrompt и расчётом <context_graph_delta>
+        let prefixPrep = promptCacheCoordinator.prepareStepPrefix(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            moduleKind: moduleKind,
+            candidateSystemPrompt: systemPrompt,
+            tools: tools,
+            contextGraph: contextGraph
+        )
+        let effectiveSystemPrompt = prefixPrep.effectiveSystemPrompt
+        let systemPromptTokens = effectiveSystemPrompt.map { HarnessRuleParser.estimateTokens(for: $0) } ?? 0
+
+        // 2. Применяем ранее замаскированные паспорта этой ветки (чтобы префикс оставался неизменным на горячем окне)
+        let preMaskedMessages = readCacheStore.applyExistingCompactedPassports(to: messages, branchKey: branchKey)
+
+        // 3. Контур #5: Маскирование старых тяжёлых tool_result на остывшем кеше или при переполнении окна (> 96K токенов)
+        let compactionResult = CacheAwareContextCompactor.compactIfNeeded(
+            messages: preMaskedMessages,
+            systemPrompt: effectiveSystemPrompt,
+            windowState: prefixPrep.windowState,
+            shouldRunColdCacheCompaction: prefixPrep.shouldRunColdCacheCompaction
+        )
+        if compactionResult.compactionApplied {
+            readCacheStore.rememberCompactedPassports(from: compactionResult.messages, branchKey: branchKey)
+            readCacheStore.invalidateBranchOnCommandOrCompaction(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                moduleKind: moduleKind
+            )
+        }
+
+        // 4. Инъекция <context_graph_delta> в хвост последнего сообщения при горячем кеше и изменившемся графе .context/
+        let effectiveMessages = BranchPromptCacheCoordinator.appendingContextDeltaIfNeeded(
+            prefixPrep.contextGraphDeltaBlock,
+            to: compactionResult.messages
+        )
+
+        // 5. Формирование Wire-хинтов кеширования (prompt_cache_key + prefixSignatureHash + cache_control)
+        let cacheHints = LLMPromptCacheWirePolicy.makeCacheHints(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            moduleKind: moduleKind,
+            systemPrompt: effectiveSystemPrompt,
+            tools: tools
+        )
+
+        // 6. Извлечение накопленной экономии Контура #4 (SHA-256 Read Cache) с предыдущего шага ветки
+        let consumedReadMetrics = readCacheStore.consumePendingReadMetricsAndAdvanceStep(branchKey: branchKey)
+        let resolvedProgressiveSaved = progressiveDisclosureSavedTokens
+            ?? max(0, contextGraph.totalMarkdownTokens - contextGraph.systemPromptIndexTokens)
 
         for (index, model) in chain.enumerated() {
             let startMessage = await MainActor.run {
@@ -119,9 +183,10 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                 let request = LLMChatRequest(
                     model: model,
                     apiKey: apiKey,
-                    messages: messages,
-                    systemPrompt: systemPrompt,
-                    tools: tools
+                    messages: effectiveMessages,
+                    systemPrompt: effectiveSystemPrompt,
+                    tools: tools,
+                    cacheHints: cacheHints
                 )
 
                 var stepText = ""
@@ -172,13 +237,33 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                 }
 
                 let resolvedUsage = capturedUsage ?? Self.estimateFallbackUsage(
-                    messages: messages,
+                    messages: effectiveMessages,
                     systemPromptTokens: systemPromptTokens,
                     tools: tools,
                     outputText: stepText,
                     toolCalls: stepToolCalls
                 )
                 let finishStatus: AgentTelemetryStepFinishStatus = stepToolCalls.isEmpty ? .completed : .toolCalls
+                let resolvedBustReason: AgentCacheBustReason = if index > 0 {
+                    .modelFallback
+                } else if compactionResult.compactionApplied && prefixPrep.cacheBustReason == .none {
+                    .compactionApplied
+                } else {
+                    prefixPrep.cacheBustReason
+                }
+                let stepCacheAnalytics = AgentStepCacheAnalytics(
+                    windowState: prefixPrep.windowState,
+                    cacheBustReason: resolvedBustReason,
+                    prefixHash: cacheHints.prefixSignatureHash,
+                    isSystemPromptPinned: prefixPrep.isSystemPromptPinned,
+                    branchIsolatedSavedTokens: branchIsolatedSavedTokens,
+                    progressiveDisclosureSavedTokens: resolvedProgressiveSaved,
+                    readCacheHitsCount: consumedReadMetrics.hitsCount,
+                    readCacheSavedTokens: consumedReadMetrics.savedTokens,
+                    compactionApplied: compactionResult.compactionApplied,
+                    compactedMessagesCount: compactionResult.compactedMessagesCount,
+                    compactionSavedTokens: compactionResult.savedTokens
+                )
 
                 await onStepTelemetryEmitted?(
                     CognitiveStepTelemetryReport(
@@ -193,7 +278,8 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                         toolCallsEmittedCount: stepToolCalls.count,
                         ttftMilliseconds: ttftMs,
                         durationMilliseconds: durationMs,
-                        finishStatus: finishStatus
+                        finishStatus: finishStatus,
+                        cacheAnalytics: stepCacheAnalytics
                     )
                 )
 
@@ -224,11 +310,25 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                 } else {
                     let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
                     let fallbackUsage = Self.estimateFallbackUsage(
-                        messages: messages,
+                        messages: effectiveMessages,
                         systemPromptTokens: systemPromptTokens,
                         tools: tools,
                         outputText: "",
                         toolCalls: []
+                    )
+                    let resolvedBustReason: AgentCacheBustReason = index > 0 ? .modelFallback : prefixPrep.cacheBustReason
+                    let stepCacheAnalytics = AgentStepCacheAnalytics(
+                        windowState: prefixPrep.windowState,
+                        cacheBustReason: resolvedBustReason,
+                        prefixHash: cacheHints.prefixSignatureHash,
+                        isSystemPromptPinned: prefixPrep.isSystemPromptPinned,
+                        branchIsolatedSavedTokens: branchIsolatedSavedTokens,
+                        progressiveDisclosureSavedTokens: resolvedProgressiveSaved,
+                        readCacheHitsCount: consumedReadMetrics.hitsCount,
+                        readCacheSavedTokens: consumedReadMetrics.savedTokens,
+                        compactionApplied: compactionResult.compactionApplied,
+                        compactedMessagesCount: compactionResult.compactedMessagesCount,
+                        compactionSavedTokens: compactionResult.savedTokens
                     )
                     await onStepTelemetryEmitted?(
                         CognitiveStepTelemetryReport(
@@ -243,7 +343,8 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                             toolCallsEmittedCount: 0,
                             ttftMilliseconds: durationMs,
                             durationMilliseconds: durationMs,
-                            finishStatus: Task.isCancelled ? .cancelled : .failed
+                            finishStatus: Task.isCancelled ? .cancelled : .failed,
+                            cacheAnalytics: stepCacheAnalytics
                         )
                     )
                     let failedMessage = await MainActor.run {
@@ -259,7 +360,7 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         return .failure(errorMessage: noModelMsg)
     }
 
-    /// Выполняет одиночный вызов кодинг-инструмента рабочей области с захватом файлового чекпоинта, расчётом `+N/-M` диффа и публикацией шага в UI (`100% DRY`).
+    /// Выполняет одиночный вызов кодинг-инструмента рабочей области с захватом файлового чекпоинта, расчётом `+N/-M` диффа, дедупликацией Контура #4 по `SHA-256` и публикацией шага в UI (`100% DRY`).
     public func executeWorkspaceToolCall(
         call: AgentToolCall,
         toolContext: AgentToolExecutionContext,
@@ -313,6 +414,14 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
             diffStat = ConversationContentParser.computeLineDiffStat(oldText: oldContent, newText: newContent)
         }
 
+        let effectiveResult = applyContour4ReadCacheOrInvalidation(
+            call: call,
+            resolvedToolKind: resolvedToolKind,
+            targetPath: targetPath,
+            rawResult: outcome.result,
+            toolContext: toolContext
+        )
+
         let completedStep = ConversationAgentStepItem(
             id: stepID,
             kind: processKind,
@@ -321,7 +430,7 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
             filePath: isFileTool ? targetPath : nil,
             diffStat: diffStat,
             durationMilliseconds: toolDurationMs,
-            status: outcome.result.isError ? .failed : .succeeded,
+            status: effectiveResult.isError ? .failed : .succeeded,
             detailContent: outcome.result.content
         )
         await onStepCompleted?(completedStep)
@@ -330,7 +439,113 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
             await onLogEmitted(log)
         }
 
-        return (outcome.result, completedStep)
+        return (effectiveResult, completedStep)
+    }
+
+    // MARK: - Внутренняя координация Контуров #4 и #5 (SHA-256 Read Cache & Invalidation)
+
+    private func applyContour4ReadCacheOrInvalidation(
+        call: AgentToolCall,
+        resolvedToolKind: AgentToolKind?,
+        targetPath: String?,
+        rawResult: AgentToolResult,
+        toolContext: AgentToolExecutionContext
+    ) -> AgentToolResult {
+        guard !rawResult.isError else { return rawResult }
+        let sessionID = toolContext.sessionID
+        let actorTag = toolContext.actorTag
+        let moduleKind = toolContext.activeModuleKind ?? .thinking
+        let branchKey = ReadCacheBranchKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+
+        switch resolvedToolKind {
+        case .readFile:
+            let args = (try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON)) ?? [:]
+            let rawPath = (args[AgentToolTokens.pathParam] as? String) ?? targetPath ?? ""
+            let startLine = args[AgentToolTokens.startLineParam] as? Int
+            let endLine = args[AgentToolTokens.endLineParam] as? Int
+            let targetKey = ToolOutputReadCacheStore.makeReadFileTargetKey(
+                path: rawPath,
+                startLine: startLine,
+                endLine: endLine
+            )
+            let stepIndex = readCacheStore.currentStepIndex(for: branchKey)
+            let dedup = readCacheStore.deduplicateIfUnchanged(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                moduleKind: moduleKind,
+                stepIndex: stepIndex,
+                toolName: call.toolName,
+                targetKey: targetKey,
+                freshOutput: rawResult.content
+            )
+            if dedup.wasCacheHit {
+                readCacheStore.recordReadCacheHit(branchKey: branchKey, savedTokens: dedup.savedTokens)
+                return AgentToolResult(
+                    toolCallID: rawResult.toolCallID,
+                    toolName: rawResult.toolName,
+                    content: dedup.output,
+                    isError: false,
+                    modifiedRelativePaths: rawResult.modifiedRelativePaths
+                )
+            }
+            return rawResult
+
+        case .queryContext:
+            let args = (try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON)) ?? [:]
+            let query = (args[AgentToolTokens.nodeIDParam] as? String)
+                ?? (args[AgentToolTokens.queryParam] as? String)
+                ?? targetPath
+                ?? ""
+            let depth = args[AgentToolTokens.depthParam] as? Int
+            let includeAST = args[AgentToolTokens.includeASTParam] as? Bool
+            let targetKey = ToolOutputReadCacheStore.makeQueryContextTargetKey(
+                query: query,
+                depth: depth,
+                includeAST: includeAST
+            )
+            let stepIndex = readCacheStore.currentStepIndex(for: branchKey)
+            let dedup = readCacheStore.deduplicateIfUnchanged(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                moduleKind: moduleKind,
+                stepIndex: stepIndex,
+                toolName: call.toolName,
+                targetKey: targetKey,
+                freshOutput: rawResult.content
+            )
+            if dedup.wasCacheHit {
+                readCacheStore.recordReadCacheHit(branchKey: branchKey, savedTokens: dedup.savedTokens)
+                return AgentToolResult(
+                    toolCallID: rawResult.toolCallID,
+                    toolName: rawResult.toolName,
+                    content: dedup.output,
+                    isError: false,
+                    modifiedRelativePaths: rawResult.modifiedRelativePaths
+                )
+            }
+            return rawResult
+
+        case .writeFile, .editFile:
+            var invalidatedPaths = Set(rawResult.modifiedRelativePaths)
+            if let targetPath, !targetPath.isEmpty {
+                invalidatedPaths.insert(targetPath)
+            }
+            for path in invalidatedPaths {
+                readCacheStore.invalidateFile(sessionID: sessionID, relativePath: path)
+            }
+            return rawResult
+
+        case .runCommand:
+            readCacheStore.invalidateBranchOnCommandOrCompaction(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                moduleKind: moduleKind
+            )
+            return rawResult
+
+        case .searchCodebase, .none:
+            return rawResult
+        }
     }
 
     // MARK: - Helpers

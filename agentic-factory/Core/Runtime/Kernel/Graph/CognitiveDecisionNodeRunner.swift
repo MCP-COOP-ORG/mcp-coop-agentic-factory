@@ -30,11 +30,14 @@ nonisolated public struct CognitiveDecisionNodeRunner: Sendable {
 
     /// Выполняет консультацию в узле `[DEC]` с отображением шага `.cognitiveNode(.decision)` в таймлайне чата.
     public func runDecisionNode(
+        sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
         arguments: ConsultDecisionToolArguments,
         priorDecisionHistory: [LLMChatMessage],
         decisionSystemPrompt: String?,
         decisionChain: [LLMModelDescriptor],
+        contextGraph: ContextGraphSnapshot = .empty,
+        branchIsolatedSavedTokens: Int = 0,
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
@@ -59,12 +62,15 @@ nonisolated public struct CognitiveDecisionNodeRunner: Sendable {
         let startTime = nodeClock.now
 
         let stepOutcome = await chainExecutor.executeStepWithFallback(
+            sessionID: sessionID,
             actorTag: actorTag,
             moduleKind: .decision,
             chain: decisionChain,
             messages: branchMessages,
             systemPrompt: decisionSystemPrompt,
             tools: [],
+            contextGraph: contextGraph,
+            branchIsolatedSavedTokens: branchIsolatedSavedTokens,
             emitChunksToChat: false,
             onChunkEmitted: { _ in },
             onPartialStepReset: {},

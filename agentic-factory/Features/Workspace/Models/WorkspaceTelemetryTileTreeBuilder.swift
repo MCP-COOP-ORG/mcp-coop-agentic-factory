@@ -78,6 +78,7 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makeSummaryTile(from snapshot: AgentSessionTelemetrySnapshot) -> InfoTileEntity {
         let totalUsage = snapshot.totalUsage
+        let locallySaved = snapshot.totalLocallySavedTokens
         let totalDuration = snapshot.totalDurationMilliseconds
         let formattedDuration = AgentTelemetryTokens.formatDuration(milliseconds: totalDuration)
 
@@ -116,8 +117,16 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
                 isSpinning: snapshot.isAnyTurnRunning
             ),
             bottomAccessory: .info,
-            tags: makeTokenUsageTags(from: totalUsage, trailingTag: trailingTag),
-            infoTooltip: makePassport(headerLines: headerLines, usage: totalUsage),
+            tags: makeTokenUsageTags(
+                from: totalUsage,
+                locallySavedTokens: locallySaved,
+                trailingTag: trailingTag
+            ),
+            infoTooltip: makePassport(
+                headerLines: headerLines,
+                usage: totalUsage,
+                locallySavedTokens: locallySaved
+            ),
             indentationLevel: Tokens.rootIndentationLevel
         )
     }
@@ -126,6 +135,7 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makeTurnTile(from turn: AgentTelemetryTurnSummary) -> InfoTileEntity {
         let turnUsage = turn.aggregatedUsage
+        let locallySaved = turn.totalLocallySavedTokens
         let formattedDuration = AgentTelemetryTokens.formatDuration(milliseconds: turn.totalDurationMilliseconds)
         let modeTitle = turn.engineeringMode.rawValue.capitalized
 
@@ -163,8 +173,16 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
                 isSpinning: turn.isRunning
             ),
             bottomAccessory: .info,
-            tags: makeTokenUsageTags(from: turnUsage, trailingTag: trailingTag),
-            infoTooltip: makePassport(headerLines: headerLines, usage: turnUsage),
+            tags: makeTokenUsageTags(
+                from: turnUsage,
+                locallySavedTokens: locallySaved,
+                trailingTag: trailingTag
+            ),
+            infoTooltip: makePassport(
+                headerLines: headerLines,
+                usage: turnUsage,
+                locallySavedTokens: locallySaved
+            ),
             indentationLevel: Tokens.turnIndentationLevel
         )
     }
@@ -173,6 +191,7 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makeStepTile(from step: AgentTelemetryStepRecord) -> InfoTileEntity {
         let usage = step.usage
+        let locallySaved = step.cacheAnalytics.totalLocallySavedTokens
         let formattedTTFT = AgentTelemetryTokens.formatDuration(milliseconds: step.ttftMilliseconds)
         let formattedDuration = AgentTelemetryTokens.formatDuration(milliseconds: step.durationMilliseconds)
         let speedText = AgentTelemetryTokens.formatTokensPerSecond(
@@ -231,8 +250,16 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
             isActive: false,
             topAccessory: topAccessory,
             bottomAccessory: .info,
-            tags: makeTokenUsageTags(from: usage, trailingTag: trailingTag),
-            infoTooltip: makePassport(headerLines: headerLines, usage: usage),
+            tags: makeTokenUsageTags(
+                from: usage,
+                locallySavedTokens: locallySaved,
+                trailingTag: trailingTag
+            ),
+            infoTooltip: makePassport(
+                headerLines: headerLines,
+                usage: usage,
+                locallySavedTokens: locallySaved
+            ),
             indentationLevel: Tokens.stepIndentationLevel
         )
     }
@@ -241,8 +268,11 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makeTokenUsageTags(
         from usage: LLMTokenUsage,
+        locallySavedTokens: Int,
         trailingTag: InfoTileTagItem
     ) -> [InfoTileTagItem] {
+        let savedLocallyPrefix = AppStrings.resolvedTelemetrySavedLocallyPrefix()
+        let safeLocallySaved = max(0, locallySavedTokens)
         let inputDetails: [String] = [
             "\(Tokens.totalInputPrefix)\(usage.inputTokens)\(Tokens.tokSuffix)",
             "\(Tokens.uncachedInputPrefix)\(usage.uncachedInputTokens)\(Tokens.tokSuffix)",
@@ -252,7 +282,8 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
         let cachedDetails: [String] = [
             "\(Tokens.cacheHitRatePrefix)\(usage.cacheHitPercentage)\(AgentTelemetryTokens.percentSuffix)",
             "\(Tokens.cacheReadPrefix)\(usage.cacheReadInputTokens)\(Tokens.tokSuffix)",
-            "\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)"
+            "\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)",
+            "\(savedLocallyPrefix)\(safeLocallySaved)\(Tokens.tokSuffix)"
         ]
         let outputDetails: [String] = [
             "\(Tokens.outputTokensPrefix)\(usage.outputTokens)\(Tokens.tokSuffix)",
@@ -288,9 +319,12 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
 
     private static func makePassport(
         headerLines: [String],
-        usage: LLMTokenUsage
+        usage: LLMTokenUsage,
+        locallySavedTokens: Int
     ) -> String {
         let bullet = InfoTileSyntaxTokens.tooltipBulletPrefix
+        let savedLocallyPrefix = AppStrings.resolvedTelemetrySavedLocallyPrefix()
+        let safeLocallySaved = max(0, locallySavedTokens)
         let usageLines: [String] = [
             "",
             Tokens.tokenUsageHeader,
@@ -299,6 +333,7 @@ nonisolated public enum WorkspaceTelemetryTileTreeBuilder: Sendable {
             "\(bullet)\(Tokens.uncachedInputPrefix)\(usage.uncachedInputTokens)\(Tokens.tokSuffix)",
             "\(bullet)\(Tokens.cacheReadPrefix)\(usage.cacheReadInputTokens)\(Tokens.tokSuffix) (\(usage.cacheHitPercentage)\(AgentTelemetryTokens.percentSuffix))",
             "\(bullet)\(Tokens.cacheWritePrefix)\(usage.cacheCreationInputTokens)\(Tokens.tokSuffix)",
+            "\(bullet)\(savedLocallyPrefix)\(safeLocallySaved)\(Tokens.tokSuffix)",
             "\(bullet)\(Tokens.outputTokensPrefix)\(usage.outputTokens)\(Tokens.tokSuffix)",
             "\(bullet)\(Tokens.reasoningTokensPrefix)\(usage.reasoningOutputTokens)\(Tokens.tokSuffix)"
         ]

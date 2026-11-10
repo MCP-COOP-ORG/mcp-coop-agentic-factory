@@ -35,6 +35,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
 
     /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)` и всех вложенных файловых шагов.
     public func runExecutionNode(
+        sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
         arguments: DelegateExecutionToolArguments,
         priorExecutionHistory: [LLMChatMessage],
@@ -42,6 +43,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         executionChain: [LLMModelDescriptor],
         workspaceTools: [AgentToolDefinition],
         toolContext: AgentToolExecutionContext?,
+        branchIsolatedSavedTokens: Int = 0,
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
@@ -70,15 +72,20 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         var nodeExecutedSteps: [ConversationAgentStepItem] = []
 
         let activeTools = (toolContext != nil) ? workspaceTools : []
+        let resolvedSessionID = toolContext?.sessionID ?? sessionID
+        let resolvedContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
         for _ in 1...maxIterations {
             let stepOutcome = await chainExecutor.executeStepWithFallback(
+                sessionID: resolvedSessionID,
                 actorTag: actorTag,
                 moduleKind: .execution,
                 chain: executionChain,
                 messages: branchMessages,
                 systemPrompt: executionSystemPrompt,
                 tools: activeTools,
+                contextGraph: resolvedContextGraph,
+                branchIsolatedSavedTokens: branchIsolatedSavedTokens,
                 emitChunksToChat: false,
                 onChunkEmitted: { _ in },
                 onPartialStepReset: {},

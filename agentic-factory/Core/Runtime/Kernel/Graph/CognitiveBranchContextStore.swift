@@ -55,6 +55,17 @@ nonisolated public struct CognitiveBranchContextStore: Sendable, Equatable {
         append(LLMChatMessage(role: .agent, content: responseText), to: module)
     }
 
+    /// Вычисляет количество токенов в остальных когнитивных ветках, которые были отсечены изоляцией от `activeModule` (Контур #2 — `SDD con-runtime-agent-caching AC-3`).
+    public func isolatedSavedTokens(excluding activeModule: AgentModelModuleKind) -> Int {
+        var total = 0
+        for (module, branchMessages) in messagesByModule where module != activeModule {
+            for message in branchMessages {
+                total += HarnessRuleParser.estimateTokens(for: message.content)
+            }
+        }
+        return total
+    }
+
     // MARK: - Детерминированное форматирование пакетов делегирования и парсинг ответов (Zero Magic)
 
     /// Формирует текст запроса для ветки `[DEC]` из аргументов `consult_decision`.

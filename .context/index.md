@@ -79,3 +79,4 @@ relations:
 - [[con-runtime-cognitive-state-graph]] — Cognitive State-Graph (`[THK] ⇄ [DEC] → [EXC]`), 3 isolated memory branches, rotating model tile spinners, and `Loop` vs `Graph` engineering mode switcher.
 - [[con-runtime-mcp-connectors]] — Official `modelcontextprotocol/swift-sdk` client runtime, streaming `Seatbelt` transport, `Keychain` / `OAuth 2.1 + PKCE`, `ToolAnnotations` cognitive routing, `Progressive Disclosure`, and `Connectors` UX.
 - [[con-runtime-token-telemetry]] — End-to-end LLM token telemetry, `.context/` progressive disclosure token weight audit, 3-level `Telemetry` tile hierarchy, and dual-write OTel GenAI `JSONL` ledger.
+- [[con-runtime-agent-caching]] — 5-contour agent caching architecture (`Server Prefix KV Cache`, `Branch Isolation`, `Progressive Disclosure`, `SHA-256 Read Cache`, and `Cache-Aware Observation Masking Compaction`) and two-tier cache analytics (`UI` vs `JSONL`).

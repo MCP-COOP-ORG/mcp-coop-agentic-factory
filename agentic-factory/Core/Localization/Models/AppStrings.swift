@@ -750,6 +750,25 @@ public enum AppStrings {
     nonisolated public static let telemetryTagTurnsLabel = "Turns"
     nonisolated public static let telemetryTagStepsLabel = "Steps"
     nonisolated public static let telemetryTagModelLabel = "Model"
+    nonisolated public static let telemetrySavedLocallyPrefixEN = "Saved Locally (Contours #2–#5): "
+    nonisolated public static let telemetrySavedLocallyPrefixRU = "Локально сэкономлено (Контуры #2–#5): "
+
+    public static var telemetrySavedLocallyPrefix: String {
+        LanguageManager.shared.localized(
+            "telemetry.savedLocally.prefix",
+            defaultValue: telemetrySavedLocallyPrefixEN,
+            comment: "Prefix for the single summary line of locally saved tokens across Contours #2–#5 in the Telemetry tile passport and Cached chip details"
+        )
+    }
+
+    nonisolated public static func resolvedTelemetrySavedLocallyPrefix() -> String {
+        if Thread.isMainThread {
+            return MainActor.assumeIsolated {
+                telemetrySavedLocallyPrefix
+            }
+        }
+        return telemetrySavedLocallyPrefixEN
+    }
 
     // MARK: Модули моделей пайплайна и поповер выбора ([THK] / [DEC] / [EXC] — AC-1, AC-4)
     public static var workspaceModelNotConnectedTitle: String {

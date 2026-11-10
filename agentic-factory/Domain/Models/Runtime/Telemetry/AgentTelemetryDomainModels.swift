@@ -127,6 +127,166 @@ nonisolated public enum AgentTelemetryTokens: Sendable {
     }
 }
 
+// MARK: - Константы и модели 5-контурной системы кеширования (SDD con-runtime-agent-caching / Zero Magic)
+
+nonisolated public enum AgentCacheTokens: Sendable {
+    /// Стандартное 5-минутное окно жизни горячего серверного префиксного KV-кеша (`300` секунд).
+    public static let hotCacheTTLSeconds: TimeInterval = 300.0
+    /// Порог оценки входных токенов ветки (`80%` от рабочего окна `120K`), при превышении которого запускается Контур #5 даже на горячем кеше.
+    public static let compactionTokenThreshold = 96_000
+    /// Количество последних сообщений диалога, которые никогда не затрагиваются маскированием Контура #5.
+    public static let protectedRecentMessagesCount = 6
+    /// Минимальная длина `tool_result` в символах (`~300` токенов), начиная с которой старое наблюдение подлежит маскированию в Контуре #5.
+    public static let minMaskingContentCharacters = 1_200
+    /// Длина короткого `SHA-256` дайджеста в паспортах дедупликации и компакции.
+    public static let shortHashPrefixLength = 12
+    /// Количество начальных строк вывода команды в превью Контура #5.
+    public static let previewHeadLinesCount = 3
+    /// Количество финальных строк вывода команды в превью Контура #5.
+    public static let previewTailLinesCount = 5
+
+    // Wire-ключи Контура #1
+    public static let cacheControlKey = "cache_control"
+    public static let cacheControlTypeKey = "type"
+    public static let cacheControlEphemeralValue = "ephemeral"
+    public static let promptCacheKeyField = "prompt_cache_key"
+    public static let textBlockTypeValue = "text"
+    public static let textBlockKey = "text"
+    public static let keySeparator = ":"
+    public static let openRouterAnthropicPrefix = "anthropic/"
+    public static let openRouterClaudeSubstring = "claude"
+    public static let openRouterGooglePrefix = "google/"
+    public static let openRouterGeminiSubstring = "gemini"
+
+    // Теги и шаблоны Контуров #1, #4, #5
+    public static let contextGraphDeltaOpenTag = "<context_graph_delta>"
+    public static let contextGraphDeltaCloseTag = "</context_graph_delta>"
+    public static let readCacheStubPrefix = "[Cached unchanged (sha256: "
+    public static let readCacheStubMiddle = ") — identical content already in context from step #"
+    public static let readCacheStubSuffix = "]"
+    public static let compactedPrefix = "[Compacted "
+    public static let compactedSuffix = "]"
+
+    /// Формирует детерминированную заглушку Контура #4 при совпадении `SHA-256` с более ранним шагом.
+    public static func makeReadCacheStub(shortHash: String, stepIndex: Int) -> String {
+        "\(readCacheStubPrefix)\(shortHash)\(readCacheStubMiddle)\(stepIndex)\(readCacheStubSuffix)"
+    }
+
+    /// Формирует детерминированный паспорт Контура #5 для замаскированного чтения файла.
+    public static func makeCompactedReadFilePassport(path: String, shortHash: String, lineCount: Int) -> String {
+        "\(compactedPrefix)read_file: \(path) (sha256: \(shortHash), \(lineCount) lines) — call read_file again if exact code is needed\(compactedSuffix)"
+    }
+
+    /// Формирует детерминированный паспорт Контура #5 для замаскированного вывода терминальной команды.
+    public static func makeCompactedCommandPassport(lineCount: Int, headPreview: String, tailPreview: String) -> String {
+        "\(compactedPrefix)run_command output (\(lineCount) lines) — head/tail preview:\n\(headPreview)\n...\n\(tailPreview)\(compactedSuffix)"
+    }
+
+    /// Формирует детерминированный паспорт Контура #5 для замаскированного результата инструмента (`query_context`, `search_codebase` и др.).
+    public static func makeCompactedGenericToolPassport(toolName: String, originalTokens: Int) -> String {
+        "\(compactedPrefix)\(toolName) result (\(originalTokens) tok) — re-query if needed\(compactedSuffix)"
+    }
+
+    /// Оборачивает компактную дельту графа `.context/` для добавления в хвост сообщения при замороженном `systemPrompt` (`AC-2`).
+    public static func makeContextGraphDeltaBlock(summaryLines: [String]) -> String {
+        let body = summaryLines.joined(separator: "\n")
+        return "\(contextGraphDeltaOpenTag)\n\(body)\n\(contextGraphDeltaCloseTag)"
+    }
+}
+
+/// Состояние температурного окна серверного префиксного кеша Контура #1 (`AC-2`).
+nonisolated public enum AgentCacheWindowState: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+    case hot = "hot"
+    case coldExpired = "cold_expired"
+}
+
+/// Причина сброса или обновления серверного префиксного кеша Контура #1 (`AC-2`, `AC-6`).
+nonisolated public enum AgentCacheBustReason: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+    case none = "none"
+    case coldStart = "cold_start"
+    case ttlExpired = "ttl_expired"
+    case systemPromptRefreshed = "system_prompt_refreshed"
+    case toolsChanged = "tools_changed"
+    case compactionApplied = "compaction_applied"
+    case modelFallback = "model_fallback"
+}
+
+/// Полная 5-контурная аналитика кеширования одного шага LLM для записи в `JSONL` и расчёта сводной локальной экономии (`SDD con-runtime-agent-caching AC-1..AC-6`).
+nonisolated public struct AgentStepCacheAnalytics: Codable, Sendable, Equatable, Hashable {
+    /// Контур #1: состояние 5-минутного окна серверного кеша (`hot` / `cold_expired`).
+    public let windowState: AgentCacheWindowState
+    /// Контур #1: причина инвалидации префикса на данном шаге (`none`, если префикс сохранён).
+    public let cacheBustReason: AgentCacheBustReason
+    /// Контур #1: короткий `SHA-256` дайджест канонического префикса (`systemPrompt + sorted tools`).
+    public let prefixHash: String
+    /// Контур #1: флаг заморозки `systemPrompt` в рамках 5-минутного горячего окна.
+    public let isSystemPromptPinned: Bool
+    /// Контур #2: количество токенов соседних когнитивных веток (`[THK]/[DEC]/[EXC]`), отсечённых изоляцией ветки.
+    public let branchIsolatedSavedTokens: Int
+    /// Контур #3: количество токенов `.context/` и `MCP`-схем, сэкономленных за счёт Progressive Disclosure.
+    public let progressiveDisclosureSavedTokens: Int
+    /// Контур #4: количество срабатываний детерминированного `SHA-256` Read Cache (`read_file` / `query_context`) на этом шаге.
+    public let readCacheHitsCount: Int
+    /// Контур #4: количество токенов, сэкономленных за счёт замены дублирующихся чтений на `SHA-256` заглушку.
+    public let readCacheSavedTokens: Int
+    /// Контур #5: применялось ли маскирование старых наблюдений (`Observation Masking`) перед отправкой этого шага.
+    public let compactionApplied: Bool
+    /// Контур #5: количество замаскированных сообщений `tool_result` на этом шаге.
+    public let compactedMessagesCount: Int
+    /// Контур #5: количество токенов, сэкономленных за счёт маскирования старых `tool_result`.
+    public let compactionSavedTokens: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case windowState = "window_state"
+        case cacheBustReason = "cache_bust_reason"
+        case prefixHash = "prefix_hash"
+        case isSystemPromptPinned = "is_system_prompt_pinned"
+        case branchIsolatedSavedTokens = "branch_isolated_saved_tokens"
+        case progressiveDisclosureSavedTokens = "progressive_disclosure_saved_tokens"
+        case readCacheHitsCount = "read_cache_hits_count"
+        case readCacheSavedTokens = "read_cache_saved_tokens"
+        case compactionApplied = "compaction_applied"
+        case compactedMessagesCount = "compacted_messages_count"
+        case compactionSavedTokens = "compaction_saved_tokens"
+    }
+
+    public init(
+        windowState: AgentCacheWindowState = .coldExpired,
+        cacheBustReason: AgentCacheBustReason = .none,
+        prefixHash: String = "",
+        isSystemPromptPinned: Bool = false,
+        branchIsolatedSavedTokens: Int = 0,
+        progressiveDisclosureSavedTokens: Int = 0,
+        readCacheHitsCount: Int = 0,
+        readCacheSavedTokens: Int = 0,
+        compactionApplied: Bool = false,
+        compactedMessagesCount: Int = 0,
+        compactionSavedTokens: Int = 0
+    ) {
+        self.windowState = windowState
+        self.cacheBustReason = cacheBustReason
+        self.prefixHash = prefixHash
+        self.isSystemPromptPinned = isSystemPromptPinned
+        self.branchIsolatedSavedTokens = max(0, branchIsolatedSavedTokens)
+        self.progressiveDisclosureSavedTokens = max(0, progressiveDisclosureSavedTokens)
+        self.readCacheHitsCount = max(0, readCacheHitsCount)
+        self.readCacheSavedTokens = max(0, readCacheSavedTokens)
+        self.compactionApplied = compactionApplied
+        self.compactedMessagesCount = max(0, compactedMessagesCount)
+        self.compactionSavedTokens = max(0, compactionSavedTokens)
+    }
+
+    /// Суммарное количество токенов, сэкономленных локальными контурами рантайма (`Контуры #2 + #3 + #4 + #5`), для вывода одной строкой в паспорте `i` (`AC-6`).
+    public var totalLocallySavedTokens: Int {
+        branchIsolatedSavedTokens
+            + progressiveDisclosureSavedTokens
+            + readCacheSavedTokens
+            + compactionSavedTokens
+    }
+
+    public static let zero = AgentStepCacheAnalytics()
+}
+
 // MARK: - Статус завершения шага LLM (Finish Status)
 
 nonisolated public enum AgentTelemetryStepFinishStatus: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
@@ -164,6 +324,7 @@ nonisolated public struct AgentTelemetryStepRecord: Identifiable, Codable, Senda
     public let ttftMilliseconds: Int
     public let durationMilliseconds: Int
     public let finishStatus: AgentTelemetryStepFinishStatus
+    public let cacheAnalytics: AgentStepCacheAnalytics
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
@@ -189,6 +350,7 @@ nonisolated public struct AgentTelemetryStepRecord: Identifiable, Codable, Senda
         case ttftMilliseconds = "ttft_ms"
         case durationMilliseconds = "duration_ms"
         case finishStatus = "finish_status"
+        case cacheAnalytics = "cache_analytics"
     }
 
     public init(
@@ -214,7 +376,8 @@ nonisolated public struct AgentTelemetryStepRecord: Identifiable, Codable, Senda
         toolCallsEmittedCount: Int,
         ttftMilliseconds: Int,
         durationMilliseconds: Int,
-        finishStatus: AgentTelemetryStepFinishStatus
+        finishStatus: AgentTelemetryStepFinishStatus,
+        cacheAnalytics: AgentStepCacheAnalytics = .zero
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -239,6 +402,35 @@ nonisolated public struct AgentTelemetryStepRecord: Identifiable, Codable, Senda
         self.ttftMilliseconds = max(0, ttftMilliseconds)
         self.durationMilliseconds = max(0, durationMilliseconds)
         self.finishStatus = finishStatus
+        self.cacheAnalytics = cacheAnalytics
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try container.decodeIfPresent(String.self, forKey: .schemaVersion) ?? AgentTelemetryTokens.schemaVersion
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.timestamp = try container.decode(Date.self, forKey: .timestamp)
+        self.projectID = try container.decodeIfPresent(UUID.self, forKey: .projectID)
+        self.projectName = try container.decode(String.self, forKey: .projectName)
+        self.sessionID = try container.decode(UUID.self, forKey: .sessionID)
+        self.turnID = try container.decode(UUID.self, forKey: .turnID)
+        self.turnIndex = max(1, try container.decode(Int.self, forKey: .turnIndex))
+        self.promptPreview = AgentTelemetryTokens.makePromptPreview(try container.decode(String.self, forKey: .promptPreview))
+        self.stepIndex = max(1, try container.decode(Int.self, forKey: .stepIndex))
+        self.agentActor = try container.decode(AgentActorTag.self, forKey: .agentActor)
+        self.engineeringMode = try container.decode(AgentEngineeringMode.self, forKey: .engineeringMode)
+        self.moduleKind = try container.decode(AgentModelModuleKind.self, forKey: .moduleKind)
+        self.providerKind = try container.decode(String.self, forKey: .providerKind)
+        self.modelID = try container.decode(String.self, forKey: .modelID)
+        self.modelDisplayName = try container.decode(String.self, forKey: .modelDisplayName)
+        self.usage = try container.decode(LLMTokenUsage.self, forKey: .usage)
+        self.systemPromptTokens = max(0, try container.decode(Int.self, forKey: .systemPromptTokens))
+        self.declaredToolCount = max(0, try container.decode(Int.self, forKey: .declaredToolCount))
+        self.toolCallsEmittedCount = max(0, try container.decode(Int.self, forKey: .toolCallsEmittedCount))
+        self.ttftMilliseconds = max(0, try container.decode(Int.self, forKey: .ttftMilliseconds))
+        self.durationMilliseconds = max(0, try container.decode(Int.self, forKey: .durationMilliseconds))
+        self.finishStatus = try container.decode(AgentTelemetryStepFinishStatus.self, forKey: .finishStatus)
+        self.cacheAnalytics = try container.decodeIfPresent(AgentStepCacheAnalytics.self, forKey: .cacheAnalytics) ?? .zero
     }
 }
 
@@ -289,6 +481,11 @@ nonisolated public struct AgentTelemetryTurnSummary: Identifiable, Codable, Send
     public var totalToolCallsCount: Int {
         steps.reduce(0) { $0 + $1.toolCallsEmittedCount }
     }
+
+    /// Суммарная локальная экономия токенов (Контуры #2–#5) по всем шагам данного хода (`AC-6`).
+    public var totalLocallySavedTokens: Int {
+        steps.reduce(0) { $0 + $1.cacheAnalytics.totalLocallySavedTokens }
+    }
 }
 
 // MARK: - Кумулятивный снимок телеметрии сессии агента (AgentSessionTelemetrySnapshot — Уровень 0 `[SUM]`)
@@ -327,6 +524,11 @@ nonisolated public struct AgentSessionTelemetrySnapshot: Codable, Sendable, Equa
 
     public var totalToolCallsCount: Int {
         turns.reduce(0) { $0 + $1.totalToolCallsCount }
+    }
+
+    /// Суммарная локальная экономия токенов (Контуры #2–#5) за всю сессию агента (`AC-6`).
+    public var totalLocallySavedTokens: Int {
+        turns.reduce(0) { $0 + $1.totalLocallySavedTokens }
     }
 
     public var isAnyTurnRunning: Bool {

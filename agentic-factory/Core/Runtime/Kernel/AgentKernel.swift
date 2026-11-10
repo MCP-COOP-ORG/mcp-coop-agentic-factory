@@ -62,6 +62,8 @@ public actor AgentKernel {
     private let projectConfigStore: any ProjectConfigStoring
     public nonisolated let artifactStore: any SessionArtifactStoring
     public nonisolated let telemetryStore: any SessionTelemetryStoring
+    public nonisolated let promptCacheCoordinator: BranchPromptCacheCoordinator
+    public nonisolated let readCacheStore: ToolOutputReadCacheStore
     public nonisolated let catalogService: SessionCatalogService
     public nonisolated let eventBus: AgentEventBus
 
@@ -89,6 +91,8 @@ public actor AgentKernel {
         projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
         telemetryStore: any SessionTelemetryStoring = JSONLTelemetryStore(),
+        promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
+        readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         eventBus: AgentEventBus = AgentEventBus()
     ) {
         self.scratchProvider = scratchProvider
@@ -99,6 +103,8 @@ public actor AgentKernel {
         self.projectConfigStore = projectConfigStore
         self.artifactStore = artifactStore
         self.telemetryStore = telemetryStore
+        self.promptCacheCoordinator = promptCacheCoordinator
+        self.readCacheStore = readCacheStore
         self.catalogService = SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,
@@ -701,6 +707,8 @@ public actor AgentKernel {
 
     public func shutdown(autoCleanEmptyScratch: Bool = true) async {
         let currentAuthority = state.activeAuthority
+        promptCacheCoordinator.invalidateAll()
+        readCacheStore.invalidateAll()
         for snapshot in activeSnapshotsByAgent.values {
             try? await snapshotService.removeSnapshot(snapshot)
         }
@@ -728,6 +736,8 @@ public actor AgentKernel {
 
     /// Полностью удаляет сессию с диска через `catalogService` и сбрасывает состояние актора, если удалена активная сессия.
     public func deleteSession(sessionID: UUID) async throws {
+        promptCacheCoordinator.invalidateSession(sessionID)
+        readCacheStore.invalidateSession(sessionID)
         try await catalogService.deleteSessionFromDisk(sessionID: sessionID)
         if currentManifest?.sessionID == sessionID {
             currentManifest = nil
@@ -915,6 +925,8 @@ public actor AgentKernel {
             agentActor: actorTag,
             removingTurnIDs: Set(rolledBackTurnIDs)
         )
+        promptCacheCoordinator.invalidateSession(authority.sessionID)
+        readCacheStore.invalidateSession(authority.sessionID)
 
         if revertFileChanges {
             let rootURL = authority.rootDirectoryURL.standardizedFileURL

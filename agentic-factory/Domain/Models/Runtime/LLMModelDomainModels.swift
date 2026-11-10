@@ -432,6 +432,26 @@ nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable
     }
 }
 
+/// Детерминированные хинты серверного префиксного KV-кеширования Контура #1 (`SDD con-runtime-agent-caching AC-1, AC-2`).
+nonisolated public struct LLMPromptCacheHints: Sendable, Equatable, Hashable, Codable {
+    /// Детерминированный ключ маршрутизации (`SHA-256` от `sessionID + actorTag + moduleKind`) для sticky KV-routing в OpenAI (`prompt_cache_key`).
+    public let promptCacheKey: String
+    /// Хеш неизменной шапки (`systemPrompt + sorted tools`) для диагностики смены префикса в `JSONL`.
+    public let prefixSignatureHash: String
+    /// Флаг разрешения инъекции маркеров `cache_control: {"type": "ephemeral"}` (`true` по умолчанию).
+    public let isExplicitBreakpointEnabled: Bool
+
+    public init(
+        promptCacheKey: String,
+        prefixSignatureHash: String = "",
+        isExplicitBreakpointEnabled: Bool = true
+    ) {
+        self.promptCacheKey = promptCacheKey
+        self.prefixSignatureHash = prefixSignatureHash
+        self.isExplicitBreakpointEnabled = isExplicitBreakpointEnabled
+    }
+}
+
 /// Неизменяемый запрос к клиенту потокового вывода LLM.
 nonisolated public struct LLMChatRequest: Sendable, Equatable, Hashable {
     public let model: LLMModelDescriptor
@@ -439,19 +459,22 @@ nonisolated public struct LLMChatRequest: Sendable, Equatable, Hashable {
     public let messages: [LLMChatMessage]
     public let systemPrompt: String?
     public let tools: [AgentToolDefinition]
+    public let cacheHints: LLMPromptCacheHints?
 
     public init(
         model: LLMModelDescriptor,
         apiKey: String,
         messages: [LLMChatMessage],
         systemPrompt: String? = nil,
-        tools: [AgentToolDefinition] = []
+        tools: [AgentToolDefinition] = [],
+        cacheHints: LLMPromptCacheHints? = nil
     ) {
         self.model = model
         self.apiKey = apiKey
         self.messages = messages
         self.systemPrompt = systemPrompt
         self.tools = tools
+        self.cacheHints = cacheHints
     }
 }
 

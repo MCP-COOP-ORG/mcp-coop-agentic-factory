@@ -121,6 +121,31 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
             }
         }
 
+        let isExplicitBreakpointEnabled = request.cacheHints?.isExplicitBreakpointEnabled ?? true
+
+        // Инъекция точки останова KV-кеша на последний блок последнего сообщения диалога (Контур #1, SDD AC-1)
+        if isExplicitBreakpointEnabled, !messagesArray.isEmpty {
+            let lastIndex = messagesArray.count - 1
+            var lastMessage = messagesArray[lastIndex]
+            if let text = lastMessage[AgentToolTokens.wireContentKey] as? String, !text.isEmpty {
+                lastMessage[AgentToolTokens.wireContentKey] = [
+                    [
+                        AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
+                        AgentCacheTokens.textBlockKey: text,
+                        AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                    ]
+                ]
+                messagesArray[lastIndex] = lastMessage
+            } else if var contentBlocks = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]], !contentBlocks.isEmpty {
+                let lastBlockIndex = contentBlocks.count - 1
+                var lastBlock = contentBlocks[lastBlockIndex]
+                lastBlock[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                contentBlocks[lastBlockIndex] = lastBlock
+                lastMessage[AgentToolTokens.wireContentKey] = contentBlocks
+                messagesArray[lastIndex] = lastMessage
+            }
+        }
+
         var body: [String: Any] = [
             AgentToolTokens.wireModelKey: request.model.modelIdentifier,
             Keys.maxTokens: maxTokens,
@@ -128,15 +153,35 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
             AgentToolTokens.wireMessagesKey: messagesArray
         ]
 
-        if let systemPrompt = request.systemPrompt?.trimmedNonEmpty {
-            body[Keys.system] = systemPrompt
+        // Инъекция точки останова KV-кеша на системный промпт при включённом кешировании (Контур #1, SDD AC-1)
+        if let trimmedSystem = request.systemPrompt?.trimmedNonEmpty {
+            if isExplicitBreakpointEnabled {
+                body[Keys.system] = [
+                    [
+                        AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
+                        AgentCacheTokens.textBlockKey: trimmedSystem,
+                        AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                    ]
+                ]
+            } else {
+                body[Keys.system] = trimmedSystem
+            }
         }
 
-        if !request.tools.isEmpty {
-            body[AgentToolTokens.wireToolsKey] = request.tools.map { encodeToolDefinition($0) }
+        // Каноническая сортировка инструментов и инъекция точки останова KV-кеша на последний инструмент (Контур #1, SDD AC-1)
+        let sortedTools = LLMPromptCacheWirePolicy.canonicalSortedTools(request.tools)
+        if !sortedTools.isEmpty {
+            var toolsPayload = sortedTools.map { encodeToolDefinition($0) }
+            if isExplicitBreakpointEnabled, !toolsPayload.isEmpty {
+                let lastToolIndex = toolsPayload.count - 1
+                var lastTool = toolsPayload[lastToolIndex]
+                lastTool[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+                toolsPayload[lastToolIndex] = lastTool
+            }
+            body[AgentToolTokens.wireToolsKey] = toolsPayload
         }
 
-        return try JSONSerialization.data(withJSONObject: body)
+        return try LLMPromptCacheWirePolicy.serializeCanonicalJSON(body)
     }
 
     private static func encodeToolDefinition(_ definition: AgentToolDefinition) -> [String: Any] {
@@ -200,7 +245,7 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
                     let id = (block[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
                     var initialJSON = ""
                     if let inputDict = block[Keys.input] as? [String: Any], !inputDict.isEmpty,
-                       let data = try? JSONSerialization.data(withJSONObject: inputDict),
+                       let data = try? LLMPromptCacheWirePolicy.serializeCanonicalJSON(inputDict),
                        let str = String(data: data, encoding: .utf8) {
                         initialJSON = str
                     }
