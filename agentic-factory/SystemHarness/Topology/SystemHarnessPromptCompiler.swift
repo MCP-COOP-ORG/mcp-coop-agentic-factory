@@ -19,6 +19,7 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         disabledHarnessIDs: Set<String>,
         includeToolGuidelines: Bool = false,
         contextGraph: ContextGraphSnapshot = .empty,
+        contextGraphMode: AgentContextGraphMode = .enabled,
         moduleKind: AgentModelModuleKind = .thinking,
         engineeringMode: AgentEngineeringMode = .graph,
         mcpLazyToolsXMLSection: String? = nil
@@ -29,7 +30,7 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         for node in blueprint.promptNodes {
             switch node {
             case .agentIdentityPrompt:
-                let basePrompt: String? = switch moduleKind {
+                let rawBasePrompt: String? = switch moduleKind {
                 case .thinking:
                     manifest.systemPrompt.trimmedNonEmpty
                 case .decision:
@@ -37,14 +38,17 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 case .execution:
                     harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag).trimmedNonEmpty
                 }
+                let basePrompt = rawBasePrompt.map { sanitizeContextGraphInstructions($0, mode: contextGraphMode) }?.trimmedNonEmpty
                 if let basePrompt { sections.append(basePrompt) }
-                if let workflowPrompt = harnessProvider.workflowInstructions(
+                if let rawWorkflowPrompt = harnessProvider.workflowInstructions(
                     for: engineeringMode,
                     module: moduleKind,
                     actorTag: manifest.actorTag
-                ).trimmedNonEmpty,
-                   !(basePrompt?.contains(workflowPrompt) ?? false) {
-                    sections.append(workflowPrompt)
+                ).trimmedNonEmpty {
+                    let workflowPrompt = sanitizeContextGraphInstructions(rawWorkflowPrompt, mode: contextGraphMode).trimmedNonEmpty
+                    if let workflowPrompt, !(basePrompt?.contains(workflowPrompt) ?? false) {
+                        sections.append(workflowPrompt)
+                    }
                 }
 
             case .projectAndGlobalRules:
@@ -68,17 +72,19 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 }
 
             case .projectContextGraphIndex:
-                if let contextGraphSection = buildContextGraphSection(from: contextGraph) {
+                if contextGraphMode.isEnabled,
+                   let contextGraphSection = buildContextGraphSection(from: contextGraph) {
                     sections.append(contextGraphSection)
                 }
 
             case let .toolUseGuidelines(onlyWhenToolsActive):
                 guard moduleKind != .decision else { break }
                 let shouldInclude = (moduleKind == .execution) || !onlyWhenToolsActive || includeToolGuidelines
-                let guidelinesText = harnessProvider.toolUseGuidelines(
+                let rawGuidelinesText = harnessProvider.toolUseGuidelines(
                     for: engineeringMode,
                     module: moduleKind
                 )
+                let guidelinesText = sanitizeContextGraphInstructions(rawGuidelinesText, mode: contextGraphMode)
                 if shouldInclude,
                    let clean = guidelinesText.trimmedNonEmpty {
                     sections.append([
@@ -150,5 +156,17 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
     private func buildContextGraphSection(from snapshot: ContextGraphSnapshot) -> String? {
         guard !snapshot.isEmpty else { return nil }
         return QueryContextToolExecutor.buildSystemPromptIndexBlock(from: snapshot)
+    }
+
+    /// Удаляет директивы вызова `query_context` и упоминания тега `<context_graph_index>`, если граф контекста отключён (`AC-11`).
+    private func sanitizeContextGraphInstructions(_ text: String, mode: AgentContextGraphMode) -> String {
+        guard !mode.isEnabled else { return text }
+        return text
+            .components(separatedBy: SystemHarnessTokens.lineSeparator)
+            .filter { line in
+                !line.contains(AgentToolTokens.queryContextToolName) &&
+                !line.contains(AgentToolTokens.contextGraphIndexOpenTag)
+            }
+            .joined(separator: SystemHarnessTokens.lineSeparator)
     }
 }

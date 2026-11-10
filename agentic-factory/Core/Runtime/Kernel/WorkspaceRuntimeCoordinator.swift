@@ -696,6 +696,9 @@ public final class WorkspaceRuntimeCoordinator {
                 onSessionLogsReplaced?(updatedLogs)
             }
             await refreshActiveSessionTelemetry()
+            if revertFileChanges {
+                refreshActiveSessionContextGraph()
+            }
             await refreshActiveSessionChanges()
             await refreshActiveSessionArtifacts()
             await refreshSidebarCatalog()
@@ -1031,6 +1034,7 @@ public final class WorkspaceRuntimeCoordinator {
         revertedPathsBySession[authority.sessionID, default: []].insert(fileItem.relativePath)
         let logMsg = AppStrings.runtimeChangesFileReverted(relativePath: fileItem.relativePath)
         try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
+        refreshActiveSessionContextGraph()
         await refreshActiveSessionChanges()
         return true
     }
@@ -1062,6 +1066,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
         let logMsg = AppStrings.runtimeChangesAllFilesReverted(count: revertedCount)
         try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
+        refreshActiveSessionContextGraph()
         await refreshActiveSessionChanges()
         return revertedCount
     }

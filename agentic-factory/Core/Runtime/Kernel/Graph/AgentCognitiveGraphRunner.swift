@@ -108,10 +108,10 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         var executedSteps: [ConversationAgentStepItem] = []
 
         let blueprint = systemHarnessProvider.blueprint(for: actorTag)
-        let allowedToolNames = Set(blueprint.allowedToolKinds.map(\.rawValue))
-        let workspaceTools: [AgentToolDefinition] = (toolContext != nil)
-            ? toolDispatcher.registeredDefinitions.filter { allowedToolNames.contains($0.name) }
-            : []
+        let workspaceTools: [AgentToolDefinition] = toolContext?.activeWorkspaceTools(
+            from: toolDispatcher.registeredDefinitions,
+            blueprint: blueprint
+        ) ?? []
 
         let isExecutionNodeActive = !configuration.executionChain.isEmpty && toolContext != nil
         var thinkingTools: [AgentToolDefinition] = isExecutionNodeActive

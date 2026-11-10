@@ -181,6 +181,8 @@ extension WorkspaceRuntimeCoordinator {
         let manifest = agentCatalogConfiguration.manifest(for: actorTag)
         let disabledIDs = Set(manifest.disabledHarnessIDs)
         let activeEngineeringMode = profileStore.engineeringMode
+        let activeContextGraphMode = profileStore.contextGraphMode
+        let effectiveContextGraph = activeContextGraphMode.isEnabled ? activeContextGraph : .empty
         let activeMCPSnapshots = Array(mcpServerSnapshots.values)
         let boundMCPServerNames = manifest.boundMCPServers.filter { !disabledIDs.contains($0) }
 
@@ -206,18 +208,26 @@ extension WorkspaceRuntimeCoordinator {
             isExecutionModuleActive: isExecutionActive
         )
 
-        let thinkingPromptOutput = promptBuilder.build(
-            manifest: manifest,
-            harnessCatalog: activeHarnessCatalog,
-            disabledHarnessIDs: disabledIDs,
-            includeToolGuidelines: activeAuthority != nil,
-            contextGraph: activeContextGraph,
-            moduleKind: .thinking,
-            engineeringMode: activeEngineeringMode,
-            mcpLazyToolsXMLSection: thinkingMCPDisclosure.availableToolsXML
+        let buildModulePrompt: (AgentModelModuleKind, Bool, String?) -> HarnessSystemPromptOutput = { [promptBuilder, activeHarnessCatalog] moduleKind, includeTools, mcpXML in
+            promptBuilder.build(
+                manifest: manifest,
+                harnessCatalog: activeHarnessCatalog,
+                disabledHarnessIDs: disabledIDs,
+                includeToolGuidelines: includeTools,
+                contextGraph: effectiveContextGraph,
+                contextGraphMode: activeContextGraphMode,
+                moduleKind: moduleKind,
+                engineeringMode: activeEngineeringMode,
+                mcpLazyToolsXMLSection: mcpXML
+            )
+        }
+
+        let thinkingPromptOutput = buildModulePrompt(
+            .thinking,
+            activeAuthority != nil,
+            thinkingMCPDisclosure.availableToolsXML
         )
 
-        let currentContextGraph = activeContextGraph
         let toolContext: AgentToolExecutionContext? = activeAuthority.map { authority in
             AgentToolExecutionContext(
                 sessionID: authority.sessionID,
@@ -226,7 +236,8 @@ extension WorkspaceRuntimeCoordinator {
                 allowedReadOnlySkillDirectoryPaths: thinkingPromptOutput.allowedReadOnlySkillDirectoryPaths,
                 activeHookTileIDs: activeHookTileIDs,
                 customHooks: customHooks,
-                contextGraphSnapshot: currentContextGraph
+                contextGraphSnapshot: effectiveContextGraph,
+                contextGraphMode: activeContextGraphMode
             )
         }
 
@@ -296,23 +307,11 @@ extension WorkspaceRuntimeCoordinator {
         case .graph:
             let decisionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .decision)
 
-            let decisionPromptOutput = promptBuilder.build(
-                manifest: manifest,
-                harnessCatalog: activeHarnessCatalog,
-                disabledHarnessIDs: disabledIDs,
-                contextGraph: activeContextGraph,
-                moduleKind: .decision,
-                engineeringMode: .graph
-            )
-            let executionPromptOutput = promptBuilder.build(
-                manifest: manifest,
-                harnessCatalog: activeHarnessCatalog,
-                disabledHarnessIDs: disabledIDs,
-                includeToolGuidelines: true,
-                contextGraph: activeContextGraph,
-                moduleKind: .execution,
-                engineeringMode: .graph,
-                mcpLazyToolsXMLSection: executionMCPDisclosure.availableToolsXML
+            let decisionPromptOutput = buildModulePrompt(.decision, false, nil)
+            let executionPromptOutput = buildModulePrompt(
+                .execution,
+                true,
+                executionMCPDisclosure.availableToolsXML
             )
 
             let priorBranchHistories: [AgentModelModuleKind: [LLMChatMessage]]

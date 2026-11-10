@@ -5,7 +5,7 @@ title: "Process Sandbox & Session Store"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-09"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["seatbelt", "path-canonicalizer", "worktree-snapshot", "changes-scanner", "diff-provider", "jsonl-store", "keychain"]
 source_files:
@@ -32,6 +32,8 @@ source_files:
   - "agentic-factory/Core/Persistence/SessionStore/JSONLTelemetryStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/ProjectConfigStore.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.context-graph"
   - type: "IMPLEMENTS"
     target: "contract:runtime.token-telemetry"
   - type: "IMPLEMENTS"

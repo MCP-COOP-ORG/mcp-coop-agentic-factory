@@ -1365,6 +1365,30 @@ public enum AppStrings {
         )
     }
 
+    public static var settingsModelsContextGraphModeFieldLabel: String {
+        LanguageManager.shared.localized(
+            "settings.models.contextGraphMode.fieldLabel",
+            defaultValue: "Context Graph (.context/)",
+            comment: "Field label for Context Graph runtime mode picker in Models settings"
+        )
+    }
+
+    public static var settingsModelsContextGraphModeEnabled: String {
+        LanguageManager.shared.localized(
+            "settings.models.contextGraphMode.enabled",
+            defaultValue: "Enabled",
+            comment: "Option to enable Context Graph index and query_context tool for agents"
+        )
+    }
+
+    public static var settingsModelsContextGraphModeDisabled: String {
+        LanguageManager.shared.localized(
+            "settings.models.contextGraphMode.disabled",
+            defaultValue: "Disabled",
+            comment: "Option to disable Context Graph index and query_context tool for A/B testing"
+        )
+    }
+
     public static var settingsModelsCatalogSectionTitle: String {
         LanguageManager.shared.localized(
             "settings.models.section.catalog",

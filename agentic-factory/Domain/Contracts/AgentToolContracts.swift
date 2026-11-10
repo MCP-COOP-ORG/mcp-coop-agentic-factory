@@ -19,6 +19,8 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
     public let activeHookTileIDs: [String]
     public let customHooks: [AgentHookDescriptor]
     public let contextGraphSnapshot: ContextGraphSnapshot
+    /// Режим доступности графа контекста `.context/` и инструмента `query_context` для агента (`SDD AC-11`).
+    public let contextGraphMode: AgentContextGraphMode
     /// Активный когнитивный модуль (`[THK]`, `[DEC]`, `[EXC]`) для проверки гейта мутирующих MCP-инструментов (`AC-5`).
     public let activeModuleKind: AgentModelModuleKind?
     /// Признак того, что узел исполнения `[EXC]` активен и обязан принимать мутирующие вызовы (`AC-5`).
@@ -32,6 +34,7 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = [],
         contextGraphSnapshot: ContextGraphSnapshot = .empty,
+        contextGraphMode: AgentContextGraphMode = .enabled,
         activeModuleKind: AgentModelModuleKind? = nil,
         isExecutionModuleActive: Bool = false
     ) {
@@ -42,6 +45,7 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         self.activeHookTileIDs = activeHookTileIDs
         self.customHooks = customHooks
         self.contextGraphSnapshot = contextGraphSnapshot
+        self.contextGraphMode = contextGraphMode
         self.activeModuleKind = activeModuleKind
         self.isExecutionModuleActive = isExecutionModuleActive
     }
@@ -59,9 +63,23 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
             activeHookTileIDs: activeHookTileIDs,
             customHooks: customHooks,
             contextGraphSnapshot: contextGraphSnapshot,
+            contextGraphMode: contextGraphMode,
             activeModuleKind: moduleKind,
             isExecutionModuleActive: isExecutionModuleActive
         )
+    }
+
+    /// Возвращает отфильтрованный список схем базовых инструментов рабочей области с учётом `blueprint.allowedToolKinds` и `contextGraphMode` (`100% DRY`, `AC-11`).
+    public func activeWorkspaceTools(
+        from registeredDefinitions: [AgentToolDefinition],
+        blueprint: any SystemHarnessBlueprintProtocol
+    ) -> [AgentToolDefinition] {
+        let allowedNames = Set(
+            blueprint.allowedToolKinds
+                .filter { contextGraphMode.isEnabled || $0 != .queryContext }
+                .map(\.rawValue)
+        )
+        return registeredDefinitions.filter { allowedNames.contains($0.name) }
     }
 }
 

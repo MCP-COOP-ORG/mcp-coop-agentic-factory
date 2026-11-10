@@ -253,6 +253,12 @@ enum UITestTokens {
         // MARK: Настройки: Модели LLM
         static let settingsNavModels = "settings.nav.models"
         static let settingsModelsTitle = "settings.models.title"
+        static let settingsModelsEngineeringModePicker = "settings.models.engineeringModePicker"
+        static let settingsModelsEngineeringModeSegmentPrefix = "settings.models.engineeringModePicker."
+        static let settingsModelsContextGraphModePicker = "settings.models.contextGraphMode.picker"
+        static let settingsModelsContextGraphModeSegmentPrefix = "settings.models.contextGraphMode."
+        static let settingsModelsContextGraphModeEnabled = "enabled"
+        static let settingsModelsContextGraphModeDisabled = "disabled"
         static let settingsModelsCatalogTable = "settings.models.catalogTable"
         static let settingsModelsEmptyState = "settings.models.emptyState"
         static let settingsModelsRowPrefix = "settings.models.row."
@@ -269,6 +275,14 @@ enum UITestTokens {
         static let settingsModelsTagSegmentPrefix = "settings.models.tag."
         static let settingsModelsDefaultToggle = "settings.models.field.defaultToggle"
         static let settingsModelsSaveButton = "settings.models.saveButton"
+
+        static func settingsModelsEngineeringModeSegment(id: String) -> String {
+            "\(settingsModelsEngineeringModeSegmentPrefix)\(id)"
+        }
+
+        static func settingsModelsContextGraphModeSegment(id: String) -> String {
+            "\(settingsModelsContextGraphModeSegmentPrefix)\(id)"
+        }
 
         static func settingsModelsTagSegment(id: String) -> String {
             "\(settingsModelsTagSegmentPrefix)\(id)"

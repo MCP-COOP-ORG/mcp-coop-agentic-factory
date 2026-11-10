@@ -289,3 +289,19 @@ nonisolated public struct ContextGraphSnapshot: Codable, Sendable, Equatable {
 nonisolated public protocol WorkspaceContextGraphScanning: Sendable {
     func scanContextGraph(workspaceAuthority: WorkspaceAuthority?) -> ContextGraphSnapshot
 }
+
+// MARK: - AC-11: Режим использования графа контекста когнитивным пайплайном агента (Enabled vs Disabled)
+
+/// Режим использования графа контекста `.context/` когнитивным пайплайном агента (`SDD AC-11`):
+/// - `.enabled`: `<context_graph_index>` инжектится в системный промпт, а инструмент `query_context` доступен агенту.
+/// - `.disabled`: полная изоляция для A/B-тестирования без графа контекста (`<context_graph_index>` и `query_context` отключены для агента, UI-колонка `Workspace -> Context` продолжает работать).
+nonisolated public enum AgentContextGraphMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
+    case enabled = "enabled"
+    case disabled = "disabled"
+
+    public var id: String { rawValue }
+
+    public var isEnabled: Bool {
+        self == .enabled
+    }
+}

@@ -53,23 +53,27 @@ struct AppProfileStoreTests {
             #expect(store.themeType == .system)
             #expect(store.language == .system)
             #expect(store.engineeringMode == .graph)
+            #expect(store.contextGraphMode == .enabled)
 
             // Сохраняем настройки в профиль
             store.themeType = .warmGraphite
             store.language = .russian
             store.engineeringMode = .loop
+            store.contextGraphMode = .disabled
 
             // Повторная инициализация хранилища поверх того же UserDefaults восстанавливает сохранённый профиль
             let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
             #expect(reloadedStore.themeType == .warmGraphite)
             #expect(reloadedStore.language == .russian)
             #expect(reloadedStore.engineeringMode == .loop)
+            #expect(reloadedStore.contextGraphMode == .disabled)
 
             // Сброс к значениям по умолчанию возвращает системные режимы
             reloadedStore.resetToDefaults()
             #expect(reloadedStore.themeType == .system)
             #expect(reloadedStore.language == .system)
             #expect(reloadedStore.engineeringMode == .graph)
+            #expect(reloadedStore.contextGraphMode == .enabled)
             #expect(reloadedStore.trustedHookDigests.isEmpty)
         }
     }
@@ -207,7 +211,59 @@ struct AppProfileStoreTests {
         #expect(graphItem.title == AppStrings.settingsModelsEngineeringModeGraph)
         #expect(loopItem.systemImage == nil)
         #expect(graphItem.systemImage == nil)
-        #expect(loopItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsEngineeringModePicker).loop")
-        #expect(graphItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsEngineeringModePicker).graph")
+        #expect(loopItem.accessibilityID == AppAccessibilityIDs.settingsModelsEngineeringModeSegment(id: AgentEngineeringMode.loop.rawValue))
+        #expect(graphItem.accessibilityID == AppAccessibilityIDs.settingsModelsEngineeringModeSegment(id: AgentEngineeringMode.graph.rawValue))
+    }
+
+    private static let expectedContextGraphModeStorageKey = "app.profile.contextGraphMode"
+
+    @Test("AC-11: Context graph mode defaults to .enabled, persists updates, resets to defaults, and conforms to AppSegmentedTabItem")
+    func contextGraphModePersistenceResetAndTabItemWitness() {
+        // 1. Проверка наличия ключа в StorageKey.allCases
+        #expect(AppProfileStore.StorageKey.allCases.contains(.contextGraphMode))
+        #expect(AppProfileStore.StorageKey.contextGraphMode.rawValue == Self.expectedContextGraphModeStorageKey)
+
+        AppProfileStore.withIsolatedTestStore { isolatedDefaults, store in
+            // 2. По умолчанию режим графа контекста — .enabled (isEnabled == true)
+            #expect(store.contextGraphMode == .enabled)
+            #expect(store.contextGraphMode.isEnabled)
+
+            // 3. Сохраняем .disabled
+            store.contextGraphMode = .disabled
+            #expect(store.contextGraphMode == .disabled)
+            #expect(!store.contextGraphMode.isEnabled)
+
+            // 4. Перезагрузка поверх того же UserDefaults считывает .disabled
+            let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(reloadedStore.contextGraphMode == .disabled)
+            #expect(!reloadedStore.contextGraphMode.isEnabled)
+
+            // 5. Сохраняем .enabled и проверяем повторное считывание
+            reloadedStore.contextGraphMode = .enabled
+            let secondReloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(secondReloadedStore.contextGraphMode == .enabled)
+            #expect(secondReloadedStore.contextGraphMode.isEnabled)
+
+            // 6. Переключаем на .disabled и сбрасываем к настройкам по умолчанию -> возвращается .enabled
+            secondReloadedStore.contextGraphMode = .disabled
+            secondReloadedStore.resetToDefaults()
+            #expect(secondReloadedStore.contextGraphMode == .enabled)
+            #expect(secondReloadedStore.contextGraphMode.isEnabled)
+        }
+
+        // 7. Проверка конформности AgentContextGraphMode: AppSegmentedTabItem (AC-11)
+        let enabledItem: any AppSegmentedTabItem = AgentContextGraphMode.enabled
+        let disabledItem: any AppSegmentedTabItem = AgentContextGraphMode.disabled
+
+        #expect(!enabledItem.title.isEmpty)
+        #expect(!disabledItem.title.isEmpty)
+        #expect(enabledItem.title == AppStrings.settingsModelsContextGraphModeEnabled)
+        #expect(disabledItem.title == AppStrings.settingsModelsContextGraphModeDisabled)
+        #expect(enabledItem.systemImage == nil)
+        #expect(disabledItem.systemImage == nil)
+        #expect(enabledItem.accessibilityID == AppAccessibilityIDs.settingsModelsContextGraphModeSegment(id: AgentContextGraphMode.enabled.rawValue))
+        #expect(disabledItem.accessibilityID == AppAccessibilityIDs.settingsModelsContextGraphModeSegment(id: AgentContextGraphMode.disabled.rawValue))
+        #expect(enabledItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsContextGraphModeSegmentPrefix)\(AgentContextGraphMode.enabled.rawValue)")
+        #expect(disabledItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsContextGraphModeSegmentPrefix)\(AgentContextGraphMode.disabled.rawValue)")
     }
 }

@@ -374,6 +374,8 @@ nonisolated public enum AppAccessibilityIDs {
     public static let settingsModelsTitle = "settings.models.title"
     public static let settingsModelsEngineeringModePicker = "settings.models.engineeringModePicker"
     public static let settingsModelsEngineeringModeSegmentPrefix = "settings.models.engineeringModePicker."
+    public static let settingsModelsContextGraphModePicker = "settings.models.contextGraphMode.picker"
+    public static let settingsModelsContextGraphModeSegmentPrefix = "settings.models.contextGraphMode."
     public static let settingsModelsCatalogTable = "settings.models.catalogTable"
     public static let settingsModelsEmptyState = "settings.models.emptyState"
     public static let settingsModelsRowPrefix = "settings.models.row."
@@ -393,6 +395,10 @@ nonisolated public enum AppAccessibilityIDs {
 
     public static func settingsModelsEngineeringModeSegment(id: String) -> String {
         "\(settingsModelsEngineeringModeSegmentPrefix)\(id)"
+    }
+
+    public static func settingsModelsContextGraphModeSegment(id: String) -> String {
+        "\(settingsModelsContextGraphModeSegmentPrefix)\(id)"
     }
 
     public static func settingsModelsTagSegment(id: String) -> String {

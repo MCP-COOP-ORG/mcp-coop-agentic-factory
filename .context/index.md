@@ -5,7 +5,7 @@ title: "index.md"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-09"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["architecture-map", "entry-point", "got-index"]
 source_files: []

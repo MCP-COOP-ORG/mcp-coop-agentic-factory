@@ -101,13 +101,13 @@ relations:                               # Directed typed edges (URI or [[wikili
 To guarantee deterministic runtime validation, 3-level UI hierarchy rendering (`[INDEX]` $\rightarrow$ `[MOD]` $\rightarrow$ `[CON]`), and Cypher / GQL / MCP compatibility, agents MUST ONLY use the following identifiers:
 
 ### 3.1. `entityType` Values
-| `entityType` | UI Badge | URI Prefix | File Stem / Prefix | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `GraphIndex` | `[INDEX]` | `graph:` | `index` | Root entry-point node (`index.md`) anchoring the entire context graph at Level `0`. |
-| `Module` | `[MOD]` | `module:` | `mod-` | Cohesive group of source files forming an architectural module or test suite at Level `1`. |
-| `Contract` | `[CON]` | `contract:` | `con-` | SDD specification, interface/protocol, or cross-module boundary at Level `2` (under parent `[MOD]`) or Level `1`. |
-| `DecisionLog` | `[DEC]` | `decision:` | `dec-` | Consolidated architectural decisions (ADRs) grouped by date and domain scope at Level `1`. |
-| `DomainEntity` | `[DOM]` | `domain:` | `dom-` | Pure business domain models and invariants inside the Domain layer at Level `1`. |
+| `entityType`   | UI Badge  | URI Prefix  | File Stem / Prefix | Description                                                                                                       |
+| :------------- | :-------- | :---------- | :----------------- | :---------------------------------------------------------------------------------------------------------------- |
+| `GraphIndex`   | `[INDEX]` | `graph:`    | `index`            | Root entry-point node (`index.md`) anchoring the entire context graph at Level `0`.                               |
+| `Module`       | `[MOD]`   | `module:`   | `mod-`             | Cohesive group of source files forming an architectural module or test suite at Level `1`.                        |
+| `Contract`     | `[CON]`   | `contract:` | `con-`             | SDD specification, interface/protocol, or cross-module boundary at Level `2` (under parent `[MOD]`) or Level `1`. |
+| `DecisionLog`  | `[DEC]`   | `decision:` | `dec-`             | Consolidated architectural decisions (ADRs) grouped by date and domain scope at Level `1`.                        |
+| `DomainEntity` | `[DOM]`   | `domain:`   | `dom-`             | Pure business domain models and invariants inside the Domain layer at Level `1`.                                  |
 
 ### 3.2. `layer` Values (with Deterministic Sort Order)
 1. `AppShell` (`sortOrder = 0`) — Application entry point, process bootstrap, window/server lifecycle, root composition.

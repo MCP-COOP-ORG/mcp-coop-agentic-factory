@@ -3528,6 +3528,60 @@
         }
       }
     },
+    "settings.models.contextGraphMode.fieldLabel" : {
+      "comment" : "Field label for Context Graph runtime mode picker in Models settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context Graph (.context/)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Граф контекста (.context/)"
+          }
+        }
+      }
+    },
+    "settings.models.contextGraphMode.enabled" : {
+      "comment" : "Option to enable Context Graph index and query_context tool for agents",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enabled"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включён"
+          }
+        }
+      }
+    },
+    "settings.models.contextGraphMode.disabled" : {
+      "comment" : "Option to disable Context Graph index and query_context tool for A/B testing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disabled"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключен"
+          }
+        }
+      }
+    },
     "workspace.output.cognitive.decision" : {
       "comment" : "Display title for the cognitive decision arbitrator node",
       "extractionState" : "manual",

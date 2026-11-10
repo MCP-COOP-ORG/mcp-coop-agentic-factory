@@ -5,9 +5,9 @@ title: "Settings Modal Feature"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-10"
 superseded_by: null
-tags: ["settings-modal", "model-catalog-ui", "theme-picker", "project-settings", "external-ide"]
+tags: ["settings-modal", "model-catalog-ui", "theme-picker", "project-settings", "external-ide", "context-graph-mode"]
 source_files:
   - "agentic-factory/Features/Settings/Views/SettingsModalView.swift"
   - "agentic-factory/Features/Settings/Views/GeneralSettingsView.swift"
@@ -20,6 +20,8 @@ source_files:
   - "agentic-factory/Features/Settings/Components/ThemeModePickerView.swift"
   - "agentic-factory/Features/Settings/Components/ConnectorsSettingsFormComponents.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.context-graph"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"

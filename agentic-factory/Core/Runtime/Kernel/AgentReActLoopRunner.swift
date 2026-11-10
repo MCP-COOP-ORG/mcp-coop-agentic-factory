@@ -96,10 +96,10 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             maxIterationsOverride ?? routePolicy.maxReActIterations
         )
 
-        let allowedToolNames = Set(blueprint.allowedToolKinds.map(\.rawValue))
-        let baseWorkspaceTools: [AgentToolDefinition] = (toolContext != nil)
-            ? toolDispatcher.registeredDefinitions.filter { allowedToolNames.contains($0.name) }
-            : []
+        let baseWorkspaceTools: [AgentToolDefinition] = toolContext?.activeWorkspaceTools(
+            from: toolDispatcher.registeredDefinitions,
+            blueprint: blueprint
+        ) ?? []
         let hasSeparateExecutionChain = !executionChain.isEmpty && (executionChain != thinkingChain)
 
         for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex...effectiveMaxIterations {

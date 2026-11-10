@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-// MARK: - Конформность AgentEngineeringMode протоколу AppSegmentedTabItem (AC-9)
+// MARK: - Конформность AgentEngineeringMode и AgentContextGraphMode протоколу AppSegmentedTabItem (AC-9, AC-11)
 
 extension AgentEngineeringMode: AppSegmentedTabItem {
     @MainActor
@@ -20,12 +20,24 @@ extension AgentEngineeringMode: AppSegmentedTabItem {
         }
     }
 
-    public var systemImage: String? {
-        nil
+    public var accessibilityID: String {
+        AppAccessibilityIDs.settingsModelsEngineeringModeSegment(id: rawValue)
+    }
+}
+
+extension AgentContextGraphMode: AppSegmentedTabItem {
+    @MainActor
+    public var title: String {
+        switch self {
+        case .enabled:
+            return AppStrings.settingsModelsContextGraphModeEnabled
+        case .disabled:
+            return AppStrings.settingsModelsContextGraphModeDisabled
+        }
     }
 
     public var accessibilityID: String {
-        AppAccessibilityIDs.settingsModelsEngineeringModeSegment(id: rawValue)
+        AppAccessibilityIDs.settingsModelsContextGraphModeSegment(id: rawValue)
     }
 }
 
@@ -42,6 +54,7 @@ struct ModelsSettingsView: View {
     @Environment(\.theme) private var theme
 
     @State private var selectedEngineeringMode: AgentEngineeringMode = AppProfileStore.shared.engineeringMode
+    @State private var selectedContextGraphMode: AgentContextGraphMode = AppProfileStore.shared.contextGraphMode
     @State private var titleText: String = ""
     @State private var providerText: String = ""
     @State private var modelIDText: String = ""
@@ -64,24 +77,52 @@ struct ModelsSettingsView: View {
         }
         .onAppear {
             selectedEngineeringMode = profileStore.engineeringMode
+            selectedContextGraphMode = profileStore.contextGraphMode
         }
     }
 
-    // MARK: - Секция 0: Режим инжиниринга (Loop vs Graph — AC-9)
+    // MARK: - Секция 0: Режим инжиниринга и графа контекста (Loop vs Graph, Context Graph — AC-9, AC-11)
 
     private var engineeringModeSectionCard: some View {
         SettingsSectionCardView(title: AppStrings.settingsModelsEngineeringModeSectionTitle) {
-            SettingsRowView(title: AppStrings.settingsModelsEngineeringModeFieldLabel) {
-                AppSegmentedTabPicker(
-                    items: AgentEngineeringMode.allCases,
-                    selectedItem: selectedEngineeringMode,
-                    accessibilityID: AppAccessibilityIDs.settingsModelsEngineeringModePicker,
-                    onSelect: { mode in
-                        selectedEngineeringMode = mode
-                        profileStore.engineeringMode = mode
-                    }
-                )
+            segmentedModeRow(
+                title: AppStrings.settingsModelsEngineeringModeFieldLabel,
+                items: AgentEngineeringMode.allCases,
+                selectedItem: selectedEngineeringMode,
+                accessibilityID: AppAccessibilityIDs.settingsModelsEngineeringModePicker
+            ) { mode in
+                selectedEngineeringMode = mode
+                profileStore.engineeringMode = mode
             }
+
+            AppDivider(.horizontal)
+
+            segmentedModeRow(
+                title: AppStrings.settingsModelsContextGraphModeFieldLabel,
+                items: AgentContextGraphMode.allCases,
+                selectedItem: selectedContextGraphMode,
+                accessibilityID: AppAccessibilityIDs.settingsModelsContextGraphModePicker
+            ) { mode in
+                selectedContextGraphMode = mode
+                profileStore.contextGraphMode = mode
+            }
+        }
+    }
+
+    private func segmentedModeRow<Item: AppSegmentedTabItem>(
+        title: String,
+        items: [Item],
+        selectedItem: Item,
+        accessibilityID: String,
+        onSelect: @escaping (Item) -> Void
+    ) -> some View {
+        SettingsRowView(title: title) {
+            AppSegmentedTabPicker(
+                items: items,
+                selectedItem: selectedItem,
+                accessibilityID: accessibilityID,
+                onSelect: onSelect
+            )
         }
     }
 

@@ -16,6 +16,7 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         static let commaSeparator = ", "
         static let hookBlockedPrefix = "Tool execution blocked by PreToolUse hook: "
         static let defaultBlockReason = "Policy denied tool execution."
+        static let contextGraphDisabledError = "Tool 'query_context' is disabled because Context Graph mode is set to Disabled in Settings."
         static let startedVerb = "Invoking"
         static let completedVerb = "Completed"
         static let failedVerb = "Failed"
@@ -96,6 +97,27 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             logs.append(AgentRuntimeLogRecord(level: .error, actorTag: context.actorTag, message: "\(AgentToolTokens.logToolPrefix) \(errText)"))
             return AgentToolDispatchOutcome(
                 result: AgentToolResult(toolCallID: call.id, toolName: call.toolName, content: errText, isError: true),
+                argumentSummary: summary,
+                emittedLogs: logs
+            )
+        }
+
+        if !context.contextGraphMode.isEnabled && call.toolName == AgentToolTokens.queryContextToolName {
+            let blockMessage = Messages.contextGraphDisabledError
+            logs.append(
+                AgentRuntimeLogRecord(
+                    level: .warning,
+                    actorTag: context.actorTag,
+                    message: "\(AgentToolTokens.logToolPrefix) \(blockMessage)"
+                )
+            )
+            return AgentToolDispatchOutcome(
+                result: AgentToolResult(
+                    toolCallID: call.id,
+                    toolName: call.toolName,
+                    content: blockMessage,
+                    isError: true
+                ),
                 argumentSummary: summary,
                 emittedLogs: logs
             )

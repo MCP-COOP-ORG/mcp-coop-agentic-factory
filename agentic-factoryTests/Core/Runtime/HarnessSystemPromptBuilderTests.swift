@@ -157,4 +157,141 @@ struct HarnessSystemPromptBuilderTests {
         #expect(!graphExecutionOutput.systemPrompt.contains(AgentToolTokens.consultDecisionToolName))
         #expect(!graphExecutionOutput.systemPrompt.contains(AgentToolTokens.delegateExecutionToolName))
     }
+
+    // MARK: - SDD AC-11: A/B изоляция системного промпта и инструментов при отключении Context Graph
+
+    private static let testCallID = "call-ac11-query-context"
+    private static let sampleNodeSummary = "Sample root index description"
+    private static let sampleNodeMarkdown = "# Index\nOntology root map."
+    private static let sampleNodeDate = "2026-11-10"
+    private static let sampleNodeCanonicalPath = "/tmp/.context/index.md"
+    private static let sampleNodeDisplayPath = ".context/index.md"
+    private static let sampleQueryContextArgs = "{\"node_id\":\"\(ContextGraphTokens.indexNodeDefaultID)\"}"
+    private static let expectedEnabledWorkspaceToolCount = 6
+    private static let expectedDisabledWorkspaceToolCount = 5
+
+    private static func makeSampleContextGraphSnapshot() -> ContextGraphSnapshot {
+        let rootNode = ContextGraphNodeDescriptor(
+            id: ContextGraphTokens.indexNodeDefaultID,
+            fileStem: ContextGraphTokens.indexFileStem,
+            kind: .index,
+            layer: .crossCutting,
+            title: ContextGraphTokens.indexFileName,
+            summaryText: Self.sampleNodeSummary,
+            markdownBody: Self.sampleNodeMarkdown,
+            updatedAt: Self.sampleNodeDate,
+            tags: [],
+            sourceFiles: [],
+            missingSourceFiles: [],
+            relations: [],
+            astSymbols: [],
+            validationIssues: [],
+            canonicalFilePath: Self.sampleNodeCanonicalPath,
+            relativeDisplayPath: Self.sampleNodeDisplayPath
+        )
+        return ContextGraphSnapshot(
+            rootIndexNode: rootNode,
+            nodesByID: [rootNode.id: rootNode],
+            orderedNodes: [rootNode]
+        )
+    }
+
+    @Test("AC-11: Isolates prompt and workspace tools when Context Graph mode is disabled")
+    func isolatesPromptAndToolsWhenContextGraphModeIsDisabled() async throws {
+        let tempRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.tempDirPrefix)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let authority = SandboxTestSupport.makeProjectAuthority(rootURL: tempRoot)
+        let sampleSnapshot = Self.makeSampleContextGraphSnapshot()
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let blueprint = DefaultSystemHarnessProvider.shared.blueprint(for: .mainAgent)
+        let builder = HarnessSystemPromptBuilder()
+        let dispatcher = AgentToolDispatcher()
+
+        let enabledContext = AgentToolExecutionContext(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            workspaceAuthority: authority,
+            contextGraphSnapshot: sampleSnapshot,
+            contextGraphMode: .enabled
+        )
+
+        let disabledContext = AgentToolExecutionContext(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            workspaceAuthority: authority,
+            contextGraphSnapshot: sampleSnapshot,
+            contextGraphMode: .disabled
+        )
+
+        // 1. При contextGraphMode: .enabled и непустом snapshot скомпилированный промпт содержит <context_graph_index> и query_context
+        let enabledOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            contextGraph: sampleSnapshot,
+            contextGraphMode: .enabled,
+            moduleKind: .thinking,
+            engineeringMode: .graph
+        )
+        #expect(enabledOutput.systemPrompt.contains(AgentToolTokens.contextGraphIndexOpenTag))
+        #expect(enabledOutput.systemPrompt.contains(AgentToolTokens.queryContextToolName))
+
+        let enabledTools = enabledContext.activeWorkspaceTools(
+            from: dispatcher.registeredDefinitions,
+            blueprint: blueprint
+        )
+        #expect(enabledTools.count == Self.expectedEnabledWorkspaceToolCount)
+        #expect(enabledTools.contains(where: { $0.name == AgentToolTokens.queryContextToolName }))
+
+        // 2. При contextGraphMode: .disabled скомпилированный промпт в .loop и .graph НЕ содержит тегов и инструкций query_context
+        let disabledLoopOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            contextGraph: sampleSnapshot,
+            contextGraphMode: .disabled,
+            moduleKind: .thinking,
+            engineeringMode: .loop
+        )
+        #expect(!disabledLoopOutput.systemPrompt.contains(AgentToolTokens.contextGraphIndexOpenTag))
+        #expect(!disabledLoopOutput.systemPrompt.contains(AgentToolTokens.queryContextToolName))
+
+        let disabledGraphOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            contextGraph: sampleSnapshot,
+            contextGraphMode: .disabled,
+            moduleKind: .thinking,
+            engineeringMode: .graph
+        )
+        #expect(!disabledGraphOutput.systemPrompt.contains(AgentToolTokens.contextGraphIndexOpenTag))
+        #expect(!disabledGraphOutput.systemPrompt.contains(AgentToolTokens.queryContextToolName))
+
+        // 3. activeWorkspaceTools исключает query_context, оставляя остальные 5 инструментов
+        let disabledTools = disabledContext.activeWorkspaceTools(
+            from: dispatcher.registeredDefinitions,
+            blueprint: blueprint
+        )
+        #expect(disabledTools.count == Self.expectedDisabledWorkspaceToolCount)
+        #expect(!disabledTools.contains(where: { $0.name == AgentToolTokens.queryContextToolName }))
+
+        // 4. Прямой вызов AgentToolDispatcher блокирует query_context при отключённом режиме и возвращает ошибку
+        let queryCall = AgentToolCall(
+            id: Self.testCallID,
+            toolName: AgentToolTokens.queryContextToolName,
+            argumentsJSON: Self.sampleQueryContextArgs
+        )
+        let blockedOutcome = await dispatcher.dispatch(call: queryCall, context: disabledContext)
+        #expect(blockedOutcome.result.isError)
+        #expect(blockedOutcome.emittedLogs.contains(where: { $0.level == .warning }))
+
+        // 5. Проверка симметрии: в режиме .enabled прямой вызов query_context успешно выполняется
+        let allowedOutcome = await dispatcher.dispatch(call: queryCall, context: enabledContext)
+        #expect(!allowedOutcome.result.isError)
+    }
 }

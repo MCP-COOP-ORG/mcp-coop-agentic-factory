@@ -42,6 +42,7 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
         includeToolGuidelines: Bool = false,
         blueprintOverride: (any SystemHarnessBlueprintProtocol)? = nil,
         contextGraph: ContextGraphSnapshot = .empty,
+        contextGraphMode: AgentContextGraphMode = .enabled,
         moduleKind: AgentModelModuleKind = .thinking,
         engineeringMode: AgentEngineeringMode = .graph,
         mcpLazyToolsXMLSection: String? = nil
@@ -55,6 +56,7 @@ nonisolated public struct HarnessSystemPromptBuilder: Sendable {
             disabledHarnessIDs: disabledHarnessIDs,
             includeToolGuidelines: includeToolGuidelines,
             contextGraph: contextGraph,
+            contextGraphMode: contextGraphMode,
             moduleKind: moduleKind,
             engineeringMode: engineeringMode,
             mcpLazyToolsXMLSection: mcpLazyToolsXMLSection

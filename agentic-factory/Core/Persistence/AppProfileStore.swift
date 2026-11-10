@@ -13,6 +13,7 @@ public protocol AppProfileStoring: AnyObject {
     var themeType: ThemeType { get set }
     var language: AppLanguage { get set }
     var engineeringMode: AgentEngineeringMode { get set }
+    var contextGraphMode: AgentContextGraphMode { get set }
     var trustedHookDigests: Set<String> { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
@@ -32,6 +33,11 @@ public extension AppProfileStoring {
         get { .graph }
         set {}
     }
+
+    var contextGraphMode: AgentContextGraphMode {
+        get { .enabled }
+        set {}
+    }
 }
 
 /// Универсальное хранилище настроек профиля приложения поверх `UserDefaults`.
@@ -46,6 +52,7 @@ public final class AppProfileStore: AppProfileStoring {
         case themeType = "app.profile.themeType"
         case language = "app.profile.language"
         case engineeringMode = "app.profile.engineeringMode"
+        case contextGraphMode = "app.profile.contextGraphMode"
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
@@ -74,6 +81,12 @@ public final class AppProfileStore: AppProfileStoring {
     public var engineeringMode: AgentEngineeringMode {
         get { value(forKey: .engineeringMode, default: .graph) }
         set { setValue(newValue, forKey: .engineeringMode) }
+    }
+
+    /// Выбранный режим доступности графа контекста `.context/` и инструмента `query_context` для агента (Enabled vs Disabled, по умолчанию `.enabled` — `SDD AC-11`).
+    public var contextGraphMode: AgentContextGraphMode {
+        get { value(forKey: .contextGraphMode, default: .enabled) }
+        set { setValue(newValue, forKey: .contextGraphMode) }
     }
 
     /// Реестр доверенных SHA-256 дайджестов внешних скриптов хуков (`AC-9`).
