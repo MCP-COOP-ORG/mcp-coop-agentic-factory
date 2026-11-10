@@ -138,14 +138,20 @@ nonisolated public enum AgentCacheTokens: Sendable {
     public static let protectedRecentMessagesCount = 6
     /// Минимальная длина `tool_result` в символах (`~300` токенов), начиная с которой старое наблюдение подлежит маскированию в Контуре #5.
     public static let minMaskingContentCharacters = 1_200
+    /// Длина полного шестнадцатеричного `SHA-256` дайджеста (`64` символа).
+    public static let sha256HexLength = 64
     /// Длина короткого `SHA-256` дайджеста в паспортах дедупликации и компакции.
     public static let shortHashPrefixLength = 12
     /// Количество начальных строк вывода команды в превью Контура #5.
     public static let previewHeadLinesCount = 3
     /// Количество финальных строк вывода команды в превью Контура #5.
     public static let previewTailLinesCount = 5
+    /// Глубина выборки `query_context` по умолчанию для ключа дедупликации Контура #4.
+    public static let defaultQueryDepth = 1
+    /// Флаг включения AST по умолчанию для ключа дедупликации Контура #4.
+    public static let defaultIncludeAST = true
 
-    // Wire-ключи Контура #1
+    // Wire-ключи и разделители Контуров #1, #4, #5
     public static let cacheControlKey = "cache_control"
     public static let cacheControlTypeKey = "type"
     public static let cacheControlEphemeralValue = "ephemeral"
@@ -153,6 +159,12 @@ nonisolated public enum AgentCacheTokens: Sendable {
     public static let textBlockTypeValue = "text"
     public static let textBlockKey = "text"
     public static let keySeparator = ":"
+    public static let hashFragmentSeparator = "#"
+    public static let rangeDashSeparator = "-"
+    public static let slashPrefix = "/"
+    public static let dotSlashPrefix = "./"
+    public static let untrackedDigestPrefix = "untracked:"
+    public static let fallbackGenericToolName = "tool"
     public static let openRouterAnthropicPrefix = "anthropic/"
     public static let openRouterClaudeSubstring = "claude"
     public static let openRouterGooglePrefix = "google/"
@@ -187,10 +199,53 @@ nonisolated public enum AgentCacheTokens: Sendable {
         "\(compactedPrefix)\(toolName) result (\(originalTokens) tok) — re-query if needed\(compactedSuffix)"
     }
 
+    /// Форматирует строку добавленного узла для `<context_graph_delta>`.
+    public static func formatDeltaAddedNode(id: String, updatedAt: String, tokens: Int) -> String {
+        "+ Added node: \(id) (updated: \(updatedAt), \(tokens) tok)"
+    }
+
+    /// Форматирует строку изменённого узла для `<context_graph_delta>`.
+    public static func formatDeltaModifiedNode(id: String, updatedAt: String, tokens: Int) -> String {
+        "~ Modified node: \(id) (updated: \(updatedAt), \(tokens) tok)"
+    }
+
+    /// Форматирует строку удалённого узла для `<context_graph_delta>`.
+    public static func formatDeltaRemovedNode(id: String) -> String {
+        "- Removed node: \(id)"
+    }
+
+    /// Форматирует строку нового неиндексированного файла Swift для `<context_graph_delta>`.
+    public static func formatDeltaAddedUntrackedFile(path: String) -> String {
+        "+ Untracked Swift file: \(path)"
+    }
+
+    /// Форматирует строку проиндексированного или удалённого файла Swift для `<context_graph_delta>`.
+    public static func formatDeltaRemovedUntrackedFile(path: String) -> String {
+        "- Indexed/Removed Swift file: \(path)"
+    }
+
+    /// Форматирует резервную строку дайджеста графа контекста для `<context_graph_delta>`.
+    public static func formatDeltaFallbackDigest(shortDigest: String) -> String {
+        "Context graph updated (digest: \(shortDigest))"
+    }
+
     /// Оборачивает компактную дельту графа `.context/` для добавления в хвост сообщения при замороженном `systemPrompt` (`AC-2`).
     public static func makeContextGraphDeltaBlock(summaryLines: [String]) -> String {
         let body = summaryLines.joined(separator: "\n")
         return "\(contextGraphDeltaOpenTag)\n\(body)\n\(contextGraphDeltaCloseTag)"
+    }
+}
+
+/// Единый канонический ключ изоляции кеша когнитивной ветки по сессии, роли агента и когнитивному модулю (`SDD con-runtime-agent-caching AC-1..AC-5 / 100% DRY`).
+nonisolated public struct AgentBranchCacheKey: Hashable, Sendable, Codable {
+    public let sessionID: UUID
+    public let actorTag: AgentActorTag
+    public let moduleKind: AgentModelModuleKind
+
+    public init(sessionID: UUID, actorTag: AgentActorTag, moduleKind: AgentModelModuleKind) {
+        self.sessionID = sessionID
+        self.actorTag = actorTag
+        self.moduleKind = moduleKind
     }
 }
 

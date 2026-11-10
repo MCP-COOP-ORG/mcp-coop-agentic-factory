@@ -86,13 +86,10 @@ nonisolated public struct LLMPromptCacheWirePolicy: Sendable {
         tools.sorted { $0.name < $1.name }
     }
 
-    /// Вычисляет компактный сигнатурный хеш неизменной шапки промпта (`systemPrompt + sorted tools`) для аудита инвалидации префикса в телеметрии (`AC-1`, `AC-2`).
-    public static func makePrefixSignatureHash(
-        systemPrompt: String?,
-        tools: [AgentToolDefinition]
-    ) -> String {
+    /// Вычисляет детерминированную `SHA-256` сигнатуру отсортированных определений инструментов (`AC-1`, `AC-2`).
+    public static func makeToolsSignatureHash(_ tools: [AgentToolDefinition]) -> String {
         let sortedTools = canonicalSortedTools(tools)
-        var composite = systemPrompt ?? ""
+        var composite = ""
         for tool in sortedTools {
             composite.append(AgentCacheTokens.keySeparator)
             composite.append(tool.name)
@@ -111,6 +108,24 @@ nonisolated public struct LLMPromptCacheWirePolicy: Sendable {
                 composite.append(req)
             }
         }
+        return sha256Hex(composite)
+    }
+
+    /// Вычисляет компактный сигнатурный хеш неизменной шапки промпта (`systemPrompt + sorted tools`) для аудита инвалидации префикса в телеметрии (`AC-1`, `AC-2`).
+    public static func makePrefixSignatureHash(
+        systemPrompt: String?,
+        tools: [AgentToolDefinition]
+    ) -> String {
+        let toolsSignature = makeToolsSignatureHash(tools)
+        return makePrefixSignatureHash(systemPrompt: systemPrompt, toolsSignatureHash: toolsSignature)
+    }
+
+    /// Вычисляет компактный сигнатурный хеш неизменной шапки промпта из готовой сигнатуры инструментов (`100% DRY`).
+    public static func makePrefixSignatureHash(
+        systemPrompt: String?,
+        toolsSignatureHash: String
+    ) -> String {
+        let composite = "\(systemPrompt ?? "")\(AgentCacheTokens.keySeparator)\(toolsSignatureHash)"
         return shortSHA256Hex(composite)
     }
 
@@ -142,6 +157,44 @@ nonisolated public struct LLMPromptCacheWirePolicy: Sendable {
     /// Словарь блока управления эфемерным кешем Anthropic / OpenRouter: `["type": "ephemeral"]` (`AC-1`).
     public static var ephemeralCacheControlBlock: [String: String] {
         [AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.cacheControlEphemeralValue]
+    }
+
+    /// Оборачивает текстовую строку в массив из одного контент-блока с маркером `cache_control: {"type": "ephemeral"}` (`100% DRY` между Anthropic и OpenRouter).
+    public static func makeEphemeralTextBlocks(_ text: String) -> [[String: Any]] {
+        [
+            [
+                AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
+                AgentCacheTokens.textBlockKey: text,
+                AgentCacheTokens.cacheControlKey: ephemeralCacheControlBlock
+            ]
+        ]
+    }
+
+    /// Добавляет точку останова `cache_control: {"type": "ephemeral"}` на последний блок последнего сообщения диалога (`100% DRY` между Anthropic и OpenRouter).
+    public static func injectEphemeralBreakpointIntoLastMessage(
+        _ messagesArray: inout [[String: Any]],
+        allowedRoles: Set<String>? = nil
+    ) {
+        guard !messagesArray.isEmpty else { return }
+        let lastIndex = messagesArray.count - 1
+        var lastMessage = messagesArray[lastIndex]
+        if let allowedRoles {
+            guard let role = lastMessage[AgentToolTokens.wireRoleKey] as? String,
+                  allowedRoles.contains(role) else {
+                return
+            }
+        }
+        if let text = lastMessage[AgentToolTokens.wireContentKey] as? String, !text.isEmpty {
+            lastMessage[AgentToolTokens.wireContentKey] = makeEphemeralTextBlocks(text)
+            messagesArray[lastIndex] = lastMessage
+        } else if var contentBlocks = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]], !contentBlocks.isEmpty {
+            let lastBlockIndex = contentBlocks.count - 1
+            var lastBlock = contentBlocks[lastBlockIndex]
+            lastBlock[AgentCacheTokens.cacheControlKey] = ephemeralCacheControlBlock
+            contentBlocks[lastBlockIndex] = lastBlock
+            lastMessage[AgentToolTokens.wireContentKey] = contentBlocks
+            messagesArray[lastIndex] = lastMessage
+        }
     }
 
     /// Определяет, требуется ли внедрять корневое поле `prompt_cache_key` для прямого API OpenAI (`AC-1`).

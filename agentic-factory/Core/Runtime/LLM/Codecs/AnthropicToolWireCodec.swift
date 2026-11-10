@@ -124,26 +124,8 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
         let isExplicitBreakpointEnabled = request.cacheHints?.isExplicitBreakpointEnabled ?? true
 
         // Инъекция точки останова KV-кеша на последний блок последнего сообщения диалога (Контур #1, SDD AC-1)
-        if isExplicitBreakpointEnabled, !messagesArray.isEmpty {
-            let lastIndex = messagesArray.count - 1
-            var lastMessage = messagesArray[lastIndex]
-            if let text = lastMessage[AgentToolTokens.wireContentKey] as? String, !text.isEmpty {
-                lastMessage[AgentToolTokens.wireContentKey] = [
-                    [
-                        AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
-                        AgentCacheTokens.textBlockKey: text,
-                        AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                    ]
-                ]
-                messagesArray[lastIndex] = lastMessage
-            } else if var contentBlocks = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]], !contentBlocks.isEmpty {
-                let lastBlockIndex = contentBlocks.count - 1
-                var lastBlock = contentBlocks[lastBlockIndex]
-                lastBlock[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                contentBlocks[lastBlockIndex] = lastBlock
-                lastMessage[AgentToolTokens.wireContentKey] = contentBlocks
-                messagesArray[lastIndex] = lastMessage
-            }
+        if isExplicitBreakpointEnabled {
+            LLMPromptCacheWirePolicy.injectEphemeralBreakpointIntoLastMessage(&messagesArray)
         }
 
         var body: [String: Any] = [
@@ -155,17 +137,9 @@ nonisolated public enum AnthropicToolWireCodec: Sendable {
 
         // Инъекция точки останова KV-кеша на системный промпт при включённом кешировании (Контур #1, SDD AC-1)
         if let trimmedSystem = request.systemPrompt?.trimmedNonEmpty {
-            if isExplicitBreakpointEnabled {
-                body[Keys.system] = [
-                    [
-                        AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
-                        AgentCacheTokens.textBlockKey: trimmedSystem,
-                        AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                    ]
-                ]
-            } else {
-                body[Keys.system] = trimmedSystem
-            }
+            body[Keys.system] = isExplicitBreakpointEnabled
+                ? LLMPromptCacheWirePolicy.makeEphemeralTextBlocks(trimmedSystem)
+                : trimmedSystem
         }
 
         // Каноническая сортировка инструментов и инъекция точки останова KV-кеша на последний инструмент (Контур #1, SDD AC-1)

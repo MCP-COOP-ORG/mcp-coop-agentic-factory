@@ -2,11 +2,10 @@
 //  CacheAwareContextCompactor.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Cache
-//  Компаратор и маскировщик контекста Контура #5: Deterministic Observation Masking старых наблюдений при остывшем кеше или превышении порога токенов (SDD AC-5 / con-runtime-agent-caching / Swift 6 Strict Concurrency / Zero Magic)
+//  Компаратор и маскировщик контекста Контура #5: Deterministic Observation Masking старых наблюдений при остывшем кеше или превышении порога токенов (SDD AC-5 / con-runtime-agent-caching / Swift 6 Strict Concurrency / Zero Magic / 100% DRY)
 //
 
 import Foundation
-import CryptoKit
 
 // MARK: - Результат компакции контекста (Zero Magic / Sendable / Equatable)
 
@@ -62,7 +61,6 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
         windowState: AgentCacheWindowState,
         shouldRunColdCacheCompaction: Bool
     ) -> ContextCompactionResult {
-        // Оцениваем суммарные входные токены промпта и истории
         var estimatedInputTokens = 0
         if let systemPrompt, !systemPrompt.isEmpty {
             estimatedInputTokens += HarnessRuleParser.estimateTokens(for: systemPrompt)
@@ -71,10 +69,6 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
             estimatedInputTokens += HarnessRuleParser.estimateTokens(for: msg.content)
         }
 
-        // Условие запуска Контура #5:
-        // 1. Прямой сигнал координатора остывшего кеша (shouldRunColdCacheCompaction)
-        // 2. Остывшее температурное окно с достаточной предысторией
-        // 3. Превышение порога токенов (96,000 токенов)
         let isTriggered = shouldRunColdCacheCompaction
             || (windowState == .coldExpired && messages.count > AgentCacheTokens.protectedRecentMessagesCount)
             || estimatedInputTokens >= AgentCacheTokens.compactionTokenThreshold
@@ -97,7 +91,6 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
         for index in candidateRange {
             let msg = updatedMessages[index]
 
-            // Маскируем только сообщения-результаты инструментов (tool_result), удовлетворяющие критериям длины
             guard msg.toolCallID != nil,
                   !msg.isToolError,
                   msg.content.count >= AgentCacheTokens.minMaskingContentCharacters,
@@ -113,46 +106,28 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
 
             if resolvedToolName == AgentToolTokens.readFileToolName {
                 let path = extractPath(for: msg.toolCallID, in: messages) ?? AgentToolTokens.readFileToolName
-                let fullHash = computeSHA256Hex(for: msg.content)
-                let shortHash = String(fullHash.prefix(AgentCacheTokens.shortHashPrefixLength))
+                let shortHash = LLMPromptCacheWirePolicy.shortSHA256Hex(msg.content)
                 let lineCount = msg.content.components(separatedBy: .newlines).count
                 passport = AgentCacheTokens.makeCompactedReadFilePassport(path: path, shortHash: shortHash, lineCount: lineCount)
             } else if resolvedToolName == AgentToolTokens.runCommandToolName {
                 let lines = msg.content.components(separatedBy: .newlines)
-                let headLines = lines.prefix(AgentCacheTokens.previewHeadLinesCount).joined(separator: "\n")
-                let tailLines = lines.suffix(AgentCacheTokens.previewTailLinesCount).joined(separator: "\n")
+                let headLines = lines.prefix(AgentCacheTokens.previewHeadLinesCount).joined(separator: CognitiveNodeChainExecutor.newlineString)
+                let tailLines = lines.suffix(AgentCacheTokens.previewTailLinesCount).joined(separator: CognitiveNodeChainExecutor.newlineString)
                 passport = AgentCacheTokens.makeCompactedCommandPassport(lineCount: lines.count, headPreview: headLines, tailPreview: tailLines)
             } else {
-                let toolName = resolvedToolName ?? "tool"
+                let toolName = resolvedToolName ?? AgentCacheTokens.fallbackGenericToolName
                 passport = AgentCacheTokens.makeCompactedGenericToolPassport(toolName: toolName, originalTokens: originalTokens)
             }
 
             let compactedTokens = HarnessRuleParser.estimateTokens(for: passport)
             let saved = max(0, originalTokens - compactedTokens)
 
-            // Сохраняем все поля сообщения на 100% нетронутыми (role, attachments, toolCalls, toolCallID, isToolError)
-            updatedMessages[index] = LLMChatMessage(
-                role: msg.role,
-                content: passport,
-                imageAttachments: msg.imageAttachments,
-                toolCalls: msg.toolCalls,
-                toolCallID: msg.toolCallID,
-                toolName: msg.toolName,
-                isToolError: msg.isToolError
-            )
-
+            updatedMessages[index] = msg.replacingContent(passport)
             totalSavedTokens += saved
             compactedCount += 1
         }
 
-        if compactedCount > 0 {
-            return ContextCompactionResult(
-                messages: updatedMessages,
-                compactionApplied: true,
-                compactedMessagesCount: compactedCount,
-                savedTokens: totalSavedTokens
-            )
-        } else {
+        guard compactedCount > 0 else {
             return ContextCompactionResult(
                 messages: messages,
                 compactionApplied: false,
@@ -160,6 +135,13 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
                 savedTokens: 0
             )
         }
+
+        return ContextCompactionResult(
+            messages: updatedMessages,
+            compactionApplied: true,
+            compactedMessagesCount: compactedCount,
+            savedTokens: totalSavedTokens
+        )
     }
 
     // MARK: - Вспомогательное детерминированное извлечение метаданных инструментов (DRY)
@@ -181,8 +163,7 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
         guard let toolCallID else { return nil }
         for priorMsg in messages {
             for call in priorMsg.toolCalls where call.id == toolCallID {
-                if let data = call.argumentsJSON.data(using: .utf8),
-                   let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                if let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
                    let path = dict[AgentToolTokens.pathParam] as? String,
                    !path.isEmpty {
                     return path
@@ -190,10 +171,5 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
             }
         }
         return nil
-    }
-
-    private static func computeSHA256Hex(for string: String) -> String {
-        let digest = SHA256.hash(data: Data(string.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
     }
 }

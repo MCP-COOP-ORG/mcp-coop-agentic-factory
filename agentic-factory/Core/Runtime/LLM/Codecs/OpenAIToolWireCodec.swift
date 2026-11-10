@@ -51,18 +51,9 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
             && LLMPromptCacheWirePolicy.shouldInjectOpenRouterCacheControl(for: request.model)
 
         if let trimmedSystem = request.systemPrompt?.trimmedNonEmpty {
-            let systemContent: Any
-            if shouldInjectOpenRouter {
-                systemContent = [
-                    [
-                        AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
-                        AgentCacheTokens.textBlockKey: trimmedSystem,
-                        AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                    ]
-                ]
-            } else {
-                systemContent = trimmedSystem
-            }
+            let systemContent: Any = shouldInjectOpenRouter
+                ? LLMPromptCacheWirePolicy.makeEphemeralTextBlocks(trimmedSystem)
+                : trimmedSystem
             messagesArray.append([
                 AgentToolTokens.wireRoleKey: AgentToolTokens.wireSystemRole,
                 AgentToolTokens.wireContentKey: systemContent
@@ -137,29 +128,11 @@ nonisolated public enum OpenAIToolWireCodec: Sendable {
         }
 
         // Инъекция точки останова KV-кеша на последний блок последнего сообщения для моделей Anthropic/Gemini через OpenRouter (Контур #1, SDD AC-1)
-        if shouldInjectOpenRouter, !messagesArray.isEmpty {
-            let lastIndex = messagesArray.count - 1
-            var lastMessage = messagesArray[lastIndex]
-            let role = lastMessage[AgentToolTokens.wireRoleKey] as? String
-            if role == AgentToolTokens.wireUserRole || role == AgentToolTokens.wireAssistantRole {
-                if let text = lastMessage[AgentToolTokens.wireContentKey] as? String, !text.isEmpty {
-                    lastMessage[AgentToolTokens.wireContentKey] = [
-                        [
-                            AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.textBlockTypeValue,
-                            AgentCacheTokens.textBlockKey: text,
-                            AgentCacheTokens.cacheControlKey: LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                        ]
-                    ]
-                    messagesArray[lastIndex] = lastMessage
-                } else if var parts = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]], !parts.isEmpty {
-                    let lastPartIndex = parts.count - 1
-                    var lastPart = parts[lastPartIndex]
-                    lastPart[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                    parts[lastPartIndex] = lastPart
-                    lastMessage[AgentToolTokens.wireContentKey] = parts
-                    messagesArray[lastIndex] = lastMessage
-                }
-            }
+        if shouldInjectOpenRouter {
+            LLMPromptCacheWirePolicy.injectEphemeralBreakpointIntoLastMessage(
+                &messagesArray,
+                allowedRoles: [AgentToolTokens.wireUserRole, AgentToolTokens.wireAssistantRole]
+            )
         }
 
         var body: [String: Any] = [

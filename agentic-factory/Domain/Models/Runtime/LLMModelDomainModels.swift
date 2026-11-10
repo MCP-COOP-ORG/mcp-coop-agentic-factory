@@ -430,6 +430,19 @@ nonisolated public struct LLMChatMessage: Sendable, Equatable, Hashable, Codable
             isToolError: result.isError
         )
     }
+
+    /// Возвращает копию сообщения с обновлённым текстом `content`, сохраняя все метаданные протокола (`role`, `imageAttachments`, `toolCalls`, `toolCallID`, `toolName`, `isToolError`) без бойлерплейта (`100% DRY`).
+    public func replacingContent(_ newContent: String) -> LLMChatMessage {
+        LLMChatMessage(
+            role: role,
+            content: newContent,
+            imageAttachments: imageAttachments,
+            toolCalls: toolCalls,
+            toolCallID: toolCallID,
+            toolName: toolName,
+            isToolError: isToolError
+        )
+    }
 }
 
 /// Детерминированные хинты серверного префиксного KV-кеширования Контура #1 (`SDD con-runtime-agent-caching AC-1, AC-2`).
