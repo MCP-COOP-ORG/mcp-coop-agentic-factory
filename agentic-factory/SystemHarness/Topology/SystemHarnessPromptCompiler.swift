@@ -132,11 +132,22 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         let activeSkills = skills.filter { !disabledHarnessIDs.contains($0.id) }
         guard !activeSkills.isEmpty else { return (nil, []) }
 
-        var lines: [String] = [AgentToolTokens.availableSkillsOpenTag, introInstruction]
         var allowedDirs: [String] = []
         var seenDirs: Set<String> = []
 
         for skill in activeSkills {
+            let dir = URL(fileURLWithPath: skill.canonicalFilePath).deletingLastPathComponent().resolvingSymlinksInPath().path
+            if seenDirs.insert(dir).inserted { allowedDirs.append(dir) }
+        }
+
+        let modelInvocableSkills = activeSkills.filter { !$0.resolvedSkillInvocationPolicy.isModelInvocationDisabled }
+        guard !modelInvocableSkills.isEmpty else {
+            return (nil, allowedDirs)
+        }
+
+        var lines: [String] = [AgentToolTokens.availableSkillsOpenTag, introInstruction]
+
+        for skill in modelInvocableSkills {
             let desc = if case let .skill(description, _, _, _, _) = skill.payload, !description.isEmpty { description } else { skill.title }
             lines.append(contentsOf: [
                 AgentToolTokens.skillItemOpenTag,
@@ -145,8 +156,6 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
                 "\(AgentToolTokens.skillLocationOpenTag)\(QueryContextToolExecutor.escapeXML(skill.canonicalFilePath))\(AgentToolTokens.skillLocationCloseTag)",
                 AgentToolTokens.skillItemCloseTag
             ])
-            let dir = URL(fileURLWithPath: skill.canonicalFilePath).deletingLastPathComponent().resolvingSymlinksInPath().path
-            if seenDirs.insert(dir).inserted { allowedDirs.append(dir) }
         }
 
         lines.append(AgentToolTokens.availableSkillsCloseTag)

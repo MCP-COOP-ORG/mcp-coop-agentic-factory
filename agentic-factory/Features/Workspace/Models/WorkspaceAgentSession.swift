@@ -31,6 +31,9 @@ public final class WorkspaceAgentSession: Identifiable {
     public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
     public var onCopyTextRequested: ((String) -> Void)?
     public var onRevealInFinderRequested: ((String) -> Void)?
+    public var onDismissStickySlashMode: ((AgentActorTag) -> Void)?
+    public var onSelectGrillOption: ((AgentActorTag, UUID, InteractiveGrillOption) -> Void)?
+    public var onProceedWithPlan: ((AgentActorTag, UUID) -> Void)?
 
     public var id: String { actorTag.id }
 
@@ -81,7 +84,23 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedPromptComposerViewModel.onSubmitPrompt = { [weak self, weak resolvedOutputViewModel, weak resolvedPromptComposerViewModel] submittedPrompt in
             let submittedAttachments = resolvedPromptComposerViewModel?.pendingAttachments ?? []
             resolvedPromptComposerViewModel?.clearPendingAttachments()
-            resolvedOutputViewModel?.appendUserPrompt(submittedPrompt, attachments: submittedAttachments)
+
+            let trimmedLeading = submittedPrompt.drop(while: { $0.isWhitespace && $0 != "\n" })
+            var matchedSlug: String? = nil
+            if trimmedLeading.hasPrefix(SlashCommandTokens.leadingSlash) {
+                let candidateSlug = String(trimmedLeading.dropFirst().prefix(while: { !$0.isWhitespace && !$0.isNewline }))
+                if let matched = resolvedPromptComposerViewModel?.availableSlashCommands.first(where: {
+                    $0.slug.lowercased() == candidateSlug.lowercased()
+                }) {
+                    matchedSlug = matched.slug
+                }
+            }
+
+            resolvedOutputViewModel?.appendUserPrompt(
+                submittedPrompt,
+                attachments: submittedAttachments,
+                invokedSlashCommandSlug: matchedSlug
+            )
             existingSubmitHandler?(submittedPrompt)
             if let self {
                 self.onPromptSubmitted?(self.actorTag, submittedPrompt, submittedAttachments)
@@ -94,6 +113,10 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedPromptComposerViewModel.onRemoveAttachment = { [weak self] item in
             guard let self else { return }
             self.onRemovePendingAttachment?(self.actorTag, item)
+        }
+        resolvedPromptComposerViewModel.onDismissStickySlashMode = { [weak self] in
+            guard let self else { return }
+            self.onDismissStickySlashMode?(self.actorTag)
         }
 
         let existingUndoHandler = resolvedOutputViewModel.onUndoConfirmed
@@ -117,6 +140,14 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedOutputViewModel.onRevealInFinderRequested = { [weak self] path in
             existingRevealHandler?(path)
             self?.onRevealInFinderRequested?(path)
+        }
+        resolvedOutputViewModel.onSelectGrillOption = { [weak self] messageID, option in
+            guard let self else { return }
+            self.onSelectGrillOption?(self.actorTag, messageID, option)
+        }
+        resolvedOutputViewModel.onProceedWithPlan = { [weak self] messageID in
+            guard let self else { return }
+            self.onProceedWithPlan?(self.actorTag, messageID)
         }
     }
 

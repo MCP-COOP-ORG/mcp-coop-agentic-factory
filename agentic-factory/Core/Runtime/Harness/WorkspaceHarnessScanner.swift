@@ -734,6 +734,17 @@ nonisolated public struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sen
         static let yamlKeyCompatibility = "compatibility"
         static let yamlKeyAllowedTools = "allowed-tools"
         static let yamlKeyAllowedToolsSnake = "allowed_tools"
+        static let yamlKeyUserInvocable = "user-invocable"
+        static let yamlKeyUserInvocableSnake = "user_invocable"
+        static let yamlKeyDisableModelInvocation = "disable-model-invocation"
+        static let yamlKeyDisableModelInvocationSnake = "disable_model_invocation"
+        static let yamlKeyArgumentHint = "argument-hint"
+        static let yamlKeyArgumentHintSnake = "argument_hint"
+
+        static let yamlTrueLiteral = "true"
+        static let yamlYesLiteral = "yes"
+        static let yamlFalseLiteral = "false"
+        static let yamlNoLiteral = "no"
         static let yamlBlockScalarIndicators: Set<String> = [">", ">-", "|", "|-"]
         static let yamlBracketChars = "[]"
         static let spaceIndentation = "  "

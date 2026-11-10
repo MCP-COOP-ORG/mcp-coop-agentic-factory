@@ -66,6 +66,12 @@ public final class AgentOutputViewModel {
     /// Уведомление о подтверждении отката диалога к чекпоинту (AC-3).
     public var onUndoConfirmed: ((ConversationUndoConfirmationState) -> Void)?
 
+    /// Уведомление о выборе варианта в интерактивной карточке /grill-me (AC-6).
+    public var onSelectGrillOption: ((UUID, InteractiveGrillOption) -> Void)?
+
+    /// Запрос на исполнение плана (Proceed) по нажатию кнопки под ходом /plan (AC-7).
+    public var onProceedWithPlan: ((UUID) -> Void)?
+
     // MARK: - Вычисляемые свойства
 
     /// Идентификатор последнего сообщения для плавной автоматической прокрутки вниз при отправке нового сообщения.
@@ -108,13 +114,14 @@ public final class AgentOutputViewModel {
         return message
     }
 
-    /// Добавляет отправленный пользователем промпт с опциональными вложениями контекста и меткой времени (AC-1).
+    /// Добавляет отправленный пользователем промпт с опциональными вложениями контекста, меткой времени и вызванной Slash-командой (AC-1, AC-11).
     @discardableResult
     public func appendUserPrompt(
         _ rawPrompt: String,
         id: UUID = UUID(),
         attachments: [AgentArtifactItem] = [],
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        invokedSlashCommandSlug: String? = nil
     ) -> ConversationMessage? {
         guard let sanitizedText = rawPrompt.trimmedNonEmpty else {
             return nil
@@ -125,7 +132,8 @@ public final class AgentOutputViewModel {
             text: sanitizedText,
             isStreaming: false,
             timestamp: timestamp,
-            attachments: attachments
+            attachments: attachments,
+            invokedSlashCommandSlug: invokedSlashCommandSlug
         )
         messages.append(message)
         activeVisibleUserMessageID = message.id
@@ -295,6 +303,40 @@ public final class AgentOutputViewModel {
         }
     }
 
+    /// Применяет структурированные метаданные Slash-команд (/grill-me, /plan) к завершённому ходу агента и очищает текст от служебных XML-конвертов (AC-6, AC-7).
+    public func applyCompletedTurnMetadata(
+        eventID: UUID,
+        cleanedText: String,
+        grillQuestion: InteractiveGrillQuestionPayload?,
+        hasActionablePlan: Bool
+    ) {
+        if let targetIndex = messages.lastIndex(where: { $0.id == eventID }) ?? messages.lastIndex(where: { $0.role == .agent }) {
+            messages[targetIndex].id = eventID
+            messages[targetIndex].text = cleanedText
+            messages[targetIndex].grillQuestionPayload = grillQuestion
+            messages[targetIndex].hasActionablePlanArtifact = hasActionablePlan
+            messages[targetIndex].isStreaming = false
+        } else {
+            let completedMessage = ConversationMessage(
+                id: eventID,
+                role: .agent,
+                text: cleanedText,
+                isStreaming: false,
+                grillQuestionPayload: grillQuestion,
+                hasActionablePlanArtifact: hasActionablePlan
+            )
+            messages.append(completedMessage)
+        }
+    }
+
+    /// Добавляет сообщение-разделитель семантического чекпоинта сжатия контекста (/compact) в конец ленты вывода (AC-10).
+    public func appendCompactionCheckpoint(_ checkpointMessage: ConversationMessage) {
+        guard !messages.contains(where: { $0.id == checkpointMessage.id }) else {
+            return
+        }
+        messages.append(checkpointMessage)
+    }
+
     /// Сбрасывает незавершённое потоковое сообщение агента при переключении на фолбэк-модель на первом шаге (если в ходе ещё нет выполненных шагов инструментов, удаляет пустой черновик; если шаги уже есть — сохраняет их).
     public func discardActiveStreamingMessageIfNeeded() {
         guard let lastIndex = messages.indices.last,
@@ -345,6 +387,22 @@ public final class AgentOutputViewModel {
     public func copyCodeBlock(code: String, blockKey: String) {
         copiedCodeBlockKey = blockKey
         onCopyTextRequested?(code)
+    }
+
+    /// Выбирает вариант ответа в интерактивной карточке вопроса `/grill-me`, обновляет состояние сообщения и вызывает внешний колбэк (AC-6).
+    public func selectGrillOption(_ option: InteractiveGrillOption, forMessageID messageID: UUID) {
+        if let index = messages.firstIndex(where: { $0.id == messageID }) {
+            if var payload = messages[index].grillQuestionPayload {
+                payload.selectedOptionID = option.id
+                messages[index].grillQuestionPayload = payload
+            }
+        }
+        onSelectGrillOption?(messageID, option)
+    }
+
+    /// Запускает реализацию утверждённого плана (/plan Proceed) для указанного хода агента (AC-7).
+    public func proceedWithPlan(forMessageID messageID: UUID) {
+        onProceedWithPlan?(messageID)
     }
 
     public func requestUndo(for message: ConversationMessage) {

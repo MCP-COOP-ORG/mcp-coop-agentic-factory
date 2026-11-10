@@ -248,6 +248,7 @@ public actor AgentKernel {
     public func submitUserPrompt(
         _ prompt: String,
         attachments: [AgentArtifactItem] = [],
+        slashCommandSlug: String? = nil,
         actorTag: AgentActorTag = .mainAgent,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
@@ -284,7 +285,8 @@ public actor AgentKernel {
             payload: .userPromptSubmitted(
                 promptPreview: prompt,
                 blobReference: nil,
-                attachments: attachments
+                attachments: attachments,
+                slashCommandSlug: slashCommandSlug
             )
         )
         self.lastSubmittedUserPromptEventID = event.id
@@ -312,6 +314,8 @@ public actor AgentKernel {
         steps: [ConversationAgentStepItem] = [],
         totalDurationMilliseconds: Int? = nil,
         hasFileChangesInTurn: Bool = false,
+        grillQuestion: InteractiveGrillQuestionPayload? = nil,
+        hasActionablePlan: Bool = false,
         actorTag: AgentActorTag = .mainAgent
     ) async throws {
         guard let authority = state.activeAuthority else {
@@ -337,13 +341,38 @@ public actor AgentKernel {
                 blobReference: nil,
                 steps: offloadedSteps,
                 totalDurationMilliseconds: totalDurationMilliseconds,
-                hasFileChangesInTurn: hasFileChangesInTurn
+                hasFileChangesInTurn: hasFileChangesInTurn,
+                grillQuestion: grillQuestion,
+                hasActionablePlan: hasActionablePlan
             )
         )
         try await sessionStore.upsertEvent(event)
         await eventBus.publish(event)
 
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+    }
+
+    /// Персистентно записывает семантический чекпоинт сжатия сессии `/compact` в `events-<agentCode>.jsonl`
+    /// и инвалидирует серверные префиксы кэша для чистого старта (`AC-10`).
+    @discardableResult
+    public func recordContextCompaction(
+        _ summary: ContextCompactionSummaryMetadata,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> AgentSessionEvent {
+        guard let authority = state.activeAuthority else {
+            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+        }
+
+        promptCacheCoordinator.invalidateSession(authority.sessionID)
+        readCacheStore.invalidateSession(authority.sessionID)
+
+        let event = try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .contextCompacted(summary: summary)
+        )
+        try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+        return event
     }
 
     /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`[DEC]` или `[EXC]`) в `events-<agentCode>.jsonl`

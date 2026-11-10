@@ -14,9 +14,12 @@ source_files:
   - "agentic-factory/Core/Localization/Models/AppStrings.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+MCPConnectors.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+ModelsRateLimit.swift"
+  - "agentic-factory/Core/Localization/Models/AppStrings+SlashCommands.swift"
   - "agentic-factory/Localizable.xcstrings"
   - "agentic-factory/Info.plist"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "EXPOSES"
     target: "contract:localization.catalog"
   - type: "IMPLEMENTS"

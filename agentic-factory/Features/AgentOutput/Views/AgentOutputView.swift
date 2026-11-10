@@ -142,6 +142,7 @@ public struct AgentOutputView: View {
             }
 
         case .agent:
+            let isLastTurn = viewModel.lastMessageID == message.id
             AgentOutputTurnTimelineView(
                 message: message,
                 isWorkedGroupCollapsed: viewModel.isWorkedGroupCollapsed(for: message.id),
@@ -149,9 +150,12 @@ public struct AgentOutputView: View {
                 onToggleWorkedGroup: { withAnimation(AppAnimations.sidebarTransition) { viewModel.toggleWorkedGroup(for: message.id) } },
                 onToggleStep: { stepID in withAnimation(AppAnimations.sidebarTransition) { viewModel.toggleStepExpansion(stepID) } },
                 copiedCodeBlockKey: viewModel.copiedCodeBlockKey,
+                isLastTurn: isLastTurn,
                 onCopyCode: { code, blockKey in viewModel.copyCodeBlock(code: code, blockKey: blockKey) },
                 onRevealInFinder: { path in viewModel.onRevealInFinderRequested?(path) },
-                onCopyPath: { path in viewModel.onCopyTextRequested?(path) }
+                onCopyPath: { path in viewModel.onCopyTextRequested?(path) },
+                onSelectGrillOption: { option in viewModel.selectGrillOption(option, forMessageID: message.id) },
+                onProceedWithPlan: { viewModel.proceedWithPlan(forMessageID: message.id) }
             )
         }
     }

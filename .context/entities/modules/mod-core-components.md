@@ -5,12 +5,13 @@ title: "Shared UI Design Primitives"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["ui-primitives", "info-tiles", "segmented-picker", "inspector-scaffold", "popover-chrome", "scroll-fade"]
 source_files:
   - "agentic-factory/Core/Components/AgentLogLevelStyle.swift"
   - "agentic-factory/Core/Components/AgentProcessVisualMap.swift"
+  - "agentic-factory/Core/Components/AppActionBannerCardView.swift"
   - "agentic-factory/Core/Components/AppAttachmentChipView.swift"
   - "agentic-factory/Core/Components/AppBottomInputCardChromeModifier.swift"
   - "agentic-factory/Core/Components/AppColumnHeaderView.swift"
@@ -35,6 +36,8 @@ source_files:
   - "agentic-factory/Core/Components/InfoTileTopAccessoryView.swift"
   - "agentic-factory/Core/Components/SidebarActionRowButton.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "IMPLEMENTS"
     target: "contract:theme.palette"
   - type: "IMPLEMENTS"

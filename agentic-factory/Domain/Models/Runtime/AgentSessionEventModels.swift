@@ -117,7 +117,8 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
     case userPromptSubmitted(
         promptPreview: String,
         blobReference: SessionBlobReference?,
-        attachments: [AgentArtifactItem] = []
+        attachments: [AgentArtifactItem] = [],
+        slashCommandSlug: String? = nil
     )
     /// Агент сформировал ответ в рамках оффлайн-ядра с детальными шагами исполнения и таймингом.
     case agentResponseEmitted(
@@ -125,7 +126,9 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         blobReference: SessionBlobReference?,
         steps: [ConversationAgentStepItem] = [],
         totalDurationMilliseconds: Int? = nil,
-        hasFileChangesInTurn: Bool = false
+        hasFileChangesInTurn: Bool = false,
+        grillQuestion: InteractiveGrillQuestionPayload? = nil,
+        hasActionablePlan: Bool = false
     )
     /// Запущен изолированный саб-агент с ограниченным срезом контекста (`AC-4`, `AC-8`).
     case subagentSpawned(contextSlice: SubagentContextSlice)
@@ -151,6 +154,8 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         responsePreview: String,
         responseBlobReference: SessionBlobReference? = nil
     )
+    /// Зафиксирован семантический чекпоинт сжатия истории сессии `/compact` (`SDD AC-10`).
+    case contextCompacted(summary: ContextCompactionSummaryMetadata)
 
     private enum CodingKeys: String, CodingKey {
         case sessionStarted
@@ -163,6 +168,7 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case artifactProduced
         case artifactRemoved
         case cognitiveBranchTurnRecorded
+        case contextCompacted
     }
 
     private enum SessionStartedKeys: String, CodingKey {
@@ -178,6 +184,7 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case promptPreview
         case blobReference
         case attachments
+        case slashCommandSlug
     }
 
     private enum AgentResponseEmittedKeys: String, CodingKey {
@@ -186,6 +193,8 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case steps
         case totalDurationMilliseconds
         case hasFileChangesInTurn
+        case grillQuestion
+        case hasActionablePlan
     }
 
     private enum SubagentSpawnedKeys: String, CodingKey {
@@ -225,6 +234,10 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case responseBlobReference
     }
 
+    private enum ContextCompactedKeys: String, CodingKey {
+        case summary
+    }
+
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
@@ -237,15 +250,16 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             try nested.encode(decision, forKey: .decision)
             try nested.encode(durationMilliseconds, forKey: .durationMilliseconds)
 
-        case let .userPromptSubmitted(promptPreview, blobReference, attachments):
+        case let .userPromptSubmitted(promptPreview, blobReference, attachments, slashCommandSlug):
             var nested = container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
             try nested.encode(promptPreview, forKey: .promptPreview)
             try nested.encodeIfPresent(blobReference, forKey: .blobReference)
             if !attachments.isEmpty {
                 try nested.encode(attachments, forKey: .attachments)
             }
+            try nested.encodeIfPresent(slashCommandSlug, forKey: .slashCommandSlug)
 
-        case let .agentResponseEmitted(responsePreview, blobReference, steps, totalDurationMilliseconds, hasFileChangesInTurn):
+        case let .agentResponseEmitted(responsePreview, blobReference, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan):
             var nested = container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)
             try nested.encode(responsePreview, forKey: .responsePreview)
             try nested.encodeIfPresent(blobReference, forKey: .blobReference)
@@ -255,6 +269,10 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             try nested.encodeIfPresent(totalDurationMilliseconds, forKey: .totalDurationMilliseconds)
             if hasFileChangesInTurn {
                 try nested.encode(hasFileChangesInTurn, forKey: .hasFileChangesInTurn)
+            }
+            try nested.encodeIfPresent(grillQuestion, forKey: .grillQuestion)
+            if hasActionablePlan {
+                try nested.encode(hasActionablePlan, forKey: .hasActionablePlan)
             }
 
         case let .subagentSpawned(contextSlice):
@@ -293,6 +311,10 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             try nested.encodeIfPresent(requestBlobRef, forKey: .requestBlobReference)
             try nested.encode(responsePreview, forKey: .responsePreview)
             try nested.encodeIfPresent(responseBlobRef, forKey: .responseBlobReference)
+
+        case let .contextCompacted(summary):
+            var nested = container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
+            try nested.encode(summary, forKey: .summary)
         }
     }
 
@@ -313,7 +335,13 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             let promptPreview = try nested.decode(String.self, forKey: .promptPreview)
             let blobReference = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
             let attachments = try nested.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
-            self = .userPromptSubmitted(promptPreview: promptPreview, blobReference: blobReference, attachments: attachments)
+            let slashCommandSlug = try nested.decodeIfPresent(String.self, forKey: .slashCommandSlug)
+            self = .userPromptSubmitted(
+                promptPreview: promptPreview,
+                blobReference: blobReference,
+                attachments: attachments,
+                slashCommandSlug: slashCommandSlug
+            )
         } else if container.contains(.agentResponseEmitted) {
             let nested = try container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)
             let responsePreview = try nested.decode(String.self, forKey: .responsePreview)
@@ -321,12 +349,16 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             let steps = try nested.decodeIfPresent([ConversationAgentStepItem].self, forKey: .steps) ?? []
             let totalDuration = try nested.decodeIfPresent(Int.self, forKey: .totalDurationMilliseconds)
             let hasFileChanges = try nested.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false
+            let grillQuestion = try nested.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestion)
+            let hasActionablePlan = try nested.decodeIfPresent(Bool.self, forKey: .hasActionablePlan) ?? false
             self = .agentResponseEmitted(
                 responsePreview: responsePreview,
                 blobReference: blobReference,
                 steps: steps,
                 totalDurationMilliseconds: totalDuration,
-                hasFileChangesInTurn: hasFileChanges
+                hasFileChangesInTurn: hasFileChanges,
+                grillQuestion: grillQuestion,
+                hasActionablePlan: hasActionablePlan
             )
         } else if container.contains(.subagentSpawned) {
             let nested = try container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
@@ -371,6 +403,10 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
                 responsePreview: responsePreview,
                 responseBlobReference: responseBlobRef
             )
+        } else if container.contains(.contextCompacted) {
+            let nested = try container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
+            let summary = try nested.decode(ContextCompactionSummaryMetadata.self, forKey: .summary)
+            self = .contextCompacted(summary: summary)
         } else {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unknown AgentSessionEventPayload case")
@@ -449,19 +485,23 @@ nonisolated public struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashabl
     public var moduleChainsByAgent: [String: [String: [UUID]]]?
     /// Изолированные для данного чата явно отключённые пользователем идентификаторы харнеса `[agentCode: [harnessID]]` (`AC-6`, `AC-8`).
     public var disabledHarnessIDsByAgent: [String: [String]]?
+    /// Активный липкий режим Slash-команды (`Sticky Read-Only` для `/plan` или `/grill-me`) по коду агента (`AC-5`).
+    public var activeStickyModeByAgent: [String: SessionStickySlashMode]?
 
     public init(
         selectedAgentCode: String = AgentActorTag.mainAgent.code,
         agentListSnapshot: SessionTileListSnapshot? = nil,
         agentsByCode: [String: SessionAgentWorkspaceSnapshot] = [:],
         moduleChainsByAgent: [String: [String: [UUID]]]? = nil,
-        disabledHarnessIDsByAgent: [String: [String]]? = nil
+        disabledHarnessIDsByAgent: [String: [String]]? = nil,
+        activeStickyModeByAgent: [String: SessionStickySlashMode]? = nil
     ) {
         self.selectedAgentCode = selectedAgentCode
         self.agentListSnapshot = agentListSnapshot
         self.agentsByCode = agentsByCode
         self.moduleChainsByAgent = moduleChainsByAgent
         self.disabledHarnessIDsByAgent = disabledHarnessIDsByAgent
+        self.activeStickyModeByAgent = activeStickyModeByAgent
     }
 }
 

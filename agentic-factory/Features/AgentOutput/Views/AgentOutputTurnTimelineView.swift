@@ -17,9 +17,12 @@ public struct AgentOutputTurnTimelineView: View {
     public let onToggleWorkedGroup: () -> Void
     public let onToggleStep: (UUID) -> Void
     public let copiedCodeBlockKey: String?
+    public let isLastTurn: Bool
     public let onCopyCode: ((String, String) -> Void)?
     public let onRevealInFinder: ((String) -> Void)?
     public let onCopyPath: ((String) -> Void)?
+    public let onSelectGrillOption: ((InteractiveGrillOption) -> Void)?
+    public let onProceedWithPlan: (() -> Void)?
 
     @Environment(\.theme) private var theme
 
@@ -30,9 +33,12 @@ public struct AgentOutputTurnTimelineView: View {
         onToggleWorkedGroup: @escaping () -> Void,
         onToggleStep: @escaping (UUID) -> Void,
         copiedCodeBlockKey: String? = nil,
+        isLastTurn: Bool = false,
         onCopyCode: ((String, String) -> Void)? = nil,
         onRevealInFinder: ((String) -> Void)? = nil,
-        onCopyPath: ((String) -> Void)? = nil
+        onCopyPath: ((String) -> Void)? = nil,
+        onSelectGrillOption: ((InteractiveGrillOption) -> Void)? = nil,
+        onProceedWithPlan: (() -> Void)? = nil
     ) {
         self.message = message
         self.isWorkedGroupCollapsed = isWorkedGroupCollapsed
@@ -40,14 +46,25 @@ public struct AgentOutputTurnTimelineView: View {
         self.onToggleWorkedGroup = onToggleWorkedGroup
         self.onToggleStep = onToggleStep
         self.copiedCodeBlockKey = copiedCodeBlockKey
+        self.isLastTurn = isLastTurn
         self.onCopyCode = onCopyCode
         self.onRevealInFinder = onRevealInFinder
         self.onCopyPath = onCopyPath
+        self.onSelectGrillOption = onSelectGrillOption
+        self.onProceedWithPlan = onProceedWithPlan
     }
 
     public var body: some View {
         let workspace = theme.dimensions.workspace
         VStack(alignment: .leading, spacing: workspace.outputTurnBlockSpacing) {
+            // Разделитель семантического сжатия контекста (/compact — AC-10)
+            if let compaction = message.compactionSummary {
+                AgentOutputCompactionDividerView(
+                    messageID: message.id,
+                    summary: compaction
+                )
+            }
+
             if !message.externalHookSteps.isEmpty {
                 ForEach(message.externalHookSteps) { hookStep in
                     AgentOutputProcessAccordionRowView(
@@ -67,8 +84,44 @@ public struct AgentOutputTurnTimelineView: View {
             if !message.text.isEmpty {
                 markdownResponseContent(workspace: workspace)
             }
+
+            // Интерактивные элементы завершённого хода агента (AC-6, AC-7)
+            if !message.isStreaming {
+                if let grillPayload = message.grillQuestionPayload {
+                    AgentOutputInteractiveQuestionCardView(
+                        messageID: message.id,
+                        payload: grillPayload,
+                        isInteractive: isLastTurn && grillPayload.selectedOptionID == nil,
+                        onSelectOption: { option in
+                            onSelectGrillOption?(option)
+                        }
+                    )
+                }
+
+                if isLastTurn && message.hasActionablePlanArtifact {
+                    planProceedButton(workspace: workspace)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func planProceedButton(workspace: ThemeDimensions.Workspace) -> some View {
+        Button(action: {
+            onProceedWithPlan?()
+        }) {
+            HStack(spacing: theme.dimensions.tile.chipContentSpacing) {
+                Image(systemName: AppSymbols.slashPlanProceed)
+                    .font(theme.typography.chevron)
+
+                Text(AppStrings.slashPlanProceedButtonTitle)
+                    .font(theme.typography.tileTag)
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .help(AppStrings.slashPlanProceedButtonTooltip)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputPlanProceedButton(messageID: message.id.uuidString))
     }
 
     private var shouldShowWorkedGroup: Bool { !message.executionSteps.isEmpty || (message.isStreaming && message.text.isEmpty) }

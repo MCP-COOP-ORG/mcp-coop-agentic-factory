@@ -92,7 +92,7 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         }
     }
     private var agentsByTileID: [String: AgentActorTag]
-    private var sessionsByAgent: [AgentActorTag: WorkspaceAgentSession]
+    internal var sessionsByAgent: [AgentActorTag: WorkspaceAgentSession]
 
     public var onTabSelected: ((WorkspaceTopTab) -> Void)?
     public var onAgentSelected: ((AgentActorTag) -> Void)?
@@ -137,6 +137,18 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public var onTestMCPServerRequested: ((HarnessEntityDescriptor) -> Void)?
     public var onResolveMCPEscalation: ((Bool) -> Void)?
     public var onAttachMCPResourceRequested: ((String, String) -> Void)?
+
+    // MARK: - Подсистема Slash-команд, Sticky Read-Only и предложений /learn (AC-1..AC-11)
+
+    public internal(set) var activeStickyModeByAgent: [String: SessionStickySlashMode] = [:]
+    public internal(set) var pendingLearnProposal: HarnessLearnProposal? = nil
+    let slashCommandCatalogProvider: any SlashCommandCatalogProviding = SlashCommandCatalogService()
+
+    public var onDismissStickySlashMode: ((AgentActorTag) -> Void)?
+    public var onSelectGrillOption: ((AgentActorTag, UUID, InteractiveGrillOption, [String]) -> Void)?
+    public var onProceedWithPlan: ((AgentActorTag, UUID, [String]) -> Void)?
+    public var onConfirmLearnProposal: ((HarnessScope, AgentActorTag) -> Void)?
+    public var onDismissLearnProposal: (() -> Void)?
 
     // MARK: - Состояние селектора ветки / Worktree и полномочий сессии (AC-2, AC-3)
 
@@ -300,11 +312,34 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             session.promptComposerViewModel.onPromptTextChanged = { [weak self] _ in
                 self?.notifyWorkspaceStateChangedIfNeeded()
             }
+            session.onDismissStickySlashMode = { [weak self] actorTag in
+                guard let self else { return }
+                self.activeStickyModeByAgent.removeValue(forKey: actorTag.code)
+                self.sessionsByAgent[actorTag]?.promptComposerViewModel.activeStickySlashMode = nil
+                self.onDismissStickySlashMode?(actorTag)
+                self.notifyWorkspaceStateChangedIfNeeded()
+            }
+            session.onSelectGrillOption = { [weak self, weak session] actorTag, messageID, option in
+                guard let self else { return }
+                let hookTileIDs = session?.activeHookTileIDs ?? []
+                session?.outputViewModel.appendUserPrompt(option.title)
+                self.onSelectGrillOption?(actorTag, messageID, option, hookTileIDs)
+            }
+            session.onProceedWithPlan = { [weak self, weak session] actorTag, messageID in
+                guard let self else { return }
+                self.activeStickyModeByAgent.removeValue(forKey: actorTag.code)
+                self.sessionsByAgent[actorTag]?.promptComposerViewModel.activeStickySlashMode = nil
+                let hookTileIDs = session?.activeHookTileIDs ?? []
+                session?.outputViewModel.appendUserPrompt(AppStrings.slashPlanProceedPromptText)
+                self.onProceedWithPlan?(actorTag, messageID, hookTileIDs)
+                self.notifyWorkspaceStateChangedIfNeeded()
+            }
         }
 
         if sessionFactory == nil {
             applyModelCatalogConfiguration(modelCatalogConfiguration)
         }
+        refreshAvailableSlashCommandsForAllAgents()
     }
 
     /// Возвращает сессию для указанного агента, если он зарегистрирован в рабочей области.
@@ -370,7 +405,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             agentListSnapshot: agentTileListState.makeSnapshot(),
             agentsByCode: agentSnapshots,
             moduleChainsByAgent: modelCatalogConfiguration.moduleChainsByAgent,
-            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent.mapValues { $0.sorted() }
+            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent.mapValues { $0.sorted() },
+            activeStickyModeByAgent: activeStickyModeByAgent.isEmpty ? nil : activeStickyModeByAgent
         )
     }
 
@@ -434,9 +470,11 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
 
         applyHarnessCatalog(harnessCatalog)
         applyContextGraph(contextGraphSnapshot)
+        applyActiveStickyModes(snapshot?.activeStickyModeByAgent ?? [:])
+        refreshAvailableSlashCommandsForAllAgents()
     }
 
-    private func notifyWorkspaceStateChangedIfNeeded() {
+    internal func notifyWorkspaceStateChangedIfNeeded() {
         guard !isRestoringSnapshot else {
             return
         }
@@ -499,6 +537,7 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             preservingFrom: agentTileListState,
             fallbackSelectedID: selectedAgent.id
         )
+        refreshAvailableSlashCommandsForAllAgents()
     }
 
     /// Переключает привязку (`checkmark` <-> `+`) обнаруженной сущности харнеса для указанного агента (по умолчанию `[MA]`),

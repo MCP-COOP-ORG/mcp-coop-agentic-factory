@@ -93,6 +93,12 @@ nonisolated extension WorkspaceHarnessScanner {
             uniqueKey: uniqueKey
         )
 
+        let invocationPolicy = AAIFSkillInvocationPolicy(
+            isUserInvocable: parsedFrontmatter.isUserInvocable,
+            isModelInvocationDisabled: parsedFrontmatter.isModelInvocationDisabled,
+            argumentHint: parsedFrontmatter.argumentHint
+        )
+
         return HarnessEntityDescriptor(
             id: id,
             kind: .skill,
@@ -107,7 +113,8 @@ nonisolated extension WorkspaceHarnessScanner {
                 referenceNames: referenceNames,
                 compatibility: parsedFrontmatter.compatibility,
                 allowedTools: parsedFrontmatter.allowedTools
-            )
+            ),
+            skillInvocationPolicy: invocationPolicy
         )
     }
 
@@ -116,6 +123,9 @@ nonisolated extension WorkspaceHarnessScanner {
         var description: String?
         var compatibility: String?
         var allowedTools: [String] = []
+        var isUserInvocable: Bool = true
+        var isModelInvocationDisabled: Bool = false
+        var argumentHint: String?
         var firstBodyParagraph: String = ParserTokens.emptyString
     }
 
@@ -257,10 +267,42 @@ nonisolated extension WorkspaceHarnessScanner {
                     index += 1
                 }
 
+            case ParserTokens.yamlKeyUserInvocable, ParserTokens.yamlKeyUserInvocableSnake:
+                if let parsedBool = parseYAMLBoolean(from: rawValue) {
+                    result.isUserInvocable = parsedBool
+                }
+                index += 1
+
+            case ParserTokens.yamlKeyDisableModelInvocation, ParserTokens.yamlKeyDisableModelInvocationSnake:
+                if let parsedBool = parseYAMLBoolean(from: rawValue) {
+                    result.isModelInvocationDisabled = parsedBool
+                }
+                index += 1
+
+            case ParserTokens.yamlKeyArgumentHint, ParserTokens.yamlKeyArgumentHintSnake:
+                let cleaned = stripSurroundingQuotes(from: rawValue)
+                if !cleaned.isEmpty {
+                    result.argumentHint = cleaned
+                }
+                index += 1
+
             default:
                 index += 1
             }
         }
+    }
+
+    func parseYAMLBoolean(from text: String) -> Bool? {
+        let cleaned = stripSurroundingQuotes(from: text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        if cleaned == ParserTokens.yamlTrueLiteral || cleaned == ParserTokens.yamlYesLiteral {
+            return true
+        }
+        if cleaned == ParserTokens.yamlFalseLiteral || cleaned == ParserTokens.yamlNoLiteral {
+            return false
+        }
+        return nil
     }
 
 }

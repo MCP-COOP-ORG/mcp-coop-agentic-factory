@@ -233,6 +233,27 @@ private struct RootSplitView: View {
         coordinator.onMCPEscalationRequestDidChange = { [weak workspaceVM] request in
             workspaceVM?.applyMCPEscalationRequest(request)
         }
+        coordinator.onAvailableSlashCommandsDidChange = { [weak workspaceVM] commandsByAgent in
+            workspaceVM?.applyAvailableSlashCommands(commandsByAgent)
+        }
+        coordinator.onActiveStickyModesDidChange = { [weak workspaceVM] modes in
+            workspaceVM?.applyActiveStickyModes(modes)
+        }
+        coordinator.onPendingLearnProposalDidChange = { [weak workspaceVM] proposal in
+            workspaceVM?.applyPendingLearnProposal(proposal)
+        }
+        coordinator.onAgentTurnMetadataResolved = { [weak workspaceVM] actorTag, eventID, cleanedText, grillQuestion, hasActionablePlan in
+            workspaceVM?.applyCompletedTurnSlashMetadata(
+                for: actorTag,
+                eventID: eventID,
+                cleanedText: cleanedText,
+                grillQuestion: grillQuestion,
+                hasActionablePlan: hasActionablePlan
+            )
+        }
+        coordinator.onCompactionCheckpointRecorded = { [weak workspaceVM] actorTag, message in
+            workspaceVM?.appendCompactionCheckpoint(message, for: actorTag)
+        }
         coordinator.onContextGraphDidChange = { [weak workspaceVM] snapshot in
             workspaceVM?.applyContextGraph(snapshot)
         }
@@ -401,6 +422,38 @@ private struct RootSplitView: View {
         }
         workspaceVM.onResolveMCPEscalation = { [weak coordinator] approved in
             coordinator?.resolveActiveMCPEscalation(approved: approved)
+        }
+        workspaceVM.onDismissStickySlashMode = { [weak coordinator] actorTag in
+            coordinator?.dismissStickySlashMode(for: actorTag)
+        }
+        workspaceVM.onSelectGrillOption = { [weak coordinator] actorTag, messageID, option, hookTileIDs in
+            Task {
+                await coordinator?.selectGrillQuestionOption(
+                    option,
+                    forMessageID: messageID,
+                    actorTag: actorTag,
+                    activeHookTileIDs: hookTileIDs
+                )
+            }
+        }
+        workspaceVM.onProceedWithPlan = { [weak coordinator] actorTag, _, hookTileIDs in
+            Task {
+                await coordinator?.proceedWithApprovedPlan(
+                    for: actorTag,
+                    activeHookTileIDs: hookTileIDs
+                )
+            }
+        }
+        workspaceVM.onConfirmLearnProposal = { [weak coordinator] scope, actorTag in
+            Task {
+                await coordinator?.confirmPendingLearnProposal(
+                    targetScope: scope,
+                    actorTag: actorTag
+                )
+            }
+        }
+        workspaceVM.onDismissLearnProposal = { [weak coordinator] in
+            coordinator?.dismissPendingLearnProposal()
         }
         workspaceVM.onAttachMCPResourceRequested = { [weak coordinator, weak workspaceVM] serverID, uri in
             Task {

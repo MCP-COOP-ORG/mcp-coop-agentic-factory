@@ -175,6 +175,17 @@ nonisolated public enum AppSymbols {
     public static let connectorPresetPostgres = "cylinder.split.1x2.fill"
     public static let connectorPresetSentry = "ladybug.fill"
     public static let connectorPresetFilesystem = "externaldrive.fill"
+
+    // MARK: Подсистема Slash-команд, Sticky Read-Only и интерактивных карточек (Slash Commands — AC-1..AC-11)
+    public static let slashCommandPlan = "list.bullet.rectangle"
+    public static let slashCommandGrillMe = "bubble.left.and.text.bubble.right"
+    public static let slashCommandGoal = "timer"
+    public static let slashCommandCompact = "arrow.down.right.and.arrow.up.left"
+    public static let slashCommandLearn = "lightbulb"
+    public static let slashCommandSkill = tileTagSkills
+    public static let slashModeReadOnlyLock = "lock.fill"
+    public static let slashRecommendedBadge = "sparkles"
+    public static let slashPlanProceed = "play.fill"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)
@@ -284,4 +295,8 @@ nonisolated public enum AppAnimations: Sendable {
     public static let diffDeletedLineBackgroundOpacity: Double = 0.14
     public static let diffExpandBarFillOpacity: Double = 0.06
     public static let diffExpandBarHoverFillOpacity: Double = 0.12
+
+    // MARK: Палитра Slash-команд и интерактивные карточки (Slash Palette & Question Cards)
+    public static let slashPaletteShadowOpacity: Double = 0.22
+    public static let slashPaletteSelectedRowFillOpacity: Double = 0.14
 }

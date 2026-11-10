@@ -123,7 +123,55 @@ public enum AgentProcessVisualMap: Sendable {
                 )
             }
 
-        case .custom:
+        case .custom(let identifier):
+            if identifier == SlashCommandTokens.processStepReadOnlyGate {
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.slashModeReadOnlyLock,
+                    activitySymbol: AppSymbols.slashModeReadOnlyLock,
+                    resolveAccentColor: { $0.statusWarning }
+                )
+            }
+            if identifier.hasPrefix(SlashCommandTokens.processStepPrefix) {
+                let slug = String(identifier.dropFirst(SlashCommandTokens.processStepPrefix.count))
+                switch BuiltInSlashCommandKind(rawValue: slug) {
+                case .plan:
+                    return AgentProcessVisualDescriptor(
+                        leadingSymbol: AppSymbols.slashCommandPlan,
+                        activitySymbol: AppSymbols.processAnalyzing,
+                        resolveAccentColor: { $0.statusInfo }
+                    )
+                case .grillMe:
+                    return AgentProcessVisualDescriptor(
+                        leadingSymbol: AppSymbols.slashCommandGrillMe,
+                        activitySymbol: AppSymbols.processThinkingActivity,
+                        resolveAccentColor: { $0.accentViolet }
+                    )
+                case .goal:
+                    return AgentProcessVisualDescriptor(
+                        leadingSymbol: AppSymbols.slashCommandGoal,
+                        activitySymbol: AppSymbols.processCommandActivity,
+                        resolveAccentColor: { $0.statusSuccess }
+                    )
+                case .compact:
+                    return AgentProcessVisualDescriptor(
+                        leadingSymbol: AppSymbols.slashCommandCompact,
+                        activitySymbol: AppSymbols.processThinkingActivity,
+                        resolveAccentColor: { $0.accentTeal }
+                    )
+                case .learn:
+                    return AgentProcessVisualDescriptor(
+                        leadingSymbol: AppSymbols.slashCommandLearn,
+                        activitySymbol: AppSymbols.processMutatingActivity,
+                        resolveAccentColor: { $0.statusWarning }
+                    )
+                case nil:
+                    return AgentProcessVisualDescriptor(
+                        leadingSymbol: AppSymbols.slashCommandSkill,
+                        activitySymbol: AppSymbols.processDefaultFallbackActivity,
+                        resolveAccentColor: { $0.accentTeal }
+                    )
+                }
+            }
             return defaultFallback
         }
     }
@@ -174,6 +222,13 @@ public enum AgentProcessVisualMap: Sendable {
             }
 
         case .custom(let name):
+            if name == SlashCommandTokens.processStepReadOnlyGate {
+                return AppStrings.slashProcessStepReadOnlyBlockedTitle
+            }
+            if name.hasPrefix(SlashCommandTokens.processStepPrefix) {
+                let slug = String(name.dropFirst(SlashCommandTokens.processStepPrefix.count))
+                return AppStrings.slashProcessStepActivated("\(SlashCommandTokens.leadingSlash)\(slug)")
+            }
             return AppStrings.workspaceOutputToolFallbackVerb(name)
         }
     }

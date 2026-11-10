@@ -4553,6 +4553,190 @@
           }
         }
       }
+    },
+    "workspace.slash.palette.headerHint" : {
+      "comment" : "Subtle keyboard navigation hint header inside the / slash command palette",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Commands & Skills — ↑↓ navigate · ↵ select · Esc close" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Команды и навыки — ↑↓ навигация · ↵ выбор · Esc закрыть" } }
+      }
+    },
+    "workspace.slash.stickyMode.chipTitle" : {
+      "comment" : "Compact chip label shown in the prompt composer when sticky Read-Only mode is active",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "/%@ · Read-Only" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "/%@ · Только чтение" } }
+      }
+    },
+    "workspace.slash.stickyMode.dismissTooltip" : {
+      "comment" : "Tooltip for the x button on the sticky Read-Only mode chip in PromptComposer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Exit Read-Only mode" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Выйти из режима только чтения" } }
+      }
+    },
+    "workspace.slash.grillCard.header" : {
+      "comment" : "Header title on the interactive /grill-me single-question card in AgentOutput",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Alignment Question" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Вопрос для синхронизации" } }
+      }
+    },
+    "workspace.slash.grillCard.recommended" : {
+      "comment" : "Badge shown next to the recommended option in a /grill-me interactive card",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recommended" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Рекомендуется" } }
+      }
+    },
+    "workspace.slash.plan.proceedButton" : {
+      "comment" : "Primary CTA button below an approved /plan response to exit Read-Only mode and execute the plan",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Implement Plan" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Реализовать план" } }
+      }
+    },
+    "workspace.slash.plan.proceedTooltip" : {
+      "comment" : "Tooltip for the Implement Plan (Proceed) CTA button in AgentOutput",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Exit Read-Only mode and start implementing this plan" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Выйти из режима только чтения и начать реализацию плана" } }
+      }
+    },
+    "workspace.slash.plan.proceedPrompt" : {
+      "comment" : "User prompt automatically submitted when clicking Implement Plan (Proceed)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Proceed with implementing the approved plan step by step." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Приступай к пошаговой реализации утверждённого плана." } }
+      }
+    },
+    "workspace.slash.compact.dividerTitle" : {
+      "comment" : "Inline timeline divider title showing token reduction after /compact",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Context Compacted (%lld tok → %lld tok)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Контекст сжат (%lld ток → %lld ток)" } }
+      }
+    },
+    "workspace.slash.compact.showSummaryTooltip" : {
+      "comment" : "Tooltip for toggling the semantic summary accordion on a /compact divider",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show or hide compacted context summary" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Показать или скрыть сводку сжатого контекста" } }
+      }
+    },
+    "workspace.slash.learn.bannerTitle.skill" : {
+      "comment" : "Banner header when /learn proposes saving a reusable SKILL.md",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save Learned Skill: /%@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сохранить изученный навык: /%@" } }
+      }
+    },
+    "workspace.slash.learn.bannerTitle.rule" : {
+      "comment" : "Banner header when /learn proposes saving a project or global rule",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save Learned Rule: %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сохранить изученное правило: %@" } }
+      }
+    },
+    "workspace.slash.learn.scope.local" : {
+      "comment" : "Scope option in /learn review banner to save into the current project's .agents folder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Local (.agents/)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Локально (.agents/)" } }
+      }
+    },
+    "workspace.slash.learn.scope.global" : {
+      "comment" : "Scope option in /learn review banner to save into the user's global ~/.mcp-coop/config folder",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Global (~/.mcp-coop/)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Глобально (~/.mcp-coop/)" } }
+      }
+    },
+    "workspace.slash.learn.previewButton" : {
+      "comment" : "Button title in /learn banner to expand or collapse Markdown preview",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Preview" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Предпросмотр" } }
+      }
+    },
+    "workspace.slash.learn.dismissButton" : {
+      "comment" : "Button title to dismiss a /learn proposal without saving",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dismiss" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Отклонить" } }
+      }
+    },
+    "workspace.slash.learn.saveButton" : {
+      "comment" : "Primary button title to atomically write a /learn proposal to disk",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сохранить" } }
+      }
+    },
+    "runtime.slash.step.activated" : {
+      "comment" : "Process step title in Worked group when a slash command directive is active",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Command %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Команда %@" } }
+      }
+    },
+    "runtime.slash.step.readOnlyBlocked" : {
+      "comment" : "Process step title when SlashCommandExecutionGate blocks a mutating tool in Read-Only mode",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blocked mutating tool (Read-Only Mode)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Заблокирован инструмент записи (Режим только чтения)" } }
+      }
+    },
+    "runtime.slash.compact.completedLog" : {
+      "comment" : "Success log emitted in Inspector -> Logs after /compact completes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Compacted session context (%lld tok → %lld tok) and reset branch prefix cache." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Контекст сессии сжат (%lld ток → %lld ток), префиксный кэш веток обновлён." } }
+      }
+    },
+    "runtime.slash.compact.emptyLog" : {
+      "comment" : "Info log emitted when /compact is invoked on an empty session",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing to compact yet — conversation history is empty." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Нечего сжимать — история диалога пока пуста." } }
+      }
+    },
+    "runtime.slash.learn.savedLog" : {
+      "comment" : "Success log emitted when user approves saving a /learn skill or rule",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved learned harness item \"%@\" to %@." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сохранён элемент харнеса «%@» в %@." } }
+      }
+    },
+    "runtime.slash.learn.failedLog" : {
+      "comment" : "Error log emitted if writing a /learn proposal fails",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Failed to save /learn item: %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось сохранить элемент /learn: %@" } }
+      }
     }
   },
   "version" : "1.0"

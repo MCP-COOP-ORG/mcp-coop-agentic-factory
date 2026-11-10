@@ -257,10 +257,22 @@ nonisolated public final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
-    /// Инвалидирует состояние всех веток указанной сессии (при откате Undo или очистке сессии).
+    /// Инвалидирует состояние всех веток указанной сессии (при откате Undo, очистке сессии или чекпоинте /compact).
     public func invalidateSession(_ sessionID: UUID) {
         state.withLock { branches in
             branches = branches.filter { $0.key.sessionID != sessionID }
+        }
+    }
+
+    /// Инвалидирует конкретную изолированную ветку сессии (100% DRY).
+    public func invalidateBranch(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        moduleKind: AgentModelModuleKind
+    ) {
+        let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+        state.withLock { branches in
+            _ = branches.removeValue(forKey: key)
         }
     }
 
@@ -271,17 +283,35 @@ nonisolated public final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
-    /// Аккуратно дописывает инкрементальную дельту графа контекста в хвост последнего сообщения диалога.
-    public static func appendingContextDeltaIfNeeded(_ deltaBlock: String?, to messages: [LLMChatMessage]) -> [LLMChatMessage] {
-        guard let deltaBlock, !deltaBlock.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !messages.isEmpty else {
+    /// Аккуратно дописывает инкрементальную дельту графа контекста и/или хвостовую XML-директиву Slash-команды в хвост последнего сообщения диалога.
+    public static func appendingContextDeltaIfNeeded(
+        _ deltaBlock: String?,
+        slashCommandDirectiveBlock: String? = nil,
+        to messages: [LLMChatMessage]
+    ) -> [LLMChatMessage] {
+        guard !messages.isEmpty else {
             return messages
         }
+
+        var blocksToAppend: [String] = []
+        if let delta = deltaBlock?.trimmingCharacters(in: .whitespacesAndNewlines), !delta.isEmpty {
+            blocksToAppend.append(delta)
+        }
+        if let directive = slashCommandDirectiveBlock?.trimmingCharacters(in: .whitespacesAndNewlines), !directive.isEmpty {
+            blocksToAppend.append(directive)
+        }
+
+        guard !blocksToAppend.isEmpty else {
+            return messages
+        }
+
+        let combinedSection = blocksToAppend.joined(separator: CognitiveNodeChainExecutor.paragraphSeparator)
         var result = messages
         let lastIndex = result.count - 1
         let lastMessage = result[lastIndex]
         let updatedContent = lastMessage.content.isEmpty
-            ? deltaBlock
-            : "\(lastMessage.content)\(CognitiveNodeChainExecutor.paragraphSeparator)\(deltaBlock)"
+            ? combinedSection
+            : "\(lastMessage.content)\(CognitiveNodeChainExecutor.paragraphSeparator)\(combinedSection)"
         result[lastIndex] = lastMessage.replacingContent(updatedContent)
         return result
     }

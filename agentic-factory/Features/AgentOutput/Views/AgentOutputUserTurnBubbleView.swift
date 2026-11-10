@@ -80,6 +80,22 @@ public struct AgentOutputUserTurnBubbleView: View {
     @ViewBuilder
     private func userBubbleCard(dimensions: ThemeDimensions, fillsMaxWidth: Bool) -> some View {
         VStack(alignment: .leading, spacing: dimensions.workspace.outputLineSpacing) {
+            // Опциональный акцентный бейдж вызванной Slash-команды (/plan, /grill-me, /goal и т.д. — AC-11)
+            if let slug = message.invokedSlashCommandSlug {
+                Text(SlashCommandTokens.leadingSlash + slug)
+                    .font(theme.typography.tileCodeBadge)
+                    .foregroundStyle(theme.accentTeal)
+                    .padding(.horizontal, dimensions.tile.codeBadgeHorizontalPadding)
+                    .padding(.vertical, dimensions.tile.codeBadgeVerticalPadding)
+                    .background(theme.accentTeal.opacity(AppAnimations.tileChipFillOpacity))
+                    .clipShape(RoundedRectangle(cornerRadius: dimensions.tile.codeBadgeCornerRadius, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: dimensions.tile.codeBadgeCornerRadius, style: .continuous)
+                            .strokeBorder(theme.accentTeal.opacity(AppAnimations.tileChipBorderOpacity), lineWidth: dimensions.dividerThickness)
+                    )
+                    .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserSlashBadge(id: message.id.uuidString))
+            }
+
             if !message.attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: dimensions.prompt.attachmentChipItemSpacing) {

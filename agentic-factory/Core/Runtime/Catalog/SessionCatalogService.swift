@@ -189,7 +189,7 @@ nonisolated public struct SessionCatalogService: Sendable {
                         pendingExternalHookSteps.append(step)
                     }
 
-                case let .userPromptSubmitted(preview, blobRef, attachments):
+                case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug):
                     let resolvedText = await resolvePayloadText(
                         preview: preview,
                         blobReference: blobRef,
@@ -201,11 +201,12 @@ nonisolated public struct SessionCatalogService: Sendable {
                         text: resolvedText,
                         isStreaming: false,
                         timestamp: event.timestamp,
-                        attachments: attachments
+                        attachments: attachments,
+                        invokedSlashCommandSlug: slashCommandSlug
                     )
                     agentMessages.append(userMsg)
 
-                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasFileChanges):
+                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasFileChanges, grillQuestion, hasActionablePlan):
                     let resolvedText = await resolvePayloadText(
                         preview: preview,
                         blobReference: blobRef,
@@ -243,10 +244,23 @@ nonisolated public struct SessionCatalogService: Sendable {
                         externalHookSteps: pendingExternalHookSteps,
                         executionSteps: executionSteps,
                         totalWorkedDurationMilliseconds: totalDuration,
-                        hasFileChangesInTurn: hasFileChanges
+                        hasFileChangesInTurn: hasFileChanges,
+                        grillQuestionPayload: grillQuestion,
+                        hasActionablePlanArtifact: hasActionablePlan
                     )
                     pendingExternalHookSteps.removeAll()
                     agentMessages.append(agentMsg)
+
+                case let .contextCompacted(summary):
+                    let compactionMessage = ConversationMessage(
+                        id: event.id,
+                        role: .agent,
+                        text: "",
+                        isStreaming: false,
+                        timestamp: event.timestamp,
+                        compactionSummary: summary
+                    )
+                    agentMessages.append(compactionMessage)
 
                 case .sessionStarted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved, .cognitiveBranchTurnRecorded:
                     break
@@ -376,8 +390,93 @@ nonisolated public struct SessionCatalogService: Sendable {
         return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
     }
 
-    /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) агента из событий `.cognitiveBranchTurnRecorded` в `events-<agentCode>.jsonl` (`SDD AC-5, AC-6`).
-    /// Поскольку при `Undo` журнал `events-<agentCode>.jsonl` усекается через `truncateEventsFrom`, все 3 ветки откатываются синхронно.
+    /// Собирает активный диалоговый контекст для вызова LLM с учётом последнего семантического чекпоинта `/compact` (`AC-10`).
+    ///
+    /// **Why & How:**
+    /// Если в сессии был выполнен `/compact`, рантайм передает в LLM сводку сжатого контекста
+    /// в виде строгой пары `[user, agent]` (для совместимости с Gemini / Anthropic / OpenAI),
+    /// а затем только последующие сообщения диалога после индекса чекпоинта.
+    public func loadActiveLLMConversationMessages(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        artifactStore: any SessionArtifactStoring
+    ) async throws -> [LLMChatMessage] {
+        let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        guard !events.isEmpty else {
+            return []
+        }
+
+        let lastCompactionIndex = events.lastIndex(where: {
+            if case .contextCompacted = $0.payload { return true }
+            return false
+        })
+
+        var result: [LLMChatMessage] = []
+
+        let relevantEvents: ArraySlice<AgentSessionEvent>
+        if let lastCompactionIndex {
+            guard case let .contextCompacted(summary) = events[lastCompactionIndex].payload else {
+                return []
+            }
+            result.append(
+                LLMChatMessage(
+                    role: .user,
+                    content: SlashCommandTokens.compactedSummaryUserHeader + summary.summaryMarkdown
+                )
+            )
+            result.append(
+                LLMChatMessage(
+                    role: .agent,
+                    content: SlashCommandTokens.compactedSummaryAgentAck
+                )
+            )
+            relevantEvents = events[(lastCompactionIndex + 1)...]
+        } else {
+            relevantEvents = events[...]
+        }
+
+        for event in relevantEvents {
+            switch event.payload {
+            case let .userPromptSubmitted(preview, blobRef, attachments, _):
+                let resolvedText = await resolvePayloadText(
+                    preview: preview,
+                    blobReference: blobRef,
+                    sessionID: sessionID
+                )
+                let images = artifactStore.loadImageAttachments(for: attachments)
+                result.append(
+                    LLMChatMessage(
+                        role: .user,
+                        content: resolvedText,
+                        imageAttachments: images
+                    )
+                )
+
+            case let .agentResponseEmitted(preview, blobRef, _, _, _, _, _):
+                let resolvedText = await resolvePayloadText(
+                    preview: preview,
+                    blobReference: blobRef,
+                    sessionID: sessionID
+                )
+                if !resolvedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    result.append(
+                        LLMChatMessage(
+                            role: .agent,
+                            content: resolvedText
+                        )
+                    )
+                }
+
+            default:
+                break
+            }
+        }
+
+        return result
+    }
+
+    /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) агента из событий `.cognitiveBranchTurnRecorded` в `events-<agentCode>.jsonl` (`SDD AC-5, AC-6, AC-10`).
+    /// Собирает ходы веток ТОЛЬКО после последнего события `.contextCompacted`, обеспечивая чистый старт после сжатия и синхронный откат `Undo`.
     public func loadCognitiveBranchHistories(
         sessionID: UUID,
         actorTag: AgentActorTag
@@ -388,7 +487,17 @@ nonisolated public struct SessionCatalogService: Sendable {
             .execution: []
         ]
 
-        for event in events {
+        let lastCompactionIndex = events.lastIndex(where: {
+            if case .contextCompacted = $0.payload { return true }
+            return false
+        })
+        let relevantEvents: ArraySlice<AgentSessionEvent> = if let lastCompactionIndex {
+            events[(lastCompactionIndex + 1)...]
+        } else {
+            events[...]
+        }
+
+        for event in relevantEvents {
             guard case let .cognitiveBranchTurnRecorded(module, reqPreview, reqBlobRef, respPreview, respBlobRef) = event.payload else {
                 continue
             }
@@ -407,6 +516,51 @@ nonisolated public struct SessionCatalogService: Sendable {
         }
 
         return histories
+    }
+
+    /// Персистентно сохраняет выбранный пользователем вариант интерактивной карточки `/grill-me` в `JSONL` (`AC-6`).
+    public func updateSelectedGrillOption(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        messageID: UUID,
+        selectedOptionID: String
+    ) async throws {
+        let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        guard let matchingEvent = events.first(where: { $0.id == messageID }) else {
+            return
+        }
+        guard case let .agentResponseEmitted(
+            responsePreview,
+            blobReference,
+            steps,
+            totalDurationMilliseconds,
+            hasFileChangesInTurn,
+            grillQuestion,
+            hasActionablePlan
+        ) = matchingEvent.payload else {
+            return
+        }
+
+        var updatedGrillQuestion = grillQuestion
+        updatedGrillQuestion?.selectedOptionID = selectedOptionID
+
+        let updatedPayload = AgentSessionEventPayload.agentResponseEmitted(
+            responsePreview: responsePreview,
+            blobReference: blobReference,
+            steps: steps,
+            totalDurationMilliseconds: totalDurationMilliseconds,
+            hasFileChangesInTurn: hasFileChangesInTurn,
+            grillQuestion: updatedGrillQuestion,
+            hasActionablePlan: hasActionablePlan
+        )
+        let updatedEvent = AgentSessionEvent(
+            id: matchingEvent.id,
+            sessionID: matchingEvent.sessionID,
+            actorTag: matchingEvent.actorTag,
+            timestamp: matchingEvent.timestamp,
+            payload: updatedPayload
+        )
+        try await sessionStore.upsertEvent(updatedEvent)
     }
 
     private func resolvePayloadText(

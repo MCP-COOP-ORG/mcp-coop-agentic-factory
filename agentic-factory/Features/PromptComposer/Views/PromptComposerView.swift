@@ -55,6 +55,19 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                 textColor: theme.textPrimary,
                 placeholderColor: theme.textMuted,
                 accessibilityID: AppAccessibilityIDs.workspacePromptInput,
+                isSlashPaletteVisible: viewModel.isSlashPalettePresented,
+                onSlashMoveUp: {
+                    viewModel.moveSlashSelectionUp()
+                },
+                onSlashMoveDown: {
+                    viewModel.moveSlashSelectionDown()
+                },
+                onSlashConfirmSelection: {
+                    viewModel.confirmSelectedSlashCommand()
+                },
+                onSlashDismiss: {
+                    viewModel.dismissSlashPalette()
+                },
                 onMeasuredHeightChange: { newTextHeight in
                     viewModel.updateMeasuredTextHeight(
                         newTextHeight,
@@ -90,6 +103,14 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                     viewModel.submitPrompt()
                 },
                 leadingContent: {
+                    if let activeMode = viewModel.activeStickySlashMode {
+                        PromptActiveModeChipView(
+                            mode: activeMode,
+                            onDismiss: {
+                                viewModel.dismissStickySlashMode()
+                            }
+                        )
+                    }
                     leadingAccessory
                 },
                 trailingContent: {
@@ -107,6 +128,20 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
         )
         .fixedSize(horizontal: false, vertical: true)
         .appBottomInputCardChrome(isFocused: viewModel.isFocused)
+        .overlay(alignment: .topLeading) {
+            if viewModel.isSlashPalettePresented {
+                SlashCommandPaletteView(
+                    commands: viewModel.filteredSlashCommands,
+                    selectedIndex: viewModel.selectedSlashCommandIndex,
+                    onSelect: { command in
+                        viewModel.selectSlashCommand(command)
+                    }
+                )
+                .alignmentGuide(.top) { dimensions in
+                    dimensions[.bottom] + theme.dimensions.prompt.slashPaletteBottomOffset
+                }
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptContainer)
     }

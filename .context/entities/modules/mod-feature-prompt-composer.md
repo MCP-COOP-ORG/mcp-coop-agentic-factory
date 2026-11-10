@@ -5,7 +5,7 @@ title: "Prompt Composer & Voice Input"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-30"
-updated_at: "2026-11-07"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["prompt-composer", "speech-analyzer", "dictation-transcriber", "context-attachments", "auto-growing-editor"]
 source_files:
@@ -14,8 +14,12 @@ source_files:
   - "agentic-factory/Features/PromptComposer/ViewModels/PromptComposerViewModel.swift"
   - "agentic-factory/Features/PromptComposer/Components/PromptNativeTextEditor.swift"
   - "agentic-factory/Features/PromptComposer/Components/PromptAccessoryBarView.swift"
+  - "agentic-factory/Features/PromptComposer/Components/PromptActiveModeChipView.swift"
   - "agentic-factory/Features/PromptComposer/Components/PromptConnectorsResourcePickerSheet.swift"
+  - "agentic-factory/Features/PromptComposer/Components/SlashCommandPaletteView.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"

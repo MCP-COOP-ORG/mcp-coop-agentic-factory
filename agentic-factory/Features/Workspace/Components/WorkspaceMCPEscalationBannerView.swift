@@ -2,7 +2,7 @@
 //  WorkspaceMCPEscalationBannerView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Workspace/Components
-//  Неблокирующий баннер подтверждения запросов эскалации MCP (AC-9 / SRP / Zero Magic)
+//  Неблокирующий баннер подтверждения запросов эскалации MCP на базе общего каркаса AppActionBannerCardView (AC-9 / SRP / DRY / Zero Magic)
 //
 
 import SwiftUI
@@ -39,54 +39,30 @@ struct WorkspaceMCPEscalationBannerView: View {
     }
 
     var body: some View {
-        let tileMetrics = theme.dimensions.tile
-        HStack(spacing: tileMetrics.rowHorizontalPadding) {
-            Image(systemName: AppSymbols.connectorEscalationShield)
-                .font(theme.typography.sectionHeader)
-                .foregroundStyle(theme.statusWarning)
-
-            VStack(alignment: .leading, spacing: tileMetrics.tagVerticalSpacing) {
-                Text(request.serverTitle)
-                    .font(theme.typography.tileTitle)
-                    .foregroundStyle(theme.textPrimary)
-
-                Text(descriptionText)
-                    .font(theme.typography.tileTag)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(theme.dimensions.workspace.mcpEscalationBannerMaxLines)
-            }
-
-            Spacer(minLength: tileMetrics.rowHorizontalPadding)
-
-            HStack(spacing: tileMetrics.topRowItemSpacing) {
-                if isAuthRequired, let onConfigure {
-                    Button(AppStrings.workspaceMCPEscalationConfigureAuth, action: onConfigure)
-                        .buttonStyle(.bordered)
-                        .font(theme.typography.tileTag)
-                        .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationConfigureButton)
-                }
-
-                Button(AppStrings.workspaceMCPEscalationDeny, action: onDecline)
+        AppActionBannerCardView(
+            leadingSymbol: AppSymbols.connectorEscalationShield,
+            accentColor: theme.statusWarning,
+            title: request.serverTitle,
+            subtitle: descriptionText,
+            subtitleLineLimit: theme.dimensions.workspace.mcpEscalationBannerMaxLines,
+            accessibilityID: AppAccessibilityIDs.workspaceMCPEscalationBanner
+        ) {
+            if isAuthRequired, let onConfigure {
+                Button(AppStrings.workspaceMCPEscalationConfigureAuth, action: onConfigure)
                     .buttonStyle(.bordered)
                     .font(theme.typography.tileTag)
-                    .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationDenyButton)
-
-                Button(AppStrings.workspaceMCPEscalationApproveOnce, action: onApprove)
-                    .buttonStyle(.borderedProminent)
-                    .font(theme.typography.tileTag)
-                    .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationApproveButton)
+                    .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationConfigureButton)
             }
+
+            Button(AppStrings.workspaceMCPEscalationDeny, action: onDecline)
+                .buttonStyle(.bordered)
+                .font(theme.typography.tileTag)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationDenyButton)
+
+            Button(AppStrings.workspaceMCPEscalationApproveOnce, action: onApprove)
+                .buttonStyle(.borderedProminent)
+                .font(theme.typography.tileTag)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationApproveButton)
         }
-        .padding(.horizontal, tileMetrics.rowHorizontalPadding)
-        .padding(.vertical, tileMetrics.listSpacing)
-        .background(theme.surfaceSidebar)
-        .clipShape(RoundedRectangle(cornerRadius: tileMetrics.cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: tileMetrics.cornerRadius, style: .continuous)
-                .stroke(theme.statusWarning.opacity(AppAnimations.tileActiveBorderOpacity), lineWidth: theme.dimensions.dividerThickness)
-        )
-        .padding(.bottom, theme.dimensions.workspace.checkoutBarBottomSpacing)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AppAccessibilityIDs.workspaceMCPEscalationBanner)
     }
 }

@@ -212,6 +212,15 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
             }
         }
 
+        if actorTag == .mainAgent {
+            lines.append("")
+            lines.append(AppStrings.agentPassportBuiltInSlashHeader)
+            let slashCommandsList = BuiltInSlashCommandKind.allCases
+                .map(\.displayCommandText)
+                .joined(separator: HarnessTokens.commaSeparator)
+            lines.append("\(InfoTileSyntaxTokens.tooltipBulletPrefix)\(slashCommandsList)")
+        }
+
         return lines.joined(separator: InfoTileSyntaxTokens.tooltipLineSeparator)
     }
 }

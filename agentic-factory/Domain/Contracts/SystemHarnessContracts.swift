@@ -118,6 +118,12 @@ nonisolated public protocol SystemHarnessProviding: Sendable {
 
     /// Возвращает декларативную схему когнитивного инструмента перехода графа (`consult_decision`, `delegate_execution`) из `SystemHarness/Dataset/` (`SDD AC-2, AC-10`).
     func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition
+
+    /// Возвращает упорядоченный список встроенных Slash-команд `[SYS]` из `SystemHarness/Dataset/` (`SDD AC-1`).
+    var builtInSlashCommands: [SlashCommandDescriptor] { get }
+
+    /// Возвращает Markdown-шаблон директивы для указанной встроенной Slash-команды из `SystemHarness/Dataset/` (`SDD AC-1`).
+    func slashCommandTemplate(for kind: BuiltInSlashCommandKind) -> String
 }
 
 nonisolated public extension SystemHarnessProviding {
@@ -135,5 +141,13 @@ nonisolated public extension SystemHarnessProviding {
 
     func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition {
         AgentToolDefinition(name: kind.rawValue, description: "", properties: [])
+    }
+
+    var builtInSlashCommands: [SlashCommandDescriptor] {
+        []
+    }
+
+    func slashCommandTemplate(for kind: BuiltInSlashCommandKind) -> String {
+        ""
     }
 }

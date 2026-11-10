@@ -65,6 +65,30 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
             }
         }
 
+        var builtInSlashCommands: [SlashCommandDescriptor] = []
+        var slashCommandTemplatesByKind: [BuiltInSlashCommandKind: String] = [:]
+        for entry in catalog.slashCommands {
+            guard let kind = BuiltInSlashCommandKind(rawValue: entry.kind) else { continue }
+            let descriptor = SlashCommandDescriptor(
+                id: "\(SlashCommandTokens.systemIDPrefix)\(kind.rawValue)",
+                slug: kind.rawValue,
+                title: entry.title,
+                source: .systemHarness(kind),
+                symbolName: entry.symbolName,
+                summary: entry.summary,
+                argumentHint: entry.argumentHint,
+                executionStyle: SlashCommandExecutionStyle(rawValue: entry.executionStyle) ?? .workflowDirective,
+                lifecycleMode: SlashCommandLifecycleMode(rawValue: entry.lifecycleMode) ?? .oneShot,
+                blocksMutatingTools: entry.blocksMutatingTools,
+                iterationMultiplier: entry.iterationMultiplier
+            )
+            builtInSlashCommands.append(descriptor)
+
+            if let templateText = try? readText(named: entry.templateFileName, ext: mdExt, in: directoryURL) {
+                slashCommandTemplatesByKind[kind] = SystemHarnessTemplateRenderer.render(templateText)
+            }
+        }
+
         return SystemHarnessDatasetSnapshot(
             orchestratorSystemPrompt: SystemHarnessTemplateRenderer.render(orchestratorPrompt),
             loopWorkflowPrompt: SystemHarnessTemplateRenderer.render(loopWorkflow),
@@ -80,7 +104,9 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
             commandSummariesByKind: summariesByKind,
             decisionSystemPrompt: SystemHarnessTemplateRenderer.render(decisionPrompt),
             executionSystemPrompt: SystemHarnessTemplateRenderer.render(executionPrompt),
-            cognitiveToolDefinitionsByKind: cognitiveToolsByKind
+            cognitiveToolDefinitionsByKind: cognitiveToolsByKind,
+            builtInSlashCommands: builtInSlashCommands,
+            slashCommandTemplatesByKind: slashCommandTemplatesByKind
         )
     }
 

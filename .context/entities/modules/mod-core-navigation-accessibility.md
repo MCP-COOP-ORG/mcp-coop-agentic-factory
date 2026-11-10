@@ -13,7 +13,10 @@ source_files:
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+MCPConnectors.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+ModelsRateLimit.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+SlashCommands.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "EXPOSES"
     target: "contract:navigation.sidebar-command-handling"
   - type: "GOVERNED_BY"

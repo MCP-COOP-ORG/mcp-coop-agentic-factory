@@ -21,12 +21,32 @@ public final class PromptComposerViewModel {
         didSet {
             if promptText != oldValue {
                 onPromptTextChanged?(promptText)
+                handlePromptTextChangeForSlashPalette(oldValue: oldValue)
             }
         }
     }
 
     /// Опциональный колбэк, вызываемый при любом изменении черновика текста промпта для сохранения в слепок чата (`AC-3`).
     public var onPromptTextChanged: ((String) -> Void)?
+
+    /// Доступные в текущей рабочей области Slash-команды (`SystemHarness` [SYS] + активные `SKILL.md` [SKILL] — `AC-1..AC-3`).
+    public var availableSlashCommands: [SlashCommandDescriptor] = [] {
+        didSet {
+            clampSlashSelectionIndex()
+        }
+    }
+
+    /// Персистентное состояние активного липкого режима (`Sticky Read-Only`), удерживаемого для текущей сессии (`AC-5`).
+    public var activeStickySlashMode: SessionStickySlashMode? = nil
+
+    /// Опциональный колбэк снятия активного липкого режима пользователем (`×`).
+    public var onDismissStickySlashMode: (() -> Void)?
+
+    /// Индекс выбранного элемента в палитре автодополнения `/`.
+    public private(set) var selectedSlashCommandIndex: Int = 0
+
+    /// Запомненный токен запроса, для которого палитра была явно скрыта клавишей Esc.
+    private var dismissedSlashToken: String? = nil
 
     /// Очередь артефактов и файлов, прикреплённых пользователем к текущему черновику промпта (`+ Add Context` — `AC-5`, `AC-7`).
     public private(set) var pendingAttachments: [AgentArtifactItem] = []
@@ -132,6 +152,8 @@ public final class PromptComposerViewModel {
         promptText = ""
         measuredTextHeight = 0
         scrollFadeState = .hidden
+        dismissedSlashToken = nil
+        selectedSlashCommandIndex = 0
         onSubmitPrompt?(submitted)
         clearPendingAttachments()
     }
@@ -259,5 +281,125 @@ public final class PromptComposerViewModel {
             dimensions.workspacePromptMinInputHeight,
             totalHeight - dimensions.workspacePromptReservedChromeHeight
         )
+    }
+
+    // MARK: - Подсистема палитры Slash-команд и липкого режима (AC-3, AC-5)
+
+    /// Извлекает активный поисковый запрос команды после ведущего слэша, если пользователь находится в первом токене.
+    public var activeSlashQuery: String? {
+        let trimmedLeading = promptText.drop(while: { $0.isWhitespace && $0 != "\n" })
+        guard trimmedLeading.hasPrefix(SlashCommandTokens.leadingSlash) else {
+            return nil
+        }
+        let afterSlash = trimmedLeading.dropFirst()
+        if afterSlash.contains(where: { $0.isWhitespace || $0.isNewline }) {
+            return nil
+        }
+        return String(afterSlash)
+    }
+
+    /// Список Slash-команд, отфильтрованных по текущему запросу (совпадения по началу slug идут первыми).
+    public var filteredSlashCommands: [SlashCommandDescriptor] {
+        guard let rawQuery = activeSlashQuery else {
+            return []
+        }
+        let query = rawQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        if query.isEmpty {
+            return availableSlashCommands
+        }
+        var prefixMatches: [SlashCommandDescriptor] = []
+        var otherMatches: [SlashCommandDescriptor] = []
+
+        for command in availableSlashCommands {
+            let slugLower = command.slug.lowercased()
+            let titleLower = command.title.lowercased()
+
+            if slugLower.hasPrefix(query) {
+                prefixMatches.append(command)
+            } else if slugLower.contains(query) || titleLower.contains(query) {
+                otherMatches.append(command)
+            }
+        }
+        return prefixMatches + otherMatches
+    }
+
+    /// Показывает, должна ли всплывающая палитра Slash-команд отображаться в текущий момент.
+    public var isSlashPalettePresented: Bool {
+        guard let query = activeSlashQuery else {
+            return false
+        }
+        guard !filteredSlashCommands.isEmpty else {
+            return false
+        }
+        if let dismissed = dismissedSlashToken, dismissed == query {
+            return false
+        }
+        return true
+    }
+
+    /// Перемещает курсор выбора в палитре вверх (с циклическим переходом).
+    public func moveSlashSelectionUp() {
+        let count = filteredSlashCommands.count
+        guard count > 0 else { return }
+        selectedSlashCommandIndex = (selectedSlashCommandIndex - 1 + count) % count
+    }
+
+    /// Перемещает курсор выбора в палитре вниз (с циклическим переходом).
+    public func moveSlashSelectionDown() {
+        let count = filteredSlashCommands.count
+        guard count > 0 else { return }
+        selectedSlashCommandIndex = (selectedSlashCommandIndex + 1) % count
+    }
+
+    /// Скрывает палитру для текущего токена ввода при нажатии Esc без потери фокуса ввода.
+    public func dismissSlashPalette() {
+        if let query = activeSlashQuery {
+            dismissedSlashToken = query
+        }
+    }
+
+    /// Подтверждает выбранную в данный момент команду в палитре.
+    @discardableResult
+    public func confirmSelectedSlashCommand() -> Bool {
+        guard isSlashPalettePresented else {
+            return false
+        }
+        let commands = filteredSlashCommands
+        guard commands.indices.contains(selectedSlashCommandIndex) else {
+            return false
+        }
+        let command = commands[selectedSlashCommandIndex]
+        selectSlashCommand(command)
+        return true
+    }
+
+    /// Подставляет команду в поле ввода с пробелом на конце, скрывая палитру и подготавливая ввод аргументов.
+    public func selectSlashCommand(_ command: SlashCommandDescriptor) {
+        promptText = "\(SlashCommandTokens.leadingSlash)\(command.slug)\(SlashCommandTokens.spaceSeparator)"
+        dismissedSlashToken = nil
+        selectedSlashCommandIndex = 0
+    }
+
+    /// Снимает активный липкий режим Read-Only и уведомляет внешнего подписчика.
+    public func dismissStickySlashMode() {
+        activeStickySlashMode = nil
+        onDismissStickySlashMode?()
+    }
+
+    private func handlePromptTextChangeForSlashPalette(oldValue: String) {
+        let currentQuery = activeSlashQuery
+        if let currentQuery, currentQuery != dismissedSlashToken {
+            dismissedSlashToken = nil
+        }
+        clampSlashSelectionIndex()
+    }
+
+    private func clampSlashSelectionIndex() {
+        let count = filteredSlashCommands.count
+        if count == 0 {
+            selectedSlashCommandIndex = 0
+        } else if selectedSlashCommandIndex >= count {
+            selectedSlashCommandIndex = max(0, count - 1)
+        }
     }
 }

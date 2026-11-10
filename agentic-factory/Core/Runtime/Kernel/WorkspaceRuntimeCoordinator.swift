@@ -40,7 +40,11 @@ public final class WorkspaceRuntimeCoordinator {
     let harnessScanner: any WorkspaceHarnessScanning
     private let contextGraphScanner: any WorkspaceContextGraphScanning
     let homeDirectoryURL: URL
-    private let defaultSceneStateFileURL: URL
+    let defaultSceneStateFileURL: URL
+    public let systemHarnessProvider: any SystemHarnessProviding
+    public let slashCommandCatalogService: any SlashCommandCatalogProviding
+    public let harnessLearningWriter: any HarnessLearningWriting
+    public let compactionService: any SessionContextCompacting
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -165,6 +169,12 @@ public final class WorkspaceRuntimeCoordinator {
     /// Живые слепки подключений и интроспекции MCP-серверов (`serverID -> MCPServerSessionSnapshot` — `AC-1`, `AC-10`, `AC-11`).
     public internal(set) var mcpServerSnapshots: [String: MCPServerSessionSnapshot] = [:]
 
+    /// Активный липкий режим Slash-команды (`Sticky Read-Only` для `/plan` или `/grill-me`) по коду агента (`AC-5`).
+    public internal(set) var activeStickyModeByAgent: [String: SessionStickySlashMode] = [:]
+
+    /// Ожидающий подтверждения пользователем черновик сохранения навыка или правила `/learn` (`AC-9`).
+    public internal(set) var pendingLearnProposal: HarnessLearnProposal? = nil
+
     /// Активный запрос эскалации от MCP-сервера (`Elicitation` / `Sampling`) для отображения баннера подтверждения в `Workspace` (`AC-9`).
     public internal(set) var activeMCPEscalationRequest: MCPUserEscalationRequest?
 
@@ -174,13 +184,28 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк уведомления об изменении активного баннера эскалации MCP (`AC-9`).
     public var onMCPEscalationRequestDidChange: ((MCPUserEscalationRequest?) -> Void)?
 
+    /// Колбэк синхронизации доступных команд `/` с палитрой в `PromptComposerViewModel` (`AC-1..AC-3`).
+    public var onAvailableSlashCommandsDidChange: (([AgentActorTag: [SlashCommandDescriptor]]) -> Void)?
+
+    /// Колбэк изменения активных режимов `Sticky Read-Only` для чипа в `PromptComposer` (`AC-5`).
+    public var onActiveStickyModesDidChange: (([String: SessionStickySlashMode]) -> Void)?
+
+    /// Колбэк уведомления об изменении ожидающего предложения `/learn` для баннера хоста (`AC-9`).
+    public var onPendingLearnProposalDidChange: ((HarnessLearnProposal?) -> Void)?
+
+    /// Колбэк обновления метаданных завершённого хода (очищенный Markdown, вопрос /grill-me, признак Proceed) (`AC-6, AC-7`).
+    public var onAgentTurnMetadataResolved: ((AgentActorTag, UUID, String, InteractiveGrillQuestionPayload?, Bool) -> Void)?
+
+    /// Колбэк уведомления о записи семантического чекпоинта `/compact` для отображения разделителя в `AgentOutput` (`AC-10`).
+    public var onCompactionCheckpointRecorded: ((AgentActorTag, ConversationMessage) -> Void)?
+
     var pendingMCPEscalationContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
     private var emittedArtifactWarningsBySession: [UUID: Set<AgentArtifactSecurityWarning>] = [:]
     private var revertedPathsBySession: [UUID: Set<String>] = [:]
-    private var pendingWorkspaceSnapshotBySession: [UUID: SessionWorkspaceSnapshot] = [:]
-    private var pendingInspectorSnapshotBySession: [UUID: SessionInspectorSnapshot] = [:]
+    internal var pendingWorkspaceSnapshotBySession: [UUID: SessionWorkspaceSnapshot] = [:]
+    internal var pendingInspectorSnapshotBySession: [UUID: SessionInspectorSnapshot] = [:]
     private var manifestPersistenceTask: Task<Void, Never>?
 
     public init(
@@ -194,6 +219,10 @@ public final class WorkspaceRuntimeCoordinator {
         mcpConfigWriter: any MCPConnectorConfigWriting = HarnessMCPConfigWriter(),
         mcpResourceAttachmentService: (any MCPResourceAttaching)? = nil,
         mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
+        systemHarnessProvider: (any SystemHarnessProviding)? = nil,
+        slashCommandCatalogService: (any SlashCommandCatalogProviding)? = nil,
+        harnessLearningWriter: (any HarnessLearningWriting)? = nil,
+        compactionService: (any SessionContextCompacting)? = nil,
         llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
         toolDispatcher: (any AgentToolDispatching)? = nil,
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
@@ -214,6 +243,13 @@ public final class WorkspaceRuntimeCoordinator {
             ?? MCPResourceAttachmentService(sessionPool: resolvedSessionPool, artifactStore: kernel.artifactStore)
         let resolvedToolDispatcher: any AgentToolDispatching = toolDispatcher
             ?? AgentToolDispatcher(mcpToolExecutor: MCPToolCallExecutor(sessionPool: resolvedSessionPool))
+        let resolvedSystemHarnessProvider = systemHarnessProvider ?? DefaultSystemHarnessProvider.shared
+        let resolvedSlashCatalogService = slashCommandCatalogService ?? SlashCommandCatalogService(harnessProvider: resolvedSystemHarnessProvider)
+        let resolvedLearningWriter = harnessLearningWriter ?? HarnessLearningWriter()
+        let resolvedCompactionService = compactionService ?? SessionContextCompactionService(
+            llmClient: llmClient,
+            rateLimitCoordinator: kernel.rateLimitCoordinator
+        )
 
         self.kernel = kernel
         self.profileStore = profileStore ?? AppProfileStore.shared
@@ -225,6 +261,10 @@ public final class WorkspaceRuntimeCoordinator {
         self.mcpConfigWriter = mcpConfigWriter
         self.mcpResourceAttachmentService = resolvedAttachmentService
         self.mcpDisclosureCompiler = mcpDisclosureCompiler
+        self.systemHarnessProvider = resolvedSystemHarnessProvider
+        self.slashCommandCatalogService = resolvedSlashCatalogService
+        self.harnessLearningWriter = resolvedLearningWriter
+        self.compactionService = resolvedCompactionService
         self.llmClient = llmClient
         self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
@@ -293,6 +333,26 @@ public final class WorkspaceRuntimeCoordinator {
         onHarnessCatalogDidChange?(scannedCatalog)
         refreshActiveSessionContextGraph()
         scheduleMCPRuntimeSync()
+        notifyAvailableSlashCommandsChanged()
+    }
+
+    /// Возвращает упорядоченный список доступных команд `/` для указанного агента (`AC-1, AC-2`).
+    public func availableSlashCommands(for actorTag: AgentActorTag = .mainAgent) -> [SlashCommandDescriptor] {
+        let manifest = agentCatalogConfiguration.manifest(for: actorTag)
+        let disabledIDs = Set(manifest.disabledHarnessIDs)
+        return slashCommandCatalogService.availableCommands(
+            harnessCatalog: activeHarnessCatalog,
+            disabledHarnessIDs: disabledIDs
+        )
+    }
+
+    /// Уведомляет подписчиков об обновлении перечня доступных команд `/` (`AC-1, AC-2`).
+    public func notifyAvailableSlashCommandsChanged() {
+        var commandsByAgent: [AgentActorTag: [SlashCommandDescriptor]] = [:]
+        for agent in AgentActorTag.defaultWorkspaceAgents {
+            commandsByAgent[agent] = availableSlashCommands(for: agent)
+        }
+        onAvailableSlashCommandsDidChange?(commandsByAgent)
     }
 
     /// Сканирует `.context/` активной рабочей области в оперативную память, выполняет `Swift AST`-анализ и валидацию и уведомляет UI (`AC-1`, `AC-3`, `AC-9`).
@@ -346,6 +406,7 @@ public final class WorkspaceRuntimeCoordinator {
                 for: actorTag
             )
         }
+        notifyAvailableSlashCommandsChanged()
     }
 
     private func mutateAgentCatalog(_ mutate: (inout AgentCatalogConfiguration) -> Void) {
@@ -434,6 +495,11 @@ public final class WorkspaceRuntimeCoordinator {
     public func saveActiveSessionWorkspaceSnapshot(_ snapshot: SessionWorkspaceSnapshot) {
         var enrichedSnapshot = snapshot
         enrichedSnapshot.moduleChainsByAgent = modelCatalogConfiguration.moduleChainsByAgent
+        if let incomingSticky = snapshot.activeStickyModeByAgent {
+            activeStickyModeByAgent = incomingSticky
+            onActiveStickyModesDidChange?(activeStickyModeByAgent)
+        }
+        enrichedSnapshot.activeStickyModeByAgent = activeStickyModeByAgent.isEmpty ? nil : activeStickyModeByAgent
         defaultSceneStateConfiguration.workspaceSnapshot = enrichedSnapshot
         if let sessionID = activeSessionID {
             pendingWorkspaceSnapshotBySession[sessionID] = enrichedSnapshot
@@ -450,7 +516,15 @@ public final class WorkspaceRuntimeCoordinator {
         scheduleManifestSnapshotPersistence()
     }
 
-    private func scheduleManifestSnapshotPersistence() {
+    internal func persistActiveStickyModesSnapshot() {
+        guard let sessionID = activeSessionID else { return }
+        var current = pendingWorkspaceSnapshotBySession[sessionID] ?? SessionWorkspaceSnapshot()
+        current.activeStickyModeByAgent = activeStickyModeByAgent.isEmpty ? nil : activeStickyModeByAgent
+        pendingWorkspaceSnapshotBySession[sessionID] = current
+        scheduleManifestSnapshotPersistence()
+    }
+
+    internal func scheduleManifestSnapshotPersistence() {
         Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
         guard let sessionID = activeSessionID else {
             return
@@ -472,7 +546,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
     }
 
-    private func flushPendingManifestUpdates() async {
+    internal func flushPendingManifestUpdates() async {
         await manifestPersistenceTask?.value
     }
 
@@ -502,7 +576,12 @@ public final class WorkspaceRuntimeCoordinator {
                 defaultSceneStateConfiguration.workspaceSnapshot,
                 defaultSceneStateConfiguration.inspectorSnapshot
             )
+            activeStickyModeByAgent = [:]
+            pendingLearnProposal = nil
+            onActiveStickyModesDidChange?([:])
+            onPendingLearnProposalDidChange?(nil)
             refreshActiveSessionHarness()
+            notifyAvailableSlashCommandsChanged()
             await refreshActiveSessionTelemetry()
             onActiveAuthorityDidChange?(activeAuthority, projects)
             onSessionChangesReplaced?([])
@@ -608,11 +687,19 @@ public final class WorkspaceRuntimeCoordinator {
     ) async throws -> [AgentHookDecision] {
         let wasUninitialized = (activeAuthority == nil)
         let contextSupplement = kernel.artifactStore.buildPromptContextSupplement(for: attachments)
-        let effectivePromptForLLM = prompt + contextSupplement
+
+        let parsedInvocation = SlashCommandInputParser.parse(
+            prompt: prompt,
+            catalog: availableSlashCommands(for: actorTag),
+            harnessProvider: systemHarnessProvider,
+            activeStickyMode: activeStickyModeByAgent[actorTag.code]
+        )
+        let effectivePromptForLLM = parsedInvocation.outboundUserMessageBody + contextSupplement
 
         let (submittedEventID, decisions) = try await kernel.submitUserPrompt(
-            prompt,
+            parsedInvocation.visibleUserPrompt,
             attachments: attachments,
+            slashCommandSlug: parsedInvocation.explicitDescriptor?.slug,
             actorTag: actorTag,
             activeHookTileIDs: activeHookTileIDs,
             customHooks: customHooks
@@ -658,6 +745,26 @@ public final class WorkspaceRuntimeCoordinator {
             return decisions
         }
 
+        // Ветка прямого действия ядра (/compact — AC-10)
+        if parsedInvocation.explicitDescriptor?.executionStyle == .kernelAction {
+            await executeSlashCompactionTurn(actorTag: actorTag, parsedInvocation: parsedInvocation)
+            return decisions
+        }
+
+        // Вычисление следующего состояния липкого режима (Sticky Read-Only — AC-5)
+        let nextSticky = SlashCommandInputParser.nextStickyModeAfterTurn(
+            currentStickyMode: activeStickyModeByAgent[actorTag.code],
+            parsedInvocation: parsedInvocation,
+            turnMessageID: submittedEventID
+        )
+        if let nextSticky {
+            activeStickyModeByAgent[actorTag.code] = nextSticky
+        } else {
+            activeStickyModeByAgent.removeValue(forKey: actorTag.code)
+        }
+        persistActiveStickyModesSnapshot()
+        onActiveStickyModesDidChange?(activeStickyModeByAgent)
+
         let activeChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .thinking)
         if !activeChain.isEmpty {
             await executeThinkingStreamWithFallback(
@@ -667,7 +774,8 @@ public final class WorkspaceRuntimeCoordinator {
                 contextSupplement: contextSupplement,
                 currentTurnAttachments: attachments,
                 activeHookTileIDs: activeHookTileIDs,
-                customHooks: customHooks
+                customHooks: customHooks,
+                parsedInvocation: parsedInvocation
             )
         } else if onStreamingFinished != nil || onStreamingStateChanged != nil {
             let noModelMessage = AppStrings.runtimeLLMNoModelConfigured
@@ -699,6 +807,7 @@ public final class WorkspaceRuntimeCoordinator {
                     agents: AgentActorTag.defaultWorkspaceAgents
                 )
                 onConversationHistoryLoaded?(updatedHistory)
+                recomputeStickyModeFromHistory(updatedHistory[actorTag] ?? [], for: actorTag)
 
                 let updatedLogs = try await catalogService.loadSessionLogRecords(
                     sessionID: sessionID,
@@ -1349,7 +1458,12 @@ public final class WorkspaceRuntimeCoordinator {
         )
         Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
         onSessionSceneStateLoaded?(sessionWorkspaceSnapshot, sessionInspectorSnapshot)
+        activeStickyModeByAgent = sessionWorkspaceSnapshot?.activeStickyModeByAgent ?? [:]
+        pendingLearnProposal = nil
+        onActiveStickyModesDidChange?(activeStickyModeByAgent)
+        onPendingLearnProposalDidChange?(nil)
         refreshActiveSessionHarness()
+        notifyAvailableSlashCommandsChanged()
 
         let history = (try? await catalogService.loadConversationHistory(sessionID: sessionID)) ?? [:]
         onConversationHistoryLoaded?(history)
@@ -1432,7 +1546,7 @@ public final class WorkspaceRuntimeCoordinator {
             activeSessionArtifacts.removeAll { $0.runtimeIdentityKey == key }
             onSessionArtifactsReplaced?(activeSessionArtifacts)
 
-        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .cognitiveBranchTurnRecorded:
+        case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .cognitiveBranchTurnRecorded, .contextCompacted:
             break
         }
     }

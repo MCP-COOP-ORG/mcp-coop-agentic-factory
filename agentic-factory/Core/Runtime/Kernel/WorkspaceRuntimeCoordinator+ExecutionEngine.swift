@@ -135,7 +135,8 @@ extension WorkspaceRuntimeCoordinator {
         contextSupplement: String = "",
         currentTurnAttachments: [AgentArtifactItem] = [],
         activeHookTileIDs: [String] = [],
-        customHooks: [AgentHookDescriptor] = []
+        customHooks: [AgentHookDescriptor] = [],
+        parsedInvocation: ParsedSlashCommandInvocation? = nil
     ) async {
         onStreamingStateChanged?(actorTag, true, nil)
         onActiveCognitiveModuleChanged?(actorTag, .thinking)
@@ -145,20 +146,18 @@ extension WorkspaceRuntimeCoordinator {
 
         let chatMessages: [LLMChatMessage]
         if let sessionID = activeSessionID,
-           let history = try? await catalogService.loadConversationHistory(sessionID: sessionID, agents: [actorTag]),
-           let agentMessages = history[actorTag],
-           !agentMessages.isEmpty {
-            var mapped = agentMessages.map { msg in
-                LLMChatMessage(
-                    role: msg.role,
-                    content: msg.text,
-                    imageAttachments: artifactStore.loadImageAttachments(for: msg.attachments)
-                )
-            }
+           let activeMessages = try? await catalogService.loadActiveLLMConversationMessages(
+               sessionID: sessionID,
+               actorTag: actorTag,
+               artifactStore: artifactStore
+           ),
+           !activeMessages.isEmpty {
+            var mapped = activeMessages
             if let lastIndex = mapped.indices.last, mapped[lastIndex].role == .user {
+                let userBody = parsedInvocation?.outboundUserMessageBody ?? mapped[lastIndex].content
                 let updatedText = contextSupplement.isEmpty
-                    ? mapped[lastIndex].content
-                    : mapped[lastIndex].content + contextSupplement
+                    ? userBody
+                    : userBody + contextSupplement
                 let updatedImages = mapped[lastIndex].imageAttachments.isEmpty
                     ? currentTurnImages
                     : mapped[lastIndex].imageAttachments
@@ -170,10 +169,12 @@ extension WorkspaceRuntimeCoordinator {
             }
             chatMessages = mapped
         } else {
+            let userBody = parsedInvocation?.outboundUserMessageBody ?? fallbackPromptText
+            let initialText = contextSupplement.isEmpty ? userBody : userBody + contextSupplement
             chatMessages = [
                 LLMChatMessage(
                     role: .user,
-                    content: fallbackPromptText,
+                    content: initialText,
                     imageAttachments: currentTurnImages
                 )
             ]
@@ -275,8 +276,35 @@ extension WorkspaceRuntimeCoordinator {
             engineeringMode: activeEngineeringMode,
             activeRunningTurn: activeRunningTurn
         )
-        let outcome: AgentReActLoopOutcome
 
+        let activationStep: ConversationAgentStepItem?
+        if let explicit = parsedInvocation?.explicitDescriptor {
+            let stepKindID = explicit.source.builtInKind?.processStepIdentifier ?? "\(SlashCommandTokens.processStepPrefix)\(explicit.slug)"
+            let step = ConversationAgentStepItem(
+                kind: .custom(stepKindID),
+                title: AppStrings.slashProcessStepActivated(explicit.displayCommand),
+                status: .succeeded
+            )
+            onAgentStepStarted?(actorTag, step)
+            onAgentStepCompleted?(actorTag, step)
+            activationStep = step
+        } else {
+            activationStep = nil
+        }
+
+        var readOnlyMCPToolNames = Set<String>()
+        for serverSnapshot in activeMCPSnapshots {
+            for tool in serverSnapshot.discoveredTools where tool.annotations.isAllowedInThinkingWhenExecutionActive {
+                readOnlyMCPToolNames.insert(tool.namespacedToolName)
+                readOnlyMCPToolNames.insert(tool.toolName)
+            }
+        }
+
+        let slashDirectiveXML = parsedInvocation?.renderedDirectiveXML
+        let blocksMutatingTools = parsedInvocation?.blocksMutatingToolsInTurn ?? false
+        let iterationMultiplier = parsedInvocation?.effectiveIterationMultiplier ?? SlashCommandTokens.defaultStandardIterationMultiplier
+
+        let outcome: AgentReActLoopOutcome
         let activeRateLimitMode = profileStore.apiRateLimitMode
 
         switch profileStore.engineeringMode {
@@ -301,6 +329,10 @@ extension WorkspaceRuntimeCoordinator {
                     .thinking: thinkingMCPDisclosure.tools,
                     .execution: executionMCPDisclosure.tools
                 ],
+                slashCommandDirectiveXML: slashDirectiveXML,
+                blocksMutatingTools: blocksMutatingTools,
+                iterationMultiplier: iterationMultiplier,
+                readOnlyMCPToolNames: readOnlyMCPToolNames,
                 onActiveModuleChanged: callbacks.onActiveModuleChanged,
                 onChunkEmitted: callbacks.onChunkEmitted,
                 onPartialStepReset: callbacks.onPartialStepReset,
@@ -357,6 +389,10 @@ extension WorkspaceRuntimeCoordinator {
                 priorBranchHistories: priorBranchHistories,
                 configuration: graphConfiguration,
                 toolContext: toolContext,
+                slashCommandDirectiveXML: slashDirectiveXML,
+                blocksMutatingTools: blocksMutatingTools,
+                iterationMultiplier: iterationMultiplier,
+                readOnlyMCPToolNames: readOnlyMCPToolNames,
                 onActiveModuleChanged: callbacks.onActiveModuleChanged,
                 onChunkEmitted: callbacks.onChunkEmitted,
                 onPartialStepReset: callbacks.onPartialStepReset,
@@ -388,23 +424,54 @@ extension WorkspaceRuntimeCoordinator {
                 )
             }
 
-            if !accumulatedResponse.isEmpty || !executedSteps.isEmpty {
+            let extractedArtifacts = (try? await kernel.extractAndRecordResponseArtifacts(
+                from: accumulatedResponse,
+                actorTag: actorTag
+            )) ?? []
+            let hasPlanArtifact = extractedArtifacts.contains(where: { $0.kind == .plan })
+
+            let extracted = SlashCommandOutputExtractor.extract(
+                from: accumulatedResponse,
+                activeStickyMode: activeStickyModeByAgent[actorTag.code],
+                explicitSlashKind: parsedInvocation?.explicitDescriptor?.source.builtInKind,
+                isPlanArtifactPresent: hasPlanArtifact
+            )
+
+            let finalSteps: [ConversationAgentStepItem] = if let activationStep {
+                [activationStep] + executedSteps
+            } else {
+                executedSteps
+            }
+
+            if !accumulatedResponse.isEmpty || !finalSteps.isEmpty {
                 try? await kernel.recordAgentResponse(
-                    accumulatedResponse,
+                    extracted.cleanedMarkdownText,
                     eventID: turnResponseEventID,
-                    steps: executedSteps,
+                    steps: finalSteps,
                     totalDurationMilliseconds: totalDuration,
                     hasFileChangesInTurn: !modifiedPaths.isEmpty,
-                    actorTag: actorTag
-                )
-                _ = try? await kernel.extractAndRecordResponseArtifacts(
-                    from: accumulatedResponse,
+                    grillQuestion: extracted.grillQuestion,
+                    hasActionablePlan: extracted.hasActionablePlan,
                     actorTag: actorTag
                 )
             }
 
             onStreamingStateChanged?(actorTag, false, nil)
             onStreamingFinished?(actorTag, nil)
+
+            onAgentTurnMetadataResolved?(
+                actorTag,
+                turnResponseEventID,
+                extracted.cleanedMarkdownText,
+                extracted.grillQuestion,
+                extracted.hasActionablePlan
+            )
+
+            if let proposal = extracted.learnProposal {
+                pendingLearnProposal = proposal
+                onPendingLearnProposalDidChange?(proposal)
+            }
+
             if !modifiedPaths.isEmpty {
                 refreshActiveSessionContextGraph()
             }

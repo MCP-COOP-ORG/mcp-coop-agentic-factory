@@ -5,7 +5,7 @@ title: "Theme Engine & Design Tokens"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["theme-manager", "theme-palette", "theme-dimensions", "typography", "sf-symbols"]
 source_files:
@@ -16,6 +16,8 @@ source_files:
   - "agentic-factory/Core/Theme/Themes/LightTheme.swift"
   - "agentic-factory/Core/Theme/Themes/WarmGraphiteTheme.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "EXPOSES"
     target: "contract:theme.palette"
   - type: "IMPLEMENTS"

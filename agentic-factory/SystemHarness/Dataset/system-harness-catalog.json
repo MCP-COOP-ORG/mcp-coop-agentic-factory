@@ -212,5 +212,67 @@
         "task_specification"
       ]
     }
+  ],
+  "slashCommands": [
+    {
+      "kind": "plan",
+      "title": "Plan",
+      "symbolName": "list.bullet.rectangle",
+      "summary": "Inspect codebase in Read-Only mode and produce a step-by-step implementation plan.",
+      "argumentHint": "[task description]",
+      "executionStyle": "workflow_directive",
+      "lifecycleMode": "sticky_read_only",
+      "blocksMutatingTools": true,
+      "iterationMultiplier": 1,
+      "templateFileName": "system-harness-cmd-plan"
+    },
+    {
+      "kind": "grill-me",
+      "title": "Grill Me",
+      "symbolName": "bubble.left.and.text.bubble.right",
+      "summary": "Interview you one focused question at a time to align on architecture and requirements.",
+      "argumentHint": "[idea or feature]",
+      "executionStyle": "workflow_directive",
+      "lifecycleMode": "sticky_read_only",
+      "blocksMutatingTools": true,
+      "iterationMultiplier": 1,
+      "templateFileName": "system-harness-cmd-grill-me"
+    },
+    {
+      "kind": "goal",
+      "title": "Goal",
+      "symbolName": "timer",
+      "summary": "Execute autonomously with expanded step budget and verification until the goal is achieved.",
+      "argumentHint": "<goal & acceptance criteria>",
+      "executionStyle": "workflow_directive",
+      "lifecycleMode": "one_shot",
+      "blocksMutatingTools": false,
+      "iterationMultiplier": 3,
+      "templateFileName": "system-harness-cmd-goal"
+    },
+    {
+      "kind": "compact",
+      "title": "Compact",
+      "symbolName": "arrow.down.right.and.arrow.up.left",
+      "summary": "Summarize conversation history into a semantic checkpoint to free up the context window.",
+      "argumentHint": "[optional focus]",
+      "executionStyle": "kernel_action",
+      "lifecycleMode": "one_shot",
+      "blocksMutatingTools": false,
+      "iterationMultiplier": 1,
+      "templateFileName": "system-harness-cmd-compact"
+    },
+    {
+      "kind": "learn",
+      "title": "Learn",
+      "symbolName": "lightbulb",
+      "summary": "Reflect on session fixes or patterns and propose a reusable AAIF SKILL.md or Rule.",
+      "argumentHint": "[what to capture]",
+      "executionStyle": "workflow_directive",
+      "lifecycleMode": "one_shot",
+      "blocksMutatingTools": false,
+      "iterationMultiplier": 1,
+      "templateFileName": "system-harness-cmd-learn"
+    }
   ]
 }

@@ -5,12 +5,17 @@ title: "Bundled System Harness Graph"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-05"
-updated_at: "2026-11-08"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["system-harness", "bundled-dataset", "topology-graph", "prompt-compiler", "template-renderer"]
 source_files:
   - "agentic-factory/SystemHarness/Tokens/SystemHarnessTokens.swift"
   - "agentic-factory/SystemHarness/Dataset/system-harness-catalog.json"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-plan.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-grill-me.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-goal.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-compact.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-learn.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-orchestrator-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-loop-workflow.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-graph-workflow.md"
@@ -29,6 +34,8 @@ source_files:
   - "agentic-factory/SystemHarness/Topology/DefaultSystemHarnessProvider.swift"
   - "agentic-factory/SystemHarness/Topology/SystemHarnessDomainBridges.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"

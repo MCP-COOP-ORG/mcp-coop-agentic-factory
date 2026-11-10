@@ -120,6 +120,15 @@ public struct WorkspaceView: View {
                             )
                         }
 
+                        if let learnProposal = viewModel.pendingLearnProposal {
+                            WorkspaceLearnProposalBannerView(
+                                proposal: learnProposal,
+                                canSaveLocally: viewModel.canSaveLearnProposalLocally,
+                                onSave: { scope in viewModel.confirmLearnProposal(scope: scope) },
+                                onDismiss: { viewModel.dismissLearnProposal() }
+                            )
+                        }
+
                         WorkspaceBottomControlBarView(
                             authority: viewModel.activeWorkspaceAuthority,
                             availableProjects: viewModel.availableProjects,

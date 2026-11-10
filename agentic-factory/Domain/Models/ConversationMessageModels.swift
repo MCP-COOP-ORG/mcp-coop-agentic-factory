@@ -162,6 +162,27 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
     public var executionSteps: [ConversationAgentStepItem]
     public var totalWorkedDurationMilliseconds: Int?
     public var hasFileChangesInTurn: Bool
+    public var invokedSlashCommandSlug: String?
+    public var grillQuestionPayload: InteractiveGrillQuestionPayload?
+    public var hasActionablePlanArtifact: Bool
+    public var compactionSummary: ContextCompactionSummaryMetadata?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case role
+        case text
+        case isStreaming
+        case timestamp
+        case attachments
+        case externalHookSteps
+        case executionSteps
+        case totalWorkedDurationMilliseconds
+        case hasFileChangesInTurn
+        case invokedSlashCommandSlug
+        case grillQuestionPayload
+        case hasActionablePlanArtifact
+        case compactionSummary
+    }
 
     public init(
         id: UUID = UUID(),
@@ -173,7 +194,11 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         externalHookSteps: [ConversationAgentStepItem] = [],
         executionSteps: [ConversationAgentStepItem] = [],
         totalWorkedDurationMilliseconds: Int? = nil,
-        hasFileChangesInTurn: Bool = false
+        hasFileChangesInTurn: Bool = false,
+        invokedSlashCommandSlug: String? = nil,
+        grillQuestionPayload: InteractiveGrillQuestionPayload? = nil,
+        hasActionablePlanArtifact: Bool = false,
+        compactionSummary: ContextCompactionSummaryMetadata? = nil
     ) {
         self.id = id
         self.role = role
@@ -185,6 +210,28 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         self.executionSteps = executionSteps
         self.totalWorkedDurationMilliseconds = totalWorkedDurationMilliseconds
         self.hasFileChangesInTurn = hasFileChangesInTurn
+        self.invokedSlashCommandSlug = invokedSlashCommandSlug
+        self.grillQuestionPayload = grillQuestionPayload
+        self.hasActionablePlanArtifact = hasActionablePlanArtifact
+        self.compactionSummary = compactionSummary
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.role = try container.decode(ConversationMessageRole.self, forKey: .role)
+        self.text = try container.decode(String.self, forKey: .text)
+        self.isStreaming = try container.decodeIfPresent(Bool.self, forKey: .isStreaming) ?? false
+        self.timestamp = try container.decode(Date.self, forKey: .timestamp)
+        self.attachments = try container.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
+        self.externalHookSteps = try container.decodeIfPresent([ConversationAgentStepItem].self, forKey: .externalHookSteps) ?? []
+        self.executionSteps = try container.decodeIfPresent([ConversationAgentStepItem].self, forKey: .executionSteps) ?? []
+        self.totalWorkedDurationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .totalWorkedDurationMilliseconds)
+        self.hasFileChangesInTurn = try container.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false
+        self.invokedSlashCommandSlug = try container.decodeIfPresent(String.self, forKey: .invokedSlashCommandSlug)
+        self.grillQuestionPayload = try container.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestionPayload)
+        self.hasActionablePlanArtifact = try container.decodeIfPresent(Bool.self, forKey: .hasActionablePlanArtifact) ?? false
+        self.compactionSummary = try container.decodeIfPresent(ContextCompactionSummaryMetadata.self, forKey: .compactionSummary)
     }
 
     /// Определяет, является ли промпт пользователя длинным (> 220 символов или >= 4 строк) для сворачивания в 4 строки (AC-1).

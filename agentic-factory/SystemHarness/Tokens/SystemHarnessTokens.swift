@@ -30,6 +30,14 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     public static let graphToolGuidelinesResourceName = "system-harness-graph-tool-guidelines"
     public static let skillsIntroResourceName = "system-harness-skills-intro"
 
+    // MARK: - Шаблоны встроенных Slash-команд [SYS] (AC-1)
+
+    public static let planCommandResourceName = "system-harness-cmd-plan"
+    public static let grillMeCommandResourceName = "system-harness-cmd-grill-me"
+    public static let goalCommandResourceName = "system-harness-cmd-goal"
+    public static let compactCommandResourceName = "system-harness-cmd-compact"
+    public static let learnCommandResourceName = "system-harness-cmd-learn"
+
     // MARK: - Идентификаторы встроенных графов топологии (AC-4, AC-5)
 
     public static let defaultOrchestratorGraphID = "system.harness.graph.orchestrator.default"

@@ -210,6 +210,15 @@ public struct ThemeDimensions: Sendable {
         public let checkoutPopoverSubtitleSpacing: CGFloat = 2
         public let checkoutPopoverIconWidth: CGFloat = 14
 
+        // Метрики интерактивных карточек /grill-me, разделителя /compact и баннера /learn (AC-6, AC-9, AC-10)
+        public let outputQuestionCardPadding: CGFloat = 12
+        public let outputQuestionCardCornerRadius: CGFloat = 10
+        public let outputQuestionOptionSpacing: CGFloat = 6
+        public let outputQuestionOptionVerticalPadding: CGFloat = 8
+        public let outputQuestionOptionHorizontalPadding: CGFloat = 10
+        public let outputCompactionPreviewMaxHeight: CGFloat = 180
+        public let learnProposalPreviewMaxHeight: CGFloat = 160
+
         nonisolated public init() {}
         nonisolated public static let standard = Workspace()
     }
@@ -289,6 +298,18 @@ public struct ThemeDimensions: Sendable {
         public let connectorsPickerSheetWidth: CGFloat = 540
         public let connectorsPickerSheetHeight: CGFloat = 420
         public let connectorsPickerURILineLimit: Int = 1
+
+        // Метрики всплывающей палитры Slash-команд над PromptComposerView (AC-3)
+        public let slashPaletteMaxHeight: CGFloat = 256
+        public let slashPaletteBottomOffset: CGFloat = 8
+        public let slashPalettePadding: CGFloat = 6
+        public let slashPaletteRowHorizontalPadding: CGFloat = 10
+        public let slashPaletteRowVerticalPadding: CGFloat = 7
+        public let slashPaletteRowCornerRadius: CGFloat = 8
+        public let slashPaletteRowSpacing: CGFloat = 2
+        public let slashPaletteIconWidth: CGFloat = 18
+        public let slashPaletteShadowRadius: CGFloat = 14
+        public let slashPaletteShadowYOffset: CGFloat = 6
 
         nonisolated public var reservedChromeHeight: CGFloat {
             topPadding + bottomPadding + controlsSpacing + sendButtonSize

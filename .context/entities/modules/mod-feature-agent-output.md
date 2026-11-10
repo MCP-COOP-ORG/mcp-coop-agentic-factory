@@ -5,7 +5,7 @@ title: "Agent Output Timeline Feature"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-31"
-updated_at: "2026-11-07"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["agent-output", "user-turn-bubble", "process-accordions", "checkpoint-undo", "anchor-rail", "markdown-blocks"]
 source_files:
@@ -16,7 +16,11 @@ source_files:
   - "agentic-factory/Features/AgentOutput/Views/AgentOutputProcessAccordionRowView.swift"
   - "agentic-factory/Features/AgentOutput/Views/AgentOutputTurnTimelineView.swift"
   - "agentic-factory/Features/AgentOutput/Views/AgentOutputPromptAnchorRailView.swift"
+  - "agentic-factory/Features/AgentOutput/Views/AgentOutputInteractiveQuestionCardView.swift"
+  - "agentic-factory/Features/AgentOutput/Views/AgentOutputCompactionDividerView.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.slash-commands"
   - type: "IMPLEMENTS"
     target: "contract:workspace.agent-output-timeline"
   - type: "DEPENDS_ON"

@@ -80,6 +80,10 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         executionChain: [LLMModelDescriptor],
         toolContext: AgentToolExecutionContext?,
         mcpToolsByModule: [AgentModelModuleKind: [AgentToolDefinition]] = [:],
+        slashCommandDirectiveXML: String? = nil,
+        blocksMutatingTools: Bool = false,
+        iterationMultiplier: Int = SlashCommandTokens.defaultStandardIterationMultiplier,
+        readOnlyMCPToolNames: Set<String> = [],
         onActiveModuleChanged: (@MainActor @Sendable (AgentModelModuleKind) -> Void)? = nil,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
@@ -92,16 +96,21 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
     ) async -> AgentReActLoopOutcome {
         let loopClock = ContinuousClock()
         let loopStartTime = loopClock.now
-        var conversationMessages = initialMessages
+        var conversationMessages = BranchPromptCacheCoordinator.appendingContextDeltaIfNeeded(
+            nil,
+            slashCommandDirectiveBlock: slashCommandDirectiveXML,
+            to: initialMessages
+        )
         var totalAccumulatedResponse = ""
         var allModifiedRelativePaths: [String] = []
         var executedSteps: [ConversationAgentStepItem] = []
 
         let blueprint = systemHarnessProvider.blueprint(for: actorTag)
         let routePolicy = blueprint.routePolicy
+        let baseMaxIterations = maxIterationsOverride ?? routePolicy.maxReActIterations
         let effectiveMaxIterations = max(
             SystemHarnessCognitiveRoutePolicy.initialStepIndex,
-            maxIterationsOverride ?? routePolicy.maxReActIterations
+            SlashCommandExecutionGate.scaledLimit(baseMaxIterations, multiplier: iterationMultiplier)
         )
 
         let baseWorkspaceTools: [AgentToolDefinition] = toolContext?.activeWorkspaceTools(
@@ -227,6 +236,36 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 )
 
                 for call in toolCalls {
+                    // Контур изоляции Sticky Read-Only: перехват мутирующих инструментов без изменения wire-схемы tools (AC-4, AC-5)
+                    if let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
+                        call,
+                        blocksMutatingTools: blocksMutatingTools,
+                        allowedReadOnlyMCPToolNames: readOnlyMCPToolNames
+                    ) {
+                        let gateStep = ConversationAgentStepItem(
+                            id: UUID(),
+                            kind: .custom(SlashCommandTokens.processStepReadOnlyGate),
+                            title: "",
+                            targetLabel: call.toolName,
+                            durationMilliseconds: 0,
+                            status: .warning,
+                            detailContent: blockedResult.content
+                        )
+                        await onStepStarted?(gateStep)
+                        await onStepCompleted?(gateStep)
+                        executedSteps.append(gateStep)
+
+                        await onTurnCheckpointUpdated?(
+                            totalAccumulatedResponse,
+                            executedSteps,
+                            CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                            !allModifiedRelativePaths.isEmpty
+                        )
+
+                        conversationMessages.append(LLMChatMessage.toolResult(blockedResult))
+                        continue
+                    }
+
                     let stepToolContext = toolContext.withCognitiveRouting(
                         moduleKind: activeModule,
                         isExecutionModuleActive: hasSeparateExecutionChain

@@ -146,4 +146,12 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
             properties: []
         )
     }
+
+    public var builtInSlashCommands: [SlashCommandDescriptor] {
+        snapshot.builtInSlashCommands
+    }
+
+    public func slashCommandTemplate(for kind: BuiltInSlashCommandKind) -> String {
+        snapshot.slashCommandTemplatesByKind[kind] ?? SystemHarnessTokens.emptyString
+    }
 }

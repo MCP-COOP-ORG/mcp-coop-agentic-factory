@@ -54,6 +54,11 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     public let textColor: Color
     public let placeholderColor: Color
     public let accessibilityID: String
+    public let isSlashPaletteVisible: Bool
+    public let onSlashMoveUp: (() -> Void)?
+    public let onSlashMoveDown: (() -> Void)?
+    public let onSlashConfirmSelection: (() -> Bool)?
+    public let onSlashDismiss: (() -> Void)?
     public let onMeasuredHeightChange: (CGFloat) -> Void
     public let onScrollFadeStateChange: (ScrollEdgeFadeState) -> Void
     public let onSubmit: () -> Void
@@ -66,6 +71,11 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         textColor: Color,
         placeholderColor: Color,
         accessibilityID: String,
+        isSlashPaletteVisible: Bool = false,
+        onSlashMoveUp: (() -> Void)? = nil,
+        onSlashMoveDown: (() -> Void)? = nil,
+        onSlashConfirmSelection: (() -> Bool)? = nil,
+        onSlashDismiss: (() -> Void)? = nil,
         onMeasuredHeightChange: @escaping (CGFloat) -> Void = { _ in },
         onScrollFadeStateChange: @escaping (ScrollEdgeFadeState) -> Void = { _ in },
         onSubmit: @escaping () -> Void = {}
@@ -77,6 +87,11 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         self.textColor = textColor
         self.placeholderColor = placeholderColor
         self.accessibilityID = accessibilityID
+        self.isSlashPaletteVisible = isSlashPaletteVisible
+        self.onSlashMoveUp = onSlashMoveUp
+        self.onSlashMoveDown = onSlashMoveDown
+        self.onSlashConfirmSelection = onSlashConfirmSelection
+        self.onSlashDismiss = onSlashDismiss
         self.onMeasuredHeightChange = onMeasuredHeightChange
         self.onScrollFadeStateChange = onScrollFadeStateChange
         self.onSubmit = onSubmit
@@ -137,6 +152,13 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         textView.onEscapePressed = { [weak coordinator] in
             coordinator?.handleEscapeCommand()
         }
+        textView.onEscapeIntercept = { [weak coordinator] in
+            guard let coordinator, coordinator.parent.isSlashPaletteVisible else {
+                return false
+            }
+            coordinator.parent.onSlashDismiss?()
+            return true
+        }
         textView.onFirstResponderChange = { [weak coordinator] becameFirstResponder in
             coordinator?.handleFirstResponderChange(becameFirstResponder)
         }
@@ -160,6 +182,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     public func updateNSView(_ scrollView: PromptAutoGrowingScrollView, context: Context) {
         context.coordinator.parent = self
         scrollView.metrics = metrics
+        scrollView.suppressOutsideClickBlur = isSlashPaletteVisible
 
         guard let textView = context.coordinator.textView else {
             return
@@ -178,9 +201,11 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             textView.string = text
             textView.needsDisplay = true
             context.coordinator.isProgrammaticUpdate = false
+            let endRange = NSRange(location: (text as NSString).length, length: 0)
+            textView.setSelectedRange(endRange)
             textView.invalidateIntrinsicContentSize()
             scrollView.invalidateIntrinsicContentSize()
-            textView.scrollRangeToVisible(textView.selectedRange())
+            textView.scrollRangeToVisible(endRange)
             context.coordinator.reportMeasuredHeight(textView.calculatedTextHeight)
             context.coordinator.reportScrollFadeState()
         }
@@ -280,11 +305,42 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             reportScrollFadeState()
         }
 
-        /// Перехватывает нажатие `Return` vs `Shift + Return` (и `Option + Return`) как в ChatGPT / Claude / Cursor.
+        /// Перехватывает нажатие `Return` vs `Shift + Return` (и `Option + Return`) как в ChatGPT / Claude / Cursor,
+        /// а также навигацию стрелками ↑↓, Tab, Return и Esc при открытой палитре Slash-команд (AC-3).
         public func textView(
             _ textView: NSTextView,
             doCommandBy commandSelector: Selector
         ) -> Bool {
+            if parent.isSlashPaletteVisible {
+                if commandSelector == #selector(NSResponder.moveUp(_:)) {
+                    parent.onSlashMoveUp?()
+                    return true
+                }
+                if commandSelector == #selector(NSResponder.moveDown(_:)) {
+                    parent.onSlashMoveDown?()
+                    return true
+                }
+                if commandSelector == #selector(NSResponder.insertTab(_:)) {
+                    if parent.onSlashConfirmSelection?() == true {
+                        moveCaretToEnd(of: textView)
+                        return true
+                    }
+                }
+                if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                    let flags = NSApp.currentEvent?.modifierFlags ?? []
+                    if !flags.contains(.shift) && !flags.contains(.option) {
+                        if parent.onSlashConfirmSelection?() == true {
+                            moveCaretToEnd(of: textView)
+                            return true
+                        }
+                    }
+                }
+                if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                    parent.onSlashDismiss?()
+                    return true
+                }
+            }
+
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
                 let flags = NSApp.currentEvent?.modifierFlags ?? []
                 if flags.contains(.shift) || flags.contains(.option) {
@@ -296,6 +352,13 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                 }
             }
             return false
+        }
+
+        private func moveCaretToEnd(of textView: NSTextView) {
+            let length = (textView.string as NSString).length
+            let targetRange = NSRange(location: length, length: 0)
+            textView.setSelectedRange(targetRange)
+            textView.scrollRangeToVisible(targetRange)
         }
 
         func handleFirstResponderChange(_ becameFirstResponder: Bool) {
@@ -355,6 +418,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
 public final class PromptAutoGrowingScrollView: NSScrollView {
     var metrics: PromptEditorMetrics
     var onLayoutOrScrollChange: (() -> Void)?
+    var suppressOutsideClickBlur: Bool = false
     private var mouseDownMonitor: Any?
 
     init(metrics: PromptEditorMetrics) {
@@ -441,6 +505,9 @@ public final class PromptAutoGrowingScrollView: NSScrollView {
                     window.makeFirstResponder(textView)
                 }
             } else if window.firstResponder === textView {
+                if self.suppressOutsideClickBlur {
+                    return event
+                }
                 if let hitView = window.contentView?.hitTest(event.locationInWindow),
                    hitView is NSTextView || hitView is NSTextField {
                     return event
@@ -481,6 +548,7 @@ final class PromptAutoGrowingTextView: NSTextView {
     }
 
     var onEscapePressed: (() -> Void)?
+    var onEscapeIntercept: (() -> Bool)?
     var onFirstResponderChange: ((Bool) -> Void)?
     var onHeightChange: ((CGFloat) -> Void)?
     private var lastInvalidatedTextHeight: CGFloat = .zero
@@ -565,6 +633,9 @@ final class PromptAutoGrowingTextView: NSTextView {
     }
 
     override func cancelOperation(_ sender: Any?) {
+        if onEscapeIntercept?() == true {
+            return
+        }
         onEscapePressed?()
     }
 }

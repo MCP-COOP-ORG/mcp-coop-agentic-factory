@@ -291,6 +291,7 @@ nonisolated public struct HarnessEntityDescriptor: Identifiable, Codable, Sendab
     public let sourceDisplayPath: String
     public let canonicalFilePath: String
     public let payload: HarnessEntityPayload
+    public let skillInvocationPolicy: AAIFSkillInvocationPolicy?
 
     public init(
         id: String,
@@ -300,7 +301,8 @@ nonisolated public struct HarnessEntityDescriptor: Identifiable, Codable, Sendab
         title: String,
         sourceDisplayPath: String,
         canonicalFilePath: String,
-        payload: HarnessEntityPayload
+        payload: HarnessEntityPayload,
+        skillInvocationPolicy: AAIFSkillInvocationPolicy? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -310,6 +312,12 @@ nonisolated public struct HarnessEntityDescriptor: Identifiable, Codable, Sendab
         self.sourceDisplayPath = sourceDisplayPath
         self.canonicalFilePath = canonicalFilePath
         self.payload = payload
+        self.skillInvocationPolicy = skillInvocationPolicy
+    }
+
+    /// Эффективная политика вызова навыка по стандарту AAIF `agentskills.io` (`user-invocable`, `disable-model-invocation`, `argument-hint` — `AC-2`).
+    public var resolvedSkillInvocationPolicy: AAIFSkillInvocationPolicy {
+        skillInvocationPolicy ?? .standard
     }
 
     /// Формирует детерминированный идентификатор сущности харнеса (`<scope>:<kind>:<key>`).
