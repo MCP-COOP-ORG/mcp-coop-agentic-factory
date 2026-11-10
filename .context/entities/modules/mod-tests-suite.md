@@ -80,6 +80,7 @@ source_files:
   - "agentic-factoryUITests/Features/PromptComposer/PromptComposerUITests.swift"
   - "agentic-factoryUITests/Features/Settings/SettingsModalUITests.swift"
   - "agentic-factoryUITests/Features/Sidebar/SidebarUITests.swift"
+  - "agentic-factoryUITests/Features/Workspace/SlashCommandsUITests.swift"
   - "agentic-factoryUITests/Features/Workspace/WorkspaceUITests.swift"
 relations:
   - type: "DEPENDS_ON"

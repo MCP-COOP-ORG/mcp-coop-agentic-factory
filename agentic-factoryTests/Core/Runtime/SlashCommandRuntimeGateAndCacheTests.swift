@@ -173,6 +173,47 @@ struct SlashCommandRuntimeGateAndCacheTests {
         #expect(learnParsed.visibleUserPrompt == "/learn")
         #expect(learnParsed.blocksMutatingToolsInTurn == false)
         #expect(learnParsed.renderedDirectiveXML?.contains("name=\"learn\"") == true)
+
+        // 6. Команда /plan в середине предложения и /grill-me в конце после текста пользователя
+        let midPromptPlan = SlashCommandInputParser.parse(
+            prompt: "Да, отлично, теперь нужен /plan на русском по фазам",
+            catalog: catalog,
+            harnessProvider: harnessProvider,
+            activeStickyMode: nil
+        )
+        #expect(midPromptPlan.explicitDescriptor?.slug == BuiltInSlashCommandKind.plan.rawValue)
+        #expect(midPromptPlan.outboundUserMessageBody == "Да, отлично, теперь нужен на русском по фазам")
+        #expect(midPromptPlan.blocksMutatingToolsInTurn == true)
+        #expect(midPromptPlan.renderedDirectiveXML?.contains("name=\"plan\"") == true)
+
+        let trailingGrill = SlashCommandInputParser.parse(
+            prompt: "волтлудвтй проверь архитектуру /grill-me",
+            catalog: catalog,
+            harnessProvider: harnessProvider,
+            activeStickyMode: nil
+        )
+        #expect(trailingGrill.explicitDescriptor?.slug == BuiltInSlashCommandKind.grillMe.rawValue)
+        #expect(trailingGrill.outboundUserMessageBody == "волтлудвтй проверь архитектуру")
+        #expect(trailingGrill.blocksMutatingToolsInTurn == true)
+
+        // 7. Упоминание `/plan` в обратных кавычках кода и в файловом пути не триггерит директиву
+        let backtickMention = SlashCommandInputParser.parse(
+            prompt: "Объясни как работает `/plan` внутри системы",
+            catalog: catalog,
+            harnessProvider: harnessProvider,
+            activeStickyMode: nil
+        )
+        #expect(backtickMention.explicitDescriptor == nil)
+        #expect(backtickMention.renderedDirectiveXML == nil)
+
+        let filePathMention = SlashCommandInputParser.parse(
+            prompt: "Посмотри файл Core/plan/Service.swift",
+            catalog: catalog,
+            harnessProvider: harnessProvider,
+            activeStickyMode: nil
+        )
+        #expect(filePathMention.explicitDescriptor == nil)
+        #expect(filePathMention.renderedDirectiveXML == nil)
     }
 
     // MARK: - 2. Парсинг пользовательских пакетов SKILL.md и интерполяция $ARGUMENTS (AC-2, AC-4)

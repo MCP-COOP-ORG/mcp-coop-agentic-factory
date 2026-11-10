@@ -20,7 +20,7 @@ struct SettingsViewModelTests {
         let viewModel = SettingsViewModel()
 
         #expect(viewModel.sidebarGroups == [
-            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance, .models]),
+            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance, .models, .connectors]),
             SettingsSidebarGroup(kind: .projects, sections: []),
             SettingsSidebarGroup(kind: .notInProject, sections: [.conversations])
         ])
@@ -35,7 +35,7 @@ struct SettingsViewModelTests {
         )
         #expect(projectViewModel.selectedSection == .project(projectConfig))
         #expect(projectViewModel.sidebarGroups == [
-            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance, .models]),
+            SettingsSidebarGroup(kind: .settings, sections: [.general, .appearance, .models, .connectors]),
             SettingsSidebarGroup(kind: .projects, sections: [.project(projectConfig)]),
             SettingsSidebarGroup(kind: .notInProject, sections: [.conversations])
         ])

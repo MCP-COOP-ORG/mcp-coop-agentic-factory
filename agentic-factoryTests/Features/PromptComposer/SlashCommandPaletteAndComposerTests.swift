@@ -245,4 +245,79 @@ struct SlashCommandPaletteAndComposerTests {
         #expect(viewModel.activeStickySlashMode == nil)
         #expect(didDismiss)
     }
+
+    @Test("Слэш после текста и пробела открывает палитру в любом месте промпта и точечно подставляет команду без потери текста")
+    func midTextSlashTriggerAndInPlaceReplacementPreservesSurroundingPrompt() {
+        let viewModel = PromptComposerViewModel()
+        viewModel.availableSlashCommands = Self.makeSampleSlashCommands()
+
+        // 1. Ввод "/" после обычного текста с пробелом ("волтлудвтй /") открывает палитру всех команд
+        viewModel.promptText = "волтлудвтй /"
+        #expect(viewModel.isSlashPalettePresented)
+        #expect(viewModel.activeSlashQuery == "")
+        #expect(viewModel.filteredSlashCommands.count == Self.expectedDefaultCommandsCount)
+
+        // 2. Дописывание "/gr" фильтрует до /grill-me и заменяет только активный токен, сохраняя префикс
+        viewModel.promptText = "волтлудвтй /gr"
+        #expect(viewModel.isSlashPalettePresented)
+        #expect(viewModel.activeSlashQuery == "gr")
+        #expect(viewModel.filteredSlashCommands.first?.slug == Self.sampleSystemGrillMeSlug)
+
+        let confirmedAtTail = viewModel.confirmSelectedSlashCommand()
+        #expect(confirmedAtTail)
+        #expect(viewModel.promptText == "волтлудвтй /grill-me ")
+        #expect(!viewModel.isSlashPalettePresented)
+
+        // 3. Редактирование в середине предложения по позиции каретки ("начало /pl конец", курсор сразу после "/pl")
+        let midSentenceText = "начало /pl конец"
+        viewModel.promptText = midSentenceText
+        let caretAfterPl = ("начало /pl" as NSString).length
+        viewModel.updateCaretUTF16Offset(caretAfterPl)
+
+        #expect(viewModel.isSlashPalettePresented)
+        #expect(viewModel.activeSlashQuery == "pl")
+        #expect(viewModel.filteredSlashCommands.first?.slug == Self.sampleSystemPlanSlug)
+
+        let confirmedMidSentence = viewModel.confirmSelectedSlashCommand()
+        #expect(confirmedMidSentence)
+        #expect(viewModel.promptText == "начало /plan конец")
+        #expect(viewModel.caretUTF16Offset == ("начало /plan " as NSString).length)
+        #expect(!viewModel.isSlashPalettePresented)
+    }
+
+    @Test("Файловые пути, URL, дроби с пробелом и обратные кавычки кода не вызывают ложного открытия палитры")
+    func filePathsURLsFractionsAndBackticksDoNotTriggerSlashPalette() {
+        let viewModel = PromptComposerViewModel()
+        viewModel.availableSlashCommands = Self.makeSampleSlashCommands()
+
+        // Относительный путь без пробела перед '/'
+        viewModel.promptText = "проверь Core/plan"
+        #expect(!viewModel.isSlashPalettePresented)
+
+        // Абсолютный путь со вторым '/' внутри токена
+        viewModel.promptText = "проверь /plan/subpath"
+        #expect(!viewModel.isSlashPalettePresented)
+
+        // URL
+        viewModel.promptText = "открой https://plan"
+        #expect(!viewModel.isSlashPalettePresented)
+
+        // Дробь или разделитель с пробелом после '/'
+        viewModel.promptText = "0 errors / "
+        #expect(!viewModel.isSlashPalettePresented)
+
+        // Внутри инлайн-кода с обратными кавычками (`...`)
+        viewModel.promptText = "почему `/pl"
+        #expect(!viewModel.isSlashPalettePresented)
+
+        // Esc скрывает только текущий '/' токен, но новый '/' дальше в строке снова открывает палитру
+        viewModel.promptText = "/"
+        #expect(viewModel.isSlashPalettePresented)
+        viewModel.dismissSlashPalette()
+        #expect(!viewModel.isSlashPalettePresented)
+
+        viewModel.promptText = "/ текст дальше /gr"
+        #expect(viewModel.isSlashPalettePresented)
+        #expect(viewModel.activeSlashQuery == "gr")
+    }
 }

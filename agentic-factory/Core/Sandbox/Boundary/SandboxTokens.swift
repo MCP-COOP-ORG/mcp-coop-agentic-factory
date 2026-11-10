@@ -275,6 +275,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
     public static let envKeyTestPickContextFiles = "MCP_COOP_TEST_PICK_CONTEXT_FILES"
     public static let envKeyTestPickExternalIDEPath = "MCP_COOP_TEST_PICK_EXTERNAL_IDE_PATH"
+    public static let envKeyTestSlashMockMode = "MCP_COOP_TEST_SLASH_MOCK_MODE"
+    public static let envFlagEnabled = "1"
     public static let testPickFilesSeparator: Character = ","
     public static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
     public static let envKeyXCTestBundlePath = "XCTestBundlePath"
@@ -313,6 +315,11 @@ nonisolated public enum SandboxTokens: Sendable {
             return true
         }
         return isRunningInUnitTestProcess
+    }
+
+    /// Показывает, активирован ли детерминированный офлайн mock-режим Slash-команд для `XCUITest` (`MCP_COOP_TEST_SLASH_MOCK_MODE=1`).
+    public static var isTestSlashMockModeEnabled: Bool {
+        ProcessInfo.processInfo.environment[envKeyTestSlashMockMode] == envFlagEnabled
     }
 
     /// Формирует имя файла журнала событий для указанного агента (`events-MA.jsonl`, `events-SA-1.jsonl`).

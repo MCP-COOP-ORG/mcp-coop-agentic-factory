@@ -74,6 +74,7 @@ public struct WorkspaceView: View {
     public let width: CGFloat
 
     @Environment(\.theme) private var theme
+    @State private var composerCardHeight: CGFloat = ThemeDimensions.Prompt.standard.minHeight
 
     public init(
         viewModel: WorkspaceViewModel,
@@ -107,44 +108,67 @@ public struct WorkspaceView: View {
                     // Линия 1pt между верхней (30%) и нижней (70%) областями с центральным бейджем активного агента ([MA] / [SA-1])
                     WorkspaceSectionDividerView(agentBadge: viewModel.activeAgentBadge)
 
-                    // Нижняя область Workspace: 70% высоты (минимум 300pt)
-                    VStack(alignment: .leading, spacing: .zero) {
-                        AgentOutputView(viewModel: viewModel.activeOutputViewModel)
+                    // Нижняя область Workspace: 70% высоты (минимум 300pt) с плавающим слоем палитры `/` строго над композером
+                    ZStack(alignment: .bottomLeading) {
+                        VStack(alignment: .leading, spacing: .zero) {
+                            AgentOutputView(viewModel: viewModel.activeOutputViewModel)
 
-                        if let escalation = viewModel.activeMCPEscalationRequest {
-                            WorkspaceMCPEscalationBannerView(
-                                request: escalation,
-                                onApprove: { viewModel.resolveEscalation(approved: true) },
-                                onDecline: { viewModel.resolveEscalation(approved: false) },
-                                onConfigure: { viewModel.requestOpenConnectorsSettings() }
+                            if let escalation = viewModel.activeMCPEscalationRequest {
+                                WorkspaceMCPEscalationBannerView(
+                                    request: escalation,
+                                    onApprove: { viewModel.resolveEscalation(approved: true) },
+                                    onDecline: { viewModel.resolveEscalation(approved: false) },
+                                    onConfigure: { viewModel.requestOpenConnectorsSettings() }
+                                )
+                            }
+
+                            if let learnProposal = viewModel.pendingLearnProposal {
+                                WorkspaceLearnProposalBannerView(
+                                    proposal: learnProposal,
+                                    canSaveLocally: viewModel.canSaveLearnProposalLocally,
+                                    onSave: { scope in viewModel.confirmLearnProposal(scope: scope) },
+                                    onDismiss: { viewModel.dismissLearnProposal() }
+                                )
+                            }
+
+                            WorkspaceBottomControlBarView(
+                                authority: viewModel.activeWorkspaceAuthority,
+                                availableProjects: viewModel.availableProjects,
+                                isPopoverPresented: $viewModel.isCheckoutPopoverPresented,
+                                availableInputModes: viewModel.availableBottomInputModes,
+                                selectedInputMode: viewModel.selectedBottomInputMode,
+                                onSelectIsolationMode: { viewModel.selectIsolationMode($0) },
+                                onPromoteScratchToProject: { viewModel.promoteActiveScratch(to: $0) },
+                                onSelectInputMode: { viewModel.selectBottomInputMode($0) }
                             )
+                            .padding(.bottom, workspaceMetrics.checkoutBarBottomSpacing)
+
+                            if viewModel.selectedBottomInputMode == .terminal {
+                                WorkspaceTerminalView(controller: viewModel.activeTerminalController)
+                            } else {
+                                PromptComposerView(
+                                    viewModel: viewModel.activePromptComposerViewModel,
+                                    onCardHeightChange: { measuredHeight in
+                                        composerCardHeight = measuredHeight
+                                    }
+                                )
+                            }
                         }
 
-                        if let learnProposal = viewModel.pendingLearnProposal {
-                            WorkspaceLearnProposalBannerView(
-                                proposal: learnProposal,
-                                canSaveLocally: viewModel.canSaveLearnProposalLocally,
-                                onSave: { scope in viewModel.confirmLearnProposal(scope: scope) },
-                                onDismiss: { viewModel.dismissLearnProposal() }
+                        if viewModel.selectedBottomInputMode == .prompt,
+                           viewModel.activePromptComposerViewModel.isSlashPalettePresented {
+                            SlashCommandPaletteView(
+                                commands: viewModel.activePromptComposerViewModel.filteredSlashCommands,
+                                selectedIndex: viewModel.activePromptComposerViewModel.selectedSlashCommandIndex,
+                                onSelect: { command in
+                                    viewModel.activePromptComposerViewModel.selectSlashCommand(command)
+                                }
                             )
-                        }
-
-                        WorkspaceBottomControlBarView(
-                            authority: viewModel.activeWorkspaceAuthority,
-                            availableProjects: viewModel.availableProjects,
-                            isPopoverPresented: $viewModel.isCheckoutPopoverPresented,
-                            availableInputModes: viewModel.availableBottomInputModes,
-                            selectedInputMode: viewModel.selectedBottomInputMode,
-                            onSelectIsolationMode: { viewModel.selectIsolationMode($0) },
-                            onPromoteScratchToProject: { viewModel.promoteActiveScratch(to: $0) },
-                            onSelectInputMode: { viewModel.selectBottomInputMode($0) }
-                        )
-                        .padding(.bottom, workspaceMetrics.checkoutBarBottomSpacing)
-
-                        if viewModel.selectedBottomInputMode == .terminal {
-                            WorkspaceTerminalView(controller: viewModel.activeTerminalController)
-                        } else {
-                            PromptComposerView(viewModel: viewModel.activePromptComposerViewModel)
+                            .padding(
+                                .bottom,
+                                composerCardHeight + theme.dimensions.prompt.slashPaletteBottomOffset
+                            )
+                            .zIndex(AppAnimations.floatingPopoverZIndex)
                         }
                     }
                     .id(viewModel.selectedAgent)

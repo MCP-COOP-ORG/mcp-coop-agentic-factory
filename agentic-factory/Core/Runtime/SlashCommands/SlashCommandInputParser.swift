@@ -57,36 +57,15 @@ nonisolated public struct SlashCommandInputParser: Sendable {
     ) -> ParsedSlashCommandInvocation {
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // 1. Поиск ведущего токена /slug при вводе
-        var explicitDescriptor: SlashCommandDescriptor?
-        var rawArguments = ""
+        // 1. Поиск зарегистрированного токена /slug в начале или в любом месте текста вне обратных кавычек (`...`)
+        let explicitDescriptor: SlashCommandDescriptor?
+        let rawArguments: String
 
-        if trimmedPrompt.hasPrefix(SlashCommandTokens.leadingSlash) {
-            let splitIndex = trimmedPrompt.firstIndex(where: { $0.isWhitespace || $0.isNewline })
-            let firstToken: String
-            let trailingPart: String
-
-            if let splitIndex {
-                firstToken = String(trimmedPrompt[..<splitIndex])
-                trailingPart = String(trimmedPrompt[splitIndex...]).trimmingCharacters(in: .whitespaces)
-            } else {
-                firstToken = trimmedPrompt
-                trailingPart = ""
-            }
-
-            let candidateSlug = String(firstToken.dropFirst()).trimmingCharacters(in: .whitespaces)
-            let lowercasedCandidate = candidateSlug.lowercased()
-
-            if let matched = catalog.first(where: { descriptor in
-                descriptor.slug.lowercased() == lowercasedCandidate ||
-                descriptor.displayCommand.lowercased() == firstToken.lowercased()
-            }) {
-                explicitDescriptor = matched
-                rawArguments = trailingPart
-            } else {
-                rawArguments = trimmedPrompt
-            }
+        if let extracted = extractExplicitCommand(from: prompt, catalog: catalog) {
+            explicitDescriptor = extracted.descriptor
+            rawArguments = extracted.remainingArguments
         } else {
+            explicitDescriptor = nil
             rawArguments = trimmedPrompt
         }
 
@@ -237,5 +216,77 @@ nonisolated public struct SlashCommandInputParser: Sendable {
             of: SlashCommandTokens.argumentsPlaceholder,
             with: rawArguments
         )
+    }
+
+    /// Ищет первую зарегистрированную `/команду` в начале или внутри текста (после пробела/новой строки и вне обратных кавычек `` `...` ``),
+    /// возвращая найденный дескриптор и очищенный текст остальных аргументов пользователя (`100% DRY`).
+    public static func extractExplicitCommand(
+        from prompt: String,
+        catalog: [SlashCommandDescriptor]
+    ) -> (descriptor: SlashCommandDescriptor, remainingArguments: String)? {
+        guard !prompt.isEmpty, !catalog.isEmpty else {
+            return nil
+        }
+
+        var isInsideBackticks = false
+        var index = prompt.startIndex
+
+        while index < prompt.endIndex {
+            let currentChar = prompt[index]
+            if currentChar == SlashCommandTokens.backtickCharacter {
+                isInsideBackticks.toggle()
+                index = prompt.index(after: index)
+                continue
+            }
+
+            if !isInsideBackticks, currentChar == SlashCommandTokens.leadingSlashCharacter {
+                let isAtWordBoundary: Bool
+                if index == prompt.startIndex {
+                    isAtWordBoundary = true
+                } else {
+                    let previousChar = prompt[prompt.index(before: index)]
+                    isAtWordBoundary = previousChar.isWhitespace || previousChar.isNewline
+                }
+
+                if isAtWordBoundary {
+                    var tokenEnd = prompt.index(after: index)
+                    while tokenEnd < prompt.endIndex {
+                        let nextChar = prompt[tokenEnd]
+                        if nextChar.isWhitespace || nextChar.isNewline {
+                            break
+                        }
+                        tokenEnd = prompt.index(after: tokenEnd)
+                    }
+
+                    let afterSlashStart = prompt.index(after: index)
+                    let candidateSlug = String(prompt[afterSlashStart..<tokenEnd])
+                    if !candidateSlug.isEmpty,
+                       candidateSlug.allSatisfy(SlashCommandTokens.isValidAutocompleteQueryCharacter),
+                       let matched = catalog.first(where: { descriptor in
+                           descriptor.slug.caseInsensitiveCompare(candidateSlug) == .orderedSame
+                       }) {
+                        var removalEnd = tokenEnd
+                        if index > prompt.startIndex,
+                           tokenEnd < prompt.endIndex,
+                           prompt[prompt.index(before: index)] == SlashCommandTokens.spaceCharacter,
+                           prompt[tokenEnd] == SlashCommandTokens.spaceCharacter {
+                            removalEnd = prompt.index(after: tokenEnd)
+                        }
+
+                        var updatedPrompt = prompt
+                        updatedPrompt.removeSubrange(index..<removalEnd)
+                        let cleanedArguments = updatedPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+                        return (matched, cleanedArguments)
+                    }
+
+                    index = tokenEnd
+                    continue
+                }
+            }
+
+            index = prompt.index(after: index)
+        }
+
+        return nil
     }
 }

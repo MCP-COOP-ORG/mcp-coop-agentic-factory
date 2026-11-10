@@ -53,6 +53,7 @@ struct WorkspaceTechStackScannerTests {
             "AppKit",
             "SwiftUI",
             "STTextView",
+            "SwiftLog",
             "SwiftTerm",
             "Swift Testing",
             "XCTest / XCUITest"

@@ -300,7 +300,7 @@ public struct ThemeDimensions: Sendable {
         public let connectorsPickerURILineLimit: Int = 1
 
         // Метрики всплывающей палитры Slash-команд над PromptComposerView (AC-3)
-        public let slashPaletteMaxHeight: CGFloat = 256
+        public let slashPaletteMaxVisibleRows: Int = 5
         public let slashPaletteBottomOffset: CGFloat = 8
         public let slashPalettePadding: CGFloat = 6
         public let slashPaletteRowHorizontalPadding: CGFloat = 10

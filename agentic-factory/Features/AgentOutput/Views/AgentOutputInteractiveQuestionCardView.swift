@@ -153,7 +153,6 @@ struct AgentOutputInteractiveQuestionOptionRowView: View {
                 isHovered = hovering
             }
         }
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputGrillOption(messageID: messageID.uuidString, optionID: option.id))
     }
 

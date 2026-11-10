@@ -21,15 +21,18 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
     @Bindable public var viewModel: PromptComposerViewModel
     private let leadingAccessory: LeadingAccessory
     private let trailingAccessory: TrailingAccessory
+    private let onCardHeightChange: ((CGFloat) -> Void)?
 
     @Environment(\.theme) private var theme
 
     public init(
         viewModel: PromptComposerViewModel,
+        onCardHeightChange: ((CGFloat) -> Void)? = nil,
         @ViewBuilder leadingAccessory: () -> LeadingAccessory = { EmptyView() },
         @ViewBuilder trailingAccessory: () -> TrailingAccessory = { EmptyView() }
     ) {
         self.viewModel = viewModel
+        self.onCardHeightChange = onCardHeightChange
         self.leadingAccessory = leadingAccessory()
         self.trailingAccessory = trailingAccessory()
     }
@@ -50,12 +53,16 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
             PromptNativeTextEditor(
                 text: $viewModel.promptText,
                 isFocused: $viewModel.isFocused,
+                caretUTF16Offset: viewModel.caretUTF16Offset,
                 placeholder: AppStrings.workspacePromptPlaceholder,
                 metrics: PromptEditorMetrics(dimensions: theme.dimensions),
                 textColor: theme.textPrimary,
                 placeholderColor: theme.textMuted,
                 accessibilityID: AppAccessibilityIDs.workspacePromptInput,
                 isSlashPaletteVisible: viewModel.isSlashPalettePresented,
+                onCaretLocationChange: { location, forUpcomingTextChange in
+                    viewModel.updateCaretUTF16Offset(location, forUpcomingTextChange: forUpcomingTextChange)
+                },
                 onSlashMoveUp: {
                     viewModel.moveSlashSelectionUp()
                 },
@@ -128,19 +135,10 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
         )
         .fixedSize(horizontal: false, vertical: true)
         .appBottomInputCardChrome(isFocused: viewModel.isFocused)
-        .overlay(alignment: .topLeading) {
-            if viewModel.isSlashPalettePresented {
-                SlashCommandPaletteView(
-                    commands: viewModel.filteredSlashCommands,
-                    selectedIndex: viewModel.selectedSlashCommandIndex,
-                    onSelect: { command in
-                        viewModel.selectSlashCommand(command)
-                    }
-                )
-                .alignmentGuide(.top) { dimensions in
-                    dimensions[.bottom] + theme.dimensions.prompt.slashPaletteBottomOffset
-                }
-            }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { newHeight in
+            onCardHeightChange?(newHeight)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptContainer)

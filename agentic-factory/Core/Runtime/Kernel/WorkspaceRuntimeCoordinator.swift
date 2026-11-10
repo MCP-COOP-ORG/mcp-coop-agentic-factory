@@ -213,7 +213,7 @@ public final class WorkspaceRuntimeCoordinator {
         profileStore: (any AppProfileStoring)? = nil,
         modelCatalogStore: any LLMModelCatalogStoring = ModelCatalogStore(),
         agentCatalogStore: any AgentCatalogStoring = AgentCatalogStore(),
-        keychainStore: any LLMKeychainStoring = MacOSKeychainService(),
+        keychainStore: (any LLMKeychainStoring)? = nil,
         mcpKeychainStore: (any MCPKeychainStoring)? = nil,
         mcpSessionPool: (any MCPSessionPooling)? = nil,
         mcpConfigWriter: any MCPConnectorConfigWriting = HarnessMCPConfigWriter(),
@@ -223,7 +223,7 @@ public final class WorkspaceRuntimeCoordinator {
         slashCommandCatalogService: (any SlashCommandCatalogProviding)? = nil,
         harnessLearningWriter: (any HarnessLearningWriting)? = nil,
         compactionService: (any SessionContextCompacting)? = nil,
-        llmClient: any LLMStreamingClientProtocol = URLSessionLLMStreamingClient(),
+        llmClient: (any LLMStreamingClientProtocol)? = nil,
         toolDispatcher: (any AgentToolDispatching)? = nil,
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
@@ -235,8 +235,13 @@ public final class WorkspaceRuntimeCoordinator {
         defaultSceneStateFileURL: URL = SandboxTokens.defaultSceneStateConfigFileURL(),
         onLogRecordEmitted: ((AgentRuntimeLogRecord) -> Void)? = nil
     ) {
+        let isSlashUITestMock = SandboxTokens.isTestSlashMockModeEnabled
+        let resolvedKeychainStore: any LLMKeychainStoring = keychainStore
+            ?? (isSlashUITestMock ? UITestSlashMockBootstrap.makePreseededKeychainStore() : MacOSKeychainService())
+        let resolvedLLMClient: any LLMStreamingClientProtocol = llmClient
+            ?? (isSlashUITestMock ? UITestSlashMockLLMStreamingClient() : URLSessionLLMStreamingClient())
         let resolvedMCPKeychain: any MCPKeychainStoring = mcpKeychainStore
-            ?? (keychainStore as? any MCPKeychainStoring)
+            ?? (resolvedKeychainStore as? any MCPKeychainStoring)
             ?? MacOSKeychainService()
         let resolvedSessionPool: any MCPSessionPooling = mcpSessionPool ?? MCPSessionPool(keychain: resolvedMCPKeychain)
         let resolvedAttachmentService: any MCPResourceAttaching = mcpResourceAttachmentService
@@ -247,7 +252,7 @@ public final class WorkspaceRuntimeCoordinator {
         let resolvedSlashCatalogService = slashCommandCatalogService ?? SlashCommandCatalogService(harnessProvider: resolvedSystemHarnessProvider)
         let resolvedLearningWriter = harnessLearningWriter ?? HarnessLearningWriter()
         let resolvedCompactionService = compactionService ?? SessionContextCompactionService(
-            llmClient: llmClient,
+            llmClient: resolvedLLMClient,
             rateLimitCoordinator: kernel.rateLimitCoordinator
         )
 
@@ -255,7 +260,7 @@ public final class WorkspaceRuntimeCoordinator {
         self.profileStore = profileStore ?? AppProfileStore.shared
         self.modelCatalogStore = modelCatalogStore
         self.agentCatalogStore = agentCatalogStore
-        self.keychainStore = keychainStore
+        self.keychainStore = resolvedKeychainStore
         self.mcpKeychainStore = resolvedMCPKeychain
         self.mcpSessionPool = resolvedSessionPool
         self.mcpConfigWriter = mcpConfigWriter
@@ -265,7 +270,7 @@ public final class WorkspaceRuntimeCoordinator {
         self.slashCommandCatalogService = resolvedSlashCatalogService
         self.harnessLearningWriter = resolvedLearningWriter
         self.compactionService = resolvedCompactionService
-        self.llmClient = llmClient
+        self.llmClient = resolvedLLMClient
         self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
         self.changesScanner = changesScanner
@@ -275,7 +280,17 @@ public final class WorkspaceRuntimeCoordinator {
         self.contextGraphScanner = contextGraphScanner
         self.homeDirectoryURL = homeDirectoryURL
         self.defaultSceneStateFileURL = defaultSceneStateFileURL
-        self.modelCatalogConfiguration = Self.readModelCatalog(from: modelCatalogStore)
+        var initialModelCatalog = Self.readModelCatalog(from: modelCatalogStore)
+        if isSlashUITestMock, initialModelCatalog.models.isEmpty {
+            let mockCatalog = UITestSlashMockBootstrap.makeMockModelCatalogConfiguration()
+            try? modelCatalogStore.saveCatalogConfiguration(mockCatalog)
+            try? resolvedKeychainStore.saveAPIKey(
+                UITestSlashMockTokens.mockAPIKey,
+                forModelID: UITestSlashMockBootstrap.mockModelID
+            )
+            initialModelCatalog = mockCatalog
+        }
+        self.modelCatalogConfiguration = initialModelCatalog
         self.agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
         self.defaultSceneStateConfiguration = Self.readDefaultSceneState(from: defaultSceneStateFileURL)
         self.onLogRecordEmitted = onLogRecordEmitted

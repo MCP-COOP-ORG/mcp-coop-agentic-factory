@@ -35,6 +35,7 @@ source_files:
   - "agentic-factory/Core/Runtime/SlashCommands/SlashCommandExecutionGate.swift"
   - "agentic-factory/Core/Runtime/SlashCommands/SlashCommandOutputExtractor.swift"
   - "agentic-factory/Core/Runtime/SlashCommands/SessionContextCompactionService.swift"
+  - "agentic-factory/Core/Runtime/SlashCommands/UITestSlashMockRuntimeSupport.swift"
   - "agentic-factory/Core/Runtime/MCP/MCPSandboxStdioTransport.swift"
   - "agentic-factory/Core/Runtime/MCP/MCPKeychainTokenStorage.swift"
   - "agentic-factory/Core/Runtime/MCP/MCPSessionPool.swift"

@@ -14,6 +14,8 @@ enum UITestTokens {
     static let launchArguments: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
     static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
+    static let envKeyTestSlashMockMode = "MCP_COOP_TEST_SLASH_MOCK_MODE"
+    static let envFlagEnabled = "1"
     static let isolatedProfileTempPrefix = "mcp-coop-uitest-profile-"
     static let sampleProjectFolderName = "mcp-coop-sample-project"
 
@@ -38,6 +40,13 @@ enum UITestTokens {
         static let promptInitialHeight: Double = 100.0
         static let promptMaxHeight: Double = 220.0
         static let promptHeightTolerance: Double = 4.0
+        static let slashPaletteBottomOffset: Double = 8.0
+        static let slashPaletteOffsetTolerance: Double = 6.0
+        static let slashPalettePadding: Double = 6.0
+        static let slashPaletteTopHeaderBandMaxHeight: Double = 44.0
+        static let slashPaletteBottomInsetMaxGap: Double = 10.0
+        static let slashPaletteExactRowCapTolerance: Double = 4.0
+        static let slashPaletteMaxVisibleRows: Int = 5
 
         static let outputVerticalSpacing: Double = 30.0
         static let outputVerticalSpacingTolerance: Double = 8.0
@@ -146,6 +155,17 @@ enum UITestTokens {
         static let workspacePromptVoiceButton = "workspace.prompt.voiceButton"
         static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
         static let workspacePromptSendButton = "workspace.prompt.sendButton"
+        static let workspacePromptSlashPalette = "workspace.prompt.slashPalette"
+        static let workspacePromptSlashPaletteRowPrefix = "workspace.prompt.slashPalette.row."
+        static let workspacePromptStickyModeChip = "workspace.prompt.stickyModeChip"
+        static let workspacePromptStickyModeDismissButton = "workspace.prompt.stickyModeChip.dismiss"
+        static let workspaceOutputUserSlashBadgePrefix = "workspace.output.userSlashBadge."
+        static let workspaceOutputGrillCardPrefix = "workspace.output.grillCard."
+        static let workspaceOutputGrillOptionPrefix = "workspace.output.grillOption."
+
+        static func workspacePromptSlashPaletteRow(slug: String) -> String {
+            "\(workspacePromptSlashPaletteRowPrefix)\(slug)"
+        }
 
         // MARK: Режимы ввода нижней панели Workspace и Встроенный терминал (Workspace Bottom Input Mode & Terminal)
         static let workspaceBottomModePicker = "workspace.bottom.mode.picker"
@@ -469,5 +489,59 @@ enum UITestTokens {
             "1201 1202",
             "1301 1302"
         ]
+    }
+
+    /// Стандартные пункты главного меню macOS (в английской локали запуска `-AppleLanguages (en)`).
+    enum Menus {
+        static let edit = "Edit"
+        static let selectAll = "Select All"
+        static let paste = "Paste"
+    }
+
+    /// Канонические идентификаторы, префиксы и ожидаемые тексты сценариев Slash-команд (`/` и `/grill-me`).
+    enum SlashCommands {
+        static let leadingSlash = "/"
+        static let grillPrefixQuery = "/gr"
+        static let slugPlan = "plan"
+        static let slugGrillMe = "grill-me"
+        static let slugGoal = "goal"
+        static let slugCompact = "compact"
+        static let slugLearn = "learn"
+        static let allBuiltInSlugs: [String] = [slugPlan, slugGrillMe, slugGoal, slugCompact, slugLearn]
+
+        static let grillExpandedPrefix = "/grill-me "
+        static let grillDisplayBadge = "/grill-me"
+        static let grillStickyChipLabel = "/grill-me · Read-Only"
+        static let grillCardHeader = "Alignment Question"
+        static let grillRecommendedBadge = "Recommended"
+        static let rawGrillXMLTag = "<grill_me_question>"
+
+        static let mockRecommendedOptionSuffix = ".opt_zstack_overlay"
+        static let mockAlternativeOptionSuffix = ".opt_appkit_panel"
+        static let mockRecommendedOptionTitle = "Mount ZStack Floating Overlay"
+        static let mockFollowUpAlignmentSummary = "Architecture aligned on Mount ZStack Floating Overlay. Ready to proceed."
+
+        static let cyrillicMidTextPrefix = "волтлудвтй "
+        static let filePathNonTriggerSample = "Core/plan"
+        static let planExpandedPrefix = "/plan "
+        static let newlineSeparator = "\n"
+
+        static let configFolderName = "config"
+        static let skillsFolderName = "skills"
+        static let skillMarkdownFileName = "SKILL.md"
+        static let overflowSkillAlphaSlug = "alpha-audit"
+        static let overflowSkillBetaSlug = "beta-review"
+        static let overflowSkillBetaExpandedPrefix = "/beta-review "
+
+        static func sampleSkillMarkdown(slug: String, summary: String) -> String {
+            """
+            ---
+            name: \(slug)
+            description: \(summary)
+            user-invocable: true
+            ---
+            Follow \(slug) checklist carefully.
+            """
+        }
     }
 }

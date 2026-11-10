@@ -299,4 +299,5 @@ nonisolated public enum AppAnimations: Sendable {
     // MARK: Палитра Slash-команд и интерактивные карточки (Slash Palette & Question Cards)
     public static let slashPaletteShadowOpacity: Double = 0.22
     public static let slashPaletteSelectedRowFillOpacity: Double = 0.14
+    public static let floatingPopoverZIndex: Double = 1.0
 }

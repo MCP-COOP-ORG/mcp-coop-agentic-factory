@@ -14,7 +14,11 @@ nonisolated public enum SlashCommandTokens: Sendable {
     public static let leadingSlash = "/"
     public static let leadingSlashCharacter: Character = "/"
     public static let spaceSeparator = " "
+    public static let spaceCharacter: Character = " "
     public static let dashSeparator = "-"
+    public static let dashCharacter: Character = "-"
+    public static let underscoreCharacter: Character = "_"
+    public static let backtickCharacter: Character = "`"
     public static let argumentsPlaceholder = "$ARGUMENTS"
 
     public static let systemBadgeCode = "SYS"
@@ -85,6 +89,110 @@ nonisolated public enum SlashCommandTokens: Sendable {
     ) -> String {
         let readOnlyText = isReadOnly ? directiveReadOnlyTrue : directiveReadOnlyFalse
         return "<\(directiveTagName) name=\"\(slug)\" source=\"\(sourceAttribute)\" lifecycle=\"\(lifecycleAttribute)\" read_only=\"\(readOnlyText)\">"
+    }
+
+    /// Проверяет, допустим ли символ внутри поискового запроса автодополнения `/` (отсекает вложенные пути `/Users/foo`, URL и пунктуацию).
+    public static func isValidAutocompleteQueryCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == dashCharacter || character == underscoreCharacter
+    }
+
+    /// Находит активный токен `/запрос` перед текущей позицией курсора в начале текста или после пробела/переноса строки (`100% DRY`).
+    public static func activeAutocompleteMatch(
+        in text: String,
+        caretUTF16Offset: Int? = nil
+    ) -> ActiveSlashAutocompleteMatch? {
+        guard !text.isEmpty else {
+            return nil
+        }
+        let caretIndex = resolveCharacterBoundaryIndex(in: text, caretUTF16Offset: caretUTF16Offset)
+
+        // Не открываем палитру внутри инлайн- или блочного кода (`...`)
+        var backtickCount = 0
+        for character in text[..<caretIndex] where character == backtickCharacter {
+            backtickCount += 1
+        }
+        guard backtickCount.isMultiple(of: 2) else {
+            return nil
+        }
+
+        // Ищем начало текущего слова слева от курсора до начала текста или первого пробела/переноса строки
+        var wordStart = caretIndex
+        while wordStart > text.startIndex {
+            let previousIndex = text.index(before: wordStart)
+            let previousChar = text[previousIndex]
+            if previousChar.isWhitespace || previousChar.isNewline {
+                break
+            }
+            wordStart = previousIndex
+        }
+
+        // Токен обязан начинаться с `/` (в самом начале сообщения или сразу после пробельного разделителя)
+        guard wordStart < caretIndex, text[wordStart] == leadingSlashCharacter else {
+            return nil
+        }
+
+        // Расширяем правую границу слова до следующего пробела/переноса строки на случай правки внутри слова
+        var wordEnd = caretIndex
+        while wordEnd < text.endIndex {
+            let currentChar = text[wordEnd]
+            if currentChar.isWhitespace || currentChar.isNewline {
+                break
+            }
+            wordEnd = text.index(after: wordEnd)
+        }
+
+        let afterSlashStart = text.index(after: wordStart)
+        let fullAfterSlash = text[afterSlashStart..<wordEnd]
+        guard fullAfterSlash.allSatisfy(isValidAutocompleteQueryCharacter) else {
+            return nil
+        }
+
+        let querySlice = text[afterSlashStart..<caretIndex]
+        let slashUTF16Location = wordStart.utf16Offset(in: text)
+        return ActiveSlashAutocompleteMatch(
+            tokenRange: wordStart..<wordEnd,
+            query: String(querySlice),
+            slashUTF16Location: slashUTF16Location
+        )
+    }
+
+    private static func resolveCharacterBoundaryIndex(in text: String, caretUTF16Offset: Int?) -> String.Index {
+        guard let rawOffset = caretUTF16Offset else {
+            return text.endIndex
+        }
+        let utf16View = text.utf16
+        let clampedOffset = min(max(0, rawOffset), utf16View.count)
+        let utf16Index = utf16View.index(utf16View.startIndex, offsetBy: clampedOffset)
+        if let exactIndex = utf16Index.samePosition(in: text) {
+            return exactIndex
+        }
+        if utf16Index > utf16View.startIndex {
+            let previousUTF16 = utf16View.index(before: utf16Index)
+            if let alignedIndex = previousUTF16.samePosition(in: text) {
+                return alignedIndex
+            }
+        }
+        return text.endIndex
+    }
+}
+
+/// Результат поиска активного токена `/запрос` относительно текущей позиции каретки в композере (`AC-3`).
+nonisolated public struct ActiveSlashAutocompleteMatch: Sendable, Equatable {
+    /// Диапазон всего слова от `/` до правой границы токена (для точечной замены при выборе команды).
+    public let tokenRange: Range<String.Index>
+    /// Поисковый префикс от `/` до курсора.
+    public let query: String
+    /// Смещение символа `/` в UTF-16 кодовых единицах `NSTextView`.
+    public let slashUTF16Location: Int
+
+    public init(
+        tokenRange: Range<String.Index>,
+        query: String,
+        slashUTF16Location: Int
+    ) {
+        self.tokenRange = tokenRange
+        self.query = query
+        self.slashUTF16Location = slashUTF16Location
     }
 }
 

@@ -49,12 +49,14 @@ public struct PromptEditorMetrics: Sendable {
 public struct PromptNativeTextEditor: NSViewRepresentable {
     @Binding public var text: String
     @Binding public var isFocused: Bool
+    public let caretUTF16Offset: Int?
     public let placeholder: String
     public let metrics: PromptEditorMetrics
     public let textColor: Color
     public let placeholderColor: Color
     public let accessibilityID: String
     public let isSlashPaletteVisible: Bool
+    public let onCaretLocationChange: ((Int, Bool) -> Void)?
     public let onSlashMoveUp: (() -> Void)?
     public let onSlashMoveDown: (() -> Void)?
     public let onSlashConfirmSelection: (() -> Bool)?
@@ -66,12 +68,14 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     public init(
         text: Binding<String>,
         isFocused: Binding<Bool>,
+        caretUTF16Offset: Int? = nil,
         placeholder: String,
         metrics: PromptEditorMetrics,
         textColor: Color,
         placeholderColor: Color,
         accessibilityID: String,
         isSlashPaletteVisible: Bool = false,
+        onCaretLocationChange: ((Int, Bool) -> Void)? = nil,
         onSlashMoveUp: (() -> Void)? = nil,
         onSlashMoveDown: (() -> Void)? = nil,
         onSlashConfirmSelection: (() -> Bool)? = nil,
@@ -82,12 +86,14 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     ) {
         self._text = text
         self._isFocused = isFocused
+        self.caretUTF16Offset = caretUTF16Offset
         self.placeholder = placeholder
         self.metrics = metrics
         self.textColor = textColor
         self.placeholderColor = placeholderColor
         self.accessibilityID = accessibilityID
         self.isSlashPaletteVisible = isSlashPaletteVisible
+        self.onCaretLocationChange = onCaretLocationChange
         self.onSlashMoveUp = onSlashMoveUp
         self.onSlashMoveDown = onSlashMoveDown
         self.onSlashConfirmSelection = onSlashConfirmSelection
@@ -197,15 +203,19 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         textView.setAccessibilityIdentifier(accessibilityID)
 
         if textView.string != text {
+            let nsLength = (text as NSString).length
+            let desiredLocation = caretUTF16Offset.map { min(max(0, $0), nsLength) } ?? nsLength
+            let targetRange = NSRange(location: desiredLocation, length: 0)
+
             context.coordinator.isProgrammaticUpdate = true
             textView.string = text
+            textView.setSelectedRange(targetRange)
             textView.needsDisplay = true
             context.coordinator.isProgrammaticUpdate = false
-            let endRange = NSRange(location: (text as NSString).length, length: 0)
-            textView.setSelectedRange(endRange)
+
             textView.invalidateIntrinsicContentSize()
             scrollView.invalidateIntrinsicContentSize()
-            textView.scrollRangeToVisible(endRange)
+            textView.scrollRangeToVisible(targetRange)
             context.coordinator.reportMeasuredHeight(textView.calculatedTextHeight)
             context.coordinator.reportScrollFadeState()
         }
@@ -294,8 +304,12 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                 return
             }
             let updatedText = textView.string
+            let currentCaretLocation = textView.selectedRange().location
             if parent.text != updatedText {
+                parent.onCaretLocationChange?(currentCaretLocation, true)
                 parent.text = updatedText
+            } else {
+                parent.onCaretLocationChange?(currentCaretLocation, false)
             }
             textView.needsDisplay = true
             textView.invalidateIntrinsicContentSize()
@@ -303,6 +317,17 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             textView.scrollRangeToVisible(textView.selectedRange())
             reportMeasuredHeight(textView.calculatedTextHeight)
             reportScrollFadeState()
+        }
+
+        public func textViewDidChangeSelection(_ notification: Notification) {
+            guard !isProgrammaticUpdate, let textView else {
+                return
+            }
+            // При перемещении курсора стрелками или кликом мыши синхронизируем позицию каретки для контекстной палитры `/`
+            guard textView.string == parent.text else {
+                return
+            }
+            parent.onCaretLocationChange?(textView.selectedRange().location, false)
         }
 
         /// Перехватывает нажатие `Return` vs `Shift + Return` (и `Option + Return`) как в ChatGPT / Claude / Cursor,
@@ -322,7 +347,6 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                 }
                 if commandSelector == #selector(NSResponder.insertTab(_:)) {
                     if parent.onSlashConfirmSelection?() == true {
-                        moveCaretToEnd(of: textView)
                         return true
                     }
                 }
@@ -330,7 +354,6 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                     let flags = NSApp.currentEvent?.modifierFlags ?? []
                     if !flags.contains(.shift) && !flags.contains(.option) {
                         if parent.onSlashConfirmSelection?() == true {
-                            moveCaretToEnd(of: textView)
                             return true
                         }
                     }
@@ -352,13 +375,6 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
                 }
             }
             return false
-        }
-
-        private func moveCaretToEnd(of textView: NSTextView) {
-            let length = (textView.string as NSString).length
-            let targetRange = NSRange(location: length, length: 0)
-            textView.setSelectedRange(targetRange)
-            textView.scrollRangeToVisible(targetRange)
         }
 
         func handleFirstResponderChange(_ becameFirstResponder: Bool) {

@@ -85,16 +85,11 @@ public final class WorkspaceAgentSession: Identifiable {
             let submittedAttachments = resolvedPromptComposerViewModel?.pendingAttachments ?? []
             resolvedPromptComposerViewModel?.clearPendingAttachments()
 
-            let trimmedLeading = submittedPrompt.drop(while: { $0.isWhitespace && $0 != "\n" })
-            var matchedSlug: String? = nil
-            if trimmedLeading.hasPrefix(SlashCommandTokens.leadingSlash) {
-                let candidateSlug = String(trimmedLeading.dropFirst().prefix(while: { !$0.isWhitespace && !$0.isNewline }))
-                if let matched = resolvedPromptComposerViewModel?.availableSlashCommands.first(where: {
-                    $0.slug.lowercased() == candidateSlug.lowercased()
-                }) {
-                    matchedSlug = matched.slug
-                }
-            }
+            let availableCommands = resolvedPromptComposerViewModel?.availableSlashCommands ?? []
+            let matchedSlug = SlashCommandInputParser.extractExplicitCommand(
+                from: submittedPrompt,
+                catalog: availableCommands
+            )?.descriptor.slug
 
             resolvedOutputViewModel?.appendUserPrompt(
                 submittedPrompt,

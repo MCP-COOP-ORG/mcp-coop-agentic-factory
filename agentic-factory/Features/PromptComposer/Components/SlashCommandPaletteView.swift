@@ -30,34 +30,34 @@ public struct SlashCommandPaletteView: View {
     public var body: some View {
         let promptMetrics = theme.dimensions.prompt
 
-        VStack(alignment: .leading, spacing: promptMetrics.slashPaletteRowSpacing) {
+        VStack(alignment: .leading, spacing: .zero) {
             // Верхняя строка с подсказкой навигации по клавиатуре
             headerHintView(promptMetrics: promptMetrics)
+                .fixedSize(horizontal: false, vertical: true)
 
             AppDivider()
 
-            // Прокручиваемый список команд с автоматической подкруткой к activeIndex
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: true) {
-                    LazyVStack(alignment: .leading, spacing: promptMetrics.slashPaletteRowSpacing) {
-                        ForEach(Array(commands.enumerated()), id: \.element.id) { index, command in
-                            SlashCommandPaletteRowView(
-                                command: command,
-                                isSelected: index == selectedIndex,
-                                onSelect: {
-                                    onSelect(command)
-                                }
-                            )
-                            .id(command.id)
+            // Динамическая высота строго по контенту для 1...5 строк; если команд больше 5 — высота ровно в 5 строк и вертикальный скролл
+            if commands.count <= promptMetrics.slashPaletteMaxVisibleRows {
+                commandRowsVStack(items: commands, promptMetrics: promptMetrics)
+            } else {
+                commandRowsVStack(
+                    items: Array(commands.prefix(promptMetrics.slashPaletteMaxVisibleRows)),
+                    promptMetrics: promptMetrics
+                )
+                .hidden()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .overlay {
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical, showsIndicators: true) {
+                            commandRowsVStack(items: commands, promptMetrics: promptMetrics)
                         }
-                    }
-                    .padding(promptMetrics.slashPalettePadding)
-                }
-                .frame(maxHeight: promptMetrics.slashPaletteMaxHeight)
-                .onChange(of: selectedIndex) { _, newIndex in
-                    if commands.indices.contains(newIndex) {
-                        withAnimation(AppAnimations.microInteraction) {
-                            proxy.scrollTo(commands[newIndex].id, anchor: .center)
+                        .onAppear {
+                            scrollToSelectedCommand(using: proxy, animated: false)
+                        }
+                        .onChange(of: selectedIndex) { _, _ in
+                            scrollToSelectedCommand(using: proxy, animated: true)
                         }
                     }
                 }
@@ -97,6 +97,41 @@ public struct SlashCommandPaletteView: View {
         .padding(.horizontal, promptMetrics.slashPaletteRowHorizontalPadding)
         .padding(.top, promptMetrics.slashPalettePadding)
         .padding(.bottom, promptMetrics.slashPaletteRowSpacing)
+    }
+
+    @ViewBuilder
+    private func commandRowsVStack(
+        items: [SlashCommandDescriptor],
+        promptMetrics: ThemeDimensions.Prompt
+    ) -> some View {
+        VStack(alignment: .leading, spacing: promptMetrics.slashPaletteRowSpacing) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, command in
+                SlashCommandPaletteRowView(
+                    command: command,
+                    isSelected: index == selectedIndex,
+                    onSelect: {
+                        onSelect(command)
+                    }
+                )
+                .equatable()
+                .id(command.id)
+            }
+        }
+        .padding(promptMetrics.slashPalettePadding)
+    }
+
+    private func scrollToSelectedCommand(using proxy: ScrollViewProxy, animated: Bool) {
+        guard commands.indices.contains(selectedIndex) else {
+            return
+        }
+        let targetID = commands[selectedIndex].id
+        if animated {
+            withAnimation(AppAnimations.microInteraction) {
+                proxy.scrollTo(targetID, anchor: .center)
+            }
+        } else {
+            proxy.scrollTo(targetID, anchor: .center)
+        }
     }
 }
 
@@ -168,7 +203,6 @@ struct SlashCommandPaletteRowView: View, Equatable {
         .onHover { hovering in
             isHovered = hovering
         }
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptSlashPaletteRow(slug: command.slug))
     }
 

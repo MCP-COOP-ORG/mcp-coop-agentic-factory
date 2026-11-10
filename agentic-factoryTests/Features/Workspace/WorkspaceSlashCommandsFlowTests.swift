@@ -43,6 +43,31 @@ struct WorkspaceSlashCommandsFlowTests {
         #expect(userMessage?.text == "/plan Refactor Domain Models")
     }
 
+    @Test("Отправка промпта со Slash-командой в середине текста сохраняет invokedSlashCommandSlug на ConversationMessage")
+    func submittingPromptWithMidTextSlashCommandSetsInvokedSlugOnMessage() {
+        let session = WorkspaceAgentSession(actorTag: .mainAgent)
+        let samplePlan = SlashCommandDescriptor(
+            id: "sys:slash:plan",
+            slug: Self.samplePlanCommandSlug,
+            title: "Plan",
+            source: .systemHarness(.plan),
+            symbolName: AppSymbols.slashCommandPlan,
+            summary: "Create plan",
+            executionStyle: .workflowDirective,
+            lifecycleMode: .stickyReadOnly,
+            blocksMutatingTools: true
+        )
+        session.promptComposerViewModel.availableSlashCommands = [samplePlan]
+
+        session.promptComposerViewModel.promptText = "Check Domain layer /plan without breaking tests"
+        session.promptComposerViewModel.submitPrompt()
+
+        let userMessage = session.outputViewModel.messages.last
+        #expect(userMessage?.role == .user)
+        #expect(userMessage?.invokedSlashCommandSlug == Self.samplePlanCommandSlug)
+        #expect(userMessage?.text == "Check Domain layer /plan without breaking tests")
+    }
+
     @Test("applyCompletedTurnMetadata очищает текст ответа от XML-тегов, прикрепляет карточку вопроса и флаг плана")
     func applyCompletedTurnMetadataCleansTextAndAttachesQuestionAndPlan() {
         let outputViewModel = AgentOutputViewModel()

@@ -5,6 +5,7 @@
 //  Базовый класс для всех UI-тестов с единой настройкой изолированного окружения и запуском приложения (DRY / SOLID / Zero Boilerplate)
 //
 
+import AppKit
 import XCTest
 
 /// Общий базовый класс для всех XCUITest-сьютов проекта.
@@ -12,6 +13,11 @@ import XCTest
 /// и стандартизированный запуск приложения в английской локали.
 class BaseUITestCase: XCTestCase {
     private var isolatedProfileRootURL: URL?
+
+    /// Корневая папка изолированного профиля текущего теста (`MCP_COOP_PROFILE_ROOT`) для подготовки фикстур до `launchApp()`.
+    var profileRootURL: URL? {
+        isolatedProfileRootURL
+    }
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -56,5 +62,23 @@ class BaseUITestCase: XCTestCase {
         let predicate = NSPredicate(format: UITestTokens.Predicates.doesNotExist)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Вставляет произвольный ASCII/Unicode текст в активное поле ввода через `NSPasteboard` и меню `Edit -> Paste`,
+    /// обеспечивая 100% независимость от активной системной раскладки клавиатуры macOS (`RU` / `EN` — `DRY`).
+    @MainActor
+    func pasteIntoFocusedInput(_ text: String, in app: XCUIApplication, replaceExisting: Bool = false) {
+        if replaceExisting {
+            app.menuBars
+                .menuBarItems[UITestTokens.Menus.edit]
+                .menuItems[UITestTokens.Menus.selectAll]
+                .click()
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        app.menuBars
+            .menuBarItems[UITestTokens.Menus.edit]
+            .menuItems[UITestTokens.Menus.paste]
+            .click()
     }
 }

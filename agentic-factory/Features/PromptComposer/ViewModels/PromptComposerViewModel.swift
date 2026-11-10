@@ -16,15 +16,30 @@ import Observation
 @Observable
 @MainActor
 public final class PromptComposerViewModel {
+    private struct DismissedSlashState: Equatable {
+        let slashUTF16Location: Int
+        let query: String
+    }
+
     /// Текст промпта, введённый пользователем (с клавиатуры и/или голосом).
     public var promptText: String {
         didSet {
+            if preserveCaretOnNextTextSet {
+                preserveCaretOnNextTextSet = false
+            } else if promptText != oldValue {
+                caretUTF16Offset = nil
+            }
             if promptText != oldValue {
                 onPromptTextChanged?(promptText)
                 handlePromptTextChangeForSlashPalette(oldValue: oldValue)
             }
         }
     }
+
+    /// Текущая позиция каретки в UTF-16 кодовых единицах `NSTextView` (`nil` означает конец строки).
+    public private(set) var caretUTF16Offset: Int? = nil
+
+    @ObservationIgnored private var preserveCaretOnNextTextSet: Bool = false
 
     /// Опциональный колбэк, вызываемый при любом изменении черновика текста промпта для сохранения в слепок чата (`AC-3`).
     public var onPromptTextChanged: ((String) -> Void)?
@@ -45,8 +60,8 @@ public final class PromptComposerViewModel {
     /// Индекс выбранного элемента в палитре автодополнения `/`.
     public private(set) var selectedSlashCommandIndex: Int = 0
 
-    /// Запомненный токен запроса, для которого палитра была явно скрыта клавишей Esc.
-    private var dismissedSlashToken: String? = nil
+    /// Запомненная позиция и запрос токена `/`, для которого палитра была явно скрыта клавишей Esc.
+    private var dismissedSlashState: DismissedSlashState? = nil
 
     /// Очередь артефактов и файлов, прикреплённых пользователем к текущему черновику промпта (`+ Add Context` — `AC-5`, `AC-7`).
     public private(set) var pendingAttachments: [AgentArtifactItem] = []
@@ -150,9 +165,10 @@ public final class PromptComposerViewModel {
         }
         let submitted = promptText.trimmedNonEmpty ?? ""
         promptText = ""
+        caretUTF16Offset = nil
         measuredTextHeight = 0
         scrollFadeState = .hidden
-        dismissedSlashToken = nil
+        dismissedSlashState = nil
         selectedSlashCommandIndex = 0
         onSubmitPrompt?(submitted)
         clearPendingAttachments()
@@ -285,17 +301,29 @@ public final class PromptComposerViewModel {
 
     // MARK: - Подсистема палитры Slash-команд и липкого режима (AC-3, AC-5)
 
-    /// Извлекает активный поисковый запрос команды после ведущего слэша, если пользователь находится в первом токене.
+    /// Синхронизирует текущую позицию каретки из нативного `NSTextView` (при вводе символов и перемещении курсора).
+    public func updateCaretUTF16Offset(_ offset: Int?, forUpcomingTextChange: Bool = false) {
+        preserveCaretOnNextTextSet = forUpcomingTextChange
+        guard caretUTF16Offset != offset else {
+            return
+        }
+        caretUTF16Offset = offset
+        if !forUpcomingTextChange {
+            handlePromptTextChangeForSlashPalette(oldValue: promptText)
+        }
+    }
+
+    /// Текущий распознанный токен `/запрос` относительно позиции курсора (в начале текста или после пробела/переноса строки).
+    public var activeSlashAutocompleteMatch: ActiveSlashAutocompleteMatch? {
+        SlashCommandTokens.activeAutocompleteMatch(
+            in: promptText,
+            caretUTF16Offset: caretUTF16Offset
+        )
+    }
+
+    /// Извлекает активный поисковый запрос команды после слэша относительно текущей позиции курсора.
     public var activeSlashQuery: String? {
-        let trimmedLeading = promptText.drop(while: { $0.isWhitespace && $0 != "\n" })
-        guard trimmedLeading.hasPrefix(SlashCommandTokens.leadingSlash) else {
-            return nil
-        }
-        let afterSlash = trimmedLeading.dropFirst()
-        if afterSlash.contains(where: { $0.isWhitespace || $0.isNewline }) {
-            return nil
-        }
-        return String(afterSlash)
+        activeSlashAutocompleteMatch?.query
     }
 
     /// Список Slash-команд, отфильтрованных по текущему запросу (совпадения по началу slug идут первыми).
@@ -325,13 +353,17 @@ public final class PromptComposerViewModel {
 
     /// Показывает, должна ли всплывающая палитра Slash-команд отображаться в текущий момент.
     public var isSlashPalettePresented: Bool {
-        guard let query = activeSlashQuery else {
+        guard let match = activeSlashAutocompleteMatch else {
             return false
         }
         guard !filteredSlashCommands.isEmpty else {
             return false
         }
-        if let dismissed = dismissedSlashToken, dismissed == query {
+        let candidateState = DismissedSlashState(
+            slashUTF16Location: match.slashUTF16Location,
+            query: match.query
+        )
+        if dismissedSlashState == candidateState {
             return false
         }
         return true
@@ -353,8 +385,11 @@ public final class PromptComposerViewModel {
 
     /// Скрывает палитру для текущего токена ввода при нажатии Esc без потери фокуса ввода.
     public func dismissSlashPalette() {
-        if let query = activeSlashQuery {
-            dismissedSlashToken = query
+        if let match = activeSlashAutocompleteMatch {
+            dismissedSlashState = DismissedSlashState(
+                slashUTF16Location: match.slashUTF16Location,
+                query: match.query
+            )
         }
     }
 
@@ -373,11 +408,35 @@ public final class PromptComposerViewModel {
         return true
     }
 
-    /// Подставляет команду в поле ввода с пробелом на конце, скрывая палитру и подготавливая ввод аргументов.
+    /// Подставляет команду на место активного `/запроса` с пробелом и переносит курсор за вставленный токен, сохраняя весь остальной текст промпта.
     public func selectSlashCommand(_ command: SlashCommandDescriptor) {
-        promptText = "\(SlashCommandTokens.leadingSlash)\(command.slug)\(SlashCommandTokens.spaceSeparator)"
-        dismissedSlashToken = nil
-        selectedSlashCommandIndex = 0
+        if let match = activeSlashAutocompleteMatch {
+            let hasTrailingSpaceAlready = match.tokenRange.upperBound < promptText.endIndex
+                && promptText[match.tokenRange.upperBound] == SlashCommandTokens.spaceCharacter
+            let replacement = hasTrailingSpaceAlready
+                ? command.displayCommand
+                : "\(command.displayCommand)\(SlashCommandTokens.spaceSeparator)"
+
+            var updatedPrompt = promptText
+            updatedPrompt.replaceSubrange(match.tokenRange, with: replacement)
+
+            let targetCaretOffset = hasTrailingSpaceAlready
+                ? match.slashUTF16Location + replacement.utf16.count + SlashCommandTokens.spaceSeparator.utf16.count
+                : match.slashUTF16Location + replacement.utf16.count
+
+            dismissedSlashState = nil
+            selectedSlashCommandIndex = 0
+            caretUTF16Offset = targetCaretOffset
+            preserveCaretOnNextTextSet = true
+            promptText = updatedPrompt
+        } else {
+            let fallbackText = "\(command.displayCommand)\(SlashCommandTokens.spaceSeparator)"
+            dismissedSlashState = nil
+            selectedSlashCommandIndex = 0
+            caretUTF16Offset = fallbackText.utf16.count
+            preserveCaretOnNextTextSet = true
+            promptText = fallbackText
+        }
     }
 
     /// Снимает активный липкий режим Read-Only и уведомляет внешнего подписчика.
@@ -387,9 +446,16 @@ public final class PromptComposerViewModel {
     }
 
     private func handlePromptTextChangeForSlashPalette(oldValue: String) {
-        let currentQuery = activeSlashQuery
-        if let currentQuery, currentQuery != dismissedSlashToken {
-            dismissedSlashToken = nil
+        if let match = activeSlashAutocompleteMatch {
+            let currentState = DismissedSlashState(
+                slashUTF16Location: match.slashUTF16Location,
+                query: match.query
+            )
+            if currentState != dismissedSlashState {
+                dismissedSlashState = nil
+            }
+        } else {
+            dismissedSlashState = nil
         }
         clampSlashSelectionIndex()
     }
