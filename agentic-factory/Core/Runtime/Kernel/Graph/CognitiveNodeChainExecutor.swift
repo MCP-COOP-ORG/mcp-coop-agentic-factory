@@ -170,22 +170,22 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         let resolvedProgressiveSaved = progressiveDisclosureSavedTokens
             ?? max(0, contextGraph.totalMarkdownTokens - contextGraph.systemPromptIndexTokens)
 
-        let estimatedStepInputTokens = systemPromptTokens + effectiveMessages.reduce(0) {
-            $0 + HarnessRuleParser.estimateTokens(for: $1.content)
-        }
+        let estimatedStepInputTokens = CacheAwareContextCompactor.estimateConversationTokens(
+            systemPrompt: effectiveSystemPrompt,
+            messages: effectiveMessages
+        )
         let (prioritizedChain, rotatedFromThrottledModel) = rateLimitCoordinator.prioritizeChainForRateLimit(
             chain,
             estimatedInputTokens: estimatedStepInputTokens,
             mode: rateLimitMode
         )
         if let rotatedFromThrottledModel, let readyPrimary = prioritizedChain.first {
-            let rotatedMsg = await MainActor.run {
+            await Self.emitStepLog(level: .info, actorTag: actorTag, onLogEmitted: onLogEmitted) {
                 AppStrings.runtimeLLMRateLimitChainRotated(
                     throttledModel: rotatedFromThrottledModel.title,
                     readyModel: readyPrimary.title
                 )
             }
-            await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: rotatedMsg))
         }
 
         for (index, model) in prioritizedChain.enumerated() {
@@ -199,22 +199,20 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                 if pacingWait > .zero {
                     let waitSeconds = max(1, Int(pacingWait.components.seconds))
                     if waitSeconds >= LLMRateLimitTokens.minPacingWaitSecondsForLog {
-                        let pacingMsg = await MainActor.run {
+                        await Self.emitStepLog(level: .info, actorTag: actorTag, onLogEmitted: onLogEmitted) {
                             AppStrings.runtimeLLMRateLimitPacingWait(modelTitle: model.title, seconds: waitSeconds)
                         }
-                        await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: pacingMsg))
                     }
                     try? await sleepProvider(pacingWait)
                 }
 
-                let startMessage = await MainActor.run {
+                await Self.emitStepLog(level: .info, actorTag: actorTag, onLogEmitted: onLogEmitted) {
                     AppStrings.runtimeLLMRequestStarted(
                         modelTitle: model.title,
                         provider: model.provider,
                         modelID: model.modelIdentifier
                     )
                 }
-                await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: startMessage))
 
                 let stepClock = ContinuousClock()
                 let stepStartTime = stepClock.now
@@ -321,11 +319,10 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                         )
                     )
 
-                    let successMessage = await MainActor.run {
-                        AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
-                    }
                     let telemetrySummary = AgentTelemetryTokens.formatStepLogSummary(usage: resolvedUsage)
-                    await onLogEmitted(AgentRuntimeLogRecord(level: .success, actorTag: actorTag, message: successMessage + telemetrySummary))
+                    await Self.emitStepLog(level: .success, actorTag: actorTag, onLogEmitted: onLogEmitted) {
+                        AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title) + telemetrySummary
+                    }
                     return .success(text: stepText, toolCalls: stepToolCalls)
                 } catch {
                     if emitChunksToChat && canResetEntireMessageOnFailure {
@@ -346,25 +343,15 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                             retryAttempt: cooldownRetryAttempt,
                             mode: rateLimitMode
                         )
-                        // Если в цепочке есть следующая модель — сразу переключаемся на неё без ожидания кулдауна (AC-13.3)
-                        if hasNextModelInChain {
-                            let nextModel = prioritizedChain[index + 1]
-                            let fallbackMessage = await MainActor.run {
-                                AppStrings.runtimeLLMFallbackTriggered(
-                                    failedModel: model.title,
-                                    nextModel: nextModel.title,
-                                    reason: reason
-                                )
-                            }
-                            await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: fallbackMessage))
-                            break
-                        }
-                        // Если модель единственная (или последняя в цепочке) — ждём восстановления минутного окна (Retry-Cooldown) и повторяем запрос!
-                        if cooldownRetryAttempt < LLMRateLimitTokens.maxCooldownRetriesPerStep && !Task.isCancelled {
+                        // Если модель единственная (или последняя в цепочке) — ждём восстановления минутного окна (Retry-Cooldown) и повторяем запрос;
+                        // если же в цепочке есть следующая модель, управление сразу переходит к штатному фолбэку ниже (AC-13.3 / DRY).
+                        if !hasNextModelInChain,
+                           cooldownRetryAttempt < LLMRateLimitTokens.maxCooldownRetriesPerStep,
+                           !Task.isCancelled {
                             cooldownRetryAttempt += 1
                             let currentRetryAttempt = cooldownRetryAttempt
                             let waitSecs = max(1, Int(cooldownWait.components.seconds))
-                            let cooldownMsg = await MainActor.run {
+                            await Self.emitStepLog(level: .warning, actorTag: actorTag, onLogEmitted: onLogEmitted) {
                                 AppStrings.runtimeLLMRateLimitCooldownRetry(
                                     modelTitle: model.title,
                                     waitSeconds: waitSecs,
@@ -372,7 +359,6 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                                     maxAttempts: LLMRateLimitTokens.maxCooldownRetriesPerStep
                                 )
                             }
-                            await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: cooldownMsg))
                             try? await sleepProvider(cooldownWait)
                             rateLimitCoordinator.clearCooldownAfterRetryWait(for: model)
                             if !Task.isCancelled {
@@ -383,14 +369,13 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
 
                     if canFallback, hasNextModelInChain {
                         let nextModel = prioritizedChain[index + 1]
-                        let fallbackMessage = await MainActor.run {
+                        await Self.emitStepLog(level: .warning, actorTag: actorTag, onLogEmitted: onLogEmitted) {
                             AppStrings.runtimeLLMFallbackTriggered(
                                 failedModel: model.title,
                                 nextModel: nextModel.title,
                                 reason: reason
                             )
                         }
-                        await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: fallbackMessage))
                         break
                     } else {
                         let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
@@ -661,6 +646,16 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
     }
 
     // MARK: - Helpers
+
+    private static func emitStepLog(
+        level: AgentLogLevel,
+        actorTag: AgentActorTag,
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        messageBuilder: @MainActor @Sendable () -> String
+    ) async {
+        let message = await MainActor.run(body: messageBuilder)
+        await onLogEmitted(AgentRuntimeLogRecord(level: level, actorTag: actorTag, message: message))
+    }
 
     public static func elapsedMilliseconds(from start: ContinuousClock.Instant, using clock: ContinuousClock) -> Int {
         max(

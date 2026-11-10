@@ -54,6 +54,21 @@ nonisolated public struct ContextCompactionResult: Sendable, Equatable {
 ///    позволяя агенту при необходимости перечитать файл заново.
 nonisolated public struct CacheAwareContextCompactor: Sendable {
 
+    /// Оценивает суммарное число входных токенов системного промпта и истории сообщений (`100% DRY`).
+    public static func estimateConversationTokens(
+        systemPrompt: String?,
+        messages: [LLMChatMessage]
+    ) -> Int {
+        var total = 0
+        if let systemPrompt, !systemPrompt.isEmpty {
+            total += HarnessRuleParser.estimateTokens(for: systemPrompt)
+        }
+        for msg in messages {
+            total += HarnessRuleParser.estimateTokens(for: msg.content)
+        }
+        return total
+    }
+
     /// Выполняет детерминированное маскирование старых наблюдений при соблюдении температурных или емкостных условий.
     public static func compactIfNeeded(
         messages: [LLMChatMessage],
@@ -72,13 +87,10 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
             ? AgentCacheTokens.rateLimitedMinMaskingContentCharacters
             : AgentCacheTokens.minMaskingContentCharacters
 
-        var estimatedInputTokens = 0
-        if let systemPrompt, !systemPrompt.isEmpty {
-            estimatedInputTokens += HarnessRuleParser.estimateTokens(for: systemPrompt)
-        }
-        for msg in messages {
-            estimatedInputTokens += HarnessRuleParser.estimateTokens(for: msg.content)
-        }
+        let estimatedInputTokens = estimateConversationTokens(
+            systemPrompt: systemPrompt,
+            messages: messages
+        )
 
         let isTriggered = shouldRunColdCacheCompaction
             || (windowState == .coldExpired && messages.count > protectedCount)

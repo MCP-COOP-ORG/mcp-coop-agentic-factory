@@ -74,27 +74,14 @@ struct ModelsSettingsView: View {
     @State private var selectedEngineeringMode: AgentEngineeringMode = AppProfileStore.shared.engineeringMode
     @State private var selectedContextGraphMode: AgentContextGraphMode = AppProfileStore.shared.contextGraphMode
     @State private var selectedRateLimitMode: AgentAPIRateLimitMode = AppProfileStore.shared.apiRateLimitMode
-
-    @State private var editingModel: LLMModelDescriptor? = nil
-    @State private var titleText: String = ""
-    @State private var providerText: String = ""
-    @State private var modelIDText: String = ""
-    @State private var apiKeyText: String = ""
-    @State private var selectedTag: AgentModelModuleKind = .thinking
-    @State private var isDefaultToggle: Bool = false
+    @State private var formDraft = ModelsSettingsFormDraft()
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settings.contentSpacing) {
             engineeringModeSectionCard
             catalogSectionCard
             ModelsSettingsFormSectionView(
-                editingModel: editingModel,
-                titleText: $titleText,
-                providerText: $providerText,
-                modelIDText: $modelIDText,
-                apiKeyText: $apiKeyText,
-                selectedTag: $selectedTag,
-                isDefaultToggle: $isDefaultToggle,
+                draft: $formDraft,
                 onSave: handleSaveModel,
                 onCancel: cancelEditing
             )
@@ -197,69 +184,23 @@ struct ModelsSettingsView: View {
     // MARK: - Действия редактирования и сохранения модели (AC-3, AC-12)
 
     private func beginEditing(_ model: LLMModelDescriptor) {
-        editingModel = model
-        titleText = model.title
-        providerText = model.provider
-        modelIDText = model.modelIdentifier
-        selectedTag = model.recommendedTag
-        isDefaultToggle = model.isDefault
-        apiKeyText = ""
+        formDraft = .editing(model)
     }
 
     private func cancelEditing() {
-        editingModel = nil
-        resetForm()
-    }
-
-    private func resetForm() {
-        titleText = ""
-        providerText = ""
-        modelIDText = ""
-        apiKeyText = ""
-        selectedTag = .thinking
-        isDefaultToggle = false
+        formDraft = ModelsSettingsFormDraft()
     }
 
     private func handleSaveModel() {
-        guard let title = titleText.trimmedNonEmpty,
-              let provider = providerText.trimmedNonEmpty,
-              let modelIdentifier = modelIDText.trimmedNonEmpty else {
+        guard let submission = formDraft.makeSubmission() else {
             return
         }
-
-        if let editingModel {
-            let descriptor = LLMModelDescriptor(
-                id: editingModel.id,
-                title: title,
-                provider: provider,
-                modelIdentifier: modelIdentifier,
-                recommendedTag: selectedTag,
-                isDefault: isDefaultToggle,
-                createdAt: editingModel.createdAt,
-                updatedAt: Date()
-            )
-            let apiKey = apiKeyText.trimmedNonEmpty ?? ""
-            onSaveModel?(descriptor, apiKey)
-            self.editingModel = nil
-            resetForm()
-        } else {
-            guard let apiKey = apiKeyText.trimmedNonEmpty else {
-                return
-            }
-            let descriptor = LLMModelDescriptor(
-                title: title,
-                provider: provider,
-                modelIdentifier: modelIdentifier,
-                recommendedTag: selectedTag,
-                isDefault: isDefaultToggle
-            )
-            onSaveModel?(descriptor, apiKey)
-            resetForm()
-        }
+        onSaveModel?(submission.descriptor, submission.apiKey)
+        cancelEditing()
     }
 
     private func handleDeleteModel(id: UUID) {
-        if editingModel?.id == id {
+        if formDraft.editingModel?.id == id {
             cancelEditing()
         }
         onDeleteModel?(id)

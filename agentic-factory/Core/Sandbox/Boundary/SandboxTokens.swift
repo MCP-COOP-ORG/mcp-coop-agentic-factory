@@ -762,6 +762,9 @@ nonisolated public extension AgentCacheTokens {
 
 /// Централизованный реестр констант скользящего окна, пейсинга и кулдаунов защиты квот LLM API (`SDD AC-13` / Zero Magic).
 nonisolated public enum LLMRateLimitTokens: Sendable {
+    /// Разделитель провайдера и идентификатора модели в каноническом ключе квоты.
+    public static let modelKeySeparator: String = "::"
+
     /// Размер скользящего временного окна в секундах (60 секунд = 1 минута).
     public static let slidingWindowSeconds: Int = 60
 

@@ -31,6 +31,10 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         models.first(where: \.isDefault) ?? models.first
     }
 
+    private var modelsByID: [UUID: LLMModelDescriptor] {
+        Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
+    }
+
     // MARK: - AC-10: Профильные модели по тегу когнитивного модуля и авто-цепочки
 
     /// Возвращает все зарегистрированные модели, у которых рекомендованный тег совпадает с указанным модулем (`recommendedTag == module`).
@@ -89,8 +93,8 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         guard !activeIDs.isEmpty else {
             return []
         }
-        let modelMap = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
-        return activeIDs.compactMap { modelMap[$0] }
+        let lookup = modelsByID
+        return activeIDs.compactMap { lookup[$0] }
     }
 
     /// Определяет, должен ли отображаться бейдж `Default` для модели:
@@ -113,9 +117,9 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
     public func sortedModelsForModulePopover(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [LLMModelDescriptor] {
         let activeIDs = explicitModelIDs(for: actorTag, module: module)
         let activeIDSet = Set(activeIDs)
-        let modelMap = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
+        let lookup = modelsByID
 
-        let activeModels: [LLMModelDescriptor] = activeIDs.compactMap { modelMap[$0] }
+        let activeModels: [LLMModelDescriptor] = activeIDs.compactMap { lookup[$0] }
         let inactiveModels = models.filter { !activeIDSet.contains($0.id) }
 
         let inactiveProfileModels = inactiveModels.filter { $0.recommendedTag == module }
@@ -162,11 +166,13 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         let targetTag = updatedDescriptor.recommendedTag
         let oldTag = previousDescriptor?.recommendedTag
 
-        // Обновление moduleChainsByAgent для всех агентов:
+        // 1. Очищаем устаревшие фолбэк-цепочки из чужих моделей у модулей, получивших собственные профильные модели:
+        normalizeStaleForeignDefaultChains()
+
+        // 2. Синхронизируем цепочки при смене тега или добавлении новой профильной модели в уже настроенную цепочку:
         for (agentCode, modules) in moduleChainsByAgent {
             var updatedModules = modules
 
-            // б) Если модель редактировалась и сменила тег, удаляем её из старого модуля:
             if let oldTag, oldTag != targetTag, var oldChain = updatedModules[oldTag.rawValue] {
                 oldChain.removeAll(where: { $0 == updatedDescriptor.id })
                 if oldChain.isEmpty {
@@ -176,21 +182,6 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
                 }
             }
 
-            // а) Если у модуля descriptor.recommendedTag ранее хранился фоллбэк на чужую Default-модель
-            // (непустая цепочка состояла только из моделей с recommendedTag != descriptor.recommendedTag),
-            // эта устаревшая запись удаляется, чтобы модуль автоматически переключился на свою профильную модель!
-            if let targetChain = updatedModules[targetTag.rawValue], !targetChain.isEmpty {
-                let modelMap = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
-                let allForeign = targetChain.allSatisfy { id in
-                    guard let m = modelMap[id] else { return true }
-                    return m.recommendedTag != targetTag
-                }
-                if allForeign {
-                    updatedModules.removeValue(forKey: targetTag.rawValue)
-                }
-            }
-
-            // б) В целевом модуле targetTag модель автоматически добавляется в непустую цепочку (при добавлении новой или смене тега):
             if var targetChain = updatedModules[targetTag.rawValue],
                !targetChain.isEmpty,
                !targetChain.contains(updatedDescriptor.id) {
@@ -202,19 +193,24 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         }
     }
 
-    /// Очищает устаревшие авто-записи `[defaultModel.id]` у тех модулей, для которых в каталоге есть собственные профильные модели (`AC-10`).
+    /// Очищает устаревшие авто-записи чужих моделей (например, `[defaultModel.id]`) у тех модулей,
+    /// для которых в каталоге присутствуют собственные профильные модели (`AC-10` / `100% DRY`).
     public mutating func normalizeStaleForeignDefaultChains() {
-        guard let currentDefault = defaultModel else { return }
+        let lookup = modelsByID
         for (agentCode, modules) in moduleChainsByAgent {
             var updatedModules = modules
-            for (moduleRaw, chain) in modules {
+            for (moduleRaw, chain) in modules where !chain.isEmpty {
                 guard let moduleKind = AgentModelModuleKind(rawValue: moduleRaw),
-                      hasProfileModels(for: moduleKind),
-                      currentDefault.recommendedTag != moduleKind,
-                      chain == [currentDefault.id] else {
+                      hasProfileModels(for: moduleKind) else {
                     continue
                 }
-                updatedModules.removeValue(forKey: moduleRaw)
+                let allForeign = chain.allSatisfy { id in
+                    guard let model = lookup[id] else { return true }
+                    return model.recommendedTag != moduleKind
+                }
+                if allForeign {
+                    updatedModules.removeValue(forKey: moduleRaw)
+                }
             }
             moduleChainsByAgent[agentCode] = updatedModules
         }

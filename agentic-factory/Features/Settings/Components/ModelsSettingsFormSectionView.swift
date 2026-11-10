@@ -7,68 +7,113 @@
 
 import SwiftUI
 
+/// Черновик состояния формы создания или редактирования модели LLM (`SDD AC-3, AC-12 / Value Semantics / 100% DRY`).
+public struct ModelsSettingsFormDraft: Sendable, Equatable {
+    public var editingModel: LLMModelDescriptor?
+    public var titleText: String
+    public var providerText: String
+    public var modelIDText: String
+    public var apiKeyText: String
+    public var selectedTag: AgentModelModuleKind
+    public var isDefaultToggle: Bool
+
+    public init(
+        editingModel: LLMModelDescriptor? = nil,
+        titleText: String = "",
+        providerText: String = "",
+        modelIDText: String = "",
+        apiKeyText: String = "",
+        selectedTag: AgentModelModuleKind = .thinking,
+        isDefaultToggle: Bool = false
+    ) {
+        self.editingModel = editingModel
+        self.titleText = titleText
+        self.providerText = providerText
+        self.modelIDText = modelIDText
+        self.apiKeyText = apiKeyText
+        self.selectedTag = selectedTag
+        self.isDefaultToggle = isDefaultToggle
+    }
+
+    /// Создаёт черновик, предзаполненный полями редактируемой модели (`AC-12`).
+    public static func editing(_ model: LLMModelDescriptor) -> ModelsSettingsFormDraft {
+        ModelsSettingsFormDraft(
+            editingModel: model,
+            titleText: model.title,
+            providerText: model.provider,
+            modelIDText: model.modelIdentifier,
+            apiKeyText: "",
+            selectedTag: model.recommendedTag,
+            isDefaultToggle: model.isDefault
+        )
+    }
+
+    public var isEditing: Bool {
+        editingModel != nil
+    }
+
+    public var canSave: Bool {
+        let hasCoreFields = titleText.trimmedNonEmpty != nil
+            && providerText.trimmedNonEmpty != nil
+            && modelIDText.trimmedNonEmpty != nil
+        return isEditing ? hasCoreFields : (hasCoreFields && apiKeyText.trimmedNonEmpty != nil)
+    }
+
+    /// Собирает готовый дескриптор модели и строку ключа для сохранения (`nil`, если обязательные поля не заполнены).
+    public func makeSubmission(now: Date = Date()) -> (descriptor: LLMModelDescriptor, apiKey: String)? {
+        guard let title = titleText.trimmedNonEmpty,
+              let provider = providerText.trimmedNonEmpty,
+              let modelIdentifier = modelIDText.trimmedNonEmpty else {
+            return nil
+        }
+        let apiKey = apiKeyText.trimmedNonEmpty ?? ""
+        guard isEditing || !apiKey.isEmpty else {
+            return nil
+        }
+        let descriptor = LLMModelDescriptor(
+            id: editingModel?.id ?? UUID(),
+            title: title,
+            provider: provider,
+            modelIdentifier: modelIdentifier,
+            recommendedTag: selectedTag,
+            isDefault: isDefaultToggle,
+            createdAt: editingModel?.createdAt ?? now,
+            updatedAt: now
+        )
+        return (descriptor, apiKey)
+    }
+}
+
 /// Компонент формы добавления новой модели или редактирования существующей модели (`Settings -> Models` — `AC-3`, `AC-12`).
 /// Поддерживает предзаполнение полей при редактировании, опциональный ввод API-ключа для сохранения существующего ключа в Keychain,
 /// быстрый выбор Top-5 провайдеров и кнопку отмены редактирования.
 public struct ModelsSettingsFormSectionView: View {
-    public let editingModel: LLMModelDescriptor?
-    @Binding public var titleText: String
-    @Binding public var providerText: String
-    @Binding public var modelIDText: String
-    @Binding public var apiKeyText: String
-    @Binding public var selectedTag: AgentModelModuleKind
-    @Binding public var isDefaultToggle: Bool
+    @Binding public var draft: ModelsSettingsFormDraft
     public let onSave: () -> Void
     public let onCancel: () -> Void
 
     @Environment(\.theme) private var theme
 
     public init(
-        editingModel: LLMModelDescriptor?,
-        titleText: Binding<String>,
-        providerText: Binding<String>,
-        modelIDText: Binding<String>,
-        apiKeyText: Binding<String>,
-        selectedTag: Binding<AgentModelModuleKind>,
-        isDefaultToggle: Binding<Bool>,
+        draft: Binding<ModelsSettingsFormDraft>,
         onSave: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) {
-        self.editingModel = editingModel
-        self._titleText = titleText
-        self._providerText = providerText
-        self._modelIDText = modelIDText
-        self._apiKeyText = apiKeyText
-        self._selectedTag = selectedTag
-        self._isDefaultToggle = isDefaultToggle
+        self._draft = draft
         self.onSave = onSave
         self.onCancel = onCancel
     }
 
-    private var isEditing: Bool {
-        editingModel != nil
-    }
-
-    private var canSaveModel: Bool {
-        let hasCoreFields = titleText.trimmedNonEmpty != nil
-            && providerText.trimmedNonEmpty != nil
-            && modelIDText.trimmedNonEmpty != nil
-        if isEditing {
-            return hasCoreFields
-        }
-        return hasCoreFields && apiKeyText.trimmedNonEmpty != nil
-    }
-
     private var sectionTitle: String {
-        isEditing ? AppStrings.settingsModelsEditSectionTitle : AppStrings.settingsModelsAddSectionTitle
+        draft.isEditing ? AppStrings.settingsModelsEditSectionTitle : AppStrings.settingsModelsAddSectionTitle
     }
 
     private var apiKeyPlaceholder: String {
-        isEditing ? AppStrings.settingsModelsFieldAPIKeyEditPlaceholder : AppStrings.settingsModelsFieldAPIKeyPlaceholder
+        draft.isEditing ? AppStrings.settingsModelsFieldAPIKeyEditPlaceholder : AppStrings.settingsModelsFieldAPIKeyPlaceholder
     }
 
     private var saveButtonTitle: String {
-        isEditing ? AppStrings.settingsModelsUpdateButton : AppStrings.settingsModelsSaveButton
+        draft.isEditing ? AppStrings.settingsModelsUpdateButton : AppStrings.settingsModelsSaveButton
     }
 
     public var body: some View {
@@ -76,7 +121,7 @@ public struct ModelsSettingsFormSectionView: View {
             VStack(alignment: .leading, spacing: .zero) {
                 // 1. Название модели
                 SettingsRowView(title: AppStrings.settingsModelsFieldTitleLabel) {
-                    TextField(AppStrings.settingsModelsFieldTitlePlaceholder, text: $titleText)
+                    TextField(AppStrings.settingsModelsFieldTitlePlaceholder, text: $draft.titleText)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsTitleField)
                 }
@@ -90,7 +135,7 @@ public struct ModelsSettingsFormSectionView: View {
 
                 // 3. Идентификатор модели
                 SettingsRowView(title: AppStrings.settingsModelsFieldModelIDLabel) {
-                    TextField(AppStrings.settingsModelsFieldModelIDPlaceholder, text: $modelIDText)
+                    TextField(AppStrings.settingsModelsFieldModelIDPlaceholder, text: $draft.modelIDText)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsModelIDField)
                 }
@@ -99,7 +144,7 @@ public struct ModelsSettingsFormSectionView: View {
 
                 // 4. API-ключ (в режиме редактирования опционален)
                 SettingsRowView(title: AppStrings.settingsModelsFieldAPIKeyLabel) {
-                    SecureField(apiKeyPlaceholder, text: $apiKeyText)
+                    SecureField(apiKeyPlaceholder, text: $draft.apiKeyText)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsAPIKeyField)
                 }
@@ -110,9 +155,9 @@ public struct ModelsSettingsFormSectionView: View {
                 SettingsRowView(title: AppStrings.settingsModelsFieldTagLabel) {
                     AppSegmentedTabPicker(
                         items: AgentModelModuleKind.allCases,
-                        selectedItem: selectedTag,
+                        selectedItem: draft.selectedTag,
                         accessibilityID: AppAccessibilityIDs.settingsModelsTagPicker,
-                        onSelect: { selectedTag = $0 }
+                        onSelect: { draft.selectedTag = $0 }
                     )
                 }
 
@@ -120,7 +165,7 @@ public struct ModelsSettingsFormSectionView: View {
 
                 // 6. Флаг модели по умолчанию
                 SettingsRowView(title: AppStrings.settingsModelsFieldDefaultLabel) {
-                    Toggle("", isOn: $isDefaultToggle)
+                    Toggle("", isOn: $draft.isDefaultToggle)
                         .toggleStyle(.switch)
                         .labelsHidden()
                         .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsDefaultToggle)
@@ -139,17 +184,17 @@ public struct ModelsSettingsFormSectionView: View {
     private var providerInputWithAutosuggestBar: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settings.modelProviderChipSpacing) {
             SettingsRowView(title: AppStrings.settingsModelsFieldProviderLabel) {
-                TextField(AppStrings.settingsModelsFieldProviderPlaceholder, text: $providerText)
+                TextField(AppStrings.settingsModelsFieldProviderPlaceholder, text: $draft.providerText)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsProviderField)
             }
 
             HStack(spacing: theme.dimensions.settings.modelProviderChipSpacing) {
                 ForEach(LLMProviderPreset.allCases) { preset in
-                    Button(action: { providerText = preset.rawValue }) {
+                    Button(action: { draft.providerText = preset.rawValue }) {
                         Text(preset.rawValue)
                             .font(theme.typography.tileCodeBadge)
-                            .foregroundStyle(providerText == preset.rawValue ? theme.textPrimary : theme.textSecondary)
+                            .foregroundStyle(draft.providerText == preset.rawValue ? theme.textPrimary : theme.textSecondary)
                             .padding(.horizontal, theme.dimensions.settings.modelProviderChipHorizontalPadding)
                             .padding(.vertical, theme.dimensions.settings.modelProviderChipVerticalPadding)
                             .background(
@@ -157,7 +202,7 @@ public struct ModelsSettingsFormSectionView: View {
                                     cornerRadius: theme.dimensions.settings.modelProviderChipCornerRadius,
                                     style: .continuous
                                 )
-                                .fill(providerText == preset.rawValue ? theme.surfaceHover : theme.surfaceSidebar)
+                                .fill(draft.providerText == preset.rawValue ? theme.surfaceHover : theme.surfaceSidebar)
                             )
                     }
                     .buttonStyle(.plain)
@@ -177,7 +222,7 @@ public struct ModelsSettingsFormSectionView: View {
         HStack(spacing: theme.dimensions.common.iconGroupSpacing) {
             Spacer()
 
-            if isEditing {
+            if draft.isEditing {
                 Button(AppStrings.settingsModelsCancelEditButton) {
                     onCancel()
                 }
@@ -190,7 +235,7 @@ public struct ModelsSettingsFormSectionView: View {
                 onSave()
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!canSaveModel)
+            .disabled(!draft.canSave)
             .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsSaveButton)
         }
         .padding(.horizontal, theme.dimensions.settings.cardRowHorizontalPadding)

@@ -37,8 +37,6 @@ nonisolated public final class LLMRateLimitThrottleCoordinator: Sendable {
 
     // MARK: - Константы и конфигурация
 
-    private static let modelKeySeparator = "::"
-
     public let maxRequestsPerMinute: Int
     public let maxTokensPerMinute: Int
     public let minimumPacingMilliseconds: Int
@@ -71,7 +69,7 @@ nonisolated public final class LLMRateLimitThrottleCoordinator: Sendable {
     public static func modelKey(for model: LLMModelDescriptor) -> String {
         let provider = model.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let identifier = model.modelIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return "\(provider)\(modelKeySeparator)\(identifier)"
+        return "\(provider)\(LLMRateLimitTokens.modelKeySeparator)\(identifier)"
     }
 
     /// Экземплярный метод генерации ключа модели.
@@ -91,12 +89,8 @@ nonisolated public final class LLMRateLimitThrottleCoordinator: Sendable {
         mode: AgentAPIRateLimitMode
     ) -> Duration {
         guard mode.isRateLimited else { return .zero }
-        let key = modelKey(for: model)
-        let now = nowProvider()
-
-        return state.withLock { states in
-            pruneExpiredEntriesUnderLock(&states, key: key, now: now)
-            return calculateWaitDurationUnderLock(
+        return withPrunedModelState(for: model) { states, key, now in
+            calculateWaitDurationUnderLock(
                 states: states,
                 key: key,
                 estimatedInputTokens: estimatedInputTokens,
@@ -160,11 +154,7 @@ nonisolated public final class LLMRateLimitThrottleCoordinator: Sendable {
         mode: AgentAPIRateLimitMode
     ) -> Duration {
         guard mode.isRateLimited else { return .zero }
-        let key = modelKey(for: model)
-        let now = nowProvider()
-
-        return state.withLock { states in
-            pruneExpiredEntriesUnderLock(&states, key: key, now: now)
+        return withPrunedModelState(for: model) { states, key, now in
             let wait = calculateWaitDurationUnderLock(
                 states: states,
                 key: key,
@@ -260,25 +250,31 @@ nonisolated public final class LLMRateLimitThrottleCoordinator: Sendable {
 
     /// Возвращает число активных записей в минутном окне для модели.
     public func recordedEntriesCount(for model: LLMModelDescriptor) -> Int {
-        let key = modelKey(for: model)
-        let now = nowProvider()
-        return state.withLock { states in
-            pruneExpiredEntriesUnderLock(&states, key: key, now: now)
-            return states[key]?.entries.count ?? 0
+        withPrunedModelState(for: model) { states, key, _ in
+            states[key]?.entries.count ?? 0
         }
     }
 
     /// Возвращает суммарное число токенов в минутном окне для модели.
     public func recordedWindowTokens(for model: LLMModelDescriptor) -> Int {
-        let key = modelKey(for: model)
-        let now = nowProvider()
-        return state.withLock { states in
-            pruneExpiredEntriesUnderLock(&states, key: key, now: now)
-            return states[key]?.entries.reduce(0) { $0 + $1.tokens } ?? 0
+        withPrunedModelState(for: model) { states, key, _ in
+            states[key]?.entries.reduce(0) { $0 + $1.tokens } ?? 0
         }
     }
 
     // MARK: - Вспомогательные приватные методы расчёта (под Mutex)
+
+    private func withPrunedModelState<T: Sendable>(
+        for model: LLMModelDescriptor,
+        body: (inout [String: ModelThrottleState], String, ContinuousClock.Instant) -> T
+    ) -> T {
+        let key = modelKey(for: model)
+        let now = nowProvider()
+        return state.withLock { states in
+            pruneExpiredEntriesUnderLock(&states, key: key, now: now)
+            return body(&states, key, now)
+        }
+    }
 
     private func pruneExpiredEntriesUnderLock(
         _ states: inout [String: ModelThrottleState],
