@@ -69,15 +69,18 @@ public struct AppModelModuleCodeBadgeView: View {
 /// Единый компонент рендеринга каталога моделей LLM, переиспользуемый между вкладкой `Settings -> Models` и поповером привязки модулей рабочей области `WorkspaceModelModulePopoverView` (100% DRY / Zero Duplication).
 public struct AppModelCatalogTableView<TrailingAccessory: View>: View {
     public let models: [LLMModelDescriptor]
+    public let shouldShowDefaultBadge: (LLMModelDescriptor) -> Bool
     @ViewBuilder public let trailingAccessory: (LLMModelDescriptor) -> TrailingAccessory
 
     @Environment(\.theme) private var theme
 
     public init(
         models: [LLMModelDescriptor],
+        shouldShowDefaultBadge: @escaping (LLMModelDescriptor) -> Bool = \.isDefault,
         @ViewBuilder trailingAccessory: @escaping (LLMModelDescriptor) -> TrailingAccessory
     ) {
         self.models = models
+        self.shouldShowDefaultBadge = shouldShowDefaultBadge
         self.trailingAccessory = trailingAccessory
     }
 
@@ -125,7 +128,7 @@ public struct AppModelCatalogTableView<TrailingAccessory: View>: View {
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
 
-                    if model.isDefault {
+                    if shouldShowDefaultBadge(model) {
                         Text(AppStrings.settingsModelsDefaultBadge)
                             .font(theme.typography.tileCodeBadge)
                             .foregroundStyle(theme.statusInfo)

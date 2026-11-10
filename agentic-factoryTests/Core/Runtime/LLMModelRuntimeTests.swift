@@ -201,7 +201,7 @@ struct LLMModelRuntimeTests {
         #expect(config.defaultModel?.id == secondModel.id)
         #expect(config.models.filter(\.isDefault).count == 1)
 
-        // Включаем обе модели в цепочку модуля [THK] для [MA] (Default secondModel уже первая в цепочке, firstModel добавляется следом)
+        // Включаем обе модели в цепочку модуля [THK] для [MA] (у модуля [THK] уже есть профильная firstModel, secondModel добавляется следом)
         config.setModelEnabled(true, modelID: firstModel.id, for: .mainAgent, module: .thinking)
         config.setModelEnabled(true, modelID: secondModel.id, for: .mainAgent, module: .thinking)
 
@@ -211,9 +211,11 @@ struct LLMModelRuntimeTests {
 
         let reloadedConfig = try catalogStore.loadCatalogConfiguration()
         #expect(reloadedConfig == config)
-        #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [secondModel.id, firstModel.id])
-        // Для модуля [DEC], где явный список пуст, автоматически подставляется Default-модель
+        #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [firstModel.id, secondModel.id])
+        // Для модуля [DEC] активна её собственная профильная модель secondModel
         #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .decision).map(\.id) == [secondModel.id])
+        // Для модуля [EXC] (у которого нет своих профильных моделей) по фоллбэку активна Default-модель secondModel
+        #expect(reloadedConfig.resolvedActiveChain(for: .mainAgent, module: .execution).map(\.id) == [secondModel.id])
 
         #expect(try keychainStore.loadAPIKey(forModelID: firstModel.id) == Self.primaryAPIKey)
         #expect(try keychainStore.loadAPIKey(forModelID: secondModel.id) == Self.fallbackAPIKey)
@@ -283,7 +285,7 @@ struct LLMModelRuntimeTests {
             title: Self.fallbackTitle,
             provider: Self.openRouterProvider,
             modelIdentifier: Self.fallbackModelID,
-            recommendedTag: .thinking,
+            recommendedTag: .decision,
             isDefault: false
         )
 
@@ -292,7 +294,7 @@ struct LLMModelRuntimeTests {
         config.upsertModel(secondary)
         viewModel.applyModelCatalogConfiguration(config)
 
-        // Когда явная цепочка ещё не менялась (nil), все 3 модуля отображают Default-модель с Models (1) и включённым тумблером (ON — AC-1)
+        // Когда явная цепочка ещё не менялась (nil), модуль [THK] отображает свою профильную модель primary с Models (1) и включённым тумблером (ON — AC-1, AC-10)
         let defaultAppliedTiles = viewModel.activeSession.tileListState(for: .pipeline, kind: .models).items
         #expect(defaultAppliedTiles[0].title == Self.primaryTitle)
         #expect(defaultAppliedTiles[0].tags.first?.count == 1)
@@ -602,6 +604,126 @@ struct LLMModelRuntimeTests {
             #expect(restartedInspectorVM.changesViewModel.activeCriterion == .modified)
             #expect(!restartedInspectorVM.changesViewModel.isDirectoryExpanded(AgentChangeSampleCatalog.changesViewsDirectory))
             #expect(!restartedInspectorVM.logsViewModel.entries.isEmpty)
+        }
+    }
+
+    @Test("AC-10, AC-11, AC-12: Profile tag priority over Default, popover enabled-first sorting, and model editing preserving Keychain API key")
+    @MainActor
+    func profileTagPriorityPopoverSortingAndModelEditingPreservesKey() async throws {
+        try await Self.withIsolatedCoordinatorHarness { harness in
+            let coordinator = harness.coordinator
+            let keychainStore = harness.keychainStore
+
+            // 1. Создаём 3 модели:
+            // - thk1: recommendedTag: .thinking, isDefault: true
+            // - thk2: recommendedTag: .thinking, isDefault: false
+            // - dec1: recommendedTag: .decision, isDefault: false
+            // У модуля .execution собственных профильных моделей нет
+            let thk1 = LLMModelDescriptor(
+                title: "Thinking Primary",
+                provider: Self.openRouterProvider,
+                modelIdentifier: "openai/o3-mini",
+                recommendedTag: .thinking,
+                isDefault: true
+            )
+            let thk2 = LLMModelDescriptor(
+                title: "Thinking Secondary",
+                provider: Self.anthropicProvider,
+                modelIdentifier: "anthropic/claude-3-7-sonnet",
+                recommendedTag: .thinking,
+                isDefault: false
+            )
+            let dec1 = LLMModelDescriptor(
+                title: "Decision Architect",
+                provider: Self.openRouterProvider,
+                modelIdentifier: "deepseek/deepseek-r1",
+                recommendedTag: .decision,
+                isDefault: false
+            )
+
+            let thk1Key = "key-thk-1"
+            let thk2Key = "key-thk-2"
+            let dec1Key = "key-dec-1"
+
+            coordinator.saveModel(thk1, apiKey: thk1Key)
+            coordinator.saveModel(thk2, apiKey: thk2Key)
+            coordinator.saveModel(dec1, apiKey: dec1Key)
+
+            let config = coordinator.modelCatalogConfiguration
+
+            // AC-10: Проверка profileModels и hasProfileModels
+            #expect(config.profileModels(for: .thinking).map(\.id) == [thk1.id, thk2.id])
+            #expect(config.hasProfileModels(for: .thinking))
+            #expect(config.profileModels(for: .decision).map(\.id) == [dec1.id])
+            #expect(config.hasProfileModels(for: .decision))
+            #expect(config.profileModels(for: .execution).isEmpty)
+            #expect(!config.hasProfileModels(for: .execution))
+
+            // AC-10: defaultAutomaticModelIDs
+            // Модуль .thinking автоматически включает обе профильные модели в фолбэк-цепочку
+            #expect(config.defaultAutomaticModelIDs(for: .thinking) == [thk1.id, thk2.id])
+            #expect(config.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [thk1.id, thk2.id])
+
+            // Модуль .decision автоматически включает свою профильную модель
+            #expect(config.defaultAutomaticModelIDs(for: .decision) == [dec1.id])
+            #expect(config.resolvedActiveChain(for: .mainAgent, module: .decision).map(\.id) == [dec1.id])
+
+            // Модуль .execution не имеет профильных моделей, поэтому использует fallback на Default-модель (thk1)
+            #expect(config.defaultAutomaticModelIDs(for: .execution) == [thk1.id])
+            #expect(config.resolvedActiveChain(for: .mainAgent, module: .execution).map(\.id) == [thk1.id])
+
+            // AC-10: shouldDisplayDefaultBadge
+            // В общем каталоге (module == nil) бейдж Default показывается только для thk1
+            #expect(config.shouldDisplayDefaultBadge(for: thk1, inModule: nil))
+            #expect(!config.shouldDisplayDefaultBadge(for: thk2, inModule: nil))
+            #expect(!config.shouldDisplayDefaultBadge(for: dec1, inModule: nil))
+
+            // В поповере .thinking бейдж Default скрыт (т.к. у модуля есть профильные модели)
+            #expect(!config.shouldDisplayDefaultBadge(for: thk1, inModule: .thinking))
+
+            // В поповере .execution бейдж Default отображается для thk1 (т.к. у .execution нет профильных моделей)
+            #expect(config.shouldDisplayDefaultBadge(for: thk1, inModule: .execution))
+
+            // AC-11: Сортировка sortedModelsForModulePopover
+            // Для .thinking:
+            // Сначала идут активные: [thk1, thk2]
+            // Неактивных профильных нет
+            // Затем остальные неактивные: [dec1]
+            let thkPopoverSorted = config.sortedModelsForModulePopover(for: .mainAgent, module: .thinking)
+            #expect(thkPopoverSorted.map(\.id) == [thk1.id, thk2.id, dec1.id])
+
+            // Теперь выключим thk1 из .thinking:
+            coordinator.setModelEnabled(false, modelID: thk1.id, for: .mainAgent, module: .thinking)
+            let configAfterDisable = coordinator.modelCatalogConfiguration
+
+            // В поповере .thinking:
+            // 1. Активные: [thk2]
+            // 2. Неактивные профильные: [thk1] (т.к. recommendedTag == .thinking)
+            // 3. Остальные неактивные: [dec1]
+            let thkSortedAfterDisable = configAfterDisable.sortedModelsForModulePopover(for: .mainAgent, module: .thinking)
+            #expect(thkSortedAfterDisable.map(\.id) == [thk2.id, thk1.id, dec1.id])
+
+            // AC-12: Редактирование модели с сохранением API-ключа в Keychain
+            // Редактируем thk1: меняем title и переводим recommendedTag в .execution, apiKey передаём пустым ("")
+            var editedThk1 = thk1
+            editedThk1.title = "Execution Leader (Edited)"
+            editedThk1.recommendedTag = .execution
+
+            coordinator.saveModel(editedThk1, apiKey: "")
+
+            let configAfterEdit = coordinator.modelCatalogConfiguration
+            let updatedThk1 = configAfterEdit.models.first(where: { $0.id == thk1.id })
+            #expect(updatedThk1?.title == "Execution Leader (Edited)")
+            #expect(updatedThk1?.recommendedTag == .execution)
+
+            // API-ключ в Keychain не перезаписался пустой строкой, а сохранился исходный thk1Key
+            #expect((try? keychainStore.loadAPIKey(forModelID: thk1.id)) == thk1Key)
+
+            // Модуль .execution теперь имеет собственную профильную модель (thk1),
+            // поэтому resolvedActiveChain для .execution возвращает [thk1.id]
+            #expect(configAfterEdit.hasProfileModels(for: .execution))
+            #expect(configAfterEdit.profileModels(for: .execution).map(\.id) == [thk1.id])
+            #expect(configAfterEdit.resolvedActiveChain(for: .mainAgent, module: .execution).map(\.id) == [thk1.id])
         }
     }
 }

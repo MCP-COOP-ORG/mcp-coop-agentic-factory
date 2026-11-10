@@ -54,12 +54,14 @@ struct AppProfileStoreTests {
             #expect(store.language == .system)
             #expect(store.engineeringMode == .graph)
             #expect(store.contextGraphMode == .enabled)
+            #expect(store.apiRateLimitMode == .unlimited)
 
             // Сохраняем настройки в профиль
             store.themeType = .warmGraphite
             store.language = .russian
             store.engineeringMode = .loop
             store.contextGraphMode = .disabled
+            store.apiRateLimitMode = .rateLimited
 
             // Повторная инициализация хранилища поверх того же UserDefaults восстанавливает сохранённый профиль
             let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
@@ -67,6 +69,7 @@ struct AppProfileStoreTests {
             #expect(reloadedStore.language == .russian)
             #expect(reloadedStore.engineeringMode == .loop)
             #expect(reloadedStore.contextGraphMode == .disabled)
+            #expect(reloadedStore.apiRateLimitMode == .rateLimited)
 
             // Сброс к значениям по умолчанию возвращает системные режимы
             reloadedStore.resetToDefaults()
@@ -74,6 +77,7 @@ struct AppProfileStoreTests {
             #expect(reloadedStore.language == .system)
             #expect(reloadedStore.engineeringMode == .graph)
             #expect(reloadedStore.contextGraphMode == .enabled)
+            #expect(reloadedStore.apiRateLimitMode == .unlimited)
             #expect(reloadedStore.trustedHookDigests.isEmpty)
         }
     }
@@ -265,5 +269,55 @@ struct AppProfileStoreTests {
         #expect(disabledItem.accessibilityID == AppAccessibilityIDs.settingsModelsContextGraphModeSegment(id: AgentContextGraphMode.disabled.rawValue))
         #expect(enabledItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsContextGraphModeSegmentPrefix)\(AgentContextGraphMode.enabled.rawValue)")
         #expect(disabledItem.accessibilityID == "\(AppAccessibilityIDs.settingsModelsContextGraphModeSegmentPrefix)\(AgentContextGraphMode.disabled.rawValue)")
+    }
+
+    private static let expectedAPIRateLimitModeStorageKey = "app.profile.apiRateLimitMode"
+
+    @Test("AC-13: API rate-limit mode defaults to .unlimited, persists updates, resets to defaults, and conforms to AppSegmentedTabItem")
+    func apiRateLimitModePersistenceResetAndTabItemWitness() {
+        // 1. Проверка наличия ключа в StorageKey.allCases
+        #expect(AppProfileStore.StorageKey.allCases.contains(.apiRateLimitMode))
+        #expect(AppProfileStore.StorageKey.apiRateLimitMode.rawValue == Self.expectedAPIRateLimitModeStorageKey)
+
+        AppProfileStore.withIsolatedTestStore { isolatedDefaults, store in
+            // 2. По умолчанию режим лимитов API — .unlimited (isRateLimited == false)
+            #expect(store.apiRateLimitMode == .unlimited)
+            #expect(!store.apiRateLimitMode.isRateLimited)
+
+            // 3. Сохраняем .rateLimited
+            store.apiRateLimitMode = .rateLimited
+            #expect(store.apiRateLimitMode == .rateLimited)
+            #expect(store.apiRateLimitMode.isRateLimited)
+
+            // 4. Перезагрузка поверх того же UserDefaults считывает .rateLimited
+            let reloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(reloadedStore.apiRateLimitMode == .rateLimited)
+            #expect(reloadedStore.apiRateLimitMode.isRateLimited)
+
+            // 5. Сохраняем .unlimited и проверяем повторное считывание
+            reloadedStore.apiRateLimitMode = .unlimited
+            let secondReloadedStore = AppProfileStore(userDefaults: isolatedDefaults)
+            #expect(secondReloadedStore.apiRateLimitMode == .unlimited)
+            #expect(!secondReloadedStore.apiRateLimitMode.isRateLimited)
+
+            // 6. Переключаем на .rateLimited и сбрасываем к настройкам по умолчанию -> возвращается .unlimited
+            secondReloadedStore.apiRateLimitMode = .rateLimited
+            secondReloadedStore.resetToDefaults()
+            #expect(secondReloadedStore.apiRateLimitMode == .unlimited)
+            #expect(!secondReloadedStore.apiRateLimitMode.isRateLimited)
+        }
+
+        // 7. Проверка конформности AgentAPIRateLimitMode: AppSegmentedTabItem (AC-13)
+        let unlimitedItem: any AppSegmentedTabItem = AgentAPIRateLimitMode.unlimited
+        let rateLimitedItem: any AppSegmentedTabItem = AgentAPIRateLimitMode.rateLimited
+
+        #expect(!unlimitedItem.title.isEmpty)
+        #expect(!rateLimitedItem.title.isEmpty)
+        #expect(unlimitedItem.title == AppStrings.settingsModelsRateLimitModeUnlimited)
+        #expect(rateLimitedItem.title == AppStrings.settingsModelsRateLimitModeLimited)
+        #expect(unlimitedItem.systemImage == nil)
+        #expect(rateLimitedItem.systemImage == nil)
+        #expect(unlimitedItem.accessibilityID == AppAccessibilityIDs.settingsModelsRateLimitModeSegment(id: AgentAPIRateLimitMode.unlimited.rawValue))
+        #expect(rateLimitedItem.accessibilityID == AppAccessibilityIDs.settingsModelsRateLimitModeSegment(id: AgentAPIRateLimitMode.rateLimited.rawValue))
     }
 }

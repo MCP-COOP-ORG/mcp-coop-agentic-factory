@@ -87,6 +87,7 @@ nonisolated public enum AppSymbols {
     // MARK: Модели LLM и каталог (Models Catalog & Default Star)
     public static let modelDefaultStarFilled = "star.fill"
     public static let modelDefaultStarOutline = "star"
+    public static let modelEdit = rename
 
     // MARK: Вкладки инспектора (Inspector Tabs)
     public static let tabLogs = "text.alignleft"

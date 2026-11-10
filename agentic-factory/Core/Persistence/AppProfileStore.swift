@@ -14,6 +14,7 @@ public protocol AppProfileStoring: AnyObject {
     var language: AppLanguage { get set }
     var engineeringMode: AgentEngineeringMode { get set }
     var contextGraphMode: AgentContextGraphMode { get set }
+    var apiRateLimitMode: AgentAPIRateLimitMode { get set }
     var trustedHookDigests: Set<String> { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
@@ -38,6 +39,11 @@ public extension AppProfileStoring {
         get { .enabled }
         set {}
     }
+
+    var apiRateLimitMode: AgentAPIRateLimitMode {
+        get { .unlimited }
+        set {}
+    }
 }
 
 /// Универсальное хранилище настроек профиля приложения поверх `UserDefaults`.
@@ -53,6 +59,7 @@ public final class AppProfileStore: AppProfileStoring {
         case language = "app.profile.language"
         case engineeringMode = "app.profile.engineeringMode"
         case contextGraphMode = "app.profile.contextGraphMode"
+        case apiRateLimitMode = "app.profile.apiRateLimitMode"
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
@@ -87,6 +94,12 @@ public final class AppProfileStore: AppProfileStoring {
     public var contextGraphMode: AgentContextGraphMode {
         get { value(forKey: .contextGraphMode, default: .enabled) }
         set { setValue(newValue, forKey: .contextGraphMode) }
+    }
+
+    /// Единый режим работы с лимитами API провайдеров LLM (Unlimited vs Rate-Limited, по умолчанию `.unlimited` — `SDD AC-13`).
+    public var apiRateLimitMode: AgentAPIRateLimitMode {
+        get { value(forKey: .apiRateLimitMode, default: .unlimited) }
+        set { setValue(newValue, forKey: .apiRateLimitMode) }
     }
 
     /// Реестр доверенных SHA-256 дайджестов внешних скриптов хуков (`AC-9`).

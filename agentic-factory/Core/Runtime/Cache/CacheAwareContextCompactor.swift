@@ -59,8 +59,19 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
         messages: [LLMChatMessage],
         systemPrompt: String?,
         windowState: AgentCacheWindowState,
-        shouldRunColdCacheCompaction: Bool
+        shouldRunColdCacheCompaction: Bool,
+        rateLimitMode: AgentAPIRateLimitMode = .unlimited
     ) -> ContextCompactionResult {
+        let effectiveTokenThreshold = rateLimitMode.isRateLimited
+            ? AgentCacheTokens.rateLimitedCompactionTokenThreshold
+            : AgentCacheTokens.compactionTokenThreshold
+        let protectedCount = rateLimitMode.isRateLimited
+            ? AgentCacheTokens.rateLimitedProtectedRecentMessagesCount
+            : AgentCacheTokens.protectedRecentMessagesCount
+        let minMaskingChars = rateLimitMode.isRateLimited
+            ? AgentCacheTokens.rateLimitedMinMaskingContentCharacters
+            : AgentCacheTokens.minMaskingContentCharacters
+
         var estimatedInputTokens = 0
         if let systemPrompt, !systemPrompt.isEmpty {
             estimatedInputTokens += HarnessRuleParser.estimateTokens(for: systemPrompt)
@@ -70,10 +81,10 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
         }
 
         let isTriggered = shouldRunColdCacheCompaction
-            || (windowState == .coldExpired && messages.count > AgentCacheTokens.protectedRecentMessagesCount)
-            || estimatedInputTokens >= AgentCacheTokens.compactionTokenThreshold
+            || (windowState == .coldExpired && messages.count > protectedCount)
+            || estimatedInputTokens >= effectiveTokenThreshold
 
-        guard isTriggered, messages.count > AgentCacheTokens.protectedRecentMessagesCount else {
+        guard isTriggered, messages.count > protectedCount else {
             return ContextCompactionResult(
                 messages: messages,
                 compactionApplied: false,
@@ -82,7 +93,6 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
             )
         }
 
-        let protectedCount = AgentCacheTokens.protectedRecentMessagesCount
         let candidateRange = 0 ..< (messages.count - protectedCount)
         var updatedMessages = messages
         var totalSavedTokens = 0
@@ -93,7 +103,7 @@ nonisolated public struct CacheAwareContextCompactor: Sendable {
 
             guard msg.toolCallID != nil,
                   !msg.isToolError,
-                  msg.content.count >= AgentCacheTokens.minMaskingContentCharacters,
+                  msg.content.count >= minMaskingChars,
                   !msg.content.hasPrefix(AgentCacheTokens.compactedPrefix),
                   !msg.content.hasPrefix(AgentCacheTokens.readCacheStubPrefix)
             else {

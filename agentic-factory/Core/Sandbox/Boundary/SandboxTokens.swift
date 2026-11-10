@@ -746,3 +746,41 @@ nonisolated public enum SandboxTokens: Sendable {
         return (start, 1)
     }
 }
+
+// MARK: - AC-13: Токены и пороги режима защиты квот API (.rateLimited)
+
+nonisolated public extension AgentCacheTokens {
+    /// Ранний порог сжатия контекста под узкие окна 16K–250K TPM (AC-13, Контур 1).
+    static let rateLimitedCompactionTokenThreshold = 8_000
+
+    /// Защита последних 2 сообщений вместо 6 для экономии TPM в режиме .rateLimited (AC-13, Контур 1).
+    static let rateLimitedProtectedRecentMessagesCount = 2
+
+    /// Более раннее маскирование длинных tool_result от 400 символов (AC-13, Контур 1).
+    static let rateLimitedMinMaskingContentCharacters = 400
+}
+
+/// Централизованный реестр констант скользящего окна, пейсинга и кулдаунов защиты квот LLM API (`SDD AC-13` / Zero Magic).
+nonisolated public enum LLMRateLimitTokens: Sendable {
+    /// Размер скользящего временного окна в секундах (60 секунд = 1 минута).
+    public static let slidingWindowSeconds: Int = 60
+
+    /// Безопасный потолок числа запросов в минуту для моделей с лимитом 15 RPM.
+    public static let defaultSafeRequestsPerMinute: Int = 12
+
+    /// Безопасный потолок токенов в минуту для узких моделей с лимитом 16K TPM.
+    public static let defaultSafeTokensPerMinute: Int = 14_000
+
+    /// Минимальный интервал между подряд идущими запросами к одной модели в режиме .rateLimited (в миллисекундах).
+    public static let minimumInterRequestPacingMilliseconds: Int = 2_200
+
+    /// Минимальное время ожидания пейсинга в секундах для вывода информационного сообщения в журнал.
+    public static let minPacingWaitSecondsForLog: Int = 1
+
+    /// Экспоненциальное расписание пауз кулдауна при получении ошибки 429 Rate Limit (в секундах).
+    public static let retryCooldownScheduleSeconds: [Int] = [15, 30, 60]
+
+    /// Максимальное число попыток ожидания кулдауна на один когнитивный шаг перед выбросом ошибки.
+    public static let maxCooldownRetriesPerStep: Int = 2
+}
+

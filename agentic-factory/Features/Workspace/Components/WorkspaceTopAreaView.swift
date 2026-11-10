@@ -100,7 +100,16 @@ public struct WorkspaceTopAreaView: View {
                         ) { moduleKind in
                             WorkspaceModelModulePopoverView(
                                 module: moduleKind,
-                                models: viewModel.modelCatalogConfiguration.models,
+                                models: viewModel.modelCatalogConfiguration.sortedModelsForModulePopover(
+                                    for: viewModel.selectedAgent,
+                                    module: moduleKind
+                                ),
+                                shouldShowDefaultBadge: { model in
+                                    viewModel.modelCatalogConfiguration.shouldDisplayDefaultBadge(
+                                        for: model,
+                                        inModule: moduleKind
+                                    )
+                                },
                                 isModelEnabled: { modelID in
                                     viewModel.isModelEnabledInModule(modelID, module: moduleKind)
                                 },

@@ -64,6 +64,7 @@ public actor AgentKernel {
     public nonisolated let telemetryStore: any SessionTelemetryStoring
     public nonisolated let promptCacheCoordinator: BranchPromptCacheCoordinator
     public nonisolated let readCacheStore: ToolOutputReadCacheStore
+    public nonisolated let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
     public nonisolated let catalogService: SessionCatalogService
     public nonisolated let eventBus: AgentEventBus
 
@@ -93,6 +94,7 @@ public actor AgentKernel {
         telemetryStore: any SessionTelemetryStoring = JSONLTelemetryStore(),
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
         eventBus: AgentEventBus = AgentEventBus()
     ) {
         self.scratchProvider = scratchProvider
@@ -105,6 +107,7 @@ public actor AgentKernel {
         self.telemetryStore = telemetryStore
         self.promptCacheCoordinator = promptCacheCoordinator
         self.readCacheStore = readCacheStore
+        self.rateLimitCoordinator = rateLimitCoordinator
         self.catalogService = SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,

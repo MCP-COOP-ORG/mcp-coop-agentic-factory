@@ -19,6 +19,7 @@ source_files:
   - "agentic-factory/Features/Settings/Components/SettingsSectionCardView.swift"
   - "agentic-factory/Features/Settings/Components/ThemeModePickerView.swift"
   - "agentic-factory/Features/Settings/Components/ConnectorsSettingsFormComponents.swift"
+  - "agentic-factory/Features/Settings/Components/ModelsSettingsFormSectionView.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "contract:runtime.context-graph"

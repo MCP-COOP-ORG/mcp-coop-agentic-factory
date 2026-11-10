@@ -71,19 +71,28 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
     private let toolDispatcher: any AgentToolDispatching
     public let promptCacheCoordinator: BranchPromptCacheCoordinator
     public let readCacheStore: ToolOutputReadCacheStore
+    public let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
+    public let rateLimitMode: AgentAPIRateLimitMode
+    private let sleepProvider: @Sendable (Duration) async throws -> Void
 
     public init(
         keychainStore: any LLMKeychainStoring,
         llmClient: any LLMStreamingClientProtocol,
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
-        readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore()
+        readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
+        rateLimitMode: AgentAPIRateLimitMode = .unlimited,
+        sleepProvider: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.keychainStore = keychainStore
         self.llmClient = llmClient
         self.toolDispatcher = toolDispatcher
         self.promptCacheCoordinator = promptCacheCoordinator
         self.readCacheStore = readCacheStore
+        self.rateLimitCoordinator = rateLimitCoordinator
+        self.rateLimitMode = rateLimitMode
+        self.sleepProvider = sleepProvider
     }
 
     /// Выполняет одиночный потоковый запрос к цепочке моделей `chain` с автоматическим фолбэком при сетевых, квотных или ключевых ошибках (`SDD AC-7`).
@@ -124,12 +133,13 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         // 2. Применяем ранее замаскированные паспорта этой ветки (чтобы префикс оставался неизменным на горячем окне)
         let preMaskedMessages = promptCacheCoordinator.applyExistingCompactedPassports(to: messages, branchKey: branchKey)
 
-        // 3. Контур #5: Маскирование старых тяжёлых tool_result на остывшем кеше или при переполнении окна (> 96K токенов)
+        // 3. Контур #5 (и Контур #1 AC-13): Маскирование старых тяжёлых tool_result на остывшем кеше, при переполнении окна (> 96K) или в экономном режиме Rate-Limit Mode (> 8K)
         let compactionResult = CacheAwareContextCompactor.compactIfNeeded(
             messages: preMaskedMessages,
             systemPrompt: effectiveSystemPrompt,
             windowState: prefixPrep.windowState,
-            shouldRunColdCacheCompaction: prefixPrep.shouldRunColdCacheCompaction
+            shouldRunColdCacheCompaction: prefixPrep.shouldRunColdCacheCompaction,
+            rateLimitMode: rateLimitMode
         )
         if compactionResult.compactionApplied {
             promptCacheCoordinator.rememberCompactedPassports(from: compactionResult.messages, branchKey: branchKey)
@@ -160,166 +170,147 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         let resolvedProgressiveSaved = progressiveDisclosureSavedTokens
             ?? max(0, contextGraph.totalMarkdownTokens - contextGraph.systemPromptIndexTokens)
 
-        for (index, model) in chain.enumerated() {
-            let startMessage = await MainActor.run {
-                AppStrings.runtimeLLMRequestStarted(
-                    modelTitle: model.title,
-                    provider: model.provider,
-                    modelID: model.modelIdentifier
+        let estimatedStepInputTokens = systemPromptTokens + effectiveMessages.reduce(0) {
+            $0 + HarnessRuleParser.estimateTokens(for: $1.content)
+        }
+        let (prioritizedChain, rotatedFromThrottledModel) = rateLimitCoordinator.prioritizeChainForRateLimit(
+            chain,
+            estimatedInputTokens: estimatedStepInputTokens,
+            mode: rateLimitMode
+        )
+        if let rotatedFromThrottledModel, let readyPrimary = prioritizedChain.first {
+            let rotatedMsg = await MainActor.run {
+                AppStrings.runtimeLLMRateLimitChainRotated(
+                    throttledModel: rotatedFromThrottledModel.title,
+                    readyModel: readyPrimary.title
                 )
             }
-            await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: startMessage))
+            await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: rotatedMsg))
+        }
 
-            let stepClock = ContinuousClock()
-            let stepStartTime = stepClock.now
-            var firstTokenInstant: ContinuousClock.Instant?
-
-            do {
-                guard let rawKey = try keychainStore.loadAPIKey(forModelID: model.id),
-                      let apiKey = rawKey.trimmedNonEmpty else {
-                    throw LLMRuntimeError.missingAPIKey(modelTitle: model.title)
-                }
-
-                let request = LLMChatRequest(
-                    model: model,
-                    apiKey: apiKey,
-                    messages: effectiveMessages,
-                    systemPrompt: effectiveSystemPrompt,
-                    tools: tools,
-                    cacheHints: cacheHints
+        for (index, model) in prioritizedChain.enumerated() {
+            var cooldownRetryAttempt = 0
+            while true {
+                let pacingWait = rateLimitCoordinator.acquireSlotAndReserve(
+                    for: model,
+                    estimatedInputTokens: estimatedStepInputTokens,
+                    mode: rateLimitMode
                 )
-
-                var stepText = ""
-                var stepToolCalls: [AgentToolCall] = []
-                var capturedUsage: LLMTokenUsage?
-                var lastCheckpointedLength = 0
-
-                for try await event in llmClient.streamChatEvents(request: request) {
-                    switch event {
-                    case let .textDelta(chunk):
-                        guard !chunk.isEmpty else { continue }
-                        if firstTokenInstant == nil {
-                            firstTokenInstant = stepClock.now
+                if pacingWait > .zero {
+                    let waitSeconds = max(1, Int(pacingWait.components.seconds))
+                    if waitSeconds >= LLMRateLimitTokens.minPacingWaitSecondsForLog {
+                        let pacingMsg = await MainActor.run {
+                            AppStrings.runtimeLLMRateLimitPacingWait(modelTitle: model.title, seconds: waitSeconds)
                         }
-                        if emitChunksToChat {
-                            if stepText.isEmpty && Self.needsParagraphSeparator(prior: priorAccumulatedResponse, addition: chunk) {
-                                await onChunkEmitted(Self.paragraphSeparator)
-                            }
-                            await onChunkEmitted(chunk)
-                        }
-                        stepText += chunk
-
-                        if emitChunksToChat,
-                           let onStreamingCheckpoint,
-                           stepText.count - lastCheckpointedLength >= SandboxTokens.streamingPersistenceCheckpointCharacterInterval {
-                            lastCheckpointedLength = stepText.count
-                            let combined = Self.combineStepTexts(prior: priorAccumulatedResponse, addition: stepText)
-                            await onStreamingCheckpoint(combined)
-                        }
-
-                    case let .toolCall(call):
-                        if firstTokenInstant == nil {
-                            firstTokenInstant = stepClock.now
-                        }
-                        stepToolCalls.append(call)
-
-                    case let .usage(tokenUsage):
-                        capturedUsage = tokenUsage
+                        await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: pacingMsg))
                     }
+                    try? await sleepProvider(pacingWait)
                 }
 
-                let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
-                let ttftMs: Int
-                if let firstTokenInstant {
-                    ttftMs = max(1, SandboxTokens.elapsedMilliseconds(from: stepStartTime, to: firstTokenInstant))
-                } else {
-                    ttftMs = durationMs
-                }
-
-                let resolvedUsage = capturedUsage ?? Self.estimateFallbackUsage(
-                    messages: effectiveMessages,
-                    systemPromptTokens: systemPromptTokens,
-                    tools: tools,
-                    outputText: stepText,
-                    toolCalls: stepToolCalls
-                )
-                let finishStatus: AgentTelemetryStepFinishStatus = stepToolCalls.isEmpty ? .completed : .toolCalls
-                let resolvedBustReason: AgentCacheBustReason = if index > 0 {
-                    .modelFallback
-                } else if compactionResult.compactionApplied && prefixPrep.cacheBustReason == .none {
-                    .compactionApplied
-                } else {
-                    prefixPrep.cacheBustReason
-                }
-
-                await onStepTelemetryEmitted?(
-                    Self.makeStepTelemetryReport(
-                        actorTag: actorTag,
-                        moduleKind: moduleKind,
-                        model: model,
-                        usage: resolvedUsage,
-                        systemPromptTokens: systemPromptTokens,
-                        declaredToolCount: tools.count,
-                        toolCallsEmittedCount: stepToolCalls.count,
-                        ttftMilliseconds: ttftMs,
-                        durationMilliseconds: durationMs,
-                        finishStatus: finishStatus,
-                        prefixPrep: prefixPrep,
-                        cacheBustReason: resolvedBustReason,
-                        prefixSignatureHash: cacheHints.prefixSignatureHash,
-                        branchIsolatedSavedTokens: branchIsolatedSavedTokens,
-                        progressiveDisclosureSavedTokens: resolvedProgressiveSaved,
-                        consumedReadMetrics: consumedReadMetrics,
-                        compactionResult: compactionResult
+                let startMessage = await MainActor.run {
+                    AppStrings.runtimeLLMRequestStarted(
+                        modelTitle: model.title,
+                        provider: model.provider,
+                        modelID: model.modelIdentifier
                     )
-                )
-
-                let successMessage = await MainActor.run {
-                    AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
                 }
-                let telemetrySummary = AgentTelemetryTokens.formatStepLogSummary(usage: resolvedUsage)
-                await onLogEmitted(AgentRuntimeLogRecord(level: .success, actorTag: actorTag, message: successMessage + telemetrySummary))
-                return .success(text: stepText, toolCalls: stepToolCalls)
-            } catch {
-                if emitChunksToChat && canResetEntireMessageOnFailure {
-                    await onPartialStepReset()
-                }
-                let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
-                let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
+                await onLogEmitted(AgentRuntimeLogRecord(level: .info, actorTag: actorTag, message: startMessage))
 
-                if canFallback, index + 1 < chain.count {
-                    let nextModel = chain[index + 1]
-                    let fallbackMessage = await MainActor.run {
-                        AppStrings.runtimeLLMFallbackTriggered(
-                            failedModel: model.title,
-                            nextModel: nextModel.title,
-                            reason: reason
-                        )
+                let stepClock = ContinuousClock()
+                let stepStartTime = stepClock.now
+                var firstTokenInstant: ContinuousClock.Instant?
+
+                do {
+                    guard let rawKey = try keychainStore.loadAPIKey(forModelID: model.id),
+                          let apiKey = rawKey.trimmedNonEmpty else {
+                        throw LLMRuntimeError.missingAPIKey(modelTitle: model.title)
                     }
-                    await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: fallbackMessage))
-                    continue
-                } else {
+
+                    let request = LLMChatRequest(
+                        model: model,
+                        apiKey: apiKey,
+                        messages: effectiveMessages,
+                        systemPrompt: effectiveSystemPrompt,
+                        tools: tools,
+                        cacheHints: cacheHints
+                    )
+
+                    var stepText = ""
+                    var stepToolCalls: [AgentToolCall] = []
+                    var capturedUsage: LLMTokenUsage?
+                    var lastCheckpointedLength = 0
+
+                    for try await event in llmClient.streamChatEvents(request: request) {
+                        switch event {
+                        case let .textDelta(chunk):
+                            guard !chunk.isEmpty else { continue }
+                            if firstTokenInstant == nil {
+                                firstTokenInstant = stepClock.now
+                            }
+                            if emitChunksToChat {
+                                if stepText.isEmpty && Self.needsParagraphSeparator(prior: priorAccumulatedResponse, addition: chunk) {
+                                    await onChunkEmitted(Self.paragraphSeparator)
+                                }
+                                await onChunkEmitted(chunk)
+                            }
+                            stepText += chunk
+
+                            if emitChunksToChat,
+                               let onStreamingCheckpoint,
+                               stepText.count - lastCheckpointedLength >= SandboxTokens.streamingPersistenceCheckpointCharacterInterval {
+                                lastCheckpointedLength = stepText.count
+                                let combined = Self.combineStepTexts(prior: priorAccumulatedResponse, addition: stepText)
+                                await onStreamingCheckpoint(combined)
+                            }
+
+                        case let .toolCall(call):
+                            if firstTokenInstant == nil {
+                                firstTokenInstant = stepClock.now
+                            }
+                            stepToolCalls.append(call)
+
+                        case let .usage(tokenUsage):
+                            capturedUsage = tokenUsage
+                        }
+                    }
+
                     let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
-                    let fallbackUsage = Self.estimateFallbackUsage(
+                    let ttftMs: Int
+                    if let firstTokenInstant {
+                        ttftMs = max(1, SandboxTokens.elapsedMilliseconds(from: stepStartTime, to: firstTokenInstant))
+                    } else {
+                        ttftMs = durationMs
+                    }
+
+                    let resolvedUsage = capturedUsage ?? Self.estimateFallbackUsage(
                         messages: effectiveMessages,
                         systemPromptTokens: systemPromptTokens,
                         tools: tools,
-                        outputText: "",
-                        toolCalls: []
+                        outputText: stepText,
+                        toolCalls: stepToolCalls
                     )
-                    let resolvedBustReason: AgentCacheBustReason = index > 0 ? .modelFallback : prefixPrep.cacheBustReason
+                    rateLimitCoordinator.recordCompletedUsage(for: model, actualTotalTokens: resolvedUsage.totalTokens)
+                    let finishStatus: AgentTelemetryStepFinishStatus = stepToolCalls.isEmpty ? .completed : .toolCalls
+                    let resolvedBustReason: AgentCacheBustReason = if index > 0 {
+                        .modelFallback
+                    } else if compactionResult.compactionApplied && prefixPrep.cacheBustReason == .none {
+                        .compactionApplied
+                    } else {
+                        prefixPrep.cacheBustReason
+                    }
+
                     await onStepTelemetryEmitted?(
                         Self.makeStepTelemetryReport(
                             actorTag: actorTag,
                             moduleKind: moduleKind,
                             model: model,
-                            usage: fallbackUsage,
+                            usage: resolvedUsage,
                             systemPromptTokens: systemPromptTokens,
                             declaredToolCount: tools.count,
-                            toolCallsEmittedCount: 0,
-                            ttftMilliseconds: durationMs,
+                            toolCallsEmittedCount: stepToolCalls.count,
+                            ttftMilliseconds: ttftMs,
                             durationMilliseconds: durationMs,
-                            finishStatus: Task.isCancelled ? .cancelled : .failed,
+                            finishStatus: finishStatus,
                             prefixPrep: prefixPrep,
                             cacheBustReason: resolvedBustReason,
                             prefixSignatureHash: cacheHints.prefixSignatureHash,
@@ -329,11 +320,115 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                             compactionResult: compactionResult
                         )
                     )
-                    let failedMessage = await MainActor.run {
-                        AppStrings.runtimeLLMRequestFailed(modelTitle: model.title, reason: reason)
+
+                    let successMessage = await MainActor.run {
+                        AppStrings.runtimeLLMRequestSucceeded(modelTitle: model.title)
                     }
-                    await onLogEmitted(AgentRuntimeLogRecord(level: .error, actorTag: actorTag, message: failedMessage))
-                    return .failure(errorMessage: failedMessage)
+                    let telemetrySummary = AgentTelemetryTokens.formatStepLogSummary(usage: resolvedUsage)
+                    await onLogEmitted(AgentRuntimeLogRecord(level: .success, actorTag: actorTag, message: successMessage + telemetrySummary))
+                    return .success(text: stepText, toolCalls: stepToolCalls)
+                } catch {
+                    if emitChunksToChat && canResetEntireMessageOnFailure {
+                        await onPartialStepReset()
+                    }
+                    let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                    let isRateLimitError: Bool = if case .rateLimitedOrQuotaExhausted = error as? LLMRuntimeError {
+                        true
+                    } else {
+                        false
+                    }
+                    let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
+                    let hasNextModelInChain = (index + 1 < prioritizedChain.count)
+
+                    if isRateLimitError, rateLimitMode.isRateLimited {
+                        let cooldownWait = rateLimitCoordinator.recordRateLimitHit(
+                            for: model,
+                            retryAttempt: cooldownRetryAttempt,
+                            mode: rateLimitMode
+                        )
+                        // Если в цепочке есть следующая модель — сразу переключаемся на неё без ожидания кулдауна (AC-13.3)
+                        if hasNextModelInChain {
+                            let nextModel = prioritizedChain[index + 1]
+                            let fallbackMessage = await MainActor.run {
+                                AppStrings.runtimeLLMFallbackTriggered(
+                                    failedModel: model.title,
+                                    nextModel: nextModel.title,
+                                    reason: reason
+                                )
+                            }
+                            await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: fallbackMessage))
+                            break
+                        }
+                        // Если модель единственная (или последняя в цепочке) — ждём восстановления минутного окна (Retry-Cooldown) и повторяем запрос!
+                        if cooldownRetryAttempt < LLMRateLimitTokens.maxCooldownRetriesPerStep && !Task.isCancelled {
+                            cooldownRetryAttempt += 1
+                            let currentRetryAttempt = cooldownRetryAttempt
+                            let waitSecs = max(1, Int(cooldownWait.components.seconds))
+                            let cooldownMsg = await MainActor.run {
+                                AppStrings.runtimeLLMRateLimitCooldownRetry(
+                                    modelTitle: model.title,
+                                    waitSeconds: waitSecs,
+                                    attempt: currentRetryAttempt,
+                                    maxAttempts: LLMRateLimitTokens.maxCooldownRetriesPerStep
+                                )
+                            }
+                            await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: cooldownMsg))
+                            try? await sleepProvider(cooldownWait)
+                            rateLimitCoordinator.clearCooldownAfterRetryWait(for: model)
+                            if !Task.isCancelled {
+                                continue
+                            }
+                        }
+                    }
+
+                    if canFallback, hasNextModelInChain {
+                        let nextModel = prioritizedChain[index + 1]
+                        let fallbackMessage = await MainActor.run {
+                            AppStrings.runtimeLLMFallbackTriggered(
+                                failedModel: model.title,
+                                nextModel: nextModel.title,
+                                reason: reason
+                            )
+                        }
+                        await onLogEmitted(AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: fallbackMessage))
+                        break
+                    } else {
+                        let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
+                        let fallbackUsage = Self.estimateFallbackUsage(
+                            messages: effectiveMessages,
+                            systemPromptTokens: systemPromptTokens,
+                            tools: tools,
+                            outputText: "",
+                            toolCalls: []
+                        )
+                        let resolvedBustReason: AgentCacheBustReason = index > 0 ? .modelFallback : prefixPrep.cacheBustReason
+                        await onStepTelemetryEmitted?(
+                            Self.makeStepTelemetryReport(
+                                actorTag: actorTag,
+                                moduleKind: moduleKind,
+                                model: model,
+                                usage: fallbackUsage,
+                                systemPromptTokens: systemPromptTokens,
+                                declaredToolCount: tools.count,
+                                toolCallsEmittedCount: 0,
+                                ttftMilliseconds: durationMs,
+                                durationMilliseconds: durationMs,
+                                finishStatus: Task.isCancelled ? .cancelled : .failed,
+                                prefixPrep: prefixPrep,
+                                cacheBustReason: resolvedBustReason,
+                                prefixSignatureHash: cacheHints.prefixSignatureHash,
+                                branchIsolatedSavedTokens: branchIsolatedSavedTokens,
+                                progressiveDisclosureSavedTokens: resolvedProgressiveSaved,
+                                consumedReadMetrics: consumedReadMetrics,
+                                compactionResult: compactionResult
+                            )
+                        )
+                        let failedMessage = await MainActor.run {
+                            AppStrings.runtimeLLMRequestFailed(modelTitle: model.title, reason: reason)
+                        }
+                        await onLogEmitted(AgentRuntimeLogRecord(level: .error, actorTag: actorTag, message: failedMessage))
+                        return .failure(errorMessage: failedMessage)
+                    }
                 }
             }
         }

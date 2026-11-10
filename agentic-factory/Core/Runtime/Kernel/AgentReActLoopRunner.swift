@@ -53,6 +53,8 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
+        rateLimitMode: AgentAPIRateLimitMode = .unlimited,
         maxIterations: Int? = nil
     ) {
         self.chainExecutor = CognitiveNodeChainExecutor(
@@ -60,7 +62,9 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             llmClient: llmClient,
             toolDispatcher: toolDispatcher,
             promptCacheCoordinator: promptCacheCoordinator,
-            readCacheStore: readCacheStore
+            readCacheStore: readCacheStore,
+            rateLimitCoordinator: rateLimitCoordinator,
+            rateLimitMode: rateLimitMode
         )
         self.toolDispatcher = toolDispatcher
         self.systemHarnessProvider = systemHarnessProvider

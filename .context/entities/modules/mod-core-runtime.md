@@ -45,6 +45,7 @@ source_files:
   - "agentic-factory/Core/Runtime/LLM/Codecs/LLMPromptCacheWirePolicy.swift"
   - "agentic-factory/Core/Runtime/LLM/Codecs/OpenAIToolWireCodec.swift"
   - "agentic-factory/Core/Runtime/LLM/Codecs/AnthropicToolWireCodec.swift"
+  - "agentic-factory/Core/Runtime/LLM/LLMRateLimitThrottleCoordinator.swift"
   - "agentic-factory/Core/Runtime/LLM/URLSessionLLMStreamingClient.swift"
   - "agentic-factory/Core/Runtime/Tools/AgentToolArgumentDecoder.swift"
   - "agentic-factory/Core/Runtime/Tools/AgentToolDispatcher.swift"

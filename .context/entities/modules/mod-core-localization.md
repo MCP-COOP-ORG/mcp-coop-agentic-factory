@@ -5,7 +5,7 @@ title: "Live Localization Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-10"
 superseded_by: null
 tags: ["language-manager", "xcstrings", "bcp47", "locale-bundle", "i18n"]
 source_files:
@@ -13,6 +13,7 @@ source_files:
   - "agentic-factory/Core/Localization/Models/AppLanguage.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+MCPConnectors.swift"
+  - "agentic-factory/Core/Localization/Models/AppStrings+ModelsRateLimit.swift"
   - "agentic-factory/Localizable.xcstrings"
   - "agentic-factory/Info.plist"
 relations:

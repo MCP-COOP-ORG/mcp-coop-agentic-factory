@@ -386,6 +386,7 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         if let snapshot {
             var updatedModelCatalog = modelCatalogConfiguration
             updatedModelCatalog.moduleChainsByAgent = snapshot.moduleChainsByAgent ?? [:]
+            updatedModelCatalog.normalizeStaleForeignDefaultChains()
             modelCatalogConfiguration = updatedModelCatalog
             disabledHarnessIDsByAgent = (snapshot.disabledHarnessIDsByAgent ?? [:])
                 .mapValues { Set($0) }

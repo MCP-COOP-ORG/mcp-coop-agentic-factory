@@ -367,24 +367,31 @@ public final class WorkspaceRuntimeCoordinator {
     }
 
     private static func readModelCatalog(from store: any LLMModelCatalogStoring) -> LLMModelCatalogConfiguration {
-        (try? store.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        var config = (try? store.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        config.normalizeStaleForeignDefaultChains()
+        return config
     }
 
-    /// Сохраняет или обновляет модель в `models.json`, записывает API-ключ в `Keychain` и уведомляет UI (`AC-2`, `AC-3`).
+    /// Сохраняет или обновляет модель в `models.json`, при наличии непустого `apiKey` обновляет секрет в `Keychain` и уведомляет UI (`AC-2`, `AC-3`, `AC-12`).
     public func saveModel(_ descriptor: LLMModelDescriptor, apiKey: String) {
-        try? keychainStore.saveAPIKey(apiKey, forModelID: descriptor.id)
+        if let nonEmptyKey = apiKey.trimmedNonEmpty {
+            try? keychainStore.saveAPIKey(nonEmptyKey, forModelID: descriptor.id)
+        }
         mutateModelCatalog { $0.upsertModel(descriptor) }
+        syncActiveSessionModelChainsSnapshot()
     }
 
-    /// Назначает указанную модель глобальной моделью по умолчанию (`Default` — `AC-3`).
+    /// Назначает указанную модель глобальной моделью по умолчанию (`Default` — `AC-3`, `AC-10`).
     public func setDefaultModel(id: UUID) {
         mutateModelCatalog { $0.setDefaultModel(id: id) }
+        syncActiveSessionModelChainsSnapshot()
     }
 
     /// Удаляет модель из `models.json`, очищает её ключ из `Keychain` и удаляет ссылки из всех цепочек модулей (`AC-2`, `AC-3`).
     public func deleteModel(id: UUID) {
         try? keychainStore.deleteAPIKey(forModelID: id)
         mutateModelCatalog { $0.removeModel(id: id) }
+        syncActiveSessionModelChainsSnapshot()
     }
 
     /// Включает или выключает модель в цепочке фолбэка указанного агента и когнитивного модуля (`[THK]`, `[DEC]`, `[EXC]` — `AC-1`, `AC-2`, `AC-4`).
@@ -397,6 +404,10 @@ public final class WorkspaceRuntimeCoordinator {
         mutateModelCatalog {
             $0.setModelEnabled(isEnabled, modelID: modelID, for: actorTag, module: module)
         }
+        syncActiveSessionModelChainsSnapshot()
+    }
+
+    private func syncActiveSessionModelChainsSnapshot() {
         let updatedChains = modelCatalogConfiguration.moduleChainsByAgent
         if defaultSceneStateConfiguration.workspaceSnapshot != nil {
             defaultSceneStateConfiguration.workspaceSnapshot?.moduleChainsByAgent = updatedChains
@@ -404,7 +415,7 @@ public final class WorkspaceRuntimeCoordinator {
         if let sessionID = activeSessionID {
             var snapshot = pendingWorkspaceSnapshotBySession[sessionID]
                 ?? defaultSceneStateConfiguration.workspaceSnapshot
-                ?? SessionWorkspaceSnapshot(selectedAgentCode: actorTag.code)
+                ?? SessionWorkspaceSnapshot(selectedAgentCode: AgentActorTag.mainAgent.code)
             snapshot.moduleChainsByAgent = updatedChains
             pendingWorkspaceSnapshotBySession[sessionID] = snapshot
         }
@@ -1321,8 +1332,13 @@ public final class WorkspaceRuntimeCoordinator {
         }
 
         let restoredChains = sessionWorkspaceSnapshot?.moduleChainsByAgent ?? [:]
-        if modelCatalogConfiguration.moduleChainsByAgent != restoredChains {
-            mutateModelCatalog { $0.moduleChainsByAgent = restoredChains }
+        var normalizedConfig = modelCatalogConfiguration
+        normalizedConfig.moduleChainsByAgent = restoredChains
+        normalizedConfig.normalizeStaleForeignDefaultChains()
+        if modelCatalogConfiguration.moduleChainsByAgent != normalizedConfig.moduleChainsByAgent {
+            mutateModelCatalog {
+                $0.moduleChainsByAgent = normalizedConfig.moduleChainsByAgent
+            }
         } else {
             onModelCatalogDidChange?(modelCatalogConfiguration)
         }

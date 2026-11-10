@@ -26,6 +26,7 @@ source_files:
   - "agentic-factory/Domain/Models/Runtime/AgentSessionEventModels.swift"
   - "agentic-factory/Domain/Models/Runtime/HarnessDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/LLMModelDomainModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/LLMModelCatalogConfiguration.swift"
   - "agentic-factory/Domain/Models/Runtime/SandboxExecutionModels.swift"
   - "agentic-factory/Domain/Models/Runtime/WorkspaceAuthorityModels.swift"
   - "agentic-factory/Domain/Models/AgentActorModels.swift"

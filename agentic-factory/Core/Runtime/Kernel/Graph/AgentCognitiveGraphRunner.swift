@@ -62,6 +62,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
+        rateLimitMode: AgentAPIRateLimitMode = .unlimited,
         maxGraphTransitions: Int = AgentToolTokens.maxGraphTransitionsPerTurn,
         maxExecutionNodeIterations: Int = AgentToolTokens.maxExecutionNodeIterations
     ) {
@@ -70,7 +72,9 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
             llmClient: llmClient,
             toolDispatcher: toolDispatcher,
             promptCacheCoordinator: promptCacheCoordinator,
-            readCacheStore: readCacheStore
+            readCacheStore: readCacheStore,
+            rateLimitCoordinator: rateLimitCoordinator,
+            rateLimitMode: rateLimitMode
         )
         self.chainExecutor = sharedExecutor
         self.decisionRunner = CognitiveDecisionNodeRunner(chainExecutor: sharedExecutor)

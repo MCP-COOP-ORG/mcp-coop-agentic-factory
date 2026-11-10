@@ -2,12 +2,12 @@
 //  ModelsSettingsView.swift
 //  MCP Coop: Agentic Factory
 //  Features/Settings/Views
-//  Вкладка настроек «Models»: каталог подключённых моделей LLM, назначение дефолтной модели, удаление и форма добавления новой модели с Top-5 провайдерами (AC-3 / Clean Architecture / SOLID / DRY)
+//  Вкладка настроек «Models»: каталог подключённых моделей LLM, назначение дефолтной модели, редактирование, удаление, переключатель Rate-Limit Mode и форма модели (SDD AC-3, AC-12, AC-13 / Clean Architecture / SOLID / DRY)
 //
 
 import SwiftUI
 
-// MARK: - Конформность AgentEngineeringMode и AgentContextGraphMode протоколу AppSegmentedTabItem (AC-9, AC-11)
+// MARK: - Конформность режимов рантайма протоколу AppSegmentedTabItem (AC-9, AC-11, AC-13)
 
 extension AgentEngineeringMode: AppSegmentedTabItem {
     @MainActor
@@ -41,9 +41,27 @@ extension AgentContextGraphMode: AppSegmentedTabItem {
     }
 }
 
+extension AgentAPIRateLimitMode: AppSegmentedTabItem {
+    @MainActor
+    public var title: String {
+        switch self {
+        case .unlimited:
+            return AppStrings.settingsModelsRateLimitModeUnlimited
+        case .rateLimited:
+            return AppStrings.settingsModelsRateLimitModeLimited
+        }
+    }
+
+    public var accessibilityID: String {
+        AppAccessibilityIDs.settingsModelsRateLimitModeSegment(id: rawValue)
+    }
+}
+
+// MARK: - Вкладка настроек «Models» (ModelsSettingsView)
+
 /// Представление вкладки настроек «Models» (`SettingsSection.models`).
 /// Позволяет пользователю просматривать сохранённые модели LLM, устанавливать модель по умолчанию,
-/// удалять модели и добавлять новые с быстрым выбором провайдера (OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek).
+/// редактировать и удалять модели, переключать стратегию квот Rate-Limit Mode и добавлять новые модели (`AC-3`, `AC-12`, `AC-13`).
 struct ModelsSettingsView: View {
     let models: [LLMModelDescriptor]
     var profileStore: any AppProfileStoring = AppProfileStore.shared
@@ -55,6 +73,9 @@ struct ModelsSettingsView: View {
 
     @State private var selectedEngineeringMode: AgentEngineeringMode = AppProfileStore.shared.engineeringMode
     @State private var selectedContextGraphMode: AgentContextGraphMode = AppProfileStore.shared.contextGraphMode
+    @State private var selectedRateLimitMode: AgentAPIRateLimitMode = AppProfileStore.shared.apiRateLimitMode
+
+    @State private var editingModel: LLMModelDescriptor? = nil
     @State private var titleText: String = ""
     @State private var providerText: String = ""
     @State private var modelIDText: String = ""
@@ -62,26 +83,30 @@ struct ModelsSettingsView: View {
     @State private var selectedTag: AgentModelModuleKind = .thinking
     @State private var isDefaultToggle: Bool = false
 
-    private var canSaveModel: Bool {
-        titleText.trimmedNonEmpty != nil
-            && providerText.trimmedNonEmpty != nil
-            && modelIDText.trimmedNonEmpty != nil
-            && apiKeyText.trimmedNonEmpty != nil
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settings.contentSpacing) {
             engineeringModeSectionCard
             catalogSectionCard
-            addNewModelSectionCard
+            ModelsSettingsFormSectionView(
+                editingModel: editingModel,
+                titleText: $titleText,
+                providerText: $providerText,
+                modelIDText: $modelIDText,
+                apiKeyText: $apiKeyText,
+                selectedTag: $selectedTag,
+                isDefaultToggle: $isDefaultToggle,
+                onSave: handleSaveModel,
+                onCancel: cancelEditing
+            )
         }
         .onAppear {
             selectedEngineeringMode = profileStore.engineeringMode
             selectedContextGraphMode = profileStore.contextGraphMode
+            selectedRateLimitMode = profileStore.apiRateLimitMode
         }
     }
 
-    // MARK: - Секция 0: Режим инжиниринга и графа контекста (Loop vs Graph, Context Graph — AC-9, AC-11)
+    // MARK: - Секция 0: Режим инжиниринга, граф контекста и Rate-Limit Mode (AC-9, AC-11, AC-13)
 
     private var engineeringModeSectionCard: some View {
         SettingsSectionCardView(title: AppStrings.settingsModelsEngineeringModeSectionTitle) {
@@ -106,6 +131,18 @@ struct ModelsSettingsView: View {
                 selectedContextGraphMode = mode
                 profileStore.contextGraphMode = mode
             }
+
+            AppDivider(.horizontal)
+
+            segmentedModeRow(
+                title: AppStrings.settingsModelsRateLimitModeFieldLabel,
+                items: AgentAPIRateLimitMode.allCases,
+                selectedItem: selectedRateLimitMode,
+                accessibilityID: AppAccessibilityIDs.settingsModelsRateLimitModePicker
+            ) { mode in
+                selectedRateLimitMode = mode
+                profileStore.apiRateLimitMode = mode
+            }
         }
     }
 
@@ -126,12 +163,19 @@ struct ModelsSettingsView: View {
         }
     }
 
-    // MARK: - Секция 1: Каталог сохранённых моделей
+    // MARK: - Секция 1: Каталог сохранённых моделей (AC-3, AC-12)
 
     private var catalogSectionCard: some View {
         SettingsSectionCardView(title: AppStrings.settingsModelsCatalogSectionTitle) {
             AppModelCatalogTableView(models: models) { model in
                 HStack(spacing: theme.dimensions.common.iconGroupSpacing) {
+                    AppIconButton(
+                        systemImage: AppSymbols.modelEdit,
+                        tooltip: AppStrings.settingsModelsEditTooltip,
+                        action: { beginEditing(model) }
+                    )
+                    .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsRowEditButton(id: model.id.uuidString))
+
                     AppIconButton(
                         systemImage: model.isDefault ? AppSymbols.modelDefaultStarFilled : AppSymbols.modelDefaultStarOutline,
                         tooltip: AppStrings.settingsModelsSetDefaultTooltip,
@@ -142,7 +186,7 @@ struct ModelsSettingsView: View {
                     AppIconButton(
                         systemImage: AppSymbols.delete,
                         tooltip: AppStrings.settingsModelsDeleteTooltip,
-                        action: { onDeleteModel?(model.id) }
+                        action: { handleDeleteModel(id: model.id) }
                     )
                     .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsRowDeleteButton(id: model.id.uuidString))
                 }
@@ -150,143 +194,74 @@ struct ModelsSettingsView: View {
         }
     }
 
-    // MARK: - Секция 2: Форма подключения новой модели
+    // MARK: - Действия редактирования и сохранения модели (AC-3, AC-12)
 
-    private var addNewModelSectionCard: some View {
-        SettingsSectionCardView(title: AppStrings.settingsModelsAddSectionTitle) {
-            VStack(alignment: .leading, spacing: .zero) {
-                // Название модели
-                SettingsRowView(title: AppStrings.settingsModelsFieldTitleLabel) {
-                    TextField(AppStrings.settingsModelsFieldTitlePlaceholder, text: $titleText)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsTitleField)
-                }
-
-                AppDivider(.horizontal)
-
-                // Провайдер и панель Top-5 пресетов
-                providerInputWithAutosuggestBar
-
-                AppDivider(.horizontal)
-
-                // Идентификатор модели
-                SettingsRowView(title: AppStrings.settingsModelsFieldModelIDLabel) {
-                    TextField(AppStrings.settingsModelsFieldModelIDPlaceholder, text: $modelIDText)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsModelIDField)
-                }
-
-                AppDivider(.horizontal)
-
-                // API-ключ
-                SettingsRowView(title: AppStrings.settingsModelsFieldAPIKeyLabel) {
-                    SecureField(AppStrings.settingsModelsFieldAPIKeyPlaceholder, text: $apiKeyText)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsAPIKeyField)
-                }
-
-                AppDivider(.horizontal)
-
-                // Рекомендованный модуль ([THK] / [DEC] / [EXC])
-                SettingsRowView(title: AppStrings.settingsModelsFieldTagLabel) {
-                    AppSegmentedTabPicker(
-                        items: AgentModelModuleKind.allCases,
-                        selectedItem: selectedTag,
-                        accessibilityID: AppAccessibilityIDs.settingsModelsTagPicker,
-                        onSelect: { selectedTag = $0 }
-                    )
-                }
-
-                AppDivider(.horizontal)
-
-                // Флаг модели по умолчанию
-                SettingsRowView(title: AppStrings.settingsModelsFieldDefaultLabel) {
-                    Toggle("", isOn: $isDefaultToggle)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                        .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsDefaultToggle)
-                }
-
-                AppDivider(.horizontal)
-
-                // Кнопка сохранения новой модели
-                saveButtonFooterRow
-            }
-        }
+    private func beginEditing(_ model: LLMModelDescriptor) {
+        editingModel = model
+        titleText = model.title
+        providerText = model.provider
+        modelIDText = model.modelIdentifier
+        selectedTag = model.recommendedTag
+        isDefaultToggle = model.isDefault
+        apiKeyText = ""
     }
 
-    // MARK: - Поле ввода провайдера с подсказками (Top-5 Autosuggest Bar)
-
-    private var providerInputWithAutosuggestBar: some View {
-        VStack(alignment: .leading, spacing: theme.dimensions.settings.modelProviderChipSpacing) {
-            SettingsRowView(title: AppStrings.settingsModelsFieldProviderLabel) {
-                TextField(AppStrings.settingsModelsFieldProviderPlaceholder, text: $providerText)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsProviderField)
-            }
-
-            HStack(spacing: theme.dimensions.settings.modelProviderChipSpacing) {
-                ForEach(LLMProviderPreset.allCases) { preset in
-                    Button(action: { providerText = preset.rawValue }) {
-                        Text(preset.rawValue)
-                            .font(theme.typography.tileCodeBadge)
-                            .foregroundStyle(providerText == preset.rawValue ? theme.textPrimary : theme.textSecondary)
-                            .padding(.horizontal, theme.dimensions.settings.modelProviderChipHorizontalPadding)
-                            .padding(.vertical, theme.dimensions.settings.modelProviderChipVerticalPadding)
-                            .background(
-                                RoundedRectangle(cornerRadius: theme.dimensions.settings.modelProviderChipCornerRadius, style: .continuous)
-                                    .fill(providerText == preset.rawValue ? theme.surfaceHover : theme.surfaceSidebar)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsProviderSuggestion(id: preset.rawValue))
-                }
-            }
-            .padding(.horizontal, theme.dimensions.settings.cardRowHorizontalPadding)
-            .padding(.bottom, theme.dimensions.settings.cardRowVerticalPadding)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsProviderSuggestionsBar)
-        }
+    private func cancelEditing() {
+        editingModel = nil
+        resetForm()
     }
 
-    // MARK: - Подвал с кнопкой сохранения
-
-    private var saveButtonFooterRow: some View {
-        HStack {
-            Spacer()
-
-            Button(AppStrings.settingsModelsSaveButton) {
-                saveNewModel()
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!canSaveModel)
-            .accessibilityIdentifier(AppAccessibilityIDs.settingsModelsSaveButton)
-        }
-        .padding(.horizontal, theme.dimensions.settings.cardRowHorizontalPadding)
-        .padding(.vertical, theme.dimensions.settings.cardRowVerticalPadding)
-    }
-
-    private func saveNewModel() {
-        guard let title = titleText.trimmedNonEmpty,
-              let provider = providerText.trimmedNonEmpty,
-              let modelIdentifier = modelIDText.trimmedNonEmpty,
-              let key = apiKeyText.trimmedNonEmpty else {
-            return
-        }
-        let descriptor = LLMModelDescriptor(
-            title: title,
-            provider: provider,
-            modelIdentifier: modelIdentifier,
-            recommendedTag: selectedTag,
-            isDefault: isDefaultToggle
-        )
-        onSaveModel?(descriptor, key)
-
-        // Очищаем форму после успешного добавления
+    private func resetForm() {
         titleText = ""
         providerText = ""
         modelIDText = ""
         apiKeyText = ""
+        selectedTag = .thinking
         isDefaultToggle = false
+    }
+
+    private func handleSaveModel() {
+        guard let title = titleText.trimmedNonEmpty,
+              let provider = providerText.trimmedNonEmpty,
+              let modelIdentifier = modelIDText.trimmedNonEmpty else {
+            return
+        }
+
+        if let editingModel {
+            let descriptor = LLMModelDescriptor(
+                id: editingModel.id,
+                title: title,
+                provider: provider,
+                modelIdentifier: modelIdentifier,
+                recommendedTag: selectedTag,
+                isDefault: isDefaultToggle,
+                createdAt: editingModel.createdAt,
+                updatedAt: Date()
+            )
+            let apiKey = apiKeyText.trimmedNonEmpty ?? ""
+            onSaveModel?(descriptor, apiKey)
+            self.editingModel = nil
+            resetForm()
+        } else {
+            guard let apiKey = apiKeyText.trimmedNonEmpty else {
+                return
+            }
+            let descriptor = LLMModelDescriptor(
+                title: title,
+                provider: provider,
+                modelIdentifier: modelIdentifier,
+                recommendedTag: selectedTag,
+                isDefault: isDefaultToggle
+            )
+            onSaveModel?(descriptor, apiKey)
+            resetForm()
+        }
+    }
+
+    private func handleDeleteModel(id: UUID) {
+        if editingModel?.id == id {
+            cancelEditing()
+        }
+        onDeleteModel?(id)
     }
 }

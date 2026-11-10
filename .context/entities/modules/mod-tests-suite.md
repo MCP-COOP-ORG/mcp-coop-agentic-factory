@@ -22,6 +22,7 @@ source_files:
   - "agentic-factoryTests/Core/Runtime/AgentToolExecutorsTests.swift"
   - "agentic-factoryTests/Core/Runtime/HarnessSystemPromptBuilderTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMModelRuntimeTests.swift"
+  - "agentic-factoryTests/Core/Runtime/LLMRateLimitStrategyTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMPromptCacheWireCodecTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMTokenUsageCodecTests.swift"
   - "agentic-factoryTests/Core/Runtime/LLMToolWireCodecTests.swift"

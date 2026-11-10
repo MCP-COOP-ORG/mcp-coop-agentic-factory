@@ -64,7 +64,7 @@ relations:
 - [[con-sidebar-command-handling]] — Responder-chain keyboard shortcut routing across sidebar and workspace.
 - [[con-sidebar-projects-conversations]] — Two-level project catalog, conversation lifecycle, and `Scratch -> Project` promotion.
 - [[con-runtime-sandbox]] — Zero-trust path canonicalization, `Seatbelt` process isolation, `SHA-256` hooks, and append-only `JSONL` event store.
-- [[con-runtime-llm-models]] — Cognitive model modules, Keychain credentials, and live SSE streaming.
+- [[con-runtime-llm-models]] — Cognitive model modules, profile tag priority over `Default`, model editing, Keychain credentials, live SSE streaming, and unified 3-contour `Rate-Limit Mode`.
 - [[con-runtime-agent-manifest]] — Default orchestrator manifest, AAIF `agents.json` schema, and subagent context slicing.
 - [[con-session-workspace-inspector-persistence]] — Per-session `manifest.json` state persistence, honest model toggle, and newest-first logs.
 - [[con-inspector-changes-worktree]] — Sterile Git diff scanning, unpushed commits tracking, and `Branch / Worktree` checkout isolation.

@@ -188,13 +188,14 @@ extension WorkspaceRuntimeCoordinator {
         let boundMCPServerNames = manifest.boundMCPServers.filter { !disabledIDs.contains($0) }
 
         let customExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: actorTag, module: .execution) ?? []
+        let hasDedicatedExecutionModels = !customExecIDs.isEmpty || modelCatalogConfiguration.hasProfileModels(for: .execution)
         let resolvedExecutionChain: [LLMModelDescriptor] = switch activeEngineeringMode {
         case .loop:
-            customExecIDs.isEmpty ? activeChain : modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
+            hasDedicatedExecutionModels ? modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution) : activeChain
         case .graph:
             modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .execution)
         }
-        let isExecutionActive = !resolvedExecutionChain.isEmpty && (activeEngineeringMode == .graph || !customExecIDs.isEmpty)
+        let isExecutionActive = !resolvedExecutionChain.isEmpty && (activeEngineeringMode == .graph || hasDedicatedExecutionModels)
 
         let thinkingMCPDisclosure = mcpDisclosureCompiler.compileTools(
             from: activeMCPSnapshots,
@@ -276,6 +277,8 @@ extension WorkspaceRuntimeCoordinator {
         )
         let outcome: AgentReActLoopOutcome
 
+        let activeRateLimitMode = profileStore.apiRateLimitMode
+
         switch profileStore.engineeringMode {
         case .loop:
             let loopRunner = AgentReActLoopRunner(
@@ -283,7 +286,9 @@ extension WorkspaceRuntimeCoordinator {
                 llmClient: llmClient,
                 toolDispatcher: toolDispatcher,
                 promptCacheCoordinator: kernel.promptCacheCoordinator,
-                readCacheStore: kernel.readCacheStore
+                readCacheStore: kernel.readCacheStore,
+                rateLimitCoordinator: kernel.rateLimitCoordinator,
+                rateLimitMode: activeRateLimitMode
             )
             outcome = await loopRunner.run(
                 actorTag: actorTag,
@@ -341,7 +346,9 @@ extension WorkspaceRuntimeCoordinator {
                 llmClient: llmClient,
                 toolDispatcher: toolDispatcher,
                 promptCacheCoordinator: kernel.promptCacheCoordinator,
-                readCacheStore: kernel.readCacheStore
+                readCacheStore: kernel.readCacheStore,
+                rateLimitCoordinator: kernel.rateLimitCoordinator,
+                rateLimitMode: activeRateLimitMode
             )
 
             outcome = await graphRunner.run(

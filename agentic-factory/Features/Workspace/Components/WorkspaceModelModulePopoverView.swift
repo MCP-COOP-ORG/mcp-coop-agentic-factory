@@ -13,6 +13,7 @@ import SwiftUI
 public struct WorkspaceModelModulePopoverView: View {
     public let module: AgentModelModuleKind
     public let models: [LLMModelDescriptor]
+    public let shouldShowDefaultBadge: (LLMModelDescriptor) -> Bool
     public let isModelEnabled: (UUID) -> Bool
     public let onToggleModel: (UUID, Bool) -> Void
     public let onAddModelInSettings: () -> Void
@@ -22,12 +23,14 @@ public struct WorkspaceModelModulePopoverView: View {
     public init(
         module: AgentModelModuleKind,
         models: [LLMModelDescriptor],
+        shouldShowDefaultBadge: @escaping (LLMModelDescriptor) -> Bool = \.isDefault,
         isModelEnabled: @escaping (UUID) -> Bool,
         onToggleModel: @escaping (UUID, Bool) -> Void,
         onAddModelInSettings: @escaping () -> Void
     ) {
         self.module = module
         self.models = models
+        self.shouldShowDefaultBadge = shouldShowDefaultBadge
         self.isModelEnabled = isModelEnabled
         self.onToggleModel = onToggleModel
         self.onAddModelInSettings = onAddModelInSettings
@@ -74,7 +77,10 @@ public struct WorkspaceModelModulePopoverView: View {
     private var catalogListSection: some View {
         ScrollView(.vertical) {
             AppSurfaceCardView {
-                AppModelCatalogTableView(models: models) { model in
+                AppModelCatalogTableView(
+                    models: models,
+                    shouldShowDefaultBadge: shouldShowDefaultBadge
+                ) { model in
                     Toggle("", isOn: Binding(
                         get: { isModelEnabled(model.id) },
                         set: { onToggleModel(model.id, $0) }
