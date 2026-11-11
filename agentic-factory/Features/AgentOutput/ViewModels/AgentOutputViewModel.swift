@@ -114,12 +114,13 @@ public final class AgentOutputViewModel {
         return message
     }
 
-    /// Добавляет отправленный пользователем промпт с опциональными вложениями контекста, меткой времени и вызванной Slash-командой (AC-1, AC-11).
+    /// Добавляет отправленный пользователем промпт с опциональными вложениями контекста, @-меншенами, меткой времени и вызванной Slash-командой (AC-1, AC-8, AC-11).
     @discardableResult
     public func appendUserPrompt(
         _ rawPrompt: String,
         id: UUID = UUID(),
         attachments: [AgentArtifactItem] = [],
+        mentions: [AtMentionAttachment] = [],
         timestamp: Date = Date(),
         invokedSlashCommandSlug: String? = nil
     ) -> ConversationMessage? {
@@ -133,6 +134,7 @@ public final class AgentOutputViewModel {
             isStreaming: false,
             timestamp: timestamp,
             attachments: attachments,
+            mentions: mentions,
             invokedSlashCommandSlug: invokedSlashCommandSlug
         )
         messages.append(message)
@@ -417,6 +419,7 @@ public final class AgentOutputViewModel {
             messageID: message.id,
             promptText: message.text,
             attachments: message.attachments,
+            mentions: message.mentions,
             hasFileChangesFromTurnOnward: hasChanges
         )
     }

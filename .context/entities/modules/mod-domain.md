@@ -10,6 +10,7 @@ superseded_by: null
 tags: ["domain-entities", "runtime-contracts", "value-objects", "event-models", "ast-models", "tool-contracts"]
 source_files:
   - "agentic-factory/Domain/Contracts/AgentToolContracts.swift"
+  - "agentic-factory/Domain/Contracts/AtMentionRuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/MCPRuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/RuntimeContracts.swift"
   - "agentic-factory/Domain/Contracts/SessionTelemetryContracts.swift"
@@ -20,6 +21,8 @@ source_files:
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/TechStackDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/ContextGraph/ContextGraphDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/MCP/MCPConnectorDomainModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/AtMentions/AtMentionDomainModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/ComposerTriggerScanner.swift"
   - "agentic-factory/Domain/Models/Runtime/SlashCommands/SlashCommandDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/Telemetry/AgentTelemetryDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/Tools/AgentToolDomainModels.swift"
@@ -46,6 +49,8 @@ source_files:
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
   - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
+  - type: "EXPOSES"
+    target: "contract:runtime.at-mentions"
   - type: "EXPOSES"
     target: "contract:runtime.slash-commands"
   - type: "EXPOSES"

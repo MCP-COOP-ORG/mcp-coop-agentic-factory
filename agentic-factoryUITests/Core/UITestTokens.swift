@@ -48,6 +48,13 @@ enum UITestTokens {
         static let slashPaletteExactRowCapTolerance: Double = 4.0
         static let slashPaletteMaxVisibleRows: Int = 5
 
+        static let atMentionPaletteBottomOffset: Double = 8.0
+        static let atMentionPaletteOffsetTolerance: Double = 6.0
+        static let atMentionPalettePadding: Double = 6.0
+        static let atMentionPaletteTopHeaderBandMaxHeight: Double = 44.0
+        static let atMentionPaletteBottomInsetMaxGap: Double = 10.0
+        static let atMentionPaletteMaxVisibleRows: Int = 5
+
         static let outputVerticalSpacing: Double = 30.0
         static let outputVerticalSpacingTolerance: Double = 8.0
         static let sidebarRowHoverHeightTolerance: Double = 0.5
@@ -165,6 +172,39 @@ enum UITestTokens {
 
         static func workspacePromptSlashPaletteRow(slug: String) -> String {
             "\(workspacePromptSlashPaletteRowPrefix)\(slug)"
+        }
+
+        // MARK: Подсистема @-меншенов и палитра автодополнения (At-Mentions — AC-1..AC-8)
+        static let workspacePromptAtMentionPalette = "workspace.prompt.atMentionPalette"
+        static let workspacePromptAtMentionCategoryBackButton = "workspace.prompt.atMentionPalette.backButton"
+        static let workspacePromptAtMentionCategoryRowPrefix = "workspace.prompt.atMentionPalette.category."
+        static let workspacePromptAtMentionCandidateRowPrefix = "workspace.prompt.atMentionPalette.row."
+        static let workspacePromptAtMentionChipPrefix = "workspace.prompt.atMention.chip."
+        static let workspacePromptAtMentionChipRemovePrefix = "workspace.prompt.atMention.remove."
+        static let workspaceOutputUserMentionChipPrefix = "workspace.output.userMention.chip."
+
+        static func workspacePromptAtMentionCategoryRow(category: String) -> String {
+            "\(workspacePromptAtMentionCategoryRowPrefix)\(category)"
+        }
+
+        static func workspacePromptAtMentionCandidateRow(id: String) -> String {
+            "\(workspacePromptAtMentionCandidateRowPrefix)\(id)"
+        }
+
+        static func workspacePromptAtMentionPaletteRow(id: String) -> String {
+            "\(workspacePromptAtMentionCandidateRowPrefix)\(id)"
+        }
+
+        static func workspacePromptAtMentionChip(id: String) -> String {
+            "\(workspacePromptAtMentionChipPrefix)\(id)"
+        }
+
+        static func workspacePromptAtMentionChipRemoveButton(id: String) -> String {
+            "\(workspacePromptAtMentionChipRemovePrefix)\(id)"
+        }
+
+        static func workspaceOutputUserMentionChip(id: String) -> String {
+            "\(workspaceOutputUserMentionChipPrefix)\(id)"
         }
 
         // MARK: Режимы ввода нижней панели Workspace и Встроенный терминал (Workspace Bottom Input Mode & Terminal)
@@ -543,5 +583,38 @@ enum UITestTokens {
             Follow \(slug) checklist carefully.
             """
         }
+    }
+
+    /// Канонические идентификаторы, префиксы и тестовые строки сценариев @-меншенов (AC-1..AC-8).
+    enum AtMentions {
+        static let leadingAt = "@"
+        static let emailNonTriggerSample = "dev@coop.local"
+        static let backtickNonTriggerSample = "`@explorer`"
+        static let explorerQuery = "@exp"
+        static let explorerTokenWithAt = "@explorer"
+        static let explorerTokenWithSpace = "@explorer "
+        static let explorerInsertionToken = "explorer"
+        static let candidateIDExplorer = "agent:explorer"
+        static let candidateIDImplementer = "agent:implementer"
+        static let candidateIDReviewer = "agent:reviewer"
+
+        static let categorySubagents = "subagents"
+        static let categoryArtifacts = "artifacts"
+        static let categoryMCP = "mcp_resources"
+        static let categoryFilesAndFolders = "files_folders"
+        static let categoryASTSymbols = "ast_symbols"
+        static let categoryContextGraph = "context_graph"
+        static let categoryGit = "git"
+
+        static let allScratchCategories: [String] = [categorySubagents, categoryArtifacts, categoryMCP]
+        static let allProjectCategories: [String] = [
+            categoryFilesAndFolders,
+            categoryASTSymbols,
+            categoryContextGraph,
+            categoryGit,
+            categorySubagents,
+            categoryArtifacts,
+            categoryMCP
+        ]
     }
 }

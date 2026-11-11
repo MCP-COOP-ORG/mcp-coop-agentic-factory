@@ -251,6 +251,7 @@ public actor AgentKernel {
     public func submitUserPrompt(
         _ prompt: String,
         attachments: [AgentArtifactItem] = [],
+        mentions: [AtMentionAttachment] = [],
         slashCommandSlug: String? = nil,
         actorTag: AgentActorTag = .mainAgent,
         activeHookTileIDs: [String] = [],
@@ -295,7 +296,8 @@ public actor AgentKernel {
                 promptPreview: prompt,
                 blobReference: nil,
                 attachments: attachments,
-                slashCommandSlug: slashCommandSlug
+                slashCommandSlug: slashCommandSlug,
+                mentions: mentions
             )
         )
         if !actorTag.isSubAgent {

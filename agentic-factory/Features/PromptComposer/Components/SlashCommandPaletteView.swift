@@ -9,7 +9,7 @@ import SwiftUI
 
 /// Всплывающая вверх карточка автодополнения `/` над карточкой `PromptComposerView` (`AC-3`, `AC-5`).
 /// Отображает отфильтрованный список инженерных команд `[SYS]` и открытых навыков `[SKILL]`
-/// с поддержкой автоматической прокрутки к выбранному элементу при навигации стрелками клавиатуры.
+/// поверх универсального каркаса `PromptAutocompletePaletteScaffoldView`.
 public struct SlashCommandPaletteView: View {
     public let commands: [SlashCommandDescriptor]
     public let selectedIndex: Int
@@ -30,53 +30,25 @@ public struct SlashCommandPaletteView: View {
     public var body: some View {
         let promptMetrics = theme.dimensions.prompt
 
-        VStack(alignment: .leading, spacing: .zero) {
-            // Верхняя строка с подсказкой навигации по клавиатуре
-            headerHintView(promptMetrics: promptMetrics)
-                .fixedSize(horizontal: false, vertical: true)
-
-            AppDivider()
-
-            // Динамическая высота строго по контенту для 1...5 строк; если команд больше 5 — высота ровно в 5 строк и вертикальный скролл
-            if commands.count <= promptMetrics.slashPaletteMaxVisibleRows {
-                commandRowsVStack(items: commands, promptMetrics: promptMetrics)
-            } else {
-                commandRowsVStack(
-                    items: Array(commands.prefix(promptMetrics.slashPaletteMaxVisibleRows)),
-                    promptMetrics: promptMetrics
-                )
-                .hidden()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .overlay {
-                    ScrollViewReader { proxy in
-                        ScrollView(.vertical, showsIndicators: true) {
-                            commandRowsVStack(items: commands, promptMetrics: promptMetrics)
-                        }
-                        .onAppear {
-                            scrollToSelectedCommand(using: proxy, animated: false)
-                        }
-                        .onChange(of: selectedIndex) { _, _ in
-                            scrollToSelectedCommand(using: proxy, animated: true)
-                        }
+        PromptAutocompletePaletteScaffoldView(
+            items: commands,
+            selectedIndex: selectedIndex,
+            maxVisibleRows: promptMetrics.slashPaletteMaxVisibleRows,
+            accessibilityIdentifier: AppAccessibilityIDs.workspacePromptSlashPalette,
+            header: {
+                headerHintView(promptMetrics: promptMetrics)
+            },
+            rowView: { command, _, isSelected in
+                SlashCommandPaletteRowView(
+                    command: command,
+                    isSelected: isSelected,
+                    onSelect: {
+                        onSelect(command)
                     }
-                }
+                )
+                .equatable()
             }
-        }
-        .background(theme.surfaceSidebar)
-        .clipShape(RoundedRectangle(cornerRadius: promptMetrics.cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: promptMetrics.cornerRadius, style: .continuous)
-                .strokeBorder(theme.borderSubtle, lineWidth: theme.dimensions.dividerThickness)
         )
-        .shadow(
-            color: Color.black.opacity(AppAnimations.slashPaletteShadowOpacity),
-            radius: promptMetrics.slashPaletteShadowRadius,
-            x: .zero,
-            y: promptMetrics.slashPaletteShadowYOffset
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptSlashPalette)
     }
 
     // MARK: - Подкомпоненты
@@ -97,41 +69,6 @@ public struct SlashCommandPaletteView: View {
         .padding(.horizontal, promptMetrics.slashPaletteRowHorizontalPadding)
         .padding(.top, promptMetrics.slashPalettePadding)
         .padding(.bottom, promptMetrics.slashPaletteRowSpacing)
-    }
-
-    @ViewBuilder
-    private func commandRowsVStack(
-        items: [SlashCommandDescriptor],
-        promptMetrics: ThemeDimensions.Prompt
-    ) -> some View {
-        VStack(alignment: .leading, spacing: promptMetrics.slashPaletteRowSpacing) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, command in
-                SlashCommandPaletteRowView(
-                    command: command,
-                    isSelected: index == selectedIndex,
-                    onSelect: {
-                        onSelect(command)
-                    }
-                )
-                .equatable()
-                .id(command.id)
-            }
-        }
-        .padding(promptMetrics.slashPalettePadding)
-    }
-
-    private func scrollToSelectedCommand(using proxy: ScrollViewProxy, animated: Bool) {
-        guard commands.indices.contains(selectedIndex) else {
-            return
-        }
-        let targetID = commands[selectedIndex].id
-        if animated {
-            withAnimation(AppAnimations.microInteraction) {
-                proxy.scrollTo(targetID, anchor: .center)
-            }
-        } else {
-            proxy.scrollTo(targetID, anchor: .center)
-        }
     }
 }
 

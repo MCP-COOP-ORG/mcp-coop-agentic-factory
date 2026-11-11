@@ -108,6 +108,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     @ObservationIgnored public var onAgentSelected: ((AgentActorTag) -> Void)?
     /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`, `attachments` — `AC-6`).
     @ObservationIgnored public var onPromptSubmitted: ((AgentActorTag, String, [String], [AgentArtifactItem]) -> Void)?
+    /// Вызывается при отправке промпта с меншенами (`actorTag`, `prompt`, `activeHookTileIDs`, `attachments`, `mentions` — `AC-3, AC-8`).
+    @ObservationIgnored public var onPromptSubmittedWithMentions: ((AgentActorTag, String, [String], [AgentArtifactItem], [AtMentionAttachment]) -> Void)?
     /// Вызывается при запросе прикрепления файлов или изображений (`+ Add Context` — `AC-5`).
     @ObservationIgnored public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     /// Вызывается при удалении пользователем чипа вложения (`×`) до отправки промпта (`AC-6`).
@@ -127,6 +129,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public internal(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
     public internal(set) var harnessCatalog: HarnessCatalogSnapshot = .empty
     public internal(set) var contextGraphSnapshot: ContextGraphSnapshot = .empty
+    public internal(set) var atMentionCatalogSnapshot: AtMentionCatalogSnapshot = .empty
+    let atMentionCatalogProvider: any AtMentionCatalogProviding
     public internal(set) var disabledHarnessIDsByAgent: [String: Set<String>] = [:]
     public var activeModelPopoverModule: AgentModelModuleKind? = nil
 
@@ -250,6 +254,7 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         contextColumnCount: Int = WorkspaceViewModel.defaultContextColumnCount,
         telemetryColumnCount: Int = WorkspaceViewModel.defaultTelemetryColumnCount,
         terminalSessionPool: WorkspaceTerminalSessionPool? = nil,
+        atMentionCatalogProvider: (any AtMentionCatalogProviding)? = nil,
         sessionFactory: ((AgentActorTag, [WorkspaceTopTab], WorkspaceTopTab) -> WorkspaceAgentSession)? = nil,
         onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
         onAgentSelected: ((AgentActorTag) -> Void)? = nil
@@ -299,6 +304,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         )
         self.agentsByTileID = tileMapping
         self.sessionsByAgent = initialSessions
+        self.atMentionCatalogProvider = atMentionCatalogProvider ?? AtMentionCatalogService()
+        self.atMentionCatalogSnapshot = .empty
         self.onTabSelected = onTabSelected
         self.onAgentSelected = onAgentSelected
         self.terminalSessionPool = resolvedTerminalSessionPool
@@ -314,9 +321,16 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
 
         for session in initialSessions.values {
             let existingHandler = session.onPromptSubmitted
+            let existingMentionsHandler = session.onPromptSubmittedWithMentions
             session.onPromptSubmitted = { [weak self, weak session] actorTag, submittedPrompt, attachments in
                 existingHandler?(actorTag, submittedPrompt, attachments)
                 let hookTileIDs = session?.activeHookTileIDs ?? []
+                self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs, attachments)
+            }
+            session.onPromptSubmittedWithMentions = { [weak self, weak session] actorTag, submittedPrompt, attachments, mentions in
+                existingMentionsHandler?(actorTag, submittedPrompt, attachments, mentions)
+                let hookTileIDs = session?.activeHookTileIDs ?? []
+                self?.onPromptSubmittedWithMentions?(actorTag, submittedPrompt, hookTileIDs, attachments, mentions)
                 self?.onPromptSubmitted?(actorTag, submittedPrompt, hookTileIDs, attachments)
             }
             session.onRequestAttachContext = { [weak self] actorTag, mode in

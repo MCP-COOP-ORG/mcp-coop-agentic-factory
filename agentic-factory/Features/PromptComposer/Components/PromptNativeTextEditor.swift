@@ -56,14 +56,23 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     public let placeholderColor: Color
     public let accessibilityID: String
     public let isSlashPaletteVisible: Bool
+    public let isAutocompletePaletteVisible: Bool?
     public let onCaretLocationChange: ((Int, Bool) -> Void)?
     public let onSlashMoveUp: (() -> Void)?
     public let onSlashMoveDown: (() -> Void)?
     public let onSlashConfirmSelection: (() -> Bool)?
     public let onSlashDismiss: (() -> Void)?
+    public let onAutocompleteMoveUp: (() -> Void)?
+    public let onAutocompleteMoveDown: (() -> Void)?
+    public let onAutocompleteConfirmSelection: (() -> Bool)?
+    public let onAutocompleteDismiss: (() -> Void)?
     public let onMeasuredHeightChange: (CGFloat) -> Void
     public let onScrollFadeStateChange: (ScrollEdgeFadeState) -> Void
     public let onSubmit: () -> Void
+
+    var effectivePaletteVisible: Bool {
+        isAutocompletePaletteVisible ?? isSlashPaletteVisible
+    }
 
     public init(
         text: Binding<String>,
@@ -75,11 +84,16 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         placeholderColor: Color,
         accessibilityID: String,
         isSlashPaletteVisible: Bool = false,
+        isAutocompletePaletteVisible: Bool? = nil,
         onCaretLocationChange: ((Int, Bool) -> Void)? = nil,
         onSlashMoveUp: (() -> Void)? = nil,
         onSlashMoveDown: (() -> Void)? = nil,
         onSlashConfirmSelection: (() -> Bool)? = nil,
         onSlashDismiss: (() -> Void)? = nil,
+        onAutocompleteMoveUp: (() -> Void)? = nil,
+        onAutocompleteMoveDown: (() -> Void)? = nil,
+        onAutocompleteConfirmSelection: (() -> Bool)? = nil,
+        onAutocompleteDismiss: (() -> Void)? = nil,
         onMeasuredHeightChange: @escaping (CGFloat) -> Void = { _ in },
         onScrollFadeStateChange: @escaping (ScrollEdgeFadeState) -> Void = { _ in },
         onSubmit: @escaping () -> Void = {}
@@ -93,11 +107,16 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
         self.placeholderColor = placeholderColor
         self.accessibilityID = accessibilityID
         self.isSlashPaletteVisible = isSlashPaletteVisible
+        self.isAutocompletePaletteVisible = isAutocompletePaletteVisible
         self.onCaretLocationChange = onCaretLocationChange
         self.onSlashMoveUp = onSlashMoveUp
         self.onSlashMoveDown = onSlashMoveDown
         self.onSlashConfirmSelection = onSlashConfirmSelection
         self.onSlashDismiss = onSlashDismiss
+        self.onAutocompleteMoveUp = onAutocompleteMoveUp
+        self.onAutocompleteMoveDown = onAutocompleteMoveDown
+        self.onAutocompleteConfirmSelection = onAutocompleteConfirmSelection
+        self.onAutocompleteDismiss = onAutocompleteDismiss
         self.onMeasuredHeightChange = onMeasuredHeightChange
         self.onScrollFadeStateChange = onScrollFadeStateChange
         self.onSubmit = onSubmit
@@ -159,11 +178,17 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             coordinator?.handleEscapeCommand()
         }
         textView.onEscapeIntercept = { [weak coordinator] in
-            guard let coordinator, coordinator.parent.isSlashPaletteVisible else {
+            guard let coordinator, coordinator.parent.effectivePaletteVisible else {
                 return false
             }
-            coordinator.parent.onSlashDismiss?()
-            return true
+            if let onAutocompleteDismiss = coordinator.parent.onAutocompleteDismiss {
+                onAutocompleteDismiss()
+                return true
+            } else if let onSlashDismiss = coordinator.parent.onSlashDismiss {
+                onSlashDismiss()
+                return true
+            }
+            return false
         }
         textView.onFirstResponderChange = { [weak coordinator] becameFirstResponder in
             coordinator?.handleFirstResponderChange(becameFirstResponder)
@@ -188,7 +213,7 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
     public func updateNSView(_ scrollView: PromptAutoGrowingScrollView, context: Context) {
         context.coordinator.parent = self
         scrollView.metrics = metrics
-        scrollView.suppressOutsideClickBlur = isSlashPaletteVisible
+        scrollView.suppressOutsideClickBlur = effectivePaletteVisible
 
         guard let textView = context.coordinator.textView else {
             return
@@ -336,31 +361,54 @@ public struct PromptNativeTextEditor: NSViewRepresentable {
             _ textView: NSTextView,
             doCommandBy commandSelector: Selector
         ) -> Bool {
-            if parent.isSlashPaletteVisible {
+            if parent.effectivePaletteVisible {
                 if commandSelector == #selector(NSResponder.moveUp(_:)) {
-                    parent.onSlashMoveUp?()
-                    return true
+                    if let onAutocompleteMoveUp = parent.onAutocompleteMoveUp {
+                        onAutocompleteMoveUp()
+                        return true
+                    } else if let onSlashMoveUp = parent.onSlashMoveUp {
+                        onSlashMoveUp()
+                        return true
+                    }
                 }
                 if commandSelector == #selector(NSResponder.moveDown(_:)) {
-                    parent.onSlashMoveDown?()
-                    return true
+                    if let onAutocompleteMoveDown = parent.onAutocompleteMoveDown {
+                        onAutocompleteMoveDown()
+                        return true
+                    } else if let onSlashMoveDown = parent.onSlashMoveDown {
+                        onSlashMoveDown()
+                        return true
+                    }
                 }
                 if commandSelector == #selector(NSResponder.insertTab(_:)) {
-                    if parent.onSlashConfirmSelection?() == true {
+                    if let onAutocompleteConfirmSelection = parent.onAutocompleteConfirmSelection {
+                        if onAutocompleteConfirmSelection() {
+                            return true
+                        }
+                    } else if parent.onSlashConfirmSelection?() == true {
                         return true
                     }
                 }
                 if commandSelector == #selector(NSResponder.insertNewline(_:)) {
                     let flags = NSApp.currentEvent?.modifierFlags ?? []
                     if !flags.contains(.shift) && !flags.contains(.option) {
-                        if parent.onSlashConfirmSelection?() == true {
+                        if let onAutocompleteConfirmSelection = parent.onAutocompleteConfirmSelection {
+                            if onAutocompleteConfirmSelection() {
+                                return true
+                            }
+                        } else if parent.onSlashConfirmSelection?() == true {
                             return true
                         }
                     }
                 }
                 if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-                    parent.onSlashDismiss?()
-                    return true
+                    if let onAutocompleteDismiss = parent.onAutocompleteDismiss {
+                        onAutocompleteDismiss()
+                        return true
+                    } else if let onSlashDismiss = parent.onSlashDismiss {
+                        onSlashDismiss()
+                        return true
+                    }
                 }
             }
 

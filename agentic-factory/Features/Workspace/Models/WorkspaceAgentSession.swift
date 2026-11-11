@@ -26,6 +26,7 @@ public final class WorkspaceAgentSession: Identifiable {
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
     @ObservationIgnored public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
+    @ObservationIgnored public var onPromptSubmittedWithMentions: ((AgentActorTag, String, [AgentArtifactItem], [AtMentionAttachment]) -> Void)?
     @ObservationIgnored public var onStopRequested: ((AgentActorTag) -> Void)?
     @ObservationIgnored public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     @ObservationIgnored public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
@@ -62,7 +63,8 @@ public final class WorkspaceAgentSession: Identifiable {
         promptComposerViewModel: PromptComposerViewModel? = nil,
         telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil,
         onTabSelected: ((WorkspaceTopTab) -> Void)? = nil,
-        onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)? = nil
+        onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)? = nil,
+        onPromptSubmittedWithMentions: ((AgentActorTag, String, [AgentArtifactItem], [AtMentionAttachment]) -> Void)? = nil
     ) {
         self.actorTag = actorTag
         self.tabState = SegmentedTabState(
@@ -80,11 +82,14 @@ public final class WorkspaceAgentSession: Identifiable {
         self.outputViewModel = resolvedOutputViewModel
         self.promptComposerViewModel = resolvedPromptComposerViewModel
         self.onPromptSubmitted = onPromptSubmitted
+        self.onPromptSubmittedWithMentions = onPromptSubmittedWithMentions
 
         let existingSubmitHandler = resolvedPromptComposerViewModel.onSubmitPrompt
         resolvedPromptComposerViewModel.onSubmitPrompt = { [weak self, weak resolvedOutputViewModel, weak resolvedPromptComposerViewModel] submittedPrompt in
             let submittedAttachments = resolvedPromptComposerViewModel?.pendingAttachments ?? []
+            let submittedMentions = resolvedPromptComposerViewModel?.pendingMentions ?? []
             resolvedPromptComposerViewModel?.clearPendingAttachments()
+            resolvedPromptComposerViewModel?.clearPendingMentions()
 
             let availableCommands = resolvedPromptComposerViewModel?.availableSlashCommands ?? []
             let matchedSlug = SlashCommandInputParser.extractExplicitCommand(
@@ -95,10 +100,12 @@ public final class WorkspaceAgentSession: Identifiable {
             resolvedOutputViewModel?.appendUserPrompt(
                 submittedPrompt,
                 attachments: submittedAttachments,
+                mentions: submittedMentions,
                 invokedSlashCommandSlug: matchedSlug
             )
             existingSubmitHandler?(submittedPrompt)
             if let self {
+                self.onPromptSubmittedWithMentions?(self.actorTag, submittedPrompt, submittedAttachments, submittedMentions)
                 self.onPromptSubmitted?(self.actorTag, submittedPrompt, submittedAttachments)
             }
         }
@@ -125,6 +132,10 @@ public final class WorkspaceAgentSession: Identifiable {
             resolvedPromptComposerViewModel?.clearPendingAttachments()
             if !undoState.attachments.isEmpty {
                 resolvedPromptComposerViewModel?.appendPendingAttachments(undoState.attachments)
+            }
+            resolvedPromptComposerViewModel?.clearPendingMentions()
+            if !undoState.mentions.isEmpty {
+                resolvedPromptComposerViewModel?.restorePendingMentions(undoState.mentions)
             }
             existingUndoHandler?(undoState)
             if let self {

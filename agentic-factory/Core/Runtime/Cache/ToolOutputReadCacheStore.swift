@@ -100,6 +100,42 @@ nonisolated public final class ToolOutputReadCacheStore: Sendable {
         }
     }
 
+    /// Предварительно прогревает детерминированный SHA-256 кэш операций чтения для инжектированных At-Mentions (Контур #4 — AC-4).
+    /// Записывает свежий дайджест содержимого без инкремента `pendingHitsCount`, чтобы последующие вызовы `read_file`
+    /// или `query_context` в указанных ветках получали мгновенный компактный кэш-стаб.
+    public func seedPreloadedRead(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        moduleKinds: [AgentModelModuleKind] = AgentModelModuleKind.allCases,
+        toolName: String,
+        targetKey: String,
+        content: String,
+        fileModificationGuardSHA256: String? = nil
+    ) {
+        let contentSHA256: String
+        if let guardSHA = fileModificationGuardSHA256, !guardSHA.isEmpty {
+            if guardSHA.count == AgentCacheTokens.sha256HexLength && guardSHA.allSatisfy(\.isHexDigit) {
+                contentSHA256 = guardSHA.lowercased()
+            } else {
+                contentSHA256 = LLMPromptCacheWirePolicy.sha256Hex(guardSHA)
+            }
+        } else {
+            contentSHA256 = LLMPromptCacheWirePolicy.sha256Hex(content)
+        }
+        let shortHash = String(contentSHA256.prefix(AgentCacheTokens.shortHashPrefixLength))
+        let entryKey = CacheEntryKey(toolName: toolName, targetKey: targetKey)
+
+        state.withLock { branches in
+            for moduleKind in moduleKinds {
+                let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+                var branch = branches[branchKey] ?? BranchReadCacheState()
+                let stepIndex = max(1, branch.currentStepIndex)
+                branch.entries[entryKey] = CacheEntryValue(stepIndex: stepIndex, contentSHA256: contentSHA256, shortHash: shortHash)
+                branches[branchKey] = branch
+            }
+        }
+    }
+
     /// Инвалидирует записи `read_file` для указанного файла и все записи `query_context` (так как AST мог измениться).
     public func invalidateFile(sessionID: UUID, relativePath: String) {
         let normalized = Self.normalizeRelativePath(relativePath)

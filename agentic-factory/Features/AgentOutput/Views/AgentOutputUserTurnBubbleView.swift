@@ -2,9 +2,10 @@
 //  AgentOutputUserTurnBubbleView.swift
 //  MCP Coop: Agentic Factory
 //  Features/AgentOutput/Views
-//  Адаптивный баббл сообщения пользователя (50% ↔ 80%) с чипами контекста, затуханием и ховер-панелью действий (AC-1, AC-2 / Zero Magic / SRP)
+//  Адаптивный баббл сообщения пользователя (50% ↔ 80%) с чипами меншенов и вложений, акцентной подсветкой @токенов и ховер-панелью действий (AC-1, AC-2, AC-8 / Zero Magic / SRP)
 //
 
+import Foundation
 import SwiftUI
 
 /// Правосторонний адаптивный баббл сообщения пользователя (AC-1, AC-2).
@@ -96,9 +97,19 @@ public struct AgentOutputUserTurnBubbleView: View {
                     .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputUserSlashBadge(id: message.id.uuidString))
             }
 
-            if !message.attachments.isEmpty {
+            if !message.mentions.isEmpty || !message.attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: dimensions.prompt.attachmentChipItemSpacing) {
+                        ForEach(message.mentions) { mention in
+                            AppAttachmentChipView(
+                                mention: mention,
+                                isOutputBubbleChip: true,
+                                onRemove: nil,
+                                onRevealInFinder: onRevealAttachmentInFinder,
+                                onCopyPath: onCopyAttachmentPath
+                            )
+                        }
+
                         ForEach(message.attachments) { item in
                             AppAttachmentChipView(
                                 item: item,
@@ -151,7 +162,7 @@ public struct AgentOutputUserTurnBubbleView: View {
 
     @ViewBuilder
     private func textWithOptionalFade(dimensions: ThemeDimensions) -> some View {
-        let textContent = Text(message.text)
+        let textContent = Text(highlightedPromptText)
             .font(theme.typography.body)
             .foregroundStyle(theme.textPrimary)
             .lineSpacing(dimensions.workspace.outputLineSpacing)
@@ -173,6 +184,26 @@ public struct AgentOutputUserTurnBubbleView: View {
         } else {
             textContent
         }
+    }
+
+    /// Формирует стилизованный `AttributedString` с акцентной моноширинной подсветкой всех валидных `@`-токенов (AC-8).
+    private var highlightedPromptText: AttributedString {
+        let rawText = message.text
+        var attributed = AttributedString(rawText)
+        let matches = AtMentionTokens.extractStandaloneMentions(in: rawText)
+        guard !matches.isEmpty else { return attributed }
+
+        for match in matches {
+            guard
+                let lowerBound = AttributedString.Index(match.tokenRange.lowerBound, within: attributed),
+                let upperBound = AttributedString.Index(match.tokenRange.upperBound, within: attributed)
+            else {
+                continue
+            }
+            attributed[lowerBound..<upperBound].foregroundColor = theme.accentTeal
+            attributed[lowerBound..<upperBound].font = theme.typography.body.monospaced().weight(.semibold)
+        }
+        return attributed
     }
 
     @ViewBuilder

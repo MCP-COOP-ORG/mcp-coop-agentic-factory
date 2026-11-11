@@ -101,78 +101,24 @@ nonisolated public enum SlashCommandTokens: Sendable {
         in text: String,
         caretUTF16Offset: Int? = nil
     ) -> ActiveSlashAutocompleteMatch? {
-        guard !text.isEmpty else {
+        guard let match = ComposerTriggerScanner.activeMatch(
+            in: text,
+            caretUTF16Offset: caretUTF16Offset,
+            triggerCharacter: leadingSlashCharacter,
+            isValidQueryCharacter: isValidAutocompleteQueryCharacter
+        ) else {
             return nil
         }
-        let caretIndex = resolveCharacterBoundaryIndex(in: text, caretUTF16Offset: caretUTF16Offset)
-
-        // Не открываем палитру внутри инлайн- или блочного кода (`...`)
-        var backtickCount = 0
-        for character in text[..<caretIndex] where character == backtickCharacter {
-            backtickCount += 1
-        }
-        guard backtickCount.isMultiple(of: 2) else {
-            return nil
-        }
-
-        // Ищем начало текущего слова слева от курсора до начала текста или первого пробела/переноса строки
-        var wordStart = caretIndex
-        while wordStart > text.startIndex {
-            let previousIndex = text.index(before: wordStart)
-            let previousChar = text[previousIndex]
-            if previousChar.isWhitespace || previousChar.isNewline {
-                break
-            }
-            wordStart = previousIndex
-        }
-
-        // Токен обязан начинаться с `/` (в самом начале сообщения или сразу после пробельного разделителя)
-        guard wordStart < caretIndex, text[wordStart] == leadingSlashCharacter else {
-            return nil
-        }
-
-        // Расширяем правую границу слова до следующего пробела/переноса строки на случай правки внутри слова
-        var wordEnd = caretIndex
-        while wordEnd < text.endIndex {
-            let currentChar = text[wordEnd]
-            if currentChar.isWhitespace || currentChar.isNewline {
-                break
-            }
-            wordEnd = text.index(after: wordEnd)
-        }
-
-        let afterSlashStart = text.index(after: wordStart)
-        let fullAfterSlash = text[afterSlashStart..<wordEnd]
-        guard fullAfterSlash.allSatisfy(isValidAutocompleteQueryCharacter) else {
-            return nil
-        }
-
-        let querySlice = text[afterSlashStart..<caretIndex]
-        let slashUTF16Location = wordStart.utf16Offset(in: text)
         return ActiveSlashAutocompleteMatch(
-            tokenRange: wordStart..<wordEnd,
-            query: String(querySlice),
-            slashUTF16Location: slashUTF16Location
+            tokenRange: match.tokenRange,
+            query: match.query,
+            slashUTF16Location: match.triggerUTF16Location
         )
     }
 
-    private static func resolveCharacterBoundaryIndex(in text: String, caretUTF16Offset: Int?) -> String.Index {
-        guard let rawOffset = caretUTF16Offset else {
-            return text.endIndex
-        }
-        let utf16View = text.utf16
-        let clampedOffset = min(max(0, rawOffset), utf16View.count)
-        let utf16Index = utf16View.index(utf16View.startIndex, offsetBy: clampedOffset)
-        if let exactIndex = utf16Index.samePosition(in: text) {
-            return exactIndex
-        }
-        if utf16Index > utf16View.startIndex {
-            let previousUTF16 = utf16View.index(before: utf16Index)
-            if let alignedIndex = previousUTF16.samePosition(in: text) {
-                return alignedIndex
-            }
-        }
-        return text.endIndex
+    /// Безопасно сопоставляет UTF-16 смещение каретки с границей символа (делегируется в `ComposerTriggerScanner` — `100% DRY`).
+    public static func resolveCharacterBoundaryIndex(in text: String, caretUTF16Offset: Int?) -> String.Index {
+        ComposerTriggerScanner.resolveCharacterBoundaryIndex(in: text, caretUTF16Offset: caretUTF16Offset)
     }
 }
 

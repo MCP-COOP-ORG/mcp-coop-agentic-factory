@@ -5,16 +5,19 @@ title: "Focus & Accessibility Tokens"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["focused-values", "accessibility-ids", "keyboard-shortcuts", "responder-chain"]
 source_files:
   - "agentic-factory/Core/Navigation/AppFocusedValues.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+AtMentions.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+MCPConnectors.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+ModelsRateLimit.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+SlashCommands.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.at-mentions"
   - type: "IMPLEMENTS"
     target: "contract:runtime.slash-commands"
   - type: "EXPOSES"

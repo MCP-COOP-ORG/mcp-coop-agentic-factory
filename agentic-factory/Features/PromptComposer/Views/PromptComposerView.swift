@@ -39,11 +39,15 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
 
     public var body: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.workspacePromptControlsSpacing) {
-            // 0. Верхняя лента прикреплённых файлов контекста (+ Add Context Chips Bar)
-            if !viewModel.pendingAttachments.isEmpty {
+            // 0. Верхняя лента прикреплённых меншенов и файлов контекста (+ Add Context Chips Bar)
+            if !viewModel.pendingMentions.isEmpty || !viewModel.pendingAttachments.isEmpty {
                 PromptAttachmentChipsBarView(
+                    mentions: viewModel.pendingMentions,
                     items: viewModel.pendingAttachments,
-                    onRemove: { item in
+                    onRemoveMention: { mention in
+                        viewModel.removePendingMention(id: mention.id)
+                    },
+                    onRemoveItem: { item in
                         viewModel.removePendingAttachment(id: item.id)
                     }
                 )
@@ -60,6 +64,7 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                 placeholderColor: theme.textMuted,
                 accessibilityID: AppAccessibilityIDs.workspacePromptInput,
                 isSlashPaletteVisible: viewModel.isSlashPalettePresented,
+                isAutocompletePaletteVisible: viewModel.isAnyAutocompletePalettePresented,
                 onCaretLocationChange: { location, forUpcomingTextChange in
                     viewModel.updateCaretUTF16Offset(location, forUpcomingTextChange: forUpcomingTextChange)
                 },
@@ -74,6 +79,18 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                 },
                 onSlashDismiss: {
                     viewModel.dismissSlashPalette()
+                },
+                onAutocompleteMoveUp: {
+                    viewModel.moveAutocompleteSelectionUp()
+                },
+                onAutocompleteMoveDown: {
+                    viewModel.moveAutocompleteSelectionDown()
+                },
+                onAutocompleteConfirmSelection: {
+                    viewModel.confirmAutocompleteSelection()
+                },
+                onAutocompleteDismiss: {
+                    viewModel.dismissAutocompletePalette()
                 },
                 onMeasuredHeightChange: { newTextHeight in
                     viewModel.updateMeasuredTextHeight(
@@ -93,7 +110,7 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                 fadeHeight: theme.dimensions.workspacePromptScrollFadeHeight
             )
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.top, viewModel.pendingAttachments.isEmpty ? theme.dimensions.workspacePromptTopPadding : theme.dimensions.prompt.attachmentChipVerticalPadding)
+            .padding(.top, (viewModel.pendingAttachments.isEmpty && viewModel.pendingMentions.isEmpty) ? theme.dimensions.workspacePromptTopPadding : theme.dimensions.prompt.attachmentChipVerticalPadding)
             .padding(.horizontal, theme.dimensions.workspacePromptHorizontalPadding)
 
             // 2. Нижний блок: панель управления с круглыми кнопками голосового ввода и отправки/остановки в правом нижнем углу
@@ -151,30 +168,54 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
 
 // MARK: - Вспомогательные компоненты плашек контекста (+ Add Context Chips)
 
-/// Горизонтальная прокручиваемая лента плашек прикреплённых файлов контекста (`Chips Bar`) над полем ввода промпта.
+/// Горизонтальная прокручиваемая лента плашек прикреплённых меншенов и файлов контекста (`Chips Bar`) над полем ввода промпта.
 public struct PromptAttachmentChipsBarView: View {
+    public let mentions: [AtMentionAttachment]
     public let items: [AgentArtifactItem]
-    public let onRemove: (AgentArtifactItem) -> Void
+    public let onRemoveMention: ((AtMentionAttachment) -> Void)?
+    public let onRemoveItem: ((AgentArtifactItem) -> Void)?
 
     @Environment(\.theme) private var theme
 
     public init(
+        mentions: [AtMentionAttachment] = [],
+        items: [AgentArtifactItem] = [],
+        onRemoveMention: ((AtMentionAttachment) -> Void)? = nil,
+        onRemoveItem: ((AgentArtifactItem) -> Void)? = nil
+    ) {
+        self.mentions = mentions
+        self.items = items
+        self.onRemoveMention = onRemoveMention
+        self.onRemoveItem = onRemoveItem
+    }
+
+    /// Инициализатор обратной совместимости для списков файлов контекста.
+    public init(
         items: [AgentArtifactItem],
         onRemove: @escaping (AgentArtifactItem) -> Void
     ) {
-        self.items = items
-        self.onRemove = onRemove
+        self.init(
+            mentions: [],
+            items: items,
+            onRemoveMention: nil,
+            onRemoveItem: onRemove
+        )
     }
 
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: theme.dimensions.prompt.attachmentChipItemSpacing) {
+                ForEach(mentions) { mention in
+                    AppAttachmentChipView(
+                        mention: mention,
+                        onRemove: onRemoveMention.map { handler in { handler(mention) } }
+                    )
+                }
+
                 ForEach(items) { item in
                     PromptAttachmentChipView(
                         item: item,
-                        onRemove: {
-                            onRemove(item)
-                        }
+                        onRemove: onRemoveItem.map { handler in { handler(item) } }
                     )
                 }
             }

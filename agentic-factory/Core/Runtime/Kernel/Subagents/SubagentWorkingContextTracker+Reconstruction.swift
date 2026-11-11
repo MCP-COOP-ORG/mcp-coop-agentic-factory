@@ -55,7 +55,7 @@ nonisolated extension SubagentWorkingContextTracker {
                         }
                     }
 
-                case let .userPromptSubmitted(preview, _, _, _):
+                case let .userPromptSubmitted(preview, _, _, _, _):
                     hasMeaningfulActivity = true
                     if state.activeBrief == nil {
                         state.activeBrief = preview

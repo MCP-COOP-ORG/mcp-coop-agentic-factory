@@ -17,6 +17,8 @@ source_files:
   - "agentic-factory/Core/Theme/Themes/WarmGraphiteTheme.swift"
 relations:
   - type: "IMPLEMENTS"
+    target: "contract:runtime.at-mentions"
+  - type: "IMPLEMENTS"
     target: "contract:runtime.slash-commands"
   - type: "EXPOSES"
     target: "contract:theme.palette"

@@ -37,6 +37,8 @@ source_files:
   - "agentic-factory/Core/Components/SidebarActionRowButton.swift"
 relations:
   - type: "IMPLEMENTS"
+    target: "contract:runtime.at-mentions"
+  - type: "IMPLEMENTS"
     target: "contract:runtime.slash-commands"
   - type: "IMPLEMENTS"
     target: "contract:theme.palette"

@@ -311,6 +311,23 @@ public struct ThemeDimensions: Sendable {
         public let slashPaletteShadowRadius: CGFloat = 14
         public let slashPaletteShadowYOffset: CGFloat = 6
 
+        // Метрики всплывающей палитры @-меншенов и чипов над PromptComposerView (AC-2, AC-3)
+        public let atMentionPaletteMaxVisibleRows: Int = 5
+        public let atMentionPaletteBottomOffset: CGFloat = 8
+        public let atMentionPalettePadding: CGFloat = 6
+        public let atMentionPaletteRowHorizontalPadding: CGFloat = 10
+        public let atMentionPaletteRowVerticalPadding: CGFloat = 7
+        public let atMentionPaletteRowCornerRadius: CGFloat = 8
+        public let atMentionPaletteRowSpacing: CGFloat = 2
+        public let atMentionPaletteIconWidth: CGFloat = 18
+        public let atMentionPaletteShadowRadius: CGFloat = 14
+        public let atMentionPaletteShadowYOffset: CGFloat = 6
+        public let atMentionPaletteCategoryHeaderSpacing: CGFloat = 6
+        public let atMentionPaletteBackButtonSize: CGFloat = 18
+        public let atMentionChipBadgeHorizontalPadding: CGFloat = 4
+        public let atMentionChipBadgeVerticalPadding: CGFloat = 1
+        public let atMentionChipBadgeCornerRadius: CGFloat = 4
+
         nonisolated public var reservedChromeHeight: CGFloat {
             topPadding + bottomPadding + controlsSpacing + sendButtonSize
         }
@@ -620,6 +637,89 @@ public extension ThemePalette {
             return statusInfo
         case .disconnected:
             return textMuted
+        }
+    }
+
+    /// Возвращает семантический акцентный цвет для бейджа @-меншена (`100% DRY` — AC-2, AC-3).
+    func atMentionBadgeColor(for badge: AtMentionBadgeKind) -> Color {
+        badge.accentColor(in: self)
+    }
+
+    /// Возвращает семантический акцентный цвет для категории @-меншена (`100% DRY` — AC-1, AC-2).
+    func atMentionCategoryColor(for category: AtMentionCategoryKind) -> Color {
+        category.accentColor(in: self)
+    }
+}
+
+// MARK: - Презентационные расширения для контуров и бейджей @-меншенов (Zero Magic / AC-1..AC-3)
+
+extension AtMentionCategoryKind {
+    /// Системная иконка SF Symbols для категории контура.
+    public var systemImage: String {
+        switch self {
+        case .filesAndFolders:
+            return AppSymbols.atMentionCategoryFilesAndFolders
+        case .astSymbols:
+            return AppSymbols.atMentionCategorySymbols
+        case .contextGraph:
+            return AppSymbols.atMentionCategoryContext
+        case .git:
+            return AppSymbols.atMentionCategoryGit
+        case .subagents:
+            return AppSymbols.atMentionCategorySubagents
+        case .artifacts:
+            return AppSymbols.atMentionCategoryArtifacts
+        case .mcpResources:
+            return AppSymbols.atMentionCategoryMCP
+        }
+    }
+
+    /// Семантический акцентный цвет категории из активной темы оформления.
+    public func accentColor(in theme: any ThemePalette) -> Color {
+        defaultBadge.accentColor(in: theme)
+    }
+}
+
+extension AtMentionBadgeKind {
+    /// Системная иконка SF Symbols для визуального бейджа контура.
+    public var systemImage: String {
+        switch self {
+        case .file:
+            return AppSymbols.atMentionBadgeFile
+        case .directory:
+            return AppSymbols.atMentionBadgeDirectory
+        case .symbol:
+            return AppSymbols.atMentionBadgeSymbol
+        case .contextNode:
+            return AppSymbols.atMentionBadgeContextNode
+        case .git:
+            return AppSymbols.atMentionBadgeGit
+        case .subagent:
+            return AppSymbols.atMentionBadgeSubagent
+        case .artifact:
+            return AppSymbols.atMentionBadgeArtifact
+        case .mcpResource:
+            return AppSymbols.atMentionBadgeMCP
+        }
+    }
+
+    /// Семантический акцентный цвет бейджа из активной темы оформления (Zero Hardcoded Colors).
+    public func accentColor(in theme: any ThemePalette) -> Color {
+        switch self {
+        case .file, .directory:
+            return theme.statusInfo
+        case .symbol:
+            return theme.accentViolet
+        case .contextNode:
+            return theme.accentTeal
+        case .git:
+            return theme.statusWarning
+        case .subagent:
+            return theme.accentViolet
+        case .artifact:
+            return theme.statusSuccess
+        case .mcpResource:
+            return theme.accentTeal
         }
     }
 }

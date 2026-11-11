@@ -113,6 +113,7 @@ nonisolated public struct ConversationUndoConfirmationState: Sendable, Equatable
     public let messageID: UUID
     public let promptText: String
     public let attachments: [AgentArtifactItem]
+    public let mentions: [AtMentionAttachment]
     public let hasFileChangesFromTurnOnward: Bool
     public var revertFileChanges: Bool
 
@@ -120,12 +121,14 @@ nonisolated public struct ConversationUndoConfirmationState: Sendable, Equatable
         messageID: UUID,
         promptText: String,
         attachments: [AgentArtifactItem] = [],
+        mentions: [AtMentionAttachment] = [],
         hasFileChangesFromTurnOnward: Bool,
         revertFileChanges: Bool? = nil
     ) {
         self.messageID = messageID
         self.promptText = promptText
         self.attachments = attachments
+        self.mentions = mentions
         self.hasFileChangesFromTurnOnward = hasFileChangesFromTurnOnward
         self.revertFileChanges = revertFileChanges ?? hasFileChangesFromTurnOnward
     }
@@ -158,6 +161,7 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
     public var isStreaming: Bool
     public var timestamp: Date
     public var attachments: [AgentArtifactItem]
+    public var mentions: [AtMentionAttachment]
     public var externalHookSteps: [ConversationAgentStepItem]
     public var executionSteps: [ConversationAgentStepItem]
     public var totalWorkedDurationMilliseconds: Int?
@@ -174,6 +178,7 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         case isStreaming
         case timestamp
         case attachments
+        case mentions
         case externalHookSteps
         case executionSteps
         case totalWorkedDurationMilliseconds
@@ -191,6 +196,7 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         isStreaming: Bool = false,
         timestamp: Date = Date(),
         attachments: [AgentArtifactItem] = [],
+        mentions: [AtMentionAttachment] = [],
         externalHookSteps: [ConversationAgentStepItem] = [],
         executionSteps: [ConversationAgentStepItem] = [],
         totalWorkedDurationMilliseconds: Int? = nil,
@@ -206,6 +212,7 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         self.isStreaming = isStreaming
         self.timestamp = timestamp
         self.attachments = attachments
+        self.mentions = mentions
         self.externalHookSteps = externalHookSteps
         self.executionSteps = executionSteps
         self.totalWorkedDurationMilliseconds = totalWorkedDurationMilliseconds
@@ -224,6 +231,7 @@ nonisolated public struct ConversationMessage: Identifiable, Sendable, Equatable
         self.isStreaming = try container.decodeIfPresent(Bool.self, forKey: .isStreaming) ?? false
         self.timestamp = try container.decode(Date.self, forKey: .timestamp)
         self.attachments = try container.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
+        self.mentions = try container.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
         self.externalHookSteps = try container.decodeIfPresent([ConversationAgentStepItem].self, forKey: .externalHookSteps) ?? []
         self.executionSteps = try container.decodeIfPresent([ConversationAgentStepItem].self, forKey: .executionSteps) ?? []
         self.totalWorkedDurationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .totalWorkedDurationMilliseconds)

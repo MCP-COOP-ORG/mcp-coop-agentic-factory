@@ -10,17 +10,12 @@ import Foundation
 import Observation
 
 /// Изолированная модель состояния модуля ввода промпта агента (`Features.PromptComposer`).
-/// Отвечает исключительно за состояние текста промпта, потоковый голосовой ввод через `SpeechTranscribing`,
+/// Отвечает за состояние текста промпта, потоковый голосовой ввод через `SpeechTranscribing`,
 /// фокус, состояние градиентной маски скролла (`scrollFadeState`), валидацию доступности отправки
 /// и вычисление динамической высоты карточки от `100pt` (`workspacePromptMinHeight`) до `180pt` (`workspacePromptMaxHeight`).
 @Observable
 @MainActor
 public final class PromptComposerViewModel {
-    private struct DismissedSlashState: Equatable {
-        let slashUTF16Location: Int
-        let query: String
-    }
-
     /// Текст промпта, введённый пользователем (с клавиатуры и/или голосом).
     public var promptText: String {
         didSet {
@@ -31,7 +26,7 @@ public final class PromptComposerViewModel {
             }
             if promptText != oldValue {
                 onPromptTextChanged?(promptText)
-                handlePromptTextChangeForSlashPalette(oldValue: oldValue)
+                handlePromptTextChangeForPalettes(oldValue: oldValue)
             }
         }
     }
@@ -40,28 +35,60 @@ public final class PromptComposerViewModel {
     public private(set) var caretUTF16Offset: Int? = nil
 
     @ObservationIgnored private var preserveCaretOnNextTextSet: Bool = false
+    @ObservationIgnored private var isSubmittingPrompt: Bool = false
 
     /// Опциональный колбэк, вызываемый при любом изменении черновика текста промпта для сохранения в слепок чата (`AC-3`).
     @ObservationIgnored public var onPromptTextChanged: ((String) -> Void)?
 
+    // MARK: - Контроллер палитр автодополнения (/ и @)
+
+    let autocompleteController: PromptComposerAutocompleteController
+
     /// Доступные в текущей рабочей области Slash-команды (`SystemHarness` [SYS] + активные `SKILL.md` [SKILL] — `AC-1..AC-3`).
-    public var availableSlashCommands: [SlashCommandDescriptor] = [] {
-        didSet {
-            clampSlashSelectionIndex()
+    public var availableSlashCommands: [SlashCommandDescriptor] {
+        get { autocompleteController.availableSlashCommands }
+        set {
+            autocompleteController.availableSlashCommands = newValue
+            autocompleteController.handleTextOrCaretChange(
+                promptText: promptText,
+                caretUTF16Offset: caretUTF16Offset,
+                isSubmittingPrompt: isSubmittingPrompt
+            )
+            syncStateFromAutocompleteController()
         }
     }
+
+    /// Индекс выбранного элемента в палитре автодополнения `/`.
+    public private(set) var selectedSlashCommandIndex: Int = 0
+
+    /// Актуальный снимок каталога @-меншенов всех 7 контуров (`AC-1, AC-2`).
+    public var atMentionCatalogSnapshot: AtMentionCatalogSnapshot {
+        get { autocompleteController.catalogSnapshot }
+        set {
+            autocompleteController.catalogSnapshot = newValue
+            autocompleteController.handleTextOrCaretChange(
+                promptText: promptText,
+                caretUTF16Offset: caretUTF16Offset,
+                isSubmittingPrompt: isSubmittingPrompt
+            )
+            syncStateFromAutocompleteController()
+        }
+    }
+
+    /// Прикреплённые @-меншены текущего промпта, синхронизированные с текстом (`AC-3`).
+    public private(set) var pendingMentions: [AtMentionAttachment] = []
+
+    /// Индекс выбранного элемента в палитре автодополнения `@`.
+    public private(set) var selectedAtMentionIndex: Int = 0
+
+    /// Выбранная категория контура в палитре `@` (`nil` означает корневой режим категорий/поиска).
+    public private(set) var selectedAtMentionCategory: AtMentionCategoryKind? = nil
 
     /// Персистентное состояние активного липкого режима (`Sticky Read-Only`), удерживаемого для текущей сессии (`AC-5`).
     public var activeStickySlashMode: SessionStickySlashMode? = nil
 
     /// Опциональный колбэк снятия активного липкого режима пользователем (`×`).
     @ObservationIgnored public var onDismissStickySlashMode: (() -> Void)?
-
-    /// Индекс выбранного элемента в палитре автодополнения `/`.
-    public private(set) var selectedSlashCommandIndex: Int = 0
-
-    /// Запомненная позиция и запрос токена `/`, для которого палитра была явно скрыта клавишей Esc.
-    private var dismissedSlashState: DismissedSlashState? = nil
 
     /// Очередь артефактов и файлов, прикреплённых пользователем к текущему черновику промпта (`+ Add Context` — `AC-5`, `AC-7`).
     public private(set) var pendingAttachments: [AgentArtifactItem] = []
@@ -96,9 +123,9 @@ public final class PromptComposerViewModel {
     /// Опциональный колбэк, вызываемый при нажатии кнопки голосового ввода.
     @ObservationIgnored public var onVoiceInputTriggered: (() -> Void)?
 
-    /// Показывает, активна ли кнопка отправки (активна, когда в поле есть непробельный символ или прикреплено вложение, и не идёт генерация ответа).
+    /// Показывает, активна ли кнопка отправки (активна, когда в поле есть непробельный символ или прикреплено вложение/меншен, и не идёт генерация ответа).
     public var canSendPrompt: Bool {
-        (promptText.trimmedNonEmpty != nil || !pendingAttachments.isEmpty) && !isGeneratingResponse
+        (promptText.trimmedNonEmpty != nil || !pendingAttachments.isEmpty || !pendingMentions.isEmpty) && !isGeneratingResponse
     }
 
     private let speechTranscriber: any SpeechTranscribing
@@ -115,6 +142,7 @@ public final class PromptComposerViewModel {
         onSubmitPrompt: ((String) -> Void)? = nil,
         onVoiceInputTriggered: (() -> Void)? = nil
     ) {
+        self.autocompleteController = PromptComposerAutocompleteController()
         self.promptText = initialPromptText
         self.speechTranscriber = speechTranscriber ?? SpeechAnalyzerService.shared
         self.localeProvider = localeProvider ?? {
@@ -158,7 +186,7 @@ public final class PromptComposerViewModel {
         }
     }
 
-    /// Обрабатывает нажатие кнопки отправки промпта: автоматически завершает запись голоса, уведомляет подписчика и очищает поле ввода и очередь вложений.
+    /// Обрабатывает нажатие кнопки отправки промпта: автоматически завершает запись голоса, уведомляет подписчика и очищает поле ввода и очередь вложений/меншенов.
     public func submitPrompt() {
         guard canSendPrompt else {
             return
@@ -167,14 +195,21 @@ public final class PromptComposerViewModel {
             stopVoiceRecording()
         }
         let submitted = promptText.trimmedNonEmpty ?? ""
+        isSubmittingPrompt = true
         promptText = ""
         caretUTF16Offset = nil
         measuredTextHeight = 0
         scrollFadeState = .hidden
-        dismissedSlashState = nil
-        selectedSlashCommandIndex = 0
+        autocompleteController.handleTextOrCaretChange(
+            promptText: "",
+            caretUTF16Offset: nil,
+            isSubmittingPrompt: true
+        )
+        syncStateFromAutocompleteController()
+        isSubmittingPrompt = false
         onSubmitPrompt?(submitted)
         clearPendingAttachments()
+        clearPendingMentions()
     }
 
     /// Запрашивает мгновенную остановку активной генерации `[MA]` и всех запущенных им субагентов (`AC-3`).
@@ -320,13 +355,13 @@ public final class PromptComposerViewModel {
         }
         caretUTF16Offset = offset
         if !forUpcomingTextChange {
-            handlePromptTextChangeForSlashPalette(oldValue: promptText)
+            handlePromptTextChangeForPalettes(oldValue: promptText)
         }
     }
 
     /// Текущий распознанный токен `/запрос` относительно позиции курсора (в начале текста или после пробела/переноса строки).
     public var activeSlashAutocompleteMatch: ActiveSlashAutocompleteMatch? {
-        SlashCommandTokens.activeAutocompleteMatch(
+        autocompleteController.activeSlashMatch(
             in: promptText,
             caretUTF16Offset: caretUTF16Offset
         )
@@ -339,69 +374,45 @@ public final class PromptComposerViewModel {
 
     /// Список Slash-команд, отфильтрованных по текущему запросу (совпадения по началу slug идут первыми).
     public var filteredSlashCommands: [SlashCommandDescriptor] {
-        guard let rawQuery = activeSlashQuery else {
-            return []
-        }
-        let query = rawQuery.trimmingCharacters(in: .whitespaces).lowercased()
-        if query.isEmpty {
-            return availableSlashCommands
-        }
-        var prefixMatches: [SlashCommandDescriptor] = []
-        var otherMatches: [SlashCommandDescriptor] = []
-
-        for command in availableSlashCommands {
-            let slugLower = command.slug.lowercased()
-            let titleLower = command.title.lowercased()
-
-            if slugLower.hasPrefix(query) {
-                prefixMatches.append(command)
-            } else if slugLower.contains(query) || titleLower.contains(query) {
-                otherMatches.append(command)
-            }
-        }
-        return prefixMatches + otherMatches
+        autocompleteController.filteredSlashCommands(
+            for: promptText,
+            caretUTF16Offset: caretUTF16Offset
+        )
     }
 
     /// Показывает, должна ли всплывающая палитра Slash-команд отображаться в текущий момент.
     public var isSlashPalettePresented: Bool {
-        guard let match = activeSlashAutocompleteMatch else {
-            return false
-        }
-        guard !filteredSlashCommands.isEmpty else {
-            return false
-        }
-        let candidateState = DismissedSlashState(
-            slashUTF16Location: match.slashUTF16Location,
-            query: match.query
+        autocompleteController.isSlashPalettePresented(
+            in: promptText,
+            caretUTF16Offset: caretUTF16Offset
         )
-        if dismissedSlashState == candidateState {
-            return false
-        }
-        return true
     }
 
     /// Перемещает курсор выбора в палитре вверх (с циклическим переходом).
     public func moveSlashSelectionUp() {
-        let count = filteredSlashCommands.count
-        guard count > 0 else { return }
-        selectedSlashCommandIndex = (selectedSlashCommandIndex - 1 + count) % count
+        autocompleteController.moveSlashSelectionUp(
+            promptText: promptText,
+            caretUTF16Offset: caretUTF16Offset
+        )
+        syncStateFromAutocompleteController()
     }
 
     /// Перемещает курсор выбора в палитре вниз (с циклическим переходом).
     public func moveSlashSelectionDown() {
-        let count = filteredSlashCommands.count
-        guard count > 0 else { return }
-        selectedSlashCommandIndex = (selectedSlashCommandIndex + 1) % count
+        autocompleteController.moveSlashSelectionDown(
+            promptText: promptText,
+            caretUTF16Offset: caretUTF16Offset
+        )
+        syncStateFromAutocompleteController()
     }
 
     /// Скрывает палитру для текущего токена ввода при нажатии Esc без потери фокуса ввода.
     public func dismissSlashPalette() {
-        if let match = activeSlashAutocompleteMatch {
-            dismissedSlashState = DismissedSlashState(
-                slashUTF16Location: match.slashUTF16Location,
-                query: match.query
-            )
-        }
+        autocompleteController.dismissSlashPalette(
+            promptText: promptText,
+            caretUTF16Offset: caretUTF16Offset
+        )
+        syncStateFromAutocompleteController()
     }
 
     /// Подтверждает выбранную в данный момент команду в палитре.
@@ -421,33 +432,20 @@ public final class PromptComposerViewModel {
 
     /// Подставляет команду на место активного `/запроса` с пробелом и переносит курсор за вставленный токен, сохраняя весь остальной текст промпта.
     public func selectSlashCommand(_ command: SlashCommandDescriptor) {
-        if let match = activeSlashAutocompleteMatch {
-            let hasTrailingSpaceAlready = match.tokenRange.upperBound < promptText.endIndex
-                && promptText[match.tokenRange.upperBound] == SlashCommandTokens.spaceCharacter
-            let replacement = hasTrailingSpaceAlready
-                ? command.displayCommand
-                : "\(command.displayCommand)\(SlashCommandTokens.spaceSeparator)"
+        var updatedText = promptText
+        var updatedCaret = caretUTF16Offset
 
-            var updatedPrompt = promptText
-            updatedPrompt.replaceSubrange(match.tokenRange, with: replacement)
+        autocompleteController.selectSlashCommand(
+            command,
+            in: &updatedText,
+            caretUTF16Offset: &updatedCaret
+        )
 
-            let targetCaretOffset = hasTrailingSpaceAlready
-                ? match.slashUTF16Location + replacement.utf16.count + SlashCommandTokens.spaceSeparator.utf16.count
-                : match.slashUTF16Location + replacement.utf16.count
-
-            dismissedSlashState = nil
-            selectedSlashCommandIndex = 0
-            caretUTF16Offset = targetCaretOffset
-            preserveCaretOnNextTextSet = true
-            promptText = updatedPrompt
-        } else {
-            let fallbackText = "\(command.displayCommand)\(SlashCommandTokens.spaceSeparator)"
-            dismissedSlashState = nil
-            selectedSlashCommandIndex = 0
-            caretUTF16Offset = fallbackText.utf16.count
-            preserveCaretOnNextTextSet = true
-            promptText = fallbackText
-        }
+        updateTextAndCaretPreservingPosition(
+            newText: updatedText,
+            newCaret: updatedCaret
+        )
+        syncStateFromAutocompleteController()
     }
 
     /// Снимает активный липкий режим Read-Only и уведомляет внешнего подписчика.
@@ -456,27 +454,27 @@ public final class PromptComposerViewModel {
         onDismissStickySlashMode?()
     }
 
-    private func handlePromptTextChangeForSlashPalette(oldValue: String) {
-        if let match = activeSlashAutocompleteMatch {
-            let currentState = DismissedSlashState(
-                slashUTF16Location: match.slashUTF16Location,
-                query: match.query
-            )
-            if currentState != dismissedSlashState {
-                dismissedSlashState = nil
-            }
-        } else {
-            dismissedSlashState = nil
-        }
-        clampSlashSelectionIndex()
+    // MARK: - Внутренние методы синхронизации контроллера автодополнения
+
+    func syncStateFromAutocompleteController() {
+        selectedSlashCommandIndex = autocompleteController.selectedSlashCommandIndex
+        selectedAtMentionIndex = autocompleteController.selectedAtMentionIndex
+        selectedAtMentionCategory = autocompleteController.selectedAtMentionCategory
+        pendingMentions = autocompleteController.pendingMentions
     }
 
-    private func clampSlashSelectionIndex() {
-        let count = filteredSlashCommands.count
-        if count == 0 {
-            selectedSlashCommandIndex = 0
-        } else if selectedSlashCommandIndex >= count {
-            selectedSlashCommandIndex = max(0, count - 1)
-        }
+    func updateTextAndCaretPreservingPosition(newText: String, newCaret: Int?) {
+        preserveCaretOnNextTextSet = true
+        caretUTF16Offset = newCaret
+        promptText = newText
+    }
+
+    private func handlePromptTextChangeForPalettes(oldValue: String) {
+        autocompleteController.handleTextOrCaretChange(
+            promptText: promptText,
+            caretUTF16Offset: caretUTF16Offset,
+            isSubmittingPrompt: isSubmittingPrompt
+        )
+        syncStateFromAutocompleteController()
     }
 }

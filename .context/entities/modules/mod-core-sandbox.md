@@ -17,6 +17,7 @@ source_files:
   - "agentic-factory/Core/Sandbox/Boundary/WorkspaceChangesScanner.swift"
   - "agentic-factory/Core/Sandbox/Boundary/WorkspaceFileDiffProvider.swift"
   - "agentic-factory/Core/Sandbox/Boundary/WorkspaceChangesRevertService.swift"
+  - "agentic-factory/Core/Sandbox/Boundary/WorkspaceSafeFileWalker.swift"
   - "agentic-factory/Core/Sandbox/Execution/SeatbeltProfileBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/CleanEnvironmentBuilder.swift"
   - "agentic-factory/Core/Sandbox/Execution/SandboxProcessRunner.swift"
@@ -32,6 +33,8 @@ source_files:
   - "agentic-factory/Core/Persistence/SessionStore/JSONLTelemetryStore.swift"
   - "agentic-factory/Core/Persistence/SessionStore/ProjectConfigStore.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.at-mentions"
   - type: "IMPLEMENTS"
     target: "contract:runtime.context-graph"
   - type: "IMPLEMENTS"

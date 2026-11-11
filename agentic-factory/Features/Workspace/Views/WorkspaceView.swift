@@ -187,6 +187,30 @@ public struct WorkspaceView: View {
                             )
                             .zIndex(AppAnimations.floatingPopoverZIndex)
                         }
+
+                        if viewModel.selectedBottomInputMode == .prompt,
+                           !viewModel.selectedAgent.isSubAgent,
+                           viewModel.activePromptComposerViewModel.isAtMentionPalettePresented {
+                            AtMentionPaletteView(
+                                items: viewModel.activePromptComposerViewModel.atMentionPaletteItems,
+                                selectedIndex: viewModel.activePromptComposerViewModel.selectedAtMentionIndex,
+                                selectedCategory: viewModel.activePromptComposerViewModel.selectedAtMentionCategory,
+                                onSelectCategory: { category in
+                                    viewModel.activePromptComposerViewModel.selectAtMentionCategory(category)
+                                },
+                                onSelectCandidate: { candidate in
+                                    viewModel.activePromptComposerViewModel.selectAtMentionCandidate(candidate)
+                                },
+                                onStepBackToCategories: {
+                                    viewModel.activePromptComposerViewModel.stepBackAtMentionCategory()
+                                }
+                            )
+                            .padding(
+                                .bottom,
+                                composerCardHeight + theme.dimensions.prompt.atMentionPaletteBottomOffset
+                            )
+                            .zIndex(AppAnimations.floatingPopoverZIndex)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .frame(

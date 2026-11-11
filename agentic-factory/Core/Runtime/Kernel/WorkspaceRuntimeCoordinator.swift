@@ -47,6 +47,8 @@ public final class WorkspaceRuntimeCoordinator {
     public let compactionService: any SessionContextCompacting
     public let cancellationRegistry: AgentTurnCancellationRegistry
     public let subagentWorkingContextTracker: SubagentWorkingContextTracker
+    public let atMentionCatalogService: any AtMentionCatalogProviding
+    public let atMentionContextResolver: any AtMentionContextResolving
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -207,6 +209,12 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации активных рабочих контекстов резидентных саб-агентов с `WorkspaceViewModel` (`Contract §3.4`, `AC-10`).
     public var onSubagentWorkingContextsDidChange: (([AgentActorTag: SubagentWorkingContextSnapshot]) -> Void)?
 
+    /// Актуальный снимок каталога @-меншенов по 7 контурам фабрики (AC-1, AC-2).
+    public internal(set) var atMentionCatalogSnapshot: AtMentionCatalogSnapshot = .empty
+
+    /// Колбэк синхронизации каталога @-меншенов с палитрой PromptComposer (AC-1..AC-3).
+    public var onAtMentionCatalogDidChange: ((AtMentionCatalogSnapshot) -> Void)?
+
     var pendingMCPEscalationContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
@@ -229,6 +237,8 @@ public final class WorkspaceRuntimeCoordinator {
         mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
         systemHarnessProvider: (any SystemHarnessProviding)? = nil,
         slashCommandCatalogService: (any SlashCommandCatalogProviding)? = nil,
+        atMentionCatalogService: (any AtMentionCatalogProviding)? = nil,
+        atMentionContextResolver: (any AtMentionContextResolving)? = nil,
         harnessLearningWriter: (any HarnessLearningWriting)? = nil,
         compactionService: (any SessionContextCompacting)? = nil,
         llmClient: (any LLMStreamingClientProtocol)? = nil,
@@ -307,6 +317,19 @@ public final class WorkspaceRuntimeCoordinator {
         self.mcpDisclosureCompiler = mcpDisclosureCompiler
         self.systemHarnessProvider = resolvedSystemHarnessProvider
         self.slashCommandCatalogService = resolvedSlashCatalogService
+        let resolvedAtMentionCatalogService = atMentionCatalogService ?? AtMentionCatalogService()
+        self.atMentionCatalogService = resolvedAtMentionCatalogService
+        self.atMentionContextResolver = atMentionContextResolver ?? AtMentionContextResolver(
+            mcpResourceReader: { [resolvedSessionPool] serverID, uri, workspaceAuthority in
+                let payload = try await resolvedSessionPool.readResource(
+                    serverID: serverID,
+                    uri: uri,
+                    workspaceAuthority: workspaceAuthority
+                )
+                return String(data: payload.data, encoding: .utf8)
+                    ?? "[Binary MCP Resource: \(payload.suggestedFileName), \(payload.data.count) bytes]"
+            }
+        )
         self.harnessLearningWriter = resolvedLearningWriter
         self.compactionService = resolvedCompactionService
         self.cancellationRegistry = resolvedCancellationRegistry
@@ -349,6 +372,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
         kernel.eventBus.registerKnowledgeBaseSink(sink)
         configureMCPEscalationHandlerIfNeeded()
+        recomputeAtMentionCatalogSnapshot()
     }
 
     // MARK: - Управление каталогом агентов, манифестов и обнаружением харнеса (AC-1..AC-8)
@@ -407,6 +431,7 @@ public final class WorkspaceRuntimeCoordinator {
         let scannedGraph = contextGraphScanner.scanContextGraph(workspaceAuthority: activeAuthority)
         activeContextGraph = scannedGraph
         onContextGraphDidChange?(scannedGraph)
+        recomputeAtMentionCatalogSnapshot()
     }
 
     /// Перезагружает снимки телеметрии расхода токенов активной сессии из `JSONLTelemetryStore` и синхронизирует `WorkspaceViewModel` (`AC-2..AC-6`).
@@ -656,6 +681,7 @@ public final class WorkspaceRuntimeCoordinator {
             onSessionChangesReplaced?([])
             onSessionArtifactsReplaced?([])
             onSidebarCatalogDidChange?(projects, sessionManifests, activeSessionID)
+            recomputeAtMentionCatalogSnapshot()
         }
     }
 
@@ -752,6 +778,7 @@ public final class WorkspaceRuntimeCoordinator {
     public func submitPrompt(
         _ prompt: String,
         attachments: [AgentArtifactItem] = [],
+        mentions: [AtMentionAttachment] = [],
         actorTag: AgentActorTag = .mainAgent,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
@@ -765,11 +792,47 @@ public final class WorkspaceRuntimeCoordinator {
             harnessProvider: systemHarnessProvider,
             activeStickyMode: activeStickyModeByAgent[actorTag.code]
         )
-        let effectivePromptForLLM = parsedInvocation.outboundUserMessageBody + contextSupplement
+
+        // Резолвинг контекста @-меншенов (AC-4..AC-7)
+        let resolutionRequest = AtMentionResolutionRequest(
+            promptText: prompt,
+            explicitAttachments: mentions,
+            catalogSnapshot: atMentionCatalogSnapshot,
+            workspaceAuthority: activeAuthority,
+            sessionID: activeSessionID,
+            actorTag: actorTag,
+            contextGraphMode: activeAuthority == nil ? .disabled : profileStore.contextGraphMode,
+            contextGraphSnapshot: activeContextGraph,
+            blocksMutatingToolsInTurn: parsedInvocation.blocksMutatingToolsInTurn
+        )
+        let atMentionResolution = await atMentionContextResolver.resolve(resolutionRequest)
+
+        // Логирование предупреждений резолвера меншенов в Inspector -> Logs
+        for warning in atMentionResolution.warnings {
+            let logMessage: String = switch warning {
+            case let .symlinkEscapeRejected(path):
+                AppStrings.runtimeAtMentionSymlinkBlockedWarning(path: path)
+            case let .protectedPathBlocked(path):
+                AppStrings.runtimeAtMentionProtectedBlockedWarning(path: path)
+            case let .nonexistentTarget(token):
+                AppStrings.runtimeAtMentionNotFoundWarning(token: token)
+            case let .readFailed(path, reason):
+                AppStrings.runtimeAtMentionReadFailedWarning(path: path, reason: reason)
+            case let .tokenBudgetExceeded(token, tokens):
+                AppStrings.runtimeAtMentionBudgetExceededWarning(token: token, tokens: tokens)
+            }
+            let logRecord = AgentRuntimeLogRecord(level: .warning, actorTag: actorTag, message: logMessage)
+            emittedLogRecords.append(logRecord)
+            onLogRecordEmitted?(logRecord)
+        }
+
+        let mentionedContextSection = atMentionResolution.renderedMentionedContextXML.map { "\n\n" + $0 } ?? ""
+        let effectivePromptForLLM = parsedInvocation.outboundUserMessageBody + contextSupplement + mentionedContextSection
 
         let (submittedEventID, decisions) = try await kernel.submitUserPrompt(
             parsedInvocation.visibleUserPrompt,
             attachments: attachments,
+            mentions: atMentionResolution.resolvedAttachments,
             slashCommandSlug: parsedInvocation.explicitDescriptor?.slug,
             actorTag: actorTag,
             activeHookTileIDs: activeHookTileIDs,
@@ -793,6 +856,17 @@ public final class WorkspaceRuntimeCoordinator {
             activeAuthority = await kernel.state.activeAuthority
         }
         if let currentSessionID = activeAuthority?.sessionID {
+            // Прогрев Контура #4 Read Cache для мгновенных кэш-стабов последующих read_file / query_context
+            for entry in atMentionResolution.preloadedReadCacheEntries {
+                kernel.readCacheStore.seedPreloadedRead(
+                    sessionID: currentSessionID,
+                    actorTag: actorTag,
+                    toolName: entry.toolName,
+                    targetKey: entry.targetKey,
+                    content: entry.outputContent,
+                    fileModificationGuardSHA256: entry.sha256Hex
+                )
+            }
             profileStore.lastActiveSessionID = currentSessionID
             if wasUninitialized {
                 let initialWorkspace = defaultSceneStateConfiguration.workspaceSnapshot
@@ -812,7 +886,7 @@ public final class WorkspaceRuntimeCoordinator {
         await refreshActiveSessionArtifacts()
         await refreshSidebarCatalog()
 
-        guard decisions.allSatisfy(\.isAllowed) else {
+        guard decisions.allSatisfy({ $0.isAllowed }) else {
             return decisions
         }
 
@@ -842,7 +916,7 @@ public final class WorkspaceRuntimeCoordinator {
                 actorTag: actorTag,
                 activeChain: activeChain,
                 fallbackPromptText: effectivePromptForLLM,
-                contextSupplement: contextSupplement,
+                contextSupplement: contextSupplement + mentionedContextSection,
                 currentTurnAttachments: attachments,
                 activeHookTileIDs: activeHookTileIDs,
                 customHooks: customHooks,
@@ -1105,6 +1179,7 @@ public final class WorkspaceRuntimeCoordinator {
         activeSessionUnpushedCommits = scanResult.unpushedCommits
         onSessionChangesReplaced?(mergedFiles)
         onSessionUnpushedCommitsReplaced?(scanResult.unpushedCommits)
+        recomputeAtMentionCatalogSnapshot()
 
         emittedSecurityWarningsBySession[authority.sessionID] = await emitDeduplicatedSecurityWarnings(
             scanResult.securityWarnings,
@@ -1371,6 +1446,7 @@ public final class WorkspaceRuntimeCoordinator {
         )
         activeSessionArtifacts = mergedArtifacts
         onSessionArtifactsReplaced?(mergedArtifacts)
+        recomputeAtMentionCatalogSnapshot()
 
         await emitArtifactSecurityWarningsIfNeeded(
             scanResult.securityWarnings,
@@ -1567,6 +1643,7 @@ public final class WorkspaceRuntimeCoordinator {
         await refreshActiveSessionChanges()
         await refreshActiveSessionArtifacts()
         await refreshSidebarCatalog()
+        recomputeAtMentionCatalogSnapshot()
     }
 
     // MARK: - Обработка событий из AgentEventBus

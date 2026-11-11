@@ -286,6 +286,9 @@ private struct RootSplitView: View {
         coordinator.onContextGraphDidChange = { [weak workspaceVM] snapshot in
             workspaceVM?.applyContextGraph(snapshot)
         }
+        coordinator.onAtMentionCatalogDidChange = { [weak workspaceVM] snapshot in
+            workspaceVM?.applyAtMentionCatalogSnapshot(snapshot)
+        }
         coordinator.onSessionTelemetryDidChange = { [weak workspaceVM] snapshots, sessionID in
             workspaceVM?.applySessionTelemetry(snapshots, defaultSessionID: sessionID)
         }
@@ -433,11 +436,12 @@ private struct RootSplitView: View {
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
         }
-        workspaceVM.onPromptSubmitted = { [weak coordinator] actorTag, prompt, hookTileIDs, attachments in
+        workspaceVM.onPromptSubmittedWithMentions = { [weak coordinator] actorTag, prompt, hookTileIDs, attachments, mentions in
             Task {
                 _ = try? await coordinator?.submitPrompt(
                     prompt,
                     attachments: attachments,
+                    mentions: mentions,
                     actorTag: actorTag,
                     activeHookTileIDs: hookTileIDs
                 )
@@ -532,6 +536,7 @@ private struct RootSplitView: View {
         workspaceVM.applyHarnessCatalog(coordinator.activeHarnessCatalog)
         workspaceVM.applySubagentLifecycleStates(coordinator.subagentLifecycleStates)
         workspaceVM.applySubagentWorkingContexts(coordinator.subagentWorkingContexts)
+        workspaceVM.applyAtMentionCatalogSnapshot(coordinator.atMentionCatalogSnapshot)
         let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs
         Task {
             await coordinator.bootstrapInitialCatalogAndSession(activeHookTileIDs: initialHookIDs)

@@ -194,6 +194,27 @@ nonisolated public enum AppSymbols {
     public static let promptStop = "stop.fill"
     public static let subagentSwitchToMain = "arrow.turn.up.left"
     public static let subagentControlCard = "person.2.badge.gearshape"
+
+    // MARK: Подсистема @-меншенов и палитра автодополнения (At-Mentions — AC-1..AC-8)
+    public static let atMentionTrigger = "at"
+    public static let chevronLeft = "chevron.left"
+    public static let breadcrumbDotSeparator = "·"
+    public static let atMentionCategoryFilesAndFolders = folder
+    public static let atMentionCategorySymbols = tileTagSymbols
+    public static let atMentionCategoryContext = tabContext
+    public static let atMentionCategoryGit = tabChanges
+    public static let atMentionCategorySubagents = agents
+    public static let atMentionCategoryArtifacts = tabArtifacts
+    public static let atMentionCategoryMCP = tileTagMCP
+
+    public static let atMentionBadgeFile = tileTagFiles
+    public static let atMentionBadgeDirectory = folder
+    public static let atMentionBadgeSymbol = tileTagSymbols
+    public static let atMentionBadgeContextNode = tabContext
+    public static let atMentionBadgeGit = tabChanges
+    public static let atMentionBadgeSubagent = agents
+    public static let atMentionBadgeArtifact = tabArtifacts
+    public static let atMentionBadgeMCP = tileTagMCP
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)
@@ -308,4 +329,10 @@ nonisolated public enum AppAnimations: Sendable {
     public static let slashPaletteShadowOpacity: Double = 0.22
     public static let slashPaletteSelectedRowFillOpacity: Double = 0.14
     public static let floatingPopoverZIndex: Double = 1.0
+
+    // MARK: Палитра автодополнения и плашки меншенов (Autocomplete & At-Mentions)
+    public static let autocompletePaletteShadowOpacity: Double = 0.22
+    public static let autocompletePaletteSelectedRowFillOpacity: Double = 0.14
+    public static let atMentionChipBadgeFillOpacity: Double = 0.16
+    public static let atMentionChipBadgeBorderOpacity: Double = 0.28
 }

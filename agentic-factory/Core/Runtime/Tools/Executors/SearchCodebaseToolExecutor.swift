@@ -63,7 +63,8 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
             let candidateFiles = collectCandidateFiles(
                 under: resolvedRoot.canonicalURL,
                 workspaceRootPath: workspaceRootPath,
-                filePattern: filePattern
+                filePattern: filePattern,
+                authority: context.workspaceAuthority
             )
 
             var matches: [String] = []
@@ -100,61 +101,21 @@ nonisolated public struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendab
         }
     }
 
-    // MARK: - Обход файлов внутри рабочей области
+    // MARK: - Обход файлов внутри рабочей области (делегируется в WorkspaceSafeFileWalker — 100% DRY)
 
     private func collectCandidateFiles(
         under searchRootURL: URL,
         workspaceRootPath: String,
-        filePattern: String?
+        filePattern: String?,
+        authority: WorkspaceAuthority
     ) -> [(url: URL, relativePath: String)] {
-        let fileManager = FileManager.default
-        var isDir: ObjCBool = false
-        guard fileManager.fileExists(atPath: searchRootURL.path, isDirectory: &isDir) else {
-            return []
-        }
-
-        if !isDir.boolValue {
-            let rel = AgentToolArgumentDecoder.makeRelativePath(from: workspaceRootPath, to: searchRootURL.path)
-            return [(searchRootURL, rel.isEmpty ? searchRootURL.lastPathComponent : rel)]
-        }
-
-        guard let enumerator = fileManager.enumerator(
-            at: searchRootURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey],
-            options: [.skipsPackageDescendants]
-        ) else {
-            return []
-        }
-
-        var files: [(url: URL, relativePath: String)] = []
-        let normalizedFilter = Self.normalizeFilePattern(filePattern)
-
-        while let itemURL = enumerator.nextObject() as? URL {
-            let name = itemURL.lastPathComponent
-            if AgentToolTokens.ignoredSearchDirectories.contains(name) {
-                enumerator.skipDescendants()
-                continue
-            }
-
-            let values = try? itemURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            if values?.isSymbolicLink == true { continue }
-            guard values?.isRegularFile == true else { continue }
-
-            let canonicalURL = itemURL.resolvingSymlinksInPath().standardizedFileURL
-            guard SandboxTokens.isSubpath(canonicalURL.path, withinRoot: workspaceRootPath) else { continue }
-
-            let relPath = AgentToolArgumentDecoder.makeRelativePath(from: workspaceRootPath, to: canonicalURL.path)
-            if let filter = normalizedFilter, !filter.isEmpty {
-                guard relPath.localizedCaseInsensitiveContains(filter)
-                    || canonicalURL.lastPathComponent.localizedCaseInsensitiveContains(filter) else {
-                    continue
-                }
-            }
-
-            files.append((canonicalURL, relPath))
-        }
-
-        return files.sorted { $0.relativePath < $1.relativePath }
+        let relativeSubpath = AgentToolArgumentDecoder.makeRelativePath(from: workspaceRootPath, to: searchRootURL.path)
+        let entries = WorkspaceSafeFileWalker.walkFiles(
+            in: authority,
+            subpath: relativeSubpath.isEmpty ? nil : relativeSubpath,
+            filePattern: filePattern
+        )
+        return entries.map { ($0.url, $0.relativePath) }
     }
 
     /// Нормализует glob-паттерн (`**/*.swift`, `*.swift`, `**/Models/*.swift`) к чистому фрагменту пути или расширения файла.

@@ -169,7 +169,8 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         promptPreview: String,
         blobReference: SessionBlobReference?,
         attachments: [AgentArtifactItem] = [],
-        slashCommandSlug: String? = nil
+        slashCommandSlug: String? = nil,
+        mentions: [AtMentionAttachment] = []
     )
     /// Агент сформировал ответ в рамках оффлайн-ядра с детальными шагами исполнения и таймингом.
     case agentResponseEmitted(
@@ -239,6 +240,7 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case blobReference
         case attachments
         case slashCommandSlug
+        case mentions
     }
 
     private enum AgentResponseEmittedKeys: String, CodingKey {
@@ -309,7 +311,7 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             try nested.encode(decision, forKey: .decision)
             try nested.encode(durationMilliseconds, forKey: .durationMilliseconds)
 
-        case let .userPromptSubmitted(promptPreview, blobReference, attachments, slashCommandSlug):
+        case let .userPromptSubmitted(promptPreview, blobReference, attachments, slashCommandSlug, mentions):
             var nested = container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
             try nested.encode(promptPreview, forKey: .promptPreview)
             try nested.encodeIfPresent(blobReference, forKey: .blobReference)
@@ -317,6 +319,9 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
                 try nested.encode(attachments, forKey: .attachments)
             }
             try nested.encodeIfPresent(slashCommandSlug, forKey: .slashCommandSlug)
+            if !mentions.isEmpty {
+                try nested.encode(mentions, forKey: .mentions)
+            }
 
         case let .agentResponseEmitted(responsePreview, blobReference, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan):
             var nested = container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)
@@ -402,11 +407,13 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             let blobReference = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
             let attachments = try nested.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
             let slashCommandSlug = try nested.decodeIfPresent(String.self, forKey: .slashCommandSlug)
+            let mentions = try nested.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
             self = .userPromptSubmitted(
                 promptPreview: promptPreview,
                 blobReference: blobReference,
                 attachments: attachments,
-                slashCommandSlug: slashCommandSlug
+                slashCommandSlug: slashCommandSlug,
+                mentions: mentions
             )
         } else if container.contains(.agentResponseEmitted) {
             let nested = try container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)

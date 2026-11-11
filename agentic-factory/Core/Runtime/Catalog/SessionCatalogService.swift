@@ -190,7 +190,7 @@ nonisolated public struct SessionCatalogService: Sendable {
                         pendingExternalHookSteps.append(step)
                     }
 
-                case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug):
+                case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug, mentions):
                     let resolvedText = await resolvePayloadText(
                         preview: preview,
                         blobReference: blobRef,
@@ -203,6 +203,7 @@ nonisolated public struct SessionCatalogService: Sendable {
                         isStreaming: false,
                         timestamp: event.timestamp,
                         attachments: attachments,
+                        mentions: mentions,
                         invokedSlashCommandSlug: slashCommandSlug
                     )
                     agentMessages.append(userMsg)
@@ -438,7 +439,7 @@ nonisolated public struct SessionCatalogService: Sendable {
 
         for event in relevantEvents {
             switch event.payload {
-            case let .userPromptSubmitted(preview, blobRef, attachments, _):
+            case let .userPromptSubmitted(preview, blobRef, attachments, _, _):
                 let resolvedText = await resolvePayloadText(
                     preview: preview,
                     blobReference: blobRef,
