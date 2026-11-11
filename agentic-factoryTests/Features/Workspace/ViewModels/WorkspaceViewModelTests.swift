@@ -189,7 +189,7 @@ struct WorkspaceViewModelTests {
         // На старте активен [MA], доступно 4 агента ([MA], [SA-1], [SA-2], [SA-3]), у всех открыта первая вкладка .pipeline
         #expect(viewModel.availableAgents == AgentActorTag.sampleMultiAgentSquad)
         #expect(viewModel.agentTileListState.items.map(\.codeBadge) == ["[MA]", "[SA-1]", "[SA-2]", "[SA-3]"])
-        #expect(viewModel.agentTileListState.items.map(\.title) == ["Orchestrator", "Architect", "Developer", "Reviewer"])
+        #expect(viewModel.agentTileListState.items.map(\.title) == ["Orchestrator", "Explorer", "Implementer", "Reviewer"])
         #expect(viewModel.selectedAgent == .mainAgent)
         #expect(viewModel.activeAgentBadge == "[MA]")
         #expect(viewModel.selectedTab == .pipeline)
@@ -234,39 +234,42 @@ struct WorkspaceViewModelTests {
         #expect(viewModel.activeTopColumnCount == 1)
     }
 
-    @Test("Enforces domain rules on default InfoTileEntity catalogs: default single [MA] Orchestrator, sample squad accessories, 5 Hooks tiles, only Agents can be isActive, Models have [THK]/[DEC]/[EXC] badges without Orchestration tag, and category columns omit redundant code badges")
+    @Test("Enforces domain rules on default InfoTileEntity catalogs: default resident squad ([MA] + 3 subagents), lifecycle accessories, 5 Hooks tiles, only Agents can be isActive, Models have [THK]/[DEC]/[EXC] badges without Orchestration tag, and category columns omit redundant code badges")
     func defaultTileCatalogDomainInvariants() {
         let viewModel = WorkspaceViewModel()
 
-        // 1. В колонке Agents по умолчанию ровно 1 агент: [MA] Orchestrator с 4 бейджами харнеса (Skills, Rules, Hooks, MCP) со стартовыми нулями (AC-1, AC-4, AC-7)
+        // 1. В колонке Agents по умолчанию резидентный отряд из 4 агентов: [MA] Orchestrator (уровень 0) + [SA-1] Explorer, [SA-2] Implementer, [SA-3] Reviewer (уровень 1, .sleeping) (AC-1, AC-2, AC-3, AC-4, AC-7)
         let agentTiles = viewModel.agentTileListState.items
-        #expect(agentTiles.count == AgentActorTag.defaultWorkspaceAgents.count)
+        #expect(agentTiles.count == DefaultSystemHarnessProvider.shared.declaredSquadAgents.count)
         #expect(agentTiles.allSatisfy { $0.kind == .agent })
         #expect(agentTiles[0].codeBadge == AgentActorTag.mainAgent.bracketedBadge)
         #expect(agentTiles[0].title == AgentActorTag.defaultMainAgentRoleTitle)
         #expect(agentTiles[0].pinMode == .pinnedLocked)
         #expect(agentTiles[0].isActive == true)
+        #expect(agentTiles[0].indentationLevel == 0)
         #expect(agentTiles[0].topAccessory == .activityRing(activeCount: nil, isSpinning: false))
         #expect(agentTiles[0].tags.map(\.category) == [.skills, .rules, .hooks, .mcp])
         #expect(agentTiles[0].tags.allSatisfy { $0.count == 0 && $0.detailItems.isEmpty })
         #expect(agentTiles[0].infoTooltip?.contains(AgentActorTag.defaultMainAgentRoleTitle) == true)
 
-        // Проверяем, что при явной передаче sampleMultiAgentSquad создаются все 4 плитки с правильными статусами (AC-1)
+        // Проверяем, что субагенты отряда по умолчанию имеют отступ 1 и аксессуар .subagentLifecycle(.sleeping), а [MA] показывает activeCount == nil пока никто не работает (AC-2, AC-3)
         let squadViewModel = WorkspaceViewModel(availableAgents: AgentActorTag.sampleMultiAgentSquad)
         let squadTiles = squadViewModel.agentTileListState.items
-        let expectedSubAgentCount = AgentActorTag.sampleMultiAgentSquad.filter(\.isSubAgent).count
         #expect(squadTiles.count == AgentActorTag.sampleMultiAgentSquad.count)
         #expect(squadTiles[0].codeBadge == AgentActorTag.mainAgent.bracketedBadge)
-        #expect(squadTiles[0].topAccessory == .activityRing(activeCount: expectedSubAgentCount, isSpinning: false))
+        #expect(squadTiles[0].topAccessory == .activityRing(activeCount: nil, isSpinning: false))
         #expect(squadTiles[1].codeBadge == AgentActorTag.subAgent(index: 1).bracketedBadge)
         #expect(squadTiles[1].isActive == false)
-        #expect(squadTiles[1].topAccessory == .status(.warning))
+        #expect(squadTiles[1].indentationLevel == 1)
+        #expect(squadTiles[1].topAccessory == .subagentLifecycle(.sleeping))
         #expect(squadTiles[2].codeBadge == AgentActorTag.subAgent(index: 2).bracketedBadge)
         #expect(squadTiles[2].isActive == false)
-        #expect(squadTiles[2].topAccessory == .status(.error))
+        #expect(squadTiles[2].indentationLevel == 1)
+        #expect(squadTiles[2].topAccessory == .subagentLifecycle(.sleeping))
         #expect(squadTiles[3].codeBadge == AgentActorTag.subAgent(index: 3).bracketedBadge)
         #expect(squadTiles[3].isActive == false)
-        #expect(squadTiles[3].topAccessory == .activityRing(activeCount: nil, isSpinning: false))
+        #expect(squadTiles[3].indentationLevel == 1)
+        #expect(squadTiles[3].topAccessory == .subagentLifecycle(.sleeping))
 
         // 2. В правой части (Pipeline / Harness / Context) ни одна плитка не может иметь isActive == true
         let session = viewModel.activeSession

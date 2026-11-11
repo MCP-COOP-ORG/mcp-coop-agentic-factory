@@ -335,11 +335,15 @@ struct LLMModelRuntimeTests {
         // До первой загрузки файл agents.json ещё не существует
         #expect(!FileManager.default.fileExists(atPath: configFileURL.path))
 
-        // 1. Первая загрузка автоматически инициализирует дефолтный манифест [MA] Orchestrator и сохраняет agents.json на диск (AC-2, AC-3)
+        // 1. Первая загрузка автоматически инициализирует декларативный отряд ([MA] + резидентные [SA-1..3]) и сохраняет agents.json на диск (AC-1, AC-2, AC-3)
+        let harnessProvider = DefaultSystemHarnessProvider.shared
+        let expectedSquadCount = harnessProvider.declaredSquadAgents.count
+        let expectedMainCommands = harnessProvider.roleSpec(for: .mainAgent).enabledCommandKinds.map(\.rawValue)
+
         let initialConfig = try catalogStore.loadCatalogConfiguration()
         #expect(FileManager.default.fileExists(atPath: configFileURL.path))
         #expect(initialConfig.schemaVersion == AgentManifestDescriptor.defaultSchemaVersion)
-        #expect(initialConfig.agents.count == 1)
+        #expect(initialConfig.agents.count == expectedSquadCount)
 
         let mainAgent = initialConfig.agents[0]
         #expect(mainAgent.actorTag == .mainAgent)
@@ -347,13 +351,13 @@ struct LLMModelRuntimeTests {
         #expect(mainAgent.description == AgentManifestDescriptor.defaultOrchestratorDescription)
         #expect(mainAgent.systemPrompt == AgentManifestDescriptor.defaultOrchestratorSystemPrompt)
         #expect(mainAgent.capabilities.streamingSupported == true)
-        #expect(mainAgent.capabilities.subagentSpawningSupported == false)
-        #expect(mainAgent.capabilities.harnessMutationSupported == false)
-        #expect(mainAgent.capabilities.sandboxExecutionSupported == false)
+        #expect(mainAgent.capabilities.subagentSpawningSupported == true)
+        #expect(mainAgent.capabilities.harnessMutationSupported == true)
+        #expect(mainAgent.capabilities.sandboxExecutionSupported == true)
         #expect(mainAgent.boundSkills.isEmpty)
         #expect(mainAgent.boundMCPServers.isEmpty)
         #expect(mainAgent.boundHooks.isEmpty)
-        #expect(mainAgent.harnessCommands.isEmpty)
+        #expect(mainAgent.harnessCommands.map(\.id) == expectedMainCommands)
 
         // Проверяем права 0o700 на родительскую директорию config (Zero Magic Tokens)
         let dirAttributes = try FileManager.default.attributesOfItem(atPath: configDirURL.path)
@@ -377,7 +381,7 @@ struct LLMModelRuntimeTests {
         // Создаём новый экземпляр store для имитации перезапуска приложения
         let reloadedStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
         let reloadedConfig = try reloadedStore.loadCatalogConfiguration()
-        #expect(reloadedConfig.agents.count == 1)
+        #expect(reloadedConfig.agents.count == expectedSquadCount)
         let reloadedMainAgent = reloadedConfig.manifest(for: .mainAgent)
         #expect(reloadedMainAgent.systemPrompt == Self.customOrchestratorSystemPrompt)
         #expect(reloadedMainAgent.name == AgentActorTag.defaultMainAgentRoleTitle)

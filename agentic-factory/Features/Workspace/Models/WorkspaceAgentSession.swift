@@ -26,6 +26,7 @@ public final class WorkspaceAgentSession: Identifiable {
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
     public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
+    public var onStopRequested: ((AgentActorTag) -> Void)?
     public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
     public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
@@ -113,6 +114,10 @@ public final class WorkspaceAgentSession: Identifiable {
             guard let self else { return }
             self.onDismissStickySlashMode?(self.actorTag)
         }
+        resolvedPromptComposerViewModel.onStopRequested = { [weak self] in
+            guard let self else { return }
+            self.onStopRequested?(self.actorTag)
+        }
 
         let existingUndoHandler = resolvedOutputViewModel.onUndoConfirmed
         resolvedOutputViewModel.onUndoConfirmed = { [weak self, weak resolvedPromptComposerViewModel] undoState in
@@ -177,18 +182,20 @@ public final class WorkspaceAgentSession: Identifiable {
     }
 
     /// Синхронизирует колонки `Harness` (`Rules / Skills`, `MCP`, `Hooks`) и `Pipeline` (`Hooks`, `MCP`)
-    /// с актуальным каталогом харнеса, живыми снимками MCP и множеством отключённых идентификаторов `disabledHarnessIDs`,
-    /// сохраняя пользовательские булавки (`Pin`), выбранный элемент и порядок `Drag-and-Drop` (`AC-6`, `AC-8`, `AC-11`).
+    /// с актуальным каталогом харнеса, живыми снимками MCP, ролевой политикой `mcpAccessPolicy` и множеством отключённых идентификаторов `disabledHarnessIDs`,
+    /// сохраняя пользовательские булавки (`Pin`), выбранный элемент и порядок `Drag-and-Drop` (`AC-6`, `AC-8`, `AC-9`, `AC-11`).
     public func applyHarnessCatalog(
         _ harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
-        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:]
+        mcpSnapshots: [String: MCPServerSessionSnapshot] = [:],
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited
     ) {
         let rawColumns = WorkspaceSampleTileCatalog.makeHarnessAndPipelineColumnTiles(
             for: actorTag,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
-            mcpSnapshots: mcpSnapshots
+            mcpSnapshots: mcpSnapshots,
+            mcpAccessPolicy: mcpAccessPolicy
         )
         let targetColumns: [(WorkspaceTopTab, WorkspaceTopColumnKind)] = [
             (.harness, .rulesAndSkills),
@@ -214,9 +221,12 @@ public final class WorkspaceAgentSession: Identifiable {
         }
     }
 
-    /// Синхронизирует колонку `Context` с актуальным снимком графа контекста `ContextGraphSnapshot`,
+    /// Синхронизирует колонку `Context` главного агента `[MA]` с актуальным снимком графа контекста `ContextGraphSnapshot`,
     /// сохраняя пользовательские булавки (`Pin`) и выбранный элемент (`AC-1`, `AC-4`, `AC-5`, `AC-9`).
     public func applyContextGraph(_ contextGraph: ContextGraphSnapshot) {
+        guard !actorTag.isSubAgent else {
+            return
+        }
         let freshTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
         let currentState = tileListState(for: .context, kind: .context)
         let snapshotToRestore = !currentState.items.isEmpty
@@ -231,10 +241,61 @@ public final class WorkspaceAgentSession: Identifiable {
         columnTilesByTabAndKind[.context] = tabMap
     }
 
+    /// Синхронизирует колонку `Context` субагента с его изолированным рабочим контекстом (`[BRIEF]`, узлы `.context/`, файлы `[FILE]` — `AC-10`).
+    /// В состоянии `.sleeping` или при пустом снимке честно очищает колонку до `Context (0)`.
+    public func applySubagentContext(
+        lifecycleState: SubagentLifecycleState,
+        snapshot: SubagentWorkingContextSnapshot,
+        contextGraph: ContextGraphSnapshot = .empty
+    ) {
+        guard actorTag.isSubAgent else {
+            return
+        }
+        let currentState = tileListState(for: .context, kind: .context)
+        let pinnedIDs = Set(currentState.items.filter { $0.pinMode.isPinned }.map(\.id))
+        let freshTiles = WorkspaceSubagentContextTileBuilder.buildTiles(
+            actorTag: actorTag,
+            lifecycleState: lifecycleState,
+            snapshot: snapshot,
+            contextGraphSnapshot: contextGraph,
+            pinnedContextIDs: pinnedIDs
+        )
+        let restoredState: InfoTileListState<InfoTileEntity>
+        if freshTiles.isEmpty {
+            restoredState = InfoTileListState(items: [])
+        } else {
+            let snapshotToRestore = !currentState.items.isEmpty
+                ? currentState.makeSnapshot()
+                : lastRestoredColumnSnapshots[WorkspaceTopTab.context.rawValue]?[WorkspaceTopColumnKind.context.rawValue]
+            restoredState = InfoTileListState.restoring(
+                from: snapshotToRestore,
+                defaultTiles: freshTiles
+            )
+        }
+        var tabMap = columnTilesByTabAndKind[.context] ?? [:]
+        tabMap[.context] = restoredState
+        columnTilesByTabAndKind[.context] = tabMap
+    }
+
     /// Синхронизирует колонку `Telemetry` с актуальным снимком телеметрии сессии `AgentSessionTelemetrySnapshot`,
-    /// перестраивая 3-уровневое дерево плашек `[SUM] -> [TURN] -> [THK]/[DEC]/[EXC]` (`AC-3`, `AC-4`, `AC-6`).
-    public func applyTelemetrySnapshot(_ snapshot: AgentSessionTelemetrySnapshot) {
+    /// перестраивая 3-уровневое дерево плашек `[SUM] -> [TURN] -> [THK]/[DEC]/[EXC]` (а для спящего субагента без ходов — честно возвращая `[]` (`0`) — `AC-2`, `AC-10`).
+    public func applyTelemetrySnapshot(
+        _ snapshot: AgentSessionTelemetrySnapshot,
+        subagentState: SubagentLifecycleState = .sleeping
+    ) {
         self.telemetrySnapshot = snapshot
+        let isSleepingSubagentWithoutTelemetry = actorTag.isSubAgent
+            && subagentState == .sleeping
+            && snapshot.turns.isEmpty
+            && !snapshot.isAnyTurnRunning
+
+        if isSleepingSubagentWithoutTelemetry {
+            var tabMap = columnTilesByTabAndKind[.telemetry] ?? [:]
+            tabMap[.telemetry] = InfoTileListState(items: [])
+            columnTilesByTabAndKind[.telemetry] = tabMap
+            return
+        }
+
         let freshTiles = WorkspaceTelemetryTileTreeBuilder.buildTiles(from: snapshot)
         let currentState = tileListState(for: .telemetry, kind: .telemetry)
         let snapshotToRestore = !currentState.items.isEmpty
@@ -281,7 +342,10 @@ public final class WorkspaceAgentSession: Identifiable {
         harnessCatalog: HarnessCatalogSnapshot = .empty,
         disabledHarnessIDs: Set<String> = [],
         contextGraph: ContextGraphSnapshot = .empty,
-        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil,
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited,
+        subagentState: SubagentLifecycleState = .sleeping,
+        subagentWorkingContext: SubagentWorkingContextSnapshot = .empty
     ) {
         if let telemetrySnapshot {
             self.telemetrySnapshot = telemetrySnapshot
@@ -292,7 +356,9 @@ public final class WorkspaceAgentSession: Identifiable {
             disabledHarnessIDs: disabledHarnessIDs,
             modelCatalog: modelCatalog,
             contextGraph: contextGraph,
-            telemetrySnapshot: self.telemetrySnapshot
+            telemetrySnapshot: self.telemetrySnapshot,
+            mcpAccessPolicy: mcpAccessPolicy,
+            subagentState: subagentState
         )
         let freshModelTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
             for: actorTag,
@@ -307,6 +373,13 @@ public final class WorkspaceAgentSession: Identifiable {
             pipelineMap[.models] = InfoTileListState(items: freshModelTiles)
             resetColumns[.pipeline] = pipelineMap
             columnTilesByTabAndKind = resetColumns
+            if actorTag.isSubAgent {
+                applySubagentContext(
+                    lifecycleState: subagentState,
+                    snapshot: subagentWorkingContext,
+                    contextGraph: contextGraph
+                )
+            }
             promptComposerViewModel.promptText = ""
             promptComposerViewModel.clearPendingAttachments()
             return
@@ -335,6 +408,13 @@ public final class WorkspaceAgentSession: Identifiable {
             restoredColumns[tab] = updatedKindMap
         }
         columnTilesByTabAndKind = restoredColumns
+        if actorTag.isSubAgent {
+            applySubagentContext(
+                lifecycleState: subagentState,
+                snapshot: subagentWorkingContext,
+                contextGraph: contextGraph
+            )
+        }
         promptComposerViewModel.promptText = snapshot.promptDraftText
         promptComposerViewModel.clearPendingAttachments()
     }
@@ -347,7 +427,9 @@ public final class WorkspaceAgentSession: Identifiable {
         disabledHarnessIDs: Set<String> = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
         contextGraph: ContextGraphSnapshot = .empty,
-        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil,
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited,
+        subagentState: SubagentLifecycleState = .sleeping
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         WorkspaceSampleTileCatalog.makeDefaultColumnTiles(
             for: actorTag,
@@ -355,7 +437,9 @@ public final class WorkspaceAgentSession: Identifiable {
             disabledHarnessIDs: disabledHarnessIDs,
             modelCatalog: modelCatalog,
             contextGraph: contextGraph,
-            telemetrySnapshot: telemetrySnapshot
+            telemetrySnapshot: telemetrySnapshot,
+            mcpAccessPolicy: mcpAccessPolicy,
+            subagentState: subagentState
         )
     }
 }

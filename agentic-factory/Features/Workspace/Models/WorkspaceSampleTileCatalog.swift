@@ -13,6 +13,9 @@ public enum WorkspaceSampleTileCatalog {
     nonisolated public static let defaultModelsTagLabel = "Models"
     nonisolated public static let defaultPrimaryChainSuffix = "Primary"
     nonisolated public static let defaultFallbackChainSuffix = "Fallback"
+    nonisolated public static let defaultSubagentLoopCodeBadge = "LOOP"
+    nonisolated public static let defaultSubagentLoopModelTitle = "Loop"
+    nonisolated public static let defaultSubagentLoopModelDescription = "Single autonomous ReAct loop model chain for delegated subagent execution."
     // MARK: - Заголовки тегов (идентификатор и иконка берутся из `InfoTileTagCategory`)
 
     private enum TagTokens {
@@ -20,20 +23,6 @@ public enum WorkspaceSampleTileCatalog {
         nonisolated static let rulesLabel = HarnessTokens.rulesTagLabel
         nonisolated static let hooksLabel = HarnessTokens.hooksTagLabel
         nonisolated static let mcpLabel = HarnessTokens.mcpTagLabel
-    }
-
-    // MARK: - Константы колонки Agents
-
-    private enum AgentSampleTokens {
-        /// Демонстрационные статусы саб-агентов для мульти-агентного тестового набора: `SA-1` — предупреждение, `SA-2` — ошибка, остальные — покой.
-        nonisolated static let warningSubAgentIndex = 1
-        nonisolated static let errorSubAgentIndex = 2
-
-        nonisolated static func sampleStatusAccessory(forSubAgentIndex index: Int) -> InfoTileTopAccessory {
-            if index == warningSubAgentIndex { return .status(.warning) }
-            if index == errorSubAgentIndex { return .status(.error) }
-            return .activityRing(activeCount: nil, isSpinning: false)
-        }
     }
 
     // MARK: - Константы правых колонок (Context & Sample Harness Catalog для Unit-тестов)
@@ -109,23 +98,34 @@ public enum WorkspaceSampleTileCatalog {
     }
 
     nonisolated public static func makeDefaultAgentTiles(
-        for agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
-        catalog: AgentCatalogConfiguration = .defaultOrchestratorConfiguration()
+        for agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
+        catalog: AgentCatalogConfiguration = .defaultSquadConfiguration(),
+        harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        subagentStates: [AgentActorTag: SubagentLifecycleState] = [:]
     ) -> [InfoTileEntity] {
-        let subAgentCount = agents.filter(\.isSubAgent).count
+        let workingSubAgentCount = agents.filter { agent in
+            agent.isSubAgent && (subagentStates[agent] ?? .sleeping).isWorking
+        }.count
 
         return agents.map { agent in
             let manifest = catalog.manifest(for: agent)
+            let roleSpec = harnessProvider.roleSpec(for: agent)
+            let indentationLevel = roleSpec.indentationLevel
             let tags = makeAgentTags(from: manifest)
             let topAccessory: InfoTileTopAccessory
+            let isActive: Bool
+
             switch agent {
             case .mainAgent:
                 topAccessory = .activityRing(
-                    activeCount: subAgentCount > 0 ? subAgentCount : nil,
+                    activeCount: workingSubAgentCount > 0 ? workingSubAgentCount : nil,
                     isSpinning: false
                 )
-            case let .subAgent(index):
-                topAccessory = AgentSampleTokens.sampleStatusAccessory(forSubAgentIndex: index)
+                isActive = true
+            case .subAgent:
+                let state = subagentStates[agent] ?? .sleeping
+                topAccessory = .subagentLifecycle(state)
+                isActive = state.isWorking
             }
 
             return InfoTileEntity(
@@ -134,11 +134,12 @@ public enum WorkspaceSampleTileCatalog {
                 kind: .agent,
                 title: manifest.name,
                 pinMode: agent.defaultPinMode,
-                isActive: agent == .mainAgent,
+                isActive: isActive,
                 topAccessory: topAccessory,
                 bottomAccessory: .info,
                 tags: tags,
-                infoTooltip: manifest.formattedInfoTooltip()
+                infoTooltip: manifest.formattedInfoTooltip(),
+                indentationLevel: indentationLevel
             )
         }
     }
@@ -211,19 +212,72 @@ public enum WorkspaceSampleTileCatalog {
         )
     }
 
-    // MARK: - Когнитивные модули моделей ([THK] / [DEC] / [EXC] — AC-1, AC-4)
+    // MARK: - Когнитивные модули моделей ([THK] / [DEC] / [EXC] для [MA] и одиночный [LOOP] для субагентов — AC-1, AC-4, AC-7)
 
-    /// Создаёт тройку когнитивных модулей пайплайна агента ([THK], [DEC], [EXC])
-    /// с динамическим разрешением цепочки активных моделей из каталога конфигурации (AC-1..AC-4).
+    /// Разрешает активную цепочку моделей для одиночного модуля `Loop` субагента (привязан к слоту `.execution`),
+    /// наследуя дефолтную цепочку `.execution` или `.thinking` от `[MA]`, если для субагента ещё не задана собственная цепочка (`AC-7`).
+    nonisolated public static func resolvedSubagentExecutionChain(
+        for actorTag: AgentActorTag,
+        in catalog: LLMModelCatalogConfiguration
+    ) -> [LLMModelDescriptor] {
+        if catalog.customConfiguredModelIDs(for: actorTag, module: .execution) != nil {
+            return catalog.resolvedActiveChain(for: actorTag, module: .execution)
+        }
+        let mainExecutionChain = catalog.resolvedActiveChain(for: .mainAgent, module: .execution)
+        if !mainExecutionChain.isEmpty {
+            return mainExecutionChain
+        }
+        return catalog.resolvedActiveChain(for: .mainAgent, module: .thinking)
+    }
+
+    /// Создаёт тройку когнитивных модулей пайплайна `[MA]` (`[THK]`, `[DEC]`, `[EXC]`) или одиночную карточку `Loop` (`[LOOP]`, привязанную к `.execution`) для субагентов (`AC-1..AC-4`, `AC-7`).
     nonisolated public static func makeModelModuleTiles(
         for actorTag: AgentActorTag,
         catalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
         notConnectedTitle: String = defaultNotConnectedModelTitle,
         modelsTagLabel: String = defaultModelsTagLabel,
         primarySuffix: String = defaultPrimaryChainSuffix,
-        fallbackSuffix: String = defaultFallbackChainSuffix
+        fallbackSuffix: String = defaultFallbackChainSuffix,
+        loopTitle: String = defaultSubagentLoopModelTitle,
+        loopDescription: String = defaultSubagentLoopModelDescription
     ) -> [InfoTileEntity] {
-        AgentModelModuleKind.allCases.map { moduleKind in
+        if actorTag.isSubAgent {
+            let activeChain = resolvedSubagentExecutionChain(for: actorTag, in: catalog)
+            let tileTitle = activeChain.first?.title ?? loopTitle
+            let detailItems = activeChain.enumerated().map { index, model in
+                "\(index + 1). \(model.title) (\(index == 0 ? primarySuffix : fallbackSuffix))"
+            }
+            var tooltipSections = [
+                "\(InfoTileSyntaxTokens.formatBracketedCode(defaultSubagentLoopCodeBadge)) \(loopTitle)",
+                loopDescription
+            ]
+            if !detailItems.isEmpty {
+                tooltipSections.append(detailItems.joined(separator: "\n"))
+            }
+            return [
+                InfoTileEntity(
+                    id: AgentModelModuleKind.execution.tileID(for: actorTag),
+                    codeBadge: defaultSubagentLoopCodeBadge,
+                    kind: .model,
+                    title: tileTitle,
+                    pinMode: .pinnedLocked,
+                    isActive: false,
+                    topAccessory: .icon(systemName: AppSymbols.plus),
+                    bottomAccessory: .info,
+                    tags: [
+                        InfoTileTagItem(
+                            category: .models,
+                            label: modelsTagLabel,
+                            count: activeChain.count,
+                            detailItems: detailItems
+                        )
+                    ],
+                    infoTooltip: tooltipSections.joined(separator: "\n\n")
+                )
+            ]
+        }
+
+        return AgentModelModuleKind.allCases.map { moduleKind in
             let activeChain = catalog.resolvedActiveChain(for: actorTag, module: moduleKind)
             let tileTitle = activeChain.first?.title ?? notConnectedTitle
             let detailItems = activeChain.enumerated().map { index, model in
@@ -250,7 +304,7 @@ public enum WorkspaceSampleTileCatalog {
         }
     }
 
-    /// Создаёт локализованный набор плиток когнитивных модулей (`[THK]`, `[DEC]`, `[EXC]`) с использованием активной локали `AppStrings` (`100% DRY`).
+    /// Создаёт локализованный набор плиток когнитивных модулей (`[THK]`, `[DEC]`, `[EXC]` для `[MA]` или одиночный `[LOOP]` для субагента) с использованием активной локали `AppStrings` (`100% DRY`).
     @MainActor
     public static func makeLocalizedModelModuleTiles(
         for actorTag: AgentActorTag,
@@ -262,12 +316,14 @@ public enum WorkspaceSampleTileCatalog {
             notConnectedTitle: AppStrings.workspaceModelNotConnectedTitle,
             modelsTagLabel: AppStrings.workspaceModelTagLabel,
             primarySuffix: AppStrings.workspaceModelPrimarySuffix,
-            fallbackSuffix: AppStrings.workspaceModelFallbackSuffix
+            fallbackSuffix: AppStrings.workspaceModelFallbackSuffix,
+            loopTitle: AppStrings.workspaceSubagentLoopModelTitle,
+            loopDescription: AppStrings.workspaceSubagentLoopModelDescription
         )
     }
 
     /// Строит чистые списки плиток для всех колонок `Pipeline`, `Harness` и `Context` на основе реального `HarnessCatalogSnapshot`,
-    /// `ContextGraphSnapshot` и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`, `AC-11`).
+    /// `ContextGraphSnapshot` и множества отключённых идентификаторов `disabledHarnessIDs` (`AC-1`, `AC-5`, `AC-6`, `AC-9`, `AC-10`, `AC-11`).
     nonisolated public static func makeHarnessAndPipelineColumnTiles(
         for actorTag: AgentActorTag,
         harnessCatalog: HarnessCatalogSnapshot,
@@ -275,14 +331,20 @@ public enum WorkspaceSampleTileCatalog {
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
         contextGraph: ContextGraphSnapshot = .empty,
         mcpSnapshots: [String: MCPServerSessionSnapshot] = [:],
-        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil,
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited,
+        subagentState: SubagentLifecycleState = .sleeping
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: [InfoTileEntity]]] {
+        let allowsMCP = !actorTag.isSubAgent || mcpAccessPolicy.allowsMCPAccess
+
         let harnessRulesAndSkills = harnessCatalog.rulesAndSkills.map { item in
             makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
         }
-        let harnessMCP = harnessCatalog.mcpServers.map { item in
-            makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
-        }
+        let harnessMCP: [InfoTileEntity] = allowsMCP
+            ? harnessCatalog.mcpServers.map { item in
+                makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
+            }
+            : []
         let harnessHooks = harnessCatalog.hooks.map { item in
             makeHarnessTile(from: item, isDisabled: disabledHarnessIDs.contains(item.id), mcpSnapshots: mcpSnapshots)
         }
@@ -290,14 +352,25 @@ public enum WorkspaceSampleTileCatalog {
         let pipelineHooks = harnessCatalog.hooks
             .filter { !disabledHarnessIDs.contains($0.id) }
             .map { makePipelineTile(from: $0, mcpSnapshots: mcpSnapshots) }
-        let pipelineMCP = harnessCatalog.mcpServers
-            .filter { !disabledHarnessIDs.contains($0.id) }
-            .map { makePipelineTile(from: $0, mcpSnapshots: mcpSnapshots) }
+        let pipelineMCP: [InfoTileEntity] = allowsMCP
+            ? harnessCatalog.mcpServers
+                .filter { !disabledHarnessIDs.contains($0.id) }
+                .map { makePipelineTile(from: $0, mcpSnapshots: mcpSnapshots) }
+            : []
         let pipelineModels = makeModelModuleTiles(for: actorTag, catalog: modelCatalog)
 
-        let contextTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
+        let contextTiles: [InfoTileEntity] = !actorTag.isSubAgent
+            ? WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
+            : []
+
         let resolvedTelemetrySnapshot = telemetrySnapshot ?? .empty(sessionID: UUID(), agentActor: actorTag)
-        let telemetryTiles = WorkspaceTelemetryTileTreeBuilder.buildTiles(from: resolvedTelemetrySnapshot)
+        let isSleepingSubagentWithoutTelemetry = actorTag.isSubAgent
+            && subagentState == .sleeping
+            && resolvedTelemetrySnapshot.turns.isEmpty
+            && !resolvedTelemetrySnapshot.isAnyTurnRunning
+        let telemetryTiles: [InfoTileEntity] = isSleepingSubagentWithoutTelemetry
+            ? []
+            : WorkspaceTelemetryTileTreeBuilder.buildTiles(from: resolvedTelemetrySnapshot)
 
         return [
             .pipeline: [
@@ -326,7 +399,9 @@ public enum WorkspaceSampleTileCatalog {
         disabledHarnessIDs: Set<String> = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
         contextGraph: ContextGraphSnapshot = .empty,
-        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil
+        telemetrySnapshot: AgentSessionTelemetrySnapshot? = nil,
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited,
+        subagentState: SubagentLifecycleState = .sleeping
     ) -> [WorkspaceTopTab: [WorkspaceTopColumnKind: InfoTileListState<InfoTileEntity>]] {
         let rawColumns = makeHarnessAndPipelineColumnTiles(
             for: actorTag,
@@ -334,7 +409,9 @@ public enum WorkspaceSampleTileCatalog {
             disabledHarnessIDs: disabledHarnessIDs,
             modelCatalog: modelCatalog,
             contextGraph: contextGraph,
-            telemetrySnapshot: telemetrySnapshot
+            telemetrySnapshot: telemetrySnapshot,
+            mcpAccessPolicy: mcpAccessPolicy,
+            subagentState: subagentState
         )
         return rawColumns.mapValues { kindMap in
             kindMap.mapValues { InfoTileListState(items: $0) }

@@ -5,7 +5,7 @@ title: "Shared UI Design Primitives"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["ui-primitives", "info-tiles", "segmented-picker", "inspector-scaffold", "popover-chrome", "scroll-fade"]
 source_files:
@@ -44,6 +44,8 @@ relations:
     target: "contract:workspace.agent-output-timeline"
   - type: "IMPLEMENTS"
     target: "contract:runtime.context-graph"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"
@@ -75,8 +77,9 @@ relations:
 - **`AppSurfaceCardView` & `AppBottomInputCardChromeModifier`** — Rounded surface containers and focus-aware bottom input card borders shared between `PromptComposer` and `WorkspaceTerminal`.
 - **`AppTruncatedTextView` & `AppScrollEdgeFadeModifier`** — Single-line truncated text view with overflow-only native tooltips and dynamic top/bottom scroll gradient masks.
 - **`AppPopoverPrimitives` & `AgentProcessVisualMap`** — Reusable action popover chrome and semantic icon/color mappings for agent tool and cognitive steps.
+- **`InfoTileTopAccessoryView` & `AgentProcessVisualMap` (Subagent Lifecycle)** — Renders subagent lifecycle states (`.sleeping`, `.working`, `.standby`, `.stopped`) and activity ring spinners conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-theme-palette]], [[con-agent-output-interactive-timeline]], [[con-runtime-context-graph]]
+- **Implements / Exposes:** [[con-theme-palette]], [[con-agent-output-interactive-timeline]], [[con-runtime-context-graph]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]]

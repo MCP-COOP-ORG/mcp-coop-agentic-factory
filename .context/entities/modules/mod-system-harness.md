@@ -5,7 +5,7 @@ title: "Bundled System Harness Graph"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-05"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["system-harness", "bundled-dataset", "topology-graph", "prompt-compiler", "template-renderer"]
 source_files:
@@ -17,6 +17,9 @@ source_files:
   - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-compact.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-cmd-learn.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-orchestrator-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-explorer-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-implementer-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-reviewer-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-loop-workflow.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-graph-workflow.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-subagent-prompt.md"
@@ -30,6 +33,7 @@ source_files:
   - "agentic-factory/SystemHarness/DatasetLoader/BundledSystemHarnessDatasetLoader.swift"
   - "agentic-factory/SystemHarness/Topology/DefaultOrchestratorHarnessGraph.swift"
   - "agentic-factory/SystemHarness/Topology/DefaultSubagentHarnessGraph.swift"
+  - "agentic-factory/SystemHarness/Topology/DeclarativeAgentHarnessGraph.swift"
   - "agentic-factory/SystemHarness/Topology/SystemHarnessPromptCompiler.swift"
   - "agentic-factory/SystemHarness/Topology/DefaultSystemHarnessProvider.swift"
   - "agentic-factory/SystemHarness/Topology/SystemHarnessDomainBridges.swift"
@@ -42,6 +46,8 @@ relations:
     target: "contract:runtime.system-harness"
   - type: "IMPLEMENTS"
     target: "contract:runtime.cognitive-state-graph"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "GOVERNED_BY"
@@ -64,10 +70,10 @@ relations:
 ## 2. Key Subsystems & Types
 - **`BundledSystemHarnessDatasetLoader` & `SystemHarnessDatasetModels`** — Loads and validates `system-harness-catalog.json` and companion `.md` prompt, workflow, and tool guideline templates from `Bundle.main`.
 - **`SystemHarnessTemplateRenderer` & `SystemHarnessTokens`** — Performs deterministic `{{PLACEHOLDER}}` substitution using strongly typed token keys.
-- **`DefaultOrchestratorHarnessGraph` & `DefaultSubagentHarnessGraph`** — Declarative instruction and tool-access topology graphs for main orchestrator (`[MA]`) and subagent (`[SA]`) roles.
+- **`DefaultOrchestratorHarnessGraph`, `DefaultSubagentHarnessGraph` & `DeclarativeAgentHarnessGraph`** — Declarative instruction and tool-access topology graphs for main orchestrator (`[MA]`) and resident subagent squad roles (`Explorer`, `Implementer`, `Reviewer`) backed by role prompt templates.
 - **`SystemHarnessPromptCompiler` & `DefaultSystemHarnessProvider`** — Compiles role- and mode-specific system prompts (`workflowInstructions(for:module:actorTag:)`, `toolUseGuidelines(for:module:)`) and bridges catalog definitions into `Domain` manifest descriptors via `SystemHarnessDomainBridges`.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-system-harness]], [[con-runtime-cognitive-state-graph]]
+- **Implements / Exposes:** [[con-runtime-system-harness]], [[con-runtime-cognitive-state-graph]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

@@ -324,6 +324,18 @@ private struct RootSplitView: View {
         coordinator.onAgentStepCompleted = { [weak workspaceVM] actorTag, step in
             workspaceVM?.upsertAgentExecutionStep(step, for: actorTag)
         }
+        coordinator.onSubagentStatesDidChange = { [weak workspaceVM] states in
+            workspaceVM?.applySubagentLifecycleStates(states)
+        }
+        coordinator.onSubagentWorkingContextsDidChange = { [weak workspaceVM] contexts in
+            workspaceVM?.applySubagentWorkingContexts(contexts)
+        }
+        workspaceVM.onStopAgentRequested = { [weak coordinator] actorTag in
+            coordinator?.stopAgent(actorTag)
+        }
+        workspaceVM.onPutSubagentToSleepRequested = { [weak coordinator] actorTag in
+            Task { await coordinator?.putSubagentToSleep(actorTag) }
+        }
         workspaceVM.onUndoTurnRequested = { [weak coordinator] actorTag, undoState in
             Task {
                 await coordinator?.rollbackConversationToUserPrompt(
@@ -515,6 +527,8 @@ private struct RootSplitView: View {
         coordinator.loadModelCatalog()
         coordinator.refreshActiveSessionHarness()
         workspaceVM.applyHarnessCatalog(coordinator.activeHarnessCatalog)
+        workspaceVM.applySubagentLifecycleStates(coordinator.subagentLifecycleStates)
+        workspaceVM.applySubagentWorkingContexts(coordinator.subagentWorkingContexts)
         let initialHookIDs = workspaceVM.activeSession.activeHookTileIDs
         Task {
             await coordinator.bootstrapInitialCatalogAndSession(activeHookTileIDs: initialHookIDs)

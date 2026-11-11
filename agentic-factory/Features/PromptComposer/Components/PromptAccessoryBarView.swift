@@ -56,10 +56,12 @@ extension PromptContextAttachmentMode {
 /// По умолчанию содержит в правом нижнем углу круглые кнопки голосового ввода (`PromptVoiceButton`) и отправки сообщения (`PromptSendButton`).
 public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View>: View {
     public let canSend: Bool
+    public let isStreaming: Bool
     public let voiceRecordingState: VoiceRecordingState
     public let onRequestAddContext: ((PromptContextAttachmentMode) -> Void)?
     public let onVoiceInput: () -> Void
     public let onSend: () -> Void
+    public let onStop: (() -> Void)?
     private let leadingContent: LeadingContent
     private let trailingContent: TrailingContent
 
@@ -67,18 +69,22 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
 
     public init(
         canSend: Bool,
+        isStreaming: Bool = false,
         voiceRecordingState: VoiceRecordingState = .idle,
         onRequestAddContext: ((PromptContextAttachmentMode) -> Void)? = nil,
         onVoiceInput: @escaping () -> Void,
         onSend: @escaping () -> Void,
+        onStop: (() -> Void)? = nil,
         @ViewBuilder leadingContent: () -> LeadingContent = { EmptyView() },
         @ViewBuilder trailingContent: () -> TrailingContent = { EmptyView() }
     ) {
         self.canSend = canSend
+        self.isStreaming = isStreaming
         self.voiceRecordingState = voiceRecordingState
         self.onRequestAddContext = onRequestAddContext
         self.onVoiceInput = onVoiceInput
         self.onSend = onSend
+        self.onStop = onStop
         self.leadingContent = leadingContent()
         self.trailingContent = trailingContent()
     }
@@ -103,7 +109,9 @@ public struct PromptAccessoryBarView<LeadingContent: View, TrailingContent: View
 
             PromptSendButton(
                 isEnabled: canSend,
-                action: onSend
+                isStreaming: isStreaming,
+                action: onSend,
+                onStop: onStop
             )
             .accessibilityIdentifier(AppAccessibilityIDs.workspacePromptSendButton)
         }
@@ -256,30 +264,43 @@ private struct PromptVoiceButton: View {
     }
 }
 
-/// Круглая кнопка отправки промпта в правом нижнем углу панели управления композера.
+/// Круглая кнопка отправки промпта или мгновенной остановки генерации (`Stop` при `isStreaming == true` — `AC-3`) в правом нижнем углу панели управления композера.
 private struct PromptSendButton: View {
     let isEnabled: Bool
+    var isStreaming: Bool = false
     let action: () -> Void
+    var onStop: (() -> Void)? = nil
 
     @Environment(\.theme) private var theme
 
+    private var effectiveEnabled: Bool {
+        isStreaming || isEnabled
+    }
+
     var body: some View {
         PromptCircularActionButton(
-            symbolName: AppSymbols.promptSend,
-            tooltip: AppStrings.workspacePromptSendTooltip,
-            isEnabled: isEnabled,
+            symbolName: isStreaming ? AppSymbols.promptStop : AppSymbols.promptSend,
+            tooltip: isStreaming ? AppStrings.workspacePromptStopTooltip : AppStrings.workspacePromptSendTooltip,
+            isEnabled: effectiveEnabled,
             backgroundFill: { isHovered in
-                guard isEnabled else {
+                guard effectiveEnabled else {
                     return theme.surfaceHover
                 }
                 return isHovered ? theme.textSecondary : theme.textPrimary
             },
             iconForeground: { _ in
-                isEnabled ? theme.surfaceWindow : theme.textMuted
+                effectiveEnabled ? theme.surfaceWindow : theme.textMuted
             },
-            action: action
+            action: {
+                if isStreaming {
+                    onStop?()
+                } else {
+                    action()
+                }
+            }
         )
-        .animation(AppAnimations.microInteraction, value: isEnabled)
+        .animation(AppAnimations.microInteraction, value: effectiveEnabled)
+        .animation(AppAnimations.microInteraction, value: isStreaming)
     }
 }
 

@@ -33,7 +33,50 @@ struct InfoTileTopAccessoryView: View {
 
         case let .icon(systemName):
             addButton(systemName: systemName)
+
+        case let .subagentLifecycle(state):
+            subagentLifecycleAccessory(state)
         }
+    }
+
+    @ViewBuilder
+    private func subagentLifecycleAccessory(_ state: SubagentLifecycleState) -> some View {
+        let metrics = theme.dimensions.tile
+        Group {
+            switch state {
+            case .sleeping:
+                Image(systemName: AppSymbols.subagentSleeping)
+                    .font(theme.typography.tileStatusGlyph)
+                    .foregroundStyle(theme.textMuted)
+                    .frame(width: metrics.activityRingSize, height: metrics.activityRingSize)
+                    .accessibilityIdentifier(accessibilityID)
+
+            case .working:
+                activityRing(activeCount: nil, isSpinning: true)
+
+            case .standby:
+                ZStack {
+                    Circle()
+                        .stroke(
+                            theme.accentTeal.opacity(AppAnimations.tileActivityIdleRingOpacity),
+                            lineWidth: metrics.activityRingStrokeWidth
+                        )
+                    Circle()
+                        .fill(theme.accentTeal)
+                        .frame(width: metrics.activityIdleDotSize, height: metrics.activityIdleDotSize)
+                }
+                .frame(width: metrics.activityRingSize, height: metrics.activityRingSize)
+                .accessibilityIdentifier(accessibilityID)
+
+            case .stopped:
+                Image(systemName: AppSymbols.subagentStopped)
+                    .font(theme.typography.tileStatusGlyph)
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: metrics.activityRingSize, height: metrics.activityRingSize)
+                    .accessibilityIdentifier(accessibilityID)
+            }
+        }
+        .help(AppStrings.subagentLifecycleStateTitle(state))
     }
 
     private func activityRing(activeCount: Int?, isSpinning: Bool) -> some View {

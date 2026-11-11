@@ -58,7 +58,7 @@ public actor AgentKernel {
     private let snapshotService: any WorkspaceSnapshotting
     private let sandboxExecutor: any SandboxExecuting
     private let hookDispatcher: any AgentHookDispatching
-    private let sessionStore: any SessionEventStoring
+    let sessionStore: any SessionEventStoring
     private let projectConfigStore: any ProjectConfigStoring
     public nonisolated let artifactStore: any SessionArtifactStoring
     public nonisolated let telemetryStore: any SessionTelemetryStoring
@@ -68,7 +68,8 @@ public actor AgentKernel {
     public nonisolated let catalogService: SessionCatalogService
     public nonisolated let eventBus: AgentEventBus
 
-    public private(set) var state: State = .uninitialized
+    public internal(set) var state: State = .uninitialized
+    public internal(set) var activeExecutingAgents: Set<AgentActorTag> = []
     public private(set) var currentManifest: AgentSessionManifest?
     public private(set) var activeSnapshotsByAgent: [AgentActorTag: IsolatedWorkspaceSnapshot] = [:]
     /// Идентификатор события последнего отправленного пользователем промпта для привязки чекпоинтов хода (AC-3).
@@ -181,6 +182,7 @@ public actor AgentKernel {
            previousAuthority.sessionID != targetSessionID {
             await cleanupEmptyScratchSessionIfUnused(authority: previousAuthority)
         }
+        activeExecutingAgents.removeAll()
         state = .bootstrappingSession(targetSessionID)
 
         do {
@@ -200,13 +202,14 @@ public actor AgentKernel {
                 resolvedTitle = await MainActor.run { AppStrings.newConversationTitle }
             }
             let now = Date()
+            let defaultSquadCodes = DefaultSystemHarnessProvider.shared.declaredSquadAgents.map(\.code)
             let manifest = AgentSessionManifest(
                 sessionID: resolvedAuthority.sessionID,
                 title: resolvedTitle,
                 createdAt: existingManifest?.createdAt ?? now,
                 updatedAt: now,
                 authority: resolvedAuthority,
-                activeAgentCodes: existingManifest?.activeAgentCodes ?? AgentActorTag.defaultWorkspaceAgents.map(\.code),
+                activeAgentCodes: existingManifest?.activeAgentCodes ?? defaultSquadCodes,
                 projectID: projectID ?? existingManifest?.projectID ?? resolvedProjectID,
                 isPinned: existingManifest?.isPinned ?? false,
                 isArchived: existingManifest?.isArchived ?? false,
@@ -259,13 +262,19 @@ public actor AgentKernel {
             authority = try await bootstrapSession(activeHookTileIDs: activeHookTileIDs, customHooks: customHooks)
         case let .ready(activeAuthority):
             authority = activeAuthority
+        case let .executingTurn(activeAuthority) where actorTag.isSubAgent && !activeExecutingAgents.contains(actorTag):
+            authority = activeAuthority
         case .bootstrappingSession, .executingTurn, .terminated:
             throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
         }
 
+        activeExecutingAgents.insert(actorTag)
         state = .executingTurn(authority)
         defer {
-            if case .executingTurn = state { state = .ready(authority) }
+            activeExecutingAgents.remove(actorTag)
+            if activeExecutingAgents.isEmpty, case .executingTurn = state {
+                state = .ready(authority)
+            }
         }
 
         let decisions = try await dispatchAndRecordHooks(
@@ -289,7 +298,9 @@ public actor AgentKernel {
                 slashCommandSlug: slashCommandSlug
             )
         )
-        self.lastSubmittedUserPromptEventID = event.id
+        if !actorTag.isSubAgent {
+            self.lastSubmittedUserPromptEventID = event.id
+        }
 
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID, autoTitleFromPrompt: prompt)
 
@@ -404,7 +415,7 @@ public actor AgentKernel {
     }
 
     /// Единый хелпер выгрузки текста свыше `64 KB` во внешний `blobs/<sha256>.blob` с формированием превью (`100% DRY`).
-    private func offloadTextIfNeeded(
+    func offloadTextIfNeeded(
         _ text: String,
         sessionID: UUID
     ) async throws -> (preview: String, blobReference: SessionBlobReference?) {
@@ -549,7 +560,7 @@ public actor AgentKernel {
         return extracted
     }
 
-    private func touchSessionManifestTimestamp(
+    func touchSessionManifestTimestamp(
         sessionID: UUID,
         autoTitleFromPrompt prompt: String? = nil
     ) async throws {
@@ -573,6 +584,8 @@ public actor AgentKernel {
         targetSubagentTag: AgentActorTag,
         taskGoal: String,
         allowedRelativePaths: [String] = [],
+        targetContextNodeIDs: [String] = [],
+        resetContext: Bool = false,
         createIsolatedSnapshot: Bool = true
     ) async throws -> SubagentContextSlice {
         guard let authority = state.activeAuthority else {
@@ -594,7 +607,9 @@ public actor AgentKernel {
             targetSubagentTag: targetSubagentTag,
             taskGoal: taskGoal,
             allowedRelativePaths: allowedRelativePaths,
-            isolatedWorktreePath: snapshotPath
+            isolatedWorktreePath: snapshotPath,
+            targetContextNodeIDs: targetContextNodeIDs,
+            resetContext: resetContext
         )
 
         let parentEvent = AgentSessionEvent(
@@ -739,6 +754,7 @@ public actor AgentKernel {
 
     public func shutdown(autoCleanEmptyScratch: Bool = true) async {
         let currentAuthority = state.activeAuthority
+        activeExecutingAgents.removeAll()
         promptCacheCoordinator.invalidateAll()
         readCacheStore.invalidateAll()
         for snapshot in activeSnapshotsByAgent.values {
@@ -772,6 +788,7 @@ public actor AgentKernel {
         readCacheStore.invalidateSession(sessionID)
         try await catalogService.deleteSessionFromDisk(sessionID: sessionID)
         if currentManifest?.sessionID == sessionID {
+            activeExecutingAgents.removeAll()
             currentManifest = nil
             state = .uninitialized
         }
@@ -888,24 +905,26 @@ public actor AgentKernel {
 
     // MARK: - Легковесные файловые чекпоинты и откат хода (AC-3)
 
-    /// Фиксирует исходное состояние файла до его первой модификации инструментами в рамках текущего хода (AC-3).
+    /// Фиксирует исходное состояние файла до его первой модификации инструментами в рамках текущего хода (AC-3, AC-8).
     public func captureFileCheckpointIfNeeded(
         forTurnUserEventID userEventID: UUID,
         relativePath: String
     ) async throws {
         guard let authority = state.activeAuthority else { return }
-        if turnFileCheckpoints[userEventID]?[relativePath] != nil {
+        let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let normalizedRelativePath = Self.normalizeCheckpointRelativePath(relativePath, rootURL: rootURL)
+        guard !normalizedRelativePath.isEmpty else { return }
+        if turnFileCheckpoints[userEventID]?[normalizedRelativePath] != nil {
             return
         }
 
-        let rootURL = authority.rootDirectoryURL.standardizedFileURL
-        let fileURL = rootURL.appendingPathComponent(relativePath).standardizedFileURL
+        let fileURL = rootURL.appendingPathComponent(normalizedRelativePath).standardizedFileURL
 
         let exists = FileManager.default.fileExists(atPath: fileURL.path)
         let originalData = exists ? (try? Data(contentsOf: fileURL)) : nil
 
         let entry = TurnFileBackupEntry(
-            relativePath: relativePath,
+            relativePath: normalizedRelativePath,
             existedBeforeTurn: exists,
             originalData: originalData
         )
@@ -913,7 +932,7 @@ public actor AgentKernel {
         if turnFileCheckpoints[userEventID] == nil {
             turnFileCheckpoints[userEventID] = [:]
         }
-        turnFileCheckpoints[userEventID]?[relativePath] = entry
+        turnFileCheckpoints[userEventID]?[normalizedRelativePath] = entry
 
         let sessionDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
         let turnCheckpointsDir = sessionDir
@@ -927,7 +946,27 @@ public actor AgentKernel {
         }
     }
 
-    /// Откатывает сессию до указанного хода пользователя: усекает журнал событий и (опционально) возвращает файлы в исходное состояние (AC-3).
+    private static func normalizeCheckpointRelativePath(_ rawPath: String, rootURL: URL) -> String {
+        var trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if trimmed.hasPrefix(SandboxTokens.pathSeparator) {
+            let candidateURL = URL(fileURLWithPath: trimmed).resolvingSymlinksInPath().standardizedFileURL
+            let rootPrefix = rootURL.path + SandboxTokens.pathSeparator
+            if candidateURL.path.hasPrefix(rootPrefix) {
+                trimmed = String(candidateURL.path.dropFirst(rootPrefix.count))
+            }
+        }
+        while trimmed.hasPrefix(AgentCacheTokens.dotSlashPrefix) || trimmed.hasPrefix(AgentCacheTokens.slashPrefix) {
+            if trimmed.hasPrefix(AgentCacheTokens.dotSlashPrefix) {
+                trimmed = String(trimmed.dropFirst(AgentCacheTokens.dotSlashPrefix.count))
+            } else if trimmed.hasPrefix(AgentCacheTokens.slashPrefix) {
+                trimmed = String(trimmed.dropFirst(AgentCacheTokens.slashPrefix.count))
+            }
+        }
+        return trimmed
+    }
+
+    /// Откатывает сессию до указанного хода пользователя: усекает журнал событий и (опционально) возвращает файлы в исходное состояние (AC-3, AC-8).
     public func rollbackToUserPrompt(
         eventID: UUID,
         actorTag: AgentActorTag = .mainAgent,
@@ -952,6 +991,13 @@ public actor AgentKernel {
             }
         }
 
+        if actorTag == .mainAgent {
+            await rollbackSpawnedSubagentEventsIfNeeded(
+                fromRemovedParentEvents: removedEvents,
+                sessionID: authority.sessionID
+            )
+        }
+
         try? await telemetryStore.truncateStepRecords(
             sessionID: authority.sessionID,
             agentActor: actorTag,
@@ -961,7 +1007,7 @@ public actor AgentKernel {
         readCacheStore.invalidateSession(authority.sessionID)
 
         if revertFileChanges {
-            let rootURL = authority.rootDirectoryURL.standardizedFileURL
+            let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
             let sessionDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
             let checkpointsBaseDir = sessionDir.appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
 
@@ -1010,6 +1056,7 @@ public actor AgentKernel {
             }
         }
 
+        activeExecutingAgents.removeAll()
         state = .ready(authority)
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
     }
@@ -1021,25 +1068,50 @@ public actor AgentKernel {
         try await telemetryStore.appendStepRecord(record)
     }
 
-    /// Загружает сохранённые снимки телеметрии по всем агентам указанной сессии (`AC-6`).
+    /// Загружает сохранённые снимки телеметрии по всем агентам указанной сессии (`AC-6`, `AC-10`),
+    /// учитывая последний маркер сброса памяти `resetMemory: true` для резидентных саб-агентов (`Telemetry (0)` в состоянии `.sleeping`).
     public func loadSessionTelemetrySnapshots(
         sessionID: UUID,
-        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
     ) async -> [AgentActorTag: AgentSessionTelemetrySnapshot] {
         var result: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
         for agent in agents {
-            let records = (try? await telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: agent)) ?? []
+            let allRecords = (try? await telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: agent)) ?? []
+            let activeRecords: [AgentTelemetryStepRecord]
+            if agent.isSubAgent, !allRecords.isEmpty {
+                let events = (try? await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)) ?? []
+                let hasMemoryResetMarker = events.contains { event in
+                    if case let .subagentStateChanged(_, resetMemory) = event.payload {
+                        return resetMemory
+                    }
+                    return false
+                }
+                if hasMemoryResetMarker {
+                    let activeEvents = SessionCatalogService.sliceEventsAfterSubagentReset(events, actorTag: agent)
+                    var activeTurnIDs = Set<UUID>()
+                    for event in activeEvents {
+                        if case .userPromptSubmitted = event.payload {
+                            activeTurnIDs.insert(event.id)
+                        }
+                    }
+                    activeRecords = allRecords.filter { activeTurnIDs.contains($0.turnID) }
+                } else {
+                    activeRecords = allRecords
+                }
+            } else {
+                activeRecords = allRecords
+            }
             result[agent] = AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
                 agentActor: agent,
-                from: records
+                from: activeRecords
             )
         }
         return result
     }
 
     @discardableResult
-    private func recordAndPublish(
+    func recordAndPublish(
         sessionID: UUID,
         actorTag: AgentActorTag,
         payload: AgentSessionEventPayload

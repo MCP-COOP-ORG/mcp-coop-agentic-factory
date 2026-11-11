@@ -4737,6 +4737,150 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Failed to save /learn item: %@" } },
         "ru" : { "stringUnit" : { "state" : "translated", "value" : "Не удалось сохранить элемент /learn: %@" } }
       }
+    },
+    "workspace.prompt.stopTooltip" : {
+      "comment" : "Tooltip for the active Stop button in PromptComposerView when [MA] is streaming",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop Generation" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Остановить генерацию" } }
+      }
+    },
+    "workspace.subagent.state.sleeping" : {
+      "comment" : "Short lifecycle status title when a subagent is sleeping with 0 allocated tokens",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sleep" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сон" } }
+      }
+    },
+    "workspace.subagent.state.working" : {
+      "comment" : "Short lifecycle status title when a subagent is actively executing its ReAct loop",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Working" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В работе" } }
+      }
+    },
+    "workspace.subagent.state.standby" : {
+      "comment" : "Short lifecycle status title when a subagent finished its task and holds warm session memory",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Standby" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Готовность" } }
+      }
+    },
+    "workspace.subagent.state.stopped" : {
+      "comment" : "Short lifecycle status title when a subagent was cancelled by the user or [MA]",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Остановлен" } }
+      }
+    },
+    "workspace.subagent.controlCard.titleFormat" : {
+      "comment" : "Header title in WorkspaceSubagentControlCardView combining badge, role name, and lifecycle state",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ %@ · %@" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "%@ %@ · %@" } }
+      }
+    },
+    "workspace.subagent.controlCard.subtitle" : {
+      "comment" : "Explanation subtitle in WorkspaceSubagentControlCardView when a subagent is selected",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Subagents are orchestrated by [MA] via invoke_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Субагенты управляются оркестратором [MA] через invoke_subagent. Просматривайте живой лог и целевой контекст специалиста или управляйте его памятью." } }
+      }
+    },
+    "workspace.subagent.controlCard.stopButton" : {
+      "comment" : "Action button in WorkspaceSubagentControlCardView to immediately cancel a working subagent",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Остановить" } }
+      }
+    },
+    "workspace.subagent.controlCard.sleepResetButton" : {
+      "comment" : "Action button in WorkspaceSubagentControlCardView to clear subagent warm memory and put it to sleep",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sleep (Reset Memory)" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В сон (Сбросить память)" } }
+      }
+    },
+    "workspace.subagent.controlCard.switchToMainButton" : {
+      "comment" : "Primary action button in WorkspaceSubagentControlCardView to return selection to [MA] Orchestrator",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Switch to [MA]" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Перейти к [MA]" } }
+      }
+    },
+    "workspace.subagent.context.briefTitle" : {
+      "comment" : "Default title for the root [BRIEF] tile in a subagent's Context column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delegated Task Brief" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Бриф делегированной задачи" } }
+      }
+    },
+    "workspace.subagent.context.briefSubtitle" : {
+      "comment" : "Subtitle and tooltip header for the [BRIEF] tile in a subagent's Context column",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Scoped task brief from [MA] Orchestrator" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Целевое задание от оркестратора [MA]" } }
+      }
+    },
+    "workspace.subagent.context.recommendedTag" : {
+      "comment" : "Tag on a .context/ node tile in subagent Context when recommended by [MA]",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recommended" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Рекомендован" } }
+      }
+    },
+    "workspace.subagent.context.queriedTag" : {
+      "comment" : "Tag on a .context/ node tile in subagent Context when queried via query_context",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Queried" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Запрошен" } }
+      }
+    },
+    "workspace.subagent.context.fileReadTag" : {
+      "comment" : "Tag on a [FILE] tile in subagent Context when the file was read during the task",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Прочитан" } }
+      }
+    },
+    "workspace.subagent.context.fileModifiedTag" : {
+      "comment" : "Tag on a [FILE] tile in subagent Context when the file was modified during the task",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Modified" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Изменён" } }
+      }
+    },
+    "workspace.subagent.models.loopTitle" : {
+      "comment" : "Title for the single autonomous ReAct loop model card in Pipeline -> Models for a subagent",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Loop" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Loop" } }
+      }
+    },
+    "workspace.subagent.models.loopDescription" : {
+      "comment" : "Description for the single Loop model card in Pipeline -> Models for a subagent",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Single autonomous ReAct loop model chain for delegated subagent execution." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Единая цепочка моделей автономного цикла ReAct для выполнения делегированных задач субагента." } }
+      }
     }
   },
   "version" : "1.0"

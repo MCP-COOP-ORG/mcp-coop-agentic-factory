@@ -162,15 +162,16 @@ nonisolated public struct SessionCatalogService: Sendable {
 
     // MARK: - Детерминированный Replay истории диалогов и логов из JSONL (AC-5)
 
-    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту из `events-<agentCode>.jsonl` с подгрузкой блобов `> 64 KB`, шагов инструментов и внешних хуков (`AC-4`, `AC-5`, `AC-8`).
+    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту из `events-<agentCode>.jsonl` с подгрузкой блобов `> 64 KB`, шагов инструментов и внешних хуков (`AC-4`, `AC-5`, `AC-6`, `AC-8`).
     public func loadConversationHistory(
         sessionID: UUID,
-        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
     ) async throws -> [AgentActorTag: [ConversationMessage]] {
         var messagesByAgent: [AgentActorTag: [ConversationMessage]] = [:]
 
         for agent in agents {
-            let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+            let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+            let events = Self.sliceEventsAfterSubagentReset(allEvents, actorTag: agent)
             var agentMessages: [ConversationMessage] = []
             var pendingExternalHookSteps: [ConversationAgentStepItem] = []
 
@@ -262,7 +263,7 @@ nonisolated public struct SessionCatalogService: Sendable {
                     )
                     agentMessages.append(compactionMessage)
 
-                case .sessionStarted, .subagentSpawned, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved, .cognitiveBranchTurnRecorded:
+                case .sessionStarted, .subagentSpawned, .subagentStateChanged, .logEmitted, .fileChanged, .artifactProduced, .artifactRemoved, .cognitiveBranchTurnRecorded:
                     break
                 }
             }
@@ -290,7 +291,7 @@ nonisolated public struct SessionCatalogService: Sendable {
     /// Загружает упорядоченную историю диагностических записей лога сессии для вкладки `Inspector -> Logs` (`AC-5`).
     public func loadSessionLogRecords(
         sessionID: UUID,
-        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
     ) async throws -> [AgentRuntimeLogRecord] {
         var records: [AgentRuntimeLogRecord] = []
         for agent in agents {
@@ -307,7 +308,7 @@ nonisolated public struct SessionCatalogService: Sendable {
     /// Реконструирует детерминированный список изменённых файлов сессии из событий `.fileChanged` в `events-<agentCode>.jsonl` (`AC-6`).
     public func loadSessionChangedFiles(
         sessionID: UUID,
-        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents,
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
         workspaceRootPath: String? = nil
     ) async throws -> [AgentChangedFileItem] {
         var chronologicalEvents: [AgentSessionEvent] = []
@@ -346,7 +347,7 @@ nonisolated public struct SessionCatalogService: Sendable {
     /// Реконструирует детерминированный список артефактов сессии из событий `.artifactProduced` и `.artifactRemoved` в `events-<agentCode>.jsonl` (`AC-6`, `AC-7`, `AC-8`).
     public func loadSessionArtifacts(
         sessionID: UUID,
-        agents: [AgentActorTag] = AgentActorTag.defaultWorkspaceAgents
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
     ) async throws -> [AgentArtifactItem] {
         var chronologicalEvents: [AgentSessionEvent] = []
         for agent in agents {
@@ -390,18 +391,21 @@ nonisolated public struct SessionCatalogService: Sendable {
         return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
     }
 
-    /// Собирает активный диалоговый контекст для вызова LLM с учётом последнего семантического чекпоинта `/compact` (`AC-10`).
+    /// Собирает активный диалоговый контекст для вызова LLM с учётом последнего маркера сброса саб-агента (`resetMemory: true` — `AC-6`) и чекпоинта `/compact` (`AC-10`).
     ///
     /// **Why & How:**
-    /// Если в сессии был выполнен `/compact`, рантайм передает в LLM сводку сжатого контекста
-    /// в виде строгой пары `[user, agent]` (для совместимости с Gemini / Anthropic / OpenAI),
-    /// а затем только последующие сообщения диалога после индекса чекпоинта.
+    /// 1. Для резидентных саб-агентов (`actorTag.isSubAgent`) отсекаются все события до последнего `.subagentStateChanged(_, resetMemory: true)`,
+    ///    обеспечивая чистый старт памяти после `reset_context: true` или ручного `Sleep (Reset Memory)` (`AC-6`).
+    /// 2. Если в оставшемся окне был выполнен `/compact`, рантайм передает в LLM сводку сжатого контекста
+    ///    в виде строгой пары `[user, agent]` (для совместимости с Gemini / Anthropic / OpenAI),
+    ///    а затем только последующие сообщения диалога после индекса чекпоинта.
     public func loadActiveLLMConversationMessages(
         sessionID: UUID,
         actorTag: AgentActorTag,
         artifactStore: any SessionArtifactStoring
     ) async throws -> [LLMChatMessage] {
-        let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let events = Array(Self.sliceEventsAfterSubagentReset(allEvents, actorTag: actorTag))
         guard !events.isEmpty else {
             return []
         }
@@ -476,12 +480,13 @@ nonisolated public struct SessionCatalogService: Sendable {
     }
 
     /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) агента из событий `.cognitiveBranchTurnRecorded` в `events-<agentCode>.jsonl` (`SDD AC-5, AC-6, AC-10`).
-    /// Собирает ходы веток ТОЛЬКО после последнего события `.contextCompacted`, обеспечивая чистый старт после сжатия и синхронный откат `Undo`.
+    /// Собирает ходы веток ТОЛЬКО после последнего сброса саб-агента и события `.contextCompacted`, обеспечивая чистый старт после сжатия и синхронный откат `Undo`.
     public func loadCognitiveBranchHistories(
         sessionID: UUID,
         actorTag: AgentActorTag
     ) async throws -> [AgentModelModuleKind: [LLMChatMessage]] {
-        let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let events = Array(Self.sliceEventsAfterSubagentReset(allEvents, actorTag: actorTag))
         var histories: [AgentModelModuleKind: [LLMChatMessage]] = [
             .decision: [],
             .execution: []
@@ -561,6 +566,29 @@ nonisolated public struct SessionCatalogService: Sendable {
             payload: updatedPayload
         )
         try await sessionStore.upsertEvent(updatedEvent)
+    }
+
+    /// Отсекает события резидентного саб-агента, предшествующие последнему маркеру `.subagentStateChanged(_, resetMemory: true)` (`AC-6`).
+    public static func sliceEventsAfterSubagentReset(
+        _ events: [AgentSessionEvent],
+        actorTag: AgentActorTag
+    ) -> ArraySlice<AgentSessionEvent> {
+        guard actorTag.isSubAgent, !events.isEmpty else {
+            return events[...]
+        }
+        guard let lastResetIndex = events.lastIndex(where: { event in
+            if case let .subagentStateChanged(_, resetMemory) = event.payload {
+                return resetMemory
+            }
+            return false
+        }) else {
+            return events[...]
+        }
+        let nextIndex = lastResetIndex + 1
+        guard nextIndex < events.count else {
+            return ArraySlice()
+        }
+        return events[nextIndex...]
     }
 
     private func resolvePayloadText(

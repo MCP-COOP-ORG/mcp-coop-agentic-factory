@@ -96,9 +96,10 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
             .padding(.top, viewModel.pendingAttachments.isEmpty ? theme.dimensions.workspacePromptTopPadding : theme.dimensions.prompt.attachmentChipVerticalPadding)
             .padding(.horizontal, theme.dimensions.workspacePromptHorizontalPadding)
 
-            // 2. Нижний блок: панель управления с круглыми кнопками голосового ввода и отправки в правом нижнем углу
+            // 2. Нижний блок: панель управления с круглыми кнопками голосового ввода и отправки/остановки в правом нижнем углу
             PromptAccessoryBarView(
                 canSend: viewModel.canSendPrompt,
+                isStreaming: viewModel.isGeneratingResponse,
                 voiceRecordingState: viewModel.voiceRecordingState,
                 onRequestAddContext: { mode in
                     viewModel.requestAddContext(mode)
@@ -108,6 +109,9 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                 },
                 onSend: {
                     viewModel.submitPrompt()
+                },
+                onStop: {
+                    viewModel.requestStop()
                 },
                 leadingContent: {
                     if let activeMode = viewModel.activeStickySlashMode {

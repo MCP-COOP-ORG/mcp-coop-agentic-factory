@@ -16,27 +16,37 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         static func thinkingGateBlockedError(toolName: String, serverID: String) -> String {
             "MCP tool '\(toolName)' on server '\(serverID)' is mutating or external and is blocked in [THK] while [EXC] is active. Delegate execution to [EXC] via 'delegate_execution'."
         }
+
+        static let mcpPolicyNoneBlockedError = "External MCP tools are disabled for this agent role (mcpAccessPolicy: none)."
+
+        static func mcpPolicyReadOnlyBlockedError(toolName: String, serverID: String) -> String {
+            "MCP tool '\(toolName)' on server '\(serverID)' is blocked for this read-only subagent role (mcpAccessPolicy: read_only). Only MCP tools annotated with readOnlyHint == true are permitted."
+        }
     }
 
     private let sessionPool: any MCPSessionPooling
     private let disclosureCompiler: MCPProgressiveDisclosureCompiler
+    private let mcpAccessPolicy: SubagentMCPAccessPolicy
 
     public init(
         sessionPool: any MCPSessionPooling,
-        disclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler()
+        disclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited
     ) {
         self.sessionPool = sessionPool
         self.disclosureCompiler = disclosureCompiler
+        self.mcpAccessPolicy = mcpAccessPolicy
     }
 
     /// Проверяет, относится ли данный инструмент к контуру MCP (прямой `mcp__...`, ленивый `call_mcp_tool` или `search_mcp_tools`).
     public func canHandle(toolName: String) -> Bool {
-        toolName == MCPDomainTokens.lazyBridgeToolName
+        guard mcpAccessPolicy.allowsMCPAccess else { return false }
+        return toolName == MCPDomainTokens.lazyBridgeToolName
             || toolName == MCPDomainTokens.searchToolsName
             || toolName.hasPrefix(MCPDomainTokens.toolNamePrefix)
     }
 
-    /// Выполняет вызов инструмента через `MCPSessionPooling` с проверкой гейта безопасности `[THK]` (`AC-5`).
+    /// Выполняет вызов инструмента через `MCPSessionPooling` с проверкой гейта безопасности `[THK]` (`AC-5`) и политики `mcpAccessPolicy` (`AC-9`).
     public func execute(
         toolName: String,
         argumentsJSON: String,
@@ -44,6 +54,9 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         isExecutionModuleActive: Bool,
         workspaceAuthority: WorkspaceAuthority?
     ) async -> AgentToolExecutionOutput {
+        guard mcpAccessPolicy.allowsMCPAccess else {
+            return AgentToolExecutionOutput(content: Tokens.mcpPolicyNoneBlockedError, isError: true)
+        }
         if toolName == MCPDomainTokens.searchToolsName {
             return await executeSearchTool(from: argumentsJSON)
         }
@@ -60,6 +73,14 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
                 ? Tokens.invalidBridgeArgumentsError
                 : Tokens.invalidNamespacedToolNameError
             return AgentToolExecutionOutput(content: errorText, isError: true)
+        }
+
+        if mcpAccessPolicy == .readOnly {
+            let isReadOnly = await isToolStrictlyReadOnly(serverID: target.serverID, toolName: target.toolName)
+            if !isReadOnly {
+                let reason = Tokens.mcpPolicyReadOnlyBlockedError(toolName: target.toolName, serverID: target.serverID)
+                return AgentToolExecutionOutput(content: reason, isError: true)
+            }
         }
 
         // Проверка гейта [THK]: блокировка мутирующих инструментов при активном [EXC] (AC-5)
@@ -112,13 +133,41 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         let dict = (try? AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)) ?? [:]
         let query = (dict[MCPDomainTokens.searchQueryParam] as? String) ?? ""
         let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String
-        let snapshots = Array(await sessionPool.currentSnapshots().values)
+        let rawSnapshots = Array(await sessionPool.currentSnapshots().values)
+        let snapshots = Self.filterSnapshots(rawSnapshots, policy: mcpAccessPolicy)
         let jsonResult = disclosureCompiler.executeSearchMCPToolsJSON(
             query: query,
             serverID: serverID,
             in: snapshots
         )
         return AgentToolExecutionOutput(content: jsonResult, isError: false)
+    }
+
+    /// Фильтрует снимки MCP-серверов по ролевой политике доступа `SubagentMCPAccessPolicy` (`AC-9`, `100% DRY`).
+    public static func filterSnapshots(
+        _ snapshots: [MCPServerSessionSnapshot],
+        policy: SubagentMCPAccessPolicy
+    ) -> [MCPServerSessionSnapshot] {
+        switch policy {
+        case .none:
+            return []
+        case .inherited:
+            return snapshots
+        case .readOnly:
+            return snapshots.map { snapshot in
+                MCPServerSessionSnapshot(
+                    serverID: snapshot.serverID,
+                    serverTitle: snapshot.serverTitle,
+                    scope: snapshot.scope,
+                    transport: snapshot.transport,
+                    requiredEnvKeys: snapshot.requiredEnvKeys,
+                    status: snapshot.status,
+                    discoveredTools: snapshot.discoveredTools.filter { $0.annotations.readOnlyHint },
+                    discoveredResources: snapshot.discoveredResources,
+                    recentStderrLines: snapshot.recentStderrLines
+                )
+            }
+        }
     }
 
     private func parseLazyBridgeCall(from argumentsJSON: String) -> (String, String, String)? {
@@ -169,6 +218,19 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
                 || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == serverID.lowercased() {
                 if let tool = snapshot.discoveredTools.first(where: { $0.toolName == toolName }) {
                     return tool.annotations.isAllowedInThinkingWhenExecutionActive
+                }
+            }
+        }
+        return false
+    }
+
+    private func isToolStrictlyReadOnly(serverID: String, toolName: String) async -> Bool {
+        let snapshots = await sessionPool.currentSnapshots()
+        for snapshot in snapshots.values {
+            if snapshot.serverID.caseInsensitiveCompare(serverID) == .orderedSame
+                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == serverID.lowercased() {
+                if let tool = snapshot.discoveredTools.first(where: { $0.toolName == toolName }) {
+                    return tool.annotations.readOnlyHint
                 }
             }
         }

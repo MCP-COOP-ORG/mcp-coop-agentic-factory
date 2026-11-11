@@ -5,7 +5,7 @@ title: "Prompt Composer & Voice Input"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-30"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["prompt-composer", "speech-analyzer", "dictation-transcriber", "context-attachments", "auto-growing-editor"]
 source_files:
@@ -24,6 +24,8 @@ relations:
     target: "contract:runtime.mcp-connectors"
   - type: "IMPLEMENTS"
     target: "contract:inspector.artifacts-context"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"
@@ -55,8 +57,9 @@ relations:
 - **`PromptNativeTextEditor`** — Auto-growing `NSViewRepresentable` `NSTextView` host (`100pt ↔ 220pt`) handling `Return` to submit and `Shift + Return` for newline insertion.
 - **`PromptAccessoryBarView`** — Bottom control bar hosting `PromptAddContextMenuButton` (`+`), `PromptVoiceButton` (idle `mic`, pulsing `waveform`, or permission-denied `mic.slash`), and `PromptSendButton`.
 - **`PromptComposerView`** — Composes the `AppAttachmentChipView` strip, native text editor, and accessory bar inside `.appBottomInputCardChrome(isFocused:)`.
+- **`PromptComposerViewModel` (Subagent Read-Only Seam)** — Replaces prompt composer with read-only `WorkspaceSubagentControlCardView` when subagents are selected and routes `requestStop` cascade conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-inspector-artifacts-context]]
+- **Implements / Exposes:** [[con-inspector-artifacts-context]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]], [[mod-core-components]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]]

@@ -21,6 +21,7 @@ nonisolated public enum AgentHarnessCommandKind: String, Codable, Sendable, Equa
     case editFile = "edit_file"
     case searchCodebase = "search_codebase"
     case runCommand = "run_command"
+    case delegateSubagent = "delegate_subagent"
     case spawnSubagent = "spawn_subagent"
     case bindSkill = "bind_skill"
     case bindMCP = "bind_mcp"
@@ -190,11 +191,26 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 
-    /// Применяет обновлённые дефолты из датасета системного харнеса, только если пользователь не переопределял промпт (`AC-6`).
-    public mutating func applySystemHarnessDefaults(description: String, systemPrompt: String) {
+    /// Применяет обновлённые дефолты из датасета системного харнеса, только если пользователь не переопределял промпт (`AC-1`, `AC-6`).
+    public mutating func applySystemHarnessDefaults(
+        name: String? = nil,
+        description: String,
+        systemPrompt: String,
+        capabilities: AgentCapabilityFlags? = nil,
+        harnessCommands: [AgentHarnessCommandDescriptor]? = nil
+    ) {
         guard !isCustomSystemPrompt else { return }
+        if let name, !name.isEmpty {
+            self.name = name
+        }
         self.description = description
         self._systemPrompt = systemPrompt
+        if let capabilities {
+            self.capabilities = capabilities
+        }
+        if let harnessCommands {
+            self.harnessCommands = harnessCommands
+        }
     }
 
     /// Формирует структурированный текст тултипа для кнопки `i` на плитке агента (`AC-4`).
@@ -248,9 +264,25 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
         )
     }
 
-    /// Возвращает манифест для указанного агента из каталога, либо генерирует дефолтный, если агент ещё не сохранён.
-    public func manifest(for actorTag: AgentActorTag) -> AgentManifestDescriptor {
-        agents.first(where: { $0.actorTag == actorTag }) ?? AgentManifestDescriptor.defaultManifest(for: actorTag)
+    /// Декларативная конфигурация полного резидентного отряда агентов из `SystemHarnessProviding` (`[MA]` + все объявленные `[SA-N]` — `AC-1`, `AC-2`).
+    public static func defaultSquadConfiguration(
+        using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+    ) -> AgentCatalogConfiguration {
+        AgentCatalogConfiguration(
+            schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
+            agents: harnessProvider.declaredSquadAgents.map {
+                AgentManifestDescriptor.defaultManifest(for: $0, using: harnessProvider)
+            }
+        )
+    }
+
+    /// Возвращает манифест для указанного агента из каталога, либо генерирует дефолтный из `SystemHarnessProviding`, если агент ещё не сохранён.
+    public func manifest(
+        for actorTag: AgentActorTag,
+        using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+    ) -> AgentManifestDescriptor {
+        agents.first(where: { $0.actorTag == actorTag })
+            ?? AgentManifestDescriptor.defaultManifest(for: actorTag, using: harnessProvider)
     }
 
     /// Добавляет или обновляет манифест агента в каталоге.
@@ -262,15 +294,30 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
         }
     }
 
-    /// Синхронизирует дефолтные манифесты агентов с датасетом системного харнеса для всех агентов без кастомного промпта (`AC-6`).
+    /// Досеивает недостающих агентов отряда из `declaredSquadSpecs` и синхронизирует некастомизированные манифесты с датасетом системного харнеса (`AC-1`, `AC-6`).
     public mutating func synchronizeSystemHarnessDefaults(
         using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
     ) {
+        for spec in harnessProvider.declaredSquadSpecs where !agents.contains(where: { $0.actorTag == spec.actorTag }) {
+            agents.append(AgentManifestDescriptor.defaultManifest(for: spec.actorTag, using: harnessProvider))
+        }
+
         for index in agents.indices where !agents[index].isCustomSystemPrompt {
             let tag = agents[index].actorTag
+            let spec = harnessProvider.roleSpec(for: tag)
+            let commands = spec.enabledCommandKinds.map { kind in
+                AgentHarnessCommandDescriptor(
+                    id: kind.rawValue,
+                    summary: harnessProvider.commandSummary(for: kind),
+                    isEnabled: true
+                )
+            }
             agents[index].applySystemHarnessDefaults(
+                name: spec.displayName,
                 description: harnessProvider.defaultRoleDescription(for: tag),
-                systemPrompt: harnessProvider.defaultSystemPrompt(for: tag)
+                systemPrompt: harnessProvider.defaultSystemPrompt(for: tag),
+                capabilities: spec.capabilityFlags,
+                harnessCommands: commands
             )
         }
     }

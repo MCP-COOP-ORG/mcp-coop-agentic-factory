@@ -90,6 +90,9 @@ public final class PromptComposerViewModel {
     /// Опциональный колбэк, вызываемый при отправке непустого промпта или промпта с вложениями.
     public var onSubmitPrompt: ((String) -> Void)?
 
+    /// Опциональный колбэк, вызываемый при нажатии кнопки мгновенной остановки генерации (`Stop` — `AC-3`).
+    public var onStopRequested: (() -> Void)?
+
     /// Опциональный колбэк, вызываемый при нажатии кнопки голосового ввода.
     public var onVoiceInputTriggered: (() -> Void)?
 
@@ -172,6 +175,14 @@ public final class PromptComposerViewModel {
         selectedSlashCommandIndex = 0
         onSubmitPrompt?(submitted)
         clearPendingAttachments()
+    }
+
+    /// Запрашивает мгновенную остановку активной генерации `[MA]` и всех запущенных им субагентов (`AC-3`).
+    public func requestStop() {
+        guard isGeneratingResponse else {
+            return
+        }
+        onStopRequested?()
     }
 
     // MARK: - Управление контекстными вложениями (+ Add Context — AC-5, AC-7)

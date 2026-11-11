@@ -145,6 +145,21 @@ public struct WorkspaceView: View {
 
                             if viewModel.selectedBottomInputMode == .terminal {
                                 WorkspaceTerminalView(controller: viewModel.activeTerminalController)
+                            } else if viewModel.selectedAgent.isSubAgent {
+                                WorkspaceSubagentControlCardView(
+                                    actorTag: viewModel.selectedAgent,
+                                    roleDisplayName: viewModel.selectedAgentRoleDisplayName,
+                                    lifecycleState: viewModel.selectedSubagentLifecycleState,
+                                    onStop: {
+                                        viewModel.requestStopAgent(viewModel.selectedAgent)
+                                    },
+                                    onSleepReset: {
+                                        viewModel.requestPutSubagentToSleep(viewModel.selectedAgent)
+                                    },
+                                    onSwitchToMainAgent: {
+                                        viewModel.switchSelectionToMainAgent()
+                                    }
+                                )
                             } else {
                                 PromptComposerView(
                                     viewModel: viewModel.activePromptComposerViewModel,
@@ -156,6 +171,7 @@ public struct WorkspaceView: View {
                         }
 
                         if viewModel.selectedBottomInputMode == .prompt,
+                           !viewModel.selectedAgent.isSubAgent,
                            viewModel.activePromptComposerViewModel.isSlashPalettePresented {
                             SlashCommandPaletteView(
                                 commands: viewModel.activePromptComposerViewModel.filteredSlashCommands,

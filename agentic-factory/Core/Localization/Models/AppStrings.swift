@@ -1831,4 +1831,168 @@ public enum AppStrings {
         )
         return String(format: format, path)
     }
+
+    // MARK: Оркестрация субагентов, жизненный цикл и карточка управления (Subagent Orchestration — AC-2, AC-3, AC-5, AC-7, AC-10)
+
+    public static var workspacePromptStopTooltip: String {
+        LanguageManager.shared.localized(
+            "workspace.prompt.stopTooltip",
+            defaultValue: "Stop Generation",
+            comment: "Tooltip for the active Stop button in PromptComposerView when [MA] is streaming"
+        )
+    }
+
+    public static var subagentStateSleepingTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.state.sleeping",
+            defaultValue: "Sleep",
+            comment: "Short lifecycle status title when a subagent is sleeping with 0 allocated tokens"
+        )
+    }
+
+    public static var subagentStateWorkingTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.state.working",
+            defaultValue: "Working",
+            comment: "Short lifecycle status title when a subagent is actively executing its ReAct loop"
+        )
+    }
+
+    public static var subagentStateStandbyTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.state.standby",
+            defaultValue: "Standby",
+            comment: "Short lifecycle status title when a subagent finished its task and holds warm session memory"
+        )
+    }
+
+    public static var subagentStateStoppedTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.state.stopped",
+            defaultValue: "Stopped",
+            comment: "Short lifecycle status title when a subagent was cancelled by the user or [MA]"
+        )
+    }
+
+    public static func subagentLifecycleStateTitle(_ state: SubagentLifecycleState) -> String {
+        switch state {
+        case .sleeping:
+            subagentStateSleepingTitle
+        case .working:
+            subagentStateWorkingTitle
+        case .standby:
+            subagentStateStandbyTitle
+        case .stopped:
+            subagentStateStoppedTitle
+        }
+    }
+
+    public static func workspaceSubagentControlCardTitle(
+        badge: String,
+        roleTitle: String,
+        state: SubagentLifecycleState
+    ) -> String {
+        let format = LanguageManager.shared.localized(
+            "workspace.subagent.controlCard.titleFormat",
+            defaultValue: "%@ %@ · %@",
+            comment: "Header title in WorkspaceSubagentControlCardView combining badge, role name, and lifecycle state"
+        )
+        return String(format: format, badge, roleTitle, subagentLifecycleStateTitle(state))
+    }
+
+    public static var workspaceSubagentControlCardSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.controlCard.subtitle",
+            defaultValue: "Subagents are orchestrated by [MA] via invoke_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle.",
+            comment: "Explanation subtitle in WorkspaceSubagentControlCardView when a subagent is selected"
+        )
+    }
+
+    public static var workspaceSubagentControlStopButton: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.controlCard.stopButton",
+            defaultValue: "Stop",
+            comment: "Action button in WorkspaceSubagentControlCardView to immediately cancel a working subagent"
+        )
+    }
+
+    public static var workspaceSubagentControlSleepResetButton: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.controlCard.sleepResetButton",
+            defaultValue: "Sleep (Reset Memory)",
+            comment: "Action button in WorkspaceSubagentControlCardView to clear subagent warm memory and put it to sleep"
+        )
+    }
+
+    public static var workspaceSubagentControlSwitchToMainButton: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.controlCard.switchToMainButton",
+            defaultValue: "Switch to [MA]",
+            comment: "Primary action button in WorkspaceSubagentControlCardView to return selection to [MA] Orchestrator"
+        )
+    }
+
+    public static var workspaceSubagentBriefDefaultTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.context.briefTitle",
+            defaultValue: "Delegated Task Brief",
+            comment: "Default title for the root [BRIEF] tile in a subagent's Context column"
+        )
+    }
+
+    public static var workspaceSubagentBriefSubtitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.context.briefSubtitle",
+            defaultValue: "Scoped task brief from [MA] Orchestrator",
+            comment: "Subtitle and tooltip header for the [BRIEF] tile in a subagent's Context column"
+        )
+    }
+
+    public static var workspaceSubagentContextRecommendedTag: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.context.recommendedTag",
+            defaultValue: "Recommended",
+            comment: "Tag on a .context/ node tile in subagent Context when recommended by [MA]"
+        )
+    }
+
+    public static var workspaceSubagentContextQueriedTag: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.context.queriedTag",
+            defaultValue: "Queried",
+            comment: "Tag on a .context/ node tile in subagent Context when queried via query_context"
+        )
+    }
+
+    public static var workspaceSubagentFileReadTag: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.context.fileReadTag",
+            defaultValue: "Read",
+            comment: "Tag on a [FILE] tile in subagent Context when the file was read during the task"
+        )
+    }
+
+    public static var workspaceSubagentFileModifiedTag: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.context.fileModifiedTag",
+            defaultValue: "Modified",
+            comment: "Tag on a [FILE] tile in subagent Context when the file was modified during the task"
+        )
+    }
+
+    public static var workspaceSubagentLoopModelTitle: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.models.loopTitle",
+            defaultValue: "Loop",
+            comment: "Title for the single autonomous ReAct loop model card in Pipeline -> Models for a subagent"
+        )
+    }
+
+    public static var workspaceSubagentLoopModelDescription: String {
+        LanguageManager.shared.localized(
+            "workspace.subagent.models.loopDescription",
+            defaultValue: "Single autonomous ReAct loop model chain for delegated subagent execution.",
+            comment: "Description for the single Loop model card in Pipeline -> Models for a subagent"
+        )
+    }
 }

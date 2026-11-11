@@ -47,26 +47,30 @@ struct SystemHarnessTopologyGraphTests {
         #expect(allowedTools.count == AgentToolKind.allCases.count)
     }
 
-    @Test("AC-5: DefaultSubagentHarnessGraph restricts management commands and renders badge [SA-1] in prompt")
+    @Test("AC-5 & AC-8: Resident subagent [SA-1] Explorer uses declarative least-privilege graph while unmapped subagent renders fallback badge")
     func subagentGraphRestrictsManagementCommandsAndRendersBadge() {
         let provider = DefaultSystemHarnessProvider.shared
         let actorTag = AgentActorTag.subAgent(index: SystemHarnessTokens.defaultFirstSubAgentIndex)
         let blueprint = provider.blueprint(for: actorTag)
 
-        #expect(blueprint.id == SystemHarnessTokens.defaultSubagentGraphID)
-        #expect(blueprint.allowedToolKinds == AgentToolKind.allCases)
-        #expect(blueprint.enabledCommandKinds.contains(.readFile))
-        #expect(blueprint.enabledCommandKinds.contains(.queryContext))
+        #expect(blueprint.id == "\(SystemHarnessTokens.declarativeGraphIDPrefix)\(SubagentOrchestrationTokens.explorerRoleSlug)")
+        #expect(blueprint.allowedToolKinds == [.readFile, .searchCodebase, .queryContext])
+        #expect(blueprint.enabledCommandKinds == [.readFile, .searchCodebase, .queryContext])
+        #expect(!blueprint.promptNodes.contains(.projectContextGraphIndex))
 
-        let forbiddenKinds: [AgentHarnessCommandKind] = [.spawnSubagent, .bindSkill, .bindMCP, .proposeHarnessEdit]
+        let forbiddenKinds: [AgentHarnessCommandKind] = [.delegateSubagent, .spawnSubagent, .bindSkill, .bindMCP, .proposeHarnessEdit]
         for forbidden in forbiddenKinds {
             #expect(!blueprint.enabledCommandKinds.contains(forbidden))
         }
 
-        let defaultPrompt = provider.defaultSystemPrompt(for: actorTag)
-        #expect(defaultPrompt.contains(actorTag.bracketedBadge))
-        #expect(defaultPrompt.contains(actorTag.defaultRoleTitle))
-        #expect(defaultPrompt.contains(provider.snapshot.subagentDescription))
+        let explorerPrompt = provider.defaultSystemPrompt(for: actorTag)
+        #expect(explorerPrompt.contains(actorTag.bracketedBadge))
+        #expect(explorerPrompt.contains(actorTag.defaultRoleTitle))
+
+        let fallbackSubagentTag = AgentActorTag.subAgent(index: AgentActorTag.sampleMultiAgentSquad.count)
+        let fallbackPrompt = provider.defaultSystemPrompt(for: fallbackSubagentTag)
+        #expect(fallbackPrompt.contains(fallbackSubagentTag.bracketedBadge))
+        #expect(fallbackPrompt.contains(fallbackSubagentTag.defaultRoleTitle))
     }
 
     @Test("AC-8: Blueprint replaceability allows custom minimal topology injection into provider and builder")

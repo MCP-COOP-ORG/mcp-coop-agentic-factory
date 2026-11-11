@@ -103,7 +103,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         onActiveModuleChanged: (@MainActor @Sendable (AgentModelModuleKind) -> Void)? = nil,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
@@ -260,12 +260,15 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                     to: .thinking
                 )
 
-                for call in toolCalls {
+                var callIndex = 0
+                while callIndex < toolCalls.count {
+                    let call = toolCalls[callIndex]
                     // Контур изоляции Sticky Read-Only: перехват мутирующих инструментов без мутации схем tools (AC-4, AC-5)
                     if let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
                         call,
                         blocksMutatingTools: blocksMutatingTools,
-                        allowedReadOnlyMCPToolNames: readOnlyMCPToolNames
+                        allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
+                        systemHarnessProvider: systemHarnessProvider
                     ) {
                         let gateStep = ConversationAgentStepItem(
                             id: UUID(),
@@ -286,6 +289,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             !allModifiedRelativePaths.isEmpty
                         )
                         branchStore.append(LLMChatMessage.toolResult(blockedResult), to: .thinking)
+                        callIndex += 1
                         continue
                     }
 
@@ -483,12 +487,68 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             await onStepCompleted?(blockedStep)
                             executedSteps.append(blockedStep)
                             branchStore.append(LLMChatMessage.toolResult(blockedResult), to: .thinking)
+                        } else if CognitiveNodeChainExecutor.isDelegateSubagentCall(call) {
+                            var fanOutCalls: [AgentToolCall] = [call]
+                            var nextIdx = callIndex + 1
+                            while nextIdx < toolCalls.count {
+                                let candidate = toolCalls[nextIdx]
+                                guard CognitiveNodeChainExecutor.isDelegateSubagentCall(candidate),
+                                      SlashCommandExecutionGate.interceptToolCallIfNeeded(
+                                          candidate,
+                                          blocksMutatingTools: blocksMutatingTools,
+                                          allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
+                                          systemHarnessProvider: systemHarnessProvider
+                                      ) == nil else {
+                                    break
+                                }
+                                fanOutCalls.append(candidate)
+                                nextIdx += 1
+                            }
+
+                            let thinkingToolContext = toolContext.withCognitiveRouting(
+                                moduleKind: .thinking,
+                                isExecutionModuleActive: isExecutionNodeActive
+                            ).withContextGraph(liveContextGraph)
+
+                            let batchOutcomes = await chainExecutor.executeSubagentFanOutBatch(
+                                calls: fanOutCalls,
+                                toolContext: thinkingToolContext,
+                                systemHarnessProvider: systemHarnessProvider,
+                                onStepStarted: onStepStarted,
+                                onStepCompleted: onStepCompleted,
+                                onCaptureFileCheckpoint: onCaptureFileCheckpoint,
+                                onLogEmitted: onLogEmitted
+                            )
+                            var didMutateInBatch = false
+                            for (toolResult, completedStep) in batchOutcomes {
+                                executedSteps.append(completedStep)
+                                for path in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(path) {
+                                    allModifiedRelativePaths.append(path)
+                                }
+                                if !toolResult.modifiedRelativePaths.isEmpty {
+                                    didMutateInBatch = true
+                                }
+                                branchStore.append(LLMChatMessage.toolResult(toolResult), to: .thinking)
+                            }
+                            if didMutateInBatch, toolContext.contextGraphMode.isEnabled {
+                                liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
+                                    workspaceAuthority: toolContext.workspaceAuthority
+                                )
+                            }
+                            await onTurnCheckpointUpdated?(
+                                totalAccumulatedResponse,
+                                executedSteps,
+                                CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
+                                !allModifiedRelativePaths.isEmpty
+                            )
+                            callIndex = nextIdx
+                            continue
                         } else {
                             // Прямой вызов исследовательского, MCP или точечного файлового инструмента в узле [THK] (AC-2, AC-5)
                             let thinkingToolContext = toolContext.withCognitiveRouting(
                                 moduleKind: .thinking,
                                 isExecutionModuleActive: isExecutionNodeActive
-                            )
+                            ).withContextGraph(liveContextGraph)
                             let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
                                 call: call,
                                 toolContext: thinkingToolContext,
@@ -517,6 +577,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                         CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
                         !allModifiedRelativePaths.isEmpty
                     )
+                    callIndex += 1
                 }
             }
         }

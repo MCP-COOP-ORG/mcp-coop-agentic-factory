@@ -5,7 +5,7 @@ title: "Unit & UI Verification Suites"
 layer: "Tests"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["swift-testing", "xcuitest", "seatbelt-integration", "worktree-tests", "context-graph-tests", "react-loop-tests"]
 source_files:
@@ -36,6 +36,9 @@ source_files:
   - "agentic-factoryTests/Core/Runtime/SystemHarnessDatasetLoaderTests.swift"
   - "agentic-factoryTests/Core/Runtime/SystemHarnessRuntimeIntegrationTests.swift"
   - "agentic-factoryTests/Core/Runtime/SystemHarnessTopologyGraphTests.swift"
+  - "agentic-factoryTests/Core/Runtime/SystemHarnessSquadAndBlueprintsTests.swift"
+  - "agentic-factoryTests/Core/Runtime/SubagentOrchestrationRuntimeTests.swift"
+  - "agentic-factoryTests/Core/Runtime/SubagentSandboxAndScopedContextTests.swift"
   - "agentic-factoryTests/Core/Runtime/WorkspaceContextGraphScannerTests.swift"
   - "agentic-factoryTests/Core/Runtime/WorkspaceTechStackScannerTests.swift"
   - "agentic-factoryTests/Core/Runtime/WorkspaceHarnessScannerTests.swift"
@@ -64,6 +67,7 @@ source_files:
   - "agentic-factoryTests/Features/Sidebar/Models/SidebarSectionKindTests.swift"
   - "agentic-factoryTests/Features/Sidebar/ViewModels/SidebarViewModelTests.swift"
   - "agentic-factoryTests/Features/Workspace/ViewModels/WorkspaceViewModelTests.swift"
+  - "agentic-factoryTests/Features/Workspace/WorkspaceSubagentsViewModelTests.swift"
   - "agentic-factoryTests/Features/Workspace/WorkspaceSlashCommandsFlowTests.swift"
   - "agentic-factoryTests/Features/Workspace/WorkspaceTelemetryTileTreeBuilderTests.swift"
   - "agentic-factoryTests/Features/WorkspaceTerminal/WorkspaceTerminalSessionPoolTests.swift"

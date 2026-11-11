@@ -30,13 +30,17 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
         for node in blueprint.promptNodes {
             switch node {
             case .agentIdentityPrompt:
-                let rawBasePrompt: String? = switch moduleKind {
-                case .thinking:
+                let rawBasePrompt: String? = if manifest.actorTag.isSubAgent {
                     manifest.systemPrompt.trimmedNonEmpty
-                case .decision:
-                    harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag).trimmedNonEmpty
-                case .execution:
-                    harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag).trimmedNonEmpty
+                } else {
+                    switch moduleKind {
+                    case .thinking:
+                        manifest.systemPrompt.trimmedNonEmpty
+                    case .decision:
+                        harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag).trimmedNonEmpty
+                    case .execution:
+                        harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag).trimmedNonEmpty
+                    }
                 }
                 let basePrompt = rawBasePrompt.map { sanitizeContextGraphInstructions($0, mode: contextGraphMode) }?.trimmedNonEmpty
                 if let basePrompt { sections.append(basePrompt) }

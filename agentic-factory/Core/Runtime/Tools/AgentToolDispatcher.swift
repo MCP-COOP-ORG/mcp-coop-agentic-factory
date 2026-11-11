@@ -31,9 +31,11 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     public init(
         executors: [any AgentToolExecuting]? = nil,
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
-        mcpToolExecutor: MCPToolCallExecutor? = nil
+        mcpToolExecutor: MCPToolCallExecutor? = nil,
+        subagentOrchestrator: (any SubagentOrchestrating)? = nil,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
     ) {
-        let resolvedExecutors: [any AgentToolExecuting] = executors ?? [
+        var defaultExecutors: [any AgentToolExecuting] = [
             ReadFileToolExecutor(),
             WriteFileToolExecutor(),
             EditFileToolExecutor(),
@@ -41,6 +43,15 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             RunCommandToolExecutor(),
             QueryContextToolExecutor()
         ]
+        if let subagentOrchestrator {
+            defaultExecutors.append(
+                DelegateSubagentToolExecutor(
+                    orchestrator: subagentOrchestrator,
+                    systemHarnessProvider: systemHarnessProvider
+                )
+            )
+        }
+        let resolvedExecutors: [any AgentToolExecuting] = executors ?? defaultExecutors
 
         var map: [String: any AgentToolExecuting] = [:]
         var defs: [AgentToolDefinition] = []
@@ -62,6 +73,14 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     public func summarizeArguments(for call: AgentToolCall) -> String {
         guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) else {
             return ""
+        }
+        if call.toolName == AgentToolTokens.delegateSubagentToolName {
+            let target = (dict[AgentToolTokens.agentParam] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let objective = (dict[AgentToolTokens.objectiveParam] as? String)?
+                .replacingOccurrences(of: AgentToolTokens.newlineString, with: AgentToolTokens.singleSpaceString)
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let combined = objective.isEmpty ? target : "\(target)\(MCPDomainTokens.summaryColonSeparator)\(objective)"
+            return String(combined.prefix(Messages.maxSummaryLength))
         }
         if call.toolName == MCPDomainTokens.lazyBridgeToolName,
            let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String,

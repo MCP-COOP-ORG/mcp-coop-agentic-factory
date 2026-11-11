@@ -2,10 +2,62 @@
 //  SystemHarnessDatasetModels.swift
 //  MCP Coop: Agentic Factory
 //  SystemHarness/DatasetLoader
-//  Чистые DTO-модели встроенного каталога системного харнеса и неизменяемый снимок датасета (SDD AC-1, AC-4 / Clean Architecture / Sendable / Equatable)
+//  Чистые DTO-модели встроенного каталога системного харнеса, декларативного отряда агентов (agentSquad) и неизменяемый снимок датасета (SDD AC-1, AC-4, AC-8, AC-10 / Clean Architecture / Sendable / Equatable)
 //
 
 import Foundation
+
+// MARK: - DTO участника декларативного отряда агентов в system-harness-catalog.json (AC-1)
+
+/// DTO-структура описания одной роли резидентного отряда агентов (`[MA]` или `[SA-N]`) в массиве `"agentSquad"` файла `system-harness-catalog.json` (`AC-1`).
+nonisolated public struct SystemHarnessSquadMemberDTO: Codable, Sendable, Equatable {
+    public let id: String?
+    public let actorCode: String
+    public let roleSlug: String
+    public let displayName: String
+    public let indentationLevel: Int
+    public let description: String
+    public let promptTemplateName: String
+    public let allowedTools: [String]
+    public let enabledCommands: [String]?
+    public let mcpAccessPolicy: String
+    public let filesystemWriteAllowed: Bool
+    public let includesContextGraphIndex: Bool
+    public let maxContextGraphDepth: Int
+    public let maxReActIterations: Int
+
+    public init(
+        id: String? = nil,
+        actorCode: String,
+        roleSlug: String,
+        displayName: String,
+        indentationLevel: Int,
+        description: String,
+        promptTemplateName: String,
+        allowedTools: [String],
+        enabledCommands: [String]? = nil,
+        mcpAccessPolicy: String,
+        filesystemWriteAllowed: Bool,
+        includesContextGraphIndex: Bool,
+        maxContextGraphDepth: Int,
+        maxReActIterations: Int
+    ) {
+        self.id = id
+        self.actorCode = actorCode
+        self.roleSlug = roleSlug
+        self.displayName = displayName
+        self.indentationLevel = indentationLevel
+        self.description = description
+        self.promptTemplateName = promptTemplateName
+        self.allowedTools = allowedTools
+        self.enabledCommands = enabledCommands
+        self.mcpAccessPolicy = mcpAccessPolicy
+        self.filesystemWriteAllowed = filesystemWriteAllowed
+        self.includesContextGraphIndex = includesContextGraphIndex
+        self.maxContextGraphDepth = maxContextGraphDepth
+        self.maxReActIterations = maxReActIterations
+    }
+}
 
 // MARK: - DTO встроенного JSON-каталога системного харнеса (AC-1, AC-3)
 
@@ -68,6 +120,7 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
     }
 
     public let roles: RolesDTO
+    public let agentSquad: [SystemHarnessSquadMemberDTO]
     public let notices: NoticesDTO
     public let commands: [String: String]
     public let tools: [AgentToolDefinition]
@@ -75,6 +128,7 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
 
     private enum CodingKeys: String, CodingKey {
         case roles
+        case agentSquad
         case notices
         case commands
         case tools
@@ -83,12 +137,14 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
 
     public init(
         roles: RolesDTO,
+        agentSquad: [SystemHarnessSquadMemberDTO] = [],
         notices: NoticesDTO,
         commands: [String: String],
         tools: [AgentToolDefinition],
         slashCommands: [SlashCommandEntryDTO] = []
     ) {
         self.roles = roles
+        self.agentSquad = agentSquad
         self.notices = notices
         self.commands = commands
         self.tools = tools
@@ -98,6 +154,7 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.roles = try container.decode(RolesDTO.self, forKey: .roles)
+        self.agentSquad = try container.decodeIfPresent([SystemHarnessSquadMemberDTO].self, forKey: .agentSquad) ?? []
         self.notices = try container.decode(NoticesDTO.self, forKey: .notices)
         self.commands = try container.decode([String: String].self, forKey: .commands)
         self.tools = try container.decode([AgentToolDefinition].self, forKey: .tools)
@@ -107,6 +164,9 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(roles, forKey: .roles)
+        if !agentSquad.isEmpty {
+            try container.encode(agentSquad, forKey: .agentSquad)
+        }
         try container.encode(notices, forKey: .notices)
         try container.encode(commands, forKey: .commands)
         try container.encode(tools, forKey: .tools)
@@ -118,7 +178,7 @@ nonisolated public struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable 
 
 // MARK: - Неизменяемый снимок загруженного датасета системного харнеса (AC-1, AC-4)
 
-/// Полный снимок встроенного датасета системного харнеса с разрешёнными шаблонами и схемами инструментов (`AC-1`, `AC-4`).
+/// Полный снимок встроенного датасета системного харнеса с декларативным отрядом ролей, разрешёнными шаблонами и схемами инструментов (`AC-1`, `AC-4`).
 nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
     public let orchestratorSystemPrompt: String
     public let loopWorkflowPrompt: String
@@ -126,6 +186,8 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
     public let subagentPromptTemplate: String
     public let orchestratorDescription: String
     public let subagentDescription: String
+    public let squadSpecs: [SystemHarnessAgentRoleSpec]
+    public let rolePromptsByTemplateName: [String: String]
     public let toolUseGuidelines: String
     public let graphThinkingToolUseGuidelines: String
     public let skillsIntroInstruction: String
@@ -145,6 +207,8 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
         subagentPromptTemplate: String,
         orchestratorDescription: String,
         subagentDescription: String,
+        squadSpecs: [SystemHarnessAgentRoleSpec] = [],
+        rolePromptsByTemplateName: [String: String] = [:],
         toolUseGuidelines: String,
         graphThinkingToolUseGuidelines: String = SystemHarnessTokens.emptyString,
         skillsIntroInstruction: String,
@@ -163,6 +227,22 @@ nonisolated public struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
         self.subagentPromptTemplate = subagentPromptTemplate
         self.orchestratorDescription = orchestratorDescription
         self.subagentDescription = subagentDescription
+
+        if squadSpecs.isEmpty {
+            self.squadSpecs = AgentActorTag.sampleMultiAgentSquad.map { tag in
+                let desc = (tag == .mainAgent) ? orchestratorDescription : subagentDescription
+                return SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: tag, description: desc)
+            }
+        } else {
+            self.squadSpecs = squadSpecs
+        }
+
+        var resolvedRolePrompts = rolePromptsByTemplateName
+        if resolvedRolePrompts[SystemHarnessTokens.orchestratorPromptResourceName] == nil {
+            resolvedRolePrompts[SystemHarnessTokens.orchestratorPromptResourceName] = orchestratorSystemPrompt
+        }
+        self.rolePromptsByTemplateName = resolvedRolePrompts
+
         self.toolUseGuidelines = toolUseGuidelines
         self.graphThinkingToolUseGuidelines = graphThinkingToolUseGuidelines.isEmpty ? toolUseGuidelines : graphThinkingToolUseGuidelines
         self.skillsIntroInstruction = skillsIntroInstruction

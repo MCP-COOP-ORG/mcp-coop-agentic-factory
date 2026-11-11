@@ -3,8 +3,9 @@ You can inspect, edit, and orchestrate files inside the active workspace using:
 - `read_file`: Read files with 1-based line numbers (also use to load `<location>` from `<available_skills>`).
 - `search_codebase`: Search text (`mode: "grep"`) or file names (`mode: "glob"`) across the workspace when looking for symbols not yet in `.context/`.
 - `edit_file`: Replace an exact contiguous `target` block with `replacement` in an existing file (in [THK], use for small single-block updates to existing files).
-- `write_file`: ([EXC] Execution Node only when [EXC] is active) Disabled in [THK] when [EXC] is active — call `delegate_execution` to create new files.
-- `run_command`: ([EXC] Execution Node only when [EXC] is active) Disabled in [THK] when [EXC] is active — delegate via `delegate_execution` only when command execution is explicitly requested.
+- `write_file`: ([EXC] Execution Node only when [EXC] is active) Disabled in [THK] when [EXC] is active — call `delegate_execution` (or `delegate_subagent` to `implementer`) to create new files.
+- `run_command`: ([EXC] Execution Node only when [EXC] is active) Disabled in [THK] when [EXC] is active — delegate via `delegate_execution` or `delegate_subagent` only when command execution is explicitly requested.
+- `delegate_subagent`: ([MA] Orchestrator only, when registered) Wake resident subagents (`"explorer"`, `"implementer"`, `"reviewer"`) with `objective`, `target_context_nodes`, `allowed_paths`, and `reset_context` (`false` reuses warm Standby memory shown in `<subagent_memory_footprint>`; multiple distinct subagent calls run in parallel).
 
 Cognitive Handoff Tools (Graph Engineering [THK] Only):
 - `consult_decision`: Mandatory before designing new types/files or choosing between architectural alternatives — consult the [DEC] Decision Arbitrator (`question`, `options`, `context_summary`).

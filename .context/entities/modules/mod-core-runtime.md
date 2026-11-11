@@ -5,7 +5,7 @@ title: "Agent Runtime & Context Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["agent-kernel", "react-loop", "sse-streaming", "context-graph-scanner", "harness-scanner", "hook-dispatcher", "coding-tools"]
 source_files:
@@ -63,17 +63,28 @@ source_files:
   - "agentic-factory/Core/Runtime/Tools/Executors/RunCommandToolExecutor.swift"
   - "agentic-factory/Core/Runtime/Tools/Executors/QueryContextToolExecutor.swift"
   - "agentic-factory/Core/Runtime/Tools/Executors/MCPToolCallExecutor.swift"
+  - "agentic-factory/Core/Runtime/Tools/Executors/DelegateSubagentToolExecutor.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/AgentTurnCancellationRegistry.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentMemoryFootprintFormatter.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentOrchestrationService+Finalization.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentOrchestrationService.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentRuntimeBridgeModels.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentWorkingContextTracker+Reconstruction.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentWorkingContextTracker.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveNodeChainExecutor.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveNodeChainExecutor+SubagentFanOut.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveBranchContextStore.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveDecisionNodeRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveExecutionNodeRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/AgentCognitiveGraphRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/AgentReActLoopRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/AgentKernel.swift"
+  - "agentic-factory/Core/Runtime/Kernel/AgentKernel+SubagentLifecycle.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+MCPConnectors.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+ExecutionEngine.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+SlashCommands.swift"
+  - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+Subagents.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "contract:runtime.slash-commands"
@@ -107,6 +118,8 @@ relations:
     target: "contract:inspector.artifacts-context"
   - type: "IMPLEMENTS"
     target: "contract:workspace.agent-output-timeline"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"
@@ -138,8 +151,9 @@ relations:
 - **`WorkspaceHarnessScanner` & `HarnessSystemPromptBuilder`** — Discovers global (`~/.mcp-coop/`, `~/.agents/`) and workspace (`.agents/`, `.claude/`) rules, skills, MCP servers, and hooks to compile system prompts.
 - **`URLSessionLLMStreamingClient` & Tool Wire Codecs** — Native SSE streaming client and bidirectional OpenAI/Anthropic tool-call wire codecs with automatic `[THK]/[DEC]/[EXC]` model failover.
 - **`SessionCatalogService` & `HookPipelineDispatcher`** — Project/session catalog manager and dual-contour hook pipeline running built-in Swift hooks alongside sandboxed external scripts.
+- **`SubagentOrchestrationService`, `AgentTurnCancellationRegistry` & `SubagentWorkingContextTracker`** — Autonomous subagent squad execution engine, granular turn cancellation, working context reconstruction, and deterministic `<subagent_memory_footprint>` KV-cache preservation conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]]
+- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]], [[mod-core-sandbox]], [[mod-core-localization]], [[mod-system-harness]]
 - **Governed By:** [[dec-2026-11-02-runtime-sandbox-architecture]]

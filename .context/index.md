@@ -5,7 +5,7 @@ title: "index.md"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["architecture-map", "entry-point", "got-index"]
 source_files: []
@@ -81,3 +81,4 @@ relations:
 - [[con-runtime-token-telemetry]] — End-to-end LLM token telemetry, `.context/` progressive disclosure token weight audit, 3-level `Telemetry` tile hierarchy, and dual-write OTel GenAI `JSONL` ledger.
 - [[con-runtime-agent-caching]] — 5-contour agent caching architecture (`Server Prefix KV Cache`, `Branch Isolation`, `Progressive Disclosure`, `SHA-256 Read Cache`, and `Cache-Aware Observation Masking Compaction`) and two-tier cache analytics (`UI` vs `JSONL`).
 - [[con-runtime-slash-commands]] — Declarative `SystemHarness` (`[SYS]`) and AAIF `SKILL.md` (`[SKILL]`) slash commands, `/` composer palette, 100% KV-cache-safe directive delivery, sticky `Read-Only` mode, interactive `/grill-me` cards, Zero-Trust `/learn` host persistence, and `/compact` checkpoints.
+- [[con-runtime-subagent-orchestration]] — Declarative `SystemHarness` subagent squad (`Explorer`, `Implementer`, `Reviewer`), `[MA] -> [SA]` parallel `delegate_subagent` orchestration, `Sleep / Working / Standby / Stopped` lifecycle, role-scoped `query_context`, shared-workspace Seatbelt enforcement, and deterministic `<subagent_memory_footprint>` KV-cache preservation.

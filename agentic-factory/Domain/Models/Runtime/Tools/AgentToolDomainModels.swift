@@ -11,17 +11,25 @@ import Foundation
 
 /// Непереводимые канонические константы, ключи JSON Schema, лимиты и XML-маркеры контура инструментов (`AC-1..AC-7`).
 nonisolated public enum AgentToolTokens: Sendable {
-    // Имена базовых инструментов
+    // Имена базовых инструментов и команд делегирования резидентным саб-агентам
     public static let readFileToolName = "read_file"
     public static let writeFileToolName = "write_file"
     public static let editFileToolName = "edit_file"
     public static let searchCodebaseToolName = "search_codebase"
     public static let runCommandToolName = "run_command"
     public static let queryContextToolName = "query_context"
+    public static let delegateSubagentToolName = "delegate_subagent"
 
     // Имена когнитивных инструментов маршрутизации графа ([THK] -> [DEC], [THK] -> [EXC] — SDD AC-2..AC-4)
     public static let consultDecisionToolName = "consult_decision"
     public static let delegateExecutionToolName = "delegate_execution"
+
+    // Ключи параметров JSON Schema делегирования резидентным саб-агентам (delegate_subagent — AC-4)
+    public static let agentParam = "agent"
+    public static let objectiveParam = "objective"
+    public static let targetContextNodesParam = "target_context_nodes"
+    public static let allowedPathsParam = "allowed_paths"
+    public static let resetContextParam = "reset_context"
 
     // Ключи параметров JSON Schema когнитивных переходов
     public static let questionParam = "question"
@@ -144,6 +152,22 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let projectContextSliceOpenTagPrefix = "<project_context_slice"
     public static let projectContextSliceCloseTag = "</project_context_slice>"
 
+    // Детерминированные маркеры жизненного цикла саб-агентов и блока <subagent_memory_footprint> (AC-3, AC-11)
+    public static let subagentStoppedByUserNotice = "[Subagent stopped by user]"
+    public static let subagentMemoryFootprintOpenTag = "<subagent_memory_footprint>"
+    public static let subagentMemoryFootprintCloseTag = "</subagent_memory_footprint>"
+    public static let subagentFootprintAgentPrefix = "agent: "
+    public static let subagentFootprintStateSeparator = " | state: "
+    public static let subagentFootprintWindowTokensSeparator = " | window_tokens: ~"
+    public static let subagentFootprintKVCacheSeparator = " | kv_cache: "
+    public static let subagentFootprintWarmValue = "warm"
+    public static let subagentFootprintColdValue = "cold"
+    public static let subagentFootprintContextNodesPrefix = "context_nodes: "
+    public static let subagentFootprintFilesPrefix = "files_in_memory: "
+    public static let subagentFootprintNoneValue = "none"
+    public static let subagentFootprintReadSuffix = " (read)"
+    public static let subagentFootprintModifiedSuffix = " (modified)"
+
     /// Форматирует компактную инлайн-строку статуса вызова инструмента для потока чата (`▸ [TOOL] read_file(path)` — `AC-7`).
     public static func formatInlineChatStatus(toolName: String, argumentSummary: String) -> String {
         let cleanSummary = argumentSummary.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -164,6 +188,7 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     case searchCodebase = "search_codebase"
     case runCommand = "run_command"
     case queryContext = "query_context"
+    case delegateSubagent = "delegate_subagent"
 
     public var id: String { rawValue }
 
@@ -182,17 +207,17 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
         switch self {
         case .readFile, .searchCodebase, .queryContext:
             return true
-        case .writeFile, .editFile, .runCommand:
+        case .writeFile, .editFile, .runCommand, .delegateSubagent:
             return false
         }
     }
 
-    /// Показывает, разрешён ли прямой вызов инструмента внутри узла `[THK]` при активном узле исполнения `[EXC]` (`SDD AC-2`).
-    /// Узел `[THK]` может исследовать контекст (`read_file`, `search_codebase`, `query_context`) и вносить точечные правки в существующие файлы (`edit_file`),
-    /// но создание новых файлов с нуля (`write_file`) и выполнение команд (`run_command`) обязано делегироваться в `[EXC]` через `delegate_execution`.
+    /// Показывает, разрешён ли прямой вызов инструмента внутри узла `[THK]` при активном узле исполнения `[EXC]` (`SDD AC-2`, `AC-4`).
+    /// Узел `[THK]` может исследовать контекст (`read_file`, `search_codebase`, `query_context`), вносить точечные правки в существующие файлы (`edit_file`)
+    /// и оркестрировать резидентных саб-агентов (`delegate_subagent`), а создание новых файлов (`write_file`) и shell-команды (`run_command`) делегируются в `[EXC]` или саб-агентам.
     public var isAllowedInThinkingWhenExecutionActive: Bool {
         switch self {
-        case .readFile, .searchCodebase, .queryContext, .editFile:
+        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent:
             return true
         case .writeFile, .runCommand:
             return false

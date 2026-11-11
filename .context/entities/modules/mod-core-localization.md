@@ -5,7 +5,7 @@ title: "Live Localization Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["language-manager", "xcstrings", "bcp47", "locale-bundle", "i18n"]
 source_files:
@@ -24,6 +24,8 @@ relations:
     target: "contract:localization.catalog"
   - type: "IMPLEMENTS"
     target: "contract:localization.catalog"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "TESTED_BY"
     target: "module:tests.suite"
   - type: "GOVERNED_BY"
@@ -44,8 +46,9 @@ relations:
 - **`AppLanguage`** — Strongly typed language enumeration (`.system`, `.english`, `.russian`) with BCP 47 locale identifiers and display titles.
 - **`AppStrings`** — Single Source of Truth namespace exposing localized strings, parameterized formatters, and accessibility labels across all domains.
 - **`Localizable.xcstrings` & `Info.plist`** — Xcode String Catalog and bundle localization metadata declaring supported English and Russian translations.
+- **`AppStrings` (Subagent Strings & Accessibility)** — Dual-locale English and Russian strings for subagent roles, lifecycle states, and control cards conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-localization-catalog]]
+- **Implements / Exposes:** [[con-localization-catalog]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** None
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]]

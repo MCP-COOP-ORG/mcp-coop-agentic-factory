@@ -5,7 +5,7 @@ title: "Process Sandbox & Session Store"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["seatbelt", "path-canonicalizer", "worktree-snapshot", "changes-scanner", "diff-provider", "jsonl-store", "keychain"]
 source_files:
@@ -52,6 +52,8 @@ relations:
     target: "contract:inspector.diff-viewer-ide"
   - type: "IMPLEMENTS"
     target: "contract:inspector.artifacts-context"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "GOVERNED_BY"
@@ -79,8 +81,9 @@ relations:
 - **`JSONLSessionEventStore`, `SessionBlobStore` & `AgentEventBus`** — Per-agent append-only `events-<agentCode>.jsonl` log store, content-addressable `> 64 KB` SHA-256 blob offloading, and mutex-backed event bus.
 - **`SessionArtifactStore`** — Quarantines session artifacts inside `0o700` folders with `0o600` non-executable permissions, `lstat` symlink checks, and `10 MB` size limits.
 - **`AppProfileStore`, `ProjectConfigStore`, `AgentCatalogStore`, `ModelCatalogStore` & `MacOSKeychainService`** — Persists user preferences, project configs, AAIF agent manifests, LLM model catalogs, and Keychain API keys.
+- **`SeatbeltProfileBuilder` (Subagent Isolation)** — Enforces role least-privilege Seatbelt sandbox profiles for resident subagents (`Explorer` read-only, `Implementer` read-write, `Reviewer` read-only project root with `/tmp` session scratch writes) conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-runtime-token-telemetry]]
+- **Implements / Exposes:** [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-runtime-token-telemetry]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

@@ -5,7 +5,7 @@ title: "Theme Engine & Design Tokens"
 layer: "Core"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["theme-manager", "theme-palette", "theme-dimensions", "typography", "sf-symbols"]
 source_files:
@@ -22,6 +22,8 @@ relations:
     target: "contract:theme.palette"
   - type: "IMPLEMENTS"
     target: "contract:theme.palette"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:core.localization"
   - type: "TESTED_BY"
@@ -45,8 +47,9 @@ relations:
 - **`ThemeDimensions` & `ThemeTypography`** — Zero-byte token facades organizing all `CGFloat` layout metrics into 7 domain sub-structs (`Common`, `Sidebar`, `Workspace`, `Prompt`, `Inspector`, `Settings`, `Preview`) and semantic fonts.
 - **`AppSymbols` & `AppAnimations`** — Centralized SF Symbol name tokens, spring animation curves, and opacity constants used across all views.
 - **`WarmGraphiteTheme` & `LightTheme`** — Concrete dark (`#191919` / `#262524`) and light (`#FAF9F6` / `#F2F0EC`) palettes conforming to `ThemePalette`.
+- **`AppDesignTokens` (Subagent Metrics & Accents)** — Provides layout metrics (`indentationLevel * 12pt`), lifecycle colors, and accessory styling conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-theme-palette]]
+- **Implements / Exposes:** [[con-theme-palette]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-core-localization]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]]

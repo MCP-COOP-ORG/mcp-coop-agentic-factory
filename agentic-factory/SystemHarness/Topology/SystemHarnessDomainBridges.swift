@@ -25,7 +25,7 @@ nonisolated public extension AgentHarnessCommandKind {
     }
 }
 
-// MARK: - Интеграция AgentManifestDescriptor с дефолтами системного харнеса (AC-2, AC-6)
+// MARK: - Интеграция AgentManifestDescriptor с дефолтами системного харнеса (AC-1, AC-2, AC-6)
 
 nonisolated public extension AgentManifestDescriptor {
     /// Дефолтное описание роли оркестратора `[MA]` из системного харнеса.
@@ -33,7 +33,7 @@ nonisolated public extension AgentManifestDescriptor {
         DefaultSystemHarnessProvider.shared.defaultRoleDescription(for: .mainAgent)
     }
 
-    /// Дефолтное описание роли саб-агента `[SA]` из системного харнеса.
+    /// Дефолтное описание первой резидентной роли саб-агента `[SA-1]` из системного харнеса.
     static var defaultSubAgentDescription: String {
         DefaultSystemHarnessProvider.shared.defaultRoleDescription(
             for: .subAgent(index: SystemHarnessTokens.defaultFirstSubAgentIndex)
@@ -45,27 +45,35 @@ nonisolated public extension AgentManifestDescriptor {
         DefaultSystemHarnessProvider.shared.defaultSystemPrompt(for: .mainAgent)
     }
 
-    /// Фабрика дефолтного минимального манифеста для указанной роли агента на основе провайдера системного харнеса (`AC-6`).
+    /// Фабрика дефолтного манифеста агента, заполняющая `name`, `description`, `systemPrompt`, `capabilities` и `harnessCommands` напрямую из `roleSpec(for:)` (`AC-1`, `AC-6`).
     static func defaultManifest(
         for actorTag: AgentActorTag,
         using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         updatedAt: Date = Date(timeIntervalSince1970: 0)
     ) -> AgentManifestDescriptor {
-        AgentManifestDescriptor(
+        let spec = harnessProvider.roleSpec(for: actorTag)
+        let commands = spec.enabledCommandKinds.map { kind in
+            AgentHarnessCommandDescriptor(
+                id: kind.rawValue,
+                summary: harnessProvider.commandSummary(for: kind),
+                isEnabled: true
+            )
+        }
+        return AgentManifestDescriptor(
             id: actorTag.id,
             actorTag: actorTag,
-            name: actorTag.defaultRoleTitle,
+            name: spec.displayName,
             version: defaultSchemaVersion,
             description: harnessProvider.defaultRoleDescription(for: actorTag),
             systemPrompt: harnessProvider.defaultSystemPrompt(for: actorTag),
             isCustomSystemPrompt: false,
-            capabilities: AgentCapabilityFlags(),
+            capabilities: spec.capabilityFlags,
             boundSkills: [],
             boundRules: [],
             boundMCPServers: [],
             boundHooks: [],
             disabledHarnessIDs: [],
-            harnessCommands: [],
+            harnessCommands: commands,
             updatedAt: updatedAt
         )
     }

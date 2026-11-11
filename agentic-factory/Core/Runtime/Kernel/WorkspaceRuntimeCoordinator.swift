@@ -45,6 +45,8 @@ public final class WorkspaceRuntimeCoordinator {
     public let slashCommandCatalogService: any SlashCommandCatalogProviding
     public let harnessLearningWriter: any HarnessLearningWriting
     public let compactionService: any SessionContextCompacting
+    public let cancellationRegistry: AgentTurnCancellationRegistry
+    public let subagentWorkingContextTracker: SubagentWorkingContextTracker
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -65,7 +67,7 @@ public final class WorkspaceRuntimeCoordinator {
     public private(set) var modelCatalogConfiguration = LLMModelCatalogConfiguration()
 
     /// Текущая конфигурация каталога манифестов агентов (`~/.mcp-coop/config/agents.json` — `AC-2`, `AC-3`).
-    public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultOrchestratorConfiguration()
+    public private(set) var agentCatalogConfiguration = AgentCatalogConfiguration.defaultSquadConfiguration()
 
     /// Актуальный слепок обнаруженного каталога харнеса (`Global` + `Local` — `AC-1..AC-8`).
     public private(set) var activeHarnessCatalog: HarnessCatalogSnapshot = .empty
@@ -199,6 +201,12 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк уведомления о записи семантического чекпоинта `/compact` для отображения разделителя в `AgentOutput` (`AC-10`).
     public var onCompactionCheckpointRecorded: ((AgentActorTag, ConversationMessage) -> Void)?
 
+    /// Колбэк синхронизации состояний жизненного цикла резидентных саб-агентов (`Sleep`, `Working`, `Standby`, `Stopped`) с `WorkspaceViewModel` (`Contract §3.4`, `AC-2`, `AC-3`).
+    public var onSubagentStatesDidChange: (([AgentActorTag: SubagentLifecycleState]) -> Void)?
+
+    /// Колбэк синхронизации активных рабочих контекстов резидентных саб-агентов с `WorkspaceViewModel` (`Contract §3.4`, `AC-10`).
+    public var onSubagentWorkingContextsDidChange: (([AgentActorTag: SubagentWorkingContextSnapshot]) -> Void)?
+
     var pendingMCPEscalationContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
@@ -246,9 +254,40 @@ public final class WorkspaceRuntimeCoordinator {
         let resolvedSessionPool: any MCPSessionPooling = mcpSessionPool ?? MCPSessionPool(keychain: resolvedMCPKeychain)
         let resolvedAttachmentService: any MCPResourceAttaching = mcpResourceAttachmentService
             ?? MCPResourceAttachmentService(sessionPool: resolvedSessionPool, artifactStore: kernel.artifactStore)
-        let resolvedToolDispatcher: any AgentToolDispatching = toolDispatcher
-            ?? AgentToolDispatcher(mcpToolExecutor: MCPToolCallExecutor(sessionPool: resolvedSessionPool))
         let resolvedSystemHarnessProvider = systemHarnessProvider ?? DefaultSystemHarnessProvider.shared
+        let resolvedCancellationRegistry = AgentTurnCancellationRegistry()
+        let resolvedWorkingContextTracker = SubagentWorkingContextTracker()
+        let coordinatorBox = WeakWorkspaceCoordinatorBox()
+
+        let resolvedToolDispatcher: any AgentToolDispatching
+        if let toolDispatcher {
+            resolvedToolDispatcher = toolDispatcher
+        } else {
+            let uiBridge = Self.makeSubagentUIBridge(
+                box: coordinatorBox,
+                fallbackHarnessProvider: resolvedSystemHarnessProvider
+            )
+            let subagentOrchestrator = SubagentOrchestrationService(
+                kernel: kernel,
+                keychainStore: resolvedKeychainStore,
+                llmClient: resolvedLLMClient,
+                systemHarnessProvider: resolvedSystemHarnessProvider,
+                promptBuilder: promptBuilder,
+                mcpSessionPool: resolvedSessionPool,
+                mcpDisclosureCompiler: mcpDisclosureCompiler,
+                cancellationRegistry: resolvedCancellationRegistry,
+                workingContextTracker: resolvedWorkingContextTracker,
+                uiBridge: uiBridge
+            )
+            resolvedToolDispatcher = AgentToolDispatcher(
+                mcpToolExecutor: MCPToolCallExecutor(
+                    sessionPool: resolvedSessionPool,
+                    disclosureCompiler: mcpDisclosureCompiler
+                ),
+                subagentOrchestrator: subagentOrchestrator,
+                systemHarnessProvider: resolvedSystemHarnessProvider
+            )
+        }
         let resolvedSlashCatalogService = slashCommandCatalogService ?? SlashCommandCatalogService(harnessProvider: resolvedSystemHarnessProvider)
         let resolvedLearningWriter = harnessLearningWriter ?? HarnessLearningWriter()
         let resolvedCompactionService = compactionService ?? SessionContextCompactionService(
@@ -270,6 +309,8 @@ public final class WorkspaceRuntimeCoordinator {
         self.slashCommandCatalogService = resolvedSlashCatalogService
         self.harnessLearningWriter = resolvedLearningWriter
         self.compactionService = resolvedCompactionService
+        self.cancellationRegistry = resolvedCancellationRegistry
+        self.subagentWorkingContextTracker = resolvedWorkingContextTracker
         self.llmClient = resolvedLLMClient
         self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
@@ -291,10 +332,14 @@ public final class WorkspaceRuntimeCoordinator {
             initialModelCatalog = mockCatalog
         }
         self.modelCatalogConfiguration = initialModelCatalog
-        self.agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
+        self.agentCatalogConfiguration = Self.readAgentCatalog(
+            from: agentCatalogStore,
+            systemHarnessProvider: resolvedSystemHarnessProvider
+        )
         self.defaultSceneStateConfiguration = Self.readDefaultSceneState(from: defaultSceneStateFileURL)
         self.onLogRecordEmitted = onLogRecordEmitted
         self.telemetrySinkID = "\(Self.telemetrySinkIDPrefix)\(UUID().uuidString)"
+        coordinatorBox.coordinator = self
 
         let mainActorHandler: @MainActor @Sendable (AgentSessionEvent) -> Void = { [weak self] event in
             self?.handleSessionEvent(event)
@@ -310,7 +355,10 @@ public final class WorkspaceRuntimeCoordinator {
 
     /// Загружает конфигурацию каталога агентов из `agents.json` и синхронизирует UI (`AC-3`).
     public func loadAgentCatalog() {
-        agentCatalogConfiguration = Self.readAgentCatalog(from: agentCatalogStore)
+        agentCatalogConfiguration = Self.readAgentCatalog(
+            from: agentCatalogStore,
+            systemHarnessProvider: systemHarnessProvider
+        )
         onAgentCatalogDidChange?(agentCatalogConfiguration)
     }
 
@@ -320,7 +368,7 @@ public final class WorkspaceRuntimeCoordinator {
     }
 
     /// Сканирует глобальный (`~/.mcp-coop/`) и локальный (папка активного проекта/сессии) харнес (`Rules`, `Skills`, `Hooks`, `MCP`),
-    /// синхронизирует привязки `[MA]` в `agents.json` и уведомляет `WorkspaceViewModel` (`AC-1`, `AC-6`, `AC-7`, `AC-8`).
+    /// синхронизирует привязки всего отряда (`[MA]` + `[SA-1..N]`) в `agents.json` и уведомляет `WorkspaceViewModel` (`AC-1`, `AC-6`, `AC-7`, `AC-8`, `AC-9`).
     public func refreshActiveSessionHarness() {
         let scannedCatalog = harnessScanner.scanHarness(
             workspaceAuthority: activeAuthority,
@@ -328,23 +376,7 @@ public final class WorkspaceRuntimeCoordinator {
         )
         activeHarnessCatalog = scannedCatalog
 
-        let currentDisabledIDs: Set<String>
-        if let sessionID = activeSessionID,
-           let sessionDisabled = pendingWorkspaceSnapshotBySession[sessionID]?.disabledHarnessIDsByAgent?[AgentActorTag.mainAgent.code] {
-            currentDisabledIDs = Set(sessionDisabled)
-        } else if let sceneDisabled = defaultSceneStateConfiguration.workspaceSnapshot?.disabledHarnessIDsByAgent?[AgentActorTag.mainAgent.code] {
-            currentDisabledIDs = Set(sceneDisabled)
-        } else {
-            currentDisabledIDs = []
-        }
-
-        mutateAgentCatalog { catalog in
-            catalog.applyHarnessBindings(
-                from: scannedCatalog,
-                disabledHarnessIDs: currentDisabledIDs,
-                for: .mainAgent
-            )
-        }
+        syncSquadHarnessBindings(from: scannedCatalog)
         onHarnessCatalogDidChange?(scannedCatalog)
         refreshActiveSessionContextGraph()
         scheduleMCPRuntimeSync()
@@ -364,7 +396,7 @@ public final class WorkspaceRuntimeCoordinator {
     /// Уведомляет подписчиков об обновлении перечня доступных команд `/` (`AC-1, AC-2`).
     public func notifyAvailableSlashCommandsChanged() {
         var commandsByAgent: [AgentActorTag: [SlashCommandDescriptor]] = [:]
-        for agent in AgentActorTag.defaultWorkspaceAgents {
+        for agent in systemHarnessProvider.declaredSquadAgents {
             commandsByAgent[agent] = availableSlashCommands(for: agent)
         }
         onAvailableSlashCommandsDidChange?(commandsByAgent)
@@ -386,17 +418,14 @@ public final class WorkspaceRuntimeCoordinator {
         }
         var snapshots = await kernel.loadSessionTelemetrySnapshots(
             sessionID: sessionID,
-            agents: AgentActorTag.defaultWorkspaceAgents
+            agents: systemHarnessProvider.declaredSquadAgents
         )
         if let activeRunningTurn {
-            let records = (try? await kernel.telemetryStore.loadStepRecords(
-                sessionID: sessionID,
-                agentActor: activeRunningTurn.agentActor
-            )) ?? []
+            let activeRecords = snapshots[activeRunningTurn.agentActor]?.turns.flatMap(\.steps) ?? []
             snapshots[activeRunningTurn.agentActor] = AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
                 agentActor: activeRunningTurn.agentActor,
-                from: records,
+                from: activeRecords,
                 activeRunningTurn: activeRunningTurn
             )
         }
@@ -409,29 +438,63 @@ public final class WorkspaceRuntimeCoordinator {
         activeContextGraph.resolveNode(matching: nodeID)?.canonicalFilePath
     }
 
-    /// Обновляет множество явно отключённых идентификаторов харнеса для указанного агента и сохраняет актуальные привязки в `agents.json` (`AC-6`, `AC-7`, `AC-8`).
+    /// Обновляет множество явно отключённых идентификаторов харнеса для указанного агента и сохраняет актуальные привязки в `agents.json` (`AC-6`, `AC-7`, `AC-8`, `AC-9`).
     public func setHarnessDisabledIDs(
         _ disabledIDs: Set<String>,
         for actorTag: AgentActorTag = .mainAgent
     ) {
+        let roleSpec = systemHarnessProvider.roleSpec(for: actorTag)
         mutateAgentCatalog { catalog in
             catalog.applyHarnessBindings(
                 from: activeHarnessCatalog,
                 disabledHarnessIDs: disabledIDs,
                 for: actorTag
             )
+            if !roleSpec.mcpAccessPolicy.allowsMCPAccess {
+                var updated = catalog.manifest(for: actorTag)
+                if !updated.boundMCPServers.isEmpty {
+                    updated.boundMCPServers = []
+                    catalog.upsertAgent(updated)
+                }
+            }
+        }
+        if actorTag == .mainAgent {
+            let explicitSnapshotMap = activeSessionID.flatMap {
+                pendingWorkspaceSnapshotBySession[$0]?.disabledHarnessIDsByAgent
+            } ?? defaultSceneStateConfiguration.workspaceSnapshot?.disabledHarnessIDsByAgent
+            mutateAgentCatalog { catalog in
+                for spec in systemHarnessProvider.declaredSquadSpecs where spec.actorTag.isSubAgent {
+                    guard explicitSnapshotMap?[spec.actorTag.code] == nil else { continue }
+                    catalog.applyHarnessBindings(
+                        from: activeHarnessCatalog,
+                        disabledHarnessIDs: disabledIDs,
+                        for: spec.actorTag
+                    )
+                    if !spec.mcpAccessPolicy.allowsMCPAccess {
+                        var updated = catalog.manifest(for: spec.actorTag)
+                        updated.boundMCPServers = []
+                        catalog.upsertAgent(updated)
+                    }
+                }
+            }
         }
         notifyAvailableSlashCommandsChanged()
     }
 
-    private func mutateAgentCatalog(_ mutate: (inout AgentCatalogConfiguration) -> Void) {
+    func mutateAgentCatalog(_ mutate: (inout AgentCatalogConfiguration) -> Void) {
         mutate(&agentCatalogConfiguration)
         try? agentCatalogStore.saveCatalogConfiguration(agentCatalogConfiguration)
         onAgentCatalogDidChange?(agentCatalogConfiguration)
     }
 
-    private static func readAgentCatalog(from store: any AgentCatalogStoring) -> AgentCatalogConfiguration {
-        (try? store.loadCatalogConfiguration()) ?? .defaultOrchestratorConfiguration()
+    private static func readAgentCatalog(
+        from store: any AgentCatalogStoring,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+    ) -> AgentCatalogConfiguration {
+        var config = (try? store.loadCatalogConfiguration())
+            ?? .defaultSquadConfiguration(using: systemHarnessProvider)
+        config.synchronizeSystemHarnessDefaults(using: systemHarnessProvider)
+        return config
     }
 
     // MARK: - Управление каталогом моделей LLM и цепочками модулей [THK]/[DEC]/[EXC] (AC-2, AC-3, AC-4)
@@ -598,6 +661,7 @@ public final class WorkspaceRuntimeCoordinator {
             refreshActiveSessionHarness()
             notifyAvailableSlashCommandsChanged()
             await refreshActiveSessionTelemetry()
+            notifySubagentStatesAndContextsChanged()
             onActiveAuthorityDidChange?(activeAuthority, projects)
             onSessionChangesReplaced?([])
             onSessionArtifactsReplaced?([])
@@ -635,6 +699,7 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
+        await cancelAndResetSessionExecutionsIfNeeded(for: activeSessionID)
         await flushPendingManifestUpdates()
         let preferredID = profileStore.lastActiveSessionID
         let resolvedAuthority = try await kernel.restoreOrBootstrapSession(
@@ -659,6 +724,7 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
+        await cancelAndResetSessionExecutionsIfNeeded(for: activeSessionID)
         await flushPendingManifestUpdates()
         let wasUninitialized = (activeAuthority == nil)
         let preSessionChains = modelCatalogConfiguration.moduleChainsByAgent
@@ -804,13 +870,14 @@ public final class WorkspaceRuntimeCoordinator {
         return decisions
     }
 
-    /// Откатывает историю диалога и (опционально) изменения файлов до выбранного хода пользователя (AC-3).
+    /// Откатывает историю диалога и (опционально) изменения файлов до выбранного хода пользователя (AC-3, AC-8).
     public func rollbackConversationToUserPrompt(
         messageID: UUID,
         actorTag: AgentActorTag = .mainAgent,
         revertFileChanges: Bool
     ) async {
         do {
+            let squadAgents = systemHarnessProvider.declaredSquadAgents
             try await kernel.rollbackToUserPrompt(
                 eventID: messageID,
                 actorTag: actorTag,
@@ -819,20 +886,23 @@ public final class WorkspaceRuntimeCoordinator {
             if let sessionID = activeSessionID {
                 let updatedHistory = try await catalogService.loadConversationHistory(
                     sessionID: sessionID,
-                    agents: AgentActorTag.defaultWorkspaceAgents
+                    agents: squadAgents
                 )
                 onConversationHistoryLoaded?(updatedHistory)
                 recomputeStickyModeFromHistory(updatedHistory[actorTag] ?? [], for: actorTag)
 
                 let updatedLogs = try await catalogService.loadSessionLogRecords(
                     sessionID: sessionID,
-                    agents: AgentActorTag.defaultWorkspaceAgents
+                    agents: squadAgents
                 )
                 onSessionLogsReplaced?(updatedLogs)
             }
             await refreshActiveSessionTelemetry()
             if revertFileChanges {
                 refreshActiveSessionContextGraph()
+            }
+            if let sessionID = activeSessionID {
+                await rebuildAndNotifySubagentSessionState(for: sessionID)
             }
             await refreshActiveSessionChanges()
             await refreshActiveSessionArtifacts()
@@ -890,6 +960,9 @@ public final class WorkspaceRuntimeCoordinator {
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
+        if activeSessionID != sessionID {
+            await cancelAndResetSessionExecutionsIfNeeded(for: activeSessionID)
+        }
         await flushPendingManifestUpdates()
         _ = try? await kernel.updateSessionManifest(sessionID: sessionID) { manifest in
             if manifest.isUnread {
@@ -956,6 +1029,11 @@ public final class WorkspaceRuntimeCoordinator {
     /// Удаляет сессию; если удалена текущая активная сессия, переключается на следующую неархивную сессию или создаёт новую `Scratch`-сессию (`AC-7`).
     public func deleteSession(id: UUID, activeHookTileIDs: [String] = []) async {
         let wasActiveSession = (activeSessionID == id)
+        cancellationRegistry.cancelSession(id)
+        subagentWorkingContextTracker.invalidateSession(id)
+        if wasActiveSession {
+            await kernel.cancelAllActiveTurnExecutions()
+        }
         try? await kernel.deleteSession(sessionID: id)
         if wasActiveSession {
             await activateNextAvailableOrStartScratchSession(
@@ -1480,14 +1558,22 @@ public final class WorkspaceRuntimeCoordinator {
         refreshActiveSessionHarness()
         notifyAvailableSlashCommandsChanged()
 
-        let history = (try? await catalogService.loadConversationHistory(sessionID: sessionID)) ?? [:]
+        let squadAgents = systemHarnessProvider.declaredSquadAgents
+        let history = (try? await catalogService.loadConversationHistory(
+            sessionID: sessionID,
+            agents: squadAgents
+        )) ?? [:]
         onConversationHistoryLoaded?(history)
 
-        let logRecords = (try? await catalogService.loadSessionLogRecords(sessionID: sessionID)) ?? []
+        let logRecords = (try? await catalogService.loadSessionLogRecords(
+            sessionID: sessionID,
+            agents: squadAgents
+        )) ?? []
         emittedLogRecords = logRecords
         onSessionLogsReplaced?(logRecords)
 
         await refreshActiveSessionTelemetry()
+        await rebuildAndNotifySubagentSessionState(for: sessionID)
         await refreshActiveSessionChanges()
         await refreshActiveSessionArtifacts()
         await refreshSidebarCatalog()
@@ -1560,6 +1646,9 @@ public final class WorkspaceRuntimeCoordinator {
             let key = AgentArtifactItem.runtimeIdentityKey(kind: kind, fileName: fileName)
             activeSessionArtifacts.removeAll { $0.runtimeIdentityKey == key }
             onSessionArtifactsReplaced?(activeSessionArtifacts)
+
+        case .subagentStateChanged:
+            notifySubagentStatesAndContextsChanged()
 
         case .userPromptSubmitted, .agentResponseEmitted, .subagentSpawned, .cognitiveBranchTurnRecorded, .contextCompacted:
             break

@@ -25,6 +25,10 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
     public let activeModuleKind: AgentModelModuleKind?
     /// Признак того, что узел исполнения `[EXC]` активен и обязан принимать мутирующие вызовы (`AC-5`).
     public let isExecutionModuleActive: Bool
+    /// Опциональное подмножество разрешённых/рекомендованных узлов `.context/` для ролевого ограничения `query_context` у саб-агента (`AC-10`).
+    public let scopedContextNodeIDs: Set<String>?
+    /// Опциональный потолок глубины обхода графа `.context/` для саб-агента (`AC-10`).
+    public let maxScopedContextDepth: Int?
 
     public init(
         sessionID: UUID = UUID(),
@@ -36,7 +40,9 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         contextGraphSnapshot: ContextGraphSnapshot = .empty,
         contextGraphMode: AgentContextGraphMode = .enabled,
         activeModuleKind: AgentModelModuleKind? = nil,
-        isExecutionModuleActive: Bool = false
+        isExecutionModuleActive: Bool = false,
+        scopedContextNodeIDs: Set<String>? = nil,
+        maxScopedContextDepth: Int? = nil
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
@@ -48,6 +54,8 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         self.contextGraphMode = contextGraphMode
         self.activeModuleKind = activeModuleKind
         self.isExecutionModuleActive = isExecutionModuleActive
+        self.scopedContextNodeIDs = scopedContextNodeIDs
+        self.maxScopedContextDepth = maxScopedContextDepth
     }
 
     /// Возвращает копию контекста с привязкой к текущему когнитивному узлу графа/цикла (`AC-5`).
@@ -65,7 +73,30 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
             contextGraphSnapshot: contextGraphSnapshot,
             contextGraphMode: contextGraphMode,
             activeModuleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive
+            isExecutionModuleActive: isExecutionModuleActive,
+            scopedContextNodeIDs: scopedContextNodeIDs,
+            maxScopedContextDepth: maxScopedContextDepth
+        )
+    }
+
+    /// Возвращает копию контекста с ограниченной областью видимости узлов `.context/` и глубиной обхода для саб-агента (`AC-10`).
+    public func withSubagentContextScope(
+        nodeIDs: Set<String>?,
+        maxDepth: Int?
+    ) -> AgentToolExecutionContext {
+        AgentToolExecutionContext(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            workspaceAuthority: workspaceAuthority,
+            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
+            activeHookTileIDs: activeHookTileIDs,
+            customHooks: customHooks,
+            contextGraphSnapshot: contextGraphSnapshot,
+            contextGraphMode: contextGraphMode,
+            activeModuleKind: activeModuleKind,
+            isExecutionModuleActive: isExecutionModuleActive,
+            scopedContextNodeIDs: nodeIDs,
+            maxScopedContextDepth: maxDepth
         )
     }
 

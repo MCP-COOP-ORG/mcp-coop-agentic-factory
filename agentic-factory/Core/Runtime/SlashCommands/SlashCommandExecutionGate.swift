@@ -51,7 +51,8 @@ nonisolated public enum SlashCommandExecutionGate: Sendable {
     public static func interceptToolCallIfNeeded(
         _ call: AgentToolCall,
         blocksMutatingTools: Bool,
-        allowedReadOnlyMCPToolNames: Set<String> = []
+        allowedReadOnlyMCPToolNames: Set<String> = [],
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
     ) -> AgentToolResult? {
         guard blocksMutatingTools else {
             return nil
@@ -59,6 +60,14 @@ nonisolated public enum SlashCommandExecutionGate: Sendable {
 
         if allowedStandardReadOnlyToolNames.contains(call.toolName) ||
             allowedReadOnlyMCPToolNames.contains(call.toolName) {
+            return nil
+        }
+
+        if call.toolName == AgentToolTokens.delegateSubagentToolName,
+           let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
+           let rawTarget = args[AgentToolTokens.agentParam] as? String,
+           let resolvedSpec = systemHarnessProvider.resolveSubagent(by: rawTarget),
+           !resolvedSpec.filesystemWriteAllowed {
             return nil
         }
 

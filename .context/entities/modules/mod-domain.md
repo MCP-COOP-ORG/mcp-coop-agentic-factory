@@ -5,7 +5,7 @@ title: "Pure Business Domain Layer"
 layer: "Domain"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["domain-entities", "runtime-contracts", "value-objects", "event-models", "ast-models", "tool-contracts"]
 source_files:
@@ -25,6 +25,7 @@ source_files:
   - "agentic-factory/Domain/Models/Runtime/Tools/AgentToolDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentHookModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentManifestDomainModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/SubagentOrchestrationModels.swift"
   - "agentic-factory/Domain/Models/Runtime/AgentSessionEventModels.swift"
   - "agentic-factory/Domain/Models/Runtime/HarnessDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/LLMModelDomainModels.swift"
@@ -81,6 +82,8 @@ relations:
     target: "contract:workspace.agent-output-timeline"
   - type: "EXPOSES"
     target: "contract:workspace.integrated-terminal"
+  - type: "EXPOSES"
+    target: "contract:runtime.subagent-orchestration"
   - type: "GOVERNED_BY"
     target: "decision:2026-10-29.foundation-architecture"
   - type: "GOVERNED_BY"
@@ -106,8 +109,9 @@ relations:
 - **`WorkspaceAuthorityModels` & `SandboxExecutionModels`** — Value objects for `Scratch` vs `Project` authority, Git worktree isolation modes, and Seatbelt execution requests.
 - **`InfoTileDomainModels` & `ConversationMessageModels`** — Models and state machines (`InfoTileListState`, `ConversationTurnItem`, `ConversationContentParser`) powering workspace tiles and timelines.
 - **`AgentChangeModels`, `AgentFileDiffModels`, `AgentArtifactModels` & `AgentLogModels`** — Domain entities for changed files, unified diff hunks, quarantined artifacts, external IDEs, and actor-badged logs.
+- **`SubagentOrchestrationModels`** — Declarative subagent squad roles, lifecycle states, delegation requests, touched file entries, and working context snapshots conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-system-harness]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-workspace-integrated-terminal]]
+- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-system-harness]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-diff-viewer-ide]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-workspace-integrated-terminal]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** None
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

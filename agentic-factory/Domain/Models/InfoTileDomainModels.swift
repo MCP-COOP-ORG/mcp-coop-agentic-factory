@@ -192,6 +192,8 @@ nonisolated public enum InfoTileTopAccessory: Sendable, Equatable, Hashable {
     case icon(systemName: String)
     /// Статус выполнения (`warning` / `error`): кольцо цвета статуса и иконка статуса внутри.
     case status(InfoTileStatus)
+    /// Статус жизненного цикла резидентного саб-агента (`sleeping`, `working`, `standby`, `stopped` — `AC-3`).
+    case subagentLifecycle(SubagentLifecycleState)
 }
 
 // MARK: - Правый нижний слот плитки (Bottom-Right Accessory - AC-8)

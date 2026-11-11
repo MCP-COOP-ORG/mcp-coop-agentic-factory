@@ -20,10 +20,13 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     // MARK: - Канонические имена файлов ресурсов в SystemHarness/Dataset/ (AC-1, AC-2)
 
     public static let catalogJSONResourceName = "system-harness-catalog"
-    public static let orchestratorPromptResourceName = "system-harness-orchestrator-prompt"
+    public static let orchestratorPromptResourceName = SubagentOrchestrationTokens.orchestratorPromptTemplateName
+    public static let explorerPromptResourceName = SubagentOrchestrationTokens.explorerPromptTemplateName
+    public static let implementerPromptResourceName = SubagentOrchestrationTokens.implementerPromptTemplateName
+    public static let reviewerPromptResourceName = SubagentOrchestrationTokens.reviewerPromptTemplateName
     public static let loopWorkflowResourceName = "system-harness-loop-workflow"
     public static let graphWorkflowResourceName = "system-harness-graph-workflow"
-    public static let subagentPromptResourceName = "system-harness-subagent-prompt"
+    public static let subagentPromptResourceName = SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName
     public static let decisionPromptResourceName = "system-harness-decision-prompt"
     public static let executionPromptResourceName = "system-harness-execution-prompt"
     public static let toolGuidelinesResourceName = "system-harness-tool-guidelines"
@@ -42,6 +45,7 @@ nonisolated public enum SystemHarnessTokens: Sendable {
 
     public static let defaultOrchestratorGraphID = "system.harness.graph.orchestrator.default"
     public static let defaultSubagentGraphID = "system.harness.graph.subagent.default"
+    public static let declarativeGraphIDPrefix = "system.harness.graph.role."
 
     // MARK: - Типизированные плейсхолдеры динамических переменных шаблонов (AC-3)
 

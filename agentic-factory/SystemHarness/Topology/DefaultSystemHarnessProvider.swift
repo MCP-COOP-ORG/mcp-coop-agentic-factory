@@ -2,33 +2,57 @@
 //  DefaultSystemHarnessProvider.swift
 //  MCP Coop: Agentic Factory
 //  SystemHarness/Topology
-//  Дефолтный провайдер системного харнеса, объединяющий бандл-датасет и графы топологии (SDD AC-1, AC-4, AC-5 / DIP / Sendable)
+//  Дефолтный провайдер системного харнеса, связывающий бандл-датасет и декларативный отряд ролей (DeclarativeAgentHarnessGraph) без хардкода имён ролей (SDD AC-1, AC-4, AC-5, AC-8, AC-10 / DIP / OCP / Sendable)
 //
 
 import Foundation
 
-/// Главная реализация провайдера встроенного системного харнеса фабрики (`AC-1 .. AC-7`).
-/// Связывает загруженный неизменяемый датасет `SystemHarnessDatasetSnapshot` с декларативными графами ролей.
+/// Главная реализация провайдера встроенного системного харнеса фабрики (`AC-1 .. AC-11`).
+/// Связывает загруженный неизменяемый датасет `SystemHarnessDatasetSnapshot` с декларативными спецификациями ролей и графами `DeclarativeAgentHarnessGraph`.
 nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
     /// Единый статический синглтон системного харнеса рантайма по умолчанию.
     public static let shared = DefaultSystemHarnessProvider()
 
     public let snapshot: SystemHarnessDatasetSnapshot
-    private let orchestratorGraph: any SystemHarnessBlueprintProtocol
-    private let subagentGraph: any SystemHarnessBlueprintProtocol
+    private let orchestratorGraphOverride: (any SystemHarnessBlueprintProtocol)?
+    private let subagentGraphOverride: (any SystemHarnessBlueprintProtocol)?
     private let customGraphsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol]
 
     /// Инициализирует провайдер с поддержкой DI для тестирования и кастомизации графов (`OCP`, `DIP`).
+    /// По умолчанию (`nil` overrides) конструирует `DeclarativeAgentHarnessGraph` напрямую из `roleSpec(for:)`.
     public init(
         snapshot: SystemHarnessDatasetSnapshot = BundledSystemHarnessDatasetLoader.loadDefaultSnapshot(),
-        orchestratorBlueprint: any SystemHarnessBlueprintProtocol = DefaultOrchestratorHarnessGraph(),
-        subagentBlueprint: any SystemHarnessBlueprintProtocol = DefaultSubagentHarnessGraph(),
+        orchestratorBlueprint: (any SystemHarnessBlueprintProtocol)? = nil,
+        subagentBlueprint: (any SystemHarnessBlueprintProtocol)? = nil,
         customBlueprintsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol] = [:]
     ) {
         self.snapshot = snapshot
-        self.orchestratorGraph = orchestratorBlueprint
-        self.subagentGraph = subagentBlueprint
+        self.orchestratorGraphOverride = orchestratorBlueprint
+        self.subagentGraphOverride = subagentBlueprint
         self.customGraphsByActor = customBlueprintsByActor
+    }
+
+    // MARK: - Декларативный ростер отряда (AC-1, AC-2, AC-4, AC-8, AC-10)
+
+    public var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] {
+        snapshot.squadSpecs
+    }
+
+    public var declaredSquadAgents: [AgentActorTag] {
+        snapshot.squadSpecs.map(\.actorTag)
+    }
+
+    public func roleSpec(for actorTag: AgentActorTag) -> SystemHarnessAgentRoleSpec {
+        if let declared = snapshot.squadSpecs.first(where: { $0.actorTag == actorTag }) {
+            return declared
+        }
+        let fallbackDescription = (actorTag == .mainAgent)
+            ? snapshot.orchestratorDescription
+            : snapshot.subagentDescription
+        return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
+            for: actorTag,
+            description: fallbackDescription
+        )
     }
 
     // MARK: - SystemHarnessProviding
@@ -39,13 +63,22 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
         }
         switch actorTag {
         case .mainAgent:
-            return orchestratorGraph
+            if let orchestratorGraphOverride {
+                return orchestratorGraphOverride
+            }
         case .subAgent:
-            return subagentGraph
+            if let subagentGraphOverride {
+                return subagentGraphOverride
+            }
         }
+        return DeclarativeAgentHarnessGraph(roleSpec: roleSpec(for: actorTag))
     }
 
     public func defaultRoleDescription(for actorTag: AgentActorTag) -> String {
+        let spec = roleSpec(for: actorTag)
+        if let clean = spec.description.trimmedNonEmpty {
+            return clean
+        }
         switch actorTag {
         case .mainAgent:
             return snapshot.orchestratorDescription
@@ -55,6 +88,18 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
     }
 
     public func defaultSystemPrompt(for actorTag: AgentActorTag) -> String {
+        let spec = roleSpec(for: actorTag)
+        if let rolePrompt = snapshot.rolePromptsByTemplateName[spec.promptTemplateName]?.trimmedNonEmpty {
+            return SystemHarnessTemplateRenderer.render(
+                rolePrompt,
+                additionalVariables: [
+                    SystemHarnessTokens.agentBadgePlaceholder: actorTag.bracketedBadge,
+                    SystemHarnessTokens.agentRoleTitlePlaceholder: spec.displayName,
+                    SystemHarnessTokens.subagentDescriptionPlaceholder: defaultRoleDescription(for: actorTag),
+                    SystemHarnessTokens.maxReActIterationsPlaceholder: String(spec.maxReActIterations)
+                ]
+            )
+        }
         switch actorTag {
         case .mainAgent:
             return snapshot.orchestratorSystemPrompt
@@ -63,8 +108,9 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
                 snapshot.subagentPromptTemplate,
                 additionalVariables: [
                     SystemHarnessTokens.agentBadgePlaceholder: actorTag.bracketedBadge,
-                    SystemHarnessTokens.agentRoleTitlePlaceholder: actorTag.defaultRoleTitle,
-                    SystemHarnessTokens.subagentDescriptionPlaceholder: snapshot.subagentDescription
+                    SystemHarnessTokens.agentRoleTitlePlaceholder: spec.displayName,
+                    SystemHarnessTokens.subagentDescriptionPlaceholder: defaultRoleDescription(for: actorTag),
+                    SystemHarnessTokens.maxReActIterationsPlaceholder: String(spec.maxReActIterations)
                 ]
             )
         }
@@ -99,6 +145,9 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
     }
 
     public func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
+        if actorTag.isSubAgent {
+            return defaultSystemPrompt(for: actorTag)
+        }
         switch module {
         case .thinking:
             return defaultSystemPrompt(for: actorTag)

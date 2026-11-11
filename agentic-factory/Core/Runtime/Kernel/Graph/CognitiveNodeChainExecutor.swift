@@ -325,7 +325,8 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                     }
                     return .success(text: stepText, toolCalls: stepToolCalls)
                 } catch {
-                    if emitChunksToChat && canResetEntireMessageOnFailure {
+                    let isCancelled = Task.isCancelled || Self.isCancellationError(error)
+                    if emitChunksToChat && canResetEntireMessageOnFailure && !isCancelled {
                         await onPartialStepReset()
                     }
                     let reason = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
@@ -334,7 +335,7 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                     } else {
                         false
                     }
-                    let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
+                    let canFallback = !isCancelled && ((error as? LLMRuntimeError)?.shouldTriggerFallback ?? true)
                     let hasNextModelInChain = (index + 1 < prioritizedChain.count)
 
                     if isRateLimitError, rateLimitMode.isRateLimited {
@@ -398,7 +399,7 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
                                 toolCallsEmittedCount: 0,
                                 ttftMilliseconds: durationMs,
                                 durationMilliseconds: durationMs,
-                                finishStatus: Task.isCancelled ? .cancelled : .failed,
+                                finishStatus: isCancelled ? .cancelled : .failed,
                                 prefixPrep: prefixPrep,
                                 cacheBustReason: resolvedBustReason,
                                 prefixSignatureHash: cacheHints.prefixSignatureHash,
@@ -429,22 +430,27 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
     ) async -> (result: AgentToolResult, completedStep: ConversationAgentStepItem) {
         let summary = toolDispatcher.summarizeArguments(for: call)
         let resolvedToolKind = AgentToolKind(rawValue: call.toolName)
         let isFileMutation = resolvedToolKind?.isFileMutation == true
         let isFileTool = resolvedToolKind?.isFileOperation == true
         let targetPath = summary.isEmpty ? nil : summary
+        let resolvedMutationURL: URL? = if isFileMutation, let targetPath {
+            Self.resolveWorkspaceFileURL(for: targetPath, rootURL: toolContext.workspaceAuthority.rootDirectoryURL)
+        } else {
+            nil
+        }
 
         if isFileMutation, let targetPath {
             await onCaptureFileCheckpoint?(targetPath)
         }
 
         var oldContent: String? = nil
-        if isFileMutation, let targetPath {
-            let fileURL = toolContext.workspaceAuthority.rootDirectoryURL.appendingPathComponent(targetPath)
-            oldContent = try? String(contentsOf: fileURL, encoding: .utf8)
+        if let resolvedMutationURL {
+            oldContent = try? String(contentsOf: resolvedMutationURL, encoding: .utf8)
         }
 
         let stepID = UUID()
@@ -469,10 +475,11 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
         let outcome = await toolDispatcher.dispatch(call: call, context: toolContext)
         let toolDurationMs = Self.elapsedMilliseconds(from: toolStartTime, using: toolClock)
 
+        await onWorkspaceToolCompleted?(call, outcome.result)
+
         var diffStat: AgentDiffLineStat? = nil
-        if isFileMutation, let targetPath {
-            let fileURL = toolContext.workspaceAuthority.rootDirectoryURL.appendingPathComponent(targetPath)
-            let newContent = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
+        if let resolvedMutationURL {
+            let newContent = (try? String(contentsOf: resolvedMutationURL, encoding: .utf8)) ?? ""
             diffStat = ConversationContentParser.computeLineDiffStat(oldText: oldContent, newText: newContent)
         }
 
@@ -561,7 +568,7 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
             )
             return rawResult
 
-        case .searchCodebase, .none:
+        case .searchCodebase, .delegateSubagent, .none:
             return rawResult
         }
     }
@@ -662,6 +669,25 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
             SandboxTokens.minimumDurationMilliseconds,
             SandboxTokens.elapsedMilliseconds(from: start, to: clock.now)
         )
+    }
+
+    public static func isCancellationError(_ error: any Error) -> Bool {
+        if error is CancellationError {
+            return true
+        }
+        if let urlError = error as? URLError, urlError.code == .cancelled {
+            return true
+        }
+        let nsError = error as NSError
+        return nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled
+    }
+
+    private static func resolveWorkspaceFileURL(for rawPath: String, rootURL: URL) -> URL {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix(SandboxTokens.pathSeparator) {
+            return URL(fileURLWithPath: trimmed).standardizedFileURL
+        }
+        return rootURL.appendingPathComponent(trimmed).standardizedFileURL
     }
 
     public static func needsParagraphSeparator(prior: String, addition: String) -> Bool {

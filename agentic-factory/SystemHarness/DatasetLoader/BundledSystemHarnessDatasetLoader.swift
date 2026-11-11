@@ -2,7 +2,7 @@
 //  BundledSystemHarnessDatasetLoader.swift
 //  MCP Coop: Agentic Factory
 //  SystemHarness/DatasetLoader
-//  Загрузчик встроенного датасета системного харнеса из бандла или репозитория проекта (SDD AC-1, AC-6, AC-7 / DRY / Sendable)
+//  Загрузчик встроенного датасета системного харнеса и декларативного отряда агентов (agentSquad) из бандла или репозитория проекта без хардкода ролей (SDD AC-1, AC-6, AC-7 / DRY / Sendable)
 //
 
 import Foundation
@@ -44,6 +44,12 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
         } catch {
             throw SystemHarnessDatasetLoaderError.invalidJSON(error.localizedDescription)
         }
+
+        let (squadSpecs, rolePromptsByTemplateName) = try decodeAgentSquad(
+            from: catalog.agentSquad,
+            directoryURL: directoryURL,
+            markdownExtension: mdExt
+        )
 
         var toolsByKind: [AgentToolKind: AgentToolDefinition] = [:]
         var cognitiveToolsByKind: [AgentCognitiveToolKind: AgentToolDefinition] = [:]
@@ -96,6 +102,8 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
             subagentPromptTemplate: SystemHarnessTemplateRenderer.render(subagentPromptTemplate),
             orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.orchestratorDescription),
             subagentDescription: SystemHarnessTemplateRenderer.render(catalog.roles.subagentDescription),
+            squadSpecs: squadSpecs,
+            rolePromptsByTemplateName: rolePromptsByTemplateName,
             toolUseGuidelines: SystemHarnessTemplateRenderer.render(toolGuidelines),
             graphThinkingToolUseGuidelines: SystemHarnessTemplateRenderer.render(graphToolGuidelines),
             skillsIntroInstruction: SystemHarnessTemplateRenderer.render(skillsIntro),
@@ -134,6 +142,68 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
         }
 
         fatalError("\(SystemHarnessTokens.fatalBundleLoadPrefix)\(candidateURLs.map(\.path))")
+    }
+
+    /// Декодирует декларативный массив `agentSquad` и загружает Markdown-промпт каждой роли без Swift-`switch` по именам ролей (`AC-1`).
+    private static func decodeAgentSquad(
+        from entries: [SystemHarnessSquadMemberDTO],
+        directoryURL: URL,
+        markdownExtension: String
+    ) throws -> ([SystemHarnessAgentRoleSpec], [String: String]) {
+        var specs: [SystemHarnessAgentRoleSpec] = []
+        var promptsByTemplate: [String: String] = [:]
+
+        for entry in entries {
+            guard let actorTag = AgentActorTag.parse(code: entry.actorCode) else {
+                throw SystemHarnessDatasetLoaderError.invalidJSON(entry.actorCode)
+            }
+            let allowedTools = entry.allowedTools.compactMap(AgentToolKind.init(rawValue:))
+            let enabledCommands: [AgentHarnessCommandKind]
+            if let rawCommands = entry.enabledCommands {
+                enabledCommands = rawCommands.compactMap(AgentHarnessCommandKind.init(rawValue:))
+            } else {
+                enabledCommands = entry.allowedTools.compactMap(AgentHarnessCommandKind.init(rawValue:))
+            }
+            let mcpPolicy = SubagentMCPAccessPolicy(rawValue: entry.mcpAccessPolicy) ?? .readOnly
+            let renderedDescription = SystemHarnessTemplateRenderer.render(entry.description)
+            let resolvedID = entry.id?.trimmedNonEmpty
+                ?? "\(SubagentOrchestrationTokens.roleIDPrefix)\(entry.roleSlug)"
+
+            let spec = SystemHarnessAgentRoleSpec(
+                id: resolvedID,
+                actorTag: actorTag,
+                roleSlug: entry.roleSlug,
+                displayName: entry.displayName,
+                indentationLevel: entry.indentationLevel,
+                description: renderedDescription,
+                promptTemplateName: entry.promptTemplateName,
+                allowedToolKinds: allowedTools,
+                enabledCommandKinds: enabledCommands,
+                mcpAccessPolicy: mcpPolicy,
+                filesystemWriteAllowed: entry.filesystemWriteAllowed,
+                includesContextGraphIndex: entry.includesContextGraphIndex,
+                maxContextGraphDepth: entry.maxContextGraphDepth,
+                maxReActIterations: entry.maxReActIterations
+            )
+            specs.append(spec)
+
+            let rawTemplate = try readText(
+                named: entry.promptTemplateName,
+                ext: markdownExtension,
+                in: directoryURL
+            )
+            promptsByTemplate[entry.promptTemplateName] = SystemHarnessTemplateRenderer.render(
+                rawTemplate,
+                additionalVariables: [
+                    SystemHarnessTokens.agentBadgePlaceholder: actorTag.bracketedBadge,
+                    SystemHarnessTokens.agentRoleTitlePlaceholder: entry.displayName,
+                    SystemHarnessTokens.subagentDescriptionPlaceholder: renderedDescription,
+                    SystemHarnessTokens.maxReActIterationsPlaceholder: String(spec.maxReActIterations)
+                ]
+            )
+        }
+
+        return (specs, promptsByTemplate)
     }
 
     private static func readText(named: String, ext: String, in directoryURL: URL) throws -> String {

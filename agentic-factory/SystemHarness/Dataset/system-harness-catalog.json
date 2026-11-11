@@ -3,10 +3,129 @@
     "orchestratorDescription": "Lead autonomous agent orchestrating cognitive pipeline, delegating tasks to sub-agents, and managing project harness.",
     "subagentDescription": "Specialized sub-agent executing delegated tasks in an isolated workspace."
   },
+  "agentSquad": [
+    {
+      "id": "system.harness.role.orchestrator",
+      "actorCode": "MA",
+      "roleSlug": "orchestrator",
+      "displayName": "Orchestrator",
+      "indentationLevel": 0,
+      "description": "Lead autonomous agent orchestrating cognitive pipeline, delegating tasks to sub-agents, and managing project harness.",
+      "promptTemplateName": "system-harness-orchestrator-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "delegate_subagent"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "delegate_subagent",
+        "spawn_subagent",
+        "bind_skill",
+        "bind_mcp",
+        "query_context",
+        "propose_harness_edit"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": true,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.explorer",
+      "actorCode": "SA-1",
+      "roleSlug": "explorer",
+      "displayName": "Explorer",
+      "indentationLevel": 1,
+      "description": "Read-only codebase and context-graph investigator returning concise architecture maps, #L symbol anchors, and invariants.",
+      "promptTemplateName": "system-harness-explorer-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "query_context"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "query_context"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 1,
+      "maxReActIterations": 10
+    },
+    {
+      "id": "system.harness.role.implementer",
+      "actorCode": "SA-2",
+      "roleSlug": "implementer",
+      "displayName": "Implementer",
+      "indentationLevel": 1,
+      "description": "Autonomous Loop coding engineer implementing scoped specifications cleanly (SOLID, DRY, Zero Magic) with optional sandbox verification.",
+      "promptTemplateName": "system-harness-implementer-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.reviewer",
+      "actorCode": "SA-3",
+      "roleSlug": "reviewer",
+      "displayName": "Reviewer",
+      "indentationLevel": 1,
+      "description": "Independent read-only code and contract auditor verifying diffs, invariants, and sandbox checks with actionable file#L findings.",
+      "promptTemplateName": "system-harness-reviewer-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 1,
+      "maxReActIterations": 10
+    }
+  ],
   "notices": {
     "maxReActIterationsReached": "[ReAct loop reached maximum iteration limit ({{MAX_REACT_ITERATIONS}} steps)]"
   },
   "commands": {
+    "delegate_subagent": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', or 'reviewer' / 'SA-3'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
     "spawn_subagent": "Spawns an isolated sub-agent workspace to execute delegated tasks in parallel.",
     "bind_skill": "Binds or activates a specialized skill and guidelines into the active agent runtime.",
     "bind_mcp": "Connects and authorizes Model Context Protocol servers to provide external tools.",
@@ -163,6 +282,41 @@
         }
       ],
       "requiredParameters": []
+    },
+    {
+      "name": "delegate_subagent",
+      "description": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', or 'reviewer' / 'SA-3'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
+      "properties": [
+        {
+          "name": "agent",
+          "type": "string",
+          "description": "Target subagent roleSlug ('explorer', 'implementer', 'reviewer') or code ('SA-1', 'SA-2', 'SA-3')."
+        },
+        {
+          "name": "objective",
+          "type": "string",
+          "description": "Self-contained task brief and expected output format."
+        },
+        {
+          "name": "target_context_nodes",
+          "type": "string",
+          "description": "Optional comma-separated .context/ node IDs or file stems recommended for query_context."
+        },
+        {
+          "name": "allowed_paths",
+          "type": "string",
+          "description": "Optional comma-separated relative directory/file paths scoping the task."
+        },
+        {
+          "name": "reset_context",
+          "type": "boolean",
+          "description": "When true, clears the subagent's prior chat memory and KV branch before starting; defaults to false (warm continuation)."
+        }
+      ],
+      "requiredParameters": [
+        "agent",
+        "objective"
+      ]
     },
     {
       "name": "consult_decision",

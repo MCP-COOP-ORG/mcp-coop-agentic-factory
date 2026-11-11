@@ -47,7 +47,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
         onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> CognitiveExecutionNodeOutcome {
         let promptText = CognitiveBranchContextStore.formatExecutionPrompt(from: arguments)
@@ -148,7 +148,36 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
                     )
                 )
 
-                for call in toolCalls {
+                var callIndex = 0
+                while callIndex < toolCalls.count {
+                    let call = toolCalls[callIndex]
+                    if CognitiveNodeChainExecutor.isDelegateSubagentCall(call) {
+                        var fanOutCalls: [AgentToolCall] = [call]
+                        var nextIdx = callIndex + 1
+                        while nextIdx < toolCalls.count,
+                              CognitiveNodeChainExecutor.isDelegateSubagentCall(toolCalls[nextIdx]) {
+                            fanOutCalls.append(toolCalls[nextIdx])
+                            nextIdx += 1
+                        }
+                        let batchOutcomes = await chainExecutor.executeSubagentFanOutBatch(
+                            calls: fanOutCalls,
+                            toolContext: toolContext,
+                            onStepStarted: onStepStarted,
+                            onStepCompleted: onStepCompleted,
+                            onCaptureFileCheckpoint: onCaptureFileCheckpoint,
+                            onLogEmitted: onLogEmitted
+                        )
+                        for (toolResult, completedToolStep) in batchOutcomes {
+                            nodeExecutedSteps.append(completedToolStep)
+                            for path in toolResult.modifiedRelativePaths where !modifiedPaths.contains(path) {
+                                modifiedPaths.append(path)
+                            }
+                            branchMessages.append(LLMChatMessage.toolResult(toolResult))
+                        }
+                        callIndex = nextIdx
+                        continue
+                    }
+
                     let (toolResult, completedToolStep) = await chainExecutor.executeWorkspaceToolCall(
                         call: call,
                         toolContext: toolContext,
@@ -162,6 +191,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
                         modifiedPaths.append(path)
                     }
                     branchMessages.append(LLMChatMessage.toolResult(toolResult))
+                    callIndex += 1
                 }
             }
         }

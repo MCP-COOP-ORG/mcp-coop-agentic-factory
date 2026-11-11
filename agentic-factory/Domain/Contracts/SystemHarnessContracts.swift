@@ -124,6 +124,18 @@ nonisolated public protocol SystemHarnessProviding: Sendable {
 
     /// Возвращает Markdown-шаблон директивы для указанной встроенной Slash-команды из `SystemHarness/Dataset/` (`SDD AC-1`).
     func slashCommandTemplate(for kind: BuiltInSlashCommandKind) -> String
+
+    /// Декларативные спецификации всех участников резидентного отряда агентов (`[MA]` и `[SA-1..N]` — `AC-1`, `AC-2`).
+    var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] { get }
+
+    /// Упорядоченный ростер тегов всех объявленных агентов отряда (`AC-1`, `AC-2`).
+    var declaredSquadAgents: [AgentActorTag] { get }
+
+    /// Возвращает декларативную спецификацию роли для указанного тега агента (`AC-1`, `AC-8`, `AC-10`).
+    func roleSpec(for actorTag: AgentActorTag) -> SystemHarnessAgentRoleSpec
+
+    /// Разрешает целевого саб-агента по `roleSlug`, коду (`SA-1`) или бейджу (`[SA-1]`) без учёта регистра, исключая `.mainAgent` (`AC-1`, `AC-4`).
+    func resolveSubagent(by identifier: String) -> SystemHarnessAgentRoleSpec?
 }
 
 nonisolated public extension SystemHarnessProviding {
@@ -149,5 +161,61 @@ nonisolated public extension SystemHarnessProviding {
 
     func slashCommandTemplate(for kind: BuiltInSlashCommandKind) -> String {
         ""
+    }
+
+    var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] {
+        AgentActorTag.sampleMultiAgentSquad.map { tag in
+            let graph = blueprint(for: tag)
+            return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
+                for: tag,
+                description: defaultRoleDescription(for: tag),
+                allowedToolKinds: graph.allowedToolKinds,
+                enabledCommandKinds: graph.enabledCommandKinds,
+                maxReActIterations: graph.routePolicy.maxReActIterations
+            )
+        }
+    }
+
+    var declaredSquadAgents: [AgentActorTag] {
+        declaredSquadSpecs.map(\.actorTag)
+    }
+
+    func roleSpec(for actorTag: AgentActorTag) -> SystemHarnessAgentRoleSpec {
+        if let declared = declaredSquadSpecs.first(where: { $0.actorTag == actorTag }) {
+            return declared
+        }
+        let graph = blueprint(for: actorTag)
+        return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
+            for: actorTag,
+            description: defaultRoleDescription(for: actorTag),
+            allowedToolKinds: graph.allowedToolKinds,
+            enabledCommandKinds: graph.enabledCommandKinds,
+            maxReActIterations: graph.routePolicy.maxReActIterations
+        )
+    }
+
+    func resolveSubagent(by identifier: String) -> SystemHarnessAgentRoleSpec? {
+        let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return nil
+        }
+        let parsedSubagentTag: AgentActorTag? = {
+            guard let tag = AgentActorTag.parse(code: trimmed), tag.isSubAgent else {
+                return nil
+            }
+            return tag
+        }()
+
+        return declaredSquadSpecs.first { spec in
+            guard spec.actorTag.isSubAgent else {
+                return false
+            }
+            if let parsedSubagentTag, spec.actorTag == parsedSubagentTag {
+                return true
+            }
+            return spec.roleSlug.caseInsensitiveCompare(trimmed) == .orderedSame
+                || spec.actorTag.code.caseInsensitiveCompare(trimmed) == .orderedSame
+                || spec.actorTag.bracketedBadge.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
     }
 }

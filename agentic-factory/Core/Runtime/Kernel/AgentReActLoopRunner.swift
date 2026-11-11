@@ -87,12 +87,13 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         onActiveModuleChanged: (@MainActor @Sendable (AgentModelModuleKind) -> Void)? = nil,
         onChunkEmitted: @MainActor @Sendable (String) -> Void,
         onPartialStepReset: @MainActor @Sendable () -> Void,
-        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)? = nil,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
         onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil,
+        onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
     ) async -> AgentReActLoopOutcome {
         let loopClock = ContinuousClock()
         let loopStartTime = loopClock.now
@@ -235,12 +236,15 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     )
                 )
 
-                for call in toolCalls {
+                var callIndex = 0
+                while callIndex < toolCalls.count {
+                    let call = toolCalls[callIndex]
                     // Контур изоляции Sticky Read-Only: перехват мутирующих инструментов без изменения wire-схемы tools (AC-4, AC-5)
                     if let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
                         call,
                         blocksMutatingTools: blocksMutatingTools,
-                        allowedReadOnlyMCPToolNames: readOnlyMCPToolNames
+                        allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
+                        systemHarnessProvider: systemHarnessProvider
                     ) {
                         let gateStep = ConversationAgentStepItem(
                             id: UUID(),
@@ -263,20 +267,77 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                         )
 
                         conversationMessages.append(LLMChatMessage.toolResult(blockedResult))
+                        callIndex += 1
                         continue
                     }
 
                     let stepToolContext = toolContext.withCognitiveRouting(
                         moduleKind: activeModule,
                         isExecutionModuleActive: hasSeparateExecutionChain
-                    )
+                    ).withContextGraph(liveContextGraph)
+
+                    if CognitiveNodeChainExecutor.isDelegateSubagentCall(call) {
+                        var fanOutCalls: [AgentToolCall] = [call]
+                        var nextIdx = callIndex + 1
+                        while nextIdx < toolCalls.count {
+                            let candidate = toolCalls[nextIdx]
+                            guard CognitiveNodeChainExecutor.isDelegateSubagentCall(candidate),
+                                  SlashCommandExecutionGate.interceptToolCallIfNeeded(
+                                      candidate,
+                                      blocksMutatingTools: blocksMutatingTools,
+                                      allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
+                                      systemHarnessProvider: systemHarnessProvider
+                                  ) == nil else {
+                                break
+                            }
+                            fanOutCalls.append(candidate)
+                            nextIdx += 1
+                        }
+
+                        let batchOutcomes = await chainExecutor.executeSubagentFanOutBatch(
+                            calls: fanOutCalls,
+                            toolContext: stepToolContext,
+                            systemHarnessProvider: systemHarnessProvider,
+                            onStepStarted: onStepStarted,
+                            onStepCompleted: onStepCompleted,
+                            onCaptureFileCheckpoint: onCaptureFileCheckpoint,
+                            onLogEmitted: onLogEmitted,
+                            onWorkspaceToolCompleted: onWorkspaceToolCompleted
+                        )
+                        var didMutateInBatch = false
+                        for (toolResult, completedStep) in batchOutcomes {
+                            executedSteps.append(completedStep)
+                            for modifiedPath in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
+                                allModifiedRelativePaths.append(modifiedPath)
+                            }
+                            if !toolResult.modifiedRelativePaths.isEmpty {
+                                didMutateInBatch = true
+                            }
+                            conversationMessages.append(LLMChatMessage.toolResult(toolResult))
+                        }
+                        if didMutateInBatch, toolContext.contextGraphMode.isEnabled {
+                            liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
+                                workspaceAuthority: toolContext.workspaceAuthority
+                            )
+                        }
+                        await onTurnCheckpointUpdated?(
+                            totalAccumulatedResponse,
+                            executedSteps,
+                            CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                            !allModifiedRelativePaths.isEmpty
+                        )
+                        callIndex = nextIdx
+                        continue
+                    }
+
                     let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
                         call: call,
                         toolContext: stepToolContext,
                         onStepStarted: onStepStarted,
                         onStepCompleted: onStepCompleted,
                         onCaptureFileCheckpoint: onCaptureFileCheckpoint,
-                        onLogEmitted: onLogEmitted
+                        onLogEmitted: onLogEmitted,
+                        onWorkspaceToolCompleted: onWorkspaceToolCompleted
                     )
                     executedSteps.append(completedStep)
 
@@ -298,6 +359,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     )
 
                     conversationMessages.append(LLMChatMessage.toolResult(toolResult))
+                    callIndex += 1
                 }
 
                 if iteration == effectiveMaxIterations {

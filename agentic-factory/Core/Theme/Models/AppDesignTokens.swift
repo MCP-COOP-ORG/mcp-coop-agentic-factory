@@ -186,6 +186,14 @@ nonisolated public enum AppSymbols {
     public static let slashModeReadOnlyLock = "lock.fill"
     public static let slashRecommendedBadge = "sparkles"
     public static let slashPlanProceed = "play.fill"
+
+    // MARK: Оркестрация субагентов, индикаторы жизненного цикла и управление потоком (Subagent Orchestration — AC-2, AC-3, AC-5)
+    public static let subagentSleeping = "moon.zzz"
+    public static let subagentStandby = "bolt.horizontal.circle"
+    public static let subagentStopped = "stop.circle"
+    public static let promptStop = "stop.fill"
+    public static let subagentSwitchToMain = "arrow.turn.up.left"
+    public static let subagentControlCard = "person.2.badge.gearshape"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)

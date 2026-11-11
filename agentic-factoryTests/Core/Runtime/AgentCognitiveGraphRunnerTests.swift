@@ -1140,10 +1140,15 @@ struct AgentCognitiveGraphRunnerTests {
         }
         #expect(decToolResult?.content.contains(Tokens.e2eRateLimitResolved) == true)
 
-        // 5. Запрос 4 ([EXC] шаг 1): модель [EXC], все 6 рабочих инструментов (включая write_file и run_command), без когнитивных тулов, изолированная ветка .execution
+        // 5. Запрос 4 ([EXC] шаг 1): модель [EXC], все 6 автономных рабочих инструментов (включая write_file и run_command, без delegate_subagent при отключённом оркестраторе), без когнитивных тулов, изолированная ветка .execution
         let req4Tools = Set(requests[4].tools.map(\.name))
+        let standaloneWorkspaceTools = Set(
+            AgentToolKind.allCases
+                .filter { $0 != .delegateSubagent }
+                .map(\.rawValue)
+        )
         #expect(requests[4].model.id == Self.excModel.id)
-        #expect(req4Tools == Set(AgentToolKind.allCases.map(\.rawValue)))
+        #expect(req4Tools == standaloneWorkspaceTools)
         #expect(!requests[4].messages.contains { $0.content.contains(Tokens.e2eRateLimitQuestion) })
         #expect(requests[4].messages.last?.content.contains(Tokens.e2eRateLimitSpec) == true)
 

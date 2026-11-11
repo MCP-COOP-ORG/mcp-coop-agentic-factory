@@ -83,6 +83,21 @@ nonisolated public struct SubagentContextSlice: Identifiable, Sendable, Equatabl
     public let taskGoal: String
     public let allowedRelativePaths: [String]
     public let isolatedWorktreePath: String?
+    public let targetContextNodeIDs: [String]
+    public let resetContext: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case parentSessionID
+        case parentEventID
+        case parentActorTag
+        case targetSubagentTag
+        case taskGoal
+        case allowedRelativePaths
+        case isolatedWorktreePath
+        case targetContextNodeIDs
+        case resetContext
+    }
 
     public init(
         id: UUID = UUID(),
@@ -92,7 +107,9 @@ nonisolated public struct SubagentContextSlice: Identifiable, Sendable, Equatabl
         targetSubagentTag: AgentActorTag,
         taskGoal: String,
         allowedRelativePaths: [String] = [],
-        isolatedWorktreePath: String? = nil
+        isolatedWorktreePath: String? = nil,
+        targetContextNodeIDs: [String] = [],
+        resetContext: Bool = false
     ) {
         self.id = id
         self.parentSessionID = parentSessionID
@@ -102,6 +119,40 @@ nonisolated public struct SubagentContextSlice: Identifiable, Sendable, Equatabl
         self.taskGoal = taskGoal
         self.allowedRelativePaths = allowedRelativePaths
         self.isolatedWorktreePath = isolatedWorktreePath
+        self.targetContextNodeIDs = targetContextNodeIDs
+        self.resetContext = resetContext
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.parentSessionID = try container.decode(UUID.self, forKey: .parentSessionID)
+        self.parentEventID = try container.decode(UUID.self, forKey: .parentEventID)
+        self.parentActorTag = try container.decodeIfPresent(AgentActorTag.self, forKey: .parentActorTag) ?? .mainAgent
+        self.targetSubagentTag = try container.decode(AgentActorTag.self, forKey: .targetSubagentTag)
+        self.taskGoal = try container.decode(String.self, forKey: .taskGoal)
+        self.allowedRelativePaths = try container.decodeIfPresent([String].self, forKey: .allowedRelativePaths) ?? []
+        self.isolatedWorktreePath = try container.decodeIfPresent(String.self, forKey: .isolatedWorktreePath)
+        self.targetContextNodeIDs = try container.decodeIfPresent([String].self, forKey: .targetContextNodeIDs) ?? []
+        self.resetContext = try container.decodeIfPresent(Bool.self, forKey: .resetContext) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(parentSessionID, forKey: .parentSessionID)
+        try container.encode(parentEventID, forKey: .parentEventID)
+        try container.encode(parentActorTag, forKey: .parentActorTag)
+        try container.encode(targetSubagentTag, forKey: .targetSubagentTag)
+        try container.encode(taskGoal, forKey: .taskGoal)
+        try container.encode(allowedRelativePaths, forKey: .allowedRelativePaths)
+        try container.encodeIfPresent(isolatedWorktreePath, forKey: .isolatedWorktreePath)
+        if !targetContextNodeIDs.isEmpty {
+            try container.encode(targetContextNodeIDs, forKey: .targetContextNodeIDs)
+        }
+        if resetContext {
+            try container.encode(resetContext, forKey: .resetContext)
+        }
     }
 }
 
@@ -132,6 +183,8 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
     )
     /// Запущен изолированный саб-агент с ограниченным срезом контекста (`AC-4`, `AC-8`).
     case subagentSpawned(contextSlice: SubagentContextSlice)
+    /// Изменено состояние жизненного цикла резидентного саб-агента или сброшена его память (`AC-3`, `AC-6`).
+    case subagentStateChanged(state: SubagentLifecycleState, resetMemory: Bool)
     /// Опубликована диагностическая запись для вкладки `Inspector -> Logs`.
     case logEmitted(record: AgentRuntimeLogRecord)
     /// Зафиксировано изменение файла рабочей области для вкладки `Inspector -> Changes`.
@@ -163,6 +216,7 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case userPromptSubmitted
         case agentResponseEmitted
         case subagentSpawned
+        case subagentStateChanged
         case logEmitted
         case fileChanged
         case artifactProduced
@@ -199,6 +253,11 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
 
     private enum SubagentSpawnedKeys: String, CodingKey {
         case contextSlice
+    }
+
+    private enum SubagentStateChangedKeys: String, CodingKey {
+        case state
+        case resetMemory
     }
 
     private enum LogEmittedKeys: String, CodingKey {
@@ -278,6 +337,13 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
         case let .subagentSpawned(contextSlice):
             var nested = container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
             try nested.encode(contextSlice, forKey: .contextSlice)
+
+        case let .subagentStateChanged(state, resetMemory):
+            var nested = container.nestedContainer(keyedBy: SubagentStateChangedKeys.self, forKey: .subagentStateChanged)
+            try nested.encode(state, forKey: .state)
+            if resetMemory {
+                try nested.encode(resetMemory, forKey: .resetMemory)
+            }
 
         case let .logEmitted(record):
             var nested = container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
@@ -364,6 +430,11 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             let nested = try container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
             let contextSlice = try nested.decode(SubagentContextSlice.self, forKey: .contextSlice)
             self = .subagentSpawned(contextSlice: contextSlice)
+        } else if container.contains(.subagentStateChanged) {
+            let nested = try container.nestedContainer(keyedBy: SubagentStateChangedKeys.self, forKey: .subagentStateChanged)
+            let state = try nested.decode(SubagentLifecycleState.self, forKey: .state)
+            let resetMemory = try nested.decodeIfPresent(Bool.self, forKey: .resetMemory) ?? false
+            self = .subagentStateChanged(state: state, resetMemory: resetMemory)
         } else if container.contains(.logEmitted) {
             let nested = try container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
             let record = try nested.decode(AgentRuntimeLogRecord.self, forKey: .record)

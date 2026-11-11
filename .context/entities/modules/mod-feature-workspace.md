@@ -5,7 +5,7 @@ title: "Workspace Column Coordinator"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["workspace-column", "pipeline-harness-context", "info-tile-grid", "cognitive-modules", "checkout-selector", "context-tree"]
 source_files:
@@ -13,11 +13,13 @@ source_files:
   - "agentic-factory/Features/Workspace/Models/WorkspaceTopColumn.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceAgentSession.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceContextTileTreeBuilder.swift"
+  - "agentic-factory/Features/Workspace/Models/WorkspaceSubagentContextTileBuilder.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceTelemetryTileTreeBuilder.swift"
   - "agentic-factory/Features/Workspace/Models/WorkspaceSampleTileCatalog.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceBottomControlBarView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceCheckoutSelectorView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceModelModulePopoverView.swift"
+  - "agentic-factory/Features/Workspace/Components/WorkspaceSubagentControlCardView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceTopColumnScaffoldView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceTopAreaView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceSectionDividerView.swift"
@@ -27,6 +29,7 @@ source_files:
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+MCPConnectors.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+SlashCommands.swift"
+  - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+Subagents.swift"
   - "agentic-factory/Features/Workspace/Views/WorkspaceView.swift"
 relations:
   - type: "IMPLEMENTS"
@@ -53,6 +56,8 @@ relations:
     target: "contract:inspector.artifacts-context"
   - type: "IMPLEMENTS"
     target: "contract:workspace.integrated-terminal"
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.subagent-orchestration"
   - type: "DEPENDS_ON"
     target: "module:domain"
   - type: "DEPENDS_ON"
@@ -97,8 +102,9 @@ relations:
 - **`WorkspaceContextTileTreeBuilder`** — Transforms `ContextGraphSnapshot` into a deduplicated 3-level hierarchy (`[INDEX]` at level `0`, `[MOD]`/`[DEC]` at level `1`, `[CON]` at level `2`).
 - **`WorkspaceModelModulePopoverView`** — Interactive popover for assigning primary and fallback LLM models to `[THK]`, `[DEC]`, and `[EXC]` cognitive modules.
 - **`WorkspaceBottomControlBarView` & `WorkspaceCheckoutSelectorView`** — Renders the `Local Checkout` / `Worktree` selector pill on the leading edge and `[Prompt | Terminal]` picker on the trailing edge.
+- **`WorkspaceSubagentControlCardView`, `WorkspaceSubagentContextTileBuilder` & `WorkspaceViewModel+Subagents`** — Subagent control card banner, role-scoped Level 0 `[BRIEF]` + Level 1 `[CON]`/`[MOD]` context projection, and subagent state machine dispatch conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-workspace-integrated-terminal]], [[con-runtime-token-telemetry]]
+- **Implements / Exposes:** [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-workspace-integrated-terminal]], [[con-runtime-token-telemetry]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]], [[mod-core-theme]], [[mod-core-localization]], [[mod-core-navigation-accessibility]], [[mod-core-components]], [[mod-core-runtime]], [[mod-feature-inspector]], [[mod-feature-agent-output]], [[mod-feature-prompt-composer]], [[mod-feature-workspace-terminal]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

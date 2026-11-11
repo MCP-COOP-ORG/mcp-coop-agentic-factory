@@ -139,6 +139,15 @@ nonisolated public final class ToolOutputReadCacheStore: Sendable {
         }
     }
 
+    /// Инвалидирует все записи и счётчики шагов конкретного агента в рамках сессии (при `reset_context: true` или ручном `Sleep` саб-агента — `AC-6`, `AC-11`).
+    public func invalidateAgent(sessionID: UUID, actorTag: AgentActorTag) {
+        state.withLock { branches in
+            branches = branches.filter { key, _ in
+                !(key.sessionID == sessionID && key.actorTag == actorTag)
+            }
+        }
+    }
+
     /// Полная очистка всех записей дедупликации чтения.
     public func invalidateAll() {
         state.withLock { branches in

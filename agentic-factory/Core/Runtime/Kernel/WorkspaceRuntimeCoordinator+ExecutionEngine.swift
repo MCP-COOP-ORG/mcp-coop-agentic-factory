@@ -18,7 +18,7 @@ private actor TurnStepIndexCounter {
 }
 
 /// Унифицированный набор колбэков когнитивного хода, общий для режимов `Loop Engineering` и `Graph Engineering` (`100% DRY`).
-private struct AgentTurnExecutionCallbacks {
+private struct AgentTurnExecutionCallbacks: Sendable {
     let onActiveModuleChanged: @MainActor @Sendable (AgentModelModuleKind) -> Void
     let onChunkEmitted: @MainActor @Sendable (String) -> Void
     let onPartialStepReset: @MainActor @Sendable () -> Void
@@ -138,6 +138,7 @@ extension WorkspaceRuntimeCoordinator {
         customHooks: [AgentHookDescriptor] = [],
         parsedInvocation: ParsedSlashCommandInvocation? = nil
     ) async {
+        _ = try? await kernel.beginAgentTurnExecution(actorTag)
         onStreamingStateChanged?(actorTag, true, nil)
         onActiveCognitiveModuleChanged?(actorTag, .thinking)
 
@@ -292,57 +293,74 @@ extension WorkspaceRuntimeCoordinator {
             activationStep = nil
         }
 
-        var readOnlyMCPToolNames = Set<String>()
+        var mutableReadOnlyMCPToolNames = Set<String>()
         for serverSnapshot in activeMCPSnapshots {
             for tool in serverSnapshot.discoveredTools where tool.annotations.isAllowedInThinkingWhenExecutionActive {
-                readOnlyMCPToolNames.insert(tool.namespacedToolName)
-                readOnlyMCPToolNames.insert(tool.toolName)
+                mutableReadOnlyMCPToolNames.insert(tool.namespacedToolName)
+                mutableReadOnlyMCPToolNames.insert(tool.toolName)
             }
         }
+        let readOnlyMCPToolNames = mutableReadOnlyMCPToolNames
 
         let slashDirectiveXML = parsedInvocation?.renderedDirectiveXML
         let blocksMutatingTools = parsedInvocation?.blocksMutatingToolsInTurn ?? false
         let iterationMultiplier = parsedInvocation?.effectiveIterationMultiplier ?? SlashCommandTokens.defaultStandardIterationMultiplier
 
         let outcome: AgentReActLoopOutcome
+        let wasCancelled: Bool
         let activeRateLimitMode = profileStore.apiRateLimitMode
+        let thinkingSystemPrompt = thinkingPromptOutput.systemPrompt.trimmedNonEmpty
+        let thinkingTools = thinkingMCPDisclosure.tools
+        let executionTools = executionMCPDisclosure.tools
 
-        switch profileStore.engineeringMode {
+        switch activeEngineeringMode {
         case .loop:
             let loopRunner = AgentReActLoopRunner(
                 keychainStore: keychainStore,
                 llmClient: llmClient,
                 toolDispatcher: toolDispatcher,
+                systemHarnessProvider: systemHarnessProvider,
                 promptCacheCoordinator: kernel.promptCacheCoordinator,
                 readCacheStore: kernel.readCacheStore,
                 rateLimitCoordinator: kernel.rateLimitCoordinator,
                 rateLimitMode: activeRateLimitMode
             )
-            outcome = await loopRunner.run(
+            let result = await cancellationRegistry.runInterruptibleTurn(
+                sessionID: resolvedSessionID,
                 actorTag: actorTag,
-                initialMessages: chatMessages,
-                systemPrompt: thinkingPromptOutput.systemPrompt.trimmedNonEmpty,
-                thinkingChain: activeChain,
-                executionChain: resolvedExecutionChain,
-                toolContext: toolContext,
-                mcpToolsByModule: [
-                    .thinking: thinkingMCPDisclosure.tools,
-                    .execution: executionMCPDisclosure.tools
-                ],
-                slashCommandDirectiveXML: slashDirectiveXML,
-                blocksMutatingTools: blocksMutatingTools,
-                iterationMultiplier: iterationMultiplier,
-                readOnlyMCPToolNames: readOnlyMCPToolNames,
-                onActiveModuleChanged: callbacks.onActiveModuleChanged,
-                onChunkEmitted: callbacks.onChunkEmitted,
-                onPartialStepReset: callbacks.onPartialStepReset,
-                onLogEmitted: callbacks.onLogEmitted,
-                onStepStarted: callbacks.onStepStarted,
-                onStepCompleted: callbacks.onStepCompleted,
-                onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
-                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
-                onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
+                operation: {
+                    await loopRunner.run(
+                        actorTag: actorTag,
+                        initialMessages: chatMessages,
+                        systemPrompt: thinkingSystemPrompt,
+                        thinkingChain: activeChain,
+                        executionChain: resolvedExecutionChain,
+                        toolContext: toolContext,
+                        mcpToolsByModule: [
+                            .thinking: thinkingTools,
+                            .execution: executionTools
+                        ],
+                        slashCommandDirectiveXML: slashDirectiveXML,
+                        blocksMutatingTools: blocksMutatingTools,
+                        iterationMultiplier: iterationMultiplier,
+                        readOnlyMCPToolNames: readOnlyMCPToolNames,
+                        onActiveModuleChanged: callbacks.onActiveModuleChanged,
+                        onChunkEmitted: callbacks.onChunkEmitted,
+                        onPartialStepReset: callbacks.onPartialStepReset,
+                        onLogEmitted: callbacks.onLogEmitted,
+                        onStepStarted: callbacks.onStepStarted,
+                        onStepCompleted: callbacks.onStepCompleted,
+                        onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
+                        onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
+                        onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
+                    )
+                },
+                onCancelledFallback: {
+                    .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice)
+                }
             )
+            outcome = result.value
+            wasCancelled = result.wasCancelled
 
         case .graph:
             let decisionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .decision)
@@ -363,56 +381,92 @@ extension WorkspaceRuntimeCoordinator {
             }
 
             let graphConfiguration = CognitiveGraphTurnConfiguration(
-                thinkingSystemPrompt: thinkingPromptOutput.systemPrompt.trimmedNonEmpty,
+                thinkingSystemPrompt: thinkingSystemPrompt,
                 decisionSystemPrompt: decisionPromptOutput.systemPrompt.trimmedNonEmpty,
                 executionSystemPrompt: executionPromptOutput.systemPrompt.trimmedNonEmpty,
                 thinkingChain: activeChain,
                 decisionChain: decisionChain,
                 executionChain: resolvedExecutionChain,
-                mcpThinkingTools: thinkingMCPDisclosure.tools,
-                mcpExecutionTools: executionMCPDisclosure.tools
+                mcpThinkingTools: thinkingTools,
+                mcpExecutionTools: executionTools
             )
 
             let graphRunner = AgentCognitiveGraphRunner(
                 keychainStore: keychainStore,
                 llmClient: llmClient,
                 toolDispatcher: toolDispatcher,
+                systemHarnessProvider: systemHarnessProvider,
                 promptCacheCoordinator: kernel.promptCacheCoordinator,
                 readCacheStore: kernel.readCacheStore,
                 rateLimitCoordinator: kernel.rateLimitCoordinator,
                 rateLimitMode: activeRateLimitMode
             )
 
-            outcome = await graphRunner.run(
+            let result = await cancellationRegistry.runInterruptibleTurn(
+                sessionID: resolvedSessionID,
                 actorTag: actorTag,
-                initialThinkingMessages: chatMessages,
-                priorBranchHistories: priorBranchHistories,
-                configuration: graphConfiguration,
-                toolContext: toolContext,
-                slashCommandDirectiveXML: slashDirectiveXML,
-                blocksMutatingTools: blocksMutatingTools,
-                iterationMultiplier: iterationMultiplier,
-                readOnlyMCPToolNames: readOnlyMCPToolNames,
-                onActiveModuleChanged: callbacks.onActiveModuleChanged,
-                onChunkEmitted: callbacks.onChunkEmitted,
-                onPartialStepReset: callbacks.onPartialStepReset,
-                onLogEmitted: callbacks.onLogEmitted,
-                onStepStarted: callbacks.onStepStarted,
-                onStepCompleted: callbacks.onStepCompleted,
-                onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
-                onBranchTurnRecorded: callbacks.onBranchTurnRecorded,
-                onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
-                onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
+                operation: {
+                    await graphRunner.run(
+                        actorTag: actorTag,
+                        initialThinkingMessages: chatMessages,
+                        priorBranchHistories: priorBranchHistories,
+                        configuration: graphConfiguration,
+                        toolContext: toolContext,
+                        slashCommandDirectiveXML: slashDirectiveXML,
+                        blocksMutatingTools: blocksMutatingTools,
+                        iterationMultiplier: iterationMultiplier,
+                        readOnlyMCPToolNames: readOnlyMCPToolNames,
+                        onActiveModuleChanged: callbacks.onActiveModuleChanged,
+                        onChunkEmitted: callbacks.onChunkEmitted,
+                        onPartialStepReset: callbacks.onPartialStepReset,
+                        onLogEmitted: callbacks.onLogEmitted,
+                        onStepStarted: callbacks.onStepStarted,
+                        onStepCompleted: callbacks.onStepCompleted,
+                        onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
+                        onBranchTurnRecorded: callbacks.onBranchTurnRecorded,
+                        onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
+                        onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
+                    )
+                },
+                onCancelledFallback: {
+                    .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice)
+                }
             )
+            outcome = result.value
+            wasCancelled = result.wasCancelled
         }
 
+        await kernel.endAgentTurnExecution(actorTag)
         await refreshActiveSessionTelemetry(activeRunningTurn: nil)
+
+        if wasCancelled {
+            onStreamingStateChanged?(actorTag, false, nil)
+            onStreamingFinished?(actorTag, nil)
+            notifySubagentStatesAndContextsChanged()
+            await refreshActiveSessionChanges()
+            await refreshActiveSessionArtifacts()
+            await refreshSidebarCatalog()
+            return
+        }
 
         switch outcome {
         case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):
             for relativePath in modifiedPaths {
                 let nsPath = relativePath as NSString
                 let fileName = nsPath.lastPathComponent
+                let alreadyAttributedToSubagent = (actorTag == .mainAgent)
+                    && activeSessionChangedFiles.contains {
+                        $0.relativePath == relativePath && $0.actorTag.isSubAgent
+                    }
+                    && !executedSteps.contains { step in
+                        switch step.kind {
+                        case .tool(.writeFile), .tool(.editFile):
+                            return step.filePath == relativePath || step.targetLabel == fileName
+                        default:
+                            return false
+                        }
+                    }
+                guard !alreadyAttributedToSubagent else { continue }
                 let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(
                     nsPath.deletingLastPathComponent
                 )

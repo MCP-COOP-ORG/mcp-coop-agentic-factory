@@ -276,6 +276,31 @@ nonisolated public final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
+    /// Инвалидирует все когнитивные ветки префиксного кеша указанного агента в рамках сессии (при `reset_context: true` или ручном `Sleep` саб-агента — `AC-6`, `AC-11`).
+    public func invalidateAgent(sessionID: UUID, actorTag: AgentActorTag) {
+        state.withLock { branches in
+            branches = branches.filter { key, _ in
+                !(key.sessionID == sessionID && key.actorTag == actorTag)
+            }
+        }
+    }
+
+    /// Проверяет, находится ли префикс ветки агента в активном 5-минутном горячем окне серверного `KV-cache` (`AC-11`).
+    public func hasHotWindow(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        moduleKind: AgentModelModuleKind = .execution
+    ) -> Bool {
+        let now = nowProvider()
+        let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+        return state.withLock { branches in
+            guard let lastCompleted = branches[key]?.lastStepCompletedAt else {
+                return false
+            }
+            return now.timeIntervalSince(lastCompleted) < AgentCacheTokens.hotCacheTTLSeconds
+        }
+    }
+
     /// Полный сброс всех кешированных префиксов.
     public func invalidateAll() {
         state.withLock { branches in

@@ -20,11 +20,13 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
     nonisolated public static let mainAgentCode = "MA"
     /// Префикс саб-агента (`SA`).
     nonisolated public static let subAgentCodePrefix = "SA"
+    /// Разделитель префикса и индекса саб-агента (`-` в `SA-1`).
+    nonisolated public static let subAgentCodeSeparator = "-"
 
     /// Непереводимые технические названия ролей агентов по умолчанию в фабрике (Zero Magic Strings в Domain).
     nonisolated public static let defaultMainAgentRoleTitle = "Orchestrator"
-    nonisolated public static let defaultSubAgent1RoleTitle = "Architect"
-    nonisolated public static let defaultSubAgent2RoleTitle = "Developer"
+    nonisolated public static let defaultSubAgent1RoleTitle = "Explorer"
+    nonisolated public static let defaultSubAgent2RoleTitle = "Implementer"
     nonisolated public static let defaultSubAgent3RoleTitle = "Reviewer"
     nonisolated public static let defaultSubAgentFallbackRolePrefix = "Worker"
 
@@ -57,8 +59,44 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
         case .mainAgent:
             return Self.mainAgentCode
         case let .subAgent(index):
-            return "\(Self.subAgentCodePrefix)-\(max(1, index))"
+            return "\(Self.subAgentCodePrefix)\(Self.subAgentCodeSeparator)\(max(1, index))"
         }
+    }
+
+    /// Декодирует тег агента из строкового кода или бейджа (`"MA"`, `"[MA]"`, `"SA-1"`, `"[SA-1]:"`) без учёта регистра (`Zero Magic Parsing`).
+    nonisolated public static func parse(code rawCode: String) -> AgentActorTag? {
+        var trimmed = rawCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return nil
+        }
+        if trimmed.hasSuffix(InfoTileSyntaxTokens.tagValueColon) {
+            trimmed = String(trimmed.dropLast(InfoTileSyntaxTokens.tagValueColon.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if trimmed.hasPrefix(InfoTileSyntaxTokens.codeOpeningBracket) {
+            trimmed = String(trimmed.dropFirst(InfoTileSyntaxTokens.codeOpeningBracket.count))
+        }
+        if trimmed.hasSuffix(InfoTileSyntaxTokens.codeClosingBracket) {
+            trimmed = String(trimmed.dropLast(InfoTileSyntaxTokens.codeClosingBracket.count))
+        }
+        let normalized = trimmed.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalized.isEmpty else {
+            return nil
+        }
+        if normalized == mainAgentCode {
+            return .mainAgent
+        }
+        let prefixWithSeparator = "\(subAgentCodePrefix)\(subAgentCodeSeparator)"
+        guard normalized.hasPrefix(prefixWithSeparator) else {
+            return nil
+        }
+        let indexSubstring = normalized.dropFirst(prefixWithSeparator.count)
+        guard let index = Int(indexSubstring),
+              index >= 1,
+              String(index) == String(indexSubstring) else {
+            return nil
+        }
+        return .subAgent(index: index)
     }
 
     /// Бейдж агента в квадратных скобках без двоеточия (`[MA]` или `[SA-1]`) — для списка агентов и разделителя секций `Workspace`.
@@ -81,7 +119,7 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
         }
     }
 
-    /// Техническое имя роли агента по умолчанию (`Orchestrator`, `Architect`, `Developer`, `Reviewer`).
+    /// Техническое имя роли агента по умолчанию (`Orchestrator`, `Explorer`, `Implementer`, `Reviewer`).
     nonisolated public var defaultRoleTitle: String {
         switch self {
         case .mainAgent:

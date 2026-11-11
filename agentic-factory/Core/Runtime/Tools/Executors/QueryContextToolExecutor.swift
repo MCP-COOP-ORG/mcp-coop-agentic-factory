@@ -12,6 +12,12 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
     nonisolated private enum Tokens: Sendable {
         static let noContextMessage = "No in-memory .context/ graph found in workspace."
         static let nodeNotFoundPrefix = "Context node not found for identifier: "
+        static let outOfScopeNodePrefix = "Context node is outside this subagent's scoped .context/ boundary: "
+        static let outOfScopeAllowedInfix = ". Allowed scoped seed nodes: "
+        static let outOfScopeEmptySeedsNotice = "none (ask Orchestrator to pass target_context_nodes if additional context nodes are needed)."
+        static let scopedRootID = "scoped"
+        static let scopedEmptyNotice = "  <scoped_notice>No target_context_nodes were scoped for this subagent turn.</scoped_notice>"
+        static let commaSeparator = ", "
         static let rootAttr = " root=\"", depthAttr = "\" depth=\"", closeQuote = "\">"
         static let defaultIndexRoot = ContextGraphTokens.indexNodeDefaultID
         static let targetSourceFilesOpen = "  <target_source_files>", targetSourceFilesClose = "  </target_source_files>"
@@ -45,15 +51,96 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
             }
             let rawNodeID = AgentToolArgumentDecoder.optionalString(AgentToolTokens.nodeIDParam, in: args)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let depth = min(ContextGraphTokens.maxQueryDepth, max(ContextGraphTokens.minQueryDepth,
-                AgentToolArgumentDecoder.optionalInt(AgentToolTokens.depthParam, in: args) ?? ContextGraphTokens.defaultQueryDepth))
+            let requestedDepth = min(
+                ContextGraphTokens.maxQueryDepth,
+                max(
+                    ContextGraphTokens.minQueryDepth,
+                    AgentToolArgumentDecoder.optionalInt(AgentToolTokens.depthParam, in: args) ?? ContextGraphTokens.defaultQueryDepth
+                )
+            )
             let includeAST = AgentToolArgumentDecoder.optionalBool(AgentToolTokens.includeASTParam, in: args, default: true)
 
+            if let scopedSeeds = context.scopedContextNodeIDs {
+                let maxScopedDepth = min(
+                    ContextGraphTokens.maxQueryDepth,
+                    max(0, context.maxScopedContextDepth ?? ContextGraphTokens.defaultQueryDepth)
+                )
+                let clampedDepth = min(requestedDepth, maxScopedDepth)
+                let (seedNodes, allowedNodeIDs) = Self.resolveScopedBoundary(
+                    seedIdentifiers: scopedSeeds,
+                    maxDepth: maxScopedDepth,
+                    snapshot: snapshot
+                )
+                if let nodeID = rawNodeID, !nodeID.isEmpty {
+                    return executeScopedNodeQuery(
+                        callID: callID,
+                        nodeID: nodeID,
+                        depth: clampedDepth,
+                        includeAST: includeAST,
+                        seedNodes: seedNodes,
+                        allowedNodeIDs: allowedNodeIDs,
+                        snapshot: snapshot
+                    )
+                }
+                return executeScopedIndexQuery(callID: callID, seedNodes: seedNodes)
+            }
+
             if let nodeID = rawNodeID, !nodeID.isEmpty {
-                return executeNodeQuery(callID: callID, nodeID: nodeID, depth: depth, includeAST: includeAST, snapshot: snapshot)
+                return executeNodeQuery(callID: callID, nodeID: nodeID, depth: requestedDepth, includeAST: includeAST, snapshot: snapshot)
             }
             return executeIndexQuery(callID: callID, snapshot: snapshot)
         }
+    }
+
+    private func executeScopedIndexQuery(
+        callID: String,
+        seedNodes: [ContextGraphNodeDescriptor]
+    ) -> AgentToolResult {
+        var lines: [String] = [
+            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(Tokens.scopedRootID)\(Tokens.closeQuote)"
+        ]
+        if seedNodes.isEmpty {
+            lines.append(Tokens.scopedEmptyNotice)
+        } else {
+            for node in seedNodes {
+                lines.append(
+                    "\(Tokens.indexNodePrefix)\(node.id)\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(node.title)\(Tokens.itemSelfClose)"
+                )
+            }
+        }
+        lines.append(AgentToolTokens.projectContextSliceCloseTag)
+        return successResult(callID: callID, content: lines.joined(separator: AgentToolTokens.newlineString))
+    }
+
+    private func executeScopedNodeQuery(
+        callID: String,
+        nodeID: String,
+        depth: Int,
+        includeAST: Bool,
+        seedNodes: [ContextGraphNodeDescriptor],
+        allowedNodeIDs: Set<String>,
+        snapshot: ContextGraphSnapshot
+    ) -> AgentToolResult {
+        guard let targetNode = snapshot.resolveNode(matching: nodeID) else {
+            return errorResult(callID: callID, content: "\(Tokens.nodeNotFoundPrefix)\(nodeID)")
+        }
+        guard allowedNodeIDs.contains(targetNode.id) else {
+            let allowedSeedsLabel = seedNodes.isEmpty
+                ? Tokens.outOfScopeEmptySeedsNotice
+                : seedNodes.map(\.id).joined(separator: Tokens.commaSeparator)
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.outOfScopeNodePrefix)\(targetNode.id)\(Tokens.outOfScopeAllowedInfix)\(allowedSeedsLabel)"
+            )
+        }
+        let content = Self.formatSliceResponse(
+            target: targetNode,
+            snapshot: snapshot,
+            depth: depth,
+            includeAST: includeAST,
+            allowedNeighborIDs: allowedNodeIDs
+        )
+        return successResult(callID: callID, content: content)
     }
 
     private func executeIndexQuery(callID: String, snapshot: ContextGraphSnapshot) -> AgentToolResult {
@@ -97,15 +184,19 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         return successResult(callID: callID, content: content)
     }
 
-    /// Формирует структурированный XML-ответ среза графа контекста для указанного целевого узла (`AC-1`, `AC-7`).
+    /// Формирует структурированный XML-ответ среза графа контекста для указанного целевого узла (`AC-1`, `AC-7`, `AC-10`).
     public static func formatSliceResponse(
         target targetNode: ContextGraphNodeDescriptor,
         snapshot: ContextGraphSnapshot,
         depth: Int = ContextGraphTokens.defaultQueryDepth,
-        includeAST: Bool = true
+        includeAST: Bool = true,
+        allowedNeighborIDs: Set<String>? = nil
     ) -> String {
         let nodes = collectNodes(root: targetNode, depth: depth, snapshot: snapshot)
-        let neighborNodes = Array(nodes.dropFirst())
+        let neighborNodes = nodes.dropFirst().filter { neighbor in
+            guard let allowedNeighborIDs else { return true }
+            return allowedNeighborIDs.contains(neighbor.id)
+        }
         let directModuleNeighbors = collectDirectModuleNeighbors(for: targetNode, snapshot: snapshot)
 
         var effectiveSourceFiles = targetNode.sourceFiles
@@ -212,7 +303,68 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         return modules
     }
 
+    private static func resolveScopedBoundary(
+        seedIdentifiers: Set<String>,
+        maxDepth: Int,
+        snapshot: ContextGraphSnapshot
+    ) -> (seedNodes: [ContextGraphNodeDescriptor], allowedNodeIDs: Set<String>) {
+        var resolvedSeedIDs = Set<String>()
+        for rawSeed in seedIdentifiers {
+            if let resolved = snapshot.resolveNode(matching: rawSeed) {
+                resolvedSeedIDs.insert(resolved.id)
+            }
+        }
+
+        var seedNodes: [ContextGraphNodeDescriptor] = []
+        var visitedSeedIDs = Set<String>()
+        for node in snapshot.orderedNodes where resolvedSeedIDs.contains(node.id) {
+            if visitedSeedIDs.insert(node.id).inserted {
+                seedNodes.append(node)
+            }
+        }
+        for id in resolvedSeedIDs.sorted() where !visitedSeedIDs.contains(id) {
+            if let node = snapshot.nodesByID[id] {
+                visitedSeedIDs.insert(id)
+                seedNodes.append(node)
+            }
+        }
+
+        guard !seedNodes.isEmpty else {
+            return ([], [])
+        }
+        var allowedIDs = Set(seedNodes.map(\.id))
+        guard maxDepth > 0 else {
+            return (seedNodes, allowedIDs)
+        }
+
+        var frontier = seedNodes
+        for _ in 1...maxDepth {
+            var nextFrontier: [ContextGraphNodeDescriptor] = []
+            for current in frontier {
+                for edge in current.relations {
+                    guard let targetID = edge.resolvedNodeID,
+                          !allowedIDs.contains(targetID),
+                          let neighbor = snapshot.nodesByID[targetID] else { continue }
+                    allowedIDs.insert(targetID)
+                    nextFrontier.append(neighbor)
+                }
+                for candidate in snapshot.orderedNodes where !allowedIDs.contains(candidate.id) {
+                    if candidate.relations.contains(where: { $0.resolvedNodeID == current.id }) {
+                        allowedIDs.insert(candidate.id)
+                        nextFrontier.append(candidate)
+                    }
+                }
+            }
+            if nextFrontier.isEmpty {
+                break
+            }
+            frontier = nextFrontier
+        }
+        return (seedNodes, allowedIDs)
+    }
+
     private static func collectNodes(root: ContextGraphNodeDescriptor, depth: Int, snapshot: ContextGraphSnapshot) -> [ContextGraphNodeDescriptor] {
+        guard depth > 0 else { return [root] }
         var result = [root], visited: Set<String> = [root.id], currentLevel = [root]
         for _ in 1...depth {
             var nextLevel: [ContextGraphNodeDescriptor] = []

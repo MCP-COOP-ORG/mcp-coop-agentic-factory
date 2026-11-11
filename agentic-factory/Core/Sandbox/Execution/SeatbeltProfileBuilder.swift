@@ -119,11 +119,16 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
 
         switch policy {
         case .standardCommand:
+            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
             if authority.capabilities.contains(.writeWorkspace) {
                 let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
-                let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
                 lines.append("\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)")
                 appendProtectedDenials(to: &lines, rootPath: canonicalRootPath)
+            } else {
+                // Read-only роль (например, Reviewer с filesystemWriteAllowed == false — AC-8):
+                // разрешаем запись только во временную директорию сессии (/tmp) для git/swift/xcodebuild,
+                // удерживая корень рабочей области строго только для чтения на уровне ядра XNU.
+                lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
             }
 
         case let .mcpStdioServer(allowedRoots, workspaceReadOnly, _):
