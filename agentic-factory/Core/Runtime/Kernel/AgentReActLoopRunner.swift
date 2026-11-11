@@ -276,90 +276,44 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                         isExecutionModuleActive: hasSeparateExecutionChain
                     ).withContextGraph(liveContextGraph)
 
-                    if CognitiveNodeChainExecutor.isDelegateSubagentCall(call) {
-                        var fanOutCalls: [AgentToolCall] = [call]
-                        var nextIdx = callIndex + 1
-                        while nextIdx < toolCalls.count {
-                            let candidate = toolCalls[nextIdx]
-                            guard CognitiveNodeChainExecutor.isDelegateSubagentCall(candidate),
-                                  SlashCommandExecutionGate.interceptToolCallIfNeeded(
-                                      candidate,
-                                      blocksMutatingTools: blocksMutatingTools,
-                                      allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
-                                      systemHarnessProvider: systemHarnessProvider
-                                  ) == nil else {
-                                break
-                            }
-                            fanOutCalls.append(candidate)
-                            nextIdx += 1
-                        }
-
-                        let batchOutcomes = await chainExecutor.executeSubagentFanOutBatch(
-                            calls: fanOutCalls,
-                            toolContext: stepToolContext,
-                            systemHarnessProvider: systemHarnessProvider,
-                            onStepStarted: onStepStarted,
-                            onStepCompleted: onStepCompleted,
-                            onCaptureFileCheckpoint: onCaptureFileCheckpoint,
-                            onLogEmitted: onLogEmitted,
-                            onWorkspaceToolCompleted: onWorkspaceToolCompleted
-                        )
-                        var didMutateInBatch = false
-                        for (toolResult, completedStep) in batchOutcomes {
-                            executedSteps.append(completedStep)
-                            for modifiedPath in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
-                                allModifiedRelativePaths.append(modifiedPath)
-                            }
-                            if !toolResult.modifiedRelativePaths.isEmpty {
-                                didMutateInBatch = true
-                            }
-                            conversationMessages.append(LLMChatMessage.toolResult(toolResult))
-                        }
-                        if didMutateInBatch, toolContext.contextGraphMode.isEnabled {
-                            liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
-                                workspaceAuthority: toolContext.workspaceAuthority
-                            )
-                        }
-                        await onTurnCheckpointUpdated?(
-                            totalAccumulatedResponse,
-                            executedSteps,
-                            CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
-                            !allModifiedRelativePaths.isEmpty
-                        )
-                        callIndex = nextIdx
-                        continue
-                    }
-
-                    let (toolResult, completedStep) = await chainExecutor.executeWorkspaceToolCall(
-                        call: call,
+                    let chunkOutcome = await chainExecutor.executeNextWorkspaceOrFanOutChunk(
+                        toolCalls: toolCalls,
+                        startingAt: callIndex,
                         toolContext: stepToolContext,
+                        systemHarnessProvider: systemHarnessProvider,
+                        canIncludeInSubagentBatch: { candidate in
+                            SlashCommandExecutionGate.interceptToolCallIfNeeded(
+                                candidate,
+                                blocksMutatingTools: blocksMutatingTools,
+                                allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
+                                systemHarnessProvider: systemHarnessProvider
+                            ) == nil
+                        },
                         onStepStarted: onStepStarted,
                         onStepCompleted: onStepCompleted,
                         onCaptureFileCheckpoint: onCaptureFileCheckpoint,
                         onLogEmitted: onLogEmitted,
                         onWorkspaceToolCompleted: onWorkspaceToolCompleted
                     )
-                    executedSteps.append(completedStep)
 
-                    for modifiedPath in toolResult.modifiedRelativePaths where !allModifiedRelativePaths.contains(modifiedPath) {
-                        allModifiedRelativePaths.append(modifiedPath)
-                    }
-                    if !toolResult.modifiedRelativePaths.isEmpty,
-                       toolContext.contextGraphMode.isEnabled {
-                        liveContextGraph = WorkspaceContextGraphScanner().scanContextGraph(
-                            workspaceAuthority: toolContext.workspaceAuthority
+                    for (toolResult, completedStep) in chunkOutcome.outcomes {
+                        executedSteps.append(completedStep)
+                        CognitiveNodeChainExecutor.appendUniqueModifiedPaths(
+                            from: toolResult,
+                            into: &allModifiedRelativePaths
                         )
+                        conversationMessages.append(LLMChatMessage.toolResult(toolResult))
                     }
-
+                    if let updatedGraph = chunkOutcome.updatedContextGraph {
+                        liveContextGraph = updatedGraph
+                    }
                     await onTurnCheckpointUpdated?(
                         totalAccumulatedResponse,
                         executedSteps,
                         CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
                         !allModifiedRelativePaths.isEmpty
                     )
-
-                    conversationMessages.append(LLMChatMessage.toolResult(toolResult))
-                    callIndex += 1
+                    callIndex = chunkOutcome.nextCallIndex
                 }
 
                 if iteration == effectiveMaxIterations {

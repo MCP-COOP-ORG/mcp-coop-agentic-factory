@@ -15,6 +15,11 @@ struct SystemHarnessSquadAndBlueprintsTests {
         static let explorerUpperInput = "EXPLORER"
         static let implementerMixedInput = "Implementer"
         static let reviewerSlugInput = "reviewer"
+        static let expectedExplorerSlug = "explorer"
+        static let expectedExplorerDisplayName = "Explorer"
+        static let expectedImplementerSlug = "implementer"
+        static let expectedImplementerDisplayName = "Implementer"
+        static let expectedReviewerDisplayName = "Reviewer"
         static let sa1LowerCode = "sa-1"
         static let sa2BracketedWithColon = " [SA-2]: "
         static let sa3Bracketed = "[SA-3]"
@@ -38,6 +43,9 @@ struct SystemHarnessSquadAndBlueprintsTests {
         static let sampleFileTokens = 420
         static let sampleWindowTokens = 2_450
         static let sampleScopedMaxDepth = 1
+        static let expectedExplorerDepth = 1
+        static let expectedImplementerDepth = 2
+        static let expectedReviewerDepth = 1
 
         static let verdictApprovedMarker = "VERDICT: APPROVED"
         static let verdictChangesRequestedMarker = "VERDICT: CHANGES_REQUESTED"
@@ -65,16 +73,16 @@ struct SystemHarnessSquadAndBlueprintsTests {
         let implementerSpec = provider.roleSpec(for: .subAgent(index: 2))
         let reviewerSpec = provider.roleSpec(for: .subAgent(index: 3))
 
-        #expect(explorerSpec.roleSlug == SubagentOrchestrationTokens.explorerRoleSlug)
-        #expect(explorerSpec.displayName == AgentActorTag.defaultSubAgent1RoleTitle)
+        #expect(explorerSpec.roleSlug == Tokens.expectedExplorerSlug)
+        #expect(explorerSpec.displayName == Tokens.expectedExplorerDisplayName)
         #expect(explorerSpec.indentationLevel == SubagentOrchestrationTokens.subagentIndentationLevel)
 
-        #expect(implementerSpec.roleSlug == SubagentOrchestrationTokens.implementerRoleSlug)
-        #expect(implementerSpec.displayName == AgentActorTag.defaultSubAgent2RoleTitle)
+        #expect(implementerSpec.roleSlug == Tokens.expectedImplementerSlug)
+        #expect(implementerSpec.displayName == Tokens.expectedImplementerDisplayName)
         #expect(implementerSpec.indentationLevel == SubagentOrchestrationTokens.subagentIndentationLevel)
 
-        #expect(reviewerSpec.roleSlug == SubagentOrchestrationTokens.reviewerRoleSlug)
-        #expect(reviewerSpec.displayName == AgentActorTag.defaultSubAgent3RoleTitle)
+        #expect(reviewerSpec.roleSlug == Tokens.reviewerSlugInput)
+        #expect(reviewerSpec.displayName == Tokens.expectedReviewerDisplayName)
         #expect(reviewerSpec.indentationLevel == SubagentOrchestrationTokens.subagentIndentationLevel)
 
         // Проверка AgentActorTag.parse(code:)
@@ -198,9 +206,9 @@ struct SystemHarnessSquadAndBlueprintsTests {
             SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
         ]
         let expectedDepths = [
-            SubagentOrchestrationTokens.defaultExplorerContextGraphDepth,
-            SubagentOrchestrationTokens.defaultImplementerContextGraphDepth,
-            SubagentOrchestrationTokens.defaultReviewerContextGraphDepth
+            Tokens.expectedExplorerDepth,
+            Tokens.expectedImplementerDepth,
+            Tokens.expectedReviewerDepth
         ]
 
         for (offset, tag) in subagentTags.enumerated() {

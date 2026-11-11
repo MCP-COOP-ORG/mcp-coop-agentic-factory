@@ -112,6 +112,7 @@ public struct WorkspaceView: View {
                     ZStack(alignment: .bottomLeading) {
                         VStack(alignment: .leading, spacing: .zero) {
                             AgentOutputView(viewModel: viewModel.activeOutputViewModel)
+                                .id(viewModel.selectedAgent)
 
                             if let escalation = viewModel.activeMCPEscalationRequest {
                                 WorkspaceMCPEscalationBannerView(
@@ -187,7 +188,6 @@ public struct WorkspaceView: View {
                             .zIndex(AppAnimations.floatingPopoverZIndex)
                         }
                     }
-                    .id(viewModel.selectedAgent)
                     .frame(maxWidth: .infinity)
                     .frame(
                         minHeight: workspaceMetrics.bottomMinHeight,

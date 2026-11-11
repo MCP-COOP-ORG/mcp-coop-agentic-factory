@@ -12,15 +12,18 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
     private enum Tokens {
         static let invalidBridgeArgumentsError = "Invalid arguments for call_mcp_tool: required 'server_id', 'tool_name', 'arguments_json'."
         static let invalidNamespacedToolNameError = "Invalid MCP namespaced tool name format. Expected 'mcp__<server>__<tool>'."
+        static let mcpToolPrefix = "MCP tool '"
+        static let onServerInfix = "' on server '"
+        static let thinkingGateBlockedSuffix = "' is mutating or external and is blocked in [THK] while [EXC] is active. Delegate execution to [EXC] via 'delegate_execution'."
+        static let mcpPolicyNoneBlockedError = "External MCP tools are disabled for this agent role (mcpAccessPolicy: none)."
+        static let mcpPolicyReadOnlyBlockedSuffix = "' is blocked for this read-only subagent role (mcpAccessPolicy: read_only). Only MCP tools annotated with readOnlyHint == true are permitted."
 
         static func thinkingGateBlockedError(toolName: String, serverID: String) -> String {
-            "MCP tool '\(toolName)' on server '\(serverID)' is mutating or external and is blocked in [THK] while [EXC] is active. Delegate execution to [EXC] via 'delegate_execution'."
+            "\(mcpToolPrefix)\(toolName)\(onServerInfix)\(serverID)\(thinkingGateBlockedSuffix)"
         }
 
-        static let mcpPolicyNoneBlockedError = "External MCP tools are disabled for this agent role (mcpAccessPolicy: none)."
-
         static func mcpPolicyReadOnlyBlockedError(toolName: String, serverID: String) -> String {
-            "MCP tool '\(toolName)' on server '\(serverID)' is blocked for this read-only subagent role (mcpAccessPolicy: read_only). Only MCP tools annotated with readOnlyHint == true are permitted."
+            "\(mcpToolPrefix)\(toolName)\(onServerInfix)\(serverID)\(mcpPolicyReadOnlyBlockedSuffix)"
         }
     }
 
@@ -61,35 +64,60 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
             return await executeSearchTool(from: argumentsJSON)
         }
 
-        let parsedTarget: (serverID: String, toolName: String, innerArgsJSON: String)?
+        let requiresSnapshotInspection = (mcpAccessPolicy == .readOnly)
+            || (moduleKind == .thinking && isExecutionModuleActive)
+            || (toolName != MCPDomainTokens.lazyBridgeToolName)
+
+        let cachedSnapshots: [MCPServerSessionSnapshot]
         if toolName == MCPDomainTokens.lazyBridgeToolName {
-            parsedTarget = parseLazyBridgeCall(from: argumentsJSON)
-        } else {
-            parsedTarget = await resolveNamespacedToolCall(toolName: toolName, argumentsJSON: argumentsJSON)
-        }
-
-        guard let target = parsedTarget else {
-            let errorText = toolName == MCPDomainTokens.lazyBridgeToolName
-                ? Tokens.invalidBridgeArgumentsError
-                : Tokens.invalidNamespacedToolNameError
-            return AgentToolExecutionOutput(content: errorText, isError: true)
-        }
-
-        if mcpAccessPolicy == .readOnly {
-            let isReadOnly = await isToolStrictlyReadOnly(serverID: target.serverID, toolName: target.toolName)
-            if !isReadOnly {
-                let reason = Tokens.mcpPolicyReadOnlyBlockedError(toolName: target.toolName, serverID: target.serverID)
-                return AgentToolExecutionOutput(content: reason, isError: true)
+            guard let target = parseLazyBridgeCall(from: argumentsJSON) else {
+                return AgentToolExecutionOutput(content: Tokens.invalidBridgeArgumentsError, isError: true)
             }
+            cachedSnapshots = requiresSnapshotInspection ? Array(await sessionPool.currentSnapshots().values) : []
+            return await executeResolvedTarget(
+                target: target,
+                snapshots: cachedSnapshots,
+                moduleKind: moduleKind,
+                isExecutionModuleActive: isExecutionModuleActive,
+                workspaceAuthority: workspaceAuthority
+            )
+        }
+
+        guard let (serverSlug, actualToolName) = MCPToolSchemaAdapter.parseNamespacedToolName(toolName) else {
+            return AgentToolExecutionOutput(content: Tokens.invalidNamespacedToolNameError, isError: true)
+        }
+        cachedSnapshots = Array(await sessionPool.currentSnapshots().values)
+        let targetServerID = Self.findMatchingSnapshot(for: serverSlug, in: cachedSnapshots)?.serverID ?? serverSlug
+        return await executeResolvedTarget(
+            target: (serverID: targetServerID, toolName: actualToolName, innerArgsJSON: argumentsJSON),
+            snapshots: cachedSnapshots,
+            moduleKind: moduleKind,
+            isExecutionModuleActive: isExecutionModuleActive,
+            workspaceAuthority: workspaceAuthority
+        )
+    }
+
+    private func executeResolvedTarget(
+        target: (serverID: String, toolName: String, innerArgsJSON: String),
+        snapshots: [MCPServerSessionSnapshot],
+        moduleKind: AgentModelModuleKind?,
+        isExecutionModuleActive: Bool,
+        workspaceAuthority: WorkspaceAuthority?
+    ) async -> AgentToolExecutionOutput {
+        let discoveredTool = (mcpAccessPolicy == .readOnly || (moduleKind == .thinking && isExecutionModuleActive))
+            ? Self.findDiscoveredTool(serverID: target.serverID, toolName: target.toolName, in: snapshots)
+            : nil
+
+        if mcpAccessPolicy == .readOnly, discoveredTool?.annotations.readOnlyHint != true {
+            let reason = Tokens.mcpPolicyReadOnlyBlockedError(toolName: target.toolName, serverID: target.serverID)
+            return AgentToolExecutionOutput(content: reason, isError: true)
         }
 
         // Проверка гейта [THK]: блокировка мутирующих инструментов при активном [EXC] (AC-5)
-        if moduleKind == .thinking && isExecutionModuleActive {
-            let isAllowed = await isToolAllowedInThinking(serverID: target.serverID, toolName: target.toolName)
-            if !isAllowed {
-                let reason = Tokens.thinkingGateBlockedError(toolName: target.toolName, serverID: target.serverID)
-                return AgentToolExecutionOutput(content: reason, isError: true)
-            }
+        if moduleKind == .thinking && isExecutionModuleActive,
+           discoveredTool?.annotations.isAllowedInThinkingWhenExecutionActive != true {
+            let reason = Tokens.thinkingGateBlockedError(toolName: target.toolName, serverID: target.serverID)
+            return AgentToolExecutionOutput(content: reason, isError: true)
         }
 
         do {
@@ -171,8 +199,7 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
     }
 
     private func parseLazyBridgeCall(from argumentsJSON: String) -> (String, String, String)? {
-        guard let data = argumentsJSON.data(using: .utf8),
-              let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+        guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: argumentsJSON),
               let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String,
               let toolName = dict[MCPDomainTokens.lazyBridgeToolNameParam] as? String else {
             return nil
@@ -193,47 +220,31 @@ nonisolated public struct MCPToolCallExecutor: Sendable {
         return (serverID, toolName, innerArgsJSON)
     }
 
-    private func resolveNamespacedToolCall(
+    private static func findMatchingSnapshot(
+        for serverIdentifier: String,
+        in snapshots: [MCPServerSessionSnapshot]
+    ) -> MCPServerSessionSnapshot? {
+        let normalizedTarget = serverIdentifier.lowercased()
+        return snapshots.first { snapshot in
+            snapshot.serverID.caseInsensitiveCompare(serverIdentifier) == .orderedSame
+                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == normalizedTarget
+        }
+    }
+
+    private static func findDiscoveredTool(
+        serverID: String,
         toolName: String,
-        argumentsJSON: String
-    ) async -> (String, String, String)? {
-        guard let (serverSlug, actualToolName) = MCPToolSchemaAdapter.parseNamespacedToolName(toolName) else {
-            return nil
-        }
-
-        let snapshots = await sessionPool.currentSnapshots()
-        let matchingSnapshot = snapshots.values.first { snapshot in
-            snapshot.serverID.lowercased() == serverSlug.lowercased()
-                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == serverSlug.lowercased()
-        }
-
-        let targetServerID = matchingSnapshot?.serverID ?? serverSlug
-        return (targetServerID, actualToolName, argumentsJSON)
-    }
-
-    private func isToolAllowedInThinking(serverID: String, toolName: String) async -> Bool {
-        let snapshots = await sessionPool.currentSnapshots()
-        for snapshot in snapshots.values {
+        in snapshots: [MCPServerSessionSnapshot]
+    ) -> MCPDiscoveredToolDescriptor? {
+        let normalizedTarget = serverID.lowercased()
+        for snapshot in snapshots {
             if snapshot.serverID.caseInsensitiveCompare(serverID) == .orderedSame
-                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == serverID.lowercased() {
+                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == normalizedTarget {
                 if let tool = snapshot.discoveredTools.first(where: { $0.toolName == toolName }) {
-                    return tool.annotations.isAllowedInThinkingWhenExecutionActive
+                    return tool
                 }
             }
         }
-        return false
-    }
-
-    private func isToolStrictlyReadOnly(serverID: String, toolName: String) async -> Bool {
-        let snapshots = await sessionPool.currentSnapshots()
-        for snapshot in snapshots.values {
-            if snapshot.serverID.caseInsensitiveCompare(serverID) == .orderedSame
-                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == serverID.lowercased() {
-                if let tool = snapshot.discoveredTools.first(where: { $0.toolName == toolName }) {
-                    return tool.annotations.readOnlyHint
-                }
-            }
-        }
-        return false
+        return nil
     }
 }

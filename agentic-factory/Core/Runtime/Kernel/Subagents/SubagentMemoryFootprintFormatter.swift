@@ -15,19 +15,14 @@ import Foundation
 /// Это позволяет оркестратору `[MA]` точно видеть, какие узлы `.context/` и файлы уже находятся в тёплой памяти саб-агента (`Standby`),
 /// не пересылая их повторно в следующих поручениях.
 nonisolated public enum SubagentMemoryFootprintFormatter: Sendable {
-    private enum Tokens {
-        static let commaSeparator = ", "
-    }
-
     /// Формирует канонический 3-строчный XML-блок `<subagent_memory_footprint>` с использованием `AgentToolTokens` (`Zero Magic Strings`).
     public static func format(
         roleSpec: SystemHarnessAgentRoleSpec,
         state: SubagentLifecycleState,
         snapshot: SubagentWorkingContextSnapshot,
-        isKVCacheWarm: Bool? = nil
+        isKVCacheWarm: Bool = false
     ) -> String {
-        let resolvedWarm = isKVCacheWarm ?? state.hasWarmMemory
-        let kvCacheLabel = resolvedWarm
+        let kvCacheLabel = isKVCacheWarm
             ? AgentToolTokens.subagentFootprintWarmValue
             : AgentToolTokens.subagentFootprintColdValue
 
@@ -42,7 +37,7 @@ nonisolated public enum SubagentMemoryFootprintFormatter: Sendable {
         }
         let nodesValue = orderedNodes.isEmpty
             ? AgentToolTokens.subagentFootprintNoneValue
-            : orderedNodes.joined(separator: Tokens.commaSeparator)
+            : orderedNodes.joined(separator: HarnessTokens.commaSeparator)
         let contextNodesLine = "\(AgentToolTokens.subagentFootprintContextNodesPrefix)\(nodesValue)"
 
         let formattedFiles = snapshot.touchedFiles.map { entry in
@@ -53,7 +48,7 @@ nonisolated public enum SubagentMemoryFootprintFormatter: Sendable {
         }
         let filesValue = formattedFiles.isEmpty
             ? AgentToolTokens.subagentFootprintNoneValue
-            : formattedFiles.joined(separator: Tokens.commaSeparator)
+            : formattedFiles.joined(separator: HarnessTokens.commaSeparator)
         let filesLine = "\(AgentToolTokens.subagentFootprintFilesPrefix)\(filesValue)"
 
         return [

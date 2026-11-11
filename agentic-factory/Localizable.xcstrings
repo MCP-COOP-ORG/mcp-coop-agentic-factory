@@ -4790,8 +4790,8 @@
       "comment" : "Explanation subtitle in WorkspaceSubagentControlCardView when a subagent is selected",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Subagents are orchestrated by [MA] via invoke_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle." } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Субагенты управляются оркестратором [MA] через invoke_subagent. Просматривайте живой лог и целевой контекст специалиста или управляйте его памятью." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Subagents are orchestrated by [MA] via delegate_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Субагенты управляются оркестратором [MA] через delegate_subagent. Просматривайте живой лог и целевой контекст специалиста или управляйте его памятью." } }
       }
     },
     "workspace.subagent.controlCard.stopButton" : {

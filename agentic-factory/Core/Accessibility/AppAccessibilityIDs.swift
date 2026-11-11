@@ -247,6 +247,12 @@ nonisolated public enum AppAccessibilityIDs {
     public static let workspacePromptVoiceRecordingIndicator = "workspace.prompt.voiceRecordingIndicator"
     public static let workspacePromptSendButton = "workspace.prompt.sendButton"
 
+    // Карточка управления жизненным циклом выбранного субагента в нижнем слоте Workspace (AC-5)
+    public static let workspaceSubagentControlCard = "workspace.subagent.controlCard"
+    public static let workspaceSubagentControlStopButton = "workspace.subagent.controlCard.stopButton"
+    public static let workspaceSubagentControlSleepResetButton = "workspace.subagent.controlCard.sleepResetButton"
+    public static let workspaceSubagentControlSwitchToMainButton = "workspace.subagent.controlCard.switchToMainButton"
+
     public static func workspacePromptAttachmentChip(id: String) -> String {
         "\(workspacePromptAttachmentChipPrefix)\(id)"
     }

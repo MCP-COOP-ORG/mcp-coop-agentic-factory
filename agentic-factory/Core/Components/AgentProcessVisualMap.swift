@@ -28,6 +28,35 @@ public struct AgentProcessVisualDescriptor: Sendable {
     }
 }
 
+/// Единые визуальные проекции состояния жизненного цикла резидентного саб-агента (`InfoTileTopAccessoryView` + `WorkspaceSubagentControlCardView` — `100% DRY`).
+public extension SubagentLifecycleState {
+    var controlCardLeadingSymbol: String {
+        switch self {
+        case .sleeping:
+            AppSymbols.subagentSleeping
+        case .working:
+            AppSymbols.subagentControlCard
+        case .standby:
+            AppSymbols.subagentStandby
+        case .stopped:
+            AppSymbols.subagentStopped
+        }
+    }
+
+    func accentColor(in theme: any ThemePalette) -> Color {
+        switch self {
+        case .sleeping:
+            theme.textMuted
+        case .working:
+            theme.statusSuccess
+        case .standby:
+            theme.accentTeal
+        case .stopped:
+            theme.statusWarning
+        }
+    }
+}
+
 /// Визуальная карта сопоставления процессов агента графическим дескрипторам и локализованным заголовкам (`AC-5`, `OCP`).
 public enum AgentProcessVisualMap: Sendable {
     /// Дефолтный фоллбэк для неизвестных или будущих процессов/инструментов (`OCP`).
@@ -37,15 +66,23 @@ public enum AgentProcessVisualMap: Sendable {
         resolveAccentColor: { $0.textSecondary }
     )
 
+    private static let thinkingProcessDescriptor = AgentProcessVisualDescriptor(
+        leadingSymbol: AppSymbols.processThinking,
+        activitySymbol: AppSymbols.processThinkingActivity,
+        resolveAccentColor: { $0.accentViolet }
+    )
+
+    private static let subagentDelegationDescriptor = AgentProcessVisualDescriptor(
+        leadingSymbol: AppSymbols.processSubagent,
+        activitySymbol: AppSymbols.processSubagentActivity,
+        resolveAccentColor: { $0.statusInfo }
+    )
+
     /// Возвращает визуальный дескриптор для указанного типа процесса (`AC-5`).
     public static func descriptor(for kind: ConversationProcessKind) -> AgentProcessVisualDescriptor {
         switch kind {
         case .thinking:
-            return AgentProcessVisualDescriptor(
-                leadingSymbol: AppSymbols.processThinking,
-                activitySymbol: AppSymbols.processThinkingActivity,
-                resolveAccentColor: { $0.accentViolet }
-            )
+            return thinkingProcessDescriptor
 
         case .tool(let toolKind):
             switch toolKind {
@@ -86,11 +123,7 @@ public enum AgentProcessVisualMap: Sendable {
                     resolveAccentColor: { $0.accentTeal }
                 )
             case .delegateSubagent:
-                return AgentProcessVisualDescriptor(
-                    leadingSymbol: AppSymbols.processSubagent,
-                    activitySymbol: AppSymbols.processSubagentActivity,
-                    resolveAccentColor: { $0.statusInfo }
-                )
+                return subagentDelegationDescriptor
             }
 
         case .externalHook:
@@ -101,20 +134,12 @@ public enum AgentProcessVisualMap: Sendable {
             )
 
         case .subagentSpawn:
-            return AgentProcessVisualDescriptor(
-                leadingSymbol: AppSymbols.processSubagent,
-                activitySymbol: AppSymbols.processSubagentActivity,
-                resolveAccentColor: { $0.statusInfo }
-            )
+            return subagentDelegationDescriptor
 
         case .cognitiveNode(let module):
             switch module {
             case .thinking:
-                return AgentProcessVisualDescriptor(
-                    leadingSymbol: AppSymbols.processThinking,
-                    activitySymbol: AppSymbols.processThinkingActivity,
-                    resolveAccentColor: { $0.accentViolet }
-                )
+                return thinkingProcessDescriptor
             case .decision:
                 return AgentProcessVisualDescriptor(
                     leadingSymbol: AppSymbols.processAnalyzing,

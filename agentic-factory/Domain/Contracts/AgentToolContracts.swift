@@ -58,46 +58,54 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         self.maxScopedContextDepth = maxScopedContextDepth
     }
 
-    /// Возвращает копию контекста с привязкой к текущему когнитивному узлу графа/цикла (`AC-5`).
+    private func copy(
+        contextGraphSnapshot: ContextGraphSnapshot? = nil,
+        activeModuleKind: AgentModelModuleKind?? = nil,
+        isExecutionModuleActive: Bool? = nil,
+        scopedContextNodeIDs: Set<String>?? = nil,
+        maxScopedContextDepth: Int?? = nil
+    ) -> AgentToolExecutionContext {
+        AgentToolExecutionContext(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            workspaceAuthority: workspaceAuthority,
+            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
+            activeHookTileIDs: activeHookTileIDs,
+            customHooks: customHooks,
+            contextGraphSnapshot: contextGraphSnapshot ?? self.contextGraphSnapshot,
+            contextGraphMode: contextGraphMode,
+            activeModuleKind: activeModuleKind ?? self.activeModuleKind,
+            isExecutionModuleActive: isExecutionModuleActive ?? self.isExecutionModuleActive,
+            scopedContextNodeIDs: scopedContextNodeIDs ?? self.scopedContextNodeIDs,
+            maxScopedContextDepth: maxScopedContextDepth ?? self.maxScopedContextDepth
+        )
+    }
+
+    /// Возвращает копию контекста с привязкой к текущему когнитивному узлу графа/цикла (`AC-5`, `100% DRY`).
     public func withCognitiveRouting(
         moduleKind: AgentModelModuleKind?,
         isExecutionModuleActive: Bool
     ) -> AgentToolExecutionContext {
-        AgentToolExecutionContext(
-            sessionID: sessionID,
-            actorTag: actorTag,
-            workspaceAuthority: workspaceAuthority,
-            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
-            activeHookTileIDs: activeHookTileIDs,
-            customHooks: customHooks,
-            contextGraphSnapshot: contextGraphSnapshot,
-            contextGraphMode: contextGraphMode,
-            activeModuleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive,
-            scopedContextNodeIDs: scopedContextNodeIDs,
-            maxScopedContextDepth: maxScopedContextDepth
+        copy(
+            activeModuleKind: .some(moduleKind),
+            isExecutionModuleActive: isExecutionModuleActive
         )
     }
 
-    /// Возвращает копию контекста с ограниченной областью видимости узлов `.context/` и глубиной обхода для саб-агента (`AC-10`).
+    /// Возвращает копию контекста с ограниченной областью видимости узлов `.context/` и глубиной обхода для саб-агента (`AC-10`, `100% DRY`).
     public func withSubagentContextScope(
         nodeIDs: Set<String>?,
         maxDepth: Int?
     ) -> AgentToolExecutionContext {
-        AgentToolExecutionContext(
-            sessionID: sessionID,
-            actorTag: actorTag,
-            workspaceAuthority: workspaceAuthority,
-            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
-            activeHookTileIDs: activeHookTileIDs,
-            customHooks: customHooks,
-            contextGraphSnapshot: contextGraphSnapshot,
-            contextGraphMode: contextGraphMode,
-            activeModuleKind: activeModuleKind,
-            isExecutionModuleActive: isExecutionModuleActive,
-            scopedContextNodeIDs: nodeIDs,
-            maxScopedContextDepth: maxDepth
+        copy(
+            scopedContextNodeIDs: .some(nodeIDs),
+            maxScopedContextDepth: .some(maxDepth)
         )
+    }
+
+    /// Возвращает копию контекста с обновлённым слепком графа `.context/` после файловых мутаций (`100% DRY`).
+    public func withContextGraph(_ updatedGraph: ContextGraphSnapshot) -> AgentToolExecutionContext {
+        copy(contextGraphSnapshot: updatedGraph)
     }
 
     /// Возвращает отфильтрованный список схем базовых инструментов рабочей области с учётом `blueprint.allowedToolKinds` и `contextGraphMode` (`100% DRY`, `AC-11`).

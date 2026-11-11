@@ -480,10 +480,15 @@ nonisolated public enum AgentSessionEventPayload: Sendable, Equatable, Hashable,
             self = .contextCompacted(summary: summary)
         } else {
             throw DecodingError.dataCorrupted(
-                DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unknown AgentSessionEventPayload case")
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: Self.unknownPayloadErrorDescription
+                )
             )
         }
     }
+
+    private static let unknownPayloadErrorDescription = "Unknown AgentSessionEventPayload case"
 }
 
 /// Неизменяемый конверт события сессии агента, сериализуемый как одна строка в `events-<agentCode>.jsonl` (`AC-7`).

@@ -75,6 +75,7 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
     public static let defaultVersionPrefix = "v"
     public static let defaultHeaderDescriptionSeparator = " — "
     public static let defaultCommandsTooltipHeader = "Commands:"
+    public static let defaultBuiltInSlashTooltipHeader = "Built-in Slash Commands [SYS]:"
 
     public let id: String
     public let actorTag: AgentActorTag
@@ -213,8 +214,11 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
         }
     }
 
-    /// Формирует структурированный текст тултипа для кнопки `i` на плитке агента (`AC-4`).
-    public func formattedInfoTooltip(commandsHeader: String = Self.defaultCommandsTooltipHeader) -> String {
+    /// Формирует структурированный текст тултипа для кнопки `i` на плитке агента без зависимости `Domain` от `Core/Localization` (`AC-4`, `Clean Architecture`).
+    public func formattedInfoTooltip(
+        commandsHeader: String,
+        builtInSlashHeader: String
+    ) -> String {
         var lines: [String] = [
             "\(name) \(Self.defaultVersionPrefix)\(version)\(Self.defaultHeaderDescriptionSeparator)\(description)"
         ]
@@ -230,7 +234,7 @@ nonisolated public struct AgentManifestDescriptor: Codable, Sendable, Equatable,
 
         if actorTag == .mainAgent {
             lines.append("")
-            lines.append(AppStrings.agentPassportBuiltInSlashHeader)
+            lines.append(builtInSlashHeader)
             let slashCommandsList = BuiltInSlashCommandKind.allCases
                 .map(\.displayCommandText)
                 .joined(separator: HarnessTokens.commaSeparator)
@@ -256,17 +260,19 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
         self.agents = agents
     }
 
-    /// Конфигурация по умолчанию: содержит только дефолтный манифест для `[MA] Orchestrator` (`AC-1`).
-    public static func defaultOrchestratorConfiguration() -> AgentCatalogConfiguration {
+    /// Декларативная конфигурация только главного агента `[MA]` через абстракцию `SystemHarnessProviding` (`DIP`).
+    public static func defaultOrchestratorConfiguration(
+        using harnessProvider: any SystemHarnessProviding
+    ) -> AgentCatalogConfiguration {
         AgentCatalogConfiguration(
             schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
-            agents: [AgentManifestDescriptor.defaultManifest(for: .mainAgent)]
+            agents: [AgentManifestDescriptor.defaultManifest(for: .mainAgent, using: harnessProvider)]
         )
     }
 
-    /// Декларативная конфигурация полного резидентного отряда агентов из `SystemHarnessProviding` (`[MA]` + все объявленные `[SA-N]` — `AC-1`, `AC-2`).
+    /// Декларативная конфигурация полного резидентного отряда агентов из `SystemHarnessProviding` (`[MA]` + все объявленные `[SA-N]` — `AC-1`, `AC-2`, `DIP`).
     public static func defaultSquadConfiguration(
-        using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+        using harnessProvider: any SystemHarnessProviding
     ) -> AgentCatalogConfiguration {
         AgentCatalogConfiguration(
             schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
@@ -276,10 +282,10 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
         )
     }
 
-    /// Возвращает манифест для указанного агента из каталога, либо генерирует дефолтный из `SystemHarnessProviding`, если агент ещё не сохранён.
+    /// Возвращает манифест для указанного агента из каталога, либо генерирует дефолтный из `SystemHarnessProviding` (`DIP`).
     public func manifest(
         for actorTag: AgentActorTag,
-        using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+        using harnessProvider: any SystemHarnessProviding
     ) -> AgentManifestDescriptor {
         agents.first(where: { $0.actorTag == actorTag })
             ?? AgentManifestDescriptor.defaultManifest(for: actorTag, using: harnessProvider)
@@ -294,9 +300,9 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
         }
     }
 
-    /// Досеивает недостающих агентов отряда из `declaredSquadSpecs` и синхронизирует некастомизированные манифесты с датасетом системного харнеса (`AC-1`, `AC-6`).
+    /// Досеивает недостающих агентов отряда из `declaredSquadSpecs` и синхронизирует некастомизированные манифесты с датасетом системного харнеса (`AC-1`, `AC-6`, `100% DRY`).
     public mutating func synchronizeSystemHarnessDefaults(
-        using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+        using harnessProvider: any SystemHarnessProviding
     ) {
         for spec in harnessProvider.declaredSquadSpecs where !agents.contains(where: { $0.actorTag == spec.actorTag }) {
             agents.append(AgentManifestDescriptor.defaultManifest(for: spec.actorTag, using: harnessProvider))
@@ -305,19 +311,12 @@ nonisolated public struct AgentCatalogConfiguration: Codable, Sendable, Equatabl
         for index in agents.indices where !agents[index].isCustomSystemPrompt {
             let tag = agents[index].actorTag
             let spec = harnessProvider.roleSpec(for: tag)
-            let commands = spec.enabledCommandKinds.map { kind in
-                AgentHarnessCommandDescriptor(
-                    id: kind.rawValue,
-                    summary: harnessProvider.commandSummary(for: kind),
-                    isEnabled: true
-                )
-            }
             agents[index].applySystemHarnessDefaults(
                 name: spec.displayName,
                 description: harnessProvider.defaultRoleDescription(for: tag),
                 systemPrompt: harnessProvider.defaultSystemPrompt(for: tag),
                 capabilities: spec.capabilityFlags,
-                harnessCommands: commands
+                harnessCommands: spec.makeCommandDescriptors(using: harnessProvider)
             )
         }
     }

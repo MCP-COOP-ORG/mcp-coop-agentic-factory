@@ -155,9 +155,9 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
             let desc = if case let .skill(description, _, _, _, _) = skill.payload, !description.isEmpty { description } else { skill.title }
             lines.append(contentsOf: [
                 AgentToolTokens.skillItemOpenTag,
-                "\(AgentToolTokens.skillNameOpenTag)\(QueryContextToolExecutor.escapeXML(skill.title))\(AgentToolTokens.skillNameCloseTag)",
-                "\(AgentToolTokens.skillDescriptionOpenTag)\(QueryContextToolExecutor.escapeXML(desc))\(AgentToolTokens.skillDescriptionCloseTag)",
-                "\(AgentToolTokens.skillLocationOpenTag)\(QueryContextToolExecutor.escapeXML(skill.canonicalFilePath))\(AgentToolTokens.skillLocationCloseTag)",
+                "\(AgentToolTokens.skillNameOpenTag)\(HarnessTokens.escapeXML(skill.title))\(AgentToolTokens.skillNameCloseTag)",
+                "\(AgentToolTokens.skillDescriptionOpenTag)\(HarnessTokens.escapeXML(desc))\(AgentToolTokens.skillDescriptionCloseTag)",
+                "\(AgentToolTokens.skillLocationOpenTag)\(HarnessTokens.escapeXML(skill.canonicalFilePath))\(AgentToolTokens.skillLocationCloseTag)",
                 AgentToolTokens.skillItemCloseTag
             ])
         }
@@ -168,7 +168,7 @@ nonisolated public struct SystemHarnessPromptCompiler: Sendable {
 
     private func buildContextGraphSection(from snapshot: ContextGraphSnapshot) -> String? {
         guard !snapshot.isEmpty else { return nil }
-        return QueryContextToolExecutor.buildSystemPromptIndexBlock(from: snapshot)
+        return snapshot.systemPromptIndexXMLBlock(tocInstruction: SystemHarnessTokens.contextIndexTOCInstruction)
     }
 
     /// Удаляет директивы вызова `query_context` и упоминания тега `<context_graph_index>`, если граф контекста отключён (`AC-11`).

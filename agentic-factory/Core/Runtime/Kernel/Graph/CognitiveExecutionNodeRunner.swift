@@ -23,13 +23,16 @@ nonisolated public enum CognitiveExecutionNodeOutcome: Sendable, Equatable {
 /// внутри изолированной ветки `.execution`, самостоятельно исправляя локальные ошибки и возвращая в `[THK]` компактный отчёт.
 nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
     private let chainExecutor: CognitiveNodeChainExecutor
+    private let systemHarnessProvider: any SystemHarnessProviding
     private let maxIterations: Int
 
     public init(
         chainExecutor: CognitiveNodeChainExecutor,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         maxIterations: Int = AgentToolTokens.maxExecutionNodeIterations
     ) {
         self.chainExecutor = chainExecutor
+        self.systemHarnessProvider = systemHarnessProvider
         self.maxIterations = max(1, maxIterations)
     }
 
@@ -73,7 +76,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
 
         let activeTools = (toolContext != nil) ? workspaceTools : []
         let resolvedSessionID = toolContext?.sessionID ?? sessionID
-        let resolvedContextGraph = toolContext?.contextGraphSnapshot ?? .empty
+        var resolvedContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
         for _ in 1...maxIterations {
             let stepOutcome = await chainExecutor.executeStepWithFallback(
@@ -150,48 +153,29 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
 
                 var callIndex = 0
                 while callIndex < toolCalls.count {
-                    let call = toolCalls[callIndex]
-                    if CognitiveNodeChainExecutor.isDelegateSubagentCall(call) {
-                        var fanOutCalls: [AgentToolCall] = [call]
-                        var nextIdx = callIndex + 1
-                        while nextIdx < toolCalls.count,
-                              CognitiveNodeChainExecutor.isDelegateSubagentCall(toolCalls[nextIdx]) {
-                            fanOutCalls.append(toolCalls[nextIdx])
-                            nextIdx += 1
-                        }
-                        let batchOutcomes = await chainExecutor.executeSubagentFanOutBatch(
-                            calls: fanOutCalls,
-                            toolContext: toolContext,
-                            onStepStarted: onStepStarted,
-                            onStepCompleted: onStepCompleted,
-                            onCaptureFileCheckpoint: onCaptureFileCheckpoint,
-                            onLogEmitted: onLogEmitted
-                        )
-                        for (toolResult, completedToolStep) in batchOutcomes {
-                            nodeExecutedSteps.append(completedToolStep)
-                            for path in toolResult.modifiedRelativePaths where !modifiedPaths.contains(path) {
-                                modifiedPaths.append(path)
-                            }
-                            branchMessages.append(LLMChatMessage.toolResult(toolResult))
-                        }
-                        callIndex = nextIdx
-                        continue
-                    }
-
-                    let (toolResult, completedToolStep) = await chainExecutor.executeWorkspaceToolCall(
-                        call: call,
-                        toolContext: toolContext,
+                    let stepToolContext = toolContext.withContextGraph(resolvedContextGraph)
+                    let chunkOutcome = await chainExecutor.executeNextWorkspaceOrFanOutChunk(
+                        toolCalls: toolCalls,
+                        startingAt: callIndex,
+                        toolContext: stepToolContext,
+                        systemHarnessProvider: systemHarnessProvider,
                         onStepStarted: onStepStarted,
                         onStepCompleted: onStepCompleted,
                         onCaptureFileCheckpoint: onCaptureFileCheckpoint,
                         onLogEmitted: onLogEmitted
                     )
-                    nodeExecutedSteps.append(completedToolStep)
-                    for path in toolResult.modifiedRelativePaths where !modifiedPaths.contains(path) {
-                        modifiedPaths.append(path)
+                    for (toolResult, completedToolStep) in chunkOutcome.outcomes {
+                        nodeExecutedSteps.append(completedToolStep)
+                        CognitiveNodeChainExecutor.appendUniqueModifiedPaths(
+                            from: toolResult,
+                            into: &modifiedPaths
+                        )
+                        branchMessages.append(LLMChatMessage.toolResult(toolResult))
                     }
-                    branchMessages.append(LLMChatMessage.toolResult(toolResult))
-                    callIndex += 1
+                    if let updatedGraph = chunkOutcome.updatedContextGraph {
+                        resolvedContextGraph = updatedGraph
+                    }
+                    callIndex = chunkOutcome.nextCallIndex
                 }
             }
         }

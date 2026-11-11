@@ -14,21 +14,15 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
     public static let shared = DefaultSystemHarnessProvider()
 
     public let snapshot: SystemHarnessDatasetSnapshot
-    private let orchestratorGraphOverride: (any SystemHarnessBlueprintProtocol)?
-    private let subagentGraphOverride: (any SystemHarnessBlueprintProtocol)?
     private let customGraphsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol]
 
-    /// Инициализирует провайдер с поддержкой DI для тестирования и кастомизации графов (`OCP`, `DIP`).
-    /// По умолчанию (`nil` overrides) конструирует `DeclarativeAgentHarnessGraph` напрямую из `roleSpec(for:)`.
+    /// Инициализирует провайдер с поддержкой DI для тестирования и кастомизации графов по тегу агента (`OCP`, `DIP`).
+    /// По умолчанию конструирует `DeclarativeAgentHarnessGraph` напрямую из `roleSpec(for:)`.
     public init(
         snapshot: SystemHarnessDatasetSnapshot = BundledSystemHarnessDatasetLoader.loadDefaultSnapshot(),
-        orchestratorBlueprint: (any SystemHarnessBlueprintProtocol)? = nil,
-        subagentBlueprint: (any SystemHarnessBlueprintProtocol)? = nil,
         customBlueprintsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol] = [:]
     ) {
         self.snapshot = snapshot
-        self.orchestratorGraphOverride = orchestratorBlueprint
-        self.subagentGraphOverride = subagentBlueprint
         self.customGraphsByActor = customBlueprintsByActor
     }
 
@@ -61,16 +55,6 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
         if let custom = customGraphsByActor[actorTag] {
             return custom
         }
-        switch actorTag {
-        case .mainAgent:
-            if let orchestratorGraphOverride {
-                return orchestratorGraphOverride
-            }
-        case .subAgent:
-            if let subagentGraphOverride {
-                return subagentGraphOverride
-            }
-        }
         return DeclarativeAgentHarnessGraph(roleSpec: roleSpec(for: actorTag))
     }
 
@@ -89,15 +73,16 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
 
     public func defaultSystemPrompt(for actorTag: AgentActorTag) -> String {
         let spec = roleSpec(for: actorTag)
+        let roleVariables = SystemHarnessTokens.roleTemplateVariables(
+            actorTag: actorTag,
+            roleTitle: spec.displayName,
+            description: defaultRoleDescription(for: actorTag),
+            maxReActIterations: spec.maxReActIterations
+        )
         if let rolePrompt = snapshot.rolePromptsByTemplateName[spec.promptTemplateName]?.trimmedNonEmpty {
             return SystemHarnessTemplateRenderer.render(
                 rolePrompt,
-                additionalVariables: [
-                    SystemHarnessTokens.agentBadgePlaceholder: actorTag.bracketedBadge,
-                    SystemHarnessTokens.agentRoleTitlePlaceholder: spec.displayName,
-                    SystemHarnessTokens.subagentDescriptionPlaceholder: defaultRoleDescription(for: actorTag),
-                    SystemHarnessTokens.maxReActIterationsPlaceholder: String(spec.maxReActIterations)
-                ]
+                additionalVariables: roleVariables
             )
         }
         switch actorTag {
@@ -106,12 +91,7 @@ nonisolated public struct DefaultSystemHarnessProvider: SystemHarnessProviding, 
         case .subAgent:
             return SystemHarnessTemplateRenderer.render(
                 snapshot.subagentPromptTemplate,
-                additionalVariables: [
-                    SystemHarnessTokens.agentBadgePlaceholder: actorTag.bracketedBadge,
-                    SystemHarnessTokens.agentRoleTitlePlaceholder: spec.displayName,
-                    SystemHarnessTokens.subagentDescriptionPlaceholder: defaultRoleDescription(for: actorTag),
-                    SystemHarnessTokens.maxReActIterationsPlaceholder: String(spec.maxReActIterations)
-                ]
+                additionalVariables: roleVariables
             )
         }
     }

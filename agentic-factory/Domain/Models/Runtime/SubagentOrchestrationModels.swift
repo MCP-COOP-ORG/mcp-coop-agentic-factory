@@ -13,25 +13,16 @@ import Foundation
 nonisolated public enum SubagentOrchestrationTokens: Sendable {
     public static let roleIDPrefix = "system.harness.role."
     public static let orchestratorRoleSlug = "orchestrator"
-    public static let explorerRoleSlug = "explorer"
-    public static let implementerRoleSlug = "implementer"
-    public static let reviewerRoleSlug = "reviewer"
     public static let workerFallbackSlugPrefix = "worker-"
 
     public static let orchestratorPromptTemplateName = "system-harness-orchestrator-prompt"
-    public static let explorerPromptTemplateName = "system-harness-explorer-prompt"
-    public static let implementerPromptTemplateName = "system-harness-implementer-prompt"
-    public static let reviewerPromptTemplateName = "system-harness-reviewer-prompt"
     public static let fallbackSubagentPromptTemplateName = "system-harness-subagent-prompt"
 
     public static let mainAgentIndentationLevel: Int = 0
     public static let subagentIndentationLevel: Int = 1
 
     public static let defaultOrchestratorContextGraphDepth: Int = 2
-    public static let defaultExplorerContextGraphDepth: Int = 1
-    public static let defaultImplementerContextGraphDepth: Int = 2
-    public static let defaultReviewerContextGraphDepth: Int = 1
-
+    public static let defaultSubagentContextGraphDepth: Int = 1
     public static let defaultFastSubagentMaxIterations: Int = 10
 }
 
@@ -139,7 +130,7 @@ nonisolated public struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sen
         mcpAccessPolicy: SubagentMCPAccessPolicy = .readOnly,
         filesystemWriteAllowed: Bool = false,
         includesContextGraphIndex: Bool = false,
-        maxContextGraphDepth: Int = SubagentOrchestrationTokens.defaultExplorerContextGraphDepth,
+        maxContextGraphDepth: Int = SubagentOrchestrationTokens.defaultSubagentContextGraphDepth,
         maxReActIterations: Int = AgentToolTokens.maxReActIterations
     ) {
         self.id = id
@@ -170,7 +161,20 @@ nonisolated public struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sen
         )
     }
 
-    /// Синтезирует безопасную дефолтную спецификацию роли для тестовых моков и нестандартных индексов `SA-N` (`100% DRY`).
+    /// Маппит разрешённые команды роли в дескрипторы манифеста через `SystemHarnessProviding` (`100% DRY`).
+    public func makeCommandDescriptors(
+        using harnessProvider: any SystemHarnessProviding
+    ) -> [AgentHarnessCommandDescriptor] {
+        enabledCommandKinds.map { kind in
+            AgentHarnessCommandDescriptor(
+                id: kind.rawValue,
+                summary: harnessProvider.commandSummary(for: kind),
+                isEnabled: true
+            )
+        }
+    }
+
+    /// Синтезирует безопасную роленезависимую спецификацию по умолчанию для тестовых моков и необъявленных индексов `SA-N` (`AC-1`, `OCP`, `Zero Hardcoded Roles`).
     public static func defaultFallbackSpec(
         for actorTag: AgentActorTag,
         description: String = "",
@@ -200,89 +204,26 @@ nonisolated public struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sen
             )
 
         case let .subAgent(index):
-            switch index {
-            case 1:
-                let tools = allowedToolKinds ?? [.readFile, .searchCodebase, .queryContext]
-                let commands = enabledCommandKinds ?? [.readFile, .searchCodebase, .queryContext]
-                return SystemHarnessAgentRoleSpec(
-                    id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(SubagentOrchestrationTokens.explorerRoleSlug)",
-                    actorTag: actorTag,
-                    roleSlug: SubagentOrchestrationTokens.explorerRoleSlug,
-                    displayName: AgentActorTag.defaultSubAgent1RoleTitle,
-                    indentationLevel: SubagentOrchestrationTokens.subagentIndentationLevel,
-                    description: description,
-                    promptTemplateName: SubagentOrchestrationTokens.explorerPromptTemplateName,
-                    allowedToolKinds: tools,
-                    enabledCommandKinds: commands,
-                    mcpAccessPolicy: .readOnly,
-                    filesystemWriteAllowed: false,
-                    includesContextGraphIndex: false,
-                    maxContextGraphDepth: SubagentOrchestrationTokens.defaultExplorerContextGraphDepth,
-                    maxReActIterations: maxReActIterations ?? SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
-                )
-
-            case 2:
-                let tools = allowedToolKinds ?? [.readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext]
-                let commands = enabledCommandKinds ?? [.readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext]
-                return SystemHarnessAgentRoleSpec(
-                    id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(SubagentOrchestrationTokens.implementerRoleSlug)",
-                    actorTag: actorTag,
-                    roleSlug: SubagentOrchestrationTokens.implementerRoleSlug,
-                    displayName: AgentActorTag.defaultSubAgent2RoleTitle,
-                    indentationLevel: SubagentOrchestrationTokens.subagentIndentationLevel,
-                    description: description,
-                    promptTemplateName: SubagentOrchestrationTokens.implementerPromptTemplateName,
-                    allowedToolKinds: tools,
-                    enabledCommandKinds: commands,
-                    mcpAccessPolicy: .inherited,
-                    filesystemWriteAllowed: true,
-                    includesContextGraphIndex: false,
-                    maxContextGraphDepth: SubagentOrchestrationTokens.defaultImplementerContextGraphDepth,
-                    maxReActIterations: maxReActIterations ?? AgentToolTokens.maxReActIterations
-                )
-
-            case 3:
-                let tools = allowedToolKinds ?? [.readFile, .searchCodebase, .runCommand, .queryContext]
-                let commands = enabledCommandKinds ?? [.readFile, .searchCodebase, .runCommand, .queryContext]
-                return SystemHarnessAgentRoleSpec(
-                    id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(SubagentOrchestrationTokens.reviewerRoleSlug)",
-                    actorTag: actorTag,
-                    roleSlug: SubagentOrchestrationTokens.reviewerRoleSlug,
-                    displayName: AgentActorTag.defaultSubAgent3RoleTitle,
-                    indentationLevel: SubagentOrchestrationTokens.subagentIndentationLevel,
-                    description: description,
-                    promptTemplateName: SubagentOrchestrationTokens.reviewerPromptTemplateName,
-                    allowedToolKinds: tools,
-                    enabledCommandKinds: commands,
-                    mcpAccessPolicy: .readOnly,
-                    filesystemWriteAllowed: false,
-                    includesContextGraphIndex: false,
-                    maxContextGraphDepth: SubagentOrchestrationTokens.defaultReviewerContextGraphDepth,
-                    maxReActIterations: maxReActIterations ?? SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
-                )
-
-            default:
-                let clampedIndex = max(1, index)
-                let slug = "\(SubagentOrchestrationTokens.workerFallbackSlugPrefix)\(clampedIndex)"
-                let tools = allowedToolKinds ?? [.readFile, .searchCodebase, .queryContext]
-                let commands = enabledCommandKinds ?? [.readFile, .searchCodebase, .queryContext]
-                return SystemHarnessAgentRoleSpec(
-                    id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(slug)",
-                    actorTag: actorTag,
-                    roleSlug: slug,
-                    displayName: actorTag.defaultRoleTitle,
-                    indentationLevel: SubagentOrchestrationTokens.subagentIndentationLevel,
-                    description: description,
-                    promptTemplateName: SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName,
-                    allowedToolKinds: tools,
-                    enabledCommandKinds: commands,
-                    mcpAccessPolicy: .readOnly,
-                    filesystemWriteAllowed: false,
-                    includesContextGraphIndex: false,
-                    maxContextGraphDepth: SubagentOrchestrationTokens.defaultExplorerContextGraphDepth,
-                    maxReActIterations: maxReActIterations ?? SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
-                )
-            }
+            let clampedIndex = max(1, index)
+            let slug = "\(SubagentOrchestrationTokens.workerFallbackSlugPrefix)\(clampedIndex)"
+            let tools = allowedToolKinds ?? [.readFile, .searchCodebase, .queryContext]
+            let commands = enabledCommandKinds ?? [.readFile, .searchCodebase, .queryContext]
+            return SystemHarnessAgentRoleSpec(
+                id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(slug)",
+                actorTag: actorTag,
+                roleSlug: slug,
+                displayName: actorTag.defaultRoleTitle,
+                indentationLevel: SubagentOrchestrationTokens.subagentIndentationLevel,
+                description: description,
+                promptTemplateName: SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName,
+                allowedToolKinds: tools,
+                enabledCommandKinds: commands,
+                mcpAccessPolicy: .readOnly,
+                filesystemWriteAllowed: false,
+                includesContextGraphIndex: false,
+                maxContextGraphDepth: SubagentOrchestrationTokens.defaultSubagentContextGraphDepth,
+                maxReActIterations: maxReActIterations ?? SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
+            )
         }
     }
 }

@@ -38,43 +38,18 @@ public struct WorkspaceSubagentControlCardView: View {
         self.onSwitchToMainAgent = onSwitchToMainAgent
     }
 
-    private var leadingSymbol: String {
-        switch lifecycleState {
-        case .sleeping:
-            AppSymbols.subagentSleeping
-        case .working:
-            AppSymbols.subagentControlCard
-        case .standby:
-            AppSymbols.subagentStandby
-        case .stopped:
-            AppSymbols.subagentStopped
-        }
-    }
-
-    private var accentColor: Color {
-        switch lifecycleState {
-        case .sleeping:
-            theme.textMuted
-        case .working:
-            theme.statusSuccess
-        case .standby:
-            theme.accentTeal
-        case .stopped:
-            theme.statusWarning
-        }
-    }
-
     public var body: some View {
         AppActionBannerCardView(
-            leadingSymbol: leadingSymbol,
-            accentColor: accentColor,
+            leadingSymbol: lifecycleState.controlCardLeadingSymbol,
+            accentColor: lifecycleState.accentColor(in: theme),
             title: AppStrings.workspaceSubagentControlCardTitle(
                 badge: actorTag.bracketedBadge,
                 roleTitle: roleDisplayName,
                 state: lifecycleState
             ),
             subtitle: AppStrings.workspaceSubagentControlCardSubtitle,
-            accessibilityID: AppAccessibilityIDs.workspacePromptContainer
+            subtitleLineLimit: theme.dimensions.workspace.mcpEscalationBannerMaxLines,
+            accessibilityID: AppAccessibilityIDs.workspaceSubagentControlCard
         ) {
             if lifecycleState.canStop {
                 Button(action: onStop) {
@@ -82,6 +57,7 @@ public struct WorkspaceSubagentControlCardView: View {
                 }
                 .buttonStyle(.bordered)
                 .font(theme.typography.tileTag)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceSubagentControlStopButton)
             }
 
             if lifecycleState.canResetToSleep {
@@ -90,6 +66,7 @@ public struct WorkspaceSubagentControlCardView: View {
                 }
                 .buttonStyle(.bordered)
                 .font(theme.typography.tileTag)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceSubagentControlSleepResetButton)
             }
 
             Button(action: onSwitchToMainAgent) {
@@ -97,6 +74,7 @@ public struct WorkspaceSubagentControlCardView: View {
             }
             .buttonStyle(.borderedProminent)
             .font(theme.typography.tileTag)
+            .accessibilityIdentifier(AppAccessibilityIDs.workspaceSubagentControlSwitchToMainButton)
         }
     }
 }

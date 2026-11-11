@@ -284,6 +284,48 @@ nonisolated public struct ContextGraphSnapshot: Codable, Sendable, Equatable {
             $0.id.caseInsensitiveCompare(cleaned) == .orderedSame
         }
     }
+
+    private enum IndexXMLTokens {
+        static let statusError = "ERROR"
+        static let statusWarn = "WARN"
+        static let statusOK = "OK"
+        static let nodePrefix = "  <node id=\""
+        static let kindAttr = "\" kind=\""
+        static let layerAttr = "\" layer=\""
+        static let titleAttr = "\" title=\""
+        static let filesAttr = "\" files=\""
+        static let statusAttr = "\" status=\""
+        static let selfClosingSuffix = "\" />"
+    }
+
+    /// Строит компактный XML-индекс `<context_graph_index>` в чистом слое `Domain` для переиспользования в `SystemHarness` и `Core/Runtime` (`100% DRY`, `DIP`).
+    public func systemPromptIndexXMLBlock(tocInstruction: String) -> String {
+        guard !isEmpty else { return "" }
+        var lines: [String] = [
+            AgentToolTokens.contextGraphIndexOpenTag,
+            tocInstruction
+        ]
+        if !techStack.isEmpty {
+            let names = techStack
+                .map { HarnessTokens.escapeXML($0.name) }
+                .joined(separator: TechStackTokens.commaSeparator)
+            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
+        }
+        for node in orderedNodes {
+            let status: String = switch node.worstValidationStatus {
+            case .error: IndexXMLTokens.statusError
+            case .warning: IndexXMLTokens.statusWarn
+            case .none: IndexXMLTokens.statusOK
+            }
+            let escapedID = HarnessTokens.escapeXML(node.id)
+            let escapedTitle = HarnessTokens.escapeXML(node.title)
+            lines.append(
+                "\(IndexXMLTokens.nodePrefix)\(escapedID)\(IndexXMLTokens.kindAttr)\(node.kind.rawValue)\(IndexXMLTokens.layerAttr)\(node.layer.rawValue)\(IndexXMLTokens.titleAttr)\(escapedTitle)\(IndexXMLTokens.filesAttr)\(node.sourceFiles.count)\(IndexXMLTokens.statusAttr)\(status)\(IndexXMLTokens.selfClosingSuffix)"
+            )
+        }
+        lines.append(AgentToolTokens.contextGraphIndexCloseTag)
+        return lines.joined(separator: AgentToolTokens.newlineString)
+    }
 }
 
 nonisolated public protocol WorkspaceContextGraphScanning: Sendable {

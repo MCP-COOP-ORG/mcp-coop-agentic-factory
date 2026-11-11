@@ -152,7 +152,8 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let projectContextSliceOpenTagPrefix = "<project_context_slice"
     public static let projectContextSliceCloseTag = "</project_context_slice>"
 
-    // Детерминированные маркеры жизненного цикла саб-агентов и блока <subagent_memory_footprint> (AC-3, AC-11)
+    // Детерминированные маркеры жизненного цикла агентов и блока <subagent_memory_footprint> (AC-3, AC-11)
+    public static let agentTurnStoppedByUserNotice = "[Turn stopped by user]"
     public static let subagentStoppedByUserNotice = "[Subagent stopped by user]"
     public static let subagentMemoryFootprintOpenTag = "<subagent_memory_footprint>"
     public static let subagentMemoryFootprintCloseTag = "</subagent_memory_footprint>"
@@ -178,7 +179,7 @@ nonisolated public enum AgentToolTokens: Sendable {
     }
 }
 
-// MARK: - Каноническое перечисление 5 базовых кодинг-инструментов (AC-1 / OCP)
+// MARK: - Каноническое перечисление встроенных инструментов рабочей области и оркестрации (AC-1, AC-4 / OCP)
 
 /// Канонический тип встроенного кодинг-инструмента агента (`CaseIterable`, `OCP`).
 nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {

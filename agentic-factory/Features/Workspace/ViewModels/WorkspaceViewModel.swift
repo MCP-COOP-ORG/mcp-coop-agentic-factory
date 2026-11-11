@@ -101,25 +101,25 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public internal(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [:]
     public internal(set) var isMainAgentStreaming: Bool = false
     public internal(set) var mainAgentFailureStatus: InfoTileStatus? = nil
-    public var onStopAgentRequested: ((AgentActorTag) -> Void)?
-    public var onPutSubagentToSleepRequested: ((AgentActorTag) -> Void)?
+    @ObservationIgnored public var onStopAgentRequested: ((AgentActorTag) -> Void)?
+    @ObservationIgnored public var onPutSubagentToSleepRequested: ((AgentActorTag) -> Void)?
 
-    public var onTabSelected: ((WorkspaceTopTab) -> Void)?
-    public var onAgentSelected: ((AgentActorTag) -> Void)?
+    @ObservationIgnored public var onTabSelected: ((WorkspaceTopTab) -> Void)?
+    @ObservationIgnored public var onAgentSelected: ((AgentActorTag) -> Void)?
     /// Вызывается при отправке промпта любым агентом (`actorTag`, `prompt`, `activeHookTileIDs`, `attachments` — `AC-6`).
-    public var onPromptSubmitted: ((AgentActorTag, String, [String], [AgentArtifactItem]) -> Void)?
+    @ObservationIgnored public var onPromptSubmitted: ((AgentActorTag, String, [String], [AgentArtifactItem]) -> Void)?
     /// Вызывается при запросе прикрепления файлов или изображений (`+ Add Context` — `AC-5`).
-    public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
+    @ObservationIgnored public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
     /// Вызывается при удалении пользователем чипа вложения (`×`) до отправки промпта (`AC-6`).
-    public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
+    @ObservationIgnored public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
     /// Вызывается при подтверждении отката хода к чекпоинту (`Confirm Undo` — `AC-3`).
-    public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
+    @ObservationIgnored public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
     /// Вызывается при запросе копирования текста или блока кода из потока вывода в буфер обмена (`AC-2`, `AC-7`).
-    public var onCopyTextRequested: ((String) -> Void)?
+    @ObservationIgnored public var onCopyTextRequested: ((String) -> Void)?
     /// Вызывается при запросе открытия файла в Finder из чипа вложения или строки аккордеона (`AC-1`, `AC-6`).
-    public var onRevealInFinderRequested: ((String) -> Void)?
+    @ObservationIgnored public var onRevealInFinderRequested: ((String) -> Void)?
     /// Вызывается при любом пользовательском изменении состояния `Workspace` (вкладка, агент, пины/порядок плиток, цепочка моделей, черновик промпта) для сохранения в `manifest.json` чата (`AC-3`).
-    public var onWorkspaceStateDidChange: ((SessionWorkspaceSnapshot) -> Void)?
+    @ObservationIgnored public var onWorkspaceStateDidChange: ((SessionWorkspaceSnapshot) -> Void)?
 
     // MARK: - Конфигурация каталогов агентов, моделей и харнеса и активный поповер модуля (AC-1..AC-8)
 
@@ -130,10 +130,10 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public internal(set) var disabledHarnessIDsByAgent: [String: Set<String>] = [:]
     public var activeModelPopoverModule: AgentModelModuleKind? = nil
 
-    public var onToggleModelInModule: ((AgentActorTag, AgentModelModuleKind, UUID, Bool) -> Void)?
-    public var onHarnessBindingDidChange: ((AgentActorTag, Set<String>) -> Void)?
-    public var onOpenModelsSettingsRequested: (() -> Void)?
-    public var onOpenContextNodeRequested: ((String) -> Void)?
+    @ObservationIgnored public var onToggleModelInModule: ((AgentActorTag, AgentModelModuleKind, UUID, Bool) -> Void)?
+    @ObservationIgnored public var onHarnessBindingDidChange: ((AgentActorTag, Set<String>) -> Void)?
+    @ObservationIgnored public var onOpenModelsSettingsRequested: (() -> Void)?
+    @ObservationIgnored public var onOpenContextNodeRequested: ((String) -> Void)?
 
     // MARK: - Живой рантайм MCP, поповер и баннер эскалации (AC-9, AC-11, AC-12)
 
@@ -452,7 +452,6 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             var updatedModelCatalog = modelCatalogConfiguration
             updatedModelCatalog.moduleChainsByAgent = snapshot.moduleChainsByAgent ?? [:]
             updatedModelCatalog.normalizeStaleForeignDefaultChains()
-            seedSubagentExecutionChainsIfNeeded(in: &updatedModelCatalog)
             modelCatalogConfiguration = updatedModelCatalog
             disabledHarnessIDsByAgent = (snapshot.disabledHarnessIDsByAgent ?? [:])
                 .mapValues { Set($0) }
@@ -462,7 +461,6 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         } else {
             var resetModelCatalog = modelCatalogConfiguration
             resetModelCatalog.moduleChainsByAgent = [:]
-            seedSubagentExecutionChainsIfNeeded(in: &resetModelCatalog)
             modelCatalogConfiguration = resetModelCatalog
             disabledHarnessIDsByAgent = [:]
         }
@@ -586,16 +584,14 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public func applyModelCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) {
         isRestoringSnapshot = true
         defer { isRestoringSnapshot = false }
-        var effectiveConfiguration = configuration
-        seedSubagentExecutionChainsIfNeeded(in: &effectiveConfiguration)
-        modelCatalogConfiguration = effectiveConfiguration
+        modelCatalogConfiguration = configuration
 
         for agent in availableAgents {
             guard let session = sessionsByAgent[agent] else { continue }
             let currentTileState = session.tileListState(for: .pipeline, kind: .models)
             let freshTiles = WorkspaceSampleTileCatalog.makeLocalizedModelModuleTiles(
                 for: agent,
-                catalog: effectiveConfiguration
+                catalog: configuration
             )
             let updatedTileState = Self.mergeRuntimeTileState(
                 freshTiles: freshTiles,
@@ -686,10 +682,22 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         )
     }
 
-    /// Обрабатывает нажатие на нижний правый слот плитки (`i`) в колонке: для вкладки `Context` открывает узел в `Obsidian` (`AC-8`), для `MCP` открывает поповер (`AC-11`).
+    /// Обрабатывает нажатие на нижний правый слот плитки (`i`) в колонке: для вкладки `Context` открывает узел `.context/` в `Obsidian` или затронутый файл в `Finder` (`AC-8`, `AC-10`), для `MCP` открывает поповер (`AC-11`).
     public func handleColumnTileBottomAccessoryTap(_ tile: InfoTileEntity, in column: WorkspaceTopColumnDescriptor) {
         if column.tab == .context {
-            onOpenContextNodeRequested?(tile.id)
+            switch WorkspaceSubagentContextTileBuilder.decodeTarget(from: tile.id) {
+            case .brief:
+                return
+            case .contextNode(let nodeID):
+                onOpenContextNodeRequested?(nodeID)
+            case .workspaceFile(let relativePath):
+                if let rootURL = activeWorkspaceAuthority?.rootDirectoryURL {
+                    let fileURL = rootURL.appendingPathComponent(relativePath).standardizedFileURL
+                    onRevealInFinderRequested?(fileURL.path)
+                }
+            case nil:
+                onOpenContextNodeRequested?(tile.id)
+            }
         } else if column.kind == .mcp {
             activeMCPPopoverServerID = tile.id
         }
@@ -697,28 +705,12 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
 
     /// Проверяет, включена ли конкретная модель в цепочку указанного модуля для выбранного агента (`AC-4`, `AC-7`).
     public func isModelEnabledInModule(_ modelID: UUID, module: AgentModelModuleKind) -> Bool {
-        if selectedAgent.isSubAgent && module == .execution {
-            let activeChain = WorkspaceSampleTileCatalog.resolvedSubagentExecutionChain(
-                for: selectedAgent,
-                in: modelCatalogConfiguration
-            )
-            return activeChain.contains { $0.id == modelID }
-        }
-        return modelCatalogConfiguration.isModelExplicitlyEnabled(modelID, for: selectedAgent, module: module)
+        modelCatalogConfiguration.isModelExplicitlyEnabled(modelID, for: selectedAgent, module: module)
     }
 
     /// Переключает активность модели в указанном модуле текущего агента (`AC-1`, `AC-2`, `AC-4`, `AC-7`).
     public func toggleModelInModule(modelID: UUID, isEnabled: Bool, module: AgentModelModuleKind) {
         var updatedConfig = modelCatalogConfiguration
-        if selectedAgent.isSubAgent && module == .execution && updatedConfig.customConfiguredModelIDs(for: selectedAgent, module: .execution) == nil {
-            let inheritedIDs = WorkspaceSampleTileCatalog.resolvedSubagentExecutionChain(
-                for: selectedAgent,
-                in: updatedConfig
-            ).map(\.id)
-            var agentChains = updatedConfig.moduleChainsByAgent[selectedAgent.code] ?? [:]
-            agentChains[AgentModelModuleKind.execution.rawValue] = inheritedIDs
-            updatedConfig.moduleChainsByAgent[selectedAgent.code] = agentChains
-        }
         updatedConfig.setModelEnabled(isEnabled, modelID: modelID, for: selectedAgent, module: module)
         applyModelCatalogConfiguration(updatedConfig)
         onToggleModelInModule?(selectedAgent, module, modelID, isEnabled)

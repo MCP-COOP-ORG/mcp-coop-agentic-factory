@@ -8,6 +8,20 @@
 import Foundation
 import Synchronization
 
+/// Потокобезопасный неблокирующий счётчик шагов хода (`1, 2, 3...`) на базе `Synchronization.Mutex` без лишних actor-hop (`100% DRY`).
+nonisolated public final class NonisolatedStepIndexCounter: Sendable {
+    private let storage = Mutex<Int>(0)
+
+    public init() {}
+
+    public func next() -> Int {
+        storage.withLock { current in
+            current += 1
+            return current
+        }
+    }
+}
+
 /// Потокобезопасный реестр управления отменой активных `Task`-дескрипторов по ключу `(sessionID, actorTag)` (`AC-3`).
 ///
 /// **Why & How:**
@@ -282,20 +296,5 @@ nonisolated public final class AgentTurnCancellationRegistry: Sendable {
             let fallback = await onCancelledFallback()
             return (fallback, true, cascadedFlag)
         }
-    }
-
-    /// Псевдоним для запуска изолированного хода саб-агента (`100% DRY`).
-    public func runInterruptibleSubagentTurn<T: Sendable>(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        operation: @escaping @Sendable () async -> T,
-        onCancelledFallback: @Sendable () async -> T
-    ) async -> (value: T, wasCancelled: Bool, wasCascadedFromMain: Bool) {
-        await runInterruptibleTurn(
-            sessionID: sessionID,
-            actorTag: actorTag,
-            operation: operation,
-            onCancelledFallback: onCancelledFallback
-        )
     }
 }

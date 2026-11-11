@@ -13,6 +13,8 @@ import SwiftUI
 public struct WorkspaceModelModulePopoverView: View {
     public let module: AgentModelModuleKind
     public let models: [LLMModelDescriptor]
+    public let headerBadgeOverride: String?
+    public let headerTitleOverride: String?
     public let shouldShowDefaultBadge: (LLMModelDescriptor) -> Bool
     public let isModelEnabled: (UUID) -> Bool
     public let onToggleModel: (UUID, Bool) -> Void
@@ -23,6 +25,8 @@ public struct WorkspaceModelModulePopoverView: View {
     public init(
         module: AgentModelModuleKind,
         models: [LLMModelDescriptor],
+        headerBadgeOverride: String? = nil,
+        headerTitleOverride: String? = nil,
         shouldShowDefaultBadge: @escaping (LLMModelDescriptor) -> Bool = \.isDefault,
         isModelEnabled: @escaping (UUID) -> Bool,
         onToggleModel: @escaping (UUID, Bool) -> Void,
@@ -30,6 +34,8 @@ public struct WorkspaceModelModulePopoverView: View {
     ) {
         self.module = module
         self.models = models
+        self.headerBadgeOverride = headerBadgeOverride
+        self.headerTitleOverride = headerTitleOverride
         self.shouldShowDefaultBadge = shouldShowDefaultBadge
         self.isModelEnabled = isModelEnabled
         self.onToggleModel = onToggleModel
@@ -53,14 +59,14 @@ public struct WorkspaceModelModulePopoverView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.workspaceModelPopover)
     }
 
-    // MARK: - Шапка поповера ([THK] + Название модуля + Подзаголовок)
+    // MARK: - Шапка поповера ([THK]/[LOOP] + Название модуля + Подзаголовок)
 
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: theme.dimensions.settings.headerSubtitleSpacing) {
             HStack(spacing: theme.dimensions.tile.topRowItemSpacing) {
-                AppModelModuleCodeBadgeView(module: module)
+                AppModelModuleCodeBadgeView(module: module, overrideBadgeText: headerBadgeOverride)
 
-                Text(module.tooltip)
+                Text(headerTitleOverride ?? module.tooltip)
                     .font(theme.typography.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
             }

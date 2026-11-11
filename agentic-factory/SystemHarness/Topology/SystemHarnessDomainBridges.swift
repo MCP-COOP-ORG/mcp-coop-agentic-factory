@@ -45,20 +45,21 @@ nonisolated public extension AgentManifestDescriptor {
         DefaultSystemHarnessProvider.shared.defaultSystemPrompt(for: .mainAgent)
     }
 
-    /// Фабрика дефолтного манифеста агента, заполняющая `name`, `description`, `systemPrompt`, `capabilities` и `harnessCommands` напрямую из `roleSpec(for:)` (`AC-1`, `AC-6`).
+    /// Формирует локализованный тултип кнопки `i` на плитке агента, инжектируя заголовок встроенных слэш-команд вне слоя `Domain` (`Clean Architecture`, `AC-4`).
+    func formattedInfoTooltip(commandsHeader: String = Self.defaultCommandsTooltipHeader) -> String {
+        formattedInfoTooltip(
+            commandsHeader: commandsHeader,
+            builtInSlashHeader: AppStrings.agentPassportBuiltInSlashHeader
+        )
+    }
+
+    /// Фабрика дефолтного манифеста агента, заполняющая `name`, `description`, `systemPrompt`, `capabilities` и `harnessCommands` напрямую из `roleSpec(for:)` (`AC-1`, `AC-6`, `100% DRY`).
     static func defaultManifest(
         for actorTag: AgentActorTag,
         using harnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         updatedAt: Date = Date(timeIntervalSince1970: 0)
     ) -> AgentManifestDescriptor {
         let spec = harnessProvider.roleSpec(for: actorTag)
-        let commands = spec.enabledCommandKinds.map { kind in
-            AgentHarnessCommandDescriptor(
-                id: kind.rawValue,
-                summary: harnessProvider.commandSummary(for: kind),
-                isEnabled: true
-            )
-        }
         return AgentManifestDescriptor(
             id: actorTag.id,
             actorTag: actorTag,
@@ -73,8 +74,32 @@ nonisolated public extension AgentManifestDescriptor {
             boundMCPServers: [],
             boundHooks: [],
             disabledHarnessIDs: [],
-            harnessCommands: commands,
+            harnessCommands: spec.makeCommandDescriptors(using: harnessProvider),
             updatedAt: updatedAt
         )
+    }
+}
+
+// MARK: - Мосты удобства AgentCatalogConfiguration с DefaultSystemHarnessProvider вне Domain (Clean Architecture / DIP)
+
+nonisolated public extension AgentCatalogConfiguration {
+    /// Конфигурация по умолчанию для одного `[MA] Orchestrator` через встроенный `DefaultSystemHarnessProvider.shared`.
+    static func defaultOrchestratorConfiguration() -> AgentCatalogConfiguration {
+        defaultOrchestratorConfiguration(using: DefaultSystemHarnessProvider.shared)
+    }
+
+    /// Конфигурация полного резидентного отряда агентов через встроенный `DefaultSystemHarnessProvider.shared` (`AC-1`, `AC-2`).
+    static func defaultSquadConfiguration() -> AgentCatalogConfiguration {
+        defaultSquadConfiguration(using: DefaultSystemHarnessProvider.shared)
+    }
+
+    /// Возвращает манифест агента из каталога с фолбэком на `DefaultSystemHarnessProvider.shared`.
+    func manifest(for actorTag: AgentActorTag) -> AgentManifestDescriptor {
+        manifest(for: actorTag, using: DefaultSystemHarnessProvider.shared)
+    }
+
+    /// Досеивает отряд и синхронизирует дефолты через встроенный `DefaultSystemHarnessProvider.shared`.
+    mutating func synchronizeSystemHarnessDefaults() {
+        synchronizeSystemHarnessDefaults(using: DefaultSystemHarnessProvider.shared)
     }
 }

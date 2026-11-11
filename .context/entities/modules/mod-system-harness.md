@@ -31,8 +31,6 @@ source_files:
   - "agentic-factory/SystemHarness/DatasetLoader/SystemHarnessDatasetModels.swift"
   - "agentic-factory/SystemHarness/DatasetLoader/SystemHarnessTemplateRenderer.swift"
   - "agentic-factory/SystemHarness/DatasetLoader/BundledSystemHarnessDatasetLoader.swift"
-  - "agentic-factory/SystemHarness/Topology/DefaultOrchestratorHarnessGraph.swift"
-  - "agentic-factory/SystemHarness/Topology/DefaultSubagentHarnessGraph.swift"
   - "agentic-factory/SystemHarness/Topology/DeclarativeAgentHarnessGraph.swift"
   - "agentic-factory/SystemHarness/Topology/SystemHarnessPromptCompiler.swift"
   - "agentic-factory/SystemHarness/Topology/DefaultSystemHarnessProvider.swift"
@@ -64,13 +62,13 @@ relations:
 
 ## 1. Architectural Responsibility
 - Isolates all built-in system prompts, mode-specific workflows (`system-harness-loop-workflow.md`, `system-harness-graph-workflow.md`), tool usage guidelines (`system-harness-tool-guidelines.md`, `system-harness-graph-tool-guidelines.md`), and default agent blueprints inside `SystemHarness/` with zero hardcoded prose in `Core` or `Domain`.
-- Compiles ordered instruction graphs (`DefaultOrchestratorHarnessGraph` and `DefaultSubagentHarnessGraph`) by merging bundled dataset templates with runtime context variables and active `(AgentEngineeringMode, AgentModelModuleKind)` routing state.
+- Compiles ordered instruction graphs (`DeclarativeAgentHarnessGraph`) by merging bundled dataset templates with runtime context variables and active `(AgentEngineeringMode, AgentModelModuleKind)` routing state.
 - Exposes read-only system blueprints and compiled prompts to `Core.Runtime` through `SystemHarnessProviding` (`DefaultSystemHarnessProvider`).
 
 ## 2. Key Subsystems & Types
 - **`BundledSystemHarnessDatasetLoader` & `SystemHarnessDatasetModels`** — Loads and validates `system-harness-catalog.json` and companion `.md` prompt, workflow, and tool guideline templates from `Bundle.main`.
 - **`SystemHarnessTemplateRenderer` & `SystemHarnessTokens`** — Performs deterministic `{{PLACEHOLDER}}` substitution using strongly typed token keys.
-- **`DefaultOrchestratorHarnessGraph`, `DefaultSubagentHarnessGraph` & `DeclarativeAgentHarnessGraph`** — Declarative instruction and tool-access topology graphs for main orchestrator (`[MA]`) and resident subagent squad roles (`Explorer`, `Implementer`, `Reviewer`) backed by role prompt templates.
+- **`DeclarativeAgentHarnessGraph`** — Unified data-driven instruction and tool-access topology graph for main orchestrator (`[MA]`) and resident subagent squad roles (`Explorer`, `Implementer`, `Reviewer`) backed by role prompt templates.
 - **`SystemHarnessPromptCompiler` & `DefaultSystemHarnessProvider`** — Compiles role- and mode-specific system prompts (`workflowInstructions(for:module:actorTag:)`, `toolUseGuidelines(for:module:)`) and bridges catalog definitions into `Domain` manifest descriptors via `SystemHarnessDomainBridges`.
 
 ## 3. Graph Relations

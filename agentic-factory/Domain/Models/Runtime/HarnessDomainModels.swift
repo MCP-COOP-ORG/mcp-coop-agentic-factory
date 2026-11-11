@@ -53,6 +53,37 @@ nonisolated public enum HarnessTokens: Sendable {
     public static let tooltipSectionsHeader = "Sections:"
     public static let tooltipCommandsHeader = "Commands:"
 
+    // XML-экранирование для безопасной сборки системных и инструментальных XML-блоков (Single Source of Truth)
+    public static let xmlAmpersandRaw = "&"
+    public static let xmlAmpersandEscaped = "&amp;"
+    public static let xmlLessThanRaw = "<"
+    public static let xmlLessThanEscaped = "&lt;"
+    public static let xmlGreaterThanRaw = ">"
+    public static let xmlGreaterThanEscaped = "&gt;"
+    public static let xmlDoubleQuoteRaw = "\""
+    public static let xmlDoubleQuoteEscaped = "&quot;"
+    public static let xmlSingleQuoteRaw = "'"
+    public static let xmlSingleQuoteEscaped = "&apos;"
+
+    /// Оценивает вес произвольного UTF-8 текста в токенах (`~4 байта на токен`, `0` для пустой строки — `100% DRY`).
+    public static func estimateTokens(for text: String) -> Int {
+        guard !text.isEmpty else { return 0 }
+        return max(
+            minEstimatedTokens,
+            (text.utf8.count + charsPerTokenEstimate - 1) / charsPerTokenEstimate
+        )
+    }
+
+    /// Экранирует спецсимволы XML (`&`, `<`, `>`, `"`, `'`) для безопасной вставки в атрибуты и тело тегов (`100% DRY`).
+    public static func escapeXML(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: xmlAmpersandRaw, with: xmlAmpersandEscaped)
+            .replacingOccurrences(of: xmlLessThanRaw, with: xmlLessThanEscaped)
+            .replacingOccurrences(of: xmlGreaterThanRaw, with: xmlGreaterThanEscaped)
+            .replacingOccurrences(of: xmlDoubleQuoteRaw, with: xmlDoubleQuoteEscaped)
+            .replacingOccurrences(of: xmlSingleQuoteRaw, with: xmlSingleQuoteEscaped)
+    }
+
     /// Форматирует оценку количества токенов в компактную строку (`"<1K"`, `"2K"`, `"18K"`).
     public static func formatTokenEstimate(_ tokenCount: Int) -> String {
         let clamped = max(minEstimatedTokens, tokenCount)

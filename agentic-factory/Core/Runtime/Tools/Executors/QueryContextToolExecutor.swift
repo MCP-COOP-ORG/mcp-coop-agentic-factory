@@ -17,7 +17,6 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         static let outOfScopeEmptySeedsNotice = "none (ask Orchestrator to pass target_context_nodes if additional context nodes are needed)."
         static let scopedRootID = "scoped"
         static let scopedEmptyNotice = "  <scoped_notice>No target_context_nodes were scoped for this subagent turn.</scoped_notice>"
-        static let commaSeparator = ", "
         static let rootAttr = " root=\"", depthAttr = "\" depth=\"", closeQuote = "\">"
         static let defaultIndexRoot = ContextGraphTokens.indexNodeDefaultID
         static let targetSourceFilesOpen = "  <target_source_files>", targetSourceFilesClose = "  </target_source_files>"
@@ -104,7 +103,7 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         } else {
             for node in seedNodes {
                 lines.append(
-                    "\(Tokens.indexNodePrefix)\(node.id)\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(node.title)\(Tokens.itemSelfClose)"
+                    "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
                 )
             }
         }
@@ -127,7 +126,7 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         guard allowedNodeIDs.contains(targetNode.id) else {
             let allowedSeedsLabel = seedNodes.isEmpty
                 ? Tokens.outOfScopeEmptySeedsNotice
-                : seedNodes.map(\.id).joined(separator: Tokens.commaSeparator)
+                : seedNodes.map(\.id).joined(separator: HarnessTokens.commaSeparator)
             return errorResult(
                 callID: callID,
                 content: "\(Tokens.outOfScopeNodePrefix)\(targetNode.id)\(Tokens.outOfScopeAllowedInfix)\(allowedSeedsLabel)"
@@ -148,21 +147,21 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         if !snapshot.techStack.isEmpty {
             lines.append(TechStackTokens.xmlTechStackOpenTag)
             for item in snapshot.techStack {
-                lines.append("\(TechStackTokens.xmlItemPrefix)\(item.id)\(TechStackTokens.xmlNameAttr)\(item.name)\(TechStackTokens.xmlCategoryAttr)\(item.category.rawValue)\(TechStackTokens.xmlEvidenceAttr)\(item.evidenceSummary)\(TechStackTokens.xmlItemSelfClose)")
+                lines.append("\(TechStackTokens.xmlItemPrefix)\(HarnessTokens.escapeXML(item.id))\(TechStackTokens.xmlNameAttr)\(HarnessTokens.escapeXML(item.name))\(TechStackTokens.xmlCategoryAttr)\(item.category.rawValue)\(TechStackTokens.xmlEvidenceAttr)\(HarnessTokens.escapeXML(item.evidenceSummary))\(TechStackTokens.xmlItemSelfClose)")
             }
             lines.append(TechStackTokens.xmlTechStackCloseTag)
         }
         for node in snapshot.orderedNodes {
-            lines.append("\(Tokens.indexNodePrefix)\(node.id)\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(node.title)\(Tokens.itemSelfClose)")
+            lines.append("\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)")
         }
         if !snapshot.untrackedSwiftRelativePaths.isEmpty {
             lines.append(Tokens.untrackedOpen)
-            for path in snapshot.untrackedSwiftRelativePaths { lines.append("\(Tokens.fileItemPrefix)\(path)\(Tokens.itemSelfClose)") }
+            for path in snapshot.untrackedSwiftRelativePaths { lines.append("\(Tokens.fileItemPrefix)\(HarnessTokens.escapeXML(path))\(Tokens.itemSelfClose)") }
             lines.append(Tokens.untrackedClose)
         }
         if !snapshot.unindexedNodeIDs.isEmpty {
             lines.append(Tokens.unindexedOpen)
-            for id in snapshot.unindexedNodeIDs { lines.append("\(Tokens.unindexedNodePrefix)\(id)\(Tokens.itemSelfClose)") }
+            for id in snapshot.unindexedNodeIDs { lines.append("\(Tokens.unindexedNodePrefix)\(HarnessTokens.escapeXML(id))\(Tokens.itemSelfClose)") }
             lines.append(Tokens.unindexedClose)
         }
         lines.append(AgentToolTokens.projectContextSliceCloseTag)
@@ -212,12 +211,13 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
             }
         }
 
-        var lines: [String] = ["\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(targetNode.id)\(Tokens.depthAttr)\(depth)\(Tokens.closeQuote)"]
+        let escapedTargetID = HarnessTokens.escapeXML(targetNode.id)
+        var lines: [String] = ["\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(escapedTargetID)\(Tokens.depthAttr)\(depth)\(Tokens.closeQuote)"]
         if !effectiveSourceFiles.isEmpty {
             lines.append(Tokens.targetSourceFilesOpen)
             for file in effectiveSourceFiles {
                 let suffix = targetNode.missingSourceFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
-                lines.append("\(Tokens.fileItemPrefix)\(file)\(suffix)\(Tokens.itemSelfClose)")
+                lines.append("\(Tokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(Tokens.itemSelfClose)")
             }
             lines.append(Tokens.targetSourceFilesClose)
         }
@@ -230,12 +230,12 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
         }
 
         // Полный текст выводится только для самого запрошенного корневого узла (экономия токенов)
-        lines.append("\(Tokens.contextNodePrefix)\(targetNode.id)\(Tokens.typeAttr)\(targetNode.kind.rawValue)\(Tokens.layerAttr)\(targetNode.layer.rawValue)\(Tokens.closeQuote)")
+        lines.append("\(Tokens.contextNodePrefix)\(escapedTargetID)\(Tokens.typeAttr)\(targetNode.kind.rawValue)\(Tokens.layerAttr)\(targetNode.layer.rawValue)\(Tokens.closeQuote)")
         lines.append(targetNode.markdownBody)
         if !targetNode.validationIssues.isEmpty {
             lines.append(Tokens.issuesOpen)
             for issue in targetNode.validationIssues {
-                lines.append("\(Tokens.issueOpenPrefix)\(issue.severity.rawValue)\(Tokens.closeQuote)\(issue.message)\(Tokens.issueClose)")
+                lines.append("\(Tokens.issueOpenPrefix)\(issue.severity.rawValue)\(Tokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(Tokens.issueClose)")
             }
             lines.append(Tokens.issuesClose)
         }
@@ -243,42 +243,20 @@ nonisolated public struct QueryContextToolExecutor: AgentToolExecuting, Sendable
 
         // Для соседних узлов выводятся только компактные 1-строчные резюме без склейки их полных markdown-тел
         for neighbor in neighborNodes {
-            lines.append("\(Tokens.neighborNodePrefix)\(neighbor.id)\(Tokens.typeAttr)\(neighbor.kind.rawValue)\(Tokens.layerAttr)\(neighbor.layer.rawValue)\(Tokens.titleAttr)\(neighbor.title)\(Tokens.summaryAttr)\(neighbor.summaryText)\(Tokens.filesAttr)\(neighbor.sourceFiles.count)\(Tokens.itemSelfClose)")
+            lines.append("\(Tokens.neighborNodePrefix)\(HarnessTokens.escapeXML(neighbor.id))\(Tokens.typeAttr)\(neighbor.kind.rawValue)\(Tokens.layerAttr)\(neighbor.layer.rawValue)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(neighbor.title))\(Tokens.summaryAttr)\(HarnessTokens.escapeXML(neighbor.summaryText))\(Tokens.filesAttr)\(neighbor.sourceFiles.count)\(Tokens.itemSelfClose)")
         }
 
         lines.append(AgentToolTokens.projectContextSliceCloseTag)
         return lines.joined(separator: AgentToolTokens.newlineString)
     }
 
-    /// Формирует компактную XML-шапку `<context_graph_index>` для включения в системный промпт (`AC-1`, `AC-6`).
+    /// Формирует компактную XML-шапку `<context_graph_index>` для включения в системный промпт (`AC-1`, `AC-6`, `100% DRY`).
     public static func buildSystemPromptIndexBlock(from snapshot: ContextGraphSnapshot) -> String {
-        guard !snapshot.isEmpty else { return "" }
-        var lines: [String] = [
-            AgentToolTokens.contextGraphIndexOpenTag,
-            SystemHarnessTokens.contextIndexTOCInstruction
-        ]
-        if !snapshot.techStack.isEmpty {
-            let names = snapshot.techStack.map { escapeXML($0.name) }.joined(separator: TechStackTokens.commaSeparator)
-            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
-        }
-        for node in snapshot.orderedNodes {
-            let status: String = switch node.worstValidationStatus {
-            case .error: "ERROR"
-            case .warning: "WARN"
-            case .none: "OK"
-            }
-            lines.append("  <node id=\"\(node.id)\" kind=\"\(node.kind.rawValue)\" layer=\"\(node.layer.rawValue)\" title=\"\(escapeXML(node.title))\" files=\"\(node.sourceFiles.count)\" status=\"\(status)\" />")
-        }
-        lines.append(AgentToolTokens.contextGraphIndexCloseTag)
-        return lines.joined(separator: AgentToolTokens.newlineString)
+        snapshot.systemPromptIndexXMLBlock(tocInstruction: SystemHarnessTokens.contextIndexTOCInstruction)
     }
 
     public static func escapeXML(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-            .replacingOccurrences(of: "'", with: "&apos;")
+        HarnessTokens.escapeXML(text)
     }
 
     private static func collectDirectModuleNeighbors(

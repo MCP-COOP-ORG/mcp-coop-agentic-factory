@@ -1903,7 +1903,7 @@ public enum AppStrings {
     public static var workspaceSubagentControlCardSubtitle: String {
         LanguageManager.shared.localized(
             "workspace.subagent.controlCard.subtitle",
-            defaultValue: "Subagents are orchestrated by [MA] via invoke_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle.",
+            defaultValue: "Subagents are orchestrated by [MA] via delegate_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle.",
             comment: "Explanation subtitle in WorkspaceSubagentControlCardView when a subagent is selected"
         )
     }

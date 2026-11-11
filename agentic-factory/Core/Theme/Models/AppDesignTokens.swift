@@ -189,7 +189,7 @@ nonisolated public enum AppSymbols {
 
     // MARK: Оркестрация субагентов, индикаторы жизненного цикла и управление потоком (Subagent Orchestration — AC-2, AC-3, AC-5)
     public static let subagentSleeping = "moon.zzz"
-    public static let subagentStandby = "bolt.horizontal.circle"
+    public static let subagentStandby = tileTagCachedTokens
     public static let subagentStopped = "stop.circle"
     public static let promptStop = "stop.fill"
     public static let subagentSwitchToMain = "arrow.turn.up.left"

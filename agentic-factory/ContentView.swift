@@ -98,6 +98,7 @@ private struct RootSplitView: View {
     @Binding var showDiffViewer: Bool
     @State private var workspaceViewModel = WorkspaceViewModel()
     @State private var inspectorViewModel = InspectorViewModel()
+    @State private var hasBoundRuntimeCoordinator: Bool = false
     private let systemService: any WorkspaceSystemIntegrating = MacOSWorkspaceSystemService()
 
     var body: some View {
@@ -113,6 +114,7 @@ private struct RootSplitView: View {
                 sidebarColumn
             }
         }
+        .onAppear(perform: bindRuntimeCoordinator)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 HStack(spacing: theme.dimensions.iconGroupSpacing) {
@@ -171,7 +173,6 @@ private struct RootSplitView: View {
         .onChange(of: theme.id) { _, _ in
             workspaceViewModel.terminalSessionPool.applyThemeToAll(theme)
         }
-        .onAppear(perform: bindRuntimeCoordinator)
 #if os(macOS)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Self.refreshInspectorTab(inspectorViewModel.selectedTab, using: runtimeCoordinator)
@@ -197,8 +198,10 @@ private struct RootSplitView: View {
         }
     }
 
-    /// Связывает `WorkspaceRuntimeCoordinator` с `Inspector`, `SidebarViewModel` и `WorkspaceViewModel` (`AC-1..AC-10`).
+    /// Связывает `WorkspaceRuntimeCoordinator` с `Inspector`, `SidebarViewModel` и `WorkspaceViewModel` ровно один раз на жизненный цикл сцены (`AC-1..AC-10`).
     private func bindRuntimeCoordinator() {
+        guard !hasBoundRuntimeCoordinator else { return }
+        hasBoundRuntimeCoordinator = true
         let inspectorVM = inspectorViewModel
         let workspaceVM = workspaceViewModel
         let sidebarVM = sidebarViewModel
@@ -590,7 +593,7 @@ private struct RootSplitView: View {
         }
         diffVM.onRequestAddIDE = {
             requestedSettingsSection = .appearance
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 showSettings = true
             }
         }

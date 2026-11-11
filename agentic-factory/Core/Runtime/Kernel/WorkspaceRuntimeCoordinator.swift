@@ -444,37 +444,27 @@ public final class WorkspaceRuntimeCoordinator {
         for actorTag: AgentActorTag = .mainAgent
     ) {
         let roleSpec = systemHarnessProvider.roleSpec(for: actorTag)
+        let explicitSnapshotMap = (actorTag == .mainAgent)
+            ? (activeSessionID.flatMap { pendingWorkspaceSnapshotBySession[$0]?.disabledHarnessIDsByAgent }
+                ?? defaultSceneStateConfiguration.workspaceSnapshot?.disabledHarnessIDsByAgent)
+            : nil
+
         mutateAgentCatalog { catalog in
-            catalog.applyHarnessBindings(
+            applyRoleFilteredHarnessBindings(
                 from: activeHarnessCatalog,
                 disabledHarnessIDs: disabledIDs,
-                for: actorTag
+                spec: roleSpec,
+                in: &catalog
             )
-            if !roleSpec.mcpAccessPolicy.allowsMCPAccess {
-                var updated = catalog.manifest(for: actorTag)
-                if !updated.boundMCPServers.isEmpty {
-                    updated.boundMCPServers = []
-                    catalog.upsertAgent(updated)
-                }
-            }
-        }
-        if actorTag == .mainAgent {
-            let explicitSnapshotMap = activeSessionID.flatMap {
-                pendingWorkspaceSnapshotBySession[$0]?.disabledHarnessIDsByAgent
-            } ?? defaultSceneStateConfiguration.workspaceSnapshot?.disabledHarnessIDsByAgent
-            mutateAgentCatalog { catalog in
+            if actorTag == .mainAgent {
                 for spec in systemHarnessProvider.declaredSquadSpecs where spec.actorTag.isSubAgent {
                     guard explicitSnapshotMap?[spec.actorTag.code] == nil else { continue }
-                    catalog.applyHarnessBindings(
+                    applyRoleFilteredHarnessBindings(
                         from: activeHarnessCatalog,
                         disabledHarnessIDs: disabledIDs,
-                        for: spec.actorTag
+                        spec: spec,
+                        in: &catalog
                     )
-                    if !spec.mcpAccessPolicy.allowsMCPAccess {
-                        var updated = catalog.manifest(for: spec.actorTag)
-                        updated.boundMCPServers = []
-                        catalog.upsertAgent(updated)
-                    }
                 }
             }
         }

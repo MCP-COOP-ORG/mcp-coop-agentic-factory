@@ -214,20 +214,26 @@ public enum WorkspaceSampleTileCatalog {
 
     // MARK: - Когнитивные модули моделей ([THK] / [DEC] / [EXC] для [MA] и одиночный [LOOP] для субагентов — AC-1, AC-4, AC-7)
 
-    /// Разрешает активную цепочку моделей для одиночного модуля `Loop` субагента (привязан к слоту `.execution`),
-    /// наследуя дефолтную цепочку `.execution` или `.thinking` от `[MA]`, если для субагента ещё не задана собственная цепочка (`AC-7`).
-    nonisolated public static func resolvedSubagentExecutionChain(
-        for actorTag: AgentActorTag,
-        in catalog: LLMModelCatalogConfiguration
-    ) -> [LLMModelDescriptor] {
-        if catalog.customConfiguredModelIDs(for: actorTag, module: .execution) != nil {
-            return catalog.resolvedActiveChain(for: actorTag, module: .execution)
+    nonisolated private static func makeModelChainDetailItems(
+        from chain: [LLMModelDescriptor],
+        primarySuffix: String,
+        fallbackSuffix: String
+    ) -> [String] {
+        chain.enumerated().map { index, model in
+            "\(index + 1). \(model.title) (\(index == 0 ? primarySuffix : fallbackSuffix))"
         }
-        let mainExecutionChain = catalog.resolvedActiveChain(for: .mainAgent, module: .execution)
-        if !mainExecutionChain.isEmpty {
-            return mainExecutionChain
-        }
-        return catalog.resolvedActiveChain(for: .mainAgent, module: .thinking)
+    }
+
+    /// Проверяет, следует ли скрывать телеметрию для спящего субагента без накопленных или активных ходов (`AC-2`, `AC-10`, `100% DRY`).
+    nonisolated public static func shouldHideSleepingSubagentTelemetry(
+        actorTag: AgentActorTag,
+        subagentState: SubagentLifecycleState,
+        snapshot: AgentSessionTelemetrySnapshot
+    ) -> Bool {
+        actorTag.isSubAgent
+            && subagentState == .sleeping
+            && snapshot.turns.isEmpty
+            && !snapshot.isAnyTurnRunning
     }
 
     /// Создаёт тройку когнитивных модулей пайплайна `[MA]` (`[THK]`, `[DEC]`, `[EXC]`) или одиночную карточку `Loop` (`[LOOP]`, привязанную к `.execution`) для субагентов (`AC-1..AC-4`, `AC-7`).
@@ -242,17 +248,19 @@ public enum WorkspaceSampleTileCatalog {
         loopDescription: String = defaultSubagentLoopModelDescription
     ) -> [InfoTileEntity] {
         if actorTag.isSubAgent {
-            let activeChain = resolvedSubagentExecutionChain(for: actorTag, in: catalog)
+            let activeChain = catalog.resolvedActiveChain(for: actorTag, module: .execution)
             let tileTitle = activeChain.first?.title ?? loopTitle
-            let detailItems = activeChain.enumerated().map { index, model in
-                "\(index + 1). \(model.title) (\(index == 0 ? primarySuffix : fallbackSuffix))"
-            }
+            let detailItems = makeModelChainDetailItems(
+                from: activeChain,
+                primarySuffix: primarySuffix,
+                fallbackSuffix: fallbackSuffix
+            )
             var tooltipSections = [
                 "\(InfoTileSyntaxTokens.formatBracketedCode(defaultSubagentLoopCodeBadge)) \(loopTitle)",
                 loopDescription
             ]
             if !detailItems.isEmpty {
-                tooltipSections.append(detailItems.joined(separator: "\n"))
+                tooltipSections.append(detailItems.joined(separator: InfoTileSyntaxTokens.tooltipLineSeparator))
             }
             return [
                 InfoTileEntity(
@@ -280,9 +288,11 @@ public enum WorkspaceSampleTileCatalog {
         return AgentModelModuleKind.allCases.map { moduleKind in
             let activeChain = catalog.resolvedActiveChain(for: actorTag, module: moduleKind)
             let tileTitle = activeChain.first?.title ?? notConnectedTitle
-            let detailItems = activeChain.enumerated().map { index, model in
-                "\(index + 1). \(model.title) (\(index == 0 ? primarySuffix : fallbackSuffix))"
-            }
+            let detailItems = makeModelChainDetailItems(
+                from: activeChain,
+                primarySuffix: primarySuffix,
+                fallbackSuffix: fallbackSuffix
+            )
             return InfoTileEntity(
                 id: moduleKind.tileID(for: actorTag),
                 codeBadge: moduleKind.rawValue,
@@ -364,11 +374,11 @@ public enum WorkspaceSampleTileCatalog {
             : []
 
         let resolvedTelemetrySnapshot = telemetrySnapshot ?? .empty(sessionID: UUID(), agentActor: actorTag)
-        let isSleepingSubagentWithoutTelemetry = actorTag.isSubAgent
-            && subagentState == .sleeping
-            && resolvedTelemetrySnapshot.turns.isEmpty
-            && !resolvedTelemetrySnapshot.isAnyTurnRunning
-        let telemetryTiles: [InfoTileEntity] = isSleepingSubagentWithoutTelemetry
+        let telemetryTiles: [InfoTileEntity] = shouldHideSleepingSubagentTelemetry(
+            actorTag: actorTag,
+            subagentState: subagentState,
+            snapshot: resolvedTelemetrySnapshot
+        )
             ? []
             : WorkspaceTelemetryTileTreeBuilder.buildTiles(from: resolvedTelemetrySnapshot)
 

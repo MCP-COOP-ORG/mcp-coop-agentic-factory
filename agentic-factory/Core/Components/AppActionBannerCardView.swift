@@ -9,6 +9,8 @@ import SwiftUI
 
 /// Унифицированный неблокирующий баннер рабочей области с акцентной рамкой и опциональной нижней секцией предпросмотра (`100% DRY`).
 public struct AppActionBannerCardView<ActionsContent: View, DetailContent: View>: View {
+    public static var defaultSubtitleLineLimit: Int { 2 }
+
     public let leadingSymbol: String
     public let accentColor: Color
     public let title: String
@@ -25,7 +27,7 @@ public struct AppActionBannerCardView<ActionsContent: View, DetailContent: View>
         accentColor: Color,
         title: String,
         subtitle: String,
-        subtitleLineLimit: Int = 2,
+        subtitleLineLimit: Int = Self.defaultSubtitleLineLimit,
         accessibilityID: String,
         @ViewBuilder actions: () -> ActionsContent,
         @ViewBuilder detail: () -> DetailContent
@@ -90,7 +92,7 @@ public extension AppActionBannerCardView where DetailContent == EmptyView {
         accentColor: Color,
         title: String,
         subtitle: String,
-        subtitleLineLimit: Int = 2,
+        subtitleLineLimit: Int = Self.defaultSubtitleLineLimit,
         accessibilityID: String,
         @ViewBuilder actions: () -> ActionsContent
     ) {

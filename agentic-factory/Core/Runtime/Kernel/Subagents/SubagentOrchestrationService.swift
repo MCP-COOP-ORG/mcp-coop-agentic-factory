@@ -7,15 +7,7 @@
 
 import Foundation
 
-private actor SubagentStepIndexCounter {
-    private var current: Int = 0
-    func next() -> Int {
-        current += 1
-        return current
-    }
-}
-
-/// Сервис оркестрации автономного `Loop`-цикла резидентных саб-агентов (`Explorer`, `Implementer`, `Reviewer` — `AC-3..AC-11`).
+/// Сервис оркестрации автономного `Loop`-цикла резидентных саб-агентов (`AC-3..AC-11`).
 nonisolated public final class SubagentOrchestrationService: SubagentOrchestrating, Sendable {
     enum Tokens {
         static let mainAgentRejectedPrefix = "Cannot delegate to Orchestrator ([MA]). Available resident subagents: "
@@ -23,7 +15,6 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         static let unknownSubagentInfix = "'. Available resident subagents: "
         static let subagentBusyPrefix = "Subagent "
         static let subagentBusySuffix = " is already executing a turn. Wait for completion or target another subagent."
-        static let commaSeparator = ", "
         static let allowedPathsDirectiveHeader = "\n\n[Allowed Paths Scope]: "
         static let targetNodesDirectiveHeader = "\n[Scoped .context/ Nodes]: "
         static let rolePairOpen = " ("
@@ -244,7 +235,8 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         let runtimeKernel = kernel
         let tracker = workingContextTracker
         let bridge = uiBridge
-        let stepCounter = SubagentStepIndexCounter()
+        let registry = cancellationRegistry
+        let stepCounter = NonisolatedStepIndexCounter()
         let rootURL = subagentAuthority.rootDirectoryURL
 
         let loopRunner = AgentReActLoopRunner(
@@ -276,9 +268,11 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                     ],
                     onActiveModuleChanged: nil,
                     onChunkEmitted: { chunk in
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         bridge.onStreamingChunk(targetAgent, chunk)
                     },
                     onPartialStepReset: {
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         bridge.onStreamingPartialReset(targetAgent)
                     },
                     onLogEmitted: { logRecord in
@@ -289,9 +283,11 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                         )
                     },
                     onStepStarted: { step in
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         bridge.onStepStarted(targetAgent, step)
                     },
                     onStepCompleted: { step in
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         bridge.onStepCompleted(targetAgent, step)
                     },
                     onCaptureFileCheckpoint: { relativePath in
@@ -302,6 +298,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                         )
                     },
                     onTurnCheckpointUpdated: { partialResponse, partialSteps, durationMs, hasFileChanges in
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         try? await runtimeKernel.recordAgentResponse(
                             partialResponse,
                             eventID: turnResponseEventID,
@@ -312,7 +309,8 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                         )
                     },
                     onStepTelemetryEmitted: { report in
-                        let stepIdx = await stepCounter.next()
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+                        let stepIdx = stepCounter.next()
                         let record = AgentTelemetryStepRecord(
                             projectID: sessionSnapshot.projectID,
                             projectName: sessionSnapshot.projectName,
@@ -346,6 +344,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                         await bridge.onTelemetryUpdated(activeRunningTurn)
                     },
                     onWorkspaceToolCompleted: { completedCall, completedResult in
+                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         _ = tracker.recordToolCallCompleted(
                             sessionID: sessionID,
                             actorTag: targetAgent,

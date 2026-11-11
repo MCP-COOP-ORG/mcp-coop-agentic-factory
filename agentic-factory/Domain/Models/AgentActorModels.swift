@@ -23,11 +23,8 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
     /// Разделитель префикса и индекса саб-агента (`-` в `SA-1`).
     nonisolated public static let subAgentCodeSeparator = "-"
 
-    /// Непереводимые технические названия ролей агентов по умолчанию в фабрике (Zero Magic Strings в Domain).
+    /// Непереводимые технические названия ролей агентов по умолчанию в фабрике (Zero Magic Strings и без хардкода ролей саб-агентов в Domain — AC-1).
     nonisolated public static let defaultMainAgentRoleTitle = "Orchestrator"
-    nonisolated public static let defaultSubAgent1RoleTitle = "Explorer"
-    nonisolated public static let defaultSubAgent2RoleTitle = "Implementer"
-    nonisolated public static let defaultSubAgent3RoleTitle = "Reviewer"
     nonisolated public static let defaultSubAgentFallbackRolePrefix = "Worker"
 
     /// Стандартный набор агентов рабочей области по умолчанию: только 1 реальный агент-оркестратор `[MA]` (AC-1).
@@ -119,22 +116,13 @@ nonisolated public enum AgentActorTag: Sendable, Equatable, Hashable, Identifiab
         }
     }
 
-    /// Техническое имя роли агента по умолчанию (`Orchestrator`, `Explorer`, `Implementer`, `Reviewer`).
+    /// Техническое имя роли по умолчанию без привязки к датасету (`Orchestrator` или безопасный `Worker N` — `AC-1`, `OCP`).
     nonisolated public var defaultRoleTitle: String {
         switch self {
         case .mainAgent:
             return Self.defaultMainAgentRoleTitle
         case let .subAgent(index):
-            switch index {
-            case 1:
-                return Self.defaultSubAgent1RoleTitle
-            case 2:
-                return Self.defaultSubAgent2RoleTitle
-            case 3:
-                return Self.defaultSubAgent3RoleTitle
-            default:
-                return "\(Self.defaultSubAgentFallbackRolePrefix) \(max(1, index))"
-            }
+            return "\(Self.defaultSubAgentFallbackRolePrefix) \(max(1, index))"
         }
     }
 }

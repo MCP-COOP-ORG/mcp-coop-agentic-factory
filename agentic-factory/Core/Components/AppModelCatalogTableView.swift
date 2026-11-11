@@ -42,15 +42,17 @@ extension AgentModelModuleKind: AppSegmentedTabItem {
 /// переиспользуемый в `AppModelCatalogTableView` и шапке `WorkspaceModelModulePopoverView`.
 public struct AppModelModuleCodeBadgeView: View {
     public let module: AgentModelModuleKind
+    public let overrideBadgeText: String?
 
     @Environment(\.theme) private var theme
 
-    public init(module: AgentModelModuleKind) {
+    public init(module: AgentModelModuleKind, overrideBadgeText: String? = nil) {
         self.module = module
+        self.overrideBadgeText = overrideBadgeText
     }
 
     public var body: some View {
-        Text(module.bracketedBadge)
+        Text(overrideBadgeText ?? module.bracketedBadge)
             .font(theme.typography.tileCodeBadge)
             .foregroundStyle(theme.accentTeal)
             .lineLimit(1)

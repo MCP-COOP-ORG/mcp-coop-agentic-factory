@@ -946,12 +946,13 @@ public actor AgentKernel {
         }
     }
 
-    private static func normalizeCheckpointRelativePath(_ rawPath: String, rootURL: URL) -> String {
+    nonisolated static func normalizeCheckpointRelativePath(_ rawPath: String, rootURL: URL?) -> String {
         var trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
-        if trimmed.hasPrefix(SandboxTokens.pathSeparator) {
+        if let rootURL, trimmed.hasPrefix(SandboxTokens.pathSeparator) {
+            let resolvedRootPath = rootURL.resolvingSymlinksInPath().standardizedFileURL.path
             let candidateURL = URL(fileURLWithPath: trimmed).resolvingSymlinksInPath().standardizedFileURL
-            let rootPrefix = rootURL.path + SandboxTokens.pathSeparator
+            let rootPrefix = resolvedRootPath + SandboxTokens.pathSeparator
             if candidateURL.path.hasPrefix(rootPrefix) {
                 trimmed = String(candidateURL.path.dropFirst(rootPrefix.count))
             }

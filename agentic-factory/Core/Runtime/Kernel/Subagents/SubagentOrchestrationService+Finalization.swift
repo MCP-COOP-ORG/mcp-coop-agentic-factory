@@ -55,7 +55,7 @@ nonisolated extension SubagentOrchestrationService {
                 roleSpec: roleSpec,
                 state: .stopped,
                 snapshot: snapshot,
-                isKVCacheWarm: isHot || snapshot.estimatedWindowTokens > 0
+                isKVCacheWarm: isHot
             )
             return AgentToolResult(
                 toolCallID: callID,
@@ -120,7 +120,7 @@ nonisolated extension SubagentOrchestrationService {
                 roleSpec: roleSpec,
                 state: .standby,
                 snapshot: snapshot,
-                isKVCacheWarm: isHot || SubagentLifecycleState.standby.hasWarmMemory
+                isKVCacheWarm: isHot
             )
             return AgentToolResult(
                 toolCallID: callID,
@@ -156,7 +156,7 @@ nonisolated extension SubagentOrchestrationService {
         systemHarnessProvider.declaredSquadSpecs
             .filter(\.actorTag.isSubAgent)
             .map { "\($0.roleSlug)\(Tokens.rolePairOpen)\($0.actorTag.code)\(Tokens.rolePairClose)" }
-            .joined(separator: Tokens.commaSeparator)
+            .joined(separator: HarnessTokens.commaSeparator)
     }
 
     static func formatInboundBrief(
@@ -166,10 +166,10 @@ nonisolated extension SubagentOrchestrationService {
     ) -> String {
         var result = objective.trimmingCharacters(in: .whitespacesAndNewlines)
         if !allowedPaths.isEmpty {
-            result += "\(Tokens.allowedPathsDirectiveHeader)\(allowedPaths.joined(separator: Tokens.commaSeparator))"
+            result += "\(Tokens.allowedPathsDirectiveHeader)\(allowedPaths.joined(separator: HarnessTokens.commaSeparator))"
         }
         if !targetNodes.isEmpty {
-            result += "\(Tokens.targetNodesDirectiveHeader)\(targetNodes.joined(separator: Tokens.commaSeparator))"
+            result += "\(Tokens.targetNodesDirectiveHeader)\(targetNodes.joined(separator: HarnessTokens.commaSeparator))"
         }
         return result
     }

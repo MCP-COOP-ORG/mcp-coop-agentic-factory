@@ -176,6 +176,27 @@ extension WorkspaceRuntimeCoordinator {
         return Set(effectiveCatalog.manifest(for: .mainAgent).disabledHarnessIDs)
     }
 
+    /// Применяет привязки обнаруженного Харнеса к манифесту агента с соблюдением ролевой `mcpAccessPolicy` (`AC-9`, `100% DRY`).
+    func applyRoleFilteredHarnessBindings(
+        from scannedCatalog: HarnessCatalogSnapshot,
+        disabledHarnessIDs: Set<String>,
+        spec: SystemHarnessAgentRoleSpec,
+        in catalog: inout AgentCatalogConfiguration
+    ) {
+        catalog.applyHarnessBindings(
+            from: scannedCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            for: spec.actorTag
+        )
+        if !spec.mcpAccessPolicy.allowsMCPAccess {
+            var updated = catalog.manifest(for: spec.actorTag)
+            if !updated.boundMCPServers.isEmpty {
+                updated.boundMCPServers = []
+                catalog.upsertAgent(updated)
+            }
+        }
+    }
+
     /// Синхронизирует привязки `Rules / Skills / Hooks / MCP` для всего отряда (`[MA]` + `[SA-1..N]`) с учётом `mcpAccessPolicy` роли (`AC-9`).
     func syncSquadHarnessBindings(from scannedCatalog: HarnessCatalogSnapshot) {
         let specs = systemHarnessProvider.declaredSquadSpecs
@@ -183,59 +204,38 @@ extension WorkspaceRuntimeCoordinator {
             catalog.synchronizeSystemHarnessDefaults(using: systemHarnessProvider)
             for spec in specs {
                 let disabledIDs = resolvedDisabledHarnessIDs(for: spec.actorTag, in: catalog)
-                catalog.applyHarnessBindings(
+                applyRoleFilteredHarnessBindings(
                     from: scannedCatalog,
                     disabledHarnessIDs: disabledIDs,
-                    for: spec.actorTag
+                    spec: spec,
+                    in: &catalog
                 )
-                if !spec.mcpAccessPolicy.allowsMCPAccess {
-                    var updated = catalog.manifest(for: spec.actorTag)
-                    if !updated.boundMCPServers.isEmpty {
-                        updated.boundMCPServers = []
-                        catalog.upsertAgent(updated)
-                    }
-                }
             }
         }
     }
 
     /// Вычисляет рабочую `Loop`-цепочку моделей саб-агента (`.execution`) с прозрачным фолбэком на активную цепочку `[MA]` (`.execution` -> `.thinking`),
-    /// если для саб-агента ещё не назначена собственная модель с API-ключом (`AC-7`).
+    /// если для саб-агента ещё не назначена собственная модель с API-ключом (`AC-7`, `100% DRY`).
     func resolvedSubagentExecutionChain(for targetAgent: AgentActorTag) -> [LLMModelDescriptor] {
+        let resolvedChain = modelCatalogConfiguration.resolvedActiveChain(for: targetAgent, module: .execution)
+        if modelCatalogConfiguration.customConfiguredModelIDs(for: targetAgent, module: .execution) != nil {
+            return resolvedChain
+        }
+
         let hasCredentials: ([LLMModelDescriptor]) -> Bool = { [keychainStore] chain in
             chain.contains { model in
                 (try? keychainStore.loadAPIKey(forModelID: model.id))?.trimmedNonEmpty != nil
             }
         }
-
-        let customSubagentIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: targetAgent, module: .execution) ?? []
-        let subagentChain = modelCatalogConfiguration.resolvedActiveChain(for: targetAgent, module: .execution)
-        if !customSubagentIDs.isEmpty, hasCredentials(subagentChain) {
-            return subagentChain
-        }
-
-        let mainCustomExecIDs = modelCatalogConfiguration.customConfiguredModelIDs(for: .mainAgent, module: .execution) ?? []
-        let hasDedicatedMainExec = !mainCustomExecIDs.isEmpty || modelCatalogConfiguration.hasProfileModels(for: .execution)
-        if hasDedicatedMainExec {
-            let mainExecChain = modelCatalogConfiguration.resolvedActiveChain(for: .mainAgent, module: .execution)
-            if hasCredentials(mainExecChain) {
-                return mainExecChain
-            }
+        if hasCredentials(resolvedChain) {
+            return resolvedChain
         }
 
         let mainThinkingChain = modelCatalogConfiguration.resolvedActiveChain(for: .mainAgent, module: .thinking)
         if hasCredentials(mainThinkingChain) {
             return mainThinkingChain
         }
-        if hasCredentials(subagentChain) {
-            return subagentChain
-        }
-        if !subagentChain.isEmpty {
-            return subagentChain
-        }
-        return !mainThinkingChain.isEmpty
-            ? mainThinkingChain
-            : modelCatalogConfiguration.resolvedActiveChain(for: .mainAgent, module: .execution)
+        return resolvedChain.isEmpty ? mainThinkingChain : resolvedChain
     }
 
     /// Формирует потокобезопасный снимок конфигурации саб-агента перед запуском его `Loop`-цикла.

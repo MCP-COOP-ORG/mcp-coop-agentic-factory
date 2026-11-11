@@ -25,16 +25,16 @@ public final class WorkspaceAgentSession: Identifiable {
     public private(set) var telemetrySnapshot: AgentSessionTelemetrySnapshot
     public let outputViewModel: AgentOutputViewModel
     public let promptComposerViewModel: PromptComposerViewModel
-    public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
-    public var onStopRequested: ((AgentActorTag) -> Void)?
-    public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
-    public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
-    public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
-    public var onCopyTextRequested: ((String) -> Void)?
-    public var onRevealInFinderRequested: ((String) -> Void)?
-    public var onDismissStickySlashMode: ((AgentActorTag) -> Void)?
-    public var onSelectGrillOption: ((AgentActorTag, UUID, InteractiveGrillOption) -> Void)?
-    public var onProceedWithPlan: ((AgentActorTag, UUID) -> Void)?
+    @ObservationIgnored public var onPromptSubmitted: ((AgentActorTag, String, [AgentArtifactItem]) -> Void)?
+    @ObservationIgnored public var onStopRequested: ((AgentActorTag) -> Void)?
+    @ObservationIgnored public var onRequestAttachContext: ((AgentActorTag, PromptContextAttachmentMode) -> Void)?
+    @ObservationIgnored public var onRemovePendingAttachment: ((AgentActorTag, AgentArtifactItem) -> Void)?
+    @ObservationIgnored public var onUndoTurnRequested: ((AgentActorTag, ConversationUndoConfirmationState) -> Void)?
+    @ObservationIgnored public var onCopyTextRequested: ((String) -> Void)?
+    @ObservationIgnored public var onRevealInFinderRequested: ((String) -> Void)?
+    @ObservationIgnored public var onDismissStickySlashMode: ((AgentActorTag) -> Void)?
+    @ObservationIgnored public var onSelectGrillOption: ((AgentActorTag, UUID, InteractiveGrillOption) -> Void)?
+    @ObservationIgnored public var onProceedWithPlan: ((AgentActorTag, UUID) -> Void)?
 
     public var id: String { actorTag.id }
 
@@ -181,6 +181,31 @@ public final class WorkspaceAgentSession: Identifiable {
         lastRestoredColumnSnapshots[tab.rawValue, default: [:]][kind.rawValue] = newState.makeSnapshot()
     }
 
+    private func restoreAndSetColumnTiles(
+        _ freshTiles: [InfoTileEntity],
+        for tab: WorkspaceTopTab,
+        kind: WorkspaceTopColumnKind,
+        fallbackSelectedID: String? = nil
+    ) {
+        let restoredState: InfoTileListState<InfoTileEntity>
+        if freshTiles.isEmpty {
+            restoredState = InfoTileListState(items: [])
+        } else {
+            let currentState = tileListState(for: tab, kind: kind)
+            let snapshotToRestore = !currentState.items.isEmpty
+                ? currentState.makeSnapshot()
+                : lastRestoredColumnSnapshots[tab.rawValue]?[kind.rawValue]
+            restoredState = InfoTileListState.restoring(
+                from: snapshotToRestore,
+                defaultTiles: freshTiles,
+                fallbackSelectedID: fallbackSelectedID
+            )
+        }
+        var tabMap = columnTilesByTabAndKind[tab] ?? [:]
+        tabMap[kind] = restoredState
+        columnTilesByTabAndKind[tab] = tabMap
+    }
+
     /// Синхронизирует колонки `Harness` (`Rules / Skills`, `MCP`, `Hooks`) и `Pipeline` (`Hooks`, `MCP`)
     /// с актуальным каталогом харнеса, живыми снимками MCP, ролевой политикой `mcpAccessPolicy` и множеством отключённых идентификаторов `disabledHarnessIDs`,
     /// сохраняя пользовательские булавки (`Pin`), выбранный элемент и порядок `Drag-and-Drop` (`AC-6`, `AC-8`, `AC-9`, `AC-11`).
@@ -206,18 +231,7 @@ public final class WorkspaceAgentSession: Identifiable {
         ]
 
         for (tab, kind) in targetColumns {
-            let freshTiles = rawColumns[tab]?[kind] ?? []
-            let currentState = tileListState(for: tab, kind: kind)
-            let snapshotToRestore = !currentState.items.isEmpty
-                ? currentState.makeSnapshot()
-                : lastRestoredColumnSnapshots[tab.rawValue]?[kind.rawValue]
-            let restoredState = InfoTileListState.restoring(
-                from: snapshotToRestore,
-                defaultTiles: freshTiles
-            )
-            var tabMap = columnTilesByTabAndKind[tab] ?? [:]
-            tabMap[kind] = restoredState
-            columnTilesByTabAndKind[tab] = tabMap
+            restoreAndSetColumnTiles(rawColumns[tab]?[kind] ?? [], for: tab, kind: kind)
         }
     }
 
@@ -228,17 +242,7 @@ public final class WorkspaceAgentSession: Identifiable {
             return
         }
         let freshTiles = WorkspaceContextTileTreeBuilder.makeContextTiles(from: contextGraph)
-        let currentState = tileListState(for: .context, kind: .context)
-        let snapshotToRestore = !currentState.items.isEmpty
-            ? currentState.makeSnapshot()
-            : lastRestoredColumnSnapshots[WorkspaceTopTab.context.rawValue]?[WorkspaceTopColumnKind.context.rawValue]
-        let restoredState = InfoTileListState.restoring(
-            from: snapshotToRestore,
-            defaultTiles: freshTiles
-        )
-        var tabMap = columnTilesByTabAndKind[.context] ?? [:]
-        tabMap[.context] = restoredState
-        columnTilesByTabAndKind[.context] = tabMap
+        restoreAndSetColumnTiles(freshTiles, for: .context, kind: .context)
     }
 
     /// Синхронизирует колонку `Context` субагента с его изолированным рабочим контекстом (`[BRIEF]`, узлы `.context/`, файлы `[FILE]` — `AC-10`).
@@ -251,30 +255,13 @@ public final class WorkspaceAgentSession: Identifiable {
         guard actorTag.isSubAgent else {
             return
         }
-        let currentState = tileListState(for: .context, kind: .context)
-        let pinnedIDs = Set(currentState.items.filter { $0.pinMode.isPinned }.map(\.id))
         let freshTiles = WorkspaceSubagentContextTileBuilder.buildTiles(
             actorTag: actorTag,
             lifecycleState: lifecycleState,
             snapshot: snapshot,
-            contextGraphSnapshot: contextGraph,
-            pinnedContextIDs: pinnedIDs
+            contextGraphSnapshot: contextGraph
         )
-        let restoredState: InfoTileListState<InfoTileEntity>
-        if freshTiles.isEmpty {
-            restoredState = InfoTileListState(items: [])
-        } else {
-            let snapshotToRestore = !currentState.items.isEmpty
-                ? currentState.makeSnapshot()
-                : lastRestoredColumnSnapshots[WorkspaceTopTab.context.rawValue]?[WorkspaceTopColumnKind.context.rawValue]
-            restoredState = InfoTileListState.restoring(
-                from: snapshotToRestore,
-                defaultTiles: freshTiles
-            )
-        }
-        var tabMap = columnTilesByTabAndKind[.context] ?? [:]
-        tabMap[.context] = restoredState
-        columnTilesByTabAndKind[.context] = tabMap
+        restoreAndSetColumnTiles(freshTiles, for: .context, kind: .context)
     }
 
     /// Синхронизирует колонку `Telemetry` с актуальным снимком телеметрии сессии `AgentSessionTelemetrySnapshot`,
@@ -284,31 +271,22 @@ public final class WorkspaceAgentSession: Identifiable {
         subagentState: SubagentLifecycleState = .sleeping
     ) {
         self.telemetrySnapshot = snapshot
-        let isSleepingSubagentWithoutTelemetry = actorTag.isSubAgent
-            && subagentState == .sleeping
-            && snapshot.turns.isEmpty
-            && !snapshot.isAnyTurnRunning
-
-        if isSleepingSubagentWithoutTelemetry {
-            var tabMap = columnTilesByTabAndKind[.telemetry] ?? [:]
-            tabMap[.telemetry] = InfoTileListState(items: [])
-            columnTilesByTabAndKind[.telemetry] = tabMap
+        if WorkspaceSampleTileCatalog.shouldHideSleepingSubagentTelemetry(
+            actorTag: actorTag,
+            subagentState: subagentState,
+            snapshot: snapshot
+        ) {
+            restoreAndSetColumnTiles([], for: .telemetry, kind: .telemetry)
             return
         }
 
         let freshTiles = WorkspaceTelemetryTileTreeBuilder.buildTiles(from: snapshot)
-        let currentState = tileListState(for: .telemetry, kind: .telemetry)
-        let snapshotToRestore = !currentState.items.isEmpty
-            ? currentState.makeSnapshot()
-            : lastRestoredColumnSnapshots[WorkspaceTopTab.telemetry.rawValue]?[WorkspaceTopColumnKind.telemetry.rawValue]
-        let restoredState = InfoTileListState.restoring(
-            from: snapshotToRestore,
-            defaultTiles: freshTiles,
+        restoreAndSetColumnTiles(
+            freshTiles,
+            for: .telemetry,
+            kind: .telemetry,
             fallbackSelectedID: freshTiles.first?.id
         )
-        var tabMap = columnTilesByTabAndKind[.telemetry] ?? [:]
-        tabMap[.telemetry] = restoredState
-        columnTilesByTabAndKind[.telemetry] = tabMap
     }
 
     // MARK: - Сериализуемый слепок и восстановление состояния агента для сессии чата (AC-3, AC-5, AC-6, AC-8)

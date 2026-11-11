@@ -21,9 +21,6 @@ nonisolated public enum SystemHarnessTokens: Sendable {
 
     public static let catalogJSONResourceName = "system-harness-catalog"
     public static let orchestratorPromptResourceName = SubagentOrchestrationTokens.orchestratorPromptTemplateName
-    public static let explorerPromptResourceName = SubagentOrchestrationTokens.explorerPromptTemplateName
-    public static let implementerPromptResourceName = SubagentOrchestrationTokens.implementerPromptTemplateName
-    public static let reviewerPromptResourceName = SubagentOrchestrationTokens.reviewerPromptTemplateName
     public static let loopWorkflowResourceName = "system-harness-loop-workflow"
     public static let graphWorkflowResourceName = "system-harness-graph-workflow"
     public static let subagentPromptResourceName = SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName
@@ -44,7 +41,6 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     // MARK: - Идентификаторы встроенных графов топологии (AC-4, AC-5)
 
     public static let defaultOrchestratorGraphID = "system.harness.graph.orchestrator.default"
-    public static let defaultSubagentGraphID = "system.harness.graph.subagent.default"
     public static let declarativeGraphIDPrefix = "system.harness.graph.role."
 
     // MARK: - Типизированные плейсхолдеры динамических переменных шаблонов (AC-3)
@@ -66,12 +62,6 @@ nonisolated public enum SystemHarnessTokens: Sendable {
     public static let ruleBlockHeaderPrefix = "### Rule: "
     public static let ruleSourcePrefix = " ("
     public static let ruleSourceSuffix = ")"
-    public static let xmlAmpersandRaw = "&"
-    public static let xmlAmpersandEscaped = "&amp;"
-    public static let xmlLessThanRaw = "<"
-    public static let xmlLessThanEscaped = "&lt;"
-    public static let xmlGreaterThanRaw = ">"
-    public static let xmlGreaterThanEscaped = "&gt;"
     public static let contextIndexTOCInstruction = "  <!-- TABLE OF CONTENTS ONLY: This index lists node IDs and titles only. It does NOT contain relations, contracts, source file paths, or AST line numbers (#L). You MUST call the query_context(node_id, depth, include_ast) tool to inspect any node's contracts, source_files, or AST symbol signatures (#L). NEVER guess or hallucinate #L line numbers. -->"
 
     /// Базовая таблица подстановки системных числовых констант из `AgentToolTokens` (`100% DRY`).
@@ -80,6 +70,21 @@ nonisolated public enum SystemHarnessTokens: Sendable {
             maxReadLinesPlaceholder: String(AgentToolTokens.maxReadLines),
             defaultCommandTimeoutMsPlaceholder: String(AgentToolTokens.defaultCommandTimeoutMs),
             maxReActIterationsPlaceholder: String(AgentToolTokens.maxReActIterations)
+        ]
+    }
+
+    /// Единая таблица ролевых плейсхолдеров для рендеринга промптов агентов без дублирования словаря (`100% DRY`).
+    public static func roleTemplateVariables(
+        actorTag: AgentActorTag,
+        roleTitle: String,
+        description: String,
+        maxReActIterations: Int
+    ) -> [String: String] {
+        [
+            agentBadgePlaceholder: actorTag.bracketedBadge,
+            agentRoleTitlePlaceholder: roleTitle,
+            subagentDescriptionPlaceholder: description,
+            maxReActIterationsPlaceholder: String(maxReActIterations)
         ]
     }
 }

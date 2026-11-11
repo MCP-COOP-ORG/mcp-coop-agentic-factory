@@ -204,27 +204,6 @@ extension WorkspaceViewModel {
         )
     }
 
-    /// Засевает дефолтную цепочку моделей `.execution` для каждого субагента из цепочки `.execution` или `.thinking` главного агента `[MA]`, если у субагента ещё нет собственной настройки (`AC-7`).
-    internal func seedSubagentExecutionChainsIfNeeded(in configuration: inout LLMModelCatalogConfiguration) {
-        guard !configuration.models.isEmpty else {
-            return
-        }
-        for agent in availableAgents where agent.isSubAgent {
-            guard configuration.customConfiguredModelIDs(for: agent, module: .execution) == nil else {
-                continue
-            }
-            let resolvedChain = WorkspaceSampleTileCatalog.resolvedSubagentExecutionChain(
-                for: agent,
-                in: configuration
-            )
-            if !resolvedChain.isEmpty {
-                var agentChains = configuration.moduleChainsByAgent[agent.code] ?? [:]
-                agentChains[AgentModelModuleKind.execution.rawValue] = resolvedChain.map(\.id)
-                configuration.moduleChainsByAgent[agent.code] = agentChains
-            }
-        }
-    }
-
     /// Обновляет индикаторы потоковой генерации для `[MA]` (3 модуля `[THK]`/`[DEC]`/`[EXC]`) или субагента (одиночный модуль `[LOOP]` и `.subagentLifecycle`) (`AC-3`, `AC-7`, `AC-8`).
     internal func applyAgentStreamingState(
         for actorTag: AgentActorTag,

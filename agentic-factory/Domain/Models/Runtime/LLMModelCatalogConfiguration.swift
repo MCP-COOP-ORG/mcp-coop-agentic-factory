@@ -69,12 +69,27 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         return rawIDs.filter { registeredIDs.contains($0) }
     }
 
-    /// Возвращает список активных ID моделей для указанного агента и модуля:
-    /// - если пользователь явно настраивал модуль (включая явное выключение всех тумблеров до `[]`), возвращает ровно этот список;
-    /// - если модуль ещё не настраивался (`nil`), возвращает `defaultAutomaticModelIDs(for: module)` (`AC-10`).
+    /// Возвращает список активных ID моделей для указанного агента и модуля (`AC-7`, `AC-10`, `100% DRY`):
+    /// - если пользователь явно настраивал модуль для этого агента (включая явное выключение всех тумблеров до `[]`), возвращает ровно этот список;
+    /// - для ненастроенного слота `[LOOP]` (`.execution`) у резидентного саб-агента динамически наследует цепочку `[MA]` (сначала выделенный `.execution`, иначе `.thinking`, иначе авто-цепочку);
+    /// - для всех остальных ненастроенных модулей возвращает `defaultAutomaticModelIDs(for: module)`.
     public func explicitModelIDs(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [UUID] {
         if let customIDs = customConfiguredModelIDs(for: actorTag, module: module) {
             return customIDs
+        }
+        if actorTag.isSubAgent && module == .execution {
+            let mainCustomExec = customConfiguredModelIDs(for: .mainAgent, module: .execution) ?? []
+            let hasDedicatedMainExecution = !mainCustomExec.isEmpty || hasProfileModels(for: .execution)
+            if hasDedicatedMainExecution {
+                let mainExecIDs = explicitModelIDs(for: .mainAgent, module: .execution)
+                if !mainExecIDs.isEmpty {
+                    return mainExecIDs
+                }
+            }
+            let mainThinkingIDs = explicitModelIDs(for: .mainAgent, module: .thinking)
+            if !mainThinkingIDs.isEmpty {
+                return mainThinkingIDs
+            }
         }
         return defaultAutomaticModelIDs(for: module)
     }

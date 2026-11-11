@@ -42,7 +42,7 @@ public final class PromptComposerViewModel {
     @ObservationIgnored private var preserveCaretOnNextTextSet: Bool = false
 
     /// Опциональный колбэк, вызываемый при любом изменении черновика текста промпта для сохранения в слепок чата (`AC-3`).
-    public var onPromptTextChanged: ((String) -> Void)?
+    @ObservationIgnored public var onPromptTextChanged: ((String) -> Void)?
 
     /// Доступные в текущей рабочей области Slash-команды (`SystemHarness` [SYS] + активные `SKILL.md` [SKILL] — `AC-1..AC-3`).
     public var availableSlashCommands: [SlashCommandDescriptor] = [] {
@@ -55,7 +55,7 @@ public final class PromptComposerViewModel {
     public var activeStickySlashMode: SessionStickySlashMode? = nil
 
     /// Опциональный колбэк снятия активного липкого режима пользователем (`×`).
-    public var onDismissStickySlashMode: (() -> Void)?
+    @ObservationIgnored public var onDismissStickySlashMode: (() -> Void)?
 
     /// Индекс выбранного элемента в палитре автодополнения `/`.
     public private(set) var selectedSlashCommandIndex: Int = 0
@@ -88,13 +88,13 @@ public final class PromptComposerViewModel {
     public var isGeneratingResponse: Bool = false
 
     /// Опциональный колбэк, вызываемый при отправке непустого промпта или промпта с вложениями.
-    public var onSubmitPrompt: ((String) -> Void)?
+    @ObservationIgnored public var onSubmitPrompt: ((String) -> Void)?
 
     /// Опциональный колбэк, вызываемый при нажатии кнопки мгновенной остановки генерации (`Stop` — `AC-3`).
-    public var onStopRequested: (() -> Void)?
+    @ObservationIgnored public var onStopRequested: (() -> Void)?
 
     /// Опциональный колбэк, вызываемый при нажатии кнопки голосового ввода.
-    public var onVoiceInputTriggered: (() -> Void)?
+    @ObservationIgnored public var onVoiceInputTriggered: (() -> Void)?
 
     /// Показывает, активна ли кнопка отправки (активна, когда в поле есть непробельный символ или прикреплено вложение, и не идёт генерация ответа).
     public var canSendPrompt: Bool {

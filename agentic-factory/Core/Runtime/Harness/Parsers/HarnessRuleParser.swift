@@ -11,9 +11,7 @@ import Foundation
 nonisolated public enum HarnessRuleParser: Sendable {
     /// Оценивает количество токенов для произвольной текстовой строки (`max(1, (utf8Count + 3) / 4)`).
     public static func estimateTokens(for text: String) -> Int {
-        let byteCount = text.utf8.count
-        guard byteCount > 0 else { return 0 }
-        return max(HarnessTokens.minEstimatedTokens, (byteCount + HarnessTokens.charsPerTokenEstimate - 1) / HarnessTokens.charsPerTokenEstimate)
+        HarnessTokens.estimateTokens(for: text)
     }
 
     /// Оценивает количество токенов по известному размеру UTF-8 байтов (`max(1, (bytes + 3) / 4)`).

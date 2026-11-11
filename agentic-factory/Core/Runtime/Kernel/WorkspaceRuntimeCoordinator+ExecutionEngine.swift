@@ -7,16 +7,6 @@
 
 import Foundation
 
-/// Потокобезопасный счётчик индекса шага LLM внутри активного хода (`1, 2, 3...`).
-private actor TurnStepIndexCounter {
-    private var current: Int = 0
-
-    func next() -> Int {
-        current += 1
-        return current
-    }
-}
-
 /// Унифицированный набор колбэков когнитивного хода, общий для режимов `Loop Engineering` и `Graph Engineering` (`100% DRY`).
 private struct AgentTurnExecutionCallbacks: Sendable {
     let onActiveModuleChanged: @MainActor @Sendable (AgentModelModuleKind) -> Void
@@ -46,7 +36,7 @@ extension WorkspaceRuntimeCoordinator {
         activeRunningTurn: AgentTelemetryTurnSummary
     ) -> AgentTurnExecutionCallbacks {
         let runtimeKernel = kernel
-        let stepCounter = TurnStepIndexCounter()
+        let stepCounter = NonisolatedStepIndexCounter()
         return AgentTurnExecutionCallbacks(
             onActiveModuleChanged: { [weak self] activeModule in
                 self?.onActiveCognitiveModuleChanged?(actorTag, activeModule)
@@ -96,7 +86,7 @@ extension WorkspaceRuntimeCoordinator {
                 )
             },
             onStepTelemetryEmitted: { [weak self] report in
-                let stepIdx = await stepCounter.next()
+                let stepIdx = stepCounter.next()
                 let record = AgentTelemetryStepRecord(
                     projectID: projectID,
                     projectName: projectName,
@@ -356,7 +346,7 @@ extension WorkspaceRuntimeCoordinator {
                     )
                 },
                 onCancelledFallback: {
-                    .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice)
+                    .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice)
                 }
             )
             outcome = result.value
@@ -429,7 +419,7 @@ extension WorkspaceRuntimeCoordinator {
                     )
                 },
                 onCancelledFallback: {
-                    .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice)
+                    .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice)
                 }
             )
             outcome = result.value

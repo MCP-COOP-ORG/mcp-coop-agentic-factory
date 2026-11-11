@@ -42,12 +42,13 @@ struct InfoTileTopAccessoryView: View {
     @ViewBuilder
     private func subagentLifecycleAccessory(_ state: SubagentLifecycleState) -> some View {
         let metrics = theme.dimensions.tile
+        let color = state.accentColor(in: theme)
         Group {
             switch state {
-            case .sleeping:
-                Image(systemName: AppSymbols.subagentSleeping)
+            case .sleeping, .stopped:
+                Image(systemName: state.controlCardLeadingSymbol)
                     .font(theme.typography.tileStatusGlyph)
-                    .foregroundStyle(theme.textMuted)
+                    .foregroundStyle(color)
                     .frame(width: metrics.activityRingSize, height: metrics.activityRingSize)
                     .accessibilityIdentifier(accessibilityID)
 
@@ -58,22 +59,15 @@ struct InfoTileTopAccessoryView: View {
                 ZStack {
                     Circle()
                         .stroke(
-                            theme.accentTeal.opacity(AppAnimations.tileActivityIdleRingOpacity),
+                            color.opacity(AppAnimations.tileActivityIdleRingOpacity),
                             lineWidth: metrics.activityRingStrokeWidth
                         )
                     Circle()
-                        .fill(theme.accentTeal)
+                        .fill(color)
                         .frame(width: metrics.activityIdleDotSize, height: metrics.activityIdleDotSize)
                 }
                 .frame(width: metrics.activityRingSize, height: metrics.activityRingSize)
                 .accessibilityIdentifier(accessibilityID)
-
-            case .stopped:
-                Image(systemName: AppSymbols.subagentStopped)
-                    .font(theme.typography.tileStatusGlyph)
-                    .foregroundStyle(theme.textSecondary)
-                    .frame(width: metrics.activityRingSize, height: metrics.activityRingSize)
-                    .accessibilityIdentifier(accessibilityID)
             }
         }
         .help(AppStrings.subagentLifecycleStateTitle(state))

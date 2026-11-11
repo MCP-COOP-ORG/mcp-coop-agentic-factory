@@ -187,20 +187,14 @@ nonisolated public enum BundledSystemHarnessDatasetLoader: Sendable {
             )
             specs.append(spec)
 
-            let rawTemplate = try readText(
-                named: entry.promptTemplateName,
-                ext: markdownExtension,
-                in: directoryURL
-            )
-            promptsByTemplate[entry.promptTemplateName] = SystemHarnessTemplateRenderer.render(
-                rawTemplate,
-                additionalVariables: [
-                    SystemHarnessTokens.agentBadgePlaceholder: actorTag.bracketedBadge,
-                    SystemHarnessTokens.agentRoleTitlePlaceholder: entry.displayName,
-                    SystemHarnessTokens.subagentDescriptionPlaceholder: renderedDescription,
-                    SystemHarnessTokens.maxReActIterationsPlaceholder: String(spec.maxReActIterations)
-                ]
-            )
+            if promptsByTemplate[entry.promptTemplateName] == nil {
+                let rawTemplate = try readText(
+                    named: entry.promptTemplateName,
+                    ext: markdownExtension,
+                    in: directoryURL
+                )
+                promptsByTemplate[entry.promptTemplateName] = SystemHarnessTemplateRenderer.render(rawTemplate)
+            }
         }
 
         return (specs, promptsByTemplate)

@@ -98,12 +98,19 @@ public struct WorkspaceTopAreaView: View {
                             ),
                             arrowEdge: .bottom
                         ) { moduleKind in
+                            let isSubagentLoop = viewModel.selectedAgent.isSubAgent && moduleKind == .execution
                             WorkspaceModelModulePopoverView(
                                 module: moduleKind,
                                 models: viewModel.modelCatalogConfiguration.sortedModelsForModulePopover(
                                     for: viewModel.selectedAgent,
                                     module: moduleKind
                                 ),
+                                headerBadgeOverride: isSubagentLoop
+                                    ? InfoTileSyntaxTokens.formatBracketedCode(WorkspaceSampleTileCatalog.defaultSubagentLoopCodeBadge)
+                                    : nil,
+                                headerTitleOverride: isSubagentLoop
+                                    ? AppStrings.workspaceSubagentLoopModelTitle
+                                    : nil,
                                 shouldShowDefaultBadge: { model in
                                     viewModel.modelCatalogConfiguration.shouldDisplayDefaultBadge(
                                         for: model,

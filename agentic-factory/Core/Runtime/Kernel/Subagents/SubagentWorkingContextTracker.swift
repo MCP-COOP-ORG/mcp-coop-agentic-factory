@@ -243,7 +243,7 @@ nonisolated public final class SubagentWorkingContextTracker: Sendable {
             case .readFile:
                 if let rawPath = args[AgentToolTokens.pathParam] as? String {
                     let normalizedPath = Self.normalizeRelativePath(rawPath, workspaceRootURL: workspaceRootURL)
-                    let tokens = HarnessRuleParser.estimateTokens(for: result.content)
+                    let tokens = HarnessTokens.estimateTokens(for: result.content)
                     entry.upsertTouchedFile(
                         relativePath: normalizedPath,
                         wasModified: false,
@@ -354,43 +354,10 @@ nonisolated public final class SubagentWorkingContextTracker: Sendable {
         }
     }
 
-    // MARK: - Фасад к SubagentMemoryFootprintFormatter (AC-11 / 100% DRY)
-
-    /// Делегирует форматирование `<subagent_memory_footprint>` специализированному `SubagentMemoryFootprintFormatter` (`SRP`).
-    public static func formatMemoryFootprint(
-        roleSpec: SystemHarnessAgentRoleSpec,
-        state: SubagentLifecycleState,
-        snapshot: SubagentWorkingContextSnapshot,
-        isKVCacheWarm: Bool? = nil
-    ) -> String {
-        SubagentMemoryFootprintFormatter.format(
-            roleSpec: roleSpec,
-            state: state,
-            snapshot: snapshot,
-            isKVCacheWarm: isKVCacheWarm
-        )
-    }
-
     // MARK: - Вспомогательные утилиты нормализации путей и оценки токенов
 
     static func normalizeRelativePath(_ rawPath: String, workspaceRootURL: URL?) -> String {
-        var trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        if let workspaceRootURL, trimmed.hasPrefix(SandboxTokens.pathSeparator) {
-            let rootStandard = workspaceRootURL.resolvingSymlinksInPath().standardizedFileURL.path + SandboxTokens.pathSeparator
-            let candidateStandard = URL(fileURLWithPath: trimmed).resolvingSymlinksInPath().standardizedFileURL.path
-            if candidateStandard.hasPrefix(rootStandard) {
-                trimmed = String(candidateStandard.dropFirst(rootStandard.count))
-            }
-        }
-        while trimmed.hasPrefix(AgentCacheTokens.dotSlashPrefix) || trimmed.hasPrefix(AgentCacheTokens.slashPrefix) {
-            if trimmed.hasPrefix(AgentCacheTokens.dotSlashPrefix) {
-                trimmed = String(trimmed.dropFirst(AgentCacheTokens.dotSlashPrefix.count))
-            } else if trimmed.hasPrefix(AgentCacheTokens.slashPrefix) {
-                trimmed = String(trimmed.dropFirst(AgentCacheTokens.slashPrefix.count))
-            }
-        }
-        return trimmed
+        AgentKernel.normalizeCheckpointRelativePath(rawPath, rootURL: workspaceRootURL)
     }
 
     static func estimateDiskOrPayloadFileTokens(
@@ -401,14 +368,14 @@ nonisolated public final class SubagentWorkingContextTracker: Sendable {
         if let workspaceRootURL, !relativePath.isEmpty {
             let fileURL = workspaceRootURL.appendingPathComponent(relativePath)
             if let text = try? String(contentsOf: fileURL, encoding: .utf8) {
-                return HarnessRuleParser.estimateTokens(for: text)
+                return HarnessTokens.estimateTokens(for: text)
             }
         }
         if let content = args[AgentToolTokens.contentParam] as? String {
-            return HarnessRuleParser.estimateTokens(for: content)
+            return HarnessTokens.estimateTokens(for: content)
         }
         if let replacement = args[AgentToolTokens.replacementParam] as? String {
-            return HarnessRuleParser.estimateTokens(for: replacement)
+            return HarnessTokens.estimateTokens(for: replacement)
         }
         return 0
     }

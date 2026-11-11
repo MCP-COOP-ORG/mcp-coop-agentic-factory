@@ -13,14 +13,12 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         static let unknownToolPrefix = "Unsupported or unregistered tool: "
         static let availableToolsInfix = ". Available workspace tools: "
         static let directToolHintSuffix = ". Call these tools directly."
-        static let commaSeparator = ", "
         static let hookBlockedPrefix = "Tool execution blocked by PreToolUse hook: "
         static let defaultBlockReason = "Policy denied tool execution."
         static let contextGraphDisabledError = "Tool 'query_context' is disabled because Context Graph mode is set to Disabled in Settings."
         static let startedVerb = "Invoking"
         static let completedVerb = "Completed"
         static let failedVerb = "Failed"
-        static let maxSummaryLength = 80
     }
 
     private let executorsByName: [String: any AgentToolExecuting]
@@ -80,12 +78,12 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                 .replacingOccurrences(of: AgentToolTokens.newlineString, with: AgentToolTokens.singleSpaceString)
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let combined = objective.isEmpty ? target : "\(target)\(MCPDomainTokens.summaryColonSeparator)\(objective)"
-            return String(combined.prefix(Messages.maxSummaryLength))
+            return String(combined.prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
         }
         if call.toolName == MCPDomainTokens.lazyBridgeToolName,
            let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String,
            let toolName = dict[MCPDomainTokens.lazyBridgeToolNameParam] as? String {
-            return String("\(serverID)\(MCPDomainTokens.summaryColonSeparator)\(toolName)".prefix(Messages.maxSummaryLength))
+            return String("\(serverID)\(MCPDomainTokens.summaryColonSeparator)\(toolName)".prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
         }
         for key in [AgentToolTokens.pathParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam, AgentToolTokens.nodeIDParam] {
             if let value = dict[key] as? String, !value.isEmpty {
@@ -93,7 +91,7 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                     of: AgentToolTokens.newlineString,
                     with: AgentToolTokens.singleSpaceString
                 )
-                return String(singleLine.prefix(Messages.maxSummaryLength))
+                return String(singleLine.prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
             }
         }
         return ""
@@ -111,7 +109,7 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         let canExecuteViaMCP = (directExecutor == nil) && (mcpToolExecutor?.canHandle(toolName: call.toolName) == true)
 
         guard directExecutor != nil || canExecuteViaMCP else {
-            let availableNames = orderedDefinitions.map(\.name).joined(separator: Messages.commaSeparator)
+            let availableNames = orderedDefinitions.map(\.name).joined(separator: HarnessTokens.commaSeparator)
             let errText = "\(Messages.unknownToolPrefix)\(call.toolName)\(Messages.availableToolsInfix)\(availableNames)\(Messages.directToolHintSuffix)"
             logs.append(AgentRuntimeLogRecord(level: .error, actorTag: context.actorTag, message: "\(AgentToolTokens.logToolPrefix) \(errText)"))
             return AgentToolDispatchOutcome(

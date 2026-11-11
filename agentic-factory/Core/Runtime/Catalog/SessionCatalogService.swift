@@ -282,10 +282,7 @@ nonisolated public struct SessionCatalogService: Sendable {
             messagesByAgent[agent] = agentMessages
         }
 
-        let frozenMessages = messagesByAgent
-        return await MainActor.run {
-            frozenMessages
-        }
+        return messagesByAgent
     }
 
     /// Загружает упорядоченную историю диагностических записей лога сессии для вкладки `Inspector -> Logs` (`AC-5`).

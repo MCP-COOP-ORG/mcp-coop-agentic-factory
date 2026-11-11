@@ -13,6 +13,7 @@ import Testing
 struct SystemHarnessTopologyGraphTests {
     private static let mockGraphID = "test.harness.mock.minimal.graph"
     private static let mockMaxIterations = 3
+    private static let expectedExplorerSlug = "explorer"
 
     private struct MockMinimalBlueprint: SystemHarnessBlueprintProtocol, Sendable {
         let id: String = SystemHarnessTopologyGraphTests.mockGraphID
@@ -30,7 +31,7 @@ struct SystemHarnessTopologyGraphTests {
         )
     }
 
-    @Test("AC-4: DefaultOrchestratorHarnessGraph includes all tools, commands and default thinking->execution policy")
+    @Test("AC-4: DeclarativeAgentHarnessGraph for [MA] includes all tools, commands and default thinking->execution policy")
     func orchestratorGraphIncludesAllToolsAndCommands() {
         let provider = DefaultSystemHarnessProvider.shared
         let blueprint = provider.blueprint(for: .mainAgent)
@@ -53,7 +54,7 @@ struct SystemHarnessTopologyGraphTests {
         let actorTag = AgentActorTag.subAgent(index: SystemHarnessTokens.defaultFirstSubAgentIndex)
         let blueprint = provider.blueprint(for: actorTag)
 
-        #expect(blueprint.id == "\(SystemHarnessTokens.declarativeGraphIDPrefix)\(SubagentOrchestrationTokens.explorerRoleSlug)")
+        #expect(blueprint.id == "\(SystemHarnessTokens.declarativeGraphIDPrefix)\(Self.expectedExplorerSlug)")
         #expect(blueprint.allowedToolKinds == [.readFile, .searchCodebase, .queryContext])
         #expect(blueprint.enabledCommandKinds == [.readFile, .searchCodebase, .queryContext])
         #expect(!blueprint.promptNodes.contains(.projectContextGraphIndex))
@@ -63,9 +64,10 @@ struct SystemHarnessTopologyGraphTests {
             #expect(!blueprint.enabledCommandKinds.contains(forbidden))
         }
 
+        let explorerSpec = provider.roleSpec(for: actorTag)
         let explorerPrompt = provider.defaultSystemPrompt(for: actorTag)
         #expect(explorerPrompt.contains(actorTag.bracketedBadge))
-        #expect(explorerPrompt.contains(actorTag.defaultRoleTitle))
+        #expect(explorerPrompt.contains(explorerSpec.displayName))
 
         let fallbackSubagentTag = AgentActorTag.subAgent(index: AgentActorTag.sampleMultiAgentSquad.count)
         let fallbackPrompt = provider.defaultSystemPrompt(for: fallbackSubagentTag)
