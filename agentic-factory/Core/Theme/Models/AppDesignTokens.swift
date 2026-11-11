@@ -227,6 +227,13 @@ nonisolated public enum AppSymbols {
     public static let permissionModeTurbo = "bolt.shield.fill"
     public static let permissionNetworkDomain = "globe"
     public static let permissionDomainDelete = delete
+
+    // MARK: Среда Micro-VM и теневой прогон APFS CoW (Micro-VM & Shadow Dry-Run — AC-7, AC-8)
+    public static let microVMContainer = "cpu"
+    public static let shadowDryRun = "square.on.square.dashed"
+    public static let microVMDownload = "arrow.down.circle"
+    public static let microVMRemove = delete
+    public static let shadowInspectDiff = "doc.text.magnifyingglass"
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)

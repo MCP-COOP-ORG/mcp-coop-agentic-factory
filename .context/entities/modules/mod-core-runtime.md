@@ -92,7 +92,10 @@ source_files:
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+SlashCommands.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+Subagents.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+LocalPermissions.swift"
+  - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+MicroVMShadow.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"
     target: "contract:runtime.local-permissions"
   - type: "IMPLEMENTS"

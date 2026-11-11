@@ -17,7 +17,10 @@ source_files:
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+SlashCommands.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+WorkspaceTrust.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+LocalPermissions.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+MicroVMShadow.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"
     target: "contract:runtime.local-permissions"
   - type: "IMPLEMENTS"

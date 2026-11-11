@@ -51,6 +51,10 @@ public final class WorkspaceRuntimeCoordinator {
     public let atMentionContextResolver: any AtMentionContextResolving
     public let egressProxyService: any SandboxEgressProxying
     public let commandPermissionGate: any CommandPermissionGating
+    public let microVMImageStore: any MicroVMImageStoring
+    public let microVMStandbyPool: any MicroVMStandbyPooling
+    public let sandboxTierRouter: any SandboxTierRouting
+    public let shadowDryRunService: any ShadowWorkspaceDryRunning
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -234,6 +238,26 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк уведомления об изменении локального режима разрешений для селектора в `PromptAccessoryBarView` (`AC-1`, `AC-8`).
     public var onLocalPermissionModeDidChange: ((AgentLocalPermissionMode) -> Void)?
 
+    /// Персистентная политика гибридной маршрутизации песочницы (`Seatbelt` vs `Micro-VM` — `con-runtime-microvm-shadow AC-5`, `AC-7`).
+    public internal(set) var sandboxRoutingPolicy: SandboxRoutingPolicy = .defaultValue
+
+    /// Текущий статус локального гостевого рантайма `Micro-VM` (`Not Installed` / `Downloading` / `Ready` / `Failed` — `AC-1`, `AC-7`).
+    public internal(set) var microVMRuntimeStatus: MicroVMRuntimeStatus = .notInstalled
+
+    /// Ожидающая подтверждения пользователем файловая дельта теневого прогона APFS CoW (`Apply` / `Discard` / `View Diff` — `AC-6`, `AC-8`).
+    public internal(set) var pendingShadowExecutionDelta: ShadowExecutionDelta?
+
+    /// Колбэк синхронизации выбранной политики маршрутизации песочницы с `Settings -> Execution & Security` (`AC-7`).
+    public var onSandboxRoutingPolicyDidChange: ((SandboxRoutingPolicy) -> Void)?
+
+    /// Колбэк реактивного обновления статуса и прогресса загрузки образа `Micro-VM` в `Settings` (`AC-1`, `AC-7`).
+    public var onMicroVMStatusDidChange: ((MicroVMRuntimeStatus) -> Void)?
+
+    /// Колбэк отображения или скрытия баннера ревью теневой файловой дельты в `Workspace` (`AC-8`).
+    public var onPendingShadowDeltaDidChange: ((ShadowExecutionDelta?) -> Void)?
+
+    var microVMStatusObservationTask: Task<Void, Never>?
+
     var activeEscalationContinuation: (id: UUID, continuation: CheckedContinuation<AgentEscalationResolution, Never>)?
     var queuedEscalationRequests: [(request: MCPUserEscalationRequest, continuation: CheckedContinuation<AgentEscalationResolution, Never>)] = []
     private var processedEventIDs: Set<UUID> = []
@@ -265,6 +289,10 @@ public final class WorkspaceRuntimeCoordinator {
         toolDispatcher: (any AgentToolDispatching)? = nil,
         egressProxyService: (any SandboxEgressProxying)? = nil,
         commandPermissionGate: (any CommandPermissionGating)? = nil,
+        microVMImageStore: (any MicroVMImageStoring)? = nil,
+        microVMStandbyPool: (any MicroVMStandbyPooling)? = nil,
+        sandboxTierRouter: (any SandboxTierRouting)? = nil,
+        shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
         diffProvider: any WorkspaceFileDiffProviding = WorkspaceFileDiffProvider(),
@@ -290,7 +318,18 @@ public final class WorkspaceRuntimeCoordinator {
         let resolvedCancellationRegistry = AgentTurnCancellationRegistry()
         let resolvedWorkingContextTracker = SubagentWorkingContextTracker()
         let coordinatorBox = WeakWorkspaceCoordinatorBox()
+        let resolvedProfileStore: any AppProfileStoring = profileStore ?? AppProfileStore.shared
         let resolvedEgressProxyService: any SandboxEgressProxying = egressProxyService ?? SandboxEgressProxyService()
+        let resolvedMicroVMImageStore: any MicroVMImageStoring = microVMImageStore ?? MicroVMImageStore.shared
+        let resolvedMicroVMStandbyPool: any MicroVMStandbyPooling = microVMStandbyPool ?? MicroVMStandbyPool.shared
+        let resolvedTierRouter: any SandboxTierRouting = sandboxTierRouter ?? SandboxTierRouter()
+        let resolvedShadowDryRunService: any ShadowWorkspaceDryRunning = shadowDryRunService ?? ShadowWorkspaceDryRunService.shared
+        let resolvedSandboxExecutor = SandboxProcessRunner(
+            microVMBackend: MicroVMSandboxBackend(
+                imageStore: resolvedMicroVMImageStore,
+                standbyPool: resolvedMicroVMStandbyPool
+            )
+        )
         let resolvedPermissionGate: any CommandPermissionGating = commandPermissionGate ?? Self.makeDefaultCommandPermissionGate(
             box: coordinatorBox,
             keychainStore: resolvedKeychainStore,
@@ -302,6 +341,21 @@ public final class WorkspaceRuntimeCoordinator {
                 return nil
             }
             return await coordinator.ensureEgressProxyEndpoint()
+        }
+        let routingContextProvider: RunCommandToolExecutor.RoutingContextProvider = { [resolvedMicroVMImageStore] in
+            let policy = await MainActor.run {
+                coordinatorBox.coordinator?.sandboxRoutingPolicy ?? .defaultValue
+            }
+            let isReady = await resolvedMicroVMImageStore.currentStatus().isReady
+            return (policy, isReady)
+        }
+        let shadowStagedHandler: RunCommandToolExecutor.ShadowDeltaHandler = { delta in
+            guard let coordinator = await MainActor.run(body: { coordinatorBox.coordinator }) else { return }
+            await coordinator.stagePendingShadowDelta(delta)
+        }
+        let shadowAutoCommittedHandler: RunCommandToolExecutor.ShadowDeltaHandler = { delta in
+            guard let coordinator = await MainActor.run(body: { coordinatorBox.coordinator }) else { return }
+            await coordinator.handleAutoCommittedShadowDelta(delta)
         }
 
         let resolvedToolDispatcher: any AgentToolDispatching
@@ -334,7 +388,13 @@ public final class WorkspaceRuntimeCoordinator {
                 subagentOrchestrator: subagentOrchestrator,
                 systemHarnessProvider: resolvedSystemHarnessProvider,
                 permissionGate: resolvedPermissionGate,
-                egressProxyEndpointProvider: proxyEndpointProvider
+                egressProxyEndpointProvider: proxyEndpointProvider,
+                sandboxExecutor: resolvedSandboxExecutor,
+                tierRouter: resolvedTierRouter,
+                routingContextProvider: routingContextProvider,
+                shadowDryRunService: resolvedShadowDryRunService,
+                onShadowDeltaStaged: shadowStagedHandler,
+                onShadowDeltaAutoCommitted: shadowAutoCommittedHandler
             )
         }
         let resolvedSlashCatalogService = slashCommandCatalogService ?? SlashCommandCatalogService(harnessProvider: resolvedSystemHarnessProvider)
@@ -345,7 +405,7 @@ public final class WorkspaceRuntimeCoordinator {
         )
 
         self.kernel = kernel
-        self.profileStore = profileStore ?? AppProfileStore.shared
+        self.profileStore = resolvedProfileStore
         self.modelCatalogStore = modelCatalogStore
         self.agentCatalogStore = agentCatalogStore
         self.keychainStore = resolvedKeychainStore
@@ -375,6 +435,11 @@ public final class WorkspaceRuntimeCoordinator {
         self.subagentWorkingContextTracker = resolvedWorkingContextTracker
         self.egressProxyService = resolvedEgressProxyService
         self.commandPermissionGate = resolvedPermissionGate
+        self.microVMImageStore = resolvedMicroVMImageStore
+        self.microVMStandbyPool = resolvedMicroVMStandbyPool
+        self.sandboxTierRouter = resolvedTierRouter
+        self.shadowDryRunService = resolvedShadowDryRunService
+        self.sandboxRoutingPolicy = resolvedProfileStore.sandboxRoutingPolicy
         self.llmClient = resolvedLLMClient
         self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
@@ -416,6 +481,7 @@ public final class WorkspaceRuntimeCoordinator {
         kernel.eventBus.registerKnowledgeBaseSink(sink)
         configureMCPEscalationHandlerIfNeeded()
         configureLocalPermissionsAndProxyHandlers(using: coordinatorBox)
+        configureMicroVMAndShadowHandlers()
         recomputeAtMentionCatalogSnapshot()
     }
 
@@ -1782,6 +1848,7 @@ public final class WorkspaceRuntimeCoordinator {
         onActiveStickyModesDidChange?(activeStickyModeByAgent)
         onLocalPermissionModeDidChange?(activeLocalPermissionMode)
         onPendingLearnProposalDidChange?(nil)
+        await clearStalePendingShadowDeltaIfNeeded(for: sessionID)
         refreshActiveSessionHarness()
         notifyAvailableSlashCommandsChanged()
 

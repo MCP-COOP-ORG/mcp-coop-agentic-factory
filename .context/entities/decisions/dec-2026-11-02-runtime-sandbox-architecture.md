@@ -16,6 +16,8 @@ relations:
     target: "contract:runtime.mcp-connectors"
   - type: "EXPOSES"
     target: "contract:runtime.local-permissions"
+  - type: "EXPOSES"
+    target: "contract:runtime.microvm-shadow"
 ---
 
 # Decision Log: Runtime & Sandbox Architecture (`decision:2026-11-02.runtime-sandbox-architecture`)
@@ -55,3 +57,7 @@ relations:
 ### `DEC-2026-11-11-08`: Four-Tier Local Permissions, Context-Free `[DEC]` Command Gate & Loopback Domain Proxy (`OWASP ASI01` / `ASI02` / `ASI05`)
 - **Context:** Coarse binary network rules cannot prevent data exfiltration or Local SSRF/DNS Rebinding from network-enabled tools, while naive regex command allowlists are trivially bypassed via shell subshells/pipes and full-context LLM judges are vulnerable to Indirect Prompt Injection and break KV-cache prefixes if tools change per mode.
 - **Decision:** Introduce `AgentLocalPermissionMode` (`Request Review`, `Default`, `Auto`, `Turbo`), deterministic `ShellCommandRiskAnalyzer` + context-free `.decision` (`[DEC]`) `StatelessCommandSafetyClassifier`, and loopback `SandboxEgressProxyService` (`127.0.0.1:<port>` + `PrivateIPRangeGuard` + domain allowlist escalation) under [[con-runtime-local-permissions]], narrowing Seatbelt network rules to the local proxy port while keeping LLM tool schemas 100% invariant.
+
+### `DEC-2026-11-11-09`: Hybrid `Virtualization.framework` Micro-VM Pool & APFS CoW Shadow Dry-Run (`OWASP ASI05`)
+- **Context:** Untrusted polyglot scripts (`python`, `node`/`npx`, shell pipelines) benefit from hardware hypervisor isolation (`Tier 2`), whereas native Apple builds (`swift`, `xcodebuild`) require host macOS SDKs (`Tier 1`); meanwhile, risky mutating commands in either tier need reversible dry-run inspection before touching the live repository.
+- **Decision:** Implement on-demand `SHA-256`-verified Linux Micro-VM image provisioning (`MicroVMImageStore`), read-only `VirtioFS` + `VirtioSocket` execution with a single-instance warm `MicroVMStandbyPool`, `SandboxTierRouter`, and `Darwin.clonefile`-backed `ShadowWorkspaceDryRunService` (`Inspect Diff` / `Apply` / `Discard`) under [[con-runtime-microvm-shadow]].

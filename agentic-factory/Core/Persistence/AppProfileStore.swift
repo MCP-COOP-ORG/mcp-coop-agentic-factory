@@ -15,6 +15,7 @@ public protocol AppProfileStoring: AnyObject {
     var engineeringMode: AgentEngineeringMode { get set }
     var contextGraphMode: AgentContextGraphMode { get set }
     var apiRateLimitMode: AgentAPIRateLimitMode { get set }
+    var sandboxRoutingPolicy: SandboxRoutingPolicy { get set }
     var trustedHookDigests: Set<String> { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
@@ -44,6 +45,11 @@ public extension AppProfileStoring {
         get { .unlimited }
         set {}
     }
+
+    var sandboxRoutingPolicy: SandboxRoutingPolicy {
+        get { .autoHybrid }
+        set {}
+    }
 }
 
 /// Универсальное хранилище настроек профиля приложения поверх `UserDefaults`.
@@ -60,6 +66,7 @@ public final class AppProfileStore: AppProfileStoring {
         case engineeringMode = "app.profile.engineeringMode"
         case contextGraphMode = "app.profile.contextGraphMode"
         case apiRateLimitMode = "app.profile.apiRateLimitMode"
+        case sandboxRoutingPolicy = "app.profile.sandboxRoutingPolicy"
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
@@ -100,6 +107,12 @@ public final class AppProfileStore: AppProfileStoring {
     public var apiRateLimitMode: AgentAPIRateLimitMode {
         get { value(forKey: .apiRateLimitMode, default: .unlimited) }
         set { setValue(newValue, forKey: .apiRateLimitMode) }
+    }
+
+    /// Политика гибридной маршрутизации команд между `Seatbelt` и `Micro-VM` (по умолчанию `.autoHybrid` — `AC-5`, `AC-7`).
+    public var sandboxRoutingPolicy: SandboxRoutingPolicy {
+        get { value(forKey: .sandboxRoutingPolicy, default: .autoHybrid) }
+        set { setValue(newValue, forKey: .sandboxRoutingPolicy) }
     }
 
     /// Реестр доверенных SHA-256 дайджестов внешних скриптов хуков (`AC-9`).

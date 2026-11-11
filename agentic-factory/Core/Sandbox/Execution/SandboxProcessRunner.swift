@@ -9,16 +9,6 @@ import Darwin
 import Foundation
 import Synchronization
 
-/// Адаптер второго контура изоляции (`Micro-VM / Virtualization.framework`), возвращающий типизированную ошибку до подключения OCI-образа (`AC-5`).
-nonisolated public struct MicroVMSandboxBackend: SandboxExecuting, Sendable {
-    public static let runtimeUnavailableReason = "Micro-VM OCI container image is not attached on this host."
-    public init() {}
-
-    public func execute(command: SandboxCommandSpec, authority: WorkspaceAuthority) async throws(SandboxExecutionError) -> SandboxExecutionResult {
-        throw .microVMRuntimeUnavailable(reason: Self.runtimeUnavailableReason)
-    }
-}
-
 /// Основной исполнитель команд внутри `Seatbelt`-песочницы со стерильным `Clean ENV` и контролем границ рабочей директории (`AC-5`, `AC-6`).
 nonisolated public struct SandboxProcessRunner: SandboxExecuting, Sendable {
     private struct CaptureState {
@@ -58,7 +48,11 @@ nonisolated public struct SandboxProcessRunner: SandboxExecuting, Sendable {
         egressProxyEndpoint overrideProxyEndpoint: SandboxEgressProxyEndpoint?
     ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
         if command.tier == .microVMContainer {
-            return try await microVMBackend.execute(command: command, authority: authority)
+            return try await microVMBackend.execute(
+                command: command,
+                authority: authority,
+                egressProxyEndpoint: overrideProxyEndpoint ?? egressProxyEndpoint
+            )
         }
         guard FileManager.default.isExecutableFile(atPath: command.executablePath) else {
             throw .executableNotFound(path: command.executablePath)

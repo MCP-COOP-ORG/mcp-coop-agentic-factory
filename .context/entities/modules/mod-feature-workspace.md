@@ -27,6 +27,7 @@ source_files:
   - "agentic-factory/Features/Workspace/Components/WorkspaceMCPEscalationBannerView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceLearnProposalBannerView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceTrustBannerView.swift"
+  - "agentic-factory/Features/Workspace/Components/WorkspaceShadowRunReviewBannerView.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+AtMentions.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+MCPConnectors.swift"
@@ -34,6 +35,8 @@ source_files:
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+Subagents.swift"
   - "agentic-factory/Features/Workspace/Views/WorkspaceView.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"
     target: "contract:runtime.local-permissions"
   - type: "IMPLEMENTS"

@@ -6581,6 +6581,384 @@
           }
         }
       }
+    },
+    "settings.sandbox.cardTitle": {
+      "comment": "Section card header for Sandbox & Micro-VM Runtime in General Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sandbox & Micro-VM Runtime"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Песочница и среда Micro-VM"
+          }
+        }
+      }
+    },
+    "settings.sandbox.cardSubtitle": {
+      "comment": "Explanatory subtitle inside the Sandbox & Micro-VM Runtime card in General Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hybrid command isolation across native macOS Seatbelt and hardware-isolated Linux Micro-VM with APFS Copy-on-Write shadow dry-runs."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гибридная изоляция команд между нативным macOS Seatbelt и аппаратной Linux Micro-VM с теневым прогоном APFS Copy-on-Write."
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.label": {
+      "comment": "Row label for the Sandbox Routing Policy picker in General Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routing Policy"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Политика маршрутизации"
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.autoHybrid.title": {
+      "comment": "Title for Auto Hybrid sandbox routing policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto Hybrid"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авто-гибрид"
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.seatbeltOnly.title": {
+      "comment": "Title for Seatbelt Only sandbox routing policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seatbelt Only"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только Seatbelt"
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.preferMicroVM.title": {
+      "comment": "Title for Prefer Micro-VM sandbox routing policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer Micro-VM"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпочитать Micro-VM"
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.autoHybrid.description": {
+      "comment": "Short description for Auto Hybrid sandbox routing policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs native macOS SDK toolchains in Seatbelt and isolates Python, Node, and shell scripts in Micro-VM when installed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запускает нативные тулчейны macOS SDK в Seatbelt и изолирует Python, Node и скрипты в Micro-VM при наличии образа."
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.seatbeltOnly.description": {
+      "comment": "Short description for Seatbelt Only sandbox routing policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executes all terminal commands inside the native macOS Seatbelt sandbox without booting Micro-VM."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполняет все терминальные команды внутри нативной песочницы macOS Seatbelt без запуска Micro-VM."
+          }
+        }
+      }
+    },
+    "settings.sandbox.routingPolicy.preferMicroVM.description": {
+      "comment": "Short description for Prefer Micro-VM sandbox routing policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routes commands to Micro-VM (except macOS SDK toolchains) and fails closed if the guest image is not installed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Направляет команды в Micro-VM (кроме тулчейнов macOS SDK) с жёстким отказом при отсутствии гостевого образа."
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.rowTitle": {
+      "comment": "Row label for the Linux Micro-VM guest image lifecycle controls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linux Micro-VM Guest Image"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гостевой образ Linux Micro-VM"
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.status.notInstalled": {
+      "comment": "Status badge when Micro-VM guest image is not installed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Installed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не установлен"
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.status.downloadingFormat": {
+      "comment": "Status badge showing Micro-VM download progress percentage",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %d%%"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка %d%%"
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.status.readyFormat": {
+      "comment": "Status badge when Micro-VM image is verified and ready with size in MB",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready (%d MB)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готов (%d МБ)"
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.status.error": {
+      "comment": "Status badge when Micro-VM image download or verification failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.downloadButton": {
+      "comment": "Button initiating on-demand download of the Micro-VM runtime image",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download Runtime"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать среду"
+          }
+        }
+      }
+    },
+    "settings.sandbox.microVM.removeButton": {
+      "comment": "Button deleting the installed Micro-VM guest image from disk",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Image"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить образ"
+          }
+        }
+      }
+    },
+    "workspace.shadowRun.bannerTitle": {
+      "comment": "Header title for the APFS Copy-on-Write shadow dry-run review banner in Workspace",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadow Dry-Run Review"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка теневого прогона"
+          }
+        }
+      }
+    },
+    "workspace.shadowRun.deltaSummaryFormat": {
+      "comment": "Formatted file delta counter (+created, ~modified, -deleted) in the shadow dry-run review banner",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%d created, ~%d modified, -%d deleted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%d создано, ~%d изменено, -%d удалено"
+          }
+        }
+      }
+    },
+    "workspace.shadowRun.inspectDiffButton": {
+      "comment": "Button opening the multi-file diff viewer for staged shadow dry-run changes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect Diff"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смотреть дифф"
+          }
+        }
+      }
+    },
+    "workspace.shadowRun.discardButton": {
+      "comment": "Button discarding staged shadow dry-run workspace without modifying live files",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отклонить"
+          }
+        }
+      }
+    },
+    "workspace.shadowRun.applyButton": {
+      "comment": "Button committing staged shadow dry-run changes into the live workspace",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply Changes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

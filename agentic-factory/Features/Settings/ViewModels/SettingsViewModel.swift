@@ -17,6 +17,12 @@ public final class SettingsViewModel {
     /// Активный раздел настроек (по умолчанию `.general` — первый пункт подгруппы `Settings`).
     public var selectedSection: SettingsSection
 
+    /// Текущая политика гибридной маршрутизации песочницы (`Seatbelt` vs `Micro-VM` — `AC-7`).
+    public var sandboxRoutingPolicy: SandboxRoutingPolicy
+
+    /// Живой статус локального гостевого образа `Micro-VM` (`AC-1`, `AC-7`).
+    public var microVMRuntimeStatus: MicroVMRuntimeStatus
+
     /// Зарегистрированные папки проектов для динамического отображения в подгруппе `Projects` (`AC-8`, `AC-13`).
     public var projects: [ProjectResourceConfig] {
         didSet {
@@ -42,10 +48,14 @@ public final class SettingsViewModel {
 
     public init(
         initialSection: SettingsSection = .general,
-        projects: [ProjectResourceConfig] = []
+        projects: [ProjectResourceConfig] = [],
+        sandboxRoutingPolicy: SandboxRoutingPolicy = .autoHybrid,
+        microVMRuntimeStatus: MicroVMRuntimeStatus = .notInstalled
     ) {
         self.selectedSection = initialSection
         self.projects = projects
+        self.sandboxRoutingPolicy = sandboxRoutingPolicy
+        self.microVMRuntimeStatus = microVMRuntimeStatus
     }
 
     /// Переключает активный раздел настроек с плавной анимацией.

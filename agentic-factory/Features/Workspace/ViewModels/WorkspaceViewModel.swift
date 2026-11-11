@@ -158,6 +158,13 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public internal(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
     @ObservationIgnored public var onSelectLocalPermissionMode: ((AgentLocalPermissionMode) -> Void)?
 
+    // MARK: - Теневой прогон APFS CoW и баннер ревью файловой дельты (con-runtime-microvm-shadow AC-8)
+
+    public internal(set) var pendingShadowExecutionDelta: ShadowExecutionDelta? = nil
+    @ObservationIgnored public var onInspectShadowDiffRequested: (() -> Void)?
+    @ObservationIgnored public var onDiscardShadowRunRequested: (() -> Void)?
+    @ObservationIgnored public var onConfirmApplyShadowRunRequested: (() -> Void)?
+
     // MARK: - Подсистема Slash-команд, Sticky Read-Only и предложений /learn (AC-1..AC-11)
 
     public internal(set) var activeStickyModeByAgent: [String: SessionStickySlashMode] = [:]
@@ -777,6 +784,33 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public func requestOpenModelsSettingsFromPopover() {
         activeModelPopoverModule = nil
         onOpenModelsSettingsRequested?()
+    }
+
+    // MARK: - Управление баннером ревью теневого прогона APFS CoW (con-runtime-microvm-shadow AC-8)
+
+    /// Синхронизирует ожидающую подтверждения файловую дельту теневого прогона с `WorkspaceRuntimeCoordinator` (`AC-8`).
+    public func applyPendingShadowDelta(_ delta: ShadowExecutionDelta?) {
+        pendingShadowExecutionDelta = delta
+    }
+
+    /// Запрашивает открытие модального мультифайлового просмотрщика диффа `AgentDiffViewerModalView` для ожидающей теневой дельты (`AC-8`).
+    public func inspectPendingShadowDiff() {
+        guard pendingShadowExecutionDelta != nil else { return }
+        onInspectShadowDiffRequested?()
+    }
+
+    /// Отклоняет ожидающую теневую дельту и удаляет клон без изменения живых файлов (`AC-8`).
+    public func discardShadowRun() {
+        guard pendingShadowExecutionDelta != nil else { return }
+        pendingShadowExecutionDelta = nil
+        onDiscardShadowRunRequested?()
+    }
+
+    /// Подтверждает атомарное применение ожидающей теневой дельты в живой воркспейс (`AC-8`).
+    public func confirmApplyShadowRun() {
+        guard pendingShadowExecutionDelta != nil else { return }
+        pendingShadowExecutionDelta = nil
+        onConfirmApplyShadowRunRequested?()
     }
 
     // MARK: - Управление селектором ветки, режимом изоляции Worktree и промоушеном Scratch (AC-2, AC-3)

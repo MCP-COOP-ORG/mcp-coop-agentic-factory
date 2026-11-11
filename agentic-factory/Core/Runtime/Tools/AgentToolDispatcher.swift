@@ -33,7 +33,13 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         subagentOrchestrator: (any SubagentOrchestrating)? = nil,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         permissionGate: (any CommandPermissionGating)? = nil,
-        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil
+        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
+        sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
+        tierRouter: (any SandboxTierRouting)? = nil,
+        routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
+        shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
+        onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
+        onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil
     ) {
         var defaultExecutors: [any AgentToolExecuting] = [
             ReadFileToolExecutor(),
@@ -41,8 +47,14 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             EditFileToolExecutor(),
             SearchCodebaseToolExecutor(),
             RunCommandToolExecutor(
+                sandboxExecutor: sandboxExecutor,
                 permissionGate: permissionGate,
-                egressProxyEndpointProvider: egressProxyEndpointProvider
+                egressProxyEndpointProvider: egressProxyEndpointProvider,
+                tierRouter: tierRouter,
+                routingContextProvider: routingContextProvider,
+                shadowDryRunService: shadowDryRunService,
+                onShadowDeltaStaged: onShadowDeltaStaged,
+                onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted
             ),
             QueryContextToolExecutor()
         ]

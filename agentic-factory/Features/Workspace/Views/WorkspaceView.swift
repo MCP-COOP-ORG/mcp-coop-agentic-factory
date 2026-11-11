@@ -139,6 +139,15 @@ public struct WorkspaceView: View {
                                 )
                             }
 
+                            if let shadowDelta = viewModel.pendingShadowExecutionDelta {
+                                WorkspaceShadowRunReviewBannerView(
+                                    delta: shadowDelta,
+                                    onInspectDiff: { viewModel.inspectPendingShadowDiff() },
+                                    onDiscard: { viewModel.discardShadowRun() },
+                                    onApply: { viewModel.confirmApplyShadowRun() }
+                                )
+                            }
+
                             WorkspaceBottomControlBarView(
                                 authority: viewModel.activeWorkspaceAuthority,
                                 availableProjects: viewModel.availableProjects,

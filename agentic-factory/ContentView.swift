@@ -75,6 +75,17 @@ struct ContentView: View {
                     onRemoveProjectAllowedDomain: { projectID, domain in
                         Task { _ = await runtimeCoordinator.removeAllowedNetworkDomain(domain, for: projectID) }
                     },
+                    sandboxRoutingPolicy: runtimeCoordinator.sandboxRoutingPolicy,
+                    microVMRuntimeStatus: runtimeCoordinator.microVMRuntimeStatus,
+                    onSelectSandboxRoutingPolicy: { policy in
+                        runtimeCoordinator.setSandboxRoutingPolicy(policy)
+                    },
+                    onDownloadMicroVMRuntime: {
+                        Task { await runtimeCoordinator.downloadMicroVMRuntime() }
+                    },
+                    onRemoveMicroVMRuntime: {
+                        Task { await runtimeCoordinator.removeMicroVMRuntime() }
+                    },
                     themeManager: themeManager,
                     languageManager: languageManager
                 )
@@ -282,6 +293,9 @@ private struct RootSplitView: View {
         }
         coordinator.onPendingLearnProposalDidChange = { [weak workspaceVM] proposal in
             workspaceVM?.applyPendingLearnProposal(proposal)
+        }
+        coordinator.onPendingShadowDeltaDidChange = { [weak workspaceVM] delta in
+            workspaceVM?.applyPendingShadowDelta(delta)
         }
         coordinator.onAgentTurnMetadataResolved = { [weak workspaceVM] actorTag, eventID, cleanedText, grillQuestion, hasActionablePlan in
             workspaceVM?.applyCompletedTurnSlashMetadata(
@@ -522,6 +536,16 @@ private struct RootSplitView: View {
         workspaceVM.onDismissLearnProposal = { [weak coordinator] in
             coordinator?.dismissPendingLearnProposal()
         }
+        workspaceVM.applyPendingShadowDelta(coordinator.pendingShadowExecutionDelta)
+        workspaceVM.onInspectShadowDiffRequested = {
+            presentShadowDiffViewerModal()
+        }
+        workspaceVM.onDiscardShadowRunRequested = { [weak coordinator] in
+            Task { await coordinator?.discardPendingShadowDelta() }
+        }
+        workspaceVM.onConfirmApplyShadowRunRequested = { [weak coordinator] in
+            Task { _ = await coordinator?.applyPendingShadowDelta() }
+        }
         workspaceVM.onAttachMCPResourceRequested = { [weak coordinator, weak workspaceVM] serverID, uri in
             Task {
                 if let artifact = await coordinator?.attachMCPResourceToActiveSession(serverID: serverID, uri: uri) {
@@ -627,6 +651,50 @@ private struct RootSplitView: View {
 
         showDiffViewer = true
         diffVM.loadInitialFocusedFileDiff()
+    }
+
+    /// Открывает штатный модальный мультифайловый просмотрщик `AgentDiffViewerModalView` для предпросмотра теневой дельты `ShadowExecutionDelta` (`AC-8`).
+    private func presentShadowDiffViewerModal() {
+        guard !showDiffViewer else { return }
+        let coordinator = runtimeCoordinator
+        let diffVM = diffViewerViewModel
+        Task { @MainActor in
+            let preview = await coordinator.buildPendingShadowDiffPreview()
+            let sortedDocuments = preview.changedFiles.compactMap { preview.documentsByPath[$0.relativePath] }
+            guard let firstDoc = sortedDocuments.first else { return }
+
+            diffVM.configure(
+                documents: sortedDocuments,
+                initialFocusedFileID: firstDoc.id,
+                externalIDE: AppProfileStore.shared.externalIDE
+            )
+            diffVM.onLoadFileDiff = { fileItem in
+                preview.documentsByPath[fileItem.relativePath] ?? AgentFileDiffDocument(fileItem: fileItem, segments: [])
+            }
+            diffVM.onDismiss = {
+                showDiffViewer = false
+            }
+            diffVM.onRevertFile = nil
+            diffVM.onRevertAllFiles = { [weak coordinator] in
+                await coordinator?.discardPendingShadowDelta()
+                return true
+            }
+            diffVM.onOpenFileInIDE = { [weak coordinator, systemService] fileItem, ide in
+                guard let fileURL = coordinator?.resolveFileURLForExternalIDE(fileItem) else { return }
+                _ = systemService.openInExternalIDE(targetURL: fileURL, ide: ide)
+            }
+            diffVM.onOpenProjectInIDE = { [weak coordinator, systemService] ide in
+                guard let rootURL = coordinator?.resolveProjectRootURLForExternalIDE(fallbackFiles: preview.changedFiles) else { return }
+                _ = systemService.openInExternalIDE(targetURL: rootURL, ide: ide)
+            }
+            diffVM.onRequestAddIDE = {
+                requestedSettingsSection = .appearance
+                Task { @MainActor in
+                    showSettings = true
+                }
+            }
+            showDiffViewer = true
+        }
     }
 
     private var verticalDivider: some View {

@@ -19,6 +19,8 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let pluginsFolderName = "plugins"
     public static let logsFolderName = "logs"
     public static let sandboxFolderName = "sandbox"
+    public static let vmDirectoryName = "vm"
+    public static let shadowFolderName = "shadow"
     public static let profilesFolderName = "profiles"
     public static let scratchFolderName = "scratch"
     public static let worktreesFolderName = "worktrees"
@@ -288,6 +290,39 @@ nonisolated public enum SandboxTokens: Sendable {
         "com.apple.securityd.xpc"
     ]
 
+    // MARK: - Ресурсы, пути и контрольные суммы контура Micro-VM (AC-1, AC-2, AC-3, AC-4)
+
+    public static let microVMManifestFileName = "runtime-manifest.json"
+    public static let microVMKernelFileName = "vmlinuz"
+    public static let microVMInitramfsFileName = "initramfs.cpio.gz"
+    public static let microVMRootfsFileName = "rootfs.img"
+    public static let microVMOverlaysFolderName = "overlays"
+    public static let microVMOverlayUpperFolderName = "upper"
+    public static let microVMOverlaySnapshotPrefix = "snapshot-"
+    public static let microVMStagingFolderPrefix = ".staging-"
+    public static let microVMDownloadChunkBytes: Int = 65_536
+    public static let microVMStatusStreamBufferCapacity: Int = 32
+    public static let microVMDefaultCPUCount: Int = 2
+    public static let microVMDefaultMemoryBytes: UInt64 = 536_870_912
+    public static let microVMGuestAgentVsockPort: UInt32 = 10_240
+    public static let microVMDefaultIdleTimeoutSeconds: TimeInterval = 300
+    public static let microVMWorkspaceMountTag = "coop_workspace"
+    public static let microVMOverlayUpperMountTag = "coop_overlay_upper"
+    public static let microVMGuestWorkspaceMountPath = "/mnt/workspace"
+    public static let microVMGuestOverlayUpperMountPath = "/mnt/overlay-upper"
+    public static let microVMKernelCommandLine = "console=hvc0 root=/dev/vda ro quiet panic=-1"
+    public static let microVMDispatchQueueLabelPrefix = "com.mcp-coop.sandbox.microvm."
+    public static let microVMFrameHeaderByteCount: Int = 4
+    public static let microVMMaxFramePayloadBytes: Int = 16_777_216
+    public static let microVMSocketPollSliceMilliseconds: Int32 = 50
+    public static let microVMDefaultImageVersion = "2026.11.1-alpine-arm64"
+    public static let microVMDefaultKernelDownloadURLString = "https://releases.mcp-coop.dev/microvm/2026.11.1-alpine-arm64/vmlinuz"
+    public static let microVMDefaultInitramfsDownloadURLString = "https://releases.mcp-coop.dev/microvm/2026.11.1-alpine-arm64/initramfs.cpio.gz"
+    public static let microVMDefaultRootfsDownloadURLString = "https://releases.mcp-coop.dev/microvm/2026.11.1-alpine-arm64/rootfs.img"
+    public static let microVMDefaultKernelExpectedSHA256 = "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069"
+    public static let microVMDefaultInitramfsExpectedSHA256 = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
+    public static let microVMDefaultRootfsExpectedSHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
     // MARK: - Стерильное окружение дочерних процессов (AC-6: Clean ENV)
 
     public static let envKeyPath = "PATH"
@@ -506,6 +541,38 @@ nonisolated public enum SandboxTokens: Sendable {
     ) -> URL {
         sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
             .appendingPathComponent(worktreesFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию хранения образов и манифеста гостевой микро-VM `~/.mcp-coop/sandbox/vm` (`AC-1`).
+    public static func microVMRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(vmDirectoryName, isDirectory: true)
+    }
+
+    /// Возвращает путь к манифесту установленного образа `~/.mcp-coop/sandbox/vm/runtime-manifest.json` (`AC-1`).
+    public static func microVMManifestFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        microVMRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(microVMManifestFileName, isDirectory: false)
+    }
+
+    /// Возвращает директорию эфемерных `OverlayFS`-слоёв тёплого пула `~/.mcp-coop/sandbox/vm/overlays` (`AC-2`, `AC-3`).
+    public static func microVMOverlaysRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        microVMRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(microVMOverlaysFolderName, isDirectory: true)
+    }
+
+    /// Возвращает директорию эфемерных теневых клонов APFS CoW `~/.mcp-coop/sandbox/shadow` (`AC-6`).
+    public static func shadowWorkspacesRootURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(shadowFolderName, isDirectory: true)
     }
 
     /// Возвращает директорию хранения истории сессий `~/.mcp-coop/sessions`.

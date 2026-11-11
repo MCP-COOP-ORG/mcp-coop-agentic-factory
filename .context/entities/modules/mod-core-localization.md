@@ -19,9 +19,12 @@ source_files:
   - "agentic-factory/Core/Localization/Models/AppStrings+SlashCommands.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+WorkspaceTrust.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+LocalPermissions.swift"
+  - "agentic-factory/Core/Localization/Models/AppStrings+MicroVMShadow.swift"
   - "agentic-factory/Localizable.xcstrings"
   - "agentic-factory/Info.plist"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"
     target: "contract:runtime.local-permissions"
   - type: "IMPLEMENTS"

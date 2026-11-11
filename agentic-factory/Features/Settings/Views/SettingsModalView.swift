@@ -25,6 +25,11 @@ struct SettingsModalView: View {
     let onSetProjectTrust: ((UUID, Bool) -> Void)?
     let onAddProjectAllowedDomain: ((UUID, String) -> Void)?
     let onRemoveProjectAllowedDomain: ((UUID, String) -> Void)?
+    let sandboxRoutingPolicy: SandboxRoutingPolicy
+    let microVMRuntimeStatus: MicroVMRuntimeStatus
+    let onSelectSandboxRoutingPolicy: ((SandboxRoutingPolicy) -> Void)?
+    let onDownloadMicroVMRuntime: (() -> Void)?
+    let onRemoveMicroVMRuntime: (() -> Void)?
     let themeManager: ThemeManager
     let languageManager: LanguageManager
 
@@ -48,6 +53,11 @@ struct SettingsModalView: View {
         onSetProjectTrust: ((UUID, Bool) -> Void)? = nil,
         onAddProjectAllowedDomain: ((UUID, String) -> Void)? = nil,
         onRemoveProjectAllowedDomain: ((UUID, String) -> Void)? = nil,
+        sandboxRoutingPolicy: SandboxRoutingPolicy = .autoHybrid,
+        microVMRuntimeStatus: MicroVMRuntimeStatus = .notInstalled,
+        onSelectSandboxRoutingPolicy: ((SandboxRoutingPolicy) -> Void)? = nil,
+        onDownloadMicroVMRuntime: (() -> Void)? = nil,
+        onRemoveMicroVMRuntime: (() -> Void)? = nil,
         themeManager: ThemeManager? = nil,
         languageManager: LanguageManager? = nil
     ) {
@@ -67,9 +77,21 @@ struct SettingsModalView: View {
         self.onSetProjectTrust = onSetProjectTrust
         self.onAddProjectAllowedDomain = onAddProjectAllowedDomain
         self.onRemoveProjectAllowedDomain = onRemoveProjectAllowedDomain
+        self.sandboxRoutingPolicy = sandboxRoutingPolicy
+        self.microVMRuntimeStatus = microVMRuntimeStatus
+        self.onSelectSandboxRoutingPolicy = onSelectSandboxRoutingPolicy
+        self.onDownloadMicroVMRuntime = onDownloadMicroVMRuntime
+        self.onRemoveMicroVMRuntime = onRemoveMicroVMRuntime
         self.themeManager = themeManager ?? .shared
         self.languageManager = languageManager ?? .shared
-        self._viewModel = State(initialValue: SettingsViewModel(initialSection: initialSection, projects: projects))
+        self._viewModel = State(
+            initialValue: SettingsViewModel(
+                initialSection: initialSection,
+                projects: projects,
+                sandboxRoutingPolicy: sandboxRoutingPolicy,
+                microVMRuntimeStatus: microVMRuntimeStatus
+            )
+        )
     }
 
     private var targetWidth: CGFloat {
@@ -100,6 +122,8 @@ struct SettingsModalView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.settingsModal)
         .onChange(of: projects) { _, newProjects in viewModel.projects = newProjects }
         .onChange(of: initialSection) { _, newSection in viewModel.selectSection(newSection) }
+        .onChange(of: sandboxRoutingPolicy) { _, newPolicy in viewModel.sandboxRoutingPolicy = newPolicy }
+        .onChange(of: microVMRuntimeStatus) { _, newStatus in viewModel.microVMRuntimeStatus = newStatus }
     }
 
     private func settingsSidebar(width: CGFloat) -> some View {
@@ -185,8 +209,19 @@ struct SettingsModalView: View {
     @ViewBuilder
     private var sectionContentView: some View {
         switch viewModel.selectedSection {
-        case .general, .conversations:
-            GeneralSettingsView()
+        case .general:
+            GeneralSettingsView(
+                routingPolicy: viewModel.sandboxRoutingPolicy,
+                microVMStatus: viewModel.microVMRuntimeStatus,
+                onSelectRoutingPolicy: { policy in
+                    viewModel.sandboxRoutingPolicy = policy
+                    onSelectSandboxRoutingPolicy?(policy)
+                },
+                onDownloadRuntime: onDownloadMicroVMRuntime,
+                onRemoveRuntime: onRemoveMicroVMRuntime
+            )
+        case .conversations:
+            EmptyView()
         case let .project(project):
             ProjectSettingsView(
                 project: project,
