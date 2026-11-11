@@ -187,4 +187,31 @@ struct InspectorViewModelTests {
         #expect(viewModel.artifactsViewModel.activeCriterion == .plan)
         #expect(!viewModel.artifactsViewModel.isCategoryExpanded(.walkthrough))
     }
+
+    @Test("Emits onTabSelected on manual tab switch, ignores duplicate tab selection, and suppresses callback during snapshot restoration")
+    func onTabSelectedCallbackAndSnapshotSuppression() {
+        let viewModel = InspectorViewModel()
+        var selectedTabs: [InspectorTab] = []
+        viewModel.onTabSelected = { tab in
+            selectedTabs.append(tab)
+        }
+
+        // Повторный клик по уже активной вкладке Logs не должен вызывать колбэк
+        viewModel.selectTab(.logs)
+        #expect(selectedTabs.isEmpty)
+
+        // Переходы Logs -> Changes -> Artifacts -> Changes вызывают колбэк ровно при смене вкладки
+        viewModel.selectTab(.changes)
+        viewModel.selectTab(.changes)
+        viewModel.selectTab(.artifacts)
+        viewModel.selectTab(.changes)
+        #expect(selectedTabs == [.changes, .artifacts, .changes])
+
+        // Восстановление и сброс слепка сессии не должны повторно триггерить onTabSelected
+        let captured = viewModel.makeInspectorSnapshot()
+        let countBeforeRestore = selectedTabs.count
+        viewModel.applyInspectorSnapshot(nil)
+        viewModel.applyInspectorSnapshot(captured)
+        #expect(selectedTabs.count == countBeforeRestore)
+    }
 }

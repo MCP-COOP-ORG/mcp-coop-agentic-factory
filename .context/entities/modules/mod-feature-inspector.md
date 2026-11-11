@@ -5,7 +5,7 @@ title: "Inspector Column Coordinator"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-07"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["inspector-column", "tab-coordinator", "logs-changes-artifacts", "segmented-sort"]
 source_files:
@@ -46,7 +46,7 @@ relations:
 
 ## 2. Key Subsystems & Types
 - **`InspectorTab`** — `CaseIterable` enumeration (`.logs`, `.changes`, `.artifacts`) conforming to `AppSegmentedTabItem` with localized titles and SF Symbols.
-- **`InspectorViewModel`** — `@MainActor @Observable` coordinator holding `SegmentedTabState<InspectorTab>` and owning the lifecycle of the three child tab view models.
+- **`InspectorViewModel`** — `@MainActor @Observable` coordinator holding `SegmentedTabState<InspectorTab>`, owning the lifecycle of the three child tab view models, and emitting `onTabSelected` on manual tab switches (suppressed during snapshot restoration) to trigger live workspace refreshes.
 - **`InspectorView`** — Renders the top `AppSegmentedTabPicker` header bar and hosts the active tab's feature view inside a unified `AppSurfaceCardView` container.
 
 ## 3. Graph Relations

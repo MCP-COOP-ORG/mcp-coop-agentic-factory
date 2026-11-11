@@ -5,7 +5,7 @@ title: "Inspector Changes & Diff Viewer"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-31"
-updated_at: "2026-11-07"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["inspector-changes", "diff-viewer", "sttextview", "unpushed-commits", "hunk-revert"]
 source_files:
@@ -43,12 +43,12 @@ relations:
 
 ## 1. Architectural Responsibility
 - Implements the isolated `Features` module for the second Inspector tab (`Changes`) and the 80%-scaled modal code diff viewer (`DiffViewer/`).
-- Groups live workspace file modifications alphabetically (`A -> Z`) by directory, displaying `A`/`M`/`D` badges, `+N/-M` line counters, and unpushed Git commits.
+- Organizes live workspace file modifications into a compact hierarchical prefix tree (`Compact Folders`) sorted alphabetically (`A -> Z`), displaying `A`/`M`/`D` badges, `+N/-M` line counters, and unpushed Git commits without surfacing empty directories.
 - Starts with `0` mock items in production runtime and bridges AppKit `STTextView` (TextKit 2) to render non-editable, selectable unified diffs with per-hunk revert.
 
 ## 2. Key Subsystems & Types
-- **`AgentChangesViewModel` & `AgentChangesSortCriteria`** — `@MainActor @Observable` view model sorting directory groups and files alphabetically (`A -> Z`), paired with `A`/`M`/`D` sort criteria.
-- **`AgentChangesView` & `AgentChangedFileRowView`** — Renders collapsible directory sections, file rows with Xcode source-control badges and `+N/-M` stats, and the bottom `Unpushed Commits (N)` list.
+- **`AgentChangesViewModel` & `AgentChangesSortCriteria`** — `@MainActor @Observable` view model building `filteredDirectoryTree` (`AgentChangeDirectoryTreeNode`) and sorting branches and files alphabetically (`A -> Z`), paired with `A`/`M`/`D` sort criteria.
+- **`AgentChangesView`, `AgentChangeDirectoryTreeNodeView` & `AgentChangedFileRowView`** — Recursively renders collapsible compact directory subtrees, file rows with Xcode source-control badges and `+N/-M` stats, and the bottom `Unpushed Commits (N)` list.
 - **`AgentDiffViewerModalView` & `AgentDiffFileCardView`** — Modal sheet displaying collapsible per-file diff cards, scroll-to-selected-file targeting, hunk/file revert buttons, and external IDE launch controls.
 - **`AgentDiffViewerViewModel`** — Coordinates unified diff loading (`WorkspaceFileDiffProviding`), hunk/file revert execution (`WorkspaceChangesReverting`), and external IDE opening.
 - **`AgentDiffCodeTextView` & `AgentDiffTextViewThemeAdapter`** — `NSViewRepresentable` wrapper around `STTextView` with gutter line numbers, added/removed line background highlights, and live `ThemePalette` adaptation.

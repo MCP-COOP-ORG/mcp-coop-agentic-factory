@@ -62,6 +62,13 @@ struct AgentChangesViewModelTests {
     private static let secondCommitHash = "eaabeec222222222222222222222222222222222"
     private static let secondCommitSubject = "feat(changes): implement inspector changes"
     private static let expectedTwoCommitsCount = 2
+    private static let featuresRootDirectoryPath = "Features"
+    private static let relativeAgentChangesViewsTitle = "AgentChanges/Views"
+    private static let relativeInspectorViewsTitle = "Inspector/Views"
+    private static let featureRootFileName = "FeatureRegistry.swift"
+    private static let expectedTopLevelTreeCount = 3
+    private static let expectedFeaturesTotalFileCount = 6
+    private static let expectedThreeFilesCount = 3
 
     @Test("Enforces diff line count invariants for Added (+N only), Modified (+N/-M), and Deleted (-M only) files, extracts file extension with dot, and provides clean tooltips")
     func diffLineCountInvariantsExtensionAndTooltips() {
@@ -385,5 +392,101 @@ struct AgentChangesViewModelTests {
         #expect(viewModel.unpushedCommits.isEmpty)
         #expect(!viewModel.isPushingCommits)
         #expect(!viewModel.showsWorkingTreeCleanState)
+    }
+
+    @Test("Builds compact hierarchical directory tree exclusively for changed directories, branches shared prefixes, compacts single chains on filter switch, and wraps root files")
+    func compactHierarchicalDirectoryTreeAndFilterPruning() throws {
+        let emptyVM = AgentChangesViewModel()
+        #expect(emptyVM.filteredDirectoryTree.isEmpty)
+
+        let sampleVM = AgentChangesViewModel(initialFiles: AgentChangesViewModel.defaultSampleFiles())
+        let tree = sampleVM.filteredDirectoryTree
+        #expect(tree.count == Self.expectedTopLevelTreeCount)
+        #expect(tree.map(\.directoryPath) == [
+            Self.testsViewModelsDirectoryPath,
+            Self.coreThemeDirectoryPath,
+            Self.featuresRootDirectoryPath
+        ])
+        #expect(tree.map(\.displayTitle) == [
+            Self.testsViewModelsDirectoryPath,
+            Self.coreThemeDirectoryPath,
+            Self.featuresRootDirectoryPath
+        ])
+
+        // Узел Features разветвляется на AgentChanges/Views и Inspector/Views без собственных файлов в Features
+        let featuresNode = try #require(tree.last)
+        #expect(featuresNode.files.isEmpty)
+        #expect(featuresNode.totalFileCount == Self.expectedFeaturesTotalFileCount)
+        #expect(featuresNode.children.map(\.directoryPath) == [
+            Self.normalizedAddedDirectoryPath,
+            Self.inspectorViewsDirectoryPath
+        ])
+        #expect(featuresNode.children.map(\.displayTitle) == [
+            Self.relativeAgentChangesViewsTitle,
+            Self.relativeInspectorViewsTitle
+        ])
+
+        // Независимое сворачивание родительского и дочернего узлов дерева
+        sampleVM.toggleDirectory(Self.featuresRootDirectoryPath)
+        #expect(!sampleVM.isDirectoryExpanded(Self.featuresRootDirectoryPath))
+        #expect(sampleVM.isDirectoryExpanded(Self.normalizedAddedDirectoryPath))
+
+        // При фильтрации по .added папка Features/Inspector/Views и Core/Theme/Models исчезают (0 пустых папок),
+        // а одиночная ветка внутри Features компактно склеивается в Features/AgentChanges/Views
+        sampleVM.selectCriterion(.added)
+        let addedTree = sampleVM.filteredDirectoryTree
+        #expect(addedTree.map(\.directoryPath) == [
+            Self.testsViewModelsDirectoryPath,
+            Self.normalizedAddedDirectoryPath
+        ])
+        #expect(addedTree.map(\.displayTitle) == [
+            Self.testsViewModelsDirectoryPath,
+            Self.normalizedAddedDirectoryPath
+        ])
+        #expect(addedTree.allSatisfy { $0.children.isEmpty && !$0.files.isEmpty })
+
+        // Смешанный сценарий: файл в корне (.) + файл непосредственно в Features + файл во вложенной Features/Inspector/Views
+        let mixedVM = AgentChangesViewModel(initialFiles: [
+            AgentChangedFileItem(
+                directoryPath: InspectorFileSyntaxTokens.rootDirectoryFallback,
+                fileName: Self.rootReadmeFileName,
+                kind: .modified,
+                addedLines: Self.sampleModifiedAddedLines,
+                deletedLines: Self.sampleModifiedDeletedLines,
+                workspaceRootPath: Self.sampleWorkspaceRootPath
+            ),
+            AgentChangedFileItem(
+                directoryPath: Self.featuresRootDirectoryPath,
+                fileName: Self.featureRootFileName,
+                kind: .added,
+                addedLines: Self.sampleAddedLines,
+                workspaceRootPath: Self.sampleWorkspaceRootPath
+            ),
+            AgentChangedFileItem(
+                directoryPath: Self.inspectorViewsDirectoryPath,
+                fileName: Self.modifiedFileName,
+                kind: .modified,
+                addedLines: Self.sampleModifiedAddedLines,
+                deletedLines: Self.sampleModifiedDeletedLines,
+                workspaceRootPath: Self.sampleWorkspaceRootPath
+            )
+        ])
+        let mixedTree = mixedVM.filteredDirectoryTree
+        #expect(mixedTree.count == Self.singleFileCount)
+
+        let workspaceRootNode = try #require(mixedTree.first)
+        #expect(workspaceRootNode.directoryPath == InspectorFileSyntaxTokens.rootDirectoryFallback)
+        #expect(workspaceRootNode.displayTitle == Self.expectedWorkspaceRootFolderName)
+        #expect(workspaceRootNode.totalFileCount == Self.expectedThreeFilesCount)
+        #expect(workspaceRootNode.files.map(\.fileName) == [Self.rootReadmeFileName])
+        #expect(workspaceRootNode.children.count == Self.singleFileCount)
+
+        // Так как в самой папке Features лежит собственный изменённый файл FeatureRegistry.swift, она не склеивается с Inspector/Views
+        let nestedFeaturesNode = try #require(workspaceRootNode.children.first)
+        #expect(nestedFeaturesNode.directoryPath == Self.featuresRootDirectoryPath)
+        #expect(nestedFeaturesNode.displayTitle == Self.featuresRootDirectoryPath)
+        #expect(nestedFeaturesNode.files.map(\.fileName) == [Self.featureRootFileName])
+        #expect(nestedFeaturesNode.children.map(\.directoryPath) == [Self.inspectorViewsDirectoryPath])
+        #expect(nestedFeaturesNode.children.map(\.displayTitle) == [Self.relativeInspectorViewsTitle])
     }
 }

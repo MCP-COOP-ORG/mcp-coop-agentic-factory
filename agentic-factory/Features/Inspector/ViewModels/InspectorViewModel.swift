@@ -27,6 +27,9 @@ public final class InspectorViewModel {
     /// Колбэк уведомления об изменении состояния инспектора (вкладки, фильтра сортировки или свёрнутых групп) для сохранения в `manifest.json` активного чата (`AC-4`).
     public var onInspectorStateDidChange: ((SessionInspectorSnapshot) -> Void)?
 
+    /// Колбэк явного выбора вкладки инспектора пользователем для реактивной актуализации данных активной вкладки.
+    public var onTabSelected: ((InspectorTab) -> Void)?
+
     /// Упорядоченный список доступных вкладок инспектора.
     public var availableTabs: [InspectorTab] {
         tabState.availableTabs
@@ -51,10 +54,10 @@ public final class InspectorViewModel {
         artifactsViewModel: AgentArtifactsViewModel? = nil,
         onTabSelected: ((InspectorTab) -> Void)? = nil
     ) {
+        self.onTabSelected = onTabSelected
         self.tabState = SegmentedTabState(
             availableTabs: availableTabs,
-            initialTab: initialTab,
-            onTabSelected: onTabSelected
+            initialTab: initialTab
         )
         let resolvedLogsVM = logsViewModel ?? AgentLogsViewModel(pickerConfig: sortPickerConfig)
         let resolvedChangesVM = changesViewModel ?? AgentChangesViewModel(pickerConfig: sortPickerConfig)
@@ -129,6 +132,12 @@ public final class InspectorViewModel {
     }
 
     private func bindChildStateObservation() {
+        tabState.onTabSelected = { [weak self] selected in
+            guard let self, !self.isRestoringSnapshot else {
+                return
+            }
+            self.onTabSelected?(selected)
+        }
         logsViewModel.tabViewModel.onSortStateDidChange = { [weak self] in
             self?.notifyInspectorStateChangedIfNeeded()
         }

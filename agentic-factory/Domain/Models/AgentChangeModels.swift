@@ -28,6 +28,7 @@ nonisolated public enum AgentChangeSyntaxTokens: Sendable {
     public static let diffCountSeparator = "/"
     public static let commitShortHashMaxLength: Int = 7
     public static let commitTooltipSeparator = " — "
+    public static let singleChildCompactionCount: Int = 1
 }
 
 /// Единый доменный контракт любой сущности, обладающей счётчиками добавленных (`+N`) и удалённых (`-M`) строк диффа (`AgentChangedFileItem`, `AgentUnpushedCommitItem` — `100% DRY`).
@@ -266,6 +267,11 @@ nonisolated public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equ
         guard directoryPath == InspectorFileSyntaxTokens.rootDirectoryFallback else {
             return directoryPath
         }
+        return Self.resolveRootDirectoryDisplayTitle(from: files)
+    }
+
+    /// Извлекает имя корневой директории рабочей области из `workspaceRootPath` переданных файлов с фолбэком на `.` (`100% DRY`).
+    public static func resolveRootDirectoryDisplayTitle(from files: [AgentChangedFileItem]) -> String {
         if let rootPath = files.lazy.compactMap(\.workspaceRootPath).first(where: { !$0.isEmpty }) {
             let folderName = (rootPath as NSString).lastPathComponent
             if !folderName.isEmpty,
@@ -274,7 +280,7 @@ nonisolated public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equ
                 return folderName
             }
         }
-        return directoryPath
+        return InspectorFileSyntaxTokens.rootDirectoryFallback
     }
 
     /// Суммарное количество добавленных строк по всем файлам папки.
@@ -293,6 +299,164 @@ nonisolated public struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equ
     ) {
         self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
         self.files = files
+    }
+}
+
+/// Иерархический узел компактного префиксного дерева изменённых папок рабочей области (`Compact Folders`).
+/// Строится строго по непустым путям изменённых файлов: одиночные промежуточные папки без собственных файлов
+/// компактно склеиваются через `/` (например, `Core/Theme/Models`), а общие родительские пакеты разветвляются в поддерево (`Features` -> `AgentChanges/Views`, `Inspector/Views`).
+nonisolated public struct AgentChangeDirectoryTreeNode: Identifiable, Sendable, Equatable, Hashable, Codable {
+    /// Стабильный идентификатор узла, совпадающий с полным нормализованным путём папки от корня рабочей области (`directoryPath`).
+    public var id: String { directoryPath }
+    /// Полный нормализованный относительный путь папки от корня рабочей области (совместим с `SessionInspectorSnapshot.collapsedChangeDirectories`).
+    public let directoryPath: String
+    /// Компактный отображаемый заголовок узла относительно родительской папки дерева.
+    public let displayTitle: String
+    /// Упорядоченные по алфавиту (`A -> Z`) дочерние подпапки с изменёнными файлами.
+    public let children: [AgentChangeDirectoryTreeNode]
+    /// Упорядоченные по алфавиту (`A -> Z`) изменённые файлы, лежащие непосредственно в данной папке.
+    public let files: [AgentChangedFileItem]
+
+    /// Суммарное количество добавленных строк по файлам узла и всех вложенных подпапок.
+    public var totalAddedLines: Int {
+        files.reduce(.zero) { $0 + $1.addedLines } + children.reduce(.zero) { $0 + $1.totalAddedLines }
+    }
+
+    /// Суммарное количество удалённых строк по файлам узла и всех вложенных подпапок.
+    public var totalDeletedLines: Int {
+        files.reduce(.zero) { $0 + $1.deletedLines } + children.reduce(.zero) { $0 + $1.totalDeletedLines }
+    }
+
+    /// Общее количество изменённых файлов в узле и всех его дочерних подпапках.
+    public var totalFileCount: Int {
+        files.count + children.reduce(.zero) { $0 + $1.totalFileCount }
+    }
+
+    public init(
+        directoryPath: String,
+        displayTitle: String,
+        children: [AgentChangeDirectoryTreeNode] = [],
+        files: [AgentChangedFileItem] = []
+    ) {
+        self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
+        self.displayTitle = displayTitle
+        self.children = children
+        self.files = files
+    }
+
+    /// Строит компактное префиксное дерево (`Compact Trie`) исключительно для директорий, содержащих изменённые файлы (`AC-1`).
+    public static func buildTree(from files: [AgentChangedFileItem]) -> [AgentChangeDirectoryTreeNode] {
+        guard !files.isEmpty else {
+            return []
+        }
+
+        let separator = String(InspectorFileSyntaxTokens.pathSeparatorCharacter)
+        let trieRoot = TrieDirectoryNode(segment: "", fullDirectoryPath: "")
+        var rootFiles: [AgentChangedFileItem] = []
+
+        for file in files {
+            guard file.directoryPath != InspectorFileSyntaxTokens.rootDirectoryFallback else {
+                rootFiles.append(file)
+                continue
+            }
+
+            let segments = file.directoryPath
+                .split(separator: InspectorFileSyntaxTokens.pathSeparatorCharacter, omittingEmptySubsequences: true)
+                .map(String.init)
+            guard !segments.isEmpty else {
+                rootFiles.append(file)
+                continue
+            }
+
+            var current = trieRoot
+            var accumulatedPath = ""
+            for segment in segments {
+                accumulatedPath = accumulatedPath.isEmpty ? segment : "\(accumulatedPath)\(separator)\(segment)"
+                current = current.child(for: segment, fullDirectoryPath: accumulatedPath)
+            }
+            current.directFiles.append(file)
+        }
+
+        let sortedTopKeys = trieRoot.childrenBySegment.keys.sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        }
+        let topLevelSubtrees = sortedTopKeys.compactMap { key in
+            trieRoot.childrenBySegment[key].map(buildCompactedNode(from:))
+        }
+
+        guard !rootFiles.isEmpty else {
+            return topLevelSubtrees
+        }
+
+        let sortedRootFiles = sortFilesInDirectory(rootFiles)
+        let rootDisplayTitle = AgentChangeDirectoryGroup.resolveRootDirectoryDisplayTitle(from: files)
+        return [
+            AgentChangeDirectoryTreeNode(
+                directoryPath: InspectorFileSyntaxTokens.rootDirectoryFallback,
+                displayTitle: rootDisplayTitle,
+                children: topLevelSubtrees,
+                files: sortedRootFiles
+            )
+        ]
+    }
+
+    private static func buildCompactedNode(from startNode: TrieDirectoryNode) -> AgentChangeDirectoryTreeNode {
+        let separator = String(InspectorFileSyntaxTokens.pathSeparatorCharacter)
+        var current = startNode
+        var compactedSegments = [startNode.segment]
+
+        while current.directFiles.isEmpty,
+              current.childrenBySegment.count == AgentChangeSyntaxTokens.singleChildCompactionCount,
+              let singleChild = current.childrenBySegment.values.first {
+            current = singleChild
+            compactedSegments.append(singleChild.segment)
+        }
+
+        let sortedChildKeys = current.childrenBySegment.keys.sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        }
+        let childNodes = sortedChildKeys.compactMap { key in
+            current.childrenBySegment[key].map(buildCompactedNode(from:))
+        }
+        let sortedFiles = sortFilesInDirectory(current.directFiles)
+
+        return AgentChangeDirectoryTreeNode(
+            directoryPath: current.fullDirectoryPath,
+            displayTitle: compactedSegments.joined(separator: separator),
+            children: childNodes,
+            files: sortedFiles
+        )
+    }
+
+    private static func sortFilesInDirectory(_ items: [AgentChangedFileItem]) -> [AgentChangedFileItem] {
+        items.sorted { lhs, rhs in
+            let comparison = lhs.fileName.localizedStandardCompare(rhs.fileName)
+            if comparison != .orderedSame {
+                return comparison == .orderedAscending
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+
+    private final class TrieDirectoryNode {
+        let segment: String
+        let fullDirectoryPath: String
+        var childrenBySegment: [String: TrieDirectoryNode] = [:]
+        var directFiles: [AgentChangedFileItem] = []
+
+        init(segment: String, fullDirectoryPath: String) {
+            self.segment = segment
+            self.fullDirectoryPath = fullDirectoryPath
+        }
+
+        func child(for segment: String, fullDirectoryPath: String) -> TrieDirectoryNode {
+            if let existing = childrenBySegment[segment] {
+                return existing
+            }
+            let created = TrieDirectoryNode(segment: segment, fullDirectoryPath: fullDirectoryPath)
+            childrenBySegment[segment] = created
+            return created
+        }
     }
 }
 

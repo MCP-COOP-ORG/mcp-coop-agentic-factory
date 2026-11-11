@@ -10,7 +10,7 @@ import SwiftUI
 /// Корневое представление изолированной фичи отслеживания изменённых файлов ИИ-агента (`Features/AgentChanges`),
 /// встраиваемое во вкладку `Changes` панели инспектора (`InspectorView`).
 /// Использует универсальный `InspectorTabScaffoldView` и общий `InspectorCollapsibleGroupView` (`100% DRY` с `AgentArtifactsView`),
-/// передавая отфильтрованные группы папок `viewModel.filteredGroups` и строки файлов `AgentChangedFileRowView`.
+/// рекурсивно рендеря компактное дерево изменённых папок `viewModel.filteredDirectoryTree` и строки файлов `AgentChangedFileRowView`.
 public struct AgentChangesView: View {
     @Bindable var viewModel: AgentChangesViewModel
 
@@ -54,35 +54,58 @@ public struct AgentChangesView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.inspectorChangesScrollView)
         } else {
             InspectorItemStreamListView(
-                items: viewModel.filteredGroups,
+                items: viewModel.filteredDirectoryTree,
                 scrollFadeState: viewModel.tabViewModel.scrollFadeState,
                 scrollViewAccessibilityID: AppAccessibilityIDs.inspectorChangesScrollView,
                 onScrollFadeChanged: { newState in
                     viewModel.tabViewModel.updateScrollFadeState(newState)
                 }
-            ) { group in
-                let isExpanded = viewModel.isDirectoryExpanded(group.directoryPath)
+            ) { node in
+                AgentChangeDirectoryTreeNodeView(
+                    node: node,
+                    viewModel: viewModel
+                )
+            }
+        }
+    }
+}
 
-                InspectorCollapsibleGroupView(
-                    systemImage: AppSymbols.folder,
-                    title: group.displayTitle,
-                    titleTruncationMode: .middle,
-                    isExpanded: isExpanded,
-                    headerAccessibilityID: viewModel.directoryHeaderAccessibilityID(for: group.directoryPath),
-                    items: group.files,
-                    onToggleExpand: {
-                        viewModel.toggleDirectory(group.directoryPath)
+/// Изолированный рекурсивный узел компактного дерева изменённых папок (`AttributeGraph`-friendly, `100% DRY`).
+/// Рендерит раскрывающуюся папку через `InspectorCollapsibleGroupView` (`8pt` отступ на уровень иерархии),
+/// размещая внутри сначала вложенные подпапки (`A -> Z`), а затем файлы текущей папки (`A -> Z`).
+private struct AgentChangeDirectoryTreeNodeView: View {
+    let node: AgentChangeDirectoryTreeNode
+    let viewModel: AgentChangesViewModel
+
+    var body: some View {
+        let isExpanded = viewModel.isDirectoryExpanded(node.directoryPath)
+
+        InspectorCollapsibleGroupView(
+            systemImage: AppSymbols.folder,
+            title: node.displayTitle,
+            titleTruncationMode: .middle,
+            isExpanded: isExpanded,
+            headerAccessibilityID: viewModel.directoryHeaderAccessibilityID(for: node.directoryPath),
+            onToggleExpand: {
+                viewModel.toggleDirectory(node.directoryPath)
+            }
+        ) {
+            ForEach(node.children) { childNode in
+                AgentChangeDirectoryTreeNodeView(
+                    node: childNode,
+                    viewModel: viewModel
+                )
+            }
+
+            ForEach(node.files) { fileItem in
+                AgentChangedFileRowView(
+                    item: fileItem,
+                    accessibilityID: viewModel.rowAccessibilityID(for: fileItem),
+                    isSelected: viewModel.selectedFileID == fileItem.id,
+                    onSelect: {
+                        viewModel.selectFile(fileItem)
                     }
-                ) { fileItem in
-                    AgentChangedFileRowView(
-                        item: fileItem,
-                        accessibilityID: viewModel.rowAccessibilityID(for: fileItem),
-                        isSelected: viewModel.selectedFileID == fileItem.id,
-                        onSelect: {
-                            viewModel.selectFile(fileItem)
-                        }
-                    )
-                }
+                )
             }
         }
     }

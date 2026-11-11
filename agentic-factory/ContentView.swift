@@ -11,6 +11,9 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Корневое представление приложения, связывающее тему, модальные окна и сплит-навигацию.
 struct ContentView: View {
@@ -169,6 +172,29 @@ private struct RootSplitView: View {
             workspaceViewModel.terminalSessionPool.applyThemeToAll(theme)
         }
         .onAppear(perform: bindRuntimeCoordinator)
+#if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Self.refreshInspectorTab(inspectorViewModel.selectedTab, using: runtimeCoordinator)
+        }
+#endif
+    }
+
+    /// Реактивно актуализирует поток `Changes` или `Artifacts` активной сессии при переключении вкладки инспектора или возврате фокуса окна приложения (`100% DRY`).
+    private static func refreshInspectorTab(
+        _ tab: InspectorTab,
+        using coordinator: WorkspaceRuntimeCoordinator?
+    ) {
+        guard !SandboxTokens.isRunningInUnitTestProcess else {
+            return
+        }
+        switch tab {
+        case .changes:
+            Task { await coordinator?.refreshActiveSessionChanges() }
+        case .artifacts:
+            Task { await coordinator?.refreshActiveSessionArtifacts() }
+        case .logs:
+            break
+        }
     }
 
     /// Связывает `WorkspaceRuntimeCoordinator` с `Inspector`, `SidebarViewModel` и `WorkspaceViewModel` (`AC-1..AC-10`).
@@ -340,6 +366,9 @@ private struct RootSplitView: View {
         }
         inspectorVM.onInspectorStateDidChange = { [weak coordinator] snapshot in
             coordinator?.saveActiveSessionInspectorSnapshot(snapshot)
+        }
+        inspectorVM.onTabSelected = { [weak coordinator] selectedTab in
+            Self.refreshInspectorTab(selectedTab, using: coordinator)
         }
         workspaceVM.onOpenModelsSettingsRequested = {
             requestedSettingsSection = .models

@@ -59,7 +59,7 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
 
     /// Отображать ли в верхней области заглушку чистого рабочего дерева (`Working tree clean`), когда все изменения закоммичены, но внизу есть незапушенные коммиты (`AC-10`).
     public var showsWorkingTreeCleanState: Bool {
-        filteredGroups.isEmpty && !unpushedCommits.isEmpty
+        filteredDirectoryTree.isEmpty && !unpushedCommits.isEmpty
     }
 
     public func normalizeGroupKey(_ rawKey: String) -> String {
@@ -97,6 +97,12 @@ public final class AgentChangesViewModel: InspectorCollapsibleGroupTabViewModelD
                 files: sortedFiles
             )
         }
+    }
+
+    /// Иерархическое компактное дерево изменённых папок рабочей области (`AgentChangeDirectoryTreeNode`),
+    /// включающее только директории с подходящими под активный фильтр файлами (`Compact Folders` — `AC-1`).
+    public var filteredDirectoryTree: [AgentChangeDirectoryTreeNode] {
+        AgentChangeDirectoryTreeNode.buildTree(from: filteredFiles)
     }
 
     public init(
