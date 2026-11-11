@@ -22,6 +22,7 @@ struct SettingsModalView: View {
     let onSaveMCPConnector: ((MCPServerConfigurationDraft, [String: String]) -> Void)?
     let onTestMCPConnector: ((HarnessEntityDescriptor) -> Void)?
     let onDeleteMCPConnector: ((HarnessEntityDescriptor) -> Void)?
+    let onSetProjectTrust: ((UUID, Bool) -> Void)?
     let themeManager: ThemeManager
     let languageManager: LanguageManager
 
@@ -42,6 +43,7 @@ struct SettingsModalView: View {
         onSaveMCPConnector: ((MCPServerConfigurationDraft, [String: String]) -> Void)? = nil,
         onTestMCPConnector: ((HarnessEntityDescriptor) -> Void)? = nil,
         onDeleteMCPConnector: ((HarnessEntityDescriptor) -> Void)? = nil,
+        onSetProjectTrust: ((UUID, Bool) -> Void)? = nil,
         themeManager: ThemeManager? = nil,
         languageManager: LanguageManager? = nil
     ) {
@@ -58,6 +60,7 @@ struct SettingsModalView: View {
         self.onSaveMCPConnector = onSaveMCPConnector
         self.onTestMCPConnector = onTestMCPConnector
         self.onDeleteMCPConnector = onDeleteMCPConnector
+        self.onSetProjectTrust = onSetProjectTrust
         self.themeManager = themeManager ?? .shared
         self.languageManager = languageManager ?? .shared
         self._viewModel = State(initialValue: SettingsViewModel(initialSection: initialSection, projects: projects))
@@ -176,8 +179,15 @@ struct SettingsModalView: View {
     @ViewBuilder
     private var sectionContentView: some View {
         switch viewModel.selectedSection {
-        case .general, .conversations, .project:
+        case .general, .conversations:
             GeneralSettingsView()
+        case let .project(project):
+            ProjectSettingsView(
+                project: project,
+                onSetTrust: { isTrusted in
+                    onSetProjectTrust?(project.id, isTrusted)
+                }
+            )
         case .appearance:
             AppearanceSettingsView(themeManager: themeManager, languageManager: languageManager)
         case .models:

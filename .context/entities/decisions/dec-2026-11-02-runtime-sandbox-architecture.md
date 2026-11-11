@@ -5,9 +5,9 @@ title: "Runtime & Sandbox Architecture"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-08"
+updated_at: "2026-11-11"
 superseded_by: null
-tags: ["agent-kernel", "seatbelt", "worktree-isolation", "hook-sha256", "jsonl-event-store", "cve-2026-48124", "mcp-stdio-sandbox"]
+tags: ["agent-kernel", "seatbelt", "mach-lookup-allowlist", "host-credential-denial", "workspace-trust", "worktree-isolation", "hook-sha256", "jsonl-event-store", "cve-2026-48124", "mcp-stdio-sandbox"]
 source_files: []
 relations:
   - type: "EXPOSES"
@@ -45,3 +45,7 @@ relations:
 ### `DEC-2026-11-08-06`: Scoped MCP Server Seatbelt Policy & Official `swift-sdk` Streaming Transport
 - **Context:** Official `modelcontextprotocol/swift-sdk` clients require long-lived bidirectional `stdin/stdout` streams and outbound network connectivity for API-backed connectors, whereas one-shot bash commands in `SandboxProcessRunner` enforce `(deny network*)` and strip all secret keys in `CleanEnvironmentBuilder`.
 - **Decision:** Introduce `SandboxStreamingProcessChannel` and `.mcpStdioServer(allowedRoots:)` in `SeatbeltProfileBuilder` + `CleanEnvironmentBuilder` under [[con-runtime-mcp-connectors]], allowing outbound network, `MCP Roots`-scoped file access, and Keychain-backed per-server secret injection while maintaining hard denials on `~/.ssh`, `~/.aws`, `.git/hooks`, `.git/config`, `.agents`, and `.env*`.
+
+### `DEC-2026-11-11-07`: Hardened Seatbelt Mach Allowlist, Universal Credential Denials & Workspace Trust Gate (`OWASP ASI01` / `ASI05`)
+- **Context:** Blanket `(allow mach-lookup)` in `SeatbeltProfileBuilder` allowed sandboxed child processes to reach host XPC services (`com.apple.pasteboard.1` via `pbpaste`, `com.apple.coreservices.launchservicesd` via `open`, AppleEvents, and SecurityServer), host credential subpath denials were previously applied only to `.mcpStdioServer`, and opening an untrusted third-party repository immediately parsed local `.mcp.json`, `hooks.json`, and `AGENTS.md`/`SKILL.md` (Indirect Prompt Injection & supply-chain vector).
+- **Decision:** Replace global `(allow mach-lookup)` with a curated `global-name` allowlist + explicit high-risk XPC service denials in `SeatbeltProfileBuilder` (`AC-11`), enforce `ProtectedPathPolicy.hostCredentialHomeSubpaths` read/write denials unconditionally across both `.standardCommand` and `.mcpStdioServer` (`AC-12`), and gate `.local` harness discovery in `WorkspaceHarnessScanner` behind explicit `ProjectResourceConfig.isTrusted` user consent surfaced via `WorkspaceTrustBannerView` ([[mod-feature-workspace]]) and `Settings -> Projects` ([[mod-feature-detail-settings]]) under [[con-runtime-sandbox]] (`AC-13`).

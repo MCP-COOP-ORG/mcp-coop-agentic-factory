@@ -88,7 +88,8 @@ nonisolated public struct ScratchWorkspaceProvider: ScratchWorkspaceProviding, S
             sessionID: authority.sessionID,
             mode: .projectFolder(bookmarkData: bookmarkData, displayPath: targetProjectURL.path),
             rootDirectoryURL: targetProjectURL,
-            capabilities: .defaultProjectCapabilities
+            capabilities: .defaultProjectCapabilities,
+            isWorkspaceTrusted: false
         )
     }
 

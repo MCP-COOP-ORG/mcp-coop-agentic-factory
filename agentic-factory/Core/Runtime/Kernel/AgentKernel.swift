@@ -187,12 +187,16 @@ public actor AgentKernel {
 
         do {
             let rawAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
-            let resolvedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawAuthority)
+            var resolvedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawAuthority)
             let existingManifest = try? await sessionStore.loadManifest(sessionID: resolvedAuthority.sessionID)
-            let resolvedProjectID = persistProjectConfigIfNeeded(
+            let persistedProject = persistProjectConfigIfNeeded(
                 for: resolvedAuthority,
                 preferredProjectID: projectID ?? existingManifest?.projectID
             )
+            if let persistedProject {
+                resolvedAuthority = resolvedAuthority.updatingWorkspaceTrust(persistedProject.isTrusted)
+            }
+            let resolvedProjectID = persistedProject?.id
             let resolvedTitle: String
             if let title {
                 resolvedTitle = title
@@ -650,9 +654,11 @@ public actor AgentKernel {
             targetProjectURL: targetProjectURL,
             bookmarkData: bookmarkData
         )
-        let promotedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawPromotedAuthority)
+        var promotedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawPromotedAuthority)
         _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: currentAuthority)
-        let resolvedProjectID = persistProjectConfigIfNeeded(for: promotedAuthority)
+        let persistedProject = persistProjectConfigIfNeeded(for: promotedAuthority)
+        promotedAuthority = promotedAuthority.updatingWorkspaceTrust(persistedProject?.isTrusted ?? false)
+        let resolvedProjectID = persistedProject?.id
         state = .ready(promotedAuthority)
 
         if var manifest = currentManifest {
@@ -796,7 +802,39 @@ public actor AgentKernel {
         }
     }
 
-    /// Перемещает `Scratch`-сессию (активную или фоновую) в выбранный проект (`Move to Project` — `AC-7`).
+    /// Синхронизирует флаг доверия рабочей области (`isWorkspaceTrusted` — `AC-13`) для активной сессии в состоянии актора и в `manifest.json` на диске.
+    @discardableResult
+    public func setActiveWorkspaceTrust(
+        _ isTrusted: Bool
+    ) async throws -> WorkspaceAuthority? {
+        guard let currentAuthority = state.activeAuthority else {
+            return nil
+        }
+        let updatedAuthority = currentAuthority.updatingWorkspaceTrust(isTrusted)
+        switch state {
+        case .ready:
+            state = .ready(updatedAuthority)
+        case .executingTurn:
+            state = .executingTurn(updatedAuthority)
+        case .uninitialized, .bootstrappingSession, .terminated:
+            return nil
+        }
+
+        if var manifest = currentManifest {
+            manifest.authority = updatedAuthority
+            manifest.updatedAt = Date()
+            try await sessionStore.saveManifest(manifest)
+            currentManifest = manifest
+        } else {
+            _ = try? await updateSessionManifest(sessionID: updatedAuthority.sessionID) { manifest in
+                manifest.authority = updatedAuthority
+                manifest.updatedAt = Date()
+            }
+        }
+        return updatedAuthority
+    }
+
+    /// Перемещает `Scratch`-сессию (активную или фоновую) в выбранный проект (`Move to Project` — `AC-7`, `AC-13`).
     @discardableResult
     public func promoteSessionToProject(
         sessionID: UUID,
@@ -805,8 +843,11 @@ public actor AgentKernel {
         if state.activeAuthority?.sessionID == sessionID,
            state.activeAuthority?.mode.isScratch == true {
             let targetProjectURL = URL(fileURLWithPath: targetProject.rootDirectoryPath, isDirectory: true)
-            _ = try await promoteCurrentScratchSession(to: targetProjectURL)
+            let promotedAuthority = try await promoteCurrentScratchSession(to: targetProjectURL)
+                .updatingWorkspaceTrust(targetProject.isTrusted)
+            state = .ready(promotedAuthority)
             return try await updateSessionManifest(sessionID: sessionID) { manifest in
+                manifest.authority = promotedAuthority
                 manifest.projectID = targetProject.id
                 manifest.updatedAt = Date()
             }
@@ -825,13 +866,13 @@ public actor AgentKernel {
     private func persistProjectConfigIfNeeded(
         for authority: WorkspaceAuthority,
         preferredProjectID: UUID? = nil
-    ) -> UUID? {
+    ) -> ProjectResourceConfig? {
         guard !authority.mode.isScratch else { return nil }
         return try? catalogService.registerOrUpdateProject(
             at: authority.projectRootDirectoryURL,
             preferredID: preferredProjectID ?? authority.sessionID,
             capabilities: authority.capabilities
-        ).id
+        )
     }
 
     private func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {

@@ -15,6 +15,7 @@ source_files:
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+MCPConnectors.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+ModelsRateLimit.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+SlashCommands.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+WorkspaceTrust.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "contract:runtime.at-mentions"

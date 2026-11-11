@@ -26,6 +26,7 @@ source_files:
   - "agentic-factory/Features/Workspace/Components/WorkspaceMCPServerPopoverView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceMCPEscalationBannerView.swift"
   - "agentic-factory/Features/Workspace/Components/WorkspaceLearnProposalBannerView.swift"
+  - "agentic-factory/Features/Workspace/Components/WorkspaceTrustBannerView.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+AtMentions.swift"
   - "agentic-factory/Features/Workspace/ViewModels/WorkspaceViewModel+MCPConnectors.swift"

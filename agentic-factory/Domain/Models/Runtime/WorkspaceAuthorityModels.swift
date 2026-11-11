@@ -2,12 +2,12 @@
 //  WorkspaceAuthorityModels.swift
 //  MCP Coop: Agentic Factory
 //  Domain/Models/Runtime
-//  Чистые доменные модели полномочий рабочей области (WorkspaceAuthority): режим Scratch (0o700) vs папка проекта, гранулярные права (Capabilities), политика защищённых от перезаписи путей (Trust Handoff Protection CVE-2026-48124) и намерение доступа (AC-1, AC-2, AC-3 / Clean Architecture / Sendable / Zero Magic)
+//  Чистые доменные модели полномочий рабочей области (WorkspaceAuthority): режим Scratch (0o700) vs папка проекта, гранулярные права (Capabilities), статус доверия репозиторию (Workspace Trust Gate), политика защищённых от перезаписи путей (Trust Handoff Protection CVE-2026-48124) и домашних учётных данных хоста (AC-1, AC-2, AC-3, AC-12, AC-13 / Clean Architecture / Sendable / Zero Magic)
 //
 
 import Foundation
 
-// MARK: - Реестр защищённых путей рабочей области (AC-3: Trust Handoff Protection)
+// MARK: - Реестр защищённых путей рабочей области (AC-3: Trust Handoff Protection & AC-12: Host Credentials)
 
 /// Каноническая политика защищённых путей внутри любой рабочей области (`Scratch` или `Project`).
 /// Запись (`AccessIntent.write`) в эти пути из песочницы агента или хуков безусловно запрещена
@@ -31,6 +31,35 @@ nonisolated public enum ProtectedPathPolicy: Sendable {
     public static let sshDirectoryName = ".ssh"
     /// Защищённая директория AWS-ключей.
     public static let awsDirectoryName = ".aws"
+    /// Защищённая директория ключей GPG (`.gnupg` — `AC-12`).
+    public static let gnupgDirectoryName = ".gnupg"
+    /// Защищённая директория конфигураций кластеров Kubernetes (`.kube` — `AC-12`).
+    public static let kubeDirectoryName = ".kube"
+    /// Защищённый подпуть учётных данных Google Cloud SDK (`.config/gcloud` — `AC-12`).
+    public static let gcloudConfigSubpath = ".config/gcloud"
+    /// Защищённый файл токенов реестра npm (`.npmrc` — `AC-12`).
+    public static let npmrcFileName = ".npmrc"
+    /// Защищённый файл сетевых учётных данных POSIX/curl/git (`.netrc` — `AC-12`).
+    public static let netrcFileName = ".netrc"
+    /// Защищённый подпуть связок ключей macOS (`Library/Keychains` — `AC-12`).
+    public static let keychainsSubpath = "Library/Keychains"
+    /// Единый упорядоченный реестр домашних подпутей секретов хоста (`~/...`), закрытых на чтение и запись во всех профилях Seatbelt (`AC-12` / `OWASP ASI05`).
+    public static let hostCredentialHomeSubpaths: [String] = [
+        sshDirectoryName,
+        awsDirectoryName,
+        gnupgDirectoryName,
+        kubeDirectoryName,
+        gcloudConfigSubpath,
+        npmrcFileName,
+        netrcFileName,
+        keychainsSubpath
+    ]
+    /// Предвычисленные последовательности компонентов в нижнем регистре из `hostCredentialHomeSubpaths` для `100% DRY` фильтрации вложений.
+    private static let lowercasedHostCredentialComponentSequences: [[String]] = hostCredentialHomeSubpaths.map { subpath in
+        subpath
+            .split(separator: pathSeparatorCharacter)
+            .map { $0.lowercased() }
+    }
     /// Имя служебной директории Git.
     public static let gitDirectoryName = ".git"
     /// Защищённые дочерние элементы внутри `.git/`.
@@ -91,8 +120,9 @@ nonisolated public enum ProtectedPathPolicy: Sendable {
         return false
     }
 
-    /// Проверяет, является ли прикрепляемый через `+ Add Context` или инжестируемый файл секретом либо защищённым системным путём (`AC-4`).
-    /// Блокирует `.env*`, `.ssh/*`, `.aws/*`, `.git/config`, `.git/hooks/*`, `id_rsa*`, `id_ed25519*` и расширения `*.pem`, `*.key`, `*.p12`, `*.pfx`.
+    /// Проверяет, является ли прикрепляемый через `+ Add Context` или инжестируемый файл секретом либо защищённым системным путём (`AC-4`, `AC-12`).
+    /// Блокирует `.env*`, все подпути `hostCredentialHomeSubpaths` (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.config/gcloud`, `.npmrc`, `.netrc`, `Library/Keychains`),
+    /// `.git/config`, `.git/hooks/*`, `id_rsa*`, `id_ed25519*` и расширения `*.pem`, `*.key`, `*.p12`, `*.pfx`.
     public static func isSecretOrProtectedAttachment(url: URL, relativePath: String? = nil) -> Bool {
         if let relativePath, isWriteProtected(relativePath: relativePath) {
             return true
@@ -103,7 +133,9 @@ nonisolated public enum ProtectedPathPolicy: Sendable {
             .split(separator: pathSeparatorCharacter)
             .map { $0.lowercased() }
 
-        if lowercasedComponents.contains(sshDirectoryName) || lowercasedComponents.contains(awsDirectoryName) {
+        if lowercasedHostCredentialComponentSequences.contains(where: {
+            containsComponentSequence($0, in: lowercasedComponents)
+        }) {
             return true
         }
 
@@ -128,6 +160,20 @@ nonisolated public enum ProtectedPathPolicy: Sendable {
         let ext = url.pathExtension.lowercased()
         if blockedSecretFileExtensions.contains(ext) {
             return true
+        }
+        return false
+    }
+
+    /// Проверяет вхождение непрерывной последовательности сегментов пути `sequence` в массив `components` (`100% DRY`).
+    private static func containsComponentSequence(_ sequence: [String], in components: [String]) -> Bool {
+        guard !sequence.isEmpty, components.count >= sequence.count else {
+            return false
+        }
+        let maxStartIndex = components.count - sequence.count
+        for startIndex in 0...maxStartIndex {
+            if components[startIndex..<(startIndex + sequence.count)].elementsEqual(sequence) {
+                return true
+            }
         }
         return false
     }
@@ -258,6 +304,14 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
     public let capabilities: WorkspaceCapability
     /// Опциональный контекст ветки и изоляции (`Direct Checkout` vs `Work in a New Worktree` — `AC-2`, `AC-3`).
     public var checkoutContext: WorkspaceCheckoutContext?
+    /// Признак явного доверия рабочей области для загрузки локального харнеса репозитория (`Scratch` всегда доверен внутри `0o700` контейнера — `AC-13`).
+    public var isWorkspaceTrusted: Bool {
+        didSet {
+            if mode.isScratch && !isWorkspaceTrusted {
+                isWorkspaceTrusted = true
+            }
+        }
+    }
 
     public var id: UUID { sessionID }
 
@@ -302,7 +356,7 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
         return rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
     }
 
-    /// Создаёт производный паспорт полномочий с обновлённой корневой директорией `newRootURL` (`100% DRY`).
+    /// Создаёт производный паспорт полномочий с обновлённой корневой директорией `newRootURL`, сохраняя статус `isWorkspaceTrusted` (`100% DRY`).
     public func replacingRootDirectory(
         _ newRootURL: URL,
         preserveCheckoutContext: Bool = true
@@ -312,8 +366,16 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
             mode: mode,
             rootDirectoryURL: newRootURL,
             capabilities: capabilities,
-            checkoutContext: preserveCheckoutContext ? checkoutContext : nil
+            checkoutContext: preserveCheckoutContext ? checkoutContext : nil,
+            isWorkspaceTrusted: isWorkspaceTrusted
         )
+    }
+
+    /// Возвращает копию паспорта полномочий с обновлённым флагом доверия репозиторию (`Scratch`-контейнер всегда остаётся доверенным — `AC-13`).
+    public func updatingWorkspaceTrust(_ isTrusted: Bool) -> WorkspaceAuthority {
+        var updated = self
+        updated.isWorkspaceTrusted = mode.isScratch ? true : isTrusted
+        return updated
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -322,6 +384,7 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
         case rootDirectoryPath
         case capabilities
         case checkoutContext
+        case isWorkspaceTrusted
     }
 
     public init(
@@ -329,7 +392,8 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
         mode: WorkspaceMode,
         rootDirectoryURL: URL,
         capabilities: WorkspaceCapability? = nil,
-        checkoutContext: WorkspaceCheckoutContext? = nil
+        checkoutContext: WorkspaceCheckoutContext? = nil,
+        isWorkspaceTrusted: Bool = true
     ) {
         self.sessionID = sessionID
         self.mode = mode
@@ -342,22 +406,26 @@ nonisolated public struct WorkspaceAuthority: Identifiable, Sendable, Equatable,
                 : .defaultProjectCapabilities
         }
         self.checkoutContext = checkoutContext
+        self.isWorkspaceTrusted = mode.isScratch ? true : isWorkspaceTrusted
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedMode = try container.decode(WorkspaceMode.self, forKey: .mode)
         self.sessionID = try container.decode(UUID.self, forKey: .sessionID)
-        self.mode = try container.decode(WorkspaceMode.self, forKey: .mode)
+        self.mode = decodedMode
         self.rootDirectoryPath = try container.decode(String.self, forKey: .rootDirectoryPath)
         self.capabilities = try container.decode(WorkspaceCapability.self, forKey: .capabilities)
         self.checkoutContext = try container.decodeIfPresent(WorkspaceCheckoutContext.self, forKey: .checkoutContext)
+        let decodedTrust = try container.decodeIfPresent(Bool.self, forKey: .isWorkspaceTrusted) ?? true
+        self.isWorkspaceTrusted = decodedMode.isScratch ? true : decodedTrust
     }
 }
 
 // MARK: - Паспорт подключённого проекта в ~/.mcp-coop/config/projects/<id>.json
 
 /// Персистентная модель конфигурации подключённого проекта в `~/.mcp-coop/config/projects/<id>.json`
-/// по отраслевому стандарту CLI/IDE-агентов (`id`, `name`, `folderURI`, `capabilities`, `isWorkspaceOnly`).
+/// по отраслевому стандарту CLI/IDE-агентов (`id`, `name`, `folderURI`, `capabilities`, `isWorkspaceOnly`, `isTrusted`).
 nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashable, Codable {
     /// Уникальный идентификатор записи проекта (совпадает с именем `<id>.json`).
     public let id: UUID
@@ -371,8 +439,21 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
     public var capabilities: WorkspaceCapability
     /// Флаг ограничения работы строго внутри рабочей области проекта.
     public var isWorkspaceOnly: Bool
+    /// Явное согласие пользователя доверять локальному харнесу репозитория (`AGENTS.md`, `SKILL.md`, `hooks.json`, `.mcp.json` — `AC-13`).
+    public var isTrusted: Bool
     /// Временная метка последнего обновления записи.
     public var updatedAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case folderURI
+        case rootDirectoryPath
+        case capabilities
+        case isWorkspaceOnly
+        case isTrusted
+        case updatedAt
+    }
 
     public init(
         id: UUID = UUID(),
@@ -380,6 +461,7 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
         rootDirectoryURL: URL,
         capabilities: WorkspaceCapability = .defaultProjectCapabilities,
         isWorkspaceOnly: Bool = true,
+        isTrusted: Bool = false,
         updatedAt: Date = Date()
     ) {
         let canonicalURL = rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
@@ -389,6 +471,20 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
         self.rootDirectoryPath = canonicalURL.path
         self.capabilities = capabilities
         self.isWorkspaceOnly = isWorkspaceOnly
+        self.isTrusted = isTrusted
         self.updatedAt = updatedAt
+    }
+
+    /// Обратно-совместимая десериализация JSON: проекты без поля `isTrusted` по умолчанию считаются недоверенными (`false` — `AC-13`).
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.folderURI = try container.decode(String.self, forKey: .folderURI)
+        self.rootDirectoryPath = try container.decode(String.self, forKey: .rootDirectoryPath)
+        self.capabilities = try container.decode(WorkspaceCapability.self, forKey: .capabilities)
+        self.isWorkspaceOnly = try container.decode(Bool.self, forKey: .isWorkspaceOnly)
+        self.isTrusted = try container.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
+        self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 }

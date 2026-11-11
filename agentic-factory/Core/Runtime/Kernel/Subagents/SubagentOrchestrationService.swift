@@ -151,7 +151,8 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                 mode: baseAuthority.mode,
                 rootDirectoryURL: baseAuthority.rootDirectoryURL,
                 capabilities: baseAuthority.capabilities.subtracting(.writeWorkspace),
-                checkoutContext: baseAuthority.checkoutContext
+                checkoutContext: baseAuthority.checkoutContext,
+                isWorkspaceTrusted: baseAuthority.isWorkspaceTrusted
             )
 
         let filteredMCPSnapshots = MCPToolCallExecutor.filterSnapshots(

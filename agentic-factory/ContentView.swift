@@ -66,6 +66,9 @@ struct ContentView: View {
                     onDeleteMCPConnector: { server in
                         Task { try? await runtimeCoordinator.deleteMCPServerConfiguration(server) }
                     },
+                    onSetProjectTrust: { projectID, isTrusted in
+                        Task { await runtimeCoordinator.setProjectTrust(isTrusted, for: projectID) }
+                    },
                     themeManager: themeManager,
                     languageManager: languageManager
                 )
@@ -526,6 +529,9 @@ private struct RootSplitView: View {
             guard let sessionID = coordinator?.activeSessionID else { return }
             let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
             Task { await coordinator?.promoteScratchSession(id: sessionID, to: project, activeHookTileIDs: hookIDs) }
+        }
+        workspaceVM.onSetActiveWorkspaceTrust = { [weak coordinator] isTrusted in
+            Task { await coordinator?.setActiveProjectTrust(isTrusted) }
         }
         guard !SandboxTokens.isRunningInUnitTestProcess else {
             return

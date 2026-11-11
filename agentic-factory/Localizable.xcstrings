@@ -5969,6 +5969,150 @@
           }
         }
       }
+    },
+    "workspace.trustBanner.title": {
+      "comment": "Title for the untrusted workspace restricted-mode banner in Workspace",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untrusted Workspace — Restricted Mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недоверенная рабочая область — ограниченный режим"
+          }
+        }
+      }
+    },
+    "workspace.trustBanner.subtitle": {
+      "comment": "Subtitle explaining blocked local harness items in the untrusted workspace banner",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local .mcp.json, hooks.json, AGENTS.md, and skills from this folder are blocked until you trust this repository."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные .mcp.json, hooks.json, AGENTS.md и скиллы из этой папки заблокированы, пока вы не доверитесь этому репозиторию."
+          }
+        }
+      }
+    },
+    "workspace.trustBanner.stayRestricted": {
+      "comment": "Button dismissing the workspace trust banner while keeping restricted mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay Restricted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить ограничения"
+          }
+        }
+      }
+    },
+    "workspace.trustBanner.trustButton": {
+      "comment": "Primary button approving trust for the active repository workspace",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trust Workspace"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доверять рабочей области"
+          }
+        }
+      }
+    },
+    "settings.project.trustSectionTitle": {
+      "comment": "Section header for repository trust controls in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repository Trust & Local Harness"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доверие к репозиторию и локальный харнес"
+          }
+        }
+      }
+    },
+    "settings.project.trustToggleTitle": {
+      "comment": "Toggle label enabling or revoking repository trust in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trusted Repository"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доверенный репозиторий"
+          }
+        }
+      }
+    },
+    "settings.project.trustDescription": {
+      "comment": "Explanatory description under the Trusted Repository toggle in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow loading project-local .mcp.json servers, hooks.json scripts, AGENTS.md rules, and SKILL.md files from this folder."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить загрузку локальных серверов .mcp.json, скриптов hooks.json, правил AGENTS.md и файлов SKILL.md из этой папки."
+          }
+        }
+      }
+    },
+    "settings.project.pathLabel": {
+      "comment": "Row label displaying the canonical project folder path in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder Path"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Путь к папке"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

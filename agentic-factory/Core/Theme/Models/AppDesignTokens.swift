@@ -176,6 +176,10 @@ nonisolated public enum AppSymbols {
     public static let connectorPresetSentry = "ladybug.fill"
     public static let connectorPresetFilesystem = "externaldrive.fill"
 
+    // MARK: Контур доверия к рабочей области (Workspace Trust Gate — AC-13)
+    public static let workspaceTrustShield = "checkmark.shield.fill"
+    public static let workspaceUntrustedShield = "lock.shield.fill"
+
     // MARK: Подсистема Slash-команд, Sticky Read-Only и интерактивных карточек (Slash Commands — AC-1..AC-11)
     public static let slashCommandPlan = "list.bullet.rectangle"
     public static let slashCommandGrillMe = "bubble.left.and.text.bubble.right"

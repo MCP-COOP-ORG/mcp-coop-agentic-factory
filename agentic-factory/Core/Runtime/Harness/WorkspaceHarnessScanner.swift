@@ -55,10 +55,18 @@ nonisolated public struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sen
         return HarnessCatalogSnapshot(items: sortedItems)
     }
 
-    // MARK: - Определение локального корня проекта (AC-1)
+    // MARK: - Определение локального корня проекта с проверкой Workspace Trust Gate (AC-1, AC-13)
 
+    /// Возвращает канонический `URL` локальной папки проекта только для доверенных рабочих областей (`isWorkspaceTrusted == true`).
+    ///
+    /// **Why & How:**
+    /// Для непроверенных репозиториев (`isWorkspaceTrusted == false` — `OWASP ASI01` / `AC-13`) возвращает `nil`,
+    /// блокируя загрузку локальных `AGENTS.md`/`CLAUDE.md`/`GEMINI.md`, `SKILL.md`, `hooks.json`, `.mcp.json` и `.claude-plugin`
+    /// и оставляя только доверенный глобальный контур `~/.mcp-coop/`.
     func resolveLocalProjectRootURL(from authority: WorkspaceAuthority?) -> URL? {
-        guard let authority, !authority.mode.isScratch else {
+        guard let authority,
+              !authority.mode.isScratch,
+              authority.isWorkspaceTrusted else {
             return nil
         }
         let projectRootURL = authority.projectRootDirectoryURL

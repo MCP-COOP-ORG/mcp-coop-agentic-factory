@@ -58,4 +58,31 @@ struct SettingsViewModelTests {
         viewModel.selectSection(.general)
         #expect(viewModel.selectedSection == .general)
     }
+
+    @Test("AC-13: Preserves selected .project section and refreshes embedded ProjectResourceConfig when isTrusted changes")
+    func preservesSelectedProjectSectionWhenProjectTrustChanges() {
+        let untrustedProject = ProjectResourceConfig(
+            name: Self.sampleProjectName,
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleProjectPath, isDirectory: true),
+            isTrusted: false
+        )
+        let viewModel = SettingsViewModel(
+            initialSection: .project(untrustedProject),
+            projects: [untrustedProject]
+        )
+
+        #expect(viewModel.selectedSection == .project(untrustedProject))
+
+        var trustedProject = untrustedProject
+        trustedProject.isTrusted = true
+        viewModel.projects = [trustedProject]
+
+        #expect(viewModel.selectedSection == .project(trustedProject))
+        if case let .project(selectedProject) = viewModel.selectedSection {
+            #expect(selectedProject.id == untrustedProject.id)
+            #expect(selectedProject.isTrusted)
+        } else {
+            Issue.record("Expected selectedSection to stay on .project after toggling isTrusted")
+        }
+    }
 }

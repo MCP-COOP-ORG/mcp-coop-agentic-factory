@@ -17,6 +17,7 @@ source_files:
   - "agentic-factory/Core/Localization/Models/AppStrings+AtMentions.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+AtMentionsRuntime.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+SlashCommands.swift"
+  - "agentic-factory/Core/Localization/Models/AppStrings+WorkspaceTrust.swift"
   - "agentic-factory/Localizable.xcstrings"
   - "agentic-factory/Info.plist"
 relations:

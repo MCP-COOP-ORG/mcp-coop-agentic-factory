@@ -2,7 +2,7 @@
 //  SeatbeltProfileBuilder.swift
 //  MCP Coop: Agentic Factory
 //  Core/Sandbox/Execution
-//  Генератор профилей macOS Seatbelt (`sandbox-exec`) по принципу Deny-Default с поддержкой стандартных команд и долгоживущих MCP-серверов (AC-3, AC-5 / CVE-2026-48124 / Sendable / Zero Magic)
+//  Генератор профилей macOS Seatbelt (`sandbox-exec`) по принципу Deny-Default с курируемым белым списком Mach-сервисов, универсальной блокировкой секретов хоста и поддержкой стандартных команд и MCP-серверов (AC-3, AC-5, AC-11, AC-12 / CVE-2026-48124 / OWASP ASI05 / Sendable / Zero Magic)
 //
 
 import Darwin
@@ -24,7 +24,7 @@ nonisolated public enum SandboxExecutionPolicyKind: Sendable, Equatable {
 
 // MARK: - Построитель профиля Seatbelt (SeatbeltProfileBuilder)
 
-/// Построитель строгих профилей `Seatbelt` (`SBPL version 1`) для изоляции дочерних процессов (`AC-3`, `AC-5`).
+/// Построитель строгих профилей `Seatbelt` (`SBPL version 1`) для изоляции дочерних процессов (`AC-3`, `AC-5`, `AC-11`, `AC-12`).
 nonisolated public struct SeatbeltProfileBuilder: Sendable {
     // MARK: - Константы синтаксиса SBPL (Zero Magic Strings)
 
@@ -43,33 +43,36 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         static let allowFileReadMetadata = "(allow file-read-metadata)"
         static let allowFileMapExecutable = "(allow file-map-executable)"
         static let allowSysctlRead = "(allow sysctl-read)"
-        static let allowMachLookup = "(allow mach-lookup)"
+        static let allowMachLookupPrefix = "(allow mach-lookup"
+        static let denyMachLookupPrefix = "(deny mach-lookup"
+        static let globalNamePrefix = "(global-name \""
+        static let globalNameSuffix = "\")"
         static let allowFileReadPrefix = "(allow file-read*"
         static let allowFileWritePrefix = "(allow file-write*"
         static let denyFileWritePrefix = "(deny file-write*"
         static let denyFileReadWritePrefix = "(deny file-read* file-write*"
         static let subpathPrefix = "(subpath \""
         static let subpathSuffix = "\")"
+        static let clauseSeparator = " "
         static let closingParenthesis = ")"
         static let backslash = "\\"
         static let escapedBackslash = "\\\\"
         static let doubleQuote = "\""
         static let escapedDoubleQuote = "\\\""
         static let lineBreak = "\n"
-        static let dotSSH = "/.ssh"
-        static let dotAWS = "/.aws"
-        static let dotGNUPG = "/.gnupg"
     }
 
     public init() {}
 
-    // MARK: - Генерация профиля Seatbelt (AC-3, AC-5)
+    // MARK: - Генерация профиля Seatbelt (AC-3, AC-5, AC-11, AC-12)
 
-    /// Формирует полный текст профиля `sandbox-exec` с учётом политики `SandboxExecutionPolicyKind`.
+    /// Формирует полный текст профиля `sandbox-exec` с учётом политики `SandboxExecutionPolicyKind`,
+    /// курируемого белого списка Mach-сервисов (`AC-11`) и универсального запрета домашних учётных данных хоста (`AC-12`).
     public func buildProfile(
         for authority: WorkspaceAuthority,
         sessionTempDirectoryURL: URL = FileManager.default.temporaryDirectory,
-        policy: SandboxExecutionPolicyKind = .standardCommand
+        policy: SandboxExecutionPolicyKind = .standardCommand,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> String {
         let canonicalRootPath = Self.resolveKernelPath(
             Self.trimmedTrailingSlash(from: authority.rootDirectoryPath)
@@ -105,9 +108,10 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
             Directives.allowProcessInfo,
             Directives.allowFileReadMetadata,
             Directives.allowFileMapExecutable,
-            Directives.allowSysctlRead,
-            Directives.allowMachLookup
+            Directives.allowSysctlRead
         ])
+
+        appendMachLookupPolicy(to: &lines)
 
         for systemSubpath in SandboxTokens.seatbeltReadOnlySystemSubpaths {
             let escapedSystemPath = Self.escapePath(systemSubpath)
@@ -151,10 +155,27 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
 
             let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
             lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
-            appendHostCredentialsDenials(to: &lines)
         }
 
+        appendHostCredentialsDenials(to: &lines, homeDirectoryURL: homeDirectoryURL)
+
         return lines.joined(separator: Directives.lineBreak)
+    }
+
+    /// Формирует целевой белый список системных Mach-сервисов и явный защитный запрет высокорисковых XPC-демонов (`AC-11`).
+    private func appendMachLookupPolicy(to lines: inout [String]) {
+        if let allowRule = Self.makeMachLookupRule(
+            prefix: Directives.allowMachLookupPrefix,
+            serviceNames: SandboxTokens.seatbeltAllowedMachServiceNames
+        ) {
+            lines.append(allowRule)
+        }
+        if let denyRule = Self.makeMachLookupRule(
+            prefix: Directives.denyMachLookupPrefix,
+            serviceNames: SandboxTokens.seatbeltDeniedMachServiceNames
+        ) {
+            lines.append(denyRule)
+        }
     }
 
     private func appendProtectedDenials(to lines: inout [String], rootPath: String) {
@@ -165,14 +186,22 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         }
     }
 
-    private func appendHostCredentialsDenials(to lines: inout [String]) {
-        let homePath = FileManager.default.homeDirectoryForCurrentUser.path
-        let sshPath = Self.escapePath(Self.resolveKernelPath("\(homePath)\(Directives.dotSSH)"))
-        let awsPath = Self.escapePath(Self.resolveKernelPath("\(homePath)\(Directives.dotAWS)"))
-        let gnupgPath = Self.escapePath(Self.resolveKernelPath("\(homePath)\(Directives.dotGNUPG)"))
-        lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileReadWritePrefix, escapedPath: sshPath))
-        lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileReadWritePrefix, escapedPath: awsPath))
-        lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileReadWritePrefix, escapedPath: gnupgPath))
+    /// Безусловно закрывает чтение и запись домашних директорий/файлов секретов хоста (`ProtectedPathPolicy.hostCredentialHomeSubpaths`) во всех режимах песочницы (`AC-12`).
+    private func appendHostCredentialsDenials(to lines: inout [String], homeDirectoryURL: URL) {
+        let canonicalHomePath = Self.resolveKernelPath(
+            Self.trimmedTrailingSlash(from: homeDirectoryURL.path)
+        )
+        for credentialSubpath in ProtectedPathPolicy.hostCredentialHomeSubpaths {
+            let candidatePath = "\(canonicalHomePath)\(SandboxTokens.pathSeparator)\(credentialSubpath)"
+            let resolvedPath = Self.resolveKernelPath(candidatePath)
+            let escapedPath = Self.escapePath(resolvedPath)
+            lines.append(
+                Self.makeSingleSubpathRule(
+                    prefix: Directives.denyFileReadWritePrefix,
+                    escapedPath: escapedPath
+                )
+            )
+        }
     }
 
     // MARK: - Экранирование путей (Защита от инъекций в SBPL)
@@ -182,6 +211,17 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         rawPath
             .replacingOccurrences(of: Directives.backslash, with: Directives.escapedBackslash)
             .replacingOccurrences(of: Directives.doubleQuote, with: Directives.escapedDoubleQuote)
+    }
+
+    private static func makeMachLookupRule(prefix: String, serviceNames: [String]) -> String? {
+        guard !serviceNames.isEmpty else {
+            return nil
+        }
+        let clauses = serviceNames.map { serviceName in
+            let escapedServiceName = escapePath(serviceName)
+            return "\(Directives.globalNamePrefix)\(escapedServiceName)\(Directives.globalNameSuffix)"
+        }.joined(separator: Directives.clauseSeparator)
+        return "\(prefix) \(clauses)\(Directives.closingParenthesis)"
     }
 
     private static func makeSingleSubpathRule(prefix: String, escapedPath: String) -> String {

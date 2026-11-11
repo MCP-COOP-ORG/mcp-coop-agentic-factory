@@ -114,6 +114,13 @@ public struct WorkspaceView: View {
                             AgentOutputView(viewModel: viewModel.activeOutputViewModel)
                                 .id(viewModel.selectedAgent)
 
+                            if viewModel.shouldShowWorkspaceTrustBanner {
+                                WorkspaceTrustBannerView(
+                                    onStayRestricted: { viewModel.stayRestrictedInActiveWorkspace() },
+                                    onTrustWorkspace: { viewModel.trustActiveWorkspace() }
+                                )
+                            }
+
                             if let escalation = viewModel.activeMCPEscalationRequest {
                                 WorkspaceMCPEscalationBannerView(
                                     request: escalation,

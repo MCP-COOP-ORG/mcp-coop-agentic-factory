@@ -599,4 +599,118 @@ struct WorkspaceHarnessScannerTests {
             Issue.record("Expected HTTP mcpServer payload")
         }
     }
+
+    // MARK: - Test 4: Workspace Trust Gate Isolation & Immediate Activation (AC-13)
+
+    @Test("AC-13: Untrusted project folder blocks local .mcp.json, hooks.json, AGENTS.md, and SKILL.md while preserving global ~/.mcp-coop items, then scans them immediately after updatingWorkspaceTrust(true)")
+    func workspaceTrustGateBlocksUntrustedLocalHarnessUntilTrusted() throws {
+        let fileManager = FileManager.default
+        let homeDirectoryURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: TestTokens.tempDirectoryPrefix)
+        defer { try? fileManager.removeItem(at: homeDirectoryURL) }
+
+        let projectRootURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: TestTokens.tempDirectoryPrefix)
+        defer { try? fileManager.removeItem(at: projectRootURL) }
+
+        // 1. Доверенный глобальный контур ~/.mcp-coop/AGENTS.md
+        try SandboxTokens.bootstrapUserProfileHierarchy(homeDirectoryURL: homeDirectoryURL)
+        let globalAgentsURL = SandboxTokens.userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(SandboxTokens.agentsMarkdownFileName)
+        let globalAgentsContent = """
+        # \(TestTokens.globalRuleH1)
+        ## \(TestTokens.globalRuleH2)
+        Trusted global rule content.
+        """
+        try Data(globalAgentsContent.utf8).write(to: globalAgentsURL)
+
+        // 2. Локальный репозиторий с AGENTS.md, SKILL.md, hooks.json и .mcp.json
+        let localAgentsURL = projectRootURL.appendingPathComponent(SandboxTokens.agentsMarkdownFileName)
+        let localAgentsContent = """
+        # \(TestTokens.localRuleH1)
+        ## \(TestTokens.localRuleH2)
+        Untrusted repository rule content.
+        """
+        try Data(localAgentsContent.utf8).write(to: localAgentsURL)
+
+        let localSkillDirURL = projectRootURL
+            .appendingPathComponent(SandboxTokens.agentsHiddenFolderName, isDirectory: true)
+            .appendingPathComponent(SandboxTokens.skillsFolderName, isDirectory: true)
+            .appendingPathComponent(TestTokens.localSkillName, isDirectory: true)
+        try fileManager.createDirectory(at: localSkillDirURL, withIntermediateDirectories: true)
+        let localSkillFileURL = localSkillDirURL.appendingPathComponent(SandboxTokens.skillMarkdownFileName)
+        let localSkillContent = """
+        ---
+        name: \(TestTokens.localSkillName)
+        description: \(TestTokens.localSkillDescription)
+        ---
+        # \(TestTokens.localSkillName)
+        Untrusted skill body.
+        """
+        try Data(localSkillContent.utf8).write(to: localSkillFileURL)
+
+        let localHooksFileURL = projectRootURL
+            .appendingPathComponent(SandboxTokens.agentsHiddenFolderName, isDirectory: true)
+            .appendingPathComponent(SandboxTokens.hooksConfigFileName)
+        let localHooksContent = """
+        {
+          "hooks": {
+            "PreToolUse": [
+              {
+                "command": "\(TestTokens.localHookCommand)",
+                "matcher": "\(TestTokens.localHookMatcher)"
+              }
+            ]
+          }
+        }
+        """
+        try Data(localHooksContent.utf8).write(to: localHooksFileURL)
+
+        let localMCPFileURL = projectRootURL.appendingPathComponent(SandboxTokens.dotMCPConfigFileName)
+        let localMCPContent = """
+        {
+          "mcpServers": {
+            "\(TestTokens.localMCPTitle)": {
+              "url": "\(TestTokens.localMCPURL)"
+            }
+          }
+        }
+        """
+        try Data(localMCPContent.utf8).write(to: localMCPFileURL)
+
+        let scanner = WorkspaceHarnessScanner()
+
+        // 3. Недоверенная проектная сессия (isWorkspaceTrusted == false): все локальные сущности заблокированы, глобальные остаются
+        let untrustedAuthority = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: projectRootURL.path),
+            rootDirectoryURL: projectRootURL,
+            capabilities: .defaultProjectCapabilities,
+            isWorkspaceTrusted: false
+        )
+        let restrictedSnapshot = scanner.scanHarness(
+            workspaceAuthority: untrustedAuthority,
+            homeDirectoryURL: homeDirectoryURL
+        )
+
+        #expect(!restrictedSnapshot.items.isEmpty)
+        #expect(restrictedSnapshot.items.allSatisfy { $0.scope == .global })
+        #expect(restrictedSnapshot.rules.contains { $0.title == TestTokens.globalRuleH1 })
+        #expect(!restrictedSnapshot.rules.contains { $0.title == TestTokens.localRuleH1 })
+        #expect(!restrictedSnapshot.skills.contains { $0.title == TestTokens.localSkillName })
+        #expect(restrictedSnapshot.hooks.isEmpty)
+        #expect(!restrictedSnapshot.mcpServers.contains { $0.title == TestTokens.localMCPTitle })
+
+        // 4. После явного апрува updatingWorkspaceTrust(true) локальные .mcp.json, hooks.json, AGENTS.md и SKILL.md сразу обнаруживаются
+        let trustedAuthority = untrustedAuthority.updatingWorkspaceTrust(true)
+        let trustedSnapshot = scanner.scanHarness(
+            workspaceAuthority: trustedAuthority,
+            homeDirectoryURL: homeDirectoryURL
+        )
+
+        #expect(trustedSnapshot.items.contains { $0.scope == .local })
+        #expect(trustedSnapshot.rules.contains { $0.title == TestTokens.globalRuleH1 })
+        #expect(trustedSnapshot.rules.contains { $0.title == TestTokens.localRuleH1 })
+        #expect(trustedSnapshot.skills.contains { $0.title == TestTokens.localSkillName })
+        #expect(!trustedSnapshot.hooks.isEmpty)
+        #expect(trustedSnapshot.mcpServers.contains { $0.title == TestTokens.localMCPTitle })
+    }
 }

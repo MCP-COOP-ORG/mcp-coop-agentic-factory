@@ -15,6 +15,9 @@ struct SandboxProcessRunnerTests {
     private static let shellBinaryPath = "/bin/sh"
     private static let sleepBinaryPath = "/bin/sleep"
     private static let trueBinaryPath = "/usr/bin/true"
+    private static let pbpasteBinaryPath = "/usr/bin/pbpaste"
+    private static let gitBinaryPath = "/usr/bin/git"
+    private static let gitStatusSubcommand = "status"
     private static let missingBinaryPath = "/nonexistent/mcp-coop-missing-binary"
     private static let shellCommandFlag = "-c"
     private static let sampleStdinText = "HELLO_FROM_STDIN"
@@ -227,5 +230,38 @@ struct SandboxProcessRunnerTests {
         #expect(!FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent(Self.protectedHookRelativePath).path))
         #expect(!FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent(Self.protectedAgentsRelativePath).path))
         #expect(!FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent(Self.protectedDotenvRelativePath).path))
+    }
+
+    @Test("AC-11: Real macOS Seatbelt blocks pasteboard Mach IPC (/usr/bin/pbpaste) while allowing /usr/bin/git status")
+    func seatbeltBlocksPasteboardMachServiceWhileAllowingGitStatus() async throws {
+        let workspaceURL = try SandboxTestSupport.makeTemporaryDirectory(prefix: Self.testWorkspacePrefix)
+        defer { try? FileManager.default.removeItem(at: workspaceURL) }
+
+        try SandboxTestSupport.initializeGitRepository(at: workspaceURL)
+
+        let authority = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: workspaceURL.path),
+            rootDirectoryURL: workspaceURL
+        )
+        let seatbeltRunner = SandboxProcessRunner(useSeatbeltWrapper: true)
+
+        // 1. Чтение системного буфера обмена (/usr/bin/pbpaste -> com.apple.pasteboard.1) блокируется ядром Seatbelt
+        let pbpasteCommand = SandboxCommandSpec(
+            executablePath: Self.pbpasteBinaryPath,
+            workingDirectoryURL: workspaceURL
+        )
+        let pbpasteResult = try await seatbeltRunner.execute(command: pbpasteCommand, authority: authority)
+        #expect(pbpasteResult.exitCode != SandboxTestSupport.expectedSuccessExitCode)
+        #expect(pbpasteResult.stdoutUTF8.isEmpty)
+
+        // 2. Штатная команда /usr/bin/git status с курируемым allowlist Mach-сервисов завершается с кодом 0
+        let gitStatusCommand = SandboxCommandSpec(
+            executablePath: Self.gitBinaryPath,
+            arguments: [Self.gitStatusSubcommand],
+            workingDirectoryURL: workspaceURL
+        )
+        let gitStatusResult = try await seatbeltRunner.execute(command: gitStatusCommand, authority: authority)
+        #expect(gitStatusResult.exitCode == SandboxTestSupport.expectedSuccessExitCode)
     }
 }

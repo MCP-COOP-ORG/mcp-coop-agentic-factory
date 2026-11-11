@@ -17,8 +17,16 @@ public final class SettingsViewModel {
     /// Активный раздел настроек (по умолчанию `.general` — первый пункт подгруппы `Settings`).
     public var selectedSection: SettingsSection
 
-    /// Зарегистрированные папки проектов для динамического отображения в подгруппе `Projects` (`AC-8`).
-    public var projects: [ProjectResourceConfig]
+    /// Зарегистрированные папки проектов для динамического отображения в подгруппе `Projects` (`AC-8`, `AC-13`).
+    public var projects: [ProjectResourceConfig] {
+        didSet {
+            if case let .project(currentProject) = selectedSection,
+               let updatedProject = projects.first(where: { $0.id == currentProject.id }),
+               updatedProject != currentProject {
+                selectedSection = .project(updatedProject)
+            }
+        }
+    }
 
     /// Упорядоченный список подгрупп бокового меню настроек (`Settings`, `Projects`, `Not in Project`).
     /// Автоматически группирует все статические и проектные разделы по `SettingsSidebarGroupKind.allCases` (Open-Closed Principle).

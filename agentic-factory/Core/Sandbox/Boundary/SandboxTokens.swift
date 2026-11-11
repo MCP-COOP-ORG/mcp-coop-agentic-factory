@@ -261,6 +261,33 @@ nonisolated public enum SandboxTokens: Sendable {
         "/dev"
     ]
 
+    /// Курируемый минимальный белый список системных Mach-сервисов для работы `zsh`, `git`, `swift`, `xcodebuild` и резолвинга DNS внутри Seatbelt (`AC-11` / `OWASP ASI05`).
+    public static let seatbeltAllowedMachServiceNames: [String] = [
+        "com.apple.system.logger",
+        "com.apple.system.notification_center",
+        "com.apple.trustd",
+        "com.apple.trustd.agent",
+        "com.apple.system.opendirectoryd.libinfo",
+        "com.apple.system.opendirectoryd.membership",
+        "com.apple.system.DirectoryService.libinfo_v1",
+        "com.apple.bsd.dirhelper",
+        "com.apple.CoreServices.coreservicesd",
+        "com.apple.FSEvents",
+        "com.apple.distributed_notifications@Uv3",
+        "com.apple.SystemConfiguration.configd",
+        "com.apple.SystemConfiguration.DNSConfiguration",
+        "com.apple.dnssd.service"
+    ]
+
+    /// Явно заблокированные высокорисковые XPC и Mach-сервисы macOS (буфер обмена `pbpaste`/`pbcopy`, `LaunchServices`/`open`, `AppleEvents` и демоны связки ключей — `AC-11` / `OWASP ASI05`).
+    public static let seatbeltDeniedMachServiceNames: [String] = [
+        "com.apple.pasteboard.1",
+        "com.apple.coreservices.launchservicesd",
+        "com.apple.coreservices.appleevents",
+        "com.apple.SecurityServer",
+        "com.apple.securityd.xpc"
+    ]
+
     // MARK: - Стерильное окружение дочерних процессов (AC-6: Clean ENV)
 
     public static let envKeyPath = "PATH"

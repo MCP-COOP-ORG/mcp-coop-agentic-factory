@@ -164,13 +164,26 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public var onConfirmLearnProposal: ((HarnessScope, AgentActorTag) -> Void)?
     public var onDismissLearnProposal: (() -> Void)?
 
-    // MARK: - Состояние селектора ветки / Worktree и полномочий сессии (AC-2, AC-3)
+    // MARK: - Состояние селектора ветки / Worktree, доверия репозиторию и полномочий сессии (AC-2, AC-3, AC-13)
 
     public private(set) var activeWorkspaceAuthority: WorkspaceAuthority?
     public private(set) var availableProjects: [ProjectResourceConfig] = []
+    public private(set) var dismissedTrustBannerSessionIDs: Set<UUID> = []
     public var isCheckoutPopoverPresented: Bool = false
     public var onSelectIsolationMode: ((WorkspaceIsolationMode) -> Void)?
     public var onPromoteActiveScratchToProject: ((ProjectResourceConfig) -> Void)?
+    public var onSetActiveWorkspaceTrust: ((Bool) -> Void)?
+
+    /// Показывает, должен ли в `Workspace` отображаться баннер подтверждения доверия для недоверенной папки проекта (`AC-13`).
+    public var shouldShowWorkspaceTrustBanner: Bool {
+        guard let authority = activeWorkspaceAuthority,
+              !authority.mode.isScratch,
+              !authority.isWorkspaceTrusted,
+              !dismissedTrustBannerSessionIDs.contains(authority.sessionID) else {
+            return false
+        }
+        return true
+    }
 
     // MARK: - Состояние встроенного терминала и режима нижнего слота (AC-2, AC-4, AC-5, AC-7)
 
@@ -798,12 +811,33 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         activeWorkspaceAuthority = authority
         availableProjects = projects
         if let authority {
+            if authority.isWorkspaceTrusted {
+                dismissedTrustBannerSessionIDs.remove(authority.sessionID)
+            }
             terminalSessionPool.synchronizeWorkingDirectory(authority.rootDirectoryPath, for: authority.sessionID)
             if selectedBottomInputMode == .terminal, previousSessionID != authority.sessionID {
                 terminalSessionPool.existingController(for: previousSessionID)?.unfocus()
                 activeTerminalController.focus()
             }
         }
+    }
+
+    /// Подтверждает доверие к текущей проектной рабочей области из `WorkspaceTrustBannerView` и уведомляет координатор рантайма (`AC-13`).
+    public func trustActiveWorkspace() {
+        guard let authority = activeWorkspaceAuthority, !authority.mode.isScratch else {
+            return
+        }
+        dismissedTrustBannerSessionIDs.remove(authority.sessionID)
+        activeWorkspaceAuthority = authority.updatingWorkspaceTrust(true)
+        onSetActiveWorkspaceTrust?(true)
+    }
+
+    /// Скрывает баннер доверия в рамках текущей проектной сессии, сохраняя безопасный ограниченный режим без загрузки локального харнеса (`AC-13`).
+    public func stayRestrictedInActiveWorkspace() {
+        guard let authority = activeWorkspaceAuthority, !authority.mode.isScratch else {
+            return
+        }
+        dismissedTrustBannerSessionIDs.insert(authority.sessionID)
     }
 
     /// Переключает режим изоляции проектной сессии (`.directCheckout` или `.isolatedSnapshot`) из поповера селектора (`AC-2`, `AC-3`).

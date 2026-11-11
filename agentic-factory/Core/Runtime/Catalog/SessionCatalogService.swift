@@ -75,7 +75,7 @@ nonisolated public struct SessionCatalogService: Sendable {
         try projectConfigStore.loadAllProjectConfigs()
     }
 
-    /// Регистрирует новую папку проекта или обновляет `updatedAt` существующего паспорта при совпадении канонического пути (`AC-2`).
+    /// Регистрирует новую папку проекта (с `isTrusted = false` по умолчанию — `AC-13`) или обновляет `updatedAt` существующего паспорта, сохраняя уже выданный `existing.isTrusted` (`AC-2`, `AC-13`).
     @discardableResult
     public func registerOrUpdateProject(
         at directoryURL: URL,
@@ -91,10 +91,26 @@ nonisolated public struct SessionCatalogService: Sendable {
         let created = ProjectResourceConfig(
             id: preferredID ?? UUID(),
             rootDirectoryURL: canonicalURL,
-            capabilities: capabilities
+            capabilities: capabilities,
+            isTrusted: false
         )
         try projectConfigStore.saveProjectConfig(created)
         return created
+    }
+
+    /// Обновляет статус доверия репозиторию (`isTrusted`) и метку `updatedAt` паспорта проекта в `~/.mcp-coop/config/projects/<id>.json` (`AC-13`).
+    @discardableResult
+    public func setProjectTrust(
+        projectID: UUID,
+        isTrusted: Bool
+    ) throws -> ProjectResourceConfig? {
+        guard var existing = try projectConfigStore.loadProjectConfig(id: projectID) else {
+            return nil
+        }
+        existing.isTrusted = isTrusted
+        existing.updatedAt = Date()
+        try projectConfigStore.saveProjectConfig(existing)
+        return existing
     }
 
     /// Удаляет паспорт проекта `<id>.json` без удаления пользовательских файлов на диске (`AC-2`).
@@ -151,8 +167,10 @@ nonisolated public struct SessionCatalogService: Sendable {
             )
             _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: manifest.authority)
             manifest.authority = enrichAuthorityWithCheckoutMetadata(promotedAuthority)
+                .updatingWorkspaceTrust(targetProject.isTrusted)
         } else {
             manifest.authority = enrichAuthorityWithCheckoutMetadata(manifest.authority)
+                .updatingWorkspaceTrust(targetProject.isTrusted)
         }
         manifest.projectID = targetProject.id
         manifest.updatedAt = Date()

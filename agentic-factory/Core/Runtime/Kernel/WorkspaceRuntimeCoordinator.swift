@@ -62,6 +62,17 @@ public final class WorkspaceRuntimeCoordinator {
     /// Зарегистрированные проекты из `~/.mcp-coop/config/projects/`.
     public private(set) var projects: [ProjectResourceConfig] = []
 
+    /// Актуальная конфигурация текущего открытого проекта из `projects` по каноническому `projectRootDirectoryPath` (`nil` для `Scratch`-сессии или отсутствующей сессии — `AC-13`, `100% DRY`).
+    public var activeProjectConfig: ProjectResourceConfig? {
+        guard let authority = activeAuthority, !authority.mode.isScratch else {
+            return nil
+        }
+        let targetCanonicalPath = Self.canonicalDirectoryPath(authority.projectRootDirectoryPath)
+        return projects.first { config in
+            Self.canonicalDirectoryPath(config.rootDirectoryPath) == targetCanonicalPath
+        }
+    }
+
     /// Манифесты всех сессий из `~/.mcp-coop/sessions/`.
     public private(set) var sessionManifests: [AgentSessionManifest] = []
 
@@ -993,7 +1004,53 @@ public final class WorkspaceRuntimeCoordinator {
         await refreshSidebarCatalog()
     }
 
-    /// Создаёт новую сессию, привязанную к указанному проекту (`AC-4`).
+    /// Обновляет статус доверия репозиторию (`isTrusted` — `AC-13`) для проекта `projectID`, синхронизирует массив `projects`,
+    /// флаг `activeAuthority.isWorkspaceTrusted` и манифест активной сессии в `kernel`, немедленно пересканирует харнес и обновляет каталог `Sidebar`.
+    public func setProjectTrust(_ isTrusted: Bool, for projectID: UUID) async {
+        guard let updatedProject = try? catalogService.setProjectTrust(
+            projectID: projectID,
+            isTrusted: isTrusted
+        ) else {
+            return
+        }
+        projects = (try? catalogService.loadAllProjects()) ?? projects
+        if !projects.contains(where: { $0.id == updatedProject.id }) {
+            projects.insert(updatedProject, at: 0)
+        }
+
+        if let currentAuthority = activeAuthority,
+           !currentAuthority.mode.isScratch,
+           Self.canonicalDirectoryPath(currentAuthority.projectRootDirectoryPath)
+               == Self.canonicalDirectoryPath(updatedProject.rootDirectoryPath) {
+            let syncedAuthority = currentAuthority.updatingWorkspaceTrust(isTrusted)
+            activeAuthority = syncedAuthority
+            _ = try? await kernel.setActiveWorkspaceTrust(isTrusted)
+        }
+
+        onActiveAuthorityDidChange?(activeAuthority, projects)
+        refreshActiveSessionHarness()
+        await refreshSidebarCatalog()
+    }
+
+    /// Обновляет статус доверия репозиторию (`isTrusted` — `AC-13`) для активного проекта текущей сессии (`Workspace Trust Banner` / `Settings`).
+    public func setActiveProjectTrust(_ isTrusted: Bool) async {
+        guard let currentAuthority = activeAuthority, !currentAuthority.mode.isScratch else {
+            return
+        }
+        if let existingProject = activeProjectConfig {
+            await setProjectTrust(isTrusted, for: existingProject.id)
+            return
+        }
+        guard let ensuredProject = try? catalogService.registerOrUpdateProject(
+            at: currentAuthority.projectRootDirectoryURL,
+            capabilities: currentAuthority.capabilities
+        ) else {
+            return
+        }
+        await setProjectTrust(isTrusted, for: ensuredProject.id)
+    }
+
+    /// Создаёт новую сессию, привязанную к указанному проекту, синхронизируя `isWorkspaceTrusted` с `ProjectResourceConfig.isTrusted` (`AC-4`, `AC-13`).
     @discardableResult
     public func startNewProjectSession(
         for project: ProjectResourceConfig,
@@ -1001,17 +1058,19 @@ public final class WorkspaceRuntimeCoordinator {
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> WorkspaceAuthority {
         let newSessionID = UUID()
-        let rootURL = URL(fileURLWithPath: project.rootDirectoryPath, isDirectory: true)
+        let syncedProject = resolveOrPersistProjectConfig(project)
+        let rootURL = URL(fileURLWithPath: syncedProject.rootDirectoryPath, isDirectory: true)
         let projectAuthority = WorkspaceAuthority(
             sessionID: newSessionID,
-            mode: .projectFolder(bookmarkData: nil, displayPath: project.rootDirectoryPath),
+            mode: .projectFolder(bookmarkData: nil, displayPath: syncedProject.rootDirectoryPath),
             rootDirectoryURL: rootURL,
-            capabilities: project.capabilities
+            capabilities: syncedProject.capabilities,
+            isWorkspaceTrusted: syncedProject.isTrusted
         )
         return try await startNewSession(
             sessionID: newSessionID,
             authority: projectAuthority,
-            projectID: project.id,
+            projectID: syncedProject.id,
             activeHookTileIDs: activeHookTileIDs,
             customHooks: customHooks
         )
@@ -1109,18 +1168,22 @@ public final class WorkspaceRuntimeCoordinator {
         }
     }
 
-    /// Перемещает `Scratch`-сессию в выбранный проект (`Move to Project` — `AC-7`).
+    /// Перемещает `Scratch`-сессию в выбранный проект (`Move to Project` — `AC-7`, `AC-13`), синхронизируя статус доверия `isWorkspaceTrusted`.
     public func promoteScratchSession(
         id: UUID,
         to project: ProjectResourceConfig,
         activeHookTileIDs: [String] = []
     ) async {
+        let syncedProject = resolveOrPersistProjectConfig(project)
         if let updatedManifest = try? await kernel.promoteSessionToProject(
             sessionID: id,
-            targetProject: project
+            targetProject: syncedProject
         ) {
+            projects = (try? catalogService.loadAllProjects()) ?? projects
             if activeSessionID == id {
-                activeAuthority = updatedManifest.authority
+                activeAuthority = updatedManifest.authority.updatingWorkspaceTrust(syncedProject.isTrusted)
+                _ = try? await kernel.setActiveWorkspaceTrust(syncedProject.isTrusted)
+                onActiveAuthorityDidChange?(activeAuthority, projects)
                 refreshActiveSessionHarness()
                 await refreshActiveSessionChanges()
             }
@@ -1588,7 +1651,63 @@ public final class WorkspaceRuntimeCoordinator {
         }
     }
 
+    private func resolveOrPersistProjectConfig(_ project: ProjectResourceConfig) -> ProjectResourceConfig {
+        if let loadedByID = try? catalogService.projectConfigStore.loadProjectConfig(id: project.id) {
+            return loadedByID
+        }
+        if let loadedByPath = try? catalogService.projectConfigStore.findProjectConfig(matchingRootPath: project.rootDirectoryPath) {
+            return loadedByPath
+        }
+        let rootURL = URL(fileURLWithPath: project.rootDirectoryPath, isDirectory: true)
+        if let registered = try? catalogService.registerOrUpdateProject(
+            at: rootURL,
+            preferredID: project.id,
+            capabilities: project.capabilities
+        ) {
+            if project.isTrusted,
+               let trustedConfig = try? catalogService.setProjectTrust(projectID: registered.id, isTrusted: true) {
+                return trustedConfig
+            }
+            return registered
+        }
+        return project
+    }
+
+    private func synchronizeActiveAuthorityTrustWithProjects() async {
+        projects = (try? catalogService.loadAllProjects()) ?? projects
+        guard let currentAuthority = activeAuthority,
+              !currentAuthority.mode.isScratch,
+              let matchingProject = activeProjectConfig else {
+            return
+        }
+        if currentAuthority.isWorkspaceTrusted != matchingProject.isTrusted {
+            activeAuthority = currentAuthority.updatingWorkspaceTrust(matchingProject.isTrusted)
+            _ = try? await kernel.setActiveWorkspaceTrust(matchingProject.isTrusted)
+        }
+    }
+
+    private func syncAuthorityTrustWithLoadedProjects(_ authority: WorkspaceAuthority) -> WorkspaceAuthority {
+        guard !authority.mode.isScratch else {
+            return authority
+        }
+        let targetCanonicalPath = Self.canonicalDirectoryPath(authority.projectRootDirectoryPath)
+        guard let matchingProject = projects.first(where: {
+            Self.canonicalDirectoryPath($0.rootDirectoryPath) == targetCanonicalPath
+        }) else {
+            return authority
+        }
+        return authority.updatingWorkspaceTrust(matchingProject.isTrusted)
+    }
+
+    nonisolated private static func canonicalDirectoryPath(_ rawPath: String) -> String {
+        URL(fileURLWithPath: rawPath, isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+    }
+
     private func replaySessionStateAndRefreshCatalog(for sessionID: UUID) async {
+        await synchronizeActiveAuthorityTrustWithProjects()
         let manifest = try? await catalogService.sessionStore.loadManifest(sessionID: sessionID)
         let sessionWorkspaceSnapshot = manifest?.workspaceSnapshot ?? pendingWorkspaceSnapshotBySession[sessionID]
         let sessionInspectorSnapshot = manifest?.inspectorSnapshot ?? pendingInspectorSnapshotBySession[sessionID]
@@ -1656,7 +1775,7 @@ public final class WorkspaceRuntimeCoordinator {
 
         switch event.payload {
         case let .sessionStarted(authority):
-            activeAuthority = authority
+            activeAuthority = syncAuthorityTrustWithLoadedProjects(authority)
             profileStore.lastActiveSessionID = authority.sessionID
             onActiveAuthorityDidChange?(activeAuthority, projects)
 

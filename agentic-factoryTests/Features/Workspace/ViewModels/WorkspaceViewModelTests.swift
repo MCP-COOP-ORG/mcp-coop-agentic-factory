@@ -971,4 +971,59 @@ struct WorkspaceViewModelTests {
         #expect(exc4?.isActive == false)
         #expect(exc4?.topAccessory == .icon(systemName: AppSymbols.plus))
     }
+
+    @Test("AC-13: Controls Workspace Trust banner visibility, Stay Restricted session dismissal, and Trust Workspace approval callback")
+    func workspaceTrustBannerVisibilityDismissalAndApproval() {
+        let viewModel = WorkspaceViewModel()
+        var recordedTrustDecisions: [Bool] = []
+        viewModel.onSetActiveWorkspaceTrust = { isTrusted in
+            recordedTrustDecisions.append(isTrusted)
+        }
+
+        // 1. Стартовое состояние без authority и Scratch-сессия никогда не показывают баннер доверия
+        #expect(!viewModel.shouldShowWorkspaceTrustBanner)
+
+        let scratchSessionID = UUID()
+        let scratchAuthority = WorkspaceAuthority(
+            sessionID: scratchSessionID,
+            mode: .scratch(sessionID: scratchSessionID),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleScratchRootPath, isDirectory: true),
+            isWorkspaceTrusted: false
+        )
+        viewModel.applyCheckoutAuthority(scratchAuthority)
+        #expect(viewModel.activeWorkspaceAuthority?.isWorkspaceTrusted == true)
+        #expect(!viewModel.shouldShowWorkspaceTrustBanner)
+
+        // 2. Недоверенная проектная сессия показывает баннер; Stay Restricted скрывает баннер только для текущей сессии
+        let firstProjectSessionID = UUID()
+        let untrustedProjectAuthority = WorkspaceAuthority(
+            sessionID: firstProjectSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitProjectPath, isDirectory: true),
+            isWorkspaceTrusted: false
+        )
+        viewModel.applyCheckoutAuthority(untrustedProjectAuthority)
+        #expect(viewModel.shouldShowWorkspaceTrustBanner)
+
+        viewModel.stayRestrictedInActiveWorkspace()
+        #expect(!viewModel.shouldShowWorkspaceTrustBanner)
+        #expect(viewModel.activeWorkspaceAuthority?.isWorkspaceTrusted == false)
+        #expect(recordedTrustDecisions.isEmpty)
+
+        // 3. Другая сессия в недоверенном проекте снова показывает баннер, а Trust Workspace выдаёт доверие и вызывает колбэк
+        let secondProjectSessionID = UUID()
+        let secondUntrustedAuthority = WorkspaceAuthority(
+            sessionID: secondProjectSessionID,
+            mode: .projectFolder(bookmarkData: nil, displayPath: Self.sampleGitProjectPath),
+            rootDirectoryURL: URL(fileURLWithPath: Self.sampleGitProjectPath, isDirectory: true),
+            isWorkspaceTrusted: false
+        )
+        viewModel.applyCheckoutAuthority(secondUntrustedAuthority)
+        #expect(viewModel.shouldShowWorkspaceTrustBanner)
+
+        viewModel.trustActiveWorkspace()
+        #expect(!viewModel.shouldShowWorkspaceTrustBanner)
+        #expect(viewModel.activeWorkspaceAuthority?.isWorkspaceTrusted == true)
+        #expect(recordedTrustDecisions == [true])
+    }
 }

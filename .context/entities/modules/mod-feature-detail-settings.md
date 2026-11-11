@@ -5,12 +5,13 @@ title: "Settings Modal Feature"
 layer: "Features"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-10"
+updated_at: "2026-11-11"
 superseded_by: null
 tags: ["settings-modal", "model-catalog-ui", "theme-picker", "project-settings", "external-ide", "context-graph-mode"]
 source_files:
   - "agentic-factory/Features/Settings/Views/SettingsModalView.swift"
   - "agentic-factory/Features/Settings/Views/GeneralSettingsView.swift"
+  - "agentic-factory/Features/Settings/Views/ProjectSettingsView.swift"
   - "agentic-factory/Features/Settings/Views/AppearanceSettingsView.swift"
   - "agentic-factory/Features/Settings/Views/ModelsSettingsView.swift"
   - "agentic-factory/Features/Settings/Views/ConnectorsSettingsView.swift"
