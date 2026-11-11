@@ -90,6 +90,12 @@ public final class PromptComposerViewModel {
     /// Опциональный колбэк снятия активного липкого режима пользователем (`×`).
     @ObservationIgnored public var onDismissStickySlashMode: (() -> Void)?
 
+    /// Выбранный локальный режим разрешений терминала для активного чата (`con-runtime-local-permissions AC-1`, `AC-8`).
+    public var localPermissionMode: AgentLocalPermissionMode = .defaultValue
+
+    /// Опциональный колбэк выбора пользователем локального режима разрешений терминала в пилюле композера (`AC-1`).
+    @ObservationIgnored public var onSelectLocalPermissionMode: ((AgentLocalPermissionMode) -> Void)?
+
     /// Очередь артефактов и файлов, прикреплённых пользователем к текущему черновику промпта (`+ Add Context` — `AC-5`, `AC-7`).
     public private(set) var pendingAttachments: [AgentArtifactItem] = []
 
@@ -452,6 +458,12 @@ public final class PromptComposerViewModel {
     public func dismissStickySlashMode() {
         activeStickySlashMode = nil
         onDismissStickySlashMode?()
+    }
+
+    /// Переключает локальный режим разрешений терминала и уведомляет координатор сессии (`AC-1`, `AC-8`).
+    public func selectLocalPermissionMode(_ mode: AgentLocalPermissionMode) {
+        localPermissionMode = mode
+        onSelectLocalPermissionMode?(mode)
     }
 
     // MARK: - Внутренние методы синхронизации контроллера автодополнения

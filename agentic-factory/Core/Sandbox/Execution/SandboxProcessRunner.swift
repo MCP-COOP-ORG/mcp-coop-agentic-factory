@@ -31,21 +31,32 @@ nonisolated public struct SandboxProcessRunner: SandboxExecuting, Sendable {
     public let profileBuilder: SeatbeltProfileBuilder
     public let environmentBuilder: CleanEnvironmentBuilder
     public let microVMBackend: MicroVMSandboxBackend
+    public let egressProxyEndpoint: SandboxEgressProxyEndpoint?
 
     public init(
         useSeatbeltWrapper: Bool = true, throwOnTimeout: Bool = true,
         profileBuilder: SeatbeltProfileBuilder = SeatbeltProfileBuilder(),
         environmentBuilder: CleanEnvironmentBuilder = CleanEnvironmentBuilder(),
-        microVMBackend: MicroVMSandboxBackend = MicroVMSandboxBackend()
+        microVMBackend: MicroVMSandboxBackend = MicroVMSandboxBackend(),
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) {
         self.useSeatbeltWrapper = useSeatbeltWrapper
         self.throwOnTimeout = throwOnTimeout
         self.profileBuilder = profileBuilder
         self.environmentBuilder = environmentBuilder
         self.microVMBackend = microVMBackend
+        self.egressProxyEndpoint = egressProxyEndpoint
     }
 
     public func execute(command: SandboxCommandSpec, authority: WorkspaceAuthority) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        try await execute(command: command, authority: authority, egressProxyEndpoint: egressProxyEndpoint)
+    }
+
+    public func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority,
+        egressProxyEndpoint overrideProxyEndpoint: SandboxEgressProxyEndpoint?
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
         if command.tier == .microVMContainer {
             return try await microVMBackend.execute(command: command, authority: authority)
         }
@@ -59,13 +70,18 @@ nonisolated public struct SandboxProcessRunner: SandboxExecuting, Sendable {
             throw .pathOutsideBoundary(path: command.workingDirectoryPath, rootPath: canonicalRootPath)
         }
 
+        let effectiveProxyEndpoint = overrideProxyEndpoint ?? egressProxyEndpoint
         let sessionTempURL = try prepareSessionTempDirectory(for: authority)
         let process = Process()
         if useSeatbeltWrapper {
             guard FileManager.default.isExecutableFile(atPath: SandboxTokens.sandboxExecBinaryPath) else {
                 throw .executableNotFound(path: SandboxTokens.sandboxExecBinaryPath)
             }
-            let profile = profileBuilder.buildProfile(for: authority, sessionTempDirectoryURL: sessionTempURL)
+            let profile = profileBuilder.buildProfile(
+                for: authority,
+                sessionTempDirectoryURL: sessionTempURL,
+                egressProxyEndpoint: effectiveProxyEndpoint
+            )
             process.executableURL = URL(fileURLWithPath: SandboxTokens.sandboxExecBinaryPath)
             process.arguments = [SandboxTokens.seatbeltProfileFlag, profile, command.executablePath] + command.arguments
         } else {
@@ -73,7 +89,12 @@ nonisolated public struct SandboxProcessRunner: SandboxExecuting, Sendable {
             process.arguments = command.arguments
         }
         process.currentDirectoryURL = canonicalWorkDirURL
-        process.environment = environmentBuilder.buildEnvironment(for: authority, sessionTempDirectoryURL: sessionTempURL, additionalEnvironment: command.additionalEnvironment)
+        process.environment = environmentBuilder.buildEnvironment(
+            for: authority,
+            sessionTempDirectoryURL: sessionTempURL,
+            additionalEnvironment: command.additionalEnvironment,
+            egressProxyEndpoint: effectiveProxyEndpoint
+        )
         return try await runProcess(process, command: command)
     }
 

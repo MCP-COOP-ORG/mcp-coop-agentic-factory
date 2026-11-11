@@ -6113,6 +6113,474 @@
           }
         }
       }
+    },
+    "workspace.permissions.popoverTitle": {
+      "comment": "Header title for the Local Permissions mode selector popover in Prompt Composer",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Permissions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные разрешения"
+          }
+        }
+      }
+    },
+    "workspace.permissions.selectorTooltip": {
+      "comment": "Tooltip for the compact Local Permissions pill button in Prompt Composer",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local terminal permission mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный режим разрешений терминала"
+          }
+        }
+      }
+    },
+    "workspace.permissions.badge.requestReview": {
+      "comment": "Short pill badge label for Request Review permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка"
+          }
+        }
+      }
+    },
+    "workspace.permissions.badge.default": {
+      "comment": "Short pill badge label for Default permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стандарт"
+          }
+        }
+      }
+    },
+    "workspace.permissions.badge.auto": {
+      "comment": "Short pill badge label for Auto permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авто"
+          }
+        }
+      }
+    },
+    "workspace.permissions.badge.turbo": {
+      "comment": "Short pill badge label for Turbo permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turbo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Турбо"
+          }
+        }
+      }
+    },
+    "workspace.permissions.title.requestReview": {
+      "comment": "Option title for Request Review local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request Review"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка запросов"
+          }
+        }
+      }
+    },
+    "workspace.permissions.title.default": {
+      "comment": "Option title for Default local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стандартный"
+          }
+        }
+      }
+    },
+    "workspace.permissions.title.auto": {
+      "comment": "Option title for Auto (AI safety classifier) local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авто (ИИ-аудит)"
+          }
+        }
+      }
+    },
+    "workspace.permissions.title.turbo": {
+      "comment": "Option title for Turbo local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turbo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Турбо"
+          }
+        }
+      }
+    },
+    "workspace.permissions.description.requestReview": {
+      "comment": "Short description for Request Review local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm every terminal command before execution"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрашивать подтверждение перед каждой командой терминала"
+          }
+        }
+      }
+    },
+    "workspace.permissions.description.default": {
+      "comment": "Short description for Default local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow safe workspace reads; confirm mutations & network"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешать безопасное чтение; подтверждать мутации и сеть"
+          }
+        }
+      }
+    },
+    "workspace.permissions.description.auto": {
+      "comment": "Short description for Auto local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify mutations via stateless [DEC] safety audit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверять мутации изолированным аудитором безопасности [DEC]"
+          }
+        }
+      }
+    },
+    "workspace.permissions.description.turbo": {
+      "comment": "Short description for Turbo local permission mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-run workspace builds; guard destructive operations"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автозапуск сборок воркспейса; защита от разрушительных команд"
+          }
+        }
+      }
+    },
+    "workspace.escalation.shell.title": {
+      "comment": "Banner title when a sandboxed shell command awaits user confirmation",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Approval Required"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требуется подтверждение команды"
+          }
+        }
+      }
+    },
+    "workspace.escalation.shell.runOnce": {
+      "comment": "Primary button approving a pending shell command once",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Once"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить один раз"
+          }
+        }
+      }
+    },
+    "workspace.escalation.domain.title": {
+      "comment": "Banner title when an outbound domain connection awaits user approval",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network Domain Access"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ к сетевому домену"
+          }
+        }
+      }
+    },
+    "workspace.escalation.domain.subtitleFormat": {
+      "comment": "Banner subtitle formatting target domain and TCP port",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outbound connection to %@:%d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходящее соединение с %@:%d"
+          }
+        }
+      }
+    },
+    "workspace.escalation.domain.allowOnce": {
+      "comment": "Button approving an outbound network domain for the active session",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Once"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить один раз"
+          }
+        }
+      }
+    },
+    "workspace.escalation.domain.allowForProject": {
+      "comment": "Primary button approving and saving an outbound domain in the active project allowlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow for Project"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить для проекта"
+          }
+        }
+      }
+    },
+    "settings.project.allowedDomains.title": {
+      "comment": "Section header for project allowed outbound network domains in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed Network Domains"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешённые сетевые домены"
+          }
+        }
+      }
+    },
+    "settings.project.allowedDomains.description": {
+      "comment": "Explanatory description for the Allowed Network Domains card in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outbound domains approved for sandboxed terminal commands and local MCP servers in this project."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходящие домены, разрешённые для терминальных команд в песочнице и локальных MCP-серверов этого проекта."
+          }
+        }
+      }
+    },
+    "settings.project.allowedDomains.emptyPlaceholder": {
+      "comment": "Empty placeholder shown when a project has no saved allowed network domains",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No allowed domains configured yet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешённые домены ещё не добавлены."
+          }
+        }
+      }
+    },
+    "settings.project.allowedDomains.inputPlaceholder": {
+      "comment": "Placeholder inside the add-domain text field in Project Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "example.com or *.example.com"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "example.com или *.example.com"
+          }
+        }
+      }
+    },
+    "settings.project.allowedDomains.addButton": {
+      "comment": "Button adding a normalized domain to the project's allowed network domains list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
+    "settings.project.allowedDomains.deleteTooltip": {
+      "comment": "Tooltip on the delete icon button for a saved project network domain",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove domain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить домен"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

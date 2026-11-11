@@ -62,7 +62,7 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
 
     // MARK: - Фабричный запуск процесса под sandbox-exec
 
-    /// Создаёт и запускает дочерний подпроцесс под `/usr/bin/sandbox-exec` со строгой изоляцией корней и стерильным окружением.
+    /// Создаёт и запускает дочерний подпроцесс под `/usr/bin/sandbox-exec` со строгой изоляцией корней, стерильным окружением и опциональным loopback-прокси (`AC-2`, `AC-3`, `AC-7`).
     public static func launch(
         executablePath: String,
         arguments: [String],
@@ -70,6 +70,7 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
         authority: WorkspaceAuthority,
         allowedRoots: [URL] = [],
         scopedServerSecrets: [String: String] = [:],
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil,
         profileBuilder: SeatbeltProfileBuilder = SeatbeltProfileBuilder(),
         environmentBuilder: CleanEnvironmentBuilder = CleanEnvironmentBuilder()
     ) throws -> SandboxStreamingProcessChannel {
@@ -92,7 +93,8 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
                 allowedRoots: allowedRoots,
                 workspaceReadOnly: false,
                 allowedOutboundHostnames: [SandboxTokens.wildcardHostname]
-            )
+            ),
+            egressProxyEndpoint: egressProxyEndpoint
         )
 
         let process = Process()
@@ -103,7 +105,8 @@ nonisolated public final class SandboxStreamingProcessChannel: Sendable {
             for: authority,
             sessionTempDirectoryURL: sessionTempURL,
             additionalEnvironment: [:],
-            scopedServerSecrets: scopedServerSecrets
+            scopedServerSecrets: scopedServerSecrets,
+            egressProxyEndpoint: egressProxyEndpoint
         )
 
         let inPipe = Pipe()

@@ -185,6 +185,14 @@ nonisolated public protocol MCPSessionPooling: Sendable {
 
     /// Регистрирует обработчик контролируемой эскалации (`Elicitation` / `Sampling` — `AC-9`).
     func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async
+
+    /// Регистрирует провайдер локального сессионного loopback-прокси для дочерних `Stdio` MCP-серверов (`con-runtime-local-permissions AC-5, AC-7`).
+    func setEgressProxyEndpointProvider(_ provider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?) async
+}
+
+nonisolated public extension MCPSessionPooling {
+    /// Обратно-совместимый no-op по умолчанию для изолированных тестовых дублёров `MCPSessionPooling`.
+    func setEgressProxyEndpointProvider(_ provider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?) async {}
 }
 
 // MARK: - Контракт прикрепления внешних ресурсов MCP в карантин сессии (AC-12)

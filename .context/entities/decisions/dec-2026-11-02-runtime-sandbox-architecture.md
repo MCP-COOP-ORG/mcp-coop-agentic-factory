@@ -14,6 +14,8 @@ relations:
     target: "contract:runtime.sandbox"
   - type: "EXPOSES"
     target: "contract:runtime.mcp-connectors"
+  - type: "EXPOSES"
+    target: "contract:runtime.local-permissions"
 ---
 
 # Decision Log: Runtime & Sandbox Architecture (`decision:2026-11-02.runtime-sandbox-architecture`)
@@ -49,3 +51,7 @@ relations:
 ### `DEC-2026-11-11-07`: Hardened Seatbelt Mach Allowlist, Universal Credential Denials & Workspace Trust Gate (`OWASP ASI01` / `ASI05`)
 - **Context:** Blanket `(allow mach-lookup)` in `SeatbeltProfileBuilder` allowed sandboxed child processes to reach host XPC services (`com.apple.pasteboard.1` via `pbpaste`, `com.apple.coreservices.launchservicesd` via `open`, AppleEvents, and SecurityServer), host credential subpath denials were previously applied only to `.mcpStdioServer`, and opening an untrusted third-party repository immediately parsed local `.mcp.json`, `hooks.json`, and `AGENTS.md`/`SKILL.md` (Indirect Prompt Injection & supply-chain vector).
 - **Decision:** Replace global `(allow mach-lookup)` with a curated `global-name` allowlist + explicit high-risk XPC service denials in `SeatbeltProfileBuilder` (`AC-11`), enforce `ProtectedPathPolicy.hostCredentialHomeSubpaths` read/write denials unconditionally across both `.standardCommand` and `.mcpStdioServer` (`AC-12`), and gate `.local` harness discovery in `WorkspaceHarnessScanner` behind explicit `ProjectResourceConfig.isTrusted` user consent surfaced via `WorkspaceTrustBannerView` ([[mod-feature-workspace]]) and `Settings -> Projects` ([[mod-feature-detail-settings]]) under [[con-runtime-sandbox]] (`AC-13`).
+
+### `DEC-2026-11-11-08`: Four-Tier Local Permissions, Context-Free `[DEC]` Command Gate & Loopback Domain Proxy (`OWASP ASI01` / `ASI02` / `ASI05`)
+- **Context:** Coarse binary network rules cannot prevent data exfiltration or Local SSRF/DNS Rebinding from network-enabled tools, while naive regex command allowlists are trivially bypassed via shell subshells/pipes and full-context LLM judges are vulnerable to Indirect Prompt Injection and break KV-cache prefixes if tools change per mode.
+- **Decision:** Introduce `AgentLocalPermissionMode` (`Request Review`, `Default`, `Auto`, `Turbo`), deterministic `ShellCommandRiskAnalyzer` + context-free `.decision` (`[DEC]`) `StatelessCommandSafetyClassifier`, and loopback `SandboxEgressProxyService` (`127.0.0.1:<port>` + `PrivateIPRangeGuard` + domain allowlist escalation) under [[con-runtime-local-permissions]], narrowing Seatbelt network rules to the local proxy port while keeping LLM tool schemas 100% invariant.

@@ -16,7 +16,10 @@ source_files:
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+ModelsRateLimit.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+SlashCommands.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+WorkspaceTrust.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+LocalPermissions.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.local-permissions"
   - type: "IMPLEMENTS"
     target: "contract:runtime.at-mentions"
   - type: "IMPLEMENTS"

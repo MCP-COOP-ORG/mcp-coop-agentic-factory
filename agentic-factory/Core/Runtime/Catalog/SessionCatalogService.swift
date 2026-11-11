@@ -113,6 +113,47 @@ nonisolated public struct SessionCatalogService: Sendable {
         return existing
     }
 
+    /// Добавляет нормализованный исходящий домен в белый список паспорта проекта `~/.mcp-coop/config/projects/<id>.json` (`con-runtime-local-permissions AC-7`).
+    @discardableResult
+    public func addAllowedNetworkDomain(
+        _ domain: String,
+        projectID: UUID
+    ) throws -> ProjectResourceConfig? {
+        let normalized = LocalPermissionTokens.normalizeDomain(domain)
+        guard !normalized.isEmpty,
+              var existing = try projectConfigStore.loadProjectConfig(id: projectID) else {
+            return try projectConfigStore.loadProjectConfig(id: projectID)
+        }
+        if !existing.allowedNetworkDomains.contains(normalized) {
+            existing.allowedNetworkDomains = LocalPermissionTokens.normalizeDomainList(
+                existing.allowedNetworkDomains + [normalized]
+            )
+            existing.updatedAt = Date()
+            try projectConfigStore.saveProjectConfig(existing)
+        }
+        return existing
+    }
+
+    /// Удаляет домен из белого списка паспорта проекта `~/.mcp-coop/config/projects/<id>.json` (`con-runtime-local-permissions AC-7`, `AC-8`).
+    @discardableResult
+    public func removeAllowedNetworkDomain(
+        _ domain: String,
+        projectID: UUID
+    ) throws -> ProjectResourceConfig? {
+        let normalized = LocalPermissionTokens.normalizeDomain(domain)
+        guard !normalized.isEmpty,
+              var existing = try projectConfigStore.loadProjectConfig(id: projectID) else {
+            return try projectConfigStore.loadProjectConfig(id: projectID)
+        }
+        let filtered = existing.allowedNetworkDomains.filter { $0 != normalized }
+        if filtered != existing.allowedNetworkDomains {
+            existing.allowedNetworkDomains = filtered
+            existing.updatedAt = Date()
+            try projectConfigStore.saveProjectConfig(existing)
+        }
+        return existing
+    }
+
     /// Удаляет паспорт проекта `<id>.json` без удаления пользовательских файлов на диске (`AC-2`).
     public func deleteProjectConfig(id: UUID) throws {
         try projectConfigStore.deleteProjectConfig(id: id)

@@ -248,6 +248,23 @@ nonisolated public protocol SandboxExecuting: Sendable {
         command: SandboxCommandSpec,
         authority: WorkspaceAuthority
     ) async throws(SandboxExecutionError) -> SandboxExecutionResult
+
+    func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint?
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult
+}
+
+nonisolated public extension SandboxExecuting {
+    /// Обратно-совместимый мост для моков и бэкендов, не использующих прокси-эндпоинт напрямую (`OCP`).
+    func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint?
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        try await execute(command: command, authority: authority)
+    }
 }
 
 // MARK: - AC-9: Контракт диспетчера двойного контура хуков

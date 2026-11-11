@@ -150,7 +150,13 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     public var onQuickAuthSaveAndReconnect: ((HarnessEntityDescriptor, [String: String]) -> Void)?
     public var onTestMCPServerRequested: ((HarnessEntityDescriptor) -> Void)?
     public var onResolveMCPEscalation: ((Bool) -> Void)?
+    public var onResolveEscalationResolution: ((AgentEscalationResolution) -> Void)?
     public var onAttachMCPResourceRequested: ((String, String) -> Void)?
+
+    // MARK: - Локальный режим разрешений терминала для чата (con-runtime-local-permissions AC-1, AC-8)
+
+    public internal(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
+    @ObservationIgnored public var onSelectLocalPermissionMode: ((AgentLocalPermissionMode) -> Void)?
 
     // MARK: - Подсистема Slash-команд, Sticky Read-Only и предложений /learn (AC-1..AC-11)
 
@@ -390,6 +396,9 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             session.onStopRequested = { [weak self] actorTag in
                 self?.requestStopAgent(actorTag)
             }
+            session.onSelectLocalPermissionMode = { [weak self] mode in
+                self?.selectLocalPermissionMode(mode)
+            }
         }
 
         if sessionFactory == nil {
@@ -462,7 +471,8 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             agentsByCode: agentSnapshots,
             moduleChainsByAgent: modelCatalogConfiguration.moduleChainsByAgent,
             disabledHarnessIDsByAgent: disabledHarnessIDsByAgent.mapValues { $0.sorted() },
-            activeStickyModeByAgent: activeStickyModeByAgent.isEmpty ? nil : activeStickyModeByAgent
+            activeStickyModeByAgent: activeStickyModeByAgent.isEmpty ? nil : activeStickyModeByAgent,
+            localPermissionMode: localPermissionMode
         )
     }
 
@@ -533,7 +543,26 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
         applyHarnessCatalog(harnessCatalog)
         applyContextGraph(contextGraphSnapshot)
         applyActiveStickyModes(snapshot?.activeStickyModeByAgent ?? [:])
+        applyLocalPermissionMode(snapshot?.localPermissionMode ?? .defaultValue)
         refreshAvailableSlashCommandsForAllAgents()
+    }
+
+    /// Синхронизирует локальный режим разрешений терминала из координатора во все сессии агентов чата без ложного сохранения (`AC-1`).
+    public func applyLocalPermissionMode(_ mode: AgentLocalPermissionMode) {
+        localPermissionMode = mode
+        for session in sessionsByAgent.values {
+            session.promptComposerViewModel.localPermissionMode = mode
+        }
+    }
+
+    /// Обрабатывает выбор пользователем локального режима разрешений в пилюле композера (`AC-1`, `AC-8`).
+    public func selectLocalPermissionMode(_ mode: AgentLocalPermissionMode) {
+        let didChange = (localPermissionMode != mode)
+        applyLocalPermissionMode(mode)
+        onSelectLocalPermissionMode?(mode)
+        if didChange {
+            notifyWorkspaceStateChangedIfNeeded()
+        }
     }
 
     internal func notifyWorkspaceStateChangedIfNeeded() {

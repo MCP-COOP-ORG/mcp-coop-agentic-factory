@@ -142,6 +142,12 @@ public struct PromptComposerView<LeadingAccessory: View, TrailingAccessory: View
                     leadingAccessory
                 },
                 trailingContent: {
+                    PromptPermissionModeSelectorView(
+                        selectedMode: viewModel.localPermissionMode,
+                        onSelectMode: { mode in
+                            viewModel.selectLocalPermissionMode(mode)
+                        }
+                    )
                     trailingAccessory
                 }
             )

@@ -23,6 +23,8 @@ struct SettingsModalView: View {
     let onTestMCPConnector: ((HarnessEntityDescriptor) -> Void)?
     let onDeleteMCPConnector: ((HarnessEntityDescriptor) -> Void)?
     let onSetProjectTrust: ((UUID, Bool) -> Void)?
+    let onAddProjectAllowedDomain: ((UUID, String) -> Void)?
+    let onRemoveProjectAllowedDomain: ((UUID, String) -> Void)?
     let themeManager: ThemeManager
     let languageManager: LanguageManager
 
@@ -44,6 +46,8 @@ struct SettingsModalView: View {
         onTestMCPConnector: ((HarnessEntityDescriptor) -> Void)? = nil,
         onDeleteMCPConnector: ((HarnessEntityDescriptor) -> Void)? = nil,
         onSetProjectTrust: ((UUID, Bool) -> Void)? = nil,
+        onAddProjectAllowedDomain: ((UUID, String) -> Void)? = nil,
+        onRemoveProjectAllowedDomain: ((UUID, String) -> Void)? = nil,
         themeManager: ThemeManager? = nil,
         languageManager: LanguageManager? = nil
     ) {
@@ -61,6 +65,8 @@ struct SettingsModalView: View {
         self.onTestMCPConnector = onTestMCPConnector
         self.onDeleteMCPConnector = onDeleteMCPConnector
         self.onSetProjectTrust = onSetProjectTrust
+        self.onAddProjectAllowedDomain = onAddProjectAllowedDomain
+        self.onRemoveProjectAllowedDomain = onRemoveProjectAllowedDomain
         self.themeManager = themeManager ?? .shared
         self.languageManager = languageManager ?? .shared
         self._viewModel = State(initialValue: SettingsViewModel(initialSection: initialSection, projects: projects))
@@ -186,6 +192,12 @@ struct SettingsModalView: View {
                 project: project,
                 onSetTrust: { isTrusted in
                     onSetProjectTrust?(project.id, isTrusted)
+                },
+                onAddAllowedDomain: { domain in
+                    onAddProjectAllowedDomain?(project.id, domain)
+                },
+                onRemoveAllowedDomain: { domain in
+                    onRemoveProjectAllowedDomain?(project.id, domain)
                 }
             )
         case .appearance:

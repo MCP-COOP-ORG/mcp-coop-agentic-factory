@@ -42,13 +42,14 @@ nonisolated public struct CleanEnvironmentBuilder: Sendable {
 
     // MARK: - Формирование стерильного окружения (AC-3, AC-6)
 
-    /// Собирает стерильный словарь переменных окружения с опциональной передачей `scopedServerSecrets` для MCP (`AC-3`).
+    /// Собирает стерильный словарь переменных окружения с опциональной передачей `scopedServerSecrets` для MCP и `egressProxyEndpoint` (`AC-3`, `AC-7`).
     public func buildEnvironment(
         for authority: WorkspaceAuthority,
         actorTag: AgentActorTag = .mainAgent,
         sessionTempDirectoryURL: URL? = nil,
         additionalEnvironment: [String: String] = [:],
-        scopedServerSecrets: [String: String] = [:]
+        scopedServerSecrets: [String: String] = [:],
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) -> [String: String] {
         let sandboxHomePath = "\(authority.rootDirectoryPath)\(SandboxTokens.pathSeparator)\(SandboxTokens.sandboxHomeSubfolderName)"
         let tempPath = sessionTempDirectoryURL?.path ?? FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -90,6 +91,19 @@ nonisolated public struct CleanEnvironmentBuilder: Sendable {
             environment[trimmedKey] = value
         }
 
+        // Инжекция реквизитов сессионного loopback-прокси поверх любых пользовательских ключей (AC-7).
+        if let egressProxyEndpoint {
+            let proxyURL = egressProxyEndpoint.proxyURLString
+            environment[SandboxTokens.envKeyHTTPProxy] = proxyURL
+            environment[SandboxTokens.envKeyHTTPSProxy] = proxyURL
+            environment[SandboxTokens.envKeyAllProxy] = proxyURL
+            environment[SandboxTokens.envKeyHTTPProxyLowercase] = proxyURL
+            environment[SandboxTokens.envKeyHTTPSProxyLowercase] = proxyURL
+            environment[SandboxTokens.envKeyAllProxyLowercase] = proxyURL
+            environment[SandboxTokens.envKeyNoProxy] = SandboxTokens.emptyEnvironmentValue
+            environment[SandboxTokens.envKeyNoProxyLowercase] = SandboxTokens.emptyEnvironmentValue
+        }
+
         return environment
     }
 
@@ -97,14 +111,16 @@ nonisolated public struct CleanEnvironmentBuilder: Sendable {
     public func buildEnvironment(
         for authority: WorkspaceAuthority,
         additionalEnvironment: [String: String] = [:],
-        scopedServerSecrets: [String: String] = [:]
+        scopedServerSecrets: [String: String] = [:],
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) -> [String: String] {
         buildEnvironment(
             for: authority,
             actorTag: .mainAgent,
             sessionTempDirectoryURL: nil,
             additionalEnvironment: additionalEnvironment,
-            scopedServerSecrets: scopedServerSecrets
+            scopedServerSecrets: scopedServerSecrets,
+            egressProxyEndpoint: egressProxyEndpoint
         )
     }
 
@@ -112,7 +128,8 @@ nonisolated public struct CleanEnvironmentBuilder: Sendable {
     public func buildEnvironment(
         for authority: WorkspaceAuthority,
         additionalEnvironment: [String: String] = [:],
-        scopedServerSecretsByServer: [String: [String: String]]
+        scopedServerSecretsByServer: [String: [String: String]],
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) -> [String: String] {
         let flattened = scopedServerSecretsByServer.values.reduce(into: [String: String]()) { acc, next in
             for (k, v) in next { acc[k] = v }
@@ -120,7 +137,8 @@ nonisolated public struct CleanEnvironmentBuilder: Sendable {
         return buildEnvironment(
             for: authority,
             additionalEnvironment: additionalEnvironment,
-            scopedServerSecrets: flattened
+            scopedServerSecrets: flattened,
+            egressProxyEndpoint: egressProxyEndpoint
         )
     }
 

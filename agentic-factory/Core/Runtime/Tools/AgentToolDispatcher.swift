@@ -31,14 +31,19 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
         mcpToolExecutor: MCPToolCallExecutor? = nil,
         subagentOrchestrator: (any SubagentOrchestrating)? = nil,
-        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        permissionGate: (any CommandPermissionGating)? = nil,
+        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil
     ) {
         var defaultExecutors: [any AgentToolExecuting] = [
             ReadFileToolExecutor(),
             WriteFileToolExecutor(),
             EditFileToolExecutor(),
             SearchCodebaseToolExecutor(),
-            RunCommandToolExecutor(),
+            RunCommandToolExecutor(
+                permissionGate: permissionGate,
+                egressProxyEndpointProvider: egressProxyEndpointProvider
+            ),
             QueryContextToolExecutor()
         ]
         if let subagentOrchestrator {

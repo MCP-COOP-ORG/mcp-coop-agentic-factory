@@ -29,6 +29,12 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
     public let scopedContextNodeIDs: Set<String>?
     /// Опциональный потолок глубины обхода графа `.context/` для саб-агента (`AC-10`).
     public let maxScopedContextDepth: Int?
+    /// Локальный режим разрешений терминала для активной сессии (`con-runtime-local-permissions AC-1`, `AC-4`).
+    public let localPermissionMode: AgentLocalPermissionMode
+    /// Признак активного Sticky Read-Only режима (`/plan`, `/grill-me`), блокирующего любые не-read-only операции без эскалации (`AC-4`).
+    public let blocksMutatingTools: Bool
+    /// Короткая сводка исходной цели пользователя в текущем ходе для безконтекстного классификатора безопасности `[DEC]` (`AC-3`).
+    public let userGoalSummary: String
 
     public init(
         sessionID: UUID = UUID(),
@@ -42,7 +48,10 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         activeModuleKind: AgentModelModuleKind? = nil,
         isExecutionModuleActive: Bool = false,
         scopedContextNodeIDs: Set<String>? = nil,
-        maxScopedContextDepth: Int? = nil
+        maxScopedContextDepth: Int? = nil,
+        localPermissionMode: AgentLocalPermissionMode = .defaultValue,
+        blocksMutatingTools: Bool = false,
+        userGoalSummary: String = ""
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
@@ -56,6 +65,9 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         self.isExecutionModuleActive = isExecutionModuleActive
         self.scopedContextNodeIDs = scopedContextNodeIDs
         self.maxScopedContextDepth = maxScopedContextDepth
+        self.localPermissionMode = localPermissionMode
+        self.blocksMutatingTools = blocksMutatingTools
+        self.userGoalSummary = userGoalSummary
     }
 
     private func copy(
@@ -63,7 +75,10 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
         activeModuleKind: AgentModelModuleKind?? = nil,
         isExecutionModuleActive: Bool? = nil,
         scopedContextNodeIDs: Set<String>?? = nil,
-        maxScopedContextDepth: Int?? = nil
+        maxScopedContextDepth: Int?? = nil,
+        localPermissionMode: AgentLocalPermissionMode? = nil,
+        blocksMutatingTools: Bool? = nil,
+        userGoalSummary: String? = nil
     ) -> AgentToolExecutionContext {
         AgentToolExecutionContext(
             sessionID: sessionID,
@@ -77,7 +92,23 @@ nonisolated public struct AgentToolExecutionContext: Sendable, Equatable {
             activeModuleKind: activeModuleKind ?? self.activeModuleKind,
             isExecutionModuleActive: isExecutionModuleActive ?? self.isExecutionModuleActive,
             scopedContextNodeIDs: scopedContextNodeIDs ?? self.scopedContextNodeIDs,
-            maxScopedContextDepth: maxScopedContextDepth ?? self.maxScopedContextDepth
+            maxScopedContextDepth: maxScopedContextDepth ?? self.maxScopedContextDepth,
+            localPermissionMode: localPermissionMode ?? self.localPermissionMode,
+            blocksMutatingTools: blocksMutatingTools ?? self.blocksMutatingTools,
+            userGoalSummary: userGoalSummary ?? self.userGoalSummary
+        )
+    }
+
+    /// Возвращает копию контекста с параметрами локального гейта разрешений и цели пользователя (`AC-3`, `AC-4`, `100% DRY`).
+    public func withLocalPermissions(
+        mode: AgentLocalPermissionMode,
+        blocksMutatingTools: Bool,
+        userGoalSummary: String
+    ) -> AgentToolExecutionContext {
+        copy(
+            localPermissionMode: mode,
+            blocksMutatingTools: blocksMutatingTools,
+            userGoalSummary: userGoalSummary
         )
     }
 

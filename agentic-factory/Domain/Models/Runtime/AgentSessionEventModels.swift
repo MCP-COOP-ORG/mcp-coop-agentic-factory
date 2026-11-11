@@ -570,6 +570,8 @@ nonisolated public struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashabl
     public var disabledHarnessIDsByAgent: [String: [String]]?
     /// Активный липкий режим Slash-команды (`Sticky Read-Only` для `/plan` или `/grill-me`) по коду агента (`AC-5`).
     public var activeStickyModeByAgent: [String: SessionStickySlashMode]?
+    /// Изолированный локальный режим разрешений терминала для данной сессии чата (`SDD con-runtime-local-permissions AC-1`, `AC-8`).
+    public var localPermissionMode: AgentLocalPermissionMode?
 
     public init(
         selectedAgentCode: String = AgentActorTag.mainAgent.code,
@@ -577,7 +579,8 @@ nonisolated public struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashabl
         agentsByCode: [String: SessionAgentWorkspaceSnapshot] = [:],
         moduleChainsByAgent: [String: [String: [UUID]]]? = nil,
         disabledHarnessIDsByAgent: [String: [String]]? = nil,
-        activeStickyModeByAgent: [String: SessionStickySlashMode]? = nil
+        activeStickyModeByAgent: [String: SessionStickySlashMode]? = nil,
+        localPermissionMode: AgentLocalPermissionMode? = nil
     ) {
         self.selectedAgentCode = selectedAgentCode
         self.agentListSnapshot = agentListSnapshot
@@ -585,6 +588,7 @@ nonisolated public struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashabl
         self.moduleChainsByAgent = moduleChainsByAgent
         self.disabledHarnessIDsByAgent = disabledHarnessIDsByAgent
         self.activeStickyModeByAgent = activeStickyModeByAgent
+        self.localPermissionMode = localPermissionMode
     }
 }
 

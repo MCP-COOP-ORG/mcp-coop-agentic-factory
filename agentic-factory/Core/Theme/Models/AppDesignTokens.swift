@@ -219,6 +219,14 @@ nonisolated public enum AppSymbols {
     public static let atMentionBadgeSubagent = agents
     public static let atMentionBadgeArtifact = tabArtifacts
     public static let atMentionBadgeMCP = tileTagMCP
+
+    // MARK: Локальные разрешения терминала и доменный прокси (Local Permissions & Domain Proxy — AC-1, AC-8)
+    public static let permissionModeRequestReview = "eye.fill"
+    public static let permissionModeDefault = "shield.lefthalf.filled"
+    public static let permissionModeAuto = "sparkles"
+    public static let permissionModeTurbo = "bolt.shield.fill"
+    public static let permissionNetworkDomain = "globe"
+    public static let permissionDomainDelete = delete
 }
 
 // MARK: - Системные URL-адреса macOS (Zero Magic URLs)

@@ -27,6 +27,7 @@ public actor MCPSandboxStdioTransport: Transport {
     private let authority: WorkspaceAuthority
     private let allowedRoots: [URL]
     private let scopedServerSecrets: [String: String]
+    private let egressProxyEndpoint: SandboxEgressProxyEndpoint?
 
     private var channel: SandboxStreamingProcessChannel?
     private var stdioTransport: StdioTransport?
@@ -41,6 +42,7 @@ public actor MCPSandboxStdioTransport: Transport {
         authority: WorkspaceAuthority,
         allowedRoots: [URL] = [],
         scopedServerSecrets: [String: String] = [:],
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil,
         logger: Logger? = nil
     ) {
         self.executablePath = executablePath
@@ -49,6 +51,7 @@ public actor MCPSandboxStdioTransport: Transport {
         self.authority = authority
         self.allowedRoots = allowedRoots
         self.scopedServerSecrets = scopedServerSecrets
+        self.egressProxyEndpoint = egressProxyEndpoint
         self.logger = logger ?? Logger(
             label: "mcp.transport.sandbox.stdio",
             factory: { _ in SwiftLogNoOpLogHandler() }
@@ -66,7 +69,8 @@ public actor MCPSandboxStdioTransport: Transport {
             workingDirectoryURL: workingDirectoryURL,
             authority: authority,
             allowedRoots: allowedRoots,
-            scopedServerSecrets: scopedServerSecrets
+            scopedServerSecrets: scopedServerSecrets,
+            egressProxyEndpoint: egressProxyEndpoint
         )
         let innerTransport = StdioTransport(
             input: runningChannel.stdoutReadDescriptor,

@@ -124,8 +124,8 @@ public struct WorkspaceView: View {
                             if let escalation = viewModel.activeMCPEscalationRequest {
                                 WorkspaceMCPEscalationBannerView(
                                     request: escalation,
-                                    onApprove: { viewModel.resolveEscalation(approved: true) },
-                                    onDecline: { viewModel.resolveEscalation(approved: false) },
+                                    canAllowForProject: viewModel.canAllowEscalationForProject,
+                                    onResolve: { viewModel.resolveEscalation(resolution: $0) },
                                     onConfigure: { viewModel.requestOpenConnectorsSettings() }
                                 )
                             }

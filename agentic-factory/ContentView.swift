@@ -69,6 +69,12 @@ struct ContentView: View {
                     onSetProjectTrust: { projectID, isTrusted in
                         Task { await runtimeCoordinator.setProjectTrust(isTrusted, for: projectID) }
                     },
+                    onAddProjectAllowedDomain: { projectID, domain in
+                        Task { _ = await runtimeCoordinator.addAllowedNetworkDomain(domain, for: projectID) }
+                    },
+                    onRemoveProjectAllowedDomain: { projectID, domain in
+                        Task { _ = await runtimeCoordinator.removeAllowedNetworkDomain(domain, for: projectID) }
+                    },
                     themeManager: themeManager,
                     languageManager: languageManager
                 )
@@ -264,6 +270,9 @@ private struct RootSplitView: View {
         }
         coordinator.onMCPEscalationRequestDidChange = { [weak workspaceVM] request in
             workspaceVM?.applyMCPEscalationRequest(request)
+        }
+        coordinator.onLocalPermissionModeDidChange = { [weak workspaceVM] mode in
+            workspaceVM?.applyLocalPermissionMode(mode)
         }
         coordinator.onAvailableSlashCommandsDidChange = { [weak workspaceVM] commandsByAgent in
             workspaceVM?.applyAvailableSlashCommands(commandsByAgent)
@@ -474,6 +483,13 @@ private struct RootSplitView: View {
         workspaceVM.onResolveMCPEscalation = { [weak coordinator] approved in
             coordinator?.resolveActiveMCPEscalation(approved: approved)
         }
+        workspaceVM.onResolveEscalationResolution = { [weak coordinator] resolution in
+            coordinator?.resolveActiveMCPEscalation(resolution: resolution)
+        }
+        workspaceVM.onSelectLocalPermissionMode = { [weak coordinator] mode in
+            coordinator?.setLocalPermissionMode(mode)
+        }
+        workspaceVM.applyLocalPermissionMode(coordinator.activeLocalPermissionMode)
         workspaceVM.onDismissStickySlashMode = { [weak coordinator] actorTag in
             coordinator?.dismissStickySlashMode(for: actorTag)
         }

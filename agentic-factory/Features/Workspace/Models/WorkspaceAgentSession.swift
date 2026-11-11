@@ -34,6 +34,7 @@ public final class WorkspaceAgentSession: Identifiable {
     @ObservationIgnored public var onCopyTextRequested: ((String) -> Void)?
     @ObservationIgnored public var onRevealInFinderRequested: ((String) -> Void)?
     @ObservationIgnored public var onDismissStickySlashMode: ((AgentActorTag) -> Void)?
+    @ObservationIgnored public var onSelectLocalPermissionMode: ((AgentLocalPermissionMode) -> Void)?
     @ObservationIgnored public var onSelectGrillOption: ((AgentActorTag, UUID, InteractiveGrillOption) -> Void)?
     @ObservationIgnored public var onProceedWithPlan: ((AgentActorTag, UUID) -> Void)?
 
@@ -120,6 +121,9 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedPromptComposerViewModel.onDismissStickySlashMode = { [weak self] in
             guard let self else { return }
             self.onDismissStickySlashMode?(self.actorTag)
+        }
+        resolvedPromptComposerViewModel.onSelectLocalPermissionMode = { [weak self] mode in
+            self?.onSelectLocalPermissionMode?(mode)
         }
         resolvedPromptComposerViewModel.onStopRequested = { [weak self] in
             guard let self else { return }

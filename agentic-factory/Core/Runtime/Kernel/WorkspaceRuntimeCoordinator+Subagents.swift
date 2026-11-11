@@ -39,6 +39,9 @@ extension WorkspaceRuntimeCoordinator {
     /// - для `.mainAgent` каскадно останавливает `[MA]` и все работающие саб-агенты текущей сессии;
     /// - для `.subAgent(k)` точечно останавливает только `SA-k` (`working -> stopped`), возвращая управление в `[MA]` без срыва родительского хода.
     public func stopAgent(_ actorTag: AgentActorTag) {
+        if actorTag == .mainAgent {
+            cancelAllPendingEscalations()
+        }
         guard let sessionID = activeSessionID else {
             return
         }
@@ -139,9 +142,11 @@ extension WorkspaceRuntimeCoordinator {
 
     /// Безопасно отменяет активные задачи сессии и очищает флаги исполнения ядра перед переключением или удалением чата.
     func cancelAndResetSessionExecutionsIfNeeded(for sessionID: UUID?) async {
+        cancelAllPendingEscalations()
         if let sessionID {
             cancellationRegistry.cancelSession(sessionID)
         }
+        await egressProxyService.clearAllowedSessionDomains()
         await kernel.cancelAllActiveTurnExecutions()
     }
 

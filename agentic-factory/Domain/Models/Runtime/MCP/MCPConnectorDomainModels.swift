@@ -272,11 +272,13 @@ nonisolated public struct MCPConnectorPresetDescriptor: Identifiable, Codable, S
 
 // MARK: - Запросы контролируемой эскалации к пользователю (AC-9)
 
-/// Причина остановки/запроса подтверждения у пользователя при работе с MCP-сервером (`AC-9`).
+/// Причина остановки/запроса подтверждения у пользователя при работе с MCP-сервером, терминальной песочницей или доменным прокси (`AC-9`, `con-runtime-local-permissions AC-4, AC-7`).
 nonisolated public enum MCPUserEscalationKind: Codable, Sendable, Equatable, Hashable {
     case authenticationRequired(missingSecretKeys: [String], supportsOAuth: Bool)
     case urlElicitation(url: String, purpose: String)
     case destructiveToolConfirmation(toolName: String, argumentsSummary: String)
+    case shellCommandConfirmation(commandLine: String, reasons: [String])
+    case networkDomainConfirmation(domain: String, port: UInt16)
 }
 
 /// Запрос эскалации от MCP-рантайма к UI рабочей области (`WorkspaceMCPEscalationBannerView`).

@@ -34,6 +34,8 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
         static let importBsdProfile = "(import \"bsd.sb\")"
         static let denyNetwork = "(deny network*)"
         static let allowNetworkOutbound = "(allow network-outbound)"
+        static let allowNetworkOutboundLocalProxyPrefix = "(allow network-outbound (remote ip \"localhost:"
+        static let allowNetworkOutboundLocalProxySuffix = "\"))"
         static let allowSystemSocket = "(allow system-socket)"
         static let allowNetworkBindLocal = "(allow network-bind (local ip \"localhost:*\"))"
         static let allowNetworkInboundLocal = "(allow network-inbound (local ip \"localhost:*\"))"
@@ -67,12 +69,13 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
     // MARK: - Генерация профиля Seatbelt (AC-3, AC-5, AC-11, AC-12)
 
     /// Формирует полный текст профиля `sandbox-exec` с учётом политики `SandboxExecutionPolicyKind`,
-    /// курируемого белого списка Mach-сервисов (`AC-11`) и универсального запрета домашних учётных данных хоста (`AC-12`).
+    /// курируемого белого списка Mach-сервисов (`AC-11`), локального прокси-туннеля (`AC-7`) и универсального запрета домашних учётных данных хоста (`AC-12`).
     public func buildProfile(
         for authority: WorkspaceAuthority,
         sessionTempDirectoryURL: URL = FileManager.default.temporaryDirectory,
         policy: SandboxExecutionPolicyKind = .standardCommand,
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) -> String {
         let canonicalRootPath = Self.resolveKernelPath(
             Self.trimmedTrailingSlash(from: authority.rootDirectoryPath)
@@ -90,15 +93,26 @@ nonisolated public struct SeatbeltProfileBuilder: Sendable {
             Directives.importBsdProfile
         ]
 
-        switch policy {
-        case .standardCommand:
-            lines.append(Directives.denyNetwork)
-        case let .mcpStdioServer(_, _, allowedOutboundHostnames):
-            lines.append(Directives.allowSystemSocket)
-            lines.append(Directives.allowNetworkBindLocal)
-            lines.append(Directives.allowNetworkInboundLocal)
-            if !allowedOutboundHostnames.isEmpty {
-                lines.append(Directives.allowNetworkOutbound)
+        if let egressProxyEndpoint {
+            // AC-7: когда передан локальный прокси, сужаем исходящий трафик строго до loopback-порта прокси для всех политик.
+            if case .mcpStdioServer = policy {
+                lines.append(Directives.allowNetworkBindLocal)
+                lines.append(Directives.allowNetworkInboundLocal)
+            }
+            lines.append(
+                "\(Directives.allowNetworkOutboundLocalProxyPrefix)\(egressProxyEndpoint.port)\(Directives.allowNetworkOutboundLocalProxySuffix)"
+            )
+        } else {
+            switch policy {
+            case .standardCommand:
+                lines.append(Directives.denyNetwork)
+            case let .mcpStdioServer(_, _, allowedOutboundHostnames):
+                lines.append(Directives.allowSystemSocket)
+                lines.append(Directives.allowNetworkBindLocal)
+                lines.append(Directives.allowNetworkInboundLocal)
+                if !allowedOutboundHostnames.isEmpty {
+                    lines.append(Directives.allowNetworkOutbound)
+                }
             }
         }
 

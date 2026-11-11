@@ -49,6 +49,8 @@ public final class WorkspaceRuntimeCoordinator {
     public let subagentWorkingContextTracker: SubagentWorkingContextTracker
     public let atMentionCatalogService: any AtMentionCatalogProviding
     public let atMentionContextResolver: any AtMentionContextResolving
+    public let egressProxyService: any SandboxEgressProxying
+    public let commandPermissionGate: any CommandPermissionGating
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -89,7 +91,7 @@ public final class WorkspaceRuntimeCoordinator {
     public private(set) var activeContextGraph: ContextGraphSnapshot = .empty
 
     /// Дефолтное состояние сцены (`Workspace` + `Inspector`), сохранённое на диске для восстановления кликов даже без активного чата (`AC-6`).
-    public private(set) var defaultSceneStateConfiguration = PersistedSceneStateConfiguration()
+    public internal(set) var defaultSceneStateConfiguration = PersistedSceneStateConfiguration()
 
     /// Накопленные за время жизни координатора записи логов рантайма.
     public private(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
@@ -226,7 +228,14 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк синхронизации каталога @-меншенов с палитрой PromptComposer (AC-1..AC-3).
     public var onAtMentionCatalogDidChange: ((AtMentionCatalogSnapshot) -> Void)?
 
-    var pendingMCPEscalationContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
+    /// Активный локальный режим разрешений терминала для текущей сессии (`con-runtime-local-permissions AC-1`, `AC-8`).
+    public internal(set) var activeLocalPermissionMode: AgentLocalPermissionMode = .defaultValue
+
+    /// Колбэк уведомления об изменении локального режима разрешений для селектора в `PromptAccessoryBarView` (`AC-1`, `AC-8`).
+    public var onLocalPermissionModeDidChange: ((AgentLocalPermissionMode) -> Void)?
+
+    var activeEscalationContinuation: (id: UUID, continuation: CheckedContinuation<AgentEscalationResolution, Never>)?
+    var queuedEscalationRequests: [(request: MCPUserEscalationRequest, continuation: CheckedContinuation<AgentEscalationResolution, Never>)] = []
     private var processedEventIDs: Set<UUID> = []
     private var emittedSecurityWarningsBySession: [UUID: Set<WorkspaceChangeSecurityWarning>] = [:]
     private var emittedArtifactWarningsBySession: [UUID: Set<AgentArtifactSecurityWarning>] = [:]
@@ -254,6 +263,8 @@ public final class WorkspaceRuntimeCoordinator {
         compactionService: (any SessionContextCompacting)? = nil,
         llmClient: (any LLMStreamingClientProtocol)? = nil,
         toolDispatcher: (any AgentToolDispatching)? = nil,
+        egressProxyService: (any SandboxEgressProxying)? = nil,
+        commandPermissionGate: (any CommandPermissionGating)? = nil,
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
         diffProvider: any WorkspaceFileDiffProviding = WorkspaceFileDiffProvider(),
@@ -279,6 +290,19 @@ public final class WorkspaceRuntimeCoordinator {
         let resolvedCancellationRegistry = AgentTurnCancellationRegistry()
         let resolvedWorkingContextTracker = SubagentWorkingContextTracker()
         let coordinatorBox = WeakWorkspaceCoordinatorBox()
+        let resolvedEgressProxyService: any SandboxEgressProxying = egressProxyService ?? SandboxEgressProxyService()
+        let resolvedPermissionGate: any CommandPermissionGating = commandPermissionGate ?? Self.makeDefaultCommandPermissionGate(
+            box: coordinatorBox,
+            keychainStore: resolvedKeychainStore,
+            llmClient: resolvedLLMClient,
+            homeDirectoryURL: homeDirectoryURL
+        )
+        let proxyEndpointProvider: @Sendable () async -> SandboxEgressProxyEndpoint? = {
+            guard let coordinator = await MainActor.run(body: { coordinatorBox.coordinator }) else {
+                return nil
+            }
+            return await coordinator.ensureEgressProxyEndpoint()
+        }
 
         let resolvedToolDispatcher: any AgentToolDispatching
         if let toolDispatcher {
@@ -298,7 +322,9 @@ public final class WorkspaceRuntimeCoordinator {
                 mcpDisclosureCompiler: mcpDisclosureCompiler,
                 cancellationRegistry: resolvedCancellationRegistry,
                 workingContextTracker: resolvedWorkingContextTracker,
-                uiBridge: uiBridge
+                uiBridge: uiBridge,
+                permissionGate: resolvedPermissionGate,
+                egressProxyEndpointProvider: proxyEndpointProvider
             )
             resolvedToolDispatcher = AgentToolDispatcher(
                 mcpToolExecutor: MCPToolCallExecutor(
@@ -306,7 +332,9 @@ public final class WorkspaceRuntimeCoordinator {
                     disclosureCompiler: mcpDisclosureCompiler
                 ),
                 subagentOrchestrator: subagentOrchestrator,
-                systemHarnessProvider: resolvedSystemHarnessProvider
+                systemHarnessProvider: resolvedSystemHarnessProvider,
+                permissionGate: resolvedPermissionGate,
+                egressProxyEndpointProvider: proxyEndpointProvider
             )
         }
         let resolvedSlashCatalogService = slashCommandCatalogService ?? SlashCommandCatalogService(harnessProvider: resolvedSystemHarnessProvider)
@@ -345,6 +373,8 @@ public final class WorkspaceRuntimeCoordinator {
         self.compactionService = resolvedCompactionService
         self.cancellationRegistry = resolvedCancellationRegistry
         self.subagentWorkingContextTracker = resolvedWorkingContextTracker
+        self.egressProxyService = resolvedEgressProxyService
+        self.commandPermissionGate = resolvedPermissionGate
         self.llmClient = resolvedLLMClient
         self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
@@ -370,7 +400,9 @@ public final class WorkspaceRuntimeCoordinator {
             from: agentCatalogStore,
             systemHarnessProvider: resolvedSystemHarnessProvider
         )
-        self.defaultSceneStateConfiguration = Self.readDefaultSceneState(from: defaultSceneStateFileURL)
+        let initialSceneState = Self.readDefaultSceneState(from: defaultSceneStateFileURL)
+        self.defaultSceneStateConfiguration = initialSceneState
+        self.activeLocalPermissionMode = initialSceneState.workspaceSnapshot?.localPermissionMode ?? .defaultValue
         self.onLogRecordEmitted = onLogRecordEmitted
         self.telemetrySinkID = "\(Self.telemetrySinkIDPrefix)\(UUID().uuidString)"
         coordinatorBox.coordinator = self
@@ -383,6 +415,7 @@ public final class WorkspaceRuntimeCoordinator {
         }
         kernel.eventBus.registerKnowledgeBaseSink(sink)
         configureMCPEscalationHandlerIfNeeded()
+        configureLocalPermissionsAndProxyHandlers(using: coordinatorBox)
         recomputeAtMentionCatalogSnapshot()
     }
 
@@ -603,7 +636,12 @@ public final class WorkspaceRuntimeCoordinator {
             activeStickyModeByAgent = incomingSticky
             onActiveStickyModesDidChange?(activeStickyModeByAgent)
         }
+        if let incomingMode = snapshot.localPermissionMode, incomingMode != activeLocalPermissionMode {
+            activeLocalPermissionMode = incomingMode
+            onLocalPermissionModeDidChange?(activeLocalPermissionMode)
+        }
         enrichedSnapshot.activeStickyModeByAgent = activeStickyModeByAgent.isEmpty ? nil : activeStickyModeByAgent
+        enrichedSnapshot.localPermissionMode = activeLocalPermissionMode
         defaultSceneStateConfiguration.workspaceSnapshot = enrichedSnapshot
         if let sessionID = activeSessionID {
             pendingWorkspaceSnapshotBySession[sessionID] = enrichedSnapshot
@@ -681,8 +719,10 @@ public final class WorkspaceRuntimeCoordinator {
                 defaultSceneStateConfiguration.inspectorSnapshot
             )
             activeStickyModeByAgent = [:]
+            activeLocalPermissionMode = defaultSceneStateConfiguration.workspaceSnapshot?.localPermissionMode ?? .defaultValue
             pendingLearnProposal = nil
             onActiveStickyModesDidChange?([:])
+            onLocalPermissionModeDidChange?(activeLocalPermissionMode)
             onPendingLearnProposalDidChange?(nil)
             refreshActiveSessionHarness()
             notifyAvailableSlashCommandsChanged()
@@ -1737,8 +1777,10 @@ public final class WorkspaceRuntimeCoordinator {
         Self.saveDefaultSceneState(defaultSceneStateConfiguration, to: defaultSceneStateFileURL)
         onSessionSceneStateLoaded?(sessionWorkspaceSnapshot, sessionInspectorSnapshot)
         activeStickyModeByAgent = sessionWorkspaceSnapshot?.activeStickyModeByAgent ?? [:]
+        activeLocalPermissionMode = sessionWorkspaceSnapshot?.localPermissionMode ?? .defaultValue
         pendingLearnProposal = nil
         onActiveStickyModesDidChange?(activeStickyModeByAgent)
+        onLocalPermissionModeDidChange?(activeLocalPermissionMode)
         onPendingLearnProposalDidChange?(nil)
         refreshActiveSessionHarness()
         notifyAvailableSlashCommandsChanged()

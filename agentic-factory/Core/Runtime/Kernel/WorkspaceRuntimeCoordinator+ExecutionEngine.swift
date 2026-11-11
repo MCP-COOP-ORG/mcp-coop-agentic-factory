@@ -222,6 +222,10 @@ extension WorkspaceRuntimeCoordinator {
             thinkingMCPDisclosure.availableToolsXML
         )
 
+        let effectiveBlocksMutatingTools = parsedInvocation?.blocksMutatingToolsInTurn
+            ?? (activeStickyModeByAgent[actorTag.code] != nil)
+        let effectiveUserGoalSummary = parsedInvocation?.visibleUserPrompt ?? fallbackPromptText
+
         let toolContext: AgentToolExecutionContext? = activeAuthority.map { authority in
             AgentToolExecutionContext(
                 sessionID: authority.sessionID,
@@ -231,7 +235,10 @@ extension WorkspaceRuntimeCoordinator {
                 activeHookTileIDs: activeHookTileIDs,
                 customHooks: customHooks,
                 contextGraphSnapshot: effectiveContextGraph,
-                contextGraphMode: activeContextGraphMode
+                contextGraphMode: activeContextGraphMode,
+                localPermissionMode: activeLocalPermissionMode,
+                blocksMutatingTools: effectiveBlocksMutatingTools,
+                userGoalSummary: effectiveUserGoalSummary
             )
         }
 

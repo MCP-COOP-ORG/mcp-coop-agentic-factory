@@ -150,24 +150,17 @@ extension WorkspaceRuntimeCoordinator {
         return artifact
     }
 
-    // MARK: - Неблокирующий баннер эскалации MCP (Elicitation / Sampling — AC-9)
+    // MARK: - Неблокирующий баннер эскалации MCP / Local Permissions (AC-9, con-runtime-local-permissions AC-4, AC-7)
 
     /// Публикует запрос подтверждения в UI-баннере `Workspace` и асинхронно ждёт решения пользователя (`Approve` / `Decline`).
+    /// Делегирует единой FIFO-очереди `presentEscalationRequest(_:)` (`100% DRY`).
     public func presentMCPEscalationRequest(_ request: MCPUserEscalationRequest) async -> Bool {
-        activeMCPEscalationRequest = request
-        onMCPEscalationRequestDidChange?(request)
-        return await withCheckedContinuation { continuation in
-            pendingMCPEscalationContinuations[request.id] = continuation
-        }
+        let resolution = await presentEscalationRequest(request)
+        return resolution.isApproved
     }
 
-    /// Разрешает текущий активный запрос эскалации по нажатию `Approve` или `Decline` в баннере (`AC-9`).
+    /// Разрешает текущий активный запрос эскалации по нажатию `Approve` (`true -> .approveOnce`) или `Decline` (`false -> .deny`) в баннере (`AC-9`).
     public func resolveActiveMCPEscalation(approved: Bool) {
-        guard let current = activeMCPEscalationRequest else { return }
-        activeMCPEscalationRequest = nil
-        onMCPEscalationRequestDidChange?(nil)
-        if let continuation = pendingMCPEscalationContinuations.removeValue(forKey: current.id) {
-            continuation.resume(returning: approved)
-        }
+        resolveActiveMCPEscalation(resolution: .fromLegacyApproval(approved))
     }
 }

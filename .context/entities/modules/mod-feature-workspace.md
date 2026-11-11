@@ -35,6 +35,8 @@ source_files:
   - "agentic-factory/Features/Workspace/Views/WorkspaceView.swift"
 relations:
   - type: "IMPLEMENTS"
+    target: "contract:runtime.local-permissions"
+  - type: "IMPLEMENTS"
     target: "contract:runtime.at-mentions"
   - type: "IMPLEMENTS"
     target: "contract:runtime.slash-commands"

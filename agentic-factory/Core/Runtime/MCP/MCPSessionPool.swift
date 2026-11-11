@@ -48,21 +48,28 @@ public actor MCPSessionPool: MCPSessionPooling {
     private var sessions: [String: (client: Client, transport: any Transport)] = [:]
     private var snapshots: [String: MCPServerSessionSnapshot] = [:]
     private var escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?
+    private var egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
 
     public init(
         keychain: any MCPKeychainStoring,
         handshakeTimeoutMilliseconds: Int = SandboxTokens.mcpHandshakeTimeoutMilliseconds,
         toolCallTimeoutMilliseconds: Int = SandboxTokens.mcpToolCallTimeoutMilliseconds,
-        escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)? = nil
+        escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)? = nil,
+        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil
     ) {
         self.keychain = keychain
         self.handshakeTimeoutMilliseconds = handshakeTimeoutMilliseconds
         self.toolCallTimeoutMilliseconds = toolCallTimeoutMilliseconds
         self.escalationHandler = escalationHandler
+        self.egressProxyEndpointProvider = egressProxyEndpointProvider
     }
 
     public func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) {
         self.escalationHandler = handler
+    }
+
+    public func setEgressProxyEndpointProvider(_ provider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?) {
+        self.egressProxyEndpointProvider = provider
     }
 
     public func currentSnapshots() async -> [String: MCPServerSessionSnapshot] {
@@ -137,13 +144,15 @@ public actor MCPSessionPool: MCPSessionPooling {
                 return snap
             }
             let secrets = keychain.loadConfiguredSecrets(for: server.id, keyNames: envKeys)
+            let proxyEndpoint = await egressProxyEndpointProvider?()
             transport = MCPSandboxStdioTransport(
                 executablePath: command,
                 arguments: args,
                 workingDirectoryURL: authority.rootDirectoryURL,
                 authority: authority,
                 allowedRoots: activeRoots,
-                scopedServerSecrets: secrets
+                scopedServerSecrets: secrets,
+                egressProxyEndpoint: proxyEndpoint
             )
 
         case let .streamableHTTP(urlStr):

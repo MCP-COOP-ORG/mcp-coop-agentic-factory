@@ -441,6 +441,8 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
     public var isWorkspaceOnly: Bool
     /// Явное согласие пользователя доверять локальному харнесу репозитория (`AGENTS.md`, `SKILL.md`, `hooks.json`, `.mcp.json` — `AC-13`).
     public var isTrusted: Bool
+    /// Белый список разрешённых исходящих сетевых доменов проекта в нормализованном `lowercase` виде (`SDD con-runtime-local-permissions AC-7`).
+    public var allowedNetworkDomains: [String]
     /// Временная метка последнего обновления записи.
     public var updatedAt: Date
 
@@ -452,6 +454,7 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
         case capabilities
         case isWorkspaceOnly
         case isTrusted
+        case allowedNetworkDomains
         case updatedAt
     }
 
@@ -462,6 +465,7 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
         capabilities: WorkspaceCapability = .defaultProjectCapabilities,
         isWorkspaceOnly: Bool = true,
         isTrusted: Bool = false,
+        allowedNetworkDomains: [String] = [],
         updatedAt: Date = Date()
     ) {
         let canonicalURL = rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
@@ -472,10 +476,12 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
         self.capabilities = capabilities
         self.isWorkspaceOnly = isWorkspaceOnly
         self.isTrusted = isTrusted
+        self.allowedNetworkDomains = LocalPermissionTokens.normalizeDomainList(allowedNetworkDomains)
         self.updatedAt = updatedAt
     }
 
-    /// Обратно-совместимая десериализация JSON: проекты без поля `isTrusted` по умолчанию считаются недоверенными (`false` — `AC-13`).
+    /// Обратно-совместимая десериализация JSON: проекты без поля `isTrusted` по умолчанию считаются недоверенными (`false` — `AC-13`),
+    /// а проекты без `allowedNetworkDomains` получают пустой список доменов `[]` (`AC-7`).
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(UUID.self, forKey: .id)
@@ -485,6 +491,8 @@ nonisolated public struct ProjectResourceConfig: Identifiable, Sendable, Equatab
         self.capabilities = try container.decode(WorkspaceCapability.self, forKey: .capabilities)
         self.isWorkspaceOnly = try container.decode(Bool.self, forKey: .isWorkspaceOnly)
         self.isTrusted = try container.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
+        let decodedDomains = try container.decodeIfPresent([String].self, forKey: .allowedNetworkDomains) ?? []
+        self.allowedNetworkDomains = LocalPermissionTokens.normalizeDomainList(decodedDomains)
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 }

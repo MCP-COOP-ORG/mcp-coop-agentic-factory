@@ -18,16 +18,24 @@ nonisolated public struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         static let sandboxErrorPrefix = "Sandbox execution failed: "
     }
 
+    public typealias EgressProxyEndpointProvider = @Sendable () async -> SandboxEgressProxyEndpoint?
+
     public let kind: AgentToolKind = .runCommand
     private let sandboxExecutor: any SandboxExecuting
     private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let permissionGate: (any CommandPermissionGating)?
+    private let egressProxyEndpointProvider: EgressProxyEndpointProvider?
 
     public init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()
+        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        permissionGate: (any CommandPermissionGating)? = nil,
+        egressProxyEndpointProvider: EgressProxyEndpointProvider? = nil
     ) {
         self.sandboxExecutor = sandboxExecutor
         self.boundaryValidator = boundaryValidator
+        self.permissionGate = permissionGate
+        self.egressProxyEndpointProvider = egressProxyEndpointProvider
     }
 
     public func execute(
@@ -56,6 +64,17 @@ nonisolated public struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 max(AgentToolTokens.minCommandTimeoutMs, rawTimeout)
             )
 
+            if let permissionGate {
+                let gateDecision = await permissionGate.evaluate(
+                    commandLine: command,
+                    workingDirectoryURL: resolvedWorkdir.canonicalURL,
+                    context: context
+                )
+                if case let .deny(reason) = gateDecision {
+                    return errorResult(callID: callID, content: reason)
+                }
+            }
+
             let spec = SandboxCommandSpec(
                 executablePath: AgentToolTokens.defaultShellExecutablePath,
                 arguments: [AgentToolTokens.shellCommandFlag, command],
@@ -64,10 +83,13 @@ nonisolated public struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 tier: .seatbeltProcess
             )
 
+            let proxyEndpoint = await egressProxyEndpointProvider?()
+
             do {
                 let executionResult = try await sandboxExecutor.execute(
                     command: spec,
-                    authority: context.workspaceAuthority
+                    authority: context.workspaceAuthority,
+                    egressProxyEndpoint: proxyEndpoint
                 )
 
                 var lines: [String] = [

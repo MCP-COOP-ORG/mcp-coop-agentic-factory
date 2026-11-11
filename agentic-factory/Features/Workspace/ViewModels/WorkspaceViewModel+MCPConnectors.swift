@@ -128,9 +128,26 @@ extension WorkspaceViewModel {
         onOpenConnectorsSettingsRequested?()
     }
 
-    public func resolveEscalation(approved: Bool) {
+    /// Показывает, доступна ли опция постоянного сохранения сетевого домена в паспорт проекта (`false` для `Scratch`-сессий и при отсутствии проекта — `AC-7`, `AC-8`).
+    public var canAllowEscalationForProject: Bool {
+        guard let authority = activeWorkspaceAuthority else {
+            return false
+        }
+        return !authority.mode.isScratch
+    }
+
+    /// Разрешает активный баннер эскалации типизированной резолюцией (`Deny`, `Allow Once`, `Allow for Project` — `AC-4`, `AC-7`, `AC-8`).
+    public func resolveEscalation(resolution: AgentEscalationResolution) {
         activeMCPEscalationRequest = nil
-        onResolveMCPEscalation?(approved)
+        if let onResolveEscalationResolution {
+            onResolveEscalationResolution(resolution)
+        } else {
+            onResolveMCPEscalation?(resolution.isApproved)
+        }
+    }
+
+    public func resolveEscalation(approved: Bool) {
+        resolveEscalation(resolution: .fromLegacyApproval(approved))
     }
 
     public func attachMCPResource(serverID: String, uri: String) {

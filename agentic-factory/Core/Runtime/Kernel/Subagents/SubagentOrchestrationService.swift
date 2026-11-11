@@ -32,6 +32,8 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
     private let cancellationRegistry: AgentTurnCancellationRegistry
     let workingContextTracker: SubagentWorkingContextTracker
     let uiBridge: SubagentRuntimeUIBridge
+    private let permissionGate: (any CommandPermissionGating)?
+    private let egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
 
     public init(
         kernel: AgentKernel,
@@ -44,7 +46,9 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
         cancellationRegistry: AgentTurnCancellationRegistry,
         workingContextTracker: SubagentWorkingContextTracker,
-        uiBridge: SubagentRuntimeUIBridge
+        uiBridge: SubagentRuntimeUIBridge,
+        permissionGate: (any CommandPermissionGating)? = nil,
+        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil
     ) {
         self.kernel = kernel
         self.keychainStore = keychainStore
@@ -57,6 +61,8 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         self.cancellationRegistry = cancellationRegistry
         self.workingContextTracker = workingContextTracker
         self.uiBridge = uiBridge
+        self.permissionGate = permissionGate
+        self.egressProxyEndpointProvider = egressProxyEndpointProvider
     }
 
     public func executeDelegation(
@@ -198,7 +204,10 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
             activeModuleKind: .execution,
             isExecutionModuleActive: true,
             scopedContextNodeIDs: scopedNodes,
-            maxScopedContextDepth: roleSpec.maxContextGraphDepth
+            maxScopedContextDepth: roleSpec.maxContextGraphDepth,
+            localPermissionMode: parentContext.localPermissionMode,
+            blocksMutatingTools: parentContext.blocksMutatingTools,
+            userGoalSummary: objective
         )
 
         let subagentMCPExecutor = MCPToolCallExecutor(
@@ -210,7 +219,9 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
             hookDispatcher: hookDispatcher,
             mcpToolExecutor: subagentMCPExecutor,
             subagentOrchestrator: nil,
-            systemHarnessProvider: systemHarnessProvider
+            systemHarnessProvider: systemHarnessProvider,
+            permissionGate: permissionGate,
+            egressProxyEndpointProvider: egressProxyEndpointProvider
         )
 
         let chatMessages = (try? await kernel.catalogService.loadActiveLLMConversationMessages(

@@ -23,6 +23,8 @@ source_files:
   - "agentic-factory/Features/Settings/Components/ModelsSettingsFormSectionView.swift"
 relations:
   - type: "IMPLEMENTS"
+    target: "contract:runtime.local-permissions"
+  - type: "IMPLEMENTS"
     target: "contract:runtime.context-graph"
   - type: "IMPLEMENTS"
     target: "contract:runtime.mcp-connectors"
