@@ -16,6 +16,7 @@ public struct AgentOutputProcessAccordionRowView: View {
     public let onToggle: () -> Void
     public let onRevealInFinder: ((String) -> Void)?
     public let onCopyPath: ((String) -> Void)?
+    public let onOpenLiveBrowser: (() -> Void)?
 
     @Environment(\.theme) private var theme
     @State private var isHovered = false
@@ -26,19 +27,27 @@ public struct AgentOutputProcessAccordionRowView: View {
         isExpanded: Bool,
         onToggle: @escaping () -> Void,
         onRevealInFinder: ((String) -> Void)? = nil,
-        onCopyPath: ((String) -> Void)? = nil
+        onCopyPath: ((String) -> Void)? = nil,
+        onOpenLiveBrowser: (() -> Void)? = nil
     ) {
         self.step = step
         self.isExpanded = isExpanded
         self.onToggle = onToggle
         self.onRevealInFinder = onRevealInFinder
         self.onCopyPath = onCopyPath
+        self.onOpenLiveBrowser = onOpenLiveBrowser
     }
 
     public var body: some View {
         let workspace = theme.dimensions.workspace
         VStack(alignment: .leading, spacing: workspace.outputStepRowVerticalSpacing) {
-            headerButton(workspace: workspace)
+            HStack(alignment: .center, spacing: workspace.outputStepTrailingMetricsSpacing) {
+                headerButton(workspace: workspace)
+
+                if step.representsBrowserActivity, let onOpenLiveBrowser {
+                    openLiveBrowserActionButton(action: onOpenLiveBrowser)
+                }
+            }
 
             if isExpanded, let detail = step.detailContent?.trimmedNonEmpty {
                 expandedDetailContainer(detail: detail, workspace: workspace)
@@ -49,6 +58,22 @@ public struct AgentOutputProcessAccordionRowView: View {
             onRevealInFinder: onRevealInFinder,
             onCopyPath: onCopyPath
         )
+    }
+
+    @ViewBuilder
+    private func openLiveBrowserActionButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: theme.dimensions.tile.chipContentSpacing) {
+                Image(systemName: AppSymbols.browserOpenLive)
+                    .font(theme.typography.chevron)
+                Text(AppStrings.workspaceOpenLiveBrowserButton)
+                    .font(theme.typography.tileTag)
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .help(AppStrings.workspaceOpenLiveBrowserTooltip)
+        .accessibilityIdentifier(AppAccessibilityIDs.workspaceOutputStepOpenBrowserButton(id: step.id.uuidString))
     }
 
     // MARK: - Header Button

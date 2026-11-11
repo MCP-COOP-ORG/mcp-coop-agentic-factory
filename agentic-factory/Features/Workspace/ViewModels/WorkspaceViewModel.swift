@@ -165,6 +165,12 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
     @ObservationIgnored public var onDiscardShadowRunRequested: (() -> Void)?
     @ObservationIgnored public var onConfirmApplyShadowRunRequested: (() -> Void)?
 
+    // MARK: - Защищённый браузер [SA-4] и Human-in-the-Loop Handoff (con-runtime-hardened-browser AC-7, AC-8)
+
+    public internal(set) var pendingBrowserHandoff: BrowserHumanHandoffState? = nil
+    @ObservationIgnored public var onOpenBrowserViewerRequested: ((Bool) -> Void)?
+    @ObservationIgnored public var onResumeBrowserHandoffRequested: (([String]) -> Void)?
+
     // MARK: - Подсистема Slash-команд, Sticky Read-Only и предложений /learn (AC-1..AC-11)
 
     public internal(set) var activeStickyModeByAgent: [String: SessionStickySlashMode] = [:]
@@ -405,6 +411,9 @@ public final class WorkspaceViewModel: WorkspaceCommandHandling {
             }
             session.onSelectLocalPermissionMode = { [weak self] mode in
                 self?.selectLocalPermissionMode(mode)
+            }
+            session.onOpenLiveBrowserRequested = { [weak self] in
+                self?.requestOpenBrowserViewer(enableInteractiveTakeover: false)
             }
         }
 

@@ -34,6 +34,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
     let uiBridge: SubagentRuntimeUIBridge
     private let permissionGate: (any CommandPermissionGating)?
     private let egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
+    private let browserSessionRegistry: BrowserSessionRegistry?
 
     public init(
         kernel: AgentKernel,
@@ -48,7 +49,8 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         workingContextTracker: SubagentWorkingContextTracker,
         uiBridge: SubagentRuntimeUIBridge,
         permissionGate: (any CommandPermissionGating)? = nil,
-        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil
+        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
+        browserSessionRegistry: BrowserSessionRegistry? = nil
     ) {
         self.kernel = kernel
         self.keychainStore = keychainStore
@@ -63,6 +65,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         self.uiBridge = uiBridge
         self.permissionGate = permissionGate
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
+        self.browserSessionRegistry = browserSessionRegistry
     }
 
     public func executeDelegation(
@@ -221,7 +224,9 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
             subagentOrchestrator: nil,
             systemHarnessProvider: systemHarnessProvider,
             permissionGate: permissionGate,
-            egressProxyEndpointProvider: egressProxyEndpointProvider
+            egressProxyEndpointProvider: egressProxyEndpointProvider,
+            browserSessionRegistry: browserSessionRegistry,
+            allowedToolKinds: Set(roleSpec.allowedToolKinds)
         )
 
         let chatMessages = (try? await kernel.catalogService.loadActiveLLMConversationMessages(

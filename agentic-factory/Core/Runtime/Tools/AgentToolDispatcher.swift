@@ -39,7 +39,9 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
         shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
         onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
-        onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil
+        onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
+        browserSessionRegistry: BrowserSessionRegistry? = nil,
+        allowedToolKinds: Set<AgentToolKind>? = nil
     ) {
         var defaultExecutors: [any AgentToolExecuting] = [
             ReadFileToolExecutor(),
@@ -66,7 +68,20 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                 )
             )
         }
-        let resolvedExecutors: [any AgentToolExecuting] = executors ?? defaultExecutors
+        if let browserSessionRegistry {
+            defaultExecutors.append(
+                contentsOf: browserSessionRegistry.makeToolExecutors(
+                    systemHarnessProvider: systemHarnessProvider
+                )
+            )
+        }
+        let unfilteredExecutors: [any AgentToolExecuting] = executors ?? defaultExecutors
+        let resolvedExecutors: [any AgentToolExecuting]
+        if let allowedToolKinds {
+            resolvedExecutors = unfilteredExecutors.filter { allowedToolKinds.contains($0.kind) }
+        } else {
+            resolvedExecutors = unfilteredExecutors
+        }
 
         var map: [String: any AgentToolExecuting] = [:]
         var defs: [AgentToolDefinition] = []
@@ -102,7 +117,14 @@ nonisolated public struct AgentToolDispatcher: AgentToolDispatching, Sendable {
            let toolName = dict[MCPDomainTokens.lazyBridgeToolNameParam] as? String {
             return String("\(serverID)\(MCPDomainTokens.summaryColonSeparator)\(toolName)".prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
         }
-        for key in [AgentToolTokens.pathParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam, AgentToolTokens.nodeIDParam] {
+        if call.toolName == AgentToolTokens.browserActToolName,
+           let action = dict[AgentToolTokens.actionParam] as? String, !action.isEmpty {
+            if let ref = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.refParam, in: dict) {
+                return String("\(action) [ref=\(ref)]".prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
+            }
+            return String(action.prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
+        }
+        for key in [AgentToolTokens.pathParam, AgentToolTokens.urlParam, AgentToolTokens.queryParam, AgentToolTokens.commandParam, AgentToolTokens.nodeIDParam] {
             if let value = dict[key] as? String, !value.isEmpty {
                 let singleLine = value.replacingOccurrences(
                     of: AgentToolTokens.newlineString,

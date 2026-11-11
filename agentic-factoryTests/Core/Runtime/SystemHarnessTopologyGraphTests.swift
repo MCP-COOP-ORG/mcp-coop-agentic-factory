@@ -31,21 +31,23 @@ struct SystemHarnessTopologyGraphTests {
         )
     }
 
-    @Test("AC-4: DeclarativeAgentHarnessGraph for [MA] includes all tools, commands and default thinking->execution policy")
+    @Test("AC-4: DeclarativeAgentHarnessGraph for [MA] includes all non-browser workspace tools, commands and default thinking->execution policy")
     func orchestratorGraphIncludesAllToolsAndCommands() {
         let provider = DefaultSystemHarnessProvider.shared
         let blueprint = provider.blueprint(for: .mainAgent)
+        let expectedOrchestratorTools = AgentToolKind.allCases.filter { !$0.isBrowserTool }
+        let expectedOrchestratorCommands = AgentHarnessCommandKind.allCases.filter { !$0.isBrowserCommand }
 
         #expect(blueprint.id == SystemHarnessTokens.defaultOrchestratorGraphID)
-        #expect(blueprint.allowedToolKinds == AgentToolKind.allCases)
-        #expect(blueprint.enabledCommandKinds == AgentHarnessCommandKind.allCases)
+        #expect(blueprint.allowedToolKinds == expectedOrchestratorTools)
+        #expect(blueprint.enabledCommandKinds == expectedOrchestratorCommands)
         #expect(blueprint.routePolicy.initialStepModule == .thinking)
         #expect(blueprint.routePolicy.toolContinuationModule == .execution)
         #expect(blueprint.routePolicy.fallbackToInitialModule == true)
         #expect(blueprint.routePolicy.maxReActIterations == AgentToolTokens.maxReActIterations)
 
         let allowedTools = provider.allowedToolDefinitions(for: .mainAgent)
-        #expect(allowedTools.count == AgentToolKind.allCases.count)
+        #expect(allowedTools.count == expectedOrchestratorTools.count)
     }
 
     @Test("AC-5 & AC-8: Resident subagent [SA-1] Explorer uses declarative least-privilege graph while unmapped subagent renders fallback badge")
@@ -69,7 +71,7 @@ struct SystemHarnessTopologyGraphTests {
         #expect(explorerPrompt.contains(actorTag.bracketedBadge))
         #expect(explorerPrompt.contains(explorerSpec.displayName))
 
-        let fallbackSubagentTag = AgentActorTag.subAgent(index: AgentActorTag.sampleMultiAgentSquad.count)
+        let fallbackSubagentTag = AgentActorTag.subAgent(index: provider.declaredSquadAgents.count)
         let fallbackPrompt = provider.defaultSystemPrompt(for: fallbackSubagentTag)
         #expect(fallbackPrompt.contains(fallbackSubagentTag.bracketedBadge))
         #expect(fallbackPrompt.contains(fallbackSubagentTag.defaultRoleTitle))

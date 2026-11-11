@@ -270,7 +270,9 @@ nonisolated public final class SubagentWorkingContextTracker: Sendable {
                     )
                 }
 
-            case .searchCodebase, .runCommand, .delegateSubagent, .none:
+            case .searchCodebase, .runCommand, .delegateSubagent,
+                 .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot,
+                 .none:
                 break
             }
 

@@ -460,6 +460,34 @@ public struct ThemeDimensions: Sendable {
         nonisolated public static let standard = DiffViewer()
     }
 
+    // MARK: - 9. Модальное окно изолированного браузера [SA-4] (AgentBrowserModalView — AC-7, AC-8)
+    public struct BrowserViewer: Sendable {
+        public let modalParentScale: CGFloat = 0.86
+        public let modalMinWidth: CGFloat = 780
+        public let modalMinHeight: CGFloat = 560
+        public let modalCornerRadius: CGFloat = 12
+        public let headerHorizontalPadding: CGFloat = 16
+        public let headerVerticalPadding: CGFloat = 12
+        public let toolbarHorizontalPadding: CGFloat = 16
+        public let toolbarVerticalPadding: CGFloat = 10
+        public let toolbarItemSpacing: CGFloat = 10
+        public let addressBarHorizontalPadding: CGFloat = 10
+        public let addressBarVerticalPadding: CGFloat = 6
+        public let addressBarCornerRadius: CGFloat = 7
+        public let badgeHorizontalPadding: CGFloat = 8
+        public let badgeVerticalPadding: CGFloat = 4
+        public let badgeCornerRadius: CGFloat = 6
+        public let footerHorizontalPadding: CGFloat = 16
+        public let footerVerticalPadding: CGFloat = 10
+        public let footerItemSpacing: CGFloat = 14
+        public let emptyStateSpacing: CGFloat = 10
+        public let emptyStateMaxTextWidth: CGFloat = 420
+        public let handoffStripVerticalPadding: CGFloat = 8
+
+        nonisolated public init() {}
+        nonisolated public static let standard = BrowserViewer()
+    }
+
     // MARK: - Доменные пространства имён (Zero-Allocation Accessors)
     nonisolated public var common: Common { .standard }
     nonisolated public var sidebar: Sidebar { .standard }
@@ -470,6 +498,7 @@ public struct ThemeDimensions: Sendable {
     nonisolated public var settings: Settings { .standard }
     nonisolated public var preview: Preview { .standard }
     nonisolated public var diffViewer: DiffViewer { .standard }
+    nonisolated public var browserViewer: BrowserViewer { .standard }
 
     nonisolated public init() {}
 

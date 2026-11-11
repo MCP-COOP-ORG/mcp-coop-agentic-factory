@@ -119,13 +119,39 @@
       "includesContextGraphIndex": false,
       "maxContextGraphDepth": 1,
       "maxReActIterations": 10
+    },
+    {
+      "id": "system.harness.role.browser",
+      "actorCode": "SA-4",
+      "roleSlug": "browser",
+      "displayName": "Browser",
+      "indentationLevel": 1,
+      "description": "Isolated hardened WKWebView researcher and localhost UI verifier operating with zero workspace write, shell, or MCP access.",
+      "promptTemplateName": "system-harness-browser-prompt",
+      "allowedTools": [
+        "browser_navigate",
+        "browser_snapshot",
+        "browser_act",
+        "browser_screenshot"
+      ],
+      "enabledCommands": [
+        "browser_navigate",
+        "browser_snapshot",
+        "browser_act",
+        "browser_screenshot"
+      ],
+      "mcpAccessPolicy": "none",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 1,
+      "maxReActIterations": 12
     }
   ],
   "notices": {
     "maxReActIterationsReached": "[ReAct loop reached maximum iteration limit ({{MAX_REACT_ITERATIONS}} steps)]"
   },
   "commands": {
-    "delegate_subagent": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', or 'reviewer' / 'SA-3'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
+    "delegate_subagent": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', 'reviewer' / 'SA-3', or 'browser' / 'SA-4'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
     "spawn_subagent": "Spawns an isolated sub-agent workspace to execute delegated tasks in parallel.",
     "bind_skill": "Binds or activates a specialized skill and guidelines into the active agent runtime.",
     "bind_mcp": "Connects and authorizes Model Context Protocol servers to provide external tools.",
@@ -285,12 +311,12 @@
     },
     {
       "name": "delegate_subagent",
-      "description": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', or 'reviewer' / 'SA-3'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
+      "description": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', 'reviewer' / 'SA-3', or 'browser' / 'SA-4'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
       "properties": [
         {
           "name": "agent",
           "type": "string",
-          "description": "Target subagent roleSlug ('explorer', 'implementer', 'reviewer') or code ('SA-1', 'SA-2', 'SA-3')."
+          "description": "Target subagent roleSlug ('explorer', 'implementer', 'reviewer', 'browser') or code ('SA-1', 'SA-2', 'SA-3', 'SA-4')."
         },
         {
           "name": "objective",
@@ -317,6 +343,95 @@
         "agent",
         "objective"
       ]
+    },
+    {
+      "name": "browser_navigate",
+      "description": "Navigate the isolated ephemeral WKWebView session to an http/https URL under Split-Horizon network policy and return an untrusted DOM snapshot plus host-verified facts.",
+      "properties": [
+        {
+          "name": "url",
+          "type": "string",
+          "description": "Target http://, https://, or about:blank URL to open."
+        },
+        {
+          "name": "horizon_mode",
+          "type": "string",
+          "description": "Optional network horizon mode: 'external_web' (default, blocks localhost/private IPs) or 'local_dev_preview' (allows only 127.0.0.1/localhost on local_preview_port)."
+        },
+        {
+          "name": "local_preview_port",
+          "type": "integer",
+          "description": "Required unprivileged port (1..65535) when horizon_mode is 'local_dev_preview'."
+        }
+      ],
+      "requiredParameters": [
+        "url"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "browser_snapshot",
+      "description": "Capture a sanitized visible-only accessibility/DOM snapshot with [ref=N] interactive element indices wrapped in <untrusted_web_content> plus <browser_host_facts>.",
+      "properties": [],
+      "requiredParameters": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "browser_act",
+      "description": "Perform an isolated-world DOM interaction ('click', 'fill', 'select', or 'scroll') targeting a [ref=N] index from the latest browser_snapshot and return updated <browser_host_facts>.",
+      "properties": [
+        {
+          "name": "action",
+          "type": "string",
+          "description": "Action kind: 'click', 'fill', 'select', or 'scroll'."
+        },
+        {
+          "name": "ref",
+          "type": "integer",
+          "description": "Zero-based [ref=N] interactive element index from browser_snapshot (optional for page-level 'scroll' when omitted)."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "Text to enter for 'fill' or option value/label for 'select'."
+        },
+        {
+          "name": "scroll_delta_y",
+          "type": "integer",
+          "description": "Vertical scroll offset in CSS pixels for 'scroll' (positive scrolls down, negative scrolls up; default 480)."
+        }
+      ],
+      "requiredParameters": [
+        "action"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "browser_screenshot",
+      "description": "Capture a PNG screenshot of the current WKWebView viewport into quarantined SessionArtifactStore (0o600) and return the artifact path with <browser_host_facts>.",
+      "properties": [],
+      "requiredParameters": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     },
     {
       "name": "consult_decision",

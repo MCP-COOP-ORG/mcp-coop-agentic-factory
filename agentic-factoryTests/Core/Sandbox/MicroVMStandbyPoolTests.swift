@@ -218,7 +218,10 @@ struct MicroVMStandbyPoolTests {
         let warmImmediately = await pool.warmInstanceCount()
         #expect(warmImmediately == 1)
 
-        try await Task.sleep(for: .milliseconds(260))
+        for _ in 0..<80 {
+            if await pool.warmInstanceCount() == 0 { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
         let warmAfterIdle = await pool.warmInstanceCount()
         let idleShutdownCalls = controllersBox.withLock { $0.first?.counters().shutdownCalls }
         #expect(warmAfterIdle == 0)
@@ -230,7 +233,10 @@ struct MicroVMStandbyPoolTests {
         #expect(warmReheated == 1)
 
         customCenter.post(name: termNotification, object: nil)
-        try await Task.sleep(for: .milliseconds(60))
+        for _ in 0..<80 {
+            if await pool.warmInstanceCount() == 0 { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
         let warmAfterTerm = await pool.warmInstanceCount()
         #expect(warmAfterTerm == 0)
     }

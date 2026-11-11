@@ -161,11 +161,15 @@ struct MCPSandboxAndSessionPoolTests {
             allowedRoots: [workspaceURL]
         )
 
-        // Даём процессу время записать данные в дескрипторы
-        try? await Task.sleep(for: .milliseconds(150))
-
-        // Проверяем захват stderr в кольцевой буфер
-        let stderrLines = channel.recentStderrLines()
+        // Ждём с ограниченным пуллингом записи в stderr даже при параллельной нагрузке CPU
+        var stderrLines: [String] = []
+        for _ in 0..<80 {
+            stderrLines = channel.recentStderrLines()
+            if stderrLines.contains(where: { $0.contains("diagnostic_error") }) {
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
         #expect(stderrLines.contains(where: { $0.contains("diagnostic_error") }))
 
         // Читаем stdout из переданного FileDescriptor

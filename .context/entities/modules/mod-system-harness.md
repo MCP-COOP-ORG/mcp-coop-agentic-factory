@@ -20,6 +20,7 @@ source_files:
   - "agentic-factory/SystemHarness/Dataset/system-harness-explorer-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-implementer-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-reviewer-prompt.md"
+  - "agentic-factory/SystemHarness/Dataset/system-harness-browser-prompt.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-loop-workflow.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-graph-workflow.md"
   - "agentic-factory/SystemHarness/Dataset/system-harness-subagent-prompt.md"
@@ -36,6 +37,8 @@ source_files:
   - "agentic-factory/SystemHarness/Topology/DefaultSystemHarnessProvider.swift"
   - "agentic-factory/SystemHarness/Topology/SystemHarnessDomainBridges.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.hardened-browser"
   - type: "IMPLEMENTS"
     target: "contract:runtime.slash-commands"
   - type: "IMPLEMENTS"

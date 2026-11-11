@@ -20,9 +20,15 @@ struct SystemHarnessSquadAndBlueprintsTests {
         static let expectedImplementerSlug = "implementer"
         static let expectedImplementerDisplayName = "Implementer"
         static let expectedReviewerDisplayName = "Reviewer"
+        static let browserSlugInput = "browser"
+        static let expectedBrowserDisplayName = "Browser"
         static let sa1LowerCode = "sa-1"
         static let sa2BracketedWithColon = " [SA-2]: "
         static let sa3Bracketed = "[SA-3]"
+        static let sa4LowerCode = "sa-4"
+        static let expectedDeclaredSquadCount = 5
+        static let expectedBrowserMaxIterations = 12
+        static let expectedBrowserDepth = 1
         static let maLowerCode = "ma"
         static let invalidZeroSubagent = "SA-0"
         static let invalidAlphaSubagent = "SA-xyz"
@@ -56,13 +62,14 @@ struct SystemHarnessSquadAndBlueprintsTests {
 
     // MARK: - AC-1 & AC-2: Декларативный отряд agentSquad, разрешение ролей и синхронизация каталога
 
-    @Test("AC-1 & AC-2: Loads 4 declarative squad roles with exact indentation levels and resolves subagents without hardcode")
+    @Test("AC-1 & AC-2: Loads 5 declarative squad roles (including [SA-4] Browser) with exact indentation levels and resolves subagents without hardcode")
     func loadsDeclarativeSquadAndResolvesSubagents() throws {
         let provider = DefaultSystemHarnessProvider.shared
         let specs = provider.declaredSquadSpecs
+        let expectedAgents: [AgentActorTag] = AgentActorTag.sampleMultiAgentSquad + [.subAgent(index: 4)]
 
-        #expect(specs.count == AgentActorTag.sampleMultiAgentSquad.count)
-        #expect(provider.declaredSquadAgents == AgentActorTag.sampleMultiAgentSquad)
+        #expect(specs.count == Tokens.expectedDeclaredSquadCount)
+        #expect(provider.declaredSquadAgents == expectedAgents)
 
         let maSpec = provider.roleSpec(for: .mainAgent)
         #expect(maSpec.roleSlug == SubagentOrchestrationTokens.orchestratorRoleSlug)
@@ -72,6 +79,7 @@ struct SystemHarnessSquadAndBlueprintsTests {
         let explorerSpec = provider.roleSpec(for: .subAgent(index: 1))
         let implementerSpec = provider.roleSpec(for: .subAgent(index: 2))
         let reviewerSpec = provider.roleSpec(for: .subAgent(index: 3))
+        let browserSpec = provider.roleSpec(for: .subAgent(index: 4))
 
         #expect(explorerSpec.roleSlug == Tokens.expectedExplorerSlug)
         #expect(explorerSpec.displayName == Tokens.expectedExplorerDisplayName)
@@ -85,11 +93,16 @@ struct SystemHarnessSquadAndBlueprintsTests {
         #expect(reviewerSpec.displayName == Tokens.expectedReviewerDisplayName)
         #expect(reviewerSpec.indentationLevel == SubagentOrchestrationTokens.subagentIndentationLevel)
 
+        #expect(browserSpec.roleSlug == Tokens.browserSlugInput)
+        #expect(browserSpec.displayName == Tokens.expectedBrowserDisplayName)
+        #expect(browserSpec.indentationLevel == SubagentOrchestrationTokens.subagentIndentationLevel)
+
         // Проверка AgentActorTag.parse(code:)
         #expect(AgentActorTag.parse(code: Tokens.maLowerCode) == .mainAgent)
         #expect(AgentActorTag.parse(code: AgentActorTag.mainAgent.bracketedBadge) == .mainAgent)
         #expect(AgentActorTag.parse(code: Tokens.sa1LowerCode) == .subAgent(index: 1))
         #expect(AgentActorTag.parse(code: Tokens.sa2BracketedWithColon) == .subAgent(index: 2))
+        #expect(AgentActorTag.parse(code: Tokens.sa4LowerCode) == .subAgent(index: 4))
         #expect(AgentActorTag.parse(code: Tokens.invalidZeroSubagent) == nil)
         #expect(AgentActorTag.parse(code: Tokens.invalidAlphaSubagent) == nil)
         #expect(AgentActorTag.parse(code: SystemHarnessTokens.emptyString) == nil)
@@ -101,6 +114,8 @@ struct SystemHarnessSquadAndBlueprintsTests {
         #expect(provider.resolveSubagent(by: Tokens.sa2BracketedWithColon)?.actorTag == .subAgent(index: 2))
         #expect(provider.resolveSubagent(by: Tokens.reviewerSlugInput)?.actorTag == .subAgent(index: 3))
         #expect(provider.resolveSubagent(by: Tokens.sa3Bracketed)?.actorTag == .subAgent(index: 3))
+        #expect(provider.resolveSubagent(by: Tokens.browserSlugInput)?.actorTag == .subAgent(index: 4))
+        #expect(provider.resolveSubagent(by: Tokens.sa4LowerCode)?.actorTag == .subAgent(index: 4))
 
         #expect(provider.resolveSubagent(by: AgentActorTag.mainAgent.code) == nil)
         #expect(provider.resolveSubagent(by: AgentActorTag.mainAgent.bracketedBadge) == nil)
@@ -164,6 +179,16 @@ struct SystemHarnessSquadAndBlueprintsTests {
         #expect(reviewer.capabilityFlags.sandboxExecutionSupported)
         #expect(!reviewer.capabilityFlags.subagentSpawningSupported)
 
+        let browser = provider.roleSpec(for: .subAgent(index: 4))
+        #expect(browser.allowedToolKinds == [.browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot])
+        #expect(!browser.allowedToolKinds.contains(.writeFile))
+        #expect(!browser.allowedToolKinds.contains(.editFile))
+        #expect(!browser.allowedToolKinds.contains(.runCommand))
+        #expect(browser.mcpAccessPolicy == .none)
+        #expect(!browser.filesystemWriteAllowed)
+        #expect(!browser.capabilityFlags.sandboxExecutionSupported)
+        #expect(!browser.capabilityFlags.subagentSpawningSupported)
+
         #expect(!SubagentMCPAccessPolicy.none.allowsMCPAccess)
         #expect(!SubagentMCPAccessPolicy.none.allowsMutatingMCPTools)
     }
@@ -199,16 +224,18 @@ struct SystemHarnessSquadAndBlueprintsTests {
         #expect(maCompiled.systemPrompt.contains(Tokens.sampleNodeTitle))
         #expect(maCompiled.systemPrompt.contains(AgentToolTokens.delegateSubagentToolName))
 
-        let subagentTags: [AgentActorTag] = [.subAgent(index: 1), .subAgent(index: 2), .subAgent(index: 3)]
+        let subagentTags: [AgentActorTag] = [.subAgent(index: 1), .subAgent(index: 2), .subAgent(index: 3), .subAgent(index: 4)]
         let expectedMaxIterations = [
             SubagentOrchestrationTokens.defaultFastSubagentMaxIterations,
             AgentToolTokens.maxReActIterations,
-            SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
+            SubagentOrchestrationTokens.defaultFastSubagentMaxIterations,
+            Tokens.expectedBrowserMaxIterations
         ]
         let expectedDepths = [
             Tokens.expectedExplorerDepth,
             Tokens.expectedImplementerDepth,
-            Tokens.expectedReviewerDepth
+            Tokens.expectedReviewerDepth,
+            Tokens.expectedBrowserDepth
         ]
 
         for (offset, tag) in subagentTags.enumerated() {

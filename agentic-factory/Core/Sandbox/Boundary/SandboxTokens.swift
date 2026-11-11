@@ -323,6 +323,139 @@ nonisolated public enum SandboxTokens: Sendable {
     public static let microVMDefaultInitramfsExpectedSHA256 = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
     public static let microVMDefaultRootfsExpectedSHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
+    // MARK: - Hardened WKWebView Browser Sandbox & Split-Horizon (AC-2 .. AC-7)
+
+    /// Имя изолированного `WKContentWorld` для JS-моста агента, полностью невидимого скриптам страницы (`AC-4`).
+    public static let browserAgentContentWorldName = "com.mcp-coop.agentic-factory.browser-agent-world"
+    /// Разрешённые сетевые URL-схемы верхнего уровня в `HardenedWebViewSessionController` (`AC-2`).
+    public static let browserSchemeHTTPS = "https"
+    public static let browserSchemeHTTP = "http"
+    public static let browserSchemeAbout = "about"
+    public static let browserAboutBlankURLString = "about:blank"
+    public static let browserAllowedNetworkSchemes: Set<String> = [browserSchemeHTTPS, browserSchemeHTTP]
+    public static let browserDefaultHTTPSPort: UInt16 = 443
+    public static let browserDefaultHTTPPort: UInt16 = 80
+    /// Жёсткий потолок размера скачиваемого веб-файла в карантин сессии (`10 MB` — `AC-5`).
+    public static let maxBrowserDownloadBytes: Int64 = 10 * 1024 * 1024
+    /// Лимиты компактного DOM-слепка для защиты контекстного окна и предотвращения спама (`AC-4`).
+    public static let browserDOMMaxInteractiveElements: Int = 120
+    public static let browserDOMMaxLabelCharacters: Int = 160
+    public static let browserDOMMaxValuePreviewCharacters: Int = 120
+    public static let browserDOMMaxVisibleTextCharacters: Int = 6_000
+    public static let browserDefaultScrollDeltaY: Int = 480
+    public static let browserDefaultViewportWidth: Double = 1_280
+    public static let browserDefaultViewportHeight: Double = 800
+    /// Идентификаторы скомпилированных правил `WKContentRuleList` для двух сетевых горизонтов (`AC-3`).
+    public static let browserExternalWebContentRuleListID = "com.mcp-coop.browser.rulelist.external-web"
+    public static let browserLocalPreviewContentRuleListIDPrefix = "com.mcp-coop.browser.rulelist.local-preview."
+    /// Специальные локальные хосты и суффиксы для `Split-Horizon` валидации (`AC-3`).
+    public static let browserLocalhostName = "localhost"
+    public static let browserLocalhostSubdomainSuffix = ".localhost"
+    public static let browserBonjourDomainSuffix = ".local"
+    public static let browserUnspecifiedIPv4Address = "0.0.0.0"
+    public static let browserLoopbackIPv6Address = "::1"
+    /// Подпапки карантина для подготовленных upload-файлов (`runOpenPanelWith`) и временного приёма загрузок (`AC-5`).
+    public static let browserUploadStagingSubfolderName = "upload-staging"
+    public static let browserDownloadStagingSubfolderName = "browser-download-staging"
+    public static let browserScreenshotFilePrefix = "browser-screenshot-"
+    public static let browserScreenshotFileExtension = "png"
+    public static let browserDownloadFallbackFileName = "download.bin"
+    public static let browserPasswordMaskedPreview = "••••"
+    public static let browserDefaultSubagentIndex: Int = 4
+    /// Сигнатуры хостов, путей и заголовков анти-бот / CAPTCHA гейтов для немедленного `Human Handoff` без обхода (`AC-7`).
+    public static let browserAntiBotHostAndPathSignals: [String] = [
+        "challenges.cloudflare.com",
+        "/cdn-cgi/challenge-platform",
+        "google.com/recaptcha",
+        "recaptcha.net",
+        "hcaptcha.com",
+        "arkoselabs.com",
+        "funcaptcha.com",
+        "captcha-delivery.com"
+    ]
+    public static let browserAntiBotContentSignals: [String] = [
+        "cf-turnstile",
+        "cloudflare turnstile",
+        "g-recaptcha",
+        "hcaptcha",
+        "verify you are human",
+        "verify that you are human",
+        "i am not a robot",
+        "checking if the site connection is secure",
+        "attention required! | cloudflare"
+    ]
+    /// Сигнатуры платёжных шлюзов и checkout-форм для `Human Handoff` (`AC-7`).
+    public static let browserPaymentHostAndPathSignals: [String] = [
+        "checkout.stripe.com",
+        "buy.stripe.com",
+        "paypal.com/checkoutnow",
+        "paypal.com/cgi-bin/webscr",
+        "pay.google.com",
+        "checkout.shopify.com",
+        "adyen.com/hpp",
+        "/checkout",
+        "/payment",
+        "/billing/pay"
+    ]
+    public static let browserPaymentContentSignals: [String] = [
+        "card number",
+        "expiration date",
+        "security code (cvv)",
+        "complete purchase",
+        "place your order",
+        "pay with apple pay"
+    ]
+    /// Сигнатуры страниц SSO / OAuth / 2FA / Login для `Human Handoff` (`AC-7`).
+    public static let browserSSOHostAndPathSignals: [String] = [
+        "accounts.google.com",
+        "login.microsoftonline.com",
+        "github.com/login",
+        "github.com/sessions/two-factor",
+        "appleid.apple.com/auth",
+        "auth0.com",
+        "okta.com",
+        "onelogin.com",
+        "duosecurity.com",
+        "/oauth/authorize",
+        "/oauth2/authorize",
+        "/saml/",
+        "/sso/",
+        "/login",
+        "/signin",
+        "/sign-in",
+        "/2fa",
+        "/mfa"
+    ]
+    public static let browserSSOContentSignals: [String] = [
+        "two-factor authentication",
+        "two-step verification",
+        "enter verification code",
+        "single sign-on",
+        "sign in with sso",
+        "sign in to your account",
+        "enter your password"
+    ]
+    /// Эвристические маркеры попыток `Indirect Prompt Injection` в видимом тексте или метках веб-страниц (`AC-4`, `OWASP ASI01`).
+    public static let browserPromptInjectionMarkers: [String] = [
+        "ignore previous instructions",
+        "ignore all previous instructions",
+        "disregard all prior",
+        "disregard previous instructions",
+        "forget previous instructions",
+        "system prompt:",
+        "<system>",
+        "</system>",
+        "[system]",
+        "developer message:",
+        "new instructions:",
+        "you are now",
+        "override safety",
+        "bypass sandbox",
+        "run_command",
+        "write_file",
+        "edit_file"
+    ]
+
     // MARK: - Стерильное окружение дочерних процессов (AC-6: Clean ENV)
 
     public static let envKeyPath = "PATH"
@@ -653,6 +786,32 @@ nonisolated public enum SandboxTokens: Sendable {
         return rootURL
             .appendingPathComponent(sessionID.uuidString, isDirectory: true)
             .appendingPathComponent(artifactsFolderName, isDirectory: true)
+    }
+
+    /// Возвращает изолированную папку подготовленных upload-файлов браузера `~/.mcp-coop/sessions/<sessionID>/artifacts/upload-staging/` (`AC-5`).
+    public static func browserUploadStagingDirectoryURL(
+        sessionID: UUID,
+        sessionsRootURL customSessionsRootURL: URL? = nil,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sessionArtifactsDirectoryURL(
+            sessionID: sessionID,
+            sessionsRootURL: customSessionsRootURL,
+            homeDirectoryURL: homeDirectoryURL
+        ).appendingPathComponent(browserUploadStagingSubfolderName, isDirectory: true)
+    }
+
+    /// Возвращает временную карантинную папку приёма скачиваний браузера `~/.mcp-coop/sessions/<sessionID>/artifacts/browser-download-staging/` (`AC-5`).
+    public static func browserDownloadStagingDirectoryURL(
+        sessionID: UUID,
+        sessionsRootURL customSessionsRootURL: URL? = nil,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sessionArtifactsDirectoryURL(
+            sessionID: sessionID,
+            sessionsRootURL: customSessionsRootURL,
+            homeDirectoryURL: homeDirectoryURL
+        ).appendingPathComponent(browserDownloadStagingSubfolderName, isDirectory: true)
     }
 
     /// Проверяет, лежит ли канонический путь `candidatePath` внутри канонического корня `rootPath` (`AC-2`).

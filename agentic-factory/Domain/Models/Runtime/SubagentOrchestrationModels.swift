@@ -184,8 +184,8 @@ nonisolated public struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sen
     ) -> SystemHarnessAgentRoleSpec {
         switch actorTag {
         case .mainAgent:
-            let tools = allowedToolKinds ?? AgentToolKind.allCases
-            let commands = enabledCommandKinds ?? AgentHarnessCommandKind.allCases
+            let tools = allowedToolKinds ?? AgentToolKind.allCases.filter { !$0.isBrowserTool }
+            let commands = enabledCommandKinds ?? AgentHarnessCommandKind.allCases.filter { !$0.isBrowserCommand }
             return SystemHarnessAgentRoleSpec(
                 id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(SubagentOrchestrationTokens.orchestratorRoleSlug)",
                 actorTag: .mainAgent,

@@ -6959,6 +6959,546 @@
           }
         }
       }
+    },
+    "browser.viewer.modalTitle": {
+      "comment": "Window header title for the live [SA-4] Hardened Browser modal viewer",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[SA-4] Hardened Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[SA-4] Защищённый браузер"
+          }
+        }
+      }
+    },
+    "browser.viewer.closeTooltip": {
+      "comment": "Tooltip for the close button in AgentBrowserModalView",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Browser Viewer (Esc)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть окно браузера (Esc)"
+          }
+        }
+      }
+    },
+    "browser.viewer.addressPlaceholder": {
+      "comment": "Read-only address bar placeholder before [SA-4] navigates to a page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "about:blank — Waiting for [SA-4] navigation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "about:blank — Ожидание навигации [SA-4]"
+          }
+        }
+      }
+    },
+    "browser.viewer.readOnlyShieldLabel": {
+      "comment": "Status pill indicating that user clicks are disabled while [SA-4] controls the browser",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-Only Viewport"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотр без ввода"
+          }
+        }
+      }
+    },
+    "browser.viewer.interactiveActiveLabel": {
+      "comment": "Status pill indicating that Interactive Takeover is enabled for user input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "User Control Active"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление передано вам"
+          }
+        }
+      }
+    },
+    "browser.viewer.horizon.externalWeb": {
+      "comment": "Badge label when browser Split-Horizon policy is in External Web mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External Web Shield"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Щит внешнего веба"
+          }
+        }
+      }
+    },
+    "browser.viewer.horizon.localDevPreviewFormat": {
+      "comment": "Badge label when browser Split-Horizon policy restricts traffic to localhost:<port>",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Preview :%d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный превью :%d"
+          }
+        }
+      }
+    },
+    "browser.viewer.takeScreenshotButton": {
+      "comment": "Toolbar button capturing a PNG screenshot of the browser viewport into SessionArtifactStore",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Screenshot to Artifacts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скриншот в артефакты"
+          }
+        }
+      }
+    },
+    "browser.viewer.takeScreenshotSavedBadge": {
+      "comment": "Transient confirmation label after saving a browser screenshot to SessionArtifactStore",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Artifacts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено в артефакты"
+          }
+        }
+      }
+    },
+    "browser.viewer.interactiveTakeoverToggle": {
+      "comment": "Toggle label enabling direct user mouse and keyboard input in the hardened WKWebView",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interactive Takeover"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ручное управление"
+          }
+        }
+      }
+    },
+    "browser.viewer.interactiveTakeoverHint": {
+      "comment": "Tooltip explaining Interactive Takeover mode in AgentBrowserModalView",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable mouse and keyboard input to complete login, payment, or anti-bot verification."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите ввод мыши и клавиатуры для прохождения входа, оплаты или проверки от ботов."
+          }
+        }
+      }
+    },
+    "browser.viewer.hostFactsVisitedFormat": {
+      "comment": "Footer counter showing host-verified visited origins count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visited origins: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посещено источников: %d"
+          }
+        }
+      }
+    },
+    "browser.viewer.hostFactsBlockedFormat": {
+      "comment": "Footer counter showing blocked origins count under Split-Horizon policy",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocked: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировано: %d"
+          }
+        }
+      }
+    },
+    "browser.viewer.hostFactsDownloadsFormat": {
+      "comment": "Footer counter showing quarantined web downloads saved with 0o600 permissions",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quarantined downloads: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В карантине: %d"
+          }
+        }
+      }
+    },
+    "browser.viewer.hostFactsInjectionWarningFormat": {
+      "comment": "Footer warning counter showing detected indirect prompt injection signals",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Injection signals blocked: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сигналов инъекции: %d"
+          }
+        }
+      }
+    },
+    "browser.viewer.emptySessionTitle": {
+      "comment": "Empty state title inside AgentBrowserModalView before initialization",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ephemeral Browser Session Ready"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эфемерная сессия браузера готова"
+          }
+        }
+      }
+    },
+    "browser.viewer.emptySessionSubtitle": {
+      "comment": "Empty state subtitle inside AgentBrowserModalView",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non-persistent WKWebView sandbox with isolated DOM world and Split-Horizon network shield."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неперсистентная песочница WKWebView с изолированным миром DOM и сетевым щитом Split-Horizon."
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.bannerTitle": {
+      "comment": "Header title for WorkspaceBrowserHandoffBannerView when [SA-4] pauses on login, payment, or CAPTCHA",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser Paused — Human Takeover Required"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Браузер на паузе — требуется ваше участие"
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.reason.authenticationOrSSO": {
+      "comment": "Human handoff reason label for login, SSO, or 2FA pages",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication / SSO / 2FA"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авторизация / SSO / 2FA"
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.reason.paymentRequired": {
+      "comment": "Human handoff reason label for checkout or billing pages",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment / Checkout Gate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оплата / Платёжный шлюз"
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.reason.antiBotChallenge": {
+      "comment": "Human handoff reason label for CAPTCHA or anti-bot verification pages",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anti-Bot / CAPTCHA Challenge"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка от ботов / CAPTCHA"
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.subtitleFormat": {
+      "comment": "Subtitle combining localized handoff reason and origin/URL in WorkspaceBrowserHandoffBannerView",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ • %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ • %@"
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.openAndCompleteButton": {
+      "comment": "Action button opening AgentBrowserModalView with Interactive Takeover enabled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Browser & Complete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть браузер и пройти"
+          }
+        }
+      }
+    },
+    "workspace.browserHandoff.resumeAgentButton": {
+      "comment": "Primary button clearing browser handoff pause and resuming the agent turn",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Agent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить агента"
+          }
+        }
+      }
+    },
+    "workspace.browser.openLiveButton": {
+      "comment": "Button opening the live [SA-4] hardened browser modal from subagent controls or step rows",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Live Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть браузер"
+          }
+        }
+      }
+    },
+    "workspace.browser.openLiveTooltip": {
+      "comment": "Tooltip for the Open Live Browser action button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open live [SA-4] hardened browser session"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть живое окно защищённого браузера [SA-4]"
+          }
+        }
+      }
+    },
+    "workspace.output.tool.browserNavigate": {
+      "comment": "Timeline step verb for browser_navigate tool",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigated"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыта страница"
+          }
+        }
+      }
+    },
+    "workspace.output.tool.browserSnapshot": {
+      "comment": "Timeline step verb for browser_snapshot tool",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captured DOM snapshot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снят слепок DOM"
+          }
+        }
+      }
+    },
+    "workspace.output.tool.browserAct": {
+      "comment": "Timeline step verb for browser_act tool",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interacted with page"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действие на странице"
+          }
+        }
+      }
+    },
+    "workspace.output.tool.browserScreenshot": {
+      "comment": "Timeline step verb for browser_screenshot tool",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captured screenshot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён скриншот"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

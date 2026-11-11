@@ -124,6 +124,24 @@ public enum AgentProcessVisualMap: Sendable {
                 )
             case .delegateSubagent:
                 return subagentDelegationDescriptor
+            case .browserNavigate, .browserSnapshot:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processBrowser,
+                    activitySymbol: AppSymbols.processAnalyzing,
+                    resolveAccentColor: { $0.accentTeal }
+                )
+            case .browserAct:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processBrowserAction,
+                    activitySymbol: AppSymbols.processCommandActivity,
+                    resolveAccentColor: { $0.statusInfo }
+                )
+            case .browserScreenshot:
+                return AgentProcessVisualDescriptor(
+                    leadingSymbol: AppSymbols.processBrowserScreenshot,
+                    activitySymbol: AppSymbols.processAnalyzing,
+                    resolveAccentColor: { $0.accentViolet }
+                )
             }
 
         case .externalHook:
@@ -236,6 +254,14 @@ public enum AgentProcessVisualMap: Sendable {
                 return AppStrings.workspaceOutputToolSearchVerb
             case .delegateSubagent:
                 return AppStrings.workspaceOutputToolSubagentVerb
+            case .browserNavigate:
+                return AppStrings.workspaceOutputToolBrowserNavigateVerb
+            case .browserSnapshot:
+                return AppStrings.workspaceOutputToolBrowserSnapshotVerb
+            case .browserAct:
+                return AppStrings.workspaceOutputToolBrowserActVerb
+            case .browserScreenshot:
+                return AppStrings.workspaceOutputToolBrowserScreenshotVerb
             }
 
         case .externalHook(let hookKind):

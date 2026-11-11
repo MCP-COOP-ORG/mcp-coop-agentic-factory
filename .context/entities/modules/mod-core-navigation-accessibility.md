@@ -18,7 +18,10 @@ source_files:
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+WorkspaceTrust.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+LocalPermissions.swift"
   - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+MicroVMShadow.swift"
+  - "agentic-factory/Core/Accessibility/AppAccessibilityIDs+BrowserSandbox.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.hardened-browser"
   - type: "IMPLEMENTS"
     target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"

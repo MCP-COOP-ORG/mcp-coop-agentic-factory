@@ -380,7 +380,7 @@ struct AgentReActLoopRunnerTests {
 
         let mockClient = MockReActEventStreamingClient()
         // Шаг 1 ([THK]): модель читает README.md и LLMModelDomainModels.swift (без подключённого subagentOrchestrator доступны 6 прямых инструментов рабочей области)
-        let standaloneWorkspaceToolCount = AgentToolKind.allCases.filter { $0 != .delegateSubagent }.count
+        let standaloneWorkspaceToolCount = AgentToolKind.allCases.filter { $0 != .delegateSubagent && !$0.isBrowserTool }.count
         mockClient.enqueueStep { request in
             #expect(request.systemPrompt?.contains("Loop Engineering Protocol") == true)
             #expect(request.tools.count == standaloneWorkspaceToolCount)

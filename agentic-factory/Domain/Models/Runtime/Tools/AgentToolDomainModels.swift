@@ -20,6 +20,12 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let queryContextToolName = "query_context"
     public static let delegateSubagentToolName = "delegate_subagent"
 
+    // Имена инструментов изолированного браузера [SA-4] Browser (con-runtime-hardened-browser AC-1, AC-3, AC-6, AC-7)
+    public static let browserNavigateToolName = "browser_navigate"
+    public static let browserSnapshotToolName = "browser_snapshot"
+    public static let browserActToolName = "browser_act"
+    public static let browserScreenshotToolName = "browser_screenshot"
+
     // Имена когнитивных инструментов маршрутизации графа ([THK] -> [DEC], [THK] -> [EXC] — SDD AC-2..AC-4)
     public static let consultDecisionToolName = "consult_decision"
     public static let delegateExecutionToolName = "delegate_execution"
@@ -31,6 +37,22 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let allowedPathsParam = "allowed_paths"
     public static let resetContextParam = "reset_context"
 
+    // Ключи параметров JSON Schema браузерных инструментов [SA-4] Browser (AC-2, AC-3, AC-6)
+    public static let urlParam = "url"
+    public static let horizonModeParam = "horizon_mode"
+    public static let localPreviewPortParam = "local_preview_port"
+    public static let actionParam = "action"
+    public static let refParam = "ref"
+    public static let valueParam = "value"
+    public static let scrollDeltaYParam = "scroll_delta_y"
+    public static let annotationsKey = "annotations"
+
+    // Канонические маркеры протокола ответов узлов [DEC], [EXC] и [SA-4] Human Handoff (Zero Magic Strings)
+    public static let decisionResolvedPrefix = "RESOLVED:"
+    public static let decisionEscalateToUserPrefix = "ESCALATE_TO_USER:"
+    public static let executionArchitecturalBlockerPrefix = "ARCHITECTURAL_BLOCKER:"
+    public static let browserHumanHandoffRequiredPrefix = "HUMAN_HANDOFF_REQUIRED:"
+
     // Ключи параметров JSON Schema когнитивных переходов
     public static let questionParam = "question"
     public static let optionsParam = "options"
@@ -38,11 +60,6 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let taskSpecificationParam = "task_specification"
     public static let targetFilesParam = "target_files"
     public static let verificationCommandParam = "verification_command"
-
-    // Канонические маркеры протокола ответов узлов [DEC] и [EXC] (Zero Magic Strings)
-    public static let decisionResolvedPrefix = "RESOLVED:"
-    public static let decisionEscalateToUserPrefix = "ESCALATE_TO_USER:"
-    public static let executionArchitecturalBlockerPrefix = "ARCHITECTURAL_BLOCKER:"
 
     // Ключи параметров JSON Schema базовых инструментов
     public static let pathParam = "path"
@@ -190,8 +207,22 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     case runCommand = "run_command"
     case queryContext = "query_context"
     case delegateSubagent = "delegate_subagent"
+    case browserNavigate = "browser_navigate"
+    case browserSnapshot = "browser_snapshot"
+    case browserAct = "browser_act"
+    case browserScreenshot = "browser_screenshot"
 
     public var id: String { rawValue }
+
+    /// Показывает, относится ли инструмент к изолированному браузерному контуру `[SA-4] Browser` (`con-runtime-hardened-browser AC-1`).
+    public var isBrowserTool: Bool {
+        switch self {
+        case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
+            return true
+        case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext, .delegateSubagent:
+            return false
+        }
+    }
 
     /// Показывает, изменяет ли данный инструмент содержимое файла в рабочей области (`write_file` или `edit_file` — `100% DRY`).
     public var isFileMutation: Bool {
@@ -203,24 +234,24 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
         self == .readFile || isFileMutation
     }
 
-    /// Показывает, относится ли инструмент к чистым read-only инструментам исследования и ориентации (`read_file`, `search_codebase`, `query_context`).
+    /// Показывает, относится ли инструмент к чистым read-only инструментам исследования и ориентации (`read_file`, `search_codebase`, `query_context`, `browser_snapshot`, `browser_screenshot`).
     public var isReadOnlyDiscovery: Bool {
         switch self {
-        case .readFile, .searchCodebase, .queryContext:
+        case .readFile, .searchCodebase, .queryContext, .browserSnapshot, .browserScreenshot:
             return true
-        case .writeFile, .editFile, .runCommand, .delegateSubagent:
+        case .writeFile, .editFile, .runCommand, .delegateSubagent, .browserNavigate, .browserAct:
             return false
         }
     }
 
     /// Показывает, разрешён ли прямой вызов инструмента внутри узла `[THK]` при активном узле исполнения `[EXC]` (`SDD AC-2`, `AC-4`).
     /// Узел `[THK]` может исследовать контекст (`read_file`, `search_codebase`, `query_context`), вносить точечные правки в существующие файлы (`edit_file`)
-    /// и оркестрировать резидентных саб-агентов (`delegate_subagent`), а создание новых файлов (`write_file`) и shell-команды (`run_command`) делегируются в `[EXC]` или саб-агентам.
+    /// и оркестрировать резидентных саб-агентов (`delegate_subagent`), а создание новых файлов (`write_file`), shell-команды (`run_command`) и браузерные действия делегируются в `[EXC]` или `[SA-4]`.
     public var isAllowedInThinkingWhenExecutionActive: Bool {
         switch self {
-        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent:
+        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent, .browserSnapshot, .browserScreenshot:
             return true
-        case .writeFile, .runCommand:
+        case .writeFile, .runCommand, .browserNavigate, .browserAct:
             return false
         }
     }
@@ -248,17 +279,46 @@ nonisolated public struct AgentToolDefinition: Codable, Sendable, Equatable, Has
     public let description: String
     public let properties: [AgentToolParameterProperty]
     public let requiredParameters: [String]
+    public let annotations: MCPToolAnnotationHints?
+
+    private enum CodingKeys: String, CodingKey {
+        case name
+        case description
+        case properties
+        case requiredParameters
+        case annotations
+    }
 
     public init(
         name: String,
         description: String,
         properties: [AgentToolParameterProperty],
-        requiredParameters: [String] = []
+        requiredParameters: [String] = [],
+        annotations: MCPToolAnnotationHints? = nil
     ) {
         self.name = name
         self.description = description
         self.properties = properties
         self.requiredParameters = requiredParameters
+        self.annotations = annotations
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.description = try container.decode(String.self, forKey: .description)
+        self.properties = try container.decode([AgentToolParameterProperty].self, forKey: .properties)
+        self.requiredParameters = try container.decodeIfPresent([String].self, forKey: .requiredParameters) ?? []
+        self.annotations = try container.decodeIfPresent(MCPToolAnnotationHints.self, forKey: .annotations)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(description, forKey: .description)
+        try container.encode(properties, forKey: .properties)
+        try container.encode(requiredParameters, forKey: .requiredParameters)
+        try container.encodeIfPresent(annotations, forKey: .annotations)
     }
 
     /// Единое представление JSON Schema входных параметров (`parameters` в OpenAI / `input_schema` в Anthropic — `100% DRY`).

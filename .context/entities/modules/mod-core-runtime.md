@@ -69,6 +69,7 @@ source_files:
   - "agentic-factory/Core/Runtime/Tools/Executors/QueryContextToolExecutor.swift"
   - "agentic-factory/Core/Runtime/Tools/Executors/MCPToolCallExecutor.swift"
   - "agentic-factory/Core/Runtime/Tools/Executors/DelegateSubagentToolExecutor.swift"
+  - "agentic-factory/Core/Runtime/Tools/Executors/BrowserToolExecutors.swift"
   - "agentic-factory/Core/Runtime/Kernel/Subagents/AgentTurnCancellationRegistry.swift"
   - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentMemoryFootprintFormatter.swift"
   - "agentic-factory/Core/Runtime/Kernel/Subagents/SubagentOrchestrationService+Finalization.swift"
@@ -93,7 +94,10 @@ source_files:
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+Subagents.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+LocalPermissions.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+MicroVMShadow.swift"
+  - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+BrowserSandbox.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.hardened-browser"
   - type: "IMPLEMENTS"
     target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"

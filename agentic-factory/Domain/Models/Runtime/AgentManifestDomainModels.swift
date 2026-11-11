@@ -27,8 +27,24 @@ nonisolated public enum AgentHarnessCommandKind: String, Codable, Sendable, Equa
     case bindMCP = "bind_mcp"
     case queryContext = "query_context"
     case proposeHarnessEdit = "propose_harness_edit"
+    case browserNavigate = "browser_navigate"
+    case browserSnapshot = "browser_snapshot"
+    case browserAct = "browser_act"
+    case browserScreenshot = "browser_screenshot"
 
     public var id: String { rawValue }
+
+    /// Показывает, относится ли команда харнеса к изолированному браузерному контуру `[SA-4] Browser` (`con-runtime-hardened-browser AC-1`).
+    public var isBrowserCommand: Bool {
+        switch self {
+        case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
+            return true
+        case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand,
+             .delegateSubagent, .spawnSubagent, .bindSkill, .bindMCP,
+             .queryContext, .proposeHarnessEdit:
+            return false
+        }
+    }
 }
 
 /// Дескриптор декларативной команды харнеса с описанием и статусом активности (схема расширения на будущее).

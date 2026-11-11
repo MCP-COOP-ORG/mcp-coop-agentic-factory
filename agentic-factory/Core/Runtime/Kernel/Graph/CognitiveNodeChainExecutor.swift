@@ -568,7 +568,9 @@ nonisolated public struct CognitiveNodeChainExecutor: Sendable {
             )
             return rawResult
 
-        case .searchCodebase, .delegateSubagent, .none:
+        case .searchCodebase, .delegateSubagent,
+             .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot,
+             .none:
             return rawResult
         }
     }

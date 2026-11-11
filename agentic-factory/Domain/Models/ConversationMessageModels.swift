@@ -106,6 +106,27 @@ nonisolated public struct ConversationAgentStepItem: Identifiable, Sendable, Equ
         }
         return false
     }
+
+    /// Показывает, относится ли шаг к браузерному контуру `[SA-4] Browser` (`browser_*` инструменты или делегирование в `browser` / `SA-4` — `con-runtime-hardened-browser AC-8`).
+    public var representsBrowserActivity: Bool {
+        switch kind {
+        case let .tool(toolKind):
+            if toolKind.isBrowserTool {
+                return true
+            }
+            if toolKind == .delegateSubagent, let targetLabel {
+                return targetLabel.localizedCaseInsensitiveContains("browser")
+                    || targetLabel.localizedCaseInsensitiveContains("sa-4")
+            }
+            return false
+        case .subagentSpawn:
+            guard let targetLabel else { return false }
+            return targetLabel.localizedCaseInsensitiveContains("browser")
+                || targetLabel.localizedCaseInsensitiveContains("sa-4")
+        case .thinking, .externalHook, .cognitiveNode, .custom:
+            return false
+        }
+    }
 }
 
 /// Состояние модального окна подтверждения отката диалога к чекпоинту (AC-3).

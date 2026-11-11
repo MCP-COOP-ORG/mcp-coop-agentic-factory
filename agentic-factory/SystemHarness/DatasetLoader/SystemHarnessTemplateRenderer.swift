@@ -47,7 +47,8 @@ nonisolated public enum SystemHarnessTemplateRenderer: Sendable {
             name: definition.name,
             description: renderedDescription,
             properties: renderedProperties,
-            requiredParameters: definition.requiredParameters
+            requiredParameters: definition.requiredParameters,
+            annotations: definition.annotations
         )
     }
 }

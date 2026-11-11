@@ -37,6 +37,7 @@ public final class WorkspaceAgentSession: Identifiable {
     @ObservationIgnored public var onSelectLocalPermissionMode: ((AgentLocalPermissionMode) -> Void)?
     @ObservationIgnored public var onSelectGrillOption: ((AgentActorTag, UUID, InteractiveGrillOption) -> Void)?
     @ObservationIgnored public var onProceedWithPlan: ((AgentActorTag, UUID) -> Void)?
+    @ObservationIgnored public var onOpenLiveBrowserRequested: (() -> Void)?
 
     public var id: String { actorTag.id }
 
@@ -163,6 +164,11 @@ public final class WorkspaceAgentSession: Identifiable {
         resolvedOutputViewModel.onProceedWithPlan = { [weak self] messageID in
             guard let self else { return }
             self.onProceedWithPlan?(self.actorTag, messageID)
+        }
+        let existingOpenBrowserHandler = resolvedOutputViewModel.onOpenLiveBrowserRequested
+        resolvedOutputViewModel.onOpenLiveBrowserRequested = { [weak self] in
+            existingOpenBrowserHandler?()
+            self?.onOpenLiveBrowserRequested?()
         }
     }
 

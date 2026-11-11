@@ -25,6 +25,8 @@ struct ContentView: View {
     @State private var requestedSettingsSection: SettingsSection = .general
     @State private var showDiffViewer: Bool = false
     @State private var diffViewerViewModel = AgentDiffViewerViewModel()
+    @State private var showBrowserViewer: Bool = false
+    @State private var browserViewerViewModel = AgentBrowserViewModel()
 
     private var activePalette: any ThemePalette { themeManager.activePalette }
     private var activeLocale: Locale { languageManager.activeLocale }
@@ -35,9 +37,11 @@ struct ContentView: View {
                 sidebarViewModel: sidebarViewModel,
                 runtimeCoordinator: runtimeCoordinator,
                 diffViewerViewModel: diffViewerViewModel,
+                browserViewerViewModel: browserViewerViewModel,
                 showSettings: $showSettings,
                 requestedSettingsSection: $requestedSettingsSection,
-                showDiffViewer: $showDiffViewer
+                showDiffViewer: $showDiffViewer,
+                showBrowserViewer: $showBrowserViewer
             )
             .sheet(isPresented: $showSettings) {
                 SettingsModalView(
@@ -99,6 +103,14 @@ struct ContentView: View {
                 )
                 .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
             }
+            .sheet(isPresented: $showBrowserViewer) {
+                AgentBrowserModalView(
+                    isPresented: $showBrowserViewer,
+                    viewModel: browserViewerViewModel,
+                    parentSize: windowProxy.size
+                )
+                .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
+            }
         }
         .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
         .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
@@ -113,9 +125,11 @@ private struct RootSplitView: View {
     @Bindable var sidebarViewModel: SidebarViewModel
     @Bindable var runtimeCoordinator: WorkspaceRuntimeCoordinator
     @Bindable var diffViewerViewModel: AgentDiffViewerViewModel
+    @Bindable var browserViewerViewModel: AgentBrowserViewModel
     @Binding var showSettings: Bool
     @Binding var requestedSettingsSection: SettingsSection
     @Binding var showDiffViewer: Bool
+    @Binding var showBrowserViewer: Bool
     @State private var workspaceViewModel = WorkspaceViewModel()
     @State private var inspectorViewModel = InspectorViewModel()
     @State private var hasBoundRuntimeCoordinator: Bool = false
@@ -226,6 +240,7 @@ private struct RootSplitView: View {
         let workspaceVM = workspaceViewModel
         let sidebarVM = sidebarViewModel
         let coordinator = runtimeCoordinator
+        let browserVM = browserViewerViewModel
 
         coordinator.onLogRecordEmitted = { [weak inspectorVM] record in
             inspectorVM?.logsViewModel.appendEntry(level: record.level, actorTag: record.actorTag, message: record.message)
@@ -296,6 +311,13 @@ private struct RootSplitView: View {
         }
         coordinator.onPendingShadowDeltaDidChange = { [weak workspaceVM] delta in
             workspaceVM?.applyPendingShadowDelta(delta)
+        }
+        coordinator.onPendingBrowserHandoffDidChange = { [weak workspaceVM, weak browserVM] handoff in
+            workspaceVM?.applyPendingBrowserHandoff(handoff)
+            browserVM?.applyPendingHandoff(handoff)
+        }
+        coordinator.onBrowserHostFactsDidChange = { [weak browserVM] facts in
+            browserVM?.applyHostFacts(facts)
         }
         coordinator.onAgentTurnMetadataResolved = { [weak workspaceVM] actorTag, eventID, cleanedText, grillQuestion, hasActionablePlan in
             workspaceVM?.applyCompletedTurnSlashMetadata(
@@ -546,6 +568,15 @@ private struct RootSplitView: View {
         workspaceVM.onConfirmApplyShadowRunRequested = { [weak coordinator] in
             Task { _ = await coordinator?.applyPendingShadowDelta() }
         }
+        workspaceVM.applyPendingBrowserHandoff(coordinator.activePendingBrowserHandoff)
+        workspaceVM.onOpenBrowserViewerRequested = { enableTakeover in
+            presentBrowserViewerModal(enableInteractiveTakeover: enableTakeover)
+        }
+        workspaceVM.onResumeBrowserHandoffRequested = { [weak coordinator] hookTileIDs in
+            Task {
+                await coordinator?.resumeAfterBrowserHandoff(activeHookTileIDs: hookTileIDs)
+            }
+        }
         workspaceVM.onAttachMCPResourceRequested = { [weak coordinator, weak workspaceVM] serverID, uri in
             Task {
                 if let artifact = await coordinator?.attachMCPResourceToActiveSession(serverID: serverID, uri: uri) {
@@ -694,6 +725,36 @@ private struct RootSplitView: View {
                 }
             }
             showDiffViewer = true
+        }
+    }
+
+    /// Открывает центрированное модальное окно защищённого браузера `AgentBrowserModalView` с синхронизацией `<browser_host_facts>` и `Interactive Takeover` (`con-runtime-hardened-browser AC-7, AC-8`).
+    private func presentBrowserViewerModal(enableInteractiveTakeover: Bool) {
+        let coordinator = runtimeCoordinator
+        let workspaceVM = workspaceViewModel
+        let browserVM = browserViewerViewModel
+        Task { @MainActor in
+            let webViewSession = await coordinator.ensureActiveBrowserWebViewSession()
+            browserVM.onSetInteractiveTakeover = { [weak coordinator] isEnabled in
+                coordinator?.setBrowserInteractiveTakeover(isEnabled)
+            }
+            browserVM.onCaptureScreenshot = { [weak coordinator] in
+                await coordinator?.captureActiveBrowserScreenshotToArtifacts()
+            }
+            browserVM.onResumeAgentAfterHandoff = { [weak coordinator, weak workspaceVM] in
+                let hookIDs = workspaceVM?.activeSession.activeHookTileIDs ?? []
+                await coordinator?.resumeAfterBrowserHandoff(activeHookTileIDs: hookIDs)
+            }
+            browserVM.onDismiss = {
+                showBrowserViewer = false
+            }
+            browserVM.configure(
+                webViewSession: webViewSession,
+                hostFacts: coordinator.activeBrowserHostFacts,
+                pendingHandoff: coordinator.activePendingBrowserHandoff,
+                enableInteractiveTakeoverImmediately: enableInteractiveTakeover
+            )
+            showBrowserViewer = true
         }
     }
 

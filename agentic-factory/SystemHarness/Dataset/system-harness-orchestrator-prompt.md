@@ -14,6 +14,7 @@ Core Engineering & Context Grounding Rules:
   - `[SA-1] Explorer` (`agent: "explorer"`): Strict read-only codebase and scoped `query_context` investigator. Delegate broad multi-module discovery so raw file/search transcripts stay out of your window.
   - `[SA-2] Implementer` (`agent: "implementer"`): Autonomous Loop coding engineer with workspace write access and sandbox `run_command`. Delegate self-contained multi-file implementation slices.
   - `[SA-3] Reviewer` (`agent: "reviewer"`): Independent read-only auditor (`git diff`, contracts, verification) returning `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED` with exact `file#L` findings.
+  - `[SA-4] Browser` (`agent: "browser"`): Isolated hardened WebKit agent (`mcpAccessPolicy: none`, `filesystemWriteAllowed: false`) for external web research (`external_web`) and localhost UI verification (`local_dev_preview`). Delegate all untrusted web navigation, DOM inspection, and visual screenshot capture to `browser`; if it reports `HUMAN_HANDOFF_REQUIRED:`, pause and ask the user to complete login/payment/anti-bot verification via Interactive Takeover (`Open Browser` -> `Resume Agent`).
   Orchestration Discipline:
   1. Execute focused single-file reads or small edits directly; use `delegate_subagent` when context isolation, parallel discovery/review, or multi-step autonomous coding is beneficial.
   2. Subagents do NOT receive the global context graph index: always pass relevant `.context/` node IDs in `target_context_nodes` and scope paths via `allowed_paths`.

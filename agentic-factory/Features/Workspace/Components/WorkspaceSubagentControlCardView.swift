@@ -19,6 +19,7 @@ public struct WorkspaceSubagentControlCardView: View {
     public let onStop: () -> Void
     public let onSleepReset: () -> Void
     public let onSwitchToMainAgent: () -> Void
+    public let onOpenLiveBrowser: (() -> Void)?
 
     @Environment(\.theme) private var theme
 
@@ -28,7 +29,8 @@ public struct WorkspaceSubagentControlCardView: View {
         lifecycleState: SubagentLifecycleState,
         onStop: @escaping () -> Void,
         onSleepReset: @escaping () -> Void,
-        onSwitchToMainAgent: @escaping () -> Void
+        onSwitchToMainAgent: @escaping () -> Void,
+        onOpenLiveBrowser: (() -> Void)? = nil
     ) {
         self.actorTag = actorTag
         self.roleDisplayName = roleDisplayName
@@ -36,6 +38,7 @@ public struct WorkspaceSubagentControlCardView: View {
         self.onStop = onStop
         self.onSleepReset = onSleepReset
         self.onSwitchToMainAgent = onSwitchToMainAgent
+        self.onOpenLiveBrowser = onOpenLiveBrowser
     }
 
     public var body: some View {
@@ -51,6 +54,16 @@ public struct WorkspaceSubagentControlCardView: View {
             subtitleLineLimit: theme.dimensions.workspace.mcpEscalationBannerMaxLines,
             accessibilityID: AppAccessibilityIDs.workspaceSubagentControlCard
         ) {
+            if let onOpenLiveBrowser {
+                Button(action: onOpenLiveBrowser) {
+                    Label(AppStrings.workspaceOpenLiveBrowserButton, systemImage: AppSymbols.browserOpenLive)
+                }
+                .buttonStyle(.bordered)
+                .font(theme.typography.tileTag)
+                .help(AppStrings.workspaceOpenLiveBrowserTooltip)
+                .accessibilityIdentifier(AppAccessibilityIDs.workspaceSubagentOpenBrowserButton)
+            }
+
             if lifecycleState.canStop {
                 Button(action: onStop) {
                     Label(AppStrings.workspaceSubagentControlStopButton, systemImage: AppSymbols.promptStop)

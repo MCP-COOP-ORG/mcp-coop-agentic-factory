@@ -1144,7 +1144,7 @@ struct AgentCognitiveGraphRunnerTests {
         let req4Tools = Set(requests[4].tools.map(\.name))
         let standaloneWorkspaceTools = Set(
             AgentToolKind.allCases
-                .filter { $0 != .delegateSubagent }
+                .filter { $0 != .delegateSubagent && !$0.isBrowserTool }
                 .map(\.rawValue)
         )
         #expect(requests[4].model.id == Self.excModel.id)

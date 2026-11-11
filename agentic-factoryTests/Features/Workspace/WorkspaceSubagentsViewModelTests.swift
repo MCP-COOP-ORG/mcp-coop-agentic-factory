@@ -26,10 +26,11 @@ struct WorkspaceSubagentsViewModelTests {
         static let explorerIndex = 1
         static let implementerIndex = 2
         static let reviewerIndex = 3
+        static let browserIndex = 4
 
         static let rootIndentation = 0
         static let subagentIndentation = 1
-        static let expectedSquadCount = 4
+        static let expectedSquadCount = 5
         static let expectedMainModelTileCount = 3
         static let expectedSubagentModelTileCount = 1
         static let zeroCount = 0
@@ -75,11 +76,12 @@ struct WorkspaceSubagentsViewModelTests {
         #expect(mainTile.indentationLevel == TestTokens.rootIndentation)
         #expect(mainTile.topAccessory == .activityRing(activeCount: nil, isSpinning: false))
 
-        // 2. Субагенты [SA-1] Explorer, [SA-2] Implementer, [SA-3] Reviewer: уровень отступа 1 и аксессуар .subagentLifecycle(.sleeping)
+        // 2. Субагенты [SA-1] Explorer, [SA-2] Implementer, [SA-3] Reviewer, [SA-4] Browser: уровень отступа 1 и аксессуар .subagentLifecycle(.sleeping)
         let expectedSubagents: [(index: Int, title: String)] = [
             (TestTokens.explorerIndex, "Explorer"),
             (TestTokens.implementerIndex, "Implementer"),
-            (TestTokens.reviewerIndex, "Reviewer")
+            (TestTokens.reviewerIndex, "Reviewer"),
+            (TestTokens.browserIndex, "Browser")
         ]
 
         for (offset, expected) in expectedSubagents.enumerated() {
@@ -307,8 +309,13 @@ struct WorkspaceSubagentsViewModelTests {
         let implementer = AgentActorTag.subAgent(index: TestTokens.implementerIndex)
 
         // 1. Изначально у всех 4 агентов отряда включены все сущности: [Skills: 2, Rules: 1, Hooks: 5, MCP: 2]
+        let browserActor = AgentActorTag.subAgent(index: TestTokens.browserIndex)
         for tile in viewModel.agentTileListState.items {
-            #expect(tile.tags.map(\.count) == [2, 1, 5, 2])
+            if tile.id == browserActor.id {
+                #expect(tile.tags.map(\.count) == [2, 1, 5, 0])
+            } else {
+                #expect(tile.tags.map(\.count) == [2, 1, 5, 2])
+            }
         }
 
         // 2. Отключаем один хук у [MA]: пока у субагентов нет собственных переопределений, они наследуют отключённый хук от [MA]

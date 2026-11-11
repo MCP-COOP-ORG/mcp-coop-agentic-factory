@@ -148,6 +148,18 @@ public struct WorkspaceView: View {
                                 )
                             }
 
+                            if let browserHandoff = viewModel.pendingBrowserHandoff {
+                                WorkspaceBrowserHandoffBannerView(
+                                    state: browserHandoff,
+                                    onOpenBrowserAndComplete: {
+                                        viewModel.requestOpenBrowserViewer(enableInteractiveTakeover: true)
+                                    },
+                                    onResumeAgent: {
+                                        viewModel.requestResumeBrowserHandoff()
+                                    }
+                                )
+                            }
+
                             WorkspaceBottomControlBarView(
                                 authority: viewModel.activeWorkspaceAuthority,
                                 availableProjects: viewModel.availableProjects,
@@ -175,7 +187,10 @@ public struct WorkspaceView: View {
                                     },
                                     onSwitchToMainAgent: {
                                         viewModel.switchSelectionToMainAgent()
-                                    }
+                                    },
+                                    onOpenLiveBrowser: viewModel.isSelectedAgentBrowserSubagent
+                                        ? { viewModel.requestOpenBrowserViewer(enableInteractiveTakeover: false) }
+                                        : nil
                                 )
                             } else {
                                 PromptComposerView(

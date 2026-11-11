@@ -35,6 +35,7 @@ source_files:
   - "agentic-factory/Domain/Models/Runtime/LLMModelCatalogConfiguration.swift"
   - "agentic-factory/Domain/Models/Runtime/LocalPermissionDomainModels.swift"
   - "agentic-factory/Domain/Models/Runtime/ShadowExecutionModels.swift"
+  - "agentic-factory/Domain/Models/Runtime/BrowserSandboxModels.swift"
   - "agentic-factory/Domain/Models/Runtime/SandboxExecutionModels.swift"
   - "agentic-factory/Domain/Models/Runtime/WorkspaceAuthorityModels.swift"
   - "agentic-factory/Domain/Models/AgentActorModels.swift"
@@ -51,6 +52,8 @@ source_files:
   - "agentic-factory/Domain/Models/SpeechTranscriptionModels.swift"
   - "agentic-factory/Domain/Models/WorkspaceBottomInputMode.swift"
 relations:
+  - type: "EXPOSES"
+    target: "contract:runtime.hardened-browser"
   - type: "EXPOSES"
     target: "contract:runtime.microvm-shadow"
   - type: "EXPOSES"

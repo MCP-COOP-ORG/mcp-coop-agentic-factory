@@ -23,6 +23,7 @@ public struct AgentOutputTurnTimelineView: View {
     public let onCopyPath: ((String) -> Void)?
     public let onSelectGrillOption: ((InteractiveGrillOption) -> Void)?
     public let onProceedWithPlan: (() -> Void)?
+    public let onOpenLiveBrowser: (() -> Void)?
 
     @Environment(\.theme) private var theme
 
@@ -38,7 +39,8 @@ public struct AgentOutputTurnTimelineView: View {
         onRevealInFinder: ((String) -> Void)? = nil,
         onCopyPath: ((String) -> Void)? = nil,
         onSelectGrillOption: ((InteractiveGrillOption) -> Void)? = nil,
-        onProceedWithPlan: (() -> Void)? = nil
+        onProceedWithPlan: (() -> Void)? = nil,
+        onOpenLiveBrowser: (() -> Void)? = nil
     ) {
         self.message = message
         self.isWorkedGroupCollapsed = isWorkedGroupCollapsed
@@ -52,6 +54,7 @@ public struct AgentOutputTurnTimelineView: View {
         self.onCopyPath = onCopyPath
         self.onSelectGrillOption = onSelectGrillOption
         self.onProceedWithPlan = onProceedWithPlan
+        self.onOpenLiveBrowser = onOpenLiveBrowser
     }
 
     public var body: some View {
@@ -176,7 +179,8 @@ public struct AgentOutputTurnTimelineView: View {
                                 isExpanded: isStepExpanded(step.id),
                                 onToggle: { onToggleStep(step.id) },
                                 onRevealInFinder: onRevealInFinder,
-                                onCopyPath: onCopyPath
+                                onCopyPath: onCopyPath,
+                                onOpenLiveBrowser: onOpenLiveBrowser
                             )
                         }
                     }

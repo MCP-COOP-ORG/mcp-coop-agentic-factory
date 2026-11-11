@@ -55,6 +55,7 @@ public final class WorkspaceRuntimeCoordinator {
     public let microVMStandbyPool: any MicroVMStandbyPooling
     public let sandboxTierRouter: any SandboxTierRouting
     public let shadowDryRunService: any ShadowWorkspaceDryRunning
+    public let browserSessionRegistry: BrowserSessionRegistry
     private let telemetrySinkID: String
 
     /// Текущий активный паспорт полномочий рабочей области (`Scratch 0o700` или `Project Folder`).
@@ -98,7 +99,7 @@ public final class WorkspaceRuntimeCoordinator {
     public internal(set) var defaultSceneStateConfiguration = PersistedSceneStateConfiguration()
 
     /// Накопленные за время жизни координатора записи логов рантайма.
-    public private(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
+    public internal(set) var emittedLogRecords: [AgentRuntimeLogRecord] = []
 
     /// Актуальный список изменённых файлов активной сессии для вкладки `Inspector -> Changes` (`AC-1`, `AC-4`, `AC-6`).
     public private(set) var activeSessionChangedFiles: [AgentChangedFileItem] = []
@@ -256,6 +257,21 @@ public final class WorkspaceRuntimeCoordinator {
     /// Колбэк отображения или скрытия баннера ревью теневой файловой дельты в `Workspace` (`AC-8`).
     public var onPendingShadowDeltaDidChange: ((ShadowExecutionDelta?) -> Void)?
 
+    /// Ожидающие подтверждения пользователем состояния `Human Handoff` браузера `[SA-4]` по `sessionID` (`con-runtime-hardened-browser AC-7`).
+    public internal(set) var pendingBrowserHandoffBySession: [UUID: BrowserHumanHandoffState] = [:]
+
+    /// Активное состояние `Human Handoff` браузера для текущей открытой сессии чата (`nil`, если передача управления не требуется — `AC-7`).
+    public var activePendingBrowserHandoff: BrowserHumanHandoffState? {
+        guard let sessionID = activeSessionID else { return nil }
+        return pendingBrowserHandoffBySession[sessionID]
+    }
+
+    /// Колбэк отображения или скрытия баннера `Human Handoff` браузера в `Workspace` (`AC-7`).
+    public var onPendingBrowserHandoffDidChange: ((BrowserHumanHandoffState?) -> Void)?
+
+    /// Колбэк реактивного обновления верифицированных фактов `<browser_host_facts>` активной сессии браузера для `AgentBrowserModalView` (`AC-6`, `AC-8`).
+    public var onBrowserHostFactsDidChange: ((BrowserHostFactsSnapshot?) -> Void)?
+
     var microVMStatusObservationTask: Task<Void, Never>?
 
     var activeEscalationContinuation: (id: UUID, continuation: CheckedContinuation<AgentEscalationResolution, Never>)?
@@ -293,6 +309,7 @@ public final class WorkspaceRuntimeCoordinator {
         microVMStandbyPool: (any MicroVMStandbyPooling)? = nil,
         sandboxTierRouter: (any SandboxTierRouting)? = nil,
         shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
+        browserSessionRegistry: BrowserSessionRegistry? = nil,
         promptBuilder: HarnessSystemPromptBuilder = HarnessSystemPromptBuilder(),
         changesScanner: any WorkspaceChangesScanning = WorkspaceChangesScanner(),
         diffProvider: any WorkspaceFileDiffProviding = WorkspaceFileDiffProvider(),
@@ -358,6 +375,12 @@ public final class WorkspaceRuntimeCoordinator {
             await coordinator.handleAutoCommittedShadowDelta(delta)
         }
 
+        let resolvedBrowserSessionRegistry = browserSessionRegistry ?? BrowserSessionRegistry(
+            egressProxyService: resolvedEgressProxyService,
+            egressProxyEndpointProvider: proxyEndpointProvider,
+            artifactStore: kernel.artifactStore
+        )
+
         let resolvedToolDispatcher: any AgentToolDispatching
         if let toolDispatcher {
             resolvedToolDispatcher = toolDispatcher
@@ -378,7 +401,8 @@ public final class WorkspaceRuntimeCoordinator {
                 workingContextTracker: resolvedWorkingContextTracker,
                 uiBridge: uiBridge,
                 permissionGate: resolvedPermissionGate,
-                egressProxyEndpointProvider: proxyEndpointProvider
+                egressProxyEndpointProvider: proxyEndpointProvider,
+                browserSessionRegistry: resolvedBrowserSessionRegistry
             )
             resolvedToolDispatcher = AgentToolDispatcher(
                 mcpToolExecutor: MCPToolCallExecutor(
@@ -394,7 +418,8 @@ public final class WorkspaceRuntimeCoordinator {
                 routingContextProvider: routingContextProvider,
                 shadowDryRunService: resolvedShadowDryRunService,
                 onShadowDeltaStaged: shadowStagedHandler,
-                onShadowDeltaAutoCommitted: shadowAutoCommittedHandler
+                onShadowDeltaAutoCommitted: shadowAutoCommittedHandler,
+                browserSessionRegistry: resolvedBrowserSessionRegistry
             )
         }
         let resolvedSlashCatalogService = slashCommandCatalogService ?? SlashCommandCatalogService(harnessProvider: resolvedSystemHarnessProvider)
@@ -439,6 +464,7 @@ public final class WorkspaceRuntimeCoordinator {
         self.microVMStandbyPool = resolvedMicroVMStandbyPool
         self.sandboxTierRouter = resolvedTierRouter
         self.shadowDryRunService = resolvedShadowDryRunService
+        self.browserSessionRegistry = resolvedBrowserSessionRegistry
         self.sandboxRoutingPolicy = resolvedProfileStore.sandboxRoutingPolicy
         self.llmClient = resolvedLLMClient
         self.toolDispatcher = resolvedToolDispatcher
@@ -482,6 +508,7 @@ public final class WorkspaceRuntimeCoordinator {
         configureMCPEscalationHandlerIfNeeded()
         configureLocalPermissionsAndProxyHandlers(using: coordinatorBox)
         configureMicroVMAndShadowHandlers()
+        configureBrowserSandboxHandlers()
         recomputeAtMentionCatalogSnapshot()
     }
 
@@ -790,6 +817,7 @@ public final class WorkspaceRuntimeCoordinator {
             onActiveStickyModesDidChange?([:])
             onLocalPermissionModeDidChange?(activeLocalPermissionMode)
             onPendingLearnProposalDidChange?(nil)
+            notifyActiveBrowserStateChanged()
             refreshActiveSessionHarness()
             notifyAvailableSlashCommandsChanged()
             await refreshActiveSessionTelemetry()
@@ -1260,6 +1288,7 @@ public final class WorkspaceRuntimeCoordinator {
         let wasActiveSession = (activeSessionID == id)
         cancellationRegistry.cancelSession(id)
         subagentWorkingContextTracker.invalidateSession(id)
+        await cleanupBrowserSessionState(for: id)
         if wasActiveSession {
             await kernel.cancelAllActiveTurnExecutions()
         }
@@ -1849,6 +1878,7 @@ public final class WorkspaceRuntimeCoordinator {
         onLocalPermissionModeDidChange?(activeLocalPermissionMode)
         onPendingLearnProposalDidChange?(nil)
         await clearStalePendingShadowDeltaIfNeeded(for: sessionID)
+        notifyActiveBrowserStateChanged()
         refreshActiveSessionHarness()
         notifyAvailableSlashCommandsChanged()
 

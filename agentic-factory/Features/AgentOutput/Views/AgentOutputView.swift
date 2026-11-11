@@ -155,7 +155,8 @@ public struct AgentOutputView: View {
                 onRevealInFinder: { path in viewModel.onRevealInFinderRequested?(path) },
                 onCopyPath: { path in viewModel.onCopyTextRequested?(path) },
                 onSelectGrillOption: { option in viewModel.selectGrillOption(option, forMessageID: message.id) },
-                onProceedWithPlan: { viewModel.proceedWithPlan(forMessageID: message.id) }
+                onProceedWithPlan: { viewModel.proceedWithPlan(forMessageID: message.id) },
+                onOpenLiveBrowser: viewModel.onOpenLiveBrowserRequested
             )
         }
     }

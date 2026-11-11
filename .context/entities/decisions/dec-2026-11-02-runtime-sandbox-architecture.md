@@ -5,7 +5,7 @@ title: "Runtime & Sandbox Architecture"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-11"
+updated_at: "2026-11-12"
 superseded_by: null
 tags: ["agent-kernel", "seatbelt", "mach-lookup-allowlist", "host-credential-denial", "workspace-trust", "worktree-isolation", "hook-sha256", "jsonl-event-store", "cve-2026-48124", "mcp-stdio-sandbox"]
 source_files: []
@@ -18,6 +18,8 @@ relations:
     target: "contract:runtime.local-permissions"
   - type: "EXPOSES"
     target: "contract:runtime.microvm-shadow"
+  - type: "EXPOSES"
+    target: "contract:runtime.hardened-browser"
 ---
 
 # Decision Log: Runtime & Sandbox Architecture (`decision:2026-11-02.runtime-sandbox-architecture`)
@@ -61,3 +63,7 @@ relations:
 ### `DEC-2026-11-11-09`: Hybrid `Virtualization.framework` Micro-VM Pool & APFS CoW Shadow Dry-Run (`OWASP ASI05`)
 - **Context:** Untrusted polyglot scripts (`python`, `node`/`npx`, shell pipelines) benefit from hardware hypervisor isolation (`Tier 2`), whereas native Apple builds (`swift`, `xcodebuild`) require host macOS SDKs (`Tier 1`); meanwhile, risky mutating commands in either tier need reversible dry-run inspection before touching the live repository.
 - **Decision:** Implement on-demand `SHA-256`-verified Linux Micro-VM image provisioning (`MicroVMImageStore`), read-only `VirtioFS` + `VirtioSocket` execution with a single-instance warm `MicroVMStandbyPool`, `SandboxTierRouter`, and `Darwin.clonefile`-backed `ShadowWorkspaceDryRunService` (`Inspect Diff` / `Apply` / `Discard`) under [[con-runtime-microvm-shadow]].
+
+### `DEC-2026-11-12-10`: Hardened Ephemeral `WKWebView`, `Split-Horizon` Isolation & Declarative `[SA-4] Browser` (`OWASP ASI01` / `ASI02`)
+- **Context:** Allowing coding agents with filesystem write or shell execution tools to browse arbitrary web pages exposes the host to the OWASP "Lethal Trifecta" (Indirect Prompt Injection via hidden DOM text, Local SSRF / DNS Rebinding against `localhost` services, drive-by downloads, and credential leakage).
+- **Decision:** Isolate web browsing inside declarative squad subagent `[SA-4] Browser` (`filesystemWriteAllowed = false`, `mcpAccessPolicy = "none"`) backed by `WKWebsiteDataStore.nonPersistent()`, mutually exclusive `Split-Horizon` routing (`.externalWeb` via `SandboxEgressProxyService` + `WKContentRuleList` loopback block vs single-port `.localDevPreview(port:)`), isolated `WKContentWorld` DOM sanitization, `SessionArtifactStore` `0o600` download/screenshot quarantine, host-verified `<browser_host_facts>`, and interactive human takeover on SSO/payment/CAPTCHA gates under [[con-runtime-hardened-browser]].

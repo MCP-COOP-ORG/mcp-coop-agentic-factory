@@ -20,9 +20,12 @@ source_files:
   - "agentic-factory/Core/Localization/Models/AppStrings+WorkspaceTrust.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+LocalPermissions.swift"
   - "agentic-factory/Core/Localization/Models/AppStrings+MicroVMShadow.swift"
+  - "agentic-factory/Core/Localization/Models/AppStrings+BrowserSandbox.swift"
   - "agentic-factory/Localizable.xcstrings"
   - "agentic-factory/Info.plist"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.hardened-browser"
   - type: "IMPLEMENTS"
     target: "contract:runtime.microvm-shadow"
   - type: "IMPLEMENTS"

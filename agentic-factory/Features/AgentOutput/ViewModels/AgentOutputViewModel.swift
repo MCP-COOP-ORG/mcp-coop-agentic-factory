@@ -72,6 +72,9 @@ public final class AgentOutputViewModel {
     /// Запрос на исполнение плана (Proceed) по нажатию кнопки под ходом /plan (AC-7).
     public var onProceedWithPlan: ((UUID) -> Void)?
 
+    /// Запрос на открытие модального окна живого браузера `AgentBrowserModalView` в 1 клик со строки браузерного шага (`con-runtime-hardened-browser AC-8`).
+    public var onOpenLiveBrowserRequested: (() -> Void)?
+
     // MARK: - Вычисляемые свойства
 
     /// Идентификатор последнего сообщения для плавной автоматической прокрутки вниз при отправке нового сообщения.
