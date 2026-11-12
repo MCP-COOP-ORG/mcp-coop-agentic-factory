@@ -52,6 +52,33 @@ private final class MockCognitiveEventStreamingClient: LLMStreamingClientProtoco
     }
 }
 
+/// Детерминированный мок `LLMDecisionsClientProtocol` для тестирования негенеративного узла `[DEC]` в когнитивном графе (`con-runtime-decisions-api AC-1..AC-4`).
+nonisolated private final class MockCognitiveDecisionsClient: LLMDecisionsClientProtocol, Sendable {
+    struct State: Sendable {
+        var recordedRequests: [LLMDecisionsRequest] = []
+        var handlers: [@Sendable (LLMDecisionsRequest) async throws -> LLMDecisionsResponse] = []
+    }
+
+    private let state = Mutex(State())
+
+    func enqueue(_ handler: @escaping @Sendable (LLMDecisionsRequest) async throws -> LLMDecisionsResponse) {
+        state.withLock { $0.handlers.append(handler) }
+    }
+
+    var recordedRequests: [LLMDecisionsRequest] {
+        state.withLock { $0.recordedRequests }
+    }
+
+    func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
+        let handler = state.withLock { state -> (@Sendable (LLMDecisionsRequest) async throws -> LLMDecisionsResponse)? in
+            state.recordedRequests.append(request)
+            guard !state.handlers.isEmpty else { return nil }
+            return state.handlers.removeFirst()
+        }
+        return try await handler?(request) ?? LLMDecisionsResponse(answers: [:], usage: .zero)
+    }
+}
+
 @Suite("AgentCognitiveGraphRunner & 3-Branch Memory SDD Tests (AC-1..AC-10)", .serialized)
 struct AgentCognitiveGraphRunnerTests {
     private enum Tokens {
@@ -185,9 +212,9 @@ struct AgentCognitiveGraphRunnerTests {
         return keychain
     }
 
-    // MARK: - 1. Переход [THK] -> consult_decision -> [DEC] (RESOLVED) -> [THK]
+    // MARK: - 1. Переход [THK] -> consult_decision -> [DEC] (Decisions API .resolved) -> [THK]
 
-    @Test("AC-1..AC-3: [THK] -> consult_decision -> [DEC] (RESOLVED) -> [THK] switches modules in sequence, records decision branch exchange, and steps show .succeeded")
+    @Test("AC-1..AC-4: [THK] -> consult_decision -> [DEC] (Decisions API .resolved) -> [THK] switches modules, keeps .decision stateless (0 branch history), and steps show .succeeded")
     @MainActor
     func transitionThinkingToDecisionResolvedAndBack() async throws {
         let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.tempDirPrefix)
@@ -196,9 +223,10 @@ struct AgentCognitiveGraphRunnerTests {
         let keychain = try Self.makeKeychain()
 
         let mockClient = MockCognitiveEventStreamingClient()
-        // Шаг 1: [THK] вызывает consult_decision
+        let mockDecisionsClient = MockCognitiveDecisionsClient()
+        // Шаг 1: [THK] вызывает consult_decision со структурированным списком вопросов Decisions API
         mockClient.enqueueStep { _ in
-            let args = #"{"question":"\#(Tokens.decQuestion)","options":"\#(Tokens.decOptions)","context_summary":"\#(Tokens.decContext)"}"#
+            let args = #"{"context_summary":"\#(Tokens.decContext)","questions":[{"id":"cache_strategy","type":"choice","instructions":"\#(Tokens.decQuestion)","options":{"in_memory":"Use NSCache for zero I/O latency","on_disk":"Persist entries on disk"}}]}"#
             return [
                 .textDelta(Tokens.thkStep1Text),
                 .toolCall(AgentToolCall(
@@ -208,13 +236,21 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Шаг 2: [DEC] возвращает резолюцию RESOLVED
-        mockClient.enqueueStep { _ in
-            [
-                .textDelta("\(AgentToolTokens.decisionResolvedPrefix) \(Tokens.decResolvedAnswer)")
-            ]
+        // Негенеративный вызов [DEC] возвращает калиброванные вероятности (0 выходных токенов)
+        mockDecisionsClient.enqueue { _ in
+            LLMDecisionsResponse(
+                answers: [
+                    DecisionsAPITokens.systemCanResolveQuestionKey: .noul(probability: 0.94, confidence: 0.96),
+                    "cache_strategy": .choice(
+                        selected: "in_memory",
+                        probabilities: ["in_memory": 0.91, "on_disk": 0.09],
+                        confidence: 0.91
+                    )
+                ],
+                usage: LLMTokenUsage(inputTokens: 120, outputTokens: 0)
+            )
         }
-        // Шаг 3: [THK] получает ответ и даёт финальный ответ
+        // Шаг 2: [THK] получает структурированный вердикт и даёт финальный ответ
         mockClient.enqueueStep { _ in
             [
                 .textDelta(Tokens.thkFinalAfterDecision)
@@ -223,7 +259,8 @@ struct AgentCognitiveGraphRunnerTests {
 
         let runner = AgentCognitiveGraphRunner(
             keychainStore: keychain,
-            llmClient: mockClient
+            llmClient: mockClient,
+            decisionsClient: mockDecisionsClient
         )
 
         let activeModules = Mutex<[AgentModelModuleKind]>([])
@@ -259,16 +296,13 @@ struct AgentCognitiveGraphRunnerTests {
             return
         }
 
-        // 1. onActiveModuleChanged вызывается в последовательности [.thinking, .decision, .thinking]
+        // 1. onActiveModuleChanged переключается на .decision во время консультации и возвращается к .thinking
         let observedModules = activeModules.withLock { $0 }
-        #expect(observedModules == [.thinking, .decision, .thinking])
+        #expect(observedModules == [.thinking, .decision, .thinking, .thinking])
 
-        // 2. onBranchTurnRecorded фиксирует обмен для .decision
+        // 2. AC-2: узел .decision полностью безконтекстный (0 записей в историю веток)
         let branchExchanges = recordedBranches.withLock { $0 }
-        #expect(branchExchanges.count == 1)
-        #expect(branchExchanges[0].0 == .decision)
-        #expect(branchExchanges[0].1.contains(Tokens.decQuestion))
-        #expect(branchExchanges[0].2.contains(Tokens.decResolvedAnswer))
+        #expect(branchExchanges.isEmpty)
 
         // 3. executedSteps содержит шаг .cognitiveNode(.decision) со статусом .succeeded
         let decSteps = executedSteps.filter {
@@ -283,11 +317,15 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(accumulatedResponse.contains(Tokens.thkStep1Text))
         #expect(accumulatedResponse.contains(Tokens.thkFinalAfterDecision))
 
-        // 5. Маршрутизация моделей проверена: 3 запроса к LLM
-        #expect(mockClient.recordedRequests.count == 3)
+        // 5. Маршрутизация моделей проверена: 2 генеративных запроса к [THK] и 1 негенеративный запрос к [DEC]
+        #expect(mockClient.recordedRequests.count == 2)
         #expect(mockClient.recordedRequests[0].model.id == Self.thkModel.id)
-        #expect(mockClient.recordedRequests[1].model.id == Self.decModel.id)
-        #expect(mockClient.recordedRequests[2].model.id == Self.thkModel.id)
+        #expect(mockClient.recordedRequests[1].model.id == Self.thkModel.id)
+        #expect(mockDecisionsClient.recordedRequests.count == 1)
+        #expect(mockDecisionsClient.recordedRequests[0].model.id == Self.decModel.id)
+        #expect(mockDecisionsClient.recordedRequests[0].questions[DecisionsAPITokens.systemCanResolveQuestionKey] != nil)
+        let resolvedToolMsg = mockClient.recordedRequests[1].messages.first { $0.toolCallID == Tokens.decCallID }
+        #expect(resolvedToolMsg?.content.contains("selected=in_memory") == true)
 
         // 6. Strict Planner-Executor Tool Scoping: когда [EXC] активен, у [THK] есть только discovery + edit_file + handoff инструменты (без write_file и run_command)
         let thkToolNames = Set(mockClient.recordedRequests[0].tools.map(\.name))
@@ -301,9 +339,9 @@ struct AgentCognitiveGraphRunnerTests {
         #expect(!thkToolNames.contains(AgentToolKind.runCommand.rawValue))
     }
 
-    // MARK: - 2. Эскалация [THK] -> consult_decision -> [DEC] (ESCALATE_TO_USER)
+    // MARK: - 2. Short-Circuit эскалация [THK] -> consult_decision -> [DEC] (can_resolve_without_user < 0.50)
 
-    @Test("AC-3: [THK] -> consult_decision -> [DEC] (ESCALATE_TO_USER) immediately terminates graph and returns question to user")
+    @Test("AC-4: [THK] -> consult_decision -> [DEC] Short-Circuit immediately terminates graph with 0 extra [THK] calls and returns escalation_question to user")
     @MainActor
     func transitionDecisionEscalateToUserHaltsGraph() async throws {
         let workspaceRoot = try SandboxTestSupport.makeTemporaryDirectory(prefix: Tokens.tempDirPrefix)
@@ -312,9 +350,10 @@ struct AgentCognitiveGraphRunnerTests {
         let keychain = try Self.makeKeychain()
 
         let mockClient = MockCognitiveEventStreamingClient()
-        // Шаг 1: [THK] вызывает consult_decision
+        let mockDecisionsClient = MockCognitiveDecisionsClient()
+        // Шаг 1: [THK] вызывает consult_decision с вопросом и подготовленным escalation_question
         mockClient.enqueueStep { _ in
-            let args = #"{"question":"\#(Tokens.decEscalateQuestion)"}"#
+            let args = #"{"context_summary":"Remote backup storage","questions":[{"id":"backup_backend","type":"choice","instructions":"\#(Tokens.decEscalateQuestion)","options":{"s3":"AWS S3","gcs":"Google Cloud Storage"}}],"escalation_question":"\#(Tokens.decEscalateUserQuestion)"}"#
             return [
                 .toolCall(AgentToolCall(
                     id: Tokens.decCallEscalateID,
@@ -323,16 +362,21 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Шаг 2: [DEC] эскалирует вопрос пользователю
-        mockClient.enqueueStep { _ in
-            [
-                .textDelta("\(AgentToolTokens.decisionEscalateToUserPrefix) \(Tokens.decEscalateUserQuestion)")
-            ]
+        // Негенеративный [DEC] возвращает низкую вероятность самостоятельного разрешения (< 0.50) -> Short-Circuit
+        mockDecisionsClient.enqueue { _ in
+            LLMDecisionsResponse(
+                answers: [
+                    DecisionsAPITokens.systemCanResolveQuestionKey: .noul(probability: 0.22, confidence: 0.92),
+                    "backup_backend": .choice(selected: "s3", probabilities: ["s3": 0.52, "gcs": 0.48], confidence: 0.52)
+                ],
+                usage: LLMTokenUsage(inputTokens: 95, outputTokens: 0)
+            )
         }
 
         let runner = AgentCognitiveGraphRunner(
             keychainStore: keychain,
-            llmClient: mockClient
+            llmClient: mockClient,
+            decisionsClient: mockDecisionsClient
         )
 
         let config = CognitiveGraphTurnConfiguration(
@@ -359,11 +403,12 @@ struct AgentCognitiveGraphRunnerTests {
             return
         }
 
-        // 1. Ход завершается немедленно и вопрос возвращается пользователю в accumulatedResponse
+        // 1. Ход завершается немедленно и escalation_question возвращается пользователю в accumulatedResponse
         #expect(accumulatedResponse.contains(Tokens.decEscalateUserQuestion))
 
-        // 2. Ровно 2 запроса (граф остановлен без повторного цикла [THK])
-        #expect(mockClient.recordedRequests.count == 2)
+        // 2. Ровно 1 генеративный запрос к [THK] и 1 негенеративный к [DEC] (граф остановлен без повторного цикла [THK])
+        #expect(mockClient.recordedRequests.count == 1)
+        #expect(mockDecisionsClient.recordedRequests.count == 1)
 
         // 3. Шаг .cognitiveNode(.decision) имеет статус .warning
         let decSteps = executedSteps.filter {
@@ -998,6 +1043,7 @@ struct AgentCognitiveGraphRunnerTests {
         ).systemPrompt
 
         let mockClient = MockCognitiveEventStreamingClient()
+        let mockDecisionsClient = MockCognitiveDecisionsClient()
         // Запрос 0 ([THK]): модель пытается схитрить и вызвать write_file напрямую из [THK]
         mockClient.enqueueStep { _ in
             let writeArgs = #"{"path":"\#(Tokens.e2eRateLimitTargetFile)","content":"struct RateLimiter {}"}"#
@@ -1011,7 +1057,7 @@ struct AgentCognitiveGraphRunnerTests {
         }
         // Запрос 1 ([THK]): получив жёсткий отказ от шлагбаума [THK], вызывает consult_decision -> [DEC]
         mockClient.enqueueStep { _ in
-            let args = #"{"question":"\#(Tokens.e2eRateLimitQuestion)","options":"\#(Tokens.e2eRateLimitOptions)","context_summary":"\#(Tokens.e2eRateLimitContext)"}"#
+            let args = #"{"context_summary":"\#(Tokens.e2eRateLimitContext)","questions":[{"id":"rate_limit_algo","type":"choice","instructions":"\#(Tokens.e2eRateLimitQuestion)","options":{"token_bucket":"Burst tolerant","leaky_bucket":"Constant rate"}}]}"#
             return [
                 .toolCall(AgentToolCall(
                     id: Tokens.e2eRateLimitDecCallID,
@@ -1020,13 +1066,21 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Запрос 2 ([DEC]): возвращает RESOLVED
-        mockClient.enqueueStep { _ in
-            [
-                .textDelta("\(AgentToolTokens.decisionResolvedPrefix) \(Tokens.e2eRateLimitResolved)")
-            ]
+        // Негенеративный вызов [DEC] (Decisions API): возвращает калиброванный ответ по token_bucket
+        mockDecisionsClient.enqueue { _ in
+            LLMDecisionsResponse(
+                answers: [
+                    DecisionsAPITokens.systemCanResolveQuestionKey: .noul(probability: 0.95, confidence: 0.97),
+                    "rate_limit_algo": .choice(
+                        selected: "token_bucket",
+                        probabilities: ["token_bucket": 0.92, "leaky_bucket": 0.08],
+                        confidence: 0.92
+                    )
+                ],
+                usage: LLMTokenUsage(inputTokens: 130, outputTokens: 0)
+            )
         }
-        // Запрос 3 ([THK]): получив вердикт [DEC], вызывает delegate_execution -> [EXC] и одновременно точечно обновляет README.md через edit_file
+        // Запрос 2 ([THK]): получив вердикт [DEC], вызывает delegate_execution -> [EXC] и одновременно точечно обновляет README.md через edit_file
         mockClient.enqueueStep { _ in
             let execArgs = #"{"task_specification":"\#(Tokens.e2eRateLimitSpec)","target_files":"\#(Tokens.e2eRateLimitTargetFile)","verification_command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
             let editReadmeArgs = #"{"path":"\#(Tokens.e2eReadmeFileName)","target":"\#(Tokens.e2eReadmeTargetLine)","replacement":"- Architecture: Modular\n- Rate Limiting: Token Bucket"}"#
@@ -1043,7 +1097,7 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Запрос 4 ([EXC] шаг 1): создаёт файл через write_file и запускает проверку через run_command
+        // Запрос 3 ([EXC] шаг 1): создаёт файл через write_file и запускает проверку через run_command
         mockClient.enqueueStep { _ in
             let writeArgs = #"{"path":"\#(Tokens.e2eRateLimitTargetFile)","content":"struct RateLimiter {\n    let capacity: Int\n}"}"#
             let runArgs = #"{"command":"\#(Tokens.e2eRateLimitVerifyCmd)"}"#
@@ -1060,20 +1114,24 @@ struct AgentCognitiveGraphRunnerTests {
                 ))
             ]
         }
-        // Запрос 5 ([EXC] шаг 2): видит успешную запись и вывод команды, возвращает финальный отчёт в [THK]
+        // Запрос 4 ([EXC] шаг 2): видит успешную запись и вывод команды, возвращает финальный отчёт в [THK]
         mockClient.enqueueStep { _ in
             [
                 .textDelta(Tokens.e2eExcSummaryReport)
             ]
         }
-        // Запрос 6 ([THK]): получает отчёт от [EXC] и результат edit_file(README.md), формирует финальный ответ пользователю
+        // Запрос 5 ([THK]): получает отчёт от [EXC] и результат edit_file(README.md), формирует финальный ответ пользователю
         mockClient.enqueueStep { _ in
             [
                 .textDelta(Tokens.e2ePipelineFinalAnswer)
             ]
         }
 
-        let runner = AgentCognitiveGraphRunner(keychainStore: keychain, llmClient: mockClient)
+        let runner = AgentCognitiveGraphRunner(
+            keychainStore: keychain,
+            llmClient: mockClient,
+            decisionsClient: mockDecisionsClient
+        )
         let activeModules = Mutex<[AgentModelModuleKind]>([])
         let recordedBranches = Mutex<[(AgentModelModuleKind, String, String)]>([])
 
@@ -1108,7 +1166,7 @@ struct AgentCognitiveGraphRunnerTests {
         }
 
         let requests = mockClient.recordedRequests
-        #expect(requests.count == 7)
+        #expect(requests.count == 6)
 
         // 1. Запрос 0 ([THK]): только discovery + edit_file + handoff инструменты (без write_file и run_command)
         let req0Tools = Set(requests[0].tools.map(\.name))
@@ -1128,47 +1186,48 @@ struct AgentCognitiveGraphRunnerTests {
         }
         #expect(blockedWriteToolMsg?.content.contains(Tokens.e2eBlockedThkWriteErrorFragment) == true)
 
-        // 3. Запрос 2 ([DEC]): модель [DEC], 0 инструментов, вопрос от [THK]
-        #expect(requests[2].model.id == Self.decModel.id)
-        #expect(requests[2].tools.isEmpty)
-        #expect(requests[2].messages.last?.content.contains(Tokens.e2eRateLimitQuestion) == true)
+        // 3. Негенеративный вызов [DEC]: модель [DEC], 0 истории чата, вопрос rate_limit_algo + системный гейт can_resolve_without_user
+        #expect(mockDecisionsClient.recordedRequests.count == 1)
+        #expect(mockDecisionsClient.recordedRequests[0].model.id == Self.decModel.id)
+        #expect(mockDecisionsClient.recordedRequests[0].questions["rate_limit_algo"] != nil)
+        #expect(mockDecisionsClient.recordedRequests[0].questions[DecisionsAPITokens.systemCanResolveQuestionKey] != nil)
 
-        // 4. Запрос 3 ([THK]): вердикт [DEC] доставлен в toolResult для вызова consult_decision
-        #expect(requests[3].model.id == Self.thkModel.id)
-        let decToolResult = requests[3].messages.first {
+        // 4. Запрос 2 ([THK]): калиброванный вердикт [DEC] доставлен в toolResult для вызова consult_decision
+        #expect(requests[2].model.id == Self.thkModel.id)
+        let decToolResult = requests[2].messages.first {
             $0.toolCallID == Tokens.e2eRateLimitDecCallID
         }
-        #expect(decToolResult?.content.contains(Tokens.e2eRateLimitResolved) == true)
+        #expect(decToolResult?.content.contains("selected=token_bucket") == true)
 
-        // 5. Запрос 4 ([EXC] шаг 1): модель [EXC], все 6 автономных рабочих инструментов (включая write_file и run_command, без delegate_subagent при отключённом оркестраторе), без когнитивных тулов, изолированная ветка .execution
-        let req4Tools = Set(requests[4].tools.map(\.name))
+        // 5. Запрос 3 ([EXC] шаг 1): модель [EXC], все 6 автономных рабочих инструментов (включая write_file и run_command, без delegate_subagent при отключённом оркестраторе), без когнитивных тулов, изолированная ветка .execution
+        let req3Tools = Set(requests[3].tools.map(\.name))
         let standaloneWorkspaceTools = Set(
             AgentToolKind.allCases
                 .filter { $0 != .delegateSubagent && !$0.isBrowserTool }
                 .map(\.rawValue)
         )
-        #expect(requests[4].model.id == Self.excModel.id)
-        #expect(req4Tools == standaloneWorkspaceTools)
-        #expect(!requests[4].messages.contains { $0.content.contains(Tokens.e2eRateLimitQuestion) })
-        #expect(requests[4].messages.last?.content.contains(Tokens.e2eRateLimitSpec) == true)
+        #expect(requests[3].model.id == Self.excModel.id)
+        #expect(req3Tools == standaloneWorkspaceTools)
+        #expect(!requests[3].messages.contains { $0.content.contains(Tokens.e2eRateLimitQuestion) })
+        #expect(requests[3].messages.last?.content.contains(Tokens.e2eRateLimitSpec) == true)
 
-        // 6. Запрос 5 ([EXC] шаг 2): реальный файл создан на диске, Seatbelt выполнил команду, оба результата переданы в toolResult
+        // 6. Запрос 4 ([EXC] шаг 2): реальный файл создан на диске, Seatbelt выполнил команду, оба результата переданы в toolResult
         let createdFileURL = workspaceRoot.appendingPathComponent(Tokens.e2eRateLimitTargetFile)
         #expect(FileManager.default.fileExists(atPath: createdFileURL.path))
-        let writeToolResult = requests[5].messages.first {
+        let writeToolResult = requests[4].messages.first {
             $0.toolCallID == Tokens.e2eWriteCallID
         }
-        let runToolResult = requests[5].messages.first {
+        let runToolResult = requests[4].messages.first {
             $0.toolCallID == Tokens.e2eRunCmdCallID
         }
         #expect(writeToolResult?.content.contains(Tokens.e2eRateLimitTargetFile) == true)
         #expect(runToolResult?.content.contains(Tokens.e2eVerifyExpectedStdout) == true)
 
-        // 7. Запрос 6 ([THK]): отчёт [EXC] и успешное обновление README.md доставлены в [THK]
-        let excToolResult = requests[6].messages.first {
+        // 7. Запрос 5 ([THK]): отчёт [EXC] и успешное обновление README.md доставлены в [THK]
+        let excToolResult = requests[5].messages.first {
             $0.toolCallID == Tokens.e2eRateLimitExcCallID
         }
-        let editReadmeResult = requests[6].messages.first {
+        let editReadmeResult = requests[5].messages.first {
             $0.toolCallID == Tokens.e2eThkEditReadmeCallID
         }
         #expect(excToolResult?.content.contains(Tokens.e2eExcSummaryReport) == true)
@@ -1176,12 +1235,11 @@ struct AgentCognitiveGraphRunnerTests {
         let updatedReadmeText = try String(contentsOf: readmeURL, encoding: .utf8)
         #expect(updatedReadmeText.contains(Tokens.e2eReadmeReplacementLine))
 
-        // 8. Проверяем модифицированные файлы (Services/RateLimiter.swift от [EXC] и README.md от [THK]), ветки памяти и шаги
+        // 8. Проверяем модифицированные файлы (Services/RateLimiter.swift от [EXC] и README.md от [THK]), ветки памяти (0 для .decision, 1 для .execution) и шаги
         #expect(modifiedRelativePaths == [Tokens.e2eRateLimitTargetFile, Tokens.e2eReadmeFileName])
         let branches = recordedBranches.withLock { $0 }
-        #expect(branches.count == 2)
-        #expect(branches[0].0 == .decision)
-        #expect(branches[1].0 == .execution)
+        #expect(branches.count == 1)
+        #expect(branches[0].0 == .execution)
         #expect(executedSteps.count == 6)
         #expect(executedSteps[0].status == .failed)
         #expect(executedSteps[1].title == AgentModelModuleKind.decision.bracketedBadge)

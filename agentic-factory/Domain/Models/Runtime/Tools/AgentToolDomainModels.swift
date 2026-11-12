@@ -53,10 +53,22 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let executionArchitecturalBlockerPrefix = "ARCHITECTURAL_BLOCKER:"
     public static let browserHumanHandoffRequiredPrefix = "HUMAN_HANDOFF_REQUIRED:"
 
-    // Ключи параметров JSON Schema когнитивных переходов
+    // Ключи параметров JSON Schema когнитивных переходов и consult_decision (AC-3)
     public static let questionParam = "question"
+    public static let questionsParam = "questions"
     public static let optionsParam = "options"
     public static let contextSummaryParam = "context_summary"
+    public static let contextSummaryCamelParam = "contextSummary"
+    public static let escalationQuestionParam = "escalation_question"
+    public static let escalationQuestionCamelParam = "escalationQuestion"
+    public static let idParam = "id"
+    public static let instructionsParam = "instructions"
+    public static let criteriaParam = "criteria"
+    public static let rubricLevelsParam = "rubric_levels"
+    public static let rubricLevelsCamelParam = "rubricLevels"
+    public static let trueDescriptionParam = "true_description"
+    public static let falseDescriptionParam = "false_description"
+    public static let keyParam = "key"
     public static let taskSpecificationParam = "task_specification"
     public static let targetFilesParam = "target_files"
     public static let verificationCommandParam = "verification_command"
@@ -81,6 +93,7 @@ nonisolated public enum AgentToolTokens: Sendable {
 
     // Типы JSON Schema и общие ключи сетевых протоколов (OpenAI & Anthropic — 100% DRY)
     public static let objectSchemaType = "object"
+    public static let arraySchemaType = "array"
     public static let stringSchemaType = "string"
     public static let integerSchemaType = "integer"
     public static let booleanSchemaType = "boolean"
@@ -88,6 +101,8 @@ nonisolated public enum AgentToolTokens: Sendable {
     public static let schemaDescriptionKey = "description"
     public static let schemaPropertiesKey = "properties"
     public static let schemaRequiredKey = "required"
+    public static let schemaItemsKey = "items"
+    public static let schemaEnumKey = "enum"
     public static let currentDirectoryDot = "."
     public static let globWildcard = "*"
     public static let newlineString = "\n"
@@ -257,18 +272,99 @@ nonisolated public enum AgentToolKind: String, Codable, Sendable, Equatable, Has
     }
 }
 
-// MARK: - Схема описания инструмента и его параметров (AgentToolDefinition)
+// MARK: - Схема описания инструмента и его параметров (AgentToolDefinition & Рекурсивная JSON Schema — AC-3)
 
-/// Описание одного свойства входного JSON-объекта параметров инструмента.
+/// Описание одного свойства входного JSON-объекта параметров инструмента с поддержкой рекурсивных схем (`enum`, `items`, `properties`, `required` — `AC-3`).
 nonisolated public struct AgentToolParameterProperty: Codable, Sendable, Equatable, Hashable {
     public let name: String
     public let type: String
     public let description: String
+    public let enumValues: [String]?
+    public let items: AgentToolSchemaItems?
+    public let properties: [AgentToolParameterProperty]?
+    public let requiredParameters: [String]?
 
-    public init(name: String, type: String, description: String) {
+    public enum CodingKeys: String, CodingKey {
+        case name
+        case type
+        case description
+        case enumValues
+        case items
+        case properties
+        case requiredParameters
+    }
+
+    private enum AliasCodingKeys: String, CodingKey {
+        case schemaEnum = "enum"
+        case schemaRequired = "required"
+    }
+
+    public init(
+        name: String,
+        type: String,
+        description: String,
+        enumValues: [String]? = nil,
+        items: AgentToolSchemaItems? = nil,
+        properties: [AgentToolParameterProperty]? = nil,
+        requiredParameters: [String]? = nil
+    ) {
         self.name = name
         self.type = type
         self.description = description
+        self.enumValues = enumValues
+        self.items = items
+        self.properties = properties
+        self.requiredParameters = requiredParameters
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let aliasContainer = try decoder.container(keyedBy: AliasCodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.type = try container.decode(String.self, forKey: .type)
+        self.description = try container.decode(String.self, forKey: .description)
+        self.enumValues = try container.decodeIfPresent([String].self, forKey: .enumValues)
+            ?? aliasContainer.decodeIfPresent([String].self, forKey: .schemaEnum)
+        self.items = try container.decodeIfPresent(AgentToolSchemaItems.self, forKey: .items)
+        self.properties = try container.decodeIfPresent([AgentToolParameterProperty].self, forKey: .properties)
+        self.requiredParameters = try container.decodeIfPresent([String].self, forKey: .requiredParameters)
+            ?? aliasContainer.decodeIfPresent([String].self, forKey: .schemaRequired)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(type, forKey: .type)
+        try container.encode(description, forKey: .description)
+        try container.encodeIfPresent(enumValues, forKey: .enumValues)
+        try container.encodeIfPresent(items, forKey: .items)
+        try container.encodeIfPresent(properties, forKey: .properties)
+        try container.encodeIfPresent(requiredParameters, forKey: .requiredParameters)
+    }
+
+    /// Единое рекурсивное представление свойства в формате JSON Schema (без пустых `properties: {}`, чтобы валидатор Gemini Function Calling работал без ошибок).
+    public var schemaDictionary: [String: Any] {
+        AgentToolSchemaItems.buildSchemaDictionary(
+            type: type,
+            description: description,
+            enumValues: enumValues,
+            items: items,
+            properties: properties,
+            requiredParameters: requiredParameters
+        )
+    }
+
+    /// Рекурсивно трансформирует `description` на всех уровнях вложенности свойства (`100% DRY`).
+    public func mappingDescriptions(_ transform: (String) -> String) -> AgentToolParameterProperty {
+        AgentToolParameterProperty(
+            name: name,
+            type: type,
+            description: transform(description),
+            enumValues: enumValues,
+            items: items?.mappingDescriptions(transform),
+            properties: properties?.map { $0.mappingDescriptions(transform) },
+            requiredParameters: requiredParameters
+        )
     }
 }
 
@@ -325,10 +421,7 @@ nonisolated public struct AgentToolDefinition: Codable, Sendable, Equatable, Has
     public var inputSchemaDictionary: [String: Any] {
         var propsDict: [String: Any] = [:]
         for prop in properties {
-            propsDict[prop.name] = [
-                AgentToolTokens.schemaTypeKey: prop.type,
-                AgentToolTokens.schemaDescriptionKey: prop.description
-            ]
+            propsDict[prop.name] = prop.schemaDictionary
         }
         return [
             AgentToolTokens.schemaTypeKey: AgentToolTokens.objectSchemaType,
@@ -390,99 +483,4 @@ nonisolated public enum LLMStreamEvent: Sendable, Equatable, Hashable {
     case textDelta(String)
     case toolCall(AgentToolCall)
     case usage(LLMTokenUsage)
-}
-
-// MARK: - Когнитивные инструменты маршрутизации графа ([THK] ⇄ [DEC] → [EXC] — SDD AC-2..AC-4)
-
-/// Канонический тип когнитивного инструмента перехода между узлами графа (`[THK] -> [DEC]`, `[THK] -> [EXC]`).
-/// Выделен в отдельное перечисление от файловых `AgentToolKind` по принципу единой ответственности (`SRP` / `OCP`).
-nonisolated public enum AgentCognitiveToolKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
-    case consultDecision = "consult_decision"
-    case delegateExecution = "delegate_execution"
-
-    public var id: String { rawValue }
-
-    /// Целевой когнитивный модуль, в который передаётся управление при вызове данного инструмента.
-    public var targetModule: AgentModelModuleKind {
-        switch self {
-        case .consultDecision:
-            return .decision
-        case .delegateExecution:
-            return .execution
-        }
-    }
-}
-
-/// Типизированные аргументы вызова `consult_decision` (`[THK] -> [DEC]` — `AC-3`).
-nonisolated public struct ConsultDecisionToolArguments: Codable, Sendable, Equatable, Hashable {
-    public let question: String
-    public let options: String
-    public let contextSummary: String
-
-    public init(question: String, options: String = "", contextSummary: String = "") {
-        self.question = question
-        self.options = options
-        self.contextSummary = contextSummary
-    }
-}
-
-/// Тип резолюции когнитивного узла решений `[DEC]` (`AC-3`).
-nonisolated public enum DecisionResolutionKind: String, Codable, Sendable, Equatable, Hashable {
-    /// Узел `[DEC]` самостоятельно выбрал оптимальное решение по правилам проекта и вернул ответ в `[THK]`.
-    case resolved
-    /// Недостаточно бизнес-вводных — `[DEC]` требует остановить ход и задать уточняющий вопрос пользователю.
-    case escalateToUser
-}
-
-/// Структурированный вердикт узла `[DEC]` по итогам обработки `consult_decision` (`AC-3`).
-nonisolated public struct ConsultDecisionVerdict: Codable, Sendable, Equatable, Hashable {
-    public let resolution: DecisionResolutionKind
-    public let answer: String
-
-    public init(resolution: DecisionResolutionKind, answer: String) {
-        self.resolution = resolution
-        self.answer = answer
-    }
-}
-
-/// Типизированные аргументы вызова `delegate_execution` (`[THK] -> [EXC]` — `AC-4`).
-nonisolated public struct DelegateExecutionToolArguments: Codable, Sendable, Equatable, Hashable {
-    public let taskSpecification: String
-    public let targetFiles: String
-    public let verificationCommand: String?
-
-    public init(
-        taskSpecification: String,
-        targetFiles: String = "",
-        verificationCommand: String? = nil
-    ) {
-        self.taskSpecification = taskSpecification
-        self.targetFiles = targetFiles
-        self.verificationCommand = verificationCommand
-    }
-}
-
-/// Статус завершения работы кодинг-субграфа `[EXC]` (`AC-4`).
-nonisolated public enum ExecutionCompletionStatus: String, Codable, Sendable, Equatable, Hashable {
-    /// Код успешно написан/проверен в рамках выданного ТЗ.
-    case completed
-    /// Обнаружен архитектурный блокер или противоречие, требующее пересмотра плана в `[THK]`.
-    case architecturalBlocker
-}
-
-/// Структурированный отчёт узла `[EXC]` для возврата в `[THK]` (`AC-4`).
-nonisolated public struct DelegateExecutionReport: Codable, Sendable, Equatable, Hashable {
-    public let status: ExecutionCompletionStatus
-    public let summary: String
-    public let modifiedFiles: [String]
-
-    public init(
-        status: ExecutionCompletionStatus,
-        summary: String,
-        modifiedFiles: [String] = []
-    ) {
-        self.status = status
-        self.summary = summary
-        self.modifiedFiles = modifiedFiles
-    }
 }

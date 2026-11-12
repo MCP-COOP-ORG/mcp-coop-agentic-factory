@@ -15,6 +15,7 @@ nonisolated public struct SubagentRuntimeSessionSnapshot: Sendable {
     public let harnessCatalog: HarnessCatalogSnapshot
     public let mcpSnapshots: [MCPServerSessionSnapshot]
     public let executionChain: [LLMModelDescriptor]
+    public let decisionChain: [LLMModelDescriptor]
     public let rateLimitMode: AgentAPIRateLimitMode
     public let projectID: UUID?
     public let projectName: String
@@ -27,6 +28,7 @@ nonisolated public struct SubagentRuntimeSessionSnapshot: Sendable {
         harnessCatalog: HarnessCatalogSnapshot,
         mcpSnapshots: [MCPServerSessionSnapshot],
         executionChain: [LLMModelDescriptor],
+        decisionChain: [LLMModelDescriptor] = [],
         rateLimitMode: AgentAPIRateLimitMode,
         projectID: UUID?,
         projectName: String,
@@ -38,6 +40,7 @@ nonisolated public struct SubagentRuntimeSessionSnapshot: Sendable {
         self.harnessCatalog = harnessCatalog
         self.mcpSnapshots = mcpSnapshots
         self.executionChain = executionChain
+        self.decisionChain = decisionChain
         self.rateLimitMode = rateLimitMode
         self.projectID = projectID
         self.projectName = projectName

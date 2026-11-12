@@ -37,11 +37,7 @@ nonisolated public enum SystemHarnessTemplateRenderer: Sendable {
     ) -> AgentToolDefinition {
         let renderedDescription = render(definition.description, additionalVariables: additionalVariables)
         let renderedProperties = definition.properties.map { property in
-            AgentToolParameterProperty(
-                name: property.name,
-                type: property.type,
-                description: render(property.description, additionalVariables: additionalVariables)
-            )
+            property.mappingDescriptions { render($0, additionalVariables: additionalVariables) }
         }
         return AgentToolDefinition(
             name: definition.name,

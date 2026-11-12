@@ -81,8 +81,8 @@ struct WorkspaceContextGraphScannerTests {
         """
 
         static let expectedNodeCount = 3
-        static let expectedLiveRepoNodeCount = 50
-        static let expectedLiveContractCount = 27
+        static let expectedLiveRepoNodeCount = 51
+        static let expectedLiveContractCount = 28
         static let maxAllowedNodeTitleLength = 42
         static let forbiddenSummaryMarker = "mandatory subagent orientation"
         static let forbiddenGlobalStackTags: Set<String> = [

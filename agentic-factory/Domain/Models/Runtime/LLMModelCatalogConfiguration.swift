@@ -47,13 +47,17 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         !profileModels(for: module).isEmpty
     }
 
-    /// Возвращает автоматически определяемый список ID моделей для модуля:
+    /// Возвращает автоматически определяемый список ID моделей для модуля (`AC-10`, `con-runtime-decisions-api AC-2`):
     /// - Если у модуля есть собственные профильные модели (`profileModels`), возвращает их ID (все они включаются в цепочку фолбэка).
-    /// - Если собственных профильных моделей нет, возвращает ID дефолтной модели (`[defaultModel.id]`), либо пустой массив.
+    /// - Для негенеративного слота `.decision` (`[DEC]`) никогда не подставляет генеративную `defaultModel` (возвращает `[]` при отсутствии профильных моделей).
+    /// - Для `.thinking` и `.execution` при отсутствии профильных моделей возвращает ID дефолтной модели (`[defaultModel.id]`), либо пустой массив.
     public func defaultAutomaticModelIDs(for module: AgentModelModuleKind) -> [UUID] {
         let profileIDs = profileModels(for: module).map(\.id)
         if !profileIDs.isEmpty {
             return profileIDs
+        }
+        if module == .decision {
+            return []
         }
         return defaultModel.map { [$0.id] } ?? []
     }
@@ -118,6 +122,9 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
     ///   отображается только если у этого модуля нет ни одной собственной профильной модели (`model.isDefault && !hasProfileModels(for: module)`).
     public func shouldDisplayDefaultBadge(for model: LLMModelDescriptor, inModule module: AgentModelModuleKind? = nil) -> Bool {
         if let module {
+            if module == .decision {
+                return false
+            }
             return model.isDefault && !hasProfileModels(for: module)
         }
         return model.isDefault
@@ -243,7 +250,9 @@ nonisolated public struct LLMModelCatalogConfiguration: Sendable, Equatable, Has
         for (agentCode, modules) in moduleChainsByAgent {
             var updatedModules = modules
             for (moduleRaw, chain) in modules where chain == [previousDefaultID] {
-                if let moduleKind = AgentModelModuleKind(rawValue: moduleRaw), !hasProfileModels(for: moduleKind) {
+                if let moduleKind = AgentModelModuleKind(rawValue: moduleRaw),
+                   moduleKind != .decision,
+                   !hasProfileModels(for: moduleKind) {
                     updatedModules[moduleRaw] = [id]
                 }
             }

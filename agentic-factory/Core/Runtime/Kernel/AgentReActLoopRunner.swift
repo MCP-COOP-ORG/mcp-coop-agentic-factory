@@ -2,7 +2,7 @@
 //  AgentReActLoopRunner.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Kernel
-//  Изолированный раннер многошагового цикла ReAct (Loop Engineering: Think -> Tool Call -> PreToolUse -> Execute -> PostToolUse -> Observe) с маршрутизацией [THK] -> [EXC] и фолбэком моделей (SDD AC-6, AC-7 / SRP / DIP / DRY / Sendable / Zero Magic)
+//  Изолированный раннер многошагового цикла ReAct (Loop Engineering) с маршрутизацией [THK] -> [EXC], опциональной консультацией consult_decision (Short-Circuit) и гейтом регрессионных петель Foreman (SDD con-runtime-decisions-api AC-3, AC-4, AC-7 / SRP / DIP / DRY / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -38,10 +38,12 @@ nonisolated public enum AgentReActLoopOutcome: Sendable, Equatable {
     }
 }
 
-/// Изолированный сервис выполнения линейного многошагового цикла `ReAct` (`Loop Engineering` — `AC-7`).
-/// Переиспользует `CognitiveNodeChainExecutor` для потоковых вызовов LLM и файловых инструментов (`100% DRY`).
+/// Изолированный сервис выполнения линейного многошагового цикла `ReAct` (`Loop Engineering` — `SDD con-runtime-decisions-api AC-3, AC-4, AC-7`).
+/// Переиспользует `CognitiveNodeChainExecutor`, `DecisionConsultationCoordinator` и `CognitiveLoopForemanEvaluator` (`100% DRY`).
 nonisolated public struct AgentReActLoopRunner: Sendable {
     private let chainExecutor: CognitiveNodeChainExecutor
+    private let consultationCoordinator: DecisionConsultationCoordinator
+    private let foremanEvaluator: CognitiveLoopForemanEvaluator
     private let toolDispatcher: any AgentToolDispatching
     private let systemHarnessProvider: any SystemHarnessProviding
     private let maxIterationsOverride: Int?
@@ -49,6 +51,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
     public init(
         keychainStore: any LLMKeychainStoring,
         llmClient: any LLMStreamingClientProtocol,
+        decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
@@ -66,18 +69,28 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             rateLimitCoordinator: rateLimitCoordinator,
             rateLimitMode: rateLimitMode
         )
+        let sharedDecisionsExecutor = DecisionsChainExecutor(
+            keychainStore: keychainStore,
+            decisionsClient: decisionsClient,
+            rateLimitCoordinator: rateLimitCoordinator,
+            rateLimitMode: rateLimitMode
+        )
+        self.consultationCoordinator = DecisionConsultationCoordinator(decisionsExecutor: sharedDecisionsExecutor)
+        self.foremanEvaluator = CognitiveLoopForemanEvaluator(decisionsExecutor: sharedDecisionsExecutor)
         self.toolDispatcher = toolDispatcher
         self.systemHarnessProvider = systemHarnessProvider
         self.maxIterationsOverride = maxIterations
     }
 
-    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]` и шагов `2+` через `[EXC]` (с фолбэком на `[THK]`).
+    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]`, шагов `2+` через `[EXC]` и поддержкой `consult_decision` / `Foreman`.
     public func run(
         actorTag: AgentActorTag,
         initialMessages: [LLMChatMessage],
         systemPrompt: String?,
         thinkingChain: [LLMModelDescriptor],
         executionChain: [LLMModelDescriptor],
+        decisionChain: [LLMModelDescriptor] = [],
+        decisionSystemPrompt: String? = nil,
         toolContext: AgentToolExecutionContext?,
         mcpToolsByModule: [AgentModelModuleKind: [AgentToolDefinition]] = [:],
         slashCommandDirectiveXML: String? = nil,
@@ -105,6 +118,8 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         var totalAccumulatedResponse = ""
         var allModifiedRelativePaths: [String] = []
         var executedSteps: [ConversationAgentStepItem] = []
+        var foremanState = ForemanTrackerState()
+        let userObjectiveSummary = initialMessages.last(where: { $0.role == .user && $0.toolCallID == nil })?.content ?? ""
 
         let blueprint = systemHarnessProvider.blueprint(for: actorTag)
         let routePolicy = blueprint.routePolicy
@@ -114,10 +129,15 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
             SlashCommandExecutionGate.scaledLimit(baseMaxIterations, multiplier: iterationMultiplier)
         )
 
-        let baseWorkspaceTools: [AgentToolDefinition] = toolContext?.activeWorkspaceTools(
+        var baseWorkspaceTools: [AgentToolDefinition] = toolContext?.activeWorkspaceTools(
             from: toolDispatcher.registeredDefinitions,
             blueprint: blueprint
         ) ?? []
+        // AC-3 & AC-4: регистрируем consult_decision ровно один раз перед циклом для 100% инвариантности toolsSignatureHash на шагах 1..N
+        if actorTag == .mainAgent, !decisionChain.isEmpty {
+            baseWorkspaceTools.append(systemHarnessProvider.cognitiveToolDefinition(for: .consultDecision))
+        }
+
         let hasSeparateExecutionChain = !executionChain.isEmpty && (executionChain != thinkingChain)
         let resolvedSessionID = toolContext?.sessionID ?? UUID()
         var liveContextGraph = toolContext?.contextGraphSnapshot ?? .empty
@@ -197,29 +217,18 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                 }
 
                 if toolCalls.isEmpty {
-                    if totalAccumulatedResponse.trimmedNonEmpty == nil, !executedSteps.isEmpty {
-                        let fallbackText = CognitiveNodeChainExecutor.fallbackCompletionSummary(
-                            modifiedPaths: allModifiedRelativePaths,
-                            executedSteps: executedSteps
-                        )
-                        await onChunkEmitted(fallbackText)
-                        totalAccumulatedResponse = fallbackText
-                        await onTurnCheckpointUpdated?(
-                            totalAccumulatedResponse,
-                            executedSteps,
-                            loopTotalDurationMs,
-                            !allModifiedRelativePaths.isEmpty
-                        )
-                    }
-                    return .succeeded(
+                    return await DecisionConsultationCoordinator.finalizeTurnOutcome(
                         accumulatedResponse: totalAccumulatedResponse,
                         modifiedRelativePaths: allModifiedRelativePaths,
                         executedSteps: executedSteps,
-                        totalDurationMilliseconds: loopTotalDurationMs
+                        totalDurationMilliseconds: loopTotalDurationMs,
+                        onChunkEmitted: onChunkEmitted,
+                        onTurnCheckpointUpdated: onTurnCheckpointUpdated
                     )
                 }
 
-                guard let toolContext else {
+                let hasDecisionConsultationCall = toolCalls.contains { $0.toolName == AgentToolTokens.consultDecisionToolName }
+                if toolContext == nil, !hasDecisionConsultationCall, !blocksMutatingTools {
                     return .succeeded(
                         accumulatedResponse: totalAccumulatedResponse,
                         modifiedRelativePaths: allModifiedRelativePaths,
@@ -236,27 +245,22 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     )
                 )
 
+                var iterationWorkspaceToolResults: [AgentToolResult] = []
                 var callIndex = 0
                 while callIndex < toolCalls.count {
                     let call = toolCalls[callIndex]
-                    // Контур изоляции Sticky Read-Only: перехват мутирующих инструментов без изменения wire-схемы tools (AC-4, AC-5)
                     if let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
                         call,
                         blocksMutatingTools: blocksMutatingTools,
                         allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
                         systemHarnessProvider: systemHarnessProvider
                     ) {
-                        let gateStep = ConversationAgentStepItem(
-                            id: UUID(),
-                            kind: .custom(SlashCommandTokens.processStepReadOnlyGate),
-                            title: "",
-                            targetLabel: call.toolName,
-                            durationMilliseconds: 0,
-                            status: .warning,
-                            detailContent: blockedResult.content
+                        let gateStep = await DecisionConsultationCoordinator.emitReadOnlyGateStep(
+                            toolName: call.toolName,
+                            detailContent: blockedResult.content,
+                            onStepStarted: onStepStarted,
+                            onStepCompleted: onStepCompleted
                         )
-                        await onStepStarted?(gateStep)
-                        await onStepCompleted?(gateStep)
                         executedSteps.append(gateStep)
 
                         await onTurnCheckpointUpdated?(
@@ -267,6 +271,55 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                         )
 
                         conversationMessages.append(LLMChatMessage.toolResult(blockedResult))
+                        callIndex += 1
+                        continue
+                    }
+
+                    if call.toolName == AgentToolTokens.consultDecisionToolName {
+                        let consultationOutcome = await consultationCoordinator.consult(
+                            sessionID: resolvedSessionID,
+                            actorTag: actorTag,
+                            returnModule: activeModule,
+                            toolCall: call,
+                            decisionSystemPrompt: decisionSystemPrompt,
+                            decisionChain: decisionChain,
+                            isReadOnlyMode: blocksMutatingTools,
+                            onActiveModuleChanged: onActiveModuleChanged,
+                            onStepStarted: onStepStarted,
+                            onStepCompleted: onStepCompleted,
+                            onLogEmitted: onLogEmitted,
+                            onStepTelemetryEmitted: onStepTelemetryEmitted
+                        )
+
+                        switch consultationOutcome {
+                        case let .shortCircuitEscalateToUser(escalationText, completedStep):
+                            executedSteps.append(completedStep)
+                            let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+                            return await DecisionConsultationCoordinator.applyShortCircuitEscalation(
+                                escalationText: escalationText,
+                                priorAccumulatedResponse: totalAccumulatedResponse,
+                                executedSteps: executedSteps,
+                                modifiedRelativePaths: allModifiedRelativePaths,
+                                totalDurationMilliseconds: finalDuration,
+                                onChunkEmitted: onChunkEmitted,
+                                onTurnCheckpointUpdated: onTurnCheckpointUpdated
+                            )
+
+                        case let .toolResult(resultPayload, completedStep):
+                            executedSteps.append(completedStep)
+                            conversationMessages.append(LLMChatMessage.toolResult(resultPayload))
+                            await onTurnCheckpointUpdated?(
+                                totalAccumulatedResponse,
+                                executedSteps,
+                                CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                                !allModifiedRelativePaths.isEmpty
+                            )
+                            callIndex += 1
+                            continue
+                        }
+                    }
+
+                    guard let toolContext else {
                         callIndex += 1
                         continue
                     }
@@ -282,6 +335,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                         toolContext: stepToolContext,
                         systemHarnessProvider: systemHarnessProvider,
                         canIncludeInSubagentBatch: { candidate in
+                            candidate.toolName != AgentToolTokens.consultDecisionToolName &&
                             SlashCommandExecutionGate.interceptToolCallIfNeeded(
                                 candidate,
                                 blocksMutatingTools: blocksMutatingTools,
@@ -298,6 +352,7 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
 
                     for (toolResult, completedStep) in chunkOutcome.outcomes {
                         executedSteps.append(completedStep)
+                        iterationWorkspaceToolResults.append(toolResult)
                         CognitiveNodeChainExecutor.appendUniqueModifiedPaths(
                             from: toolResult,
                             into: &allModifiedRelativePaths
@@ -316,6 +371,40 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
                     callIndex = chunkOutcome.nextCallIndex
                 }
 
+                // AC-7: проверка регрессионной петли ошибок через Foreman с сохранением 100% префиксного KV-кэша прошлых шагов
+                foremanState.recordIterationToolResults(iterationWorkspaceToolResults)
+                let foremanDirective = await foremanEvaluator.evaluateIfNeeded(
+                    sessionID: resolvedSessionID,
+                    actorTag: actorTag,
+                    returnModule: activeModule,
+                    objectiveSummary: userObjectiveSummary,
+                    decisionChain: decisionChain,
+                    state: &foremanState,
+                    onActiveModuleChanged: onActiveModuleChanged,
+                    onStepStarted: onStepStarted,
+                    onStepCompleted: onStepCompleted,
+                    onLogEmitted: onLogEmitted,
+                    onStepTelemetryEmitted: onStepTelemetryEmitted
+                )
+                if case let .abortTrajectory(reason, completedForemanStep) = foremanDirective {
+                    if let completedForemanStep {
+                        executedSteps.append(completedForemanStep)
+                        await onTurnCheckpointUpdated?(
+                            totalAccumulatedResponse,
+                            executedSteps,
+                            CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
+                            !allModifiedRelativePaths.isEmpty
+                        )
+                    }
+                    if let lastToolIndex = conversationMessages.lastIndex(where: { $0.toolCallID != nil }) {
+                        let trailingToolMessage = conversationMessages[lastToolIndex]
+                        let resetDirective = CognitiveLoopForemanEvaluator.formatLoopStrategyResetDirective(reason: reason)
+                        conversationMessages[lastToolIndex] = trailingToolMessage.replacingContent(
+                            trailingToolMessage.content + resetDirective
+                        )
+                    }
+                }
+
                 if iteration == effectiveMaxIterations {
                     await onLogEmitted(
                         AgentRuntimeLogRecord(
@@ -329,25 +418,13 @@ nonisolated public struct AgentReActLoopRunner: Sendable {
         }
 
         let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
-        if totalAccumulatedResponse.trimmedNonEmpty == nil, !executedSteps.isEmpty {
-            let fallbackText = CognitiveNodeChainExecutor.fallbackCompletionSummary(
-                modifiedPaths: allModifiedRelativePaths,
-                executedSteps: executedSteps
-            )
-            await onChunkEmitted(fallbackText)
-            totalAccumulatedResponse = fallbackText
-            await onTurnCheckpointUpdated?(
-                totalAccumulatedResponse,
-                executedSteps,
-                loopTotalDurationMs,
-                !allModifiedRelativePaths.isEmpty
-            )
-        }
-        return .succeeded(
+        return await DecisionConsultationCoordinator.finalizeTurnOutcome(
             accumulatedResponse: totalAccumulatedResponse,
             modifiedRelativePaths: allModifiedRelativePaths,
             executedSteps: executedSteps,
-            totalDurationMilliseconds: loopTotalDurationMs
+            totalDurationMilliseconds: loopTotalDurationMs,
+            onChunkEmitted: onChunkEmitted,
+            onTurnCheckpointUpdated: onTurnCheckpointUpdated
         )
     }
 

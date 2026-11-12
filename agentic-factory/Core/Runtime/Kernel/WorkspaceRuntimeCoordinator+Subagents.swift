@@ -264,6 +264,7 @@ extension WorkspaceRuntimeCoordinator {
             harnessCatalog: activeHarnessCatalog,
             mcpSnapshots: Array(mcpServerSnapshots.values),
             executionChain: resolvedSubagentExecutionChain(for: targetAgent),
+            decisionChain: resolvedActiveDecisionChain(for: targetAgent),
             rateLimitMode: profileStore.apiRateLimitMode,
             projectID: resolvedProjectID,
             projectName: resolvedProjectName,

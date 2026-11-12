@@ -435,27 +435,109 @@
     },
     {
       "name": "consult_decision",
-      "description": "Consult the [DEC] Decision Arbitrator on architectural choices, trade-offs, or requirement ambiguities.",
+      "description": "Consult the non-generative [DEC] System One Decisions API arbitrator (0 output tokens) to evaluate multi-option architectural trade-offs, verify complex project constraints, or check requirement ambiguity (with automatic Short-Circuit escalation to the user when ambiguity or low confidence is detected and escalation_question is provided).",
       "properties": [
-        {
-          "name": "question",
-          "type": "string",
-          "description": "Specific architectural or policy question requiring resolution."
-        },
-        {
-          "name": "options",
-          "type": "string",
-          "description": "Available design alternatives or trade-off options."
-        },
         {
           "name": "context_summary",
           "type": "string",
-          "description": "Relevant context summary and architectural constraints."
+          "description": "Concise factual summary of relevant code context, constraints, and user goal for [DEC] evaluation."
+        },
+        {
+          "name": "questions",
+          "type": "array",
+          "description": "Non-empty batch of atomic Decisions API evaluation questions (1..6 items).",
+          "items": {
+            "type": "object",
+            "description": "Atomic Decisions API evaluation question item.",
+            "requiredParameters": [
+              "id",
+              "type",
+              "instructions"
+            ],
+            "properties": [
+              {
+                "name": "id",
+                "type": "string",
+                "description": "Unique snake_case identifier matching ^[A-Za-z0-9_-]{1,64}$ (e.g. storage_strategy)."
+              },
+              {
+                "name": "type",
+                "type": "string",
+                "description": "Primitive kind: noul (binary truth probability), choice (mutually exclusive option distribution), score (ordered rubric expectation).",
+                "enumValues": [
+                  "noul",
+                  "choice",
+                  "score"
+                ]
+              },
+              {
+                "name": "instructions",
+                "type": "string",
+                "description": "Atomic, unambiguous positive statement (for noul) or evaluation instruction (for choice or score)."
+              },
+              {
+                "name": "options",
+                "type": "array",
+                "description": "Required when type == choice: list of 2+ mutually exclusive alternatives.",
+                "items": {
+                  "type": "object",
+                  "description": "Mutually exclusive choice option.",
+                  "requiredParameters": [
+                    "key",
+                    "description"
+                  ],
+                  "properties": [
+                    {
+                      "name": "key",
+                      "type": "string",
+                      "description": "Unique snake_case identifier of the alternative."
+                    },
+                    {
+                      "name": "description",
+                      "type": "string",
+                      "description": "Explicit selection criterion and rationale for choosing this alternative."
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "rubric_levels",
+                "type": "array",
+                "description": "Required when type == score: ordered rubric level descriptions from lowest (0) to highest (N-1).",
+                "items": {
+                  "type": "string",
+                  "description": "Rubric level description."
+                }
+              },
+              {
+                "name": "true_description",
+                "type": "string",
+                "description": "Optional semantic anchor for true when type == noul."
+              },
+              {
+                "name": "false_description",
+                "type": "string",
+                "description": "Optional semantic anchor for false when type == noul."
+              }
+            ]
+          }
+        },
+        {
+          "name": "escalation_question",
+          "type": "string",
+          "description": "Optional ready-to-display question for the human user (written in the user's language). When [DEC] determines the context cannot be resolved without user input or choice confidence is low, the runtime immediately outputs this question to chat (Short-Circuit) without another [THK] pass."
         }
       ],
       "requiredParameters": [
-        "question"
-      ]
+        "context_summary",
+        "questions"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     },
     {
       "name": "delegate_execution",

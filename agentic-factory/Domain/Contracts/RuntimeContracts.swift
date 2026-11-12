@@ -387,3 +387,8 @@ nonisolated public extension LLMStreamingClientProtocol {
         }
     }
 }
+
+/// Контракт негенеративного клиента System One `Decisions API` (`gemini-decision-1` / OpenRouter `/api/alpha/decisions` — `0` выходных токенов, `SDD con-runtime-decisions-api AC-1`).
+nonisolated public protocol LLMDecisionsClientProtocol: Sendable {
+    func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse
+}

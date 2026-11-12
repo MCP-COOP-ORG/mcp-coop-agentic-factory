@@ -116,11 +116,14 @@ nonisolated public enum LLMProviderEndpointResolver: Sendable {
     public static let deepSeekChatCompletionsURLString = "https://api.deepseek.com/v1/chat/completions"
     public static let groqChatCompletionsURLString = "https://api.groq.com/openai/v1/chat/completions"
     public static let mistralChatCompletionsURLString = "https://api.mistral.ai/v1/chat/completions"
+    public static let googleGeminiDecisionsURLString = DecisionsAPITokens.googleDecisionsEndpoint
+    public static let openRouterDecisionsURLString = DecisionsAPITokens.openRouterDecisionsEndpoint
 
     private enum Tokens {
         static let httpSchemePrefix = "http://"
         static let httpsSchemePrefix = "https://"
         static let rootPath = "/"
+        static let subdomainDotPrefix = "."
         static let defaultChatCompletionsPath = "/v1/chat/completions"
         static let anthropicMessagesPath = "/v1/messages"
         static let anthropicKeyword = "anthropic"
@@ -180,6 +183,68 @@ nonisolated public enum LLMProviderEndpointResolver: Sendable {
             wireProtocol: descriptor.wireProtocol,
             provider: provider
         )
+    }
+
+    /// Разрешает канонический URL-эндпоинт и сетевой диалект негенеративного `Decisions API` по имени провайдера или прямому HTTP(S) URL (`SDD con-runtime-decisions-api AC-1`).
+    public static func resolveDecisionsEndpoint(
+        provider: String
+    ) throws(LLMRuntimeError) -> (endpointURL: URL, dialect: LLMDecisionsDialectKind) {
+        guard let trimmed = provider.trimmedNonEmpty else {
+            throw .invalidEndpoint(provider: provider)
+        }
+
+        let lowercased = trimmed.lowercased()
+
+        if lowercased.hasPrefix(Tokens.httpSchemePrefix) || lowercased.hasPrefix(Tokens.httpsSchemePrefix) {
+            guard var components = URLComponents(string: trimmed),
+                  let host = components.host,
+                  !host.isEmpty else {
+                throw .invalidEndpoint(provider: provider)
+            }
+
+            let hostLower = host.lowercased()
+            let isGoogleHost = hostLower == DecisionsAPITokens.googleGenerativeLanguageHost
+                || hostLower.hasSuffix(Tokens.subdomainDotPrefix + DecisionsAPITokens.googleGenerativeLanguageHost)
+            let dialect: LLMDecisionsDialectKind = isGoogleHost ? .googleGemini : .openRouterSystemOne
+
+            let rawPath = components.path
+            let normalizedPath = (rawPath.count > 1 && rawPath.hasSuffix(Tokens.rootPath))
+                ? String(rawPath.dropLast())
+                : rawPath
+            let pathLower = normalizedPath.lowercased()
+
+            if pathLower.hasSuffix(DecisionsAPITokens.decisionsPathSuffix) {
+                components.path = normalizedPath
+            } else if normalizedPath.isEmpty || normalizedPath == Tokens.rootPath {
+                components.path = (dialect == .googleGemini)
+                    ? DecisionsAPITokens.googleDecisionsPath
+                    : DecisionsAPITokens.openRouterDecisionsPath
+            } else if pathLower.hasSuffix(DecisionsAPITokens.v1BetaPathSuffix)
+                        || pathLower.hasSuffix(DecisionsAPITokens.apiAlphaPathSuffix)
+                        || pathLower.hasSuffix(DecisionsAPITokens.v1PathSuffix) {
+                components.path = normalizedPath + DecisionsAPITokens.decisionsPathSuffix
+            } else {
+                components.path = normalizedPath
+            }
+
+            guard let resolvedURL = components.url else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: resolvedURL, dialect: dialect)
+        }
+
+        switch lowercased {
+        case Tokens.googleAliasKey, Tokens.geminiAliasKey, Tokens.googleGeminiKey:
+            guard let url = URL(string: googleGeminiDecisionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, dialect: .googleGemini)
+        default:
+            guard let url = URL(string: openRouterDecisionsURLString) else {
+                throw .invalidEndpoint(provider: provider)
+            }
+            return (endpointURL: url, dialect: .openRouterSystemOne)
+        }
     }
 
     private static func makeEndpoint(

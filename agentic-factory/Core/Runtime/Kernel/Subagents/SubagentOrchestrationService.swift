@@ -24,6 +24,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
     let kernel: AgentKernel
     private let keychainStore: any LLMKeychainStoring
     private let llmClient: any LLMStreamingClientProtocol
+    private let decisionsClient: any LLMDecisionsClientProtocol
     private let hookDispatcher: any AgentHookDispatching
     let systemHarnessProvider: any SystemHarnessProviding
     private let promptBuilder: HarnessSystemPromptBuilder
@@ -40,6 +41,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         kernel: AgentKernel,
         keychainStore: any LLMKeychainStoring,
         llmClient: any LLMStreamingClientProtocol,
+        decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         promptBuilder: HarnessSystemPromptBuilder? = nil,
@@ -55,6 +57,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         self.kernel = kernel
         self.keychainStore = keychainStore
         self.llmClient = llmClient
+        self.decisionsClient = decisionsClient
         self.hookDispatcher = hookDispatcher
         self.systemHarnessProvider = systemHarnessProvider
         self.promptBuilder = promptBuilder ?? HarnessSystemPromptBuilder(systemHarnessProvider: systemHarnessProvider)
@@ -259,6 +262,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
         let loopRunner = AgentReActLoopRunner(
             keychainStore: keychainStore,
             llmClient: llmClient,
+            decisionsClient: decisionsClient,
             toolDispatcher: subagentDispatcher,
             systemHarnessProvider: systemHarnessProvider,
             promptCacheCoordinator: kernel.promptCacheCoordinator,
@@ -278,6 +282,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                     systemPrompt: promptOutput.systemPrompt.trimmedNonEmpty,
                     thinkingChain: sessionSnapshot.executionChain,
                     executionChain: sessionSnapshot.executionChain,
+                    decisionChain: sessionSnapshot.decisionChain,
                     toolContext: subagentToolContext,
                     mcpToolsByModule: [
                         .thinking: mcpDisclosure.tools,
@@ -338,7 +343,7 @@ nonisolated public final class SubagentOrchestrationService: SubagentOrchestrati
                             stepIndex: stepIdx,
                             agentActor: targetAgent,
                             engineeringMode: .loop,
-                            moduleKind: .execution,
+                            moduleKind: report.moduleKind == .decision ? .decision : .execution,
                             providerKind: report.providerKind,
                             modelID: report.modelID,
                             modelDisplayName: report.modelDisplayName,

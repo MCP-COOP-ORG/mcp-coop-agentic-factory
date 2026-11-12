@@ -86,7 +86,7 @@ nonisolated public struct LLMPromptCacheWirePolicy: Sendable {
         tools.sorted { $0.name < $1.name }
     }
 
-    /// Вычисляет детерминированную `SHA-256` сигнатуру отсортированных определений инструментов (`AC-1`, `AC-2`).
+    /// Вычисляет детерминированную `SHA-256` сигнатуру отсортированных определений инструментов с учётом вложенной JSON Schema (`AC-1`, `AC-2`, `con-runtime-decisions-api AC-3`).
     public static func makeToolsSignatureHash(_ tools: [AgentToolDefinition]) -> String {
         let sortedTools = canonicalSortedTools(tools)
         var composite = ""
@@ -96,12 +96,7 @@ nonisolated public struct LLMPromptCacheWirePolicy: Sendable {
             composite.append(AgentCacheTokens.keySeparator)
             composite.append(tool.description)
             for prop in tool.properties.sorted(by: { $0.name < $1.name }) {
-                composite.append(AgentCacheTokens.keySeparator)
-                composite.append(prop.name)
-                composite.append(AgentCacheTokens.keySeparator)
-                composite.append(prop.type)
-                composite.append(AgentCacheTokens.keySeparator)
-                composite.append(prop.description)
+                appendPropertySignature(prop, into: &composite)
             }
             for req in tool.requiredParameters.sorted() {
                 composite.append(AgentCacheTokens.keySeparator)
@@ -109,6 +104,84 @@ nonisolated public struct LLMPromptCacheWirePolicy: Sendable {
             }
         }
         return sha256Hex(composite)
+    }
+
+    private static func appendPropertySignature(
+        _ prop: AgentToolParameterProperty,
+        into composite: inout String
+    ) {
+        composite.append(AgentCacheTokens.keySeparator)
+        composite.append(prop.name)
+        composite.append(AgentCacheTokens.keySeparator)
+        composite.append(prop.type)
+        composite.append(AgentCacheTokens.keySeparator)
+        composite.append(prop.description)
+        if let enumValues = prop.enumValues, !enumValues.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(AgentToolTokens.schemaEnumKey)
+            for value in enumValues {
+                composite.append(AgentCacheTokens.keySeparator)
+                composite.append(value)
+            }
+        }
+        if let items = prop.items {
+            appendItemsSignature(items, into: &composite)
+        }
+        if let nestedProperties = prop.properties, !nestedProperties.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(AgentToolTokens.schemaPropertiesKey)
+            for child in nestedProperties.sorted(by: { $0.name < $1.name }) {
+                appendPropertySignature(child, into: &composite)
+            }
+        }
+        if let nestedRequired = prop.requiredParameters, !nestedRequired.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(AgentToolTokens.schemaRequiredKey)
+            for req in nestedRequired.sorted() {
+                composite.append(AgentCacheTokens.keySeparator)
+                composite.append(req)
+            }
+        }
+    }
+
+    private static func appendItemsSignature(
+        _ items: AgentToolSchemaItems,
+        into composite: inout String
+    ) {
+        composite.append(AgentCacheTokens.keySeparator)
+        composite.append(AgentToolTokens.schemaItemsKey)
+        composite.append(AgentCacheTokens.keySeparator)
+        composite.append(items.type)
+        if let description = items.description, !description.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(description)
+        }
+        if let enumValues = items.enumValues, !enumValues.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(AgentToolTokens.schemaEnumKey)
+            for value in enumValues {
+                composite.append(AgentCacheTokens.keySeparator)
+                composite.append(value)
+            }
+        }
+        if let nestedItems = items.items {
+            appendItemsSignature(nestedItems, into: &composite)
+        }
+        if let nestedProperties = items.properties, !nestedProperties.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(AgentToolTokens.schemaPropertiesKey)
+            for child in nestedProperties.sorted(by: { $0.name < $1.name }) {
+                appendPropertySignature(child, into: &composite)
+            }
+        }
+        if let nestedRequired = items.requiredParameters, !nestedRequired.isEmpty {
+            composite.append(AgentCacheTokens.keySeparator)
+            composite.append(AgentToolTokens.schemaRequiredKey)
+            for req in nestedRequired.sorted() {
+                composite.append(AgentCacheTokens.keySeparator)
+                composite.append(req)
+            }
+        }
     }
 
     /// Вычисляет компактный сигнатурный хеш неизменной шапки промпта (`systemPrompt + sorted tools`) для аудита инвалидации префикса в телеметрии (`AC-1`, `AC-2`).

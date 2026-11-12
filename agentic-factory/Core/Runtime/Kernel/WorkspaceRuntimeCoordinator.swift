@@ -32,6 +32,7 @@ public final class WorkspaceRuntimeCoordinator {
     public let mcpResourceAttachmentService: any MCPResourceAttaching
     public let mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler
     let llmClient: any LLMStreamingClientProtocol
+    let decisionsClient: any LLMDecisionsClientProtocol
     let toolDispatcher: any AgentToolDispatching
     let promptBuilder: HarnessSystemPromptBuilder
     private let changesScanner: any WorkspaceChangesScanning
@@ -302,6 +303,7 @@ public final class WorkspaceRuntimeCoordinator {
         harnessLearningWriter: (any HarnessLearningWriting)? = nil,
         compactionService: (any SessionContextCompacting)? = nil,
         llmClient: (any LLMStreamingClientProtocol)? = nil,
+        decisionsClient: (any LLMDecisionsClientProtocol)? = nil,
         toolDispatcher: (any AgentToolDispatching)? = nil,
         egressProxyService: (any SandboxEgressProxying)? = nil,
         commandPermissionGate: (any CommandPermissionGating)? = nil,
@@ -325,6 +327,7 @@ public final class WorkspaceRuntimeCoordinator {
             ?? (isSlashUITestMock ? UITestSlashMockBootstrap.makePreseededKeychainStore() : MacOSKeychainService())
         let resolvedLLMClient: any LLMStreamingClientProtocol = llmClient
             ?? (isSlashUITestMock ? UITestSlashMockLLMStreamingClient() : URLSessionLLMStreamingClient())
+        let resolvedDecisionsClient: any LLMDecisionsClientProtocol = decisionsClient ?? URLSessionLLMDecisionsClient()
         let resolvedMCPKeychain: any MCPKeychainStoring = mcpKeychainStore
             ?? (resolvedKeychainStore as? any MCPKeychainStoring)
             ?? MacOSKeychainService()
@@ -350,7 +353,8 @@ public final class WorkspaceRuntimeCoordinator {
         let resolvedPermissionGate: any CommandPermissionGating = commandPermissionGate ?? Self.makeDefaultCommandPermissionGate(
             box: coordinatorBox,
             keychainStore: resolvedKeychainStore,
-            llmClient: resolvedLLMClient,
+            decisionsClient: resolvedDecisionsClient,
+            rateLimitCoordinator: kernel.rateLimitCoordinator,
             homeDirectoryURL: homeDirectoryURL
         )
         let proxyEndpointProvider: @Sendable () async -> SandboxEgressProxyEndpoint? = {
@@ -393,6 +397,7 @@ public final class WorkspaceRuntimeCoordinator {
                 kernel: kernel,
                 keychainStore: resolvedKeychainStore,
                 llmClient: resolvedLLMClient,
+                decisionsClient: resolvedDecisionsClient,
                 systemHarnessProvider: resolvedSystemHarnessProvider,
                 promptBuilder: promptBuilder,
                 mcpSessionPool: resolvedSessionPool,
@@ -467,6 +472,7 @@ public final class WorkspaceRuntimeCoordinator {
         self.browserSessionRegistry = resolvedBrowserSessionRegistry
         self.sandboxRoutingPolicy = resolvedProfileStore.sandboxRoutingPolicy
         self.llmClient = resolvedLLMClient
+        self.decisionsClient = resolvedDecisionsClient
         self.toolDispatcher = resolvedToolDispatcher
         self.promptBuilder = promptBuilder
         self.changesScanner = changesScanner

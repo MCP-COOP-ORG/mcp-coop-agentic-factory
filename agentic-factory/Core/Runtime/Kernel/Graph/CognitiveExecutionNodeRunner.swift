@@ -2,7 +2,7 @@
 //  CognitiveExecutionNodeRunner.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Kernel/Graph
-//  Автономный кодинг-субграф [EXC]: исполнение delegate_execution в изолированном контексте с кодинг-инструментами и возврат отчёта или ARCHITECTURAL_BLOCKER (SDD AC-4, AC-5, AC-8 / SRP / Sendable)
+//  Автономный кодинг-субграф [EXC] с интеграцией регрессионного гейта CognitiveLoopForemanEvaluator и возвратом отчёта или ARCHITECTURAL_BLOCKER (SDD con-runtime-decisions-api AC-7 / SRP / Sendable / Zero Magic)
 //
 
 import Foundation
@@ -18,25 +18,32 @@ nonisolated public enum CognitiveExecutionNodeOutcome: Sendable, Equatable {
     case failed(errorMessage: String, executedSteps: [ConversationAgentStepItem])
 }
 
-/// Специализированный раннер когнитивного узла исполнения `[EXC]` (`SDD AC-4`).
-/// Запускает вложенный цикл кодинг-инструментов (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, `query_context`)
-/// внутри изолированной ветки `.execution`, самостоятельно исправляя локальные ошибки и возвращая в `[THK]` компактный отчёт.
+/// Специализированный раннер когнитивного узла исполнения `[EXC]` (`SDD AC-4`, `con-runtime-decisions-api AC-7`).
+/// Запускает вложенный цикл кодинг-инструментов внутри изолированной ветки `.execution`, отслеживает регрессионные петли через
+/// `CognitiveLoopForemanEvaluator` и возвращает в `[THK]` компактный отчёт `DelegateExecutionReport`.
 nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
+    private enum Tokens {
+        static let foremanDetailJoiner = "\n\n"
+    }
+
     private let chainExecutor: CognitiveNodeChainExecutor
+    private let foremanEvaluator: CognitiveLoopForemanEvaluator?
     private let systemHarnessProvider: any SystemHarnessProviding
     private let maxIterations: Int
 
     public init(
         chainExecutor: CognitiveNodeChainExecutor,
+        foremanEvaluator: CognitiveLoopForemanEvaluator? = nil,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         maxIterations: Int = AgentToolTokens.maxExecutionNodeIterations
     ) {
         self.chainExecutor = chainExecutor
+        self.foremanEvaluator = foremanEvaluator
         self.systemHarnessProvider = systemHarnessProvider
         self.maxIterations = max(1, maxIterations)
     }
 
-    /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)` и всех вложенных файловых шагов.
+    /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)`, всех вложенных файловых шагов и контролем `Foreman` (`AC-7`).
     public func runExecutionNode(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
@@ -44,9 +51,11 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         priorExecutionHistory: [LLMChatMessage],
         executionSystemPrompt: String?,
         executionChain: [LLMModelDescriptor],
+        decisionChain: [LLMModelDescriptor] = [],
         workspaceTools: [AgentToolDefinition],
         toolContext: AgentToolExecutionContext?,
         branchIsolatedSavedTokens: Int = 0,
+        onActiveModuleChanged: (@MainActor @Sendable (AgentModelModuleKind) -> Void)? = nil,
         onStepStarted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onStepCompleted: (@MainActor @Sendable (ConversationAgentStepItem) -> Void)?,
         onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
@@ -73,6 +82,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
         var accumulatedNodeText = ""
         var modifiedPaths: [String] = []
         var nodeExecutedSteps: [ConversationAgentStepItem] = []
+        var foremanState = ForemanTrackerState()
 
         let activeTools = (toolContext != nil) ? workspaceTools : []
         let resolvedSessionID = toolContext?.sessionID ?? sessionID
@@ -151,6 +161,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
                     )
                 )
 
+                var iterationToolResults: [AgentToolResult] = []
                 var callIndex = 0
                 while callIndex < toolCalls.count {
                     let stepToolContext = toolContext.withContextGraph(resolvedContextGraph)
@@ -166,6 +177,7 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
                     )
                     for (toolResult, completedToolStep) in chunkOutcome.outcomes {
                         nodeExecutedSteps.append(completedToolStep)
+                        iterationToolResults.append(toolResult)
                         CognitiveNodeChainExecutor.appendUniqueModifiedPaths(
                             from: toolResult,
                             into: &modifiedPaths
@@ -176,6 +188,51 @@ nonisolated public struct CognitiveExecutionNodeRunner: Sendable {
                         resolvedContextGraph = updatedGraph
                     }
                     callIndex = chunkOutcome.nextCallIndex
+                }
+
+                foremanState.recordIterationToolResults(iterationToolResults)
+                if let foremanEvaluator {
+                    let directive = await foremanEvaluator.evaluateIfNeeded(
+                        sessionID: resolvedSessionID,
+                        actorTag: actorTag,
+                        returnModule: .execution,
+                        objectiveSummary: arguments.taskSpecification,
+                        decisionChain: decisionChain,
+                        state: &foremanState,
+                        onActiveModuleChanged: onActiveModuleChanged,
+                        onStepStarted: onStepStarted,
+                        onStepCompleted: onStepCompleted,
+                        onLogEmitted: onLogEmitted,
+                        onStepTelemetryEmitted: onStepTelemetryEmitted
+                    )
+                    if case let .abortTrajectory(reason, completedForemanStep) = directive {
+                        if let completedForemanStep {
+                            nodeExecutedSteps.append(completedForemanStep)
+                        }
+                        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: nodeClock)
+                        let report = DelegateExecutionReport(
+                            status: .architecturalBlocker,
+                            summary: reason,
+                            modifiedFiles: modifiedPaths
+                        )
+                        let detailBody = accumulatedNodeText.trimmedNonEmpty.map { "\($0)\(Tokens.foremanDetailJoiner)\(reason)" } ?? reason
+                        let completedNodeStep = ConversationAgentStepItem.cognitiveNodeStep(
+                            id: nodeStepID,
+                            module: .execution,
+                            targetLabel: targetLabel,
+                            durationMilliseconds: durationMs,
+                            status: .warning,
+                            detailContent: "\(promptText)\(AgentToolTokens.cognitiveStepDetailSeparator)\(detailBody)"
+                        )
+                        nodeExecutedSteps.insert(completedNodeStep, at: 0)
+                        await onStepCompleted?(completedNodeStep)
+                        return .succeeded(
+                            report: report,
+                            promptText: promptText,
+                            rawResponseText: detailBody,
+                            executedSteps: nodeExecutedSteps
+                        )
+                    }
                 }
             }
         }

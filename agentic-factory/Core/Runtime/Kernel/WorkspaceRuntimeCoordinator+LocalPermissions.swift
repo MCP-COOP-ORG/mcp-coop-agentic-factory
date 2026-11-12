@@ -211,13 +211,9 @@ extension WorkspaceRuntimeCoordinator {
 
     // MARK: - Связка прокси и безконтекстного классификатора [DEC] с координатором
 
-    /// Вычисляет активную цепочку моделей `.decision` (`[DEC]`) для классификатора команд с наследованием от `[MA]` у саб-агентов (`AC-3`).
+    /// Вычисляет активную цепочку моделей `.decision` (`[DEC]`) для классификатора команд с наследованием от `[MA]` у саб-агентов (`AC-3`, `AC-6`).
     func resolvedDecisionChainForClassifier(for actorTag: AgentActorTag) -> [LLMModelDescriptor] {
-        let direct = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .decision)
-        if !direct.isEmpty || actorTag == .mainAgent {
-            return direct
-        }
-        return modelCatalogConfiguration.resolvedActiveChain(for: .mainAgent, module: .decision)
+        resolvedActiveDecisionChain(for: actorTag)
     }
 
     /// Привязывает обработчик авторизации доменов к `SandboxEgressProxying` и провайдер эндпоинта к `MCPSessionPooling` (`AC-5`, `AC-7`).
@@ -268,16 +264,18 @@ extension WorkspaceRuntimeCoordinator {
         }
     }
 
-    /// Конструирует живой `CommandPermissionExecutionGate`, слабосвязанный с `@MainActor`-координатором через `WeakWorkspaceCoordinatorBox` (`AC-3`, `AC-4`).
+    /// Конструирует живой `CommandPermissionExecutionGate`, слабосвязанный с `@MainActor`-координатором через `WeakWorkspaceCoordinatorBox` (`AC-3`, `AC-4`, `AC-6`).
     static func makeDefaultCommandPermissionGate(
         box: WeakWorkspaceCoordinatorBox,
         keychainStore: any LLMKeychainStoring,
-        llmClient: any LLMStreamingClientProtocol,
+        decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
         homeDirectoryURL: URL
     ) -> CommandPermissionExecutionGate {
         let classifier = StatelessCommandSafetyClassifier(
             keychainStore: keychainStore,
-            llmClient: llmClient
+            decisionsClient: decisionsClient,
+            rateLimitCoordinator: rateLimitCoordinator
         )
         return CommandPermissionExecutionGate(
             safetyClassifier: classifier,

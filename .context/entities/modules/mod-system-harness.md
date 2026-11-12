@@ -5,7 +5,7 @@ title: "Bundled System Harness Graph"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-05"
-updated_at: "2026-11-11"
+updated_at: "2026-11-12"
 superseded_by: null
 tags: ["system-harness", "bundled-dataset", "topology-graph", "prompt-compiler", "template-renderer"]
 source_files:
@@ -37,6 +37,8 @@ source_files:
   - "agentic-factory/SystemHarness/Topology/DefaultSystemHarnessProvider.swift"
   - "agentic-factory/SystemHarness/Topology/SystemHarnessDomainBridges.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.decisions-api"
   - type: "IMPLEMENTS"
     target: "contract:runtime.hardened-browser"
   - type: "IMPLEMENTS"
@@ -75,6 +77,6 @@ relations:
 - **`SystemHarnessPromptCompiler` & `DefaultSystemHarnessProvider`** — Compiles role- and mode-specific system prompts (`workflowInstructions(for:module:actorTag:)`, `toolUseGuidelines(for:module:)`) and bridges catalog definitions into `Domain` manifest descriptors via `SystemHarnessDomainBridges`.
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-system-harness]], [[con-runtime-cognitive-state-graph]], [[con-runtime-subagent-orchestration]]
+- **Implements / Exposes:** [[con-runtime-decisions-api]], [[con-runtime-system-harness]], [[con-runtime-cognitive-state-graph]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]]
 - **Governed By:** [[dec-2026-10-29-foundation-architecture]], [[dec-2026-11-02-runtime-sandbox-architecture]]

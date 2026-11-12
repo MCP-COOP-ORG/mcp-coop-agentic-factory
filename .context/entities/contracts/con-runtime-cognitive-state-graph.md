@@ -5,7 +5,7 @@ title: "Cognitive State-Graph & Engineering Modes"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-11-08"
-updated_at: "2026-11-08"
+updated_at: "2026-11-12"
 superseded_by: null
 tags: ["cognitive-graph", "thk-dec-exc", "three-branch-memory", "engineering-mode", "live-tile-spinner"]
 source_files:
@@ -41,8 +41,8 @@ relations:
 - Applies universally to every agent in a session (`[MA] Orchestrator`, `[SA-1]`, `[SA-2]`, `[SA-3]`), treating `[THK]`, `[DEC]`, and `[EXC]` as cognitive model organs (`AgentModelModuleKind`) attached to the agent's pipeline.
 - Isolates three continuous conversation histories per agent (`[THK]`, `[DEC]`, `[EXC]`) in `Graph Engineering` persisted via `JSONLSessionEventStore` (`events-<agentCode>.jsonl`) so raw tool outputs and decision deliberations do not pollute `[THK]` while remaining intact across turns and synchronously truncatable on `Undo`.
 - Supports two distinct engineering execution modes via `AgentEngineeringMode` (`.loop` vs `.graph`):
-  1. **`Loop Engineering (`.loop`)`**: Classic single-context ReAct loop (`AgentReActLoopRunner`), routing Step 1 through `[THK]` and Steps `2..N` through `[EXC]` (with fallback to `[THK]`). All 6 workspace coding tools (`query_context`, `read_file`, `search_codebase`, `edit_file`, `write_file`, `run_command`) are directly available on every step; cognitive handoff tools (`consult_decision`, `delegate_execution`) are not registered and not injected into the compiled system prompt.
-  2. **`Graph Engineering (`.graph`)`**: State-graph orchestration (`[THK] ⇄ [DEC] → [EXC]`, `AgentCognitiveGraphRunner`) with 3 isolated persistent memory branches (`.thinking`, `.decision`, `.execution`) and cognitive handoff tools (`consult_decision`, `delegate_execution`).
+  1. **`Loop Engineering (`.loop`)`**: Classic single-context ReAct loop (`AgentReActLoopRunner`), routing Step 1 through `[THK]` and Steps `2..N` through `[EXC]` (with fallback to `[THK]`). All workspace coding tools are directly available on every step, and when `[DEC]` has active models for `[MA]`, optional `consult_decision` (`Short-Circuit` capable) and `Foreman` regression gating are enabled across the turn without mutating `toolsSignatureHash` (see [[con-runtime-decisions-api]]).
+  2. **`Graph Engineering (`.graph`)`**: State-graph orchestration (`[THK] ⇄ [DEC] → [EXC]`, `AgentCognitiveGraphRunner`) with persistent memory branches for `.thinking` and `.execution`, stateless `Decisions API` arbitration in `.decision` ([[con-runtime-decisions-api]]), and cognitive handoff tools (`consult_decision`, `delegate_execution`).
 
 ## 2. Acceptance Criteria (`SDD AC-1 .. AC-10`)
 - **`AC-1` (Universal Agent Graph Topology):** Runs the `[THK] ⇄ [DEC] → [EXC]` state graph identically for `[MA]` and any subagent `[SA-1..3]` using that agent's active model chains and bound harness.

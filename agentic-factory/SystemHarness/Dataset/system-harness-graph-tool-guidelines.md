@@ -8,5 +8,5 @@ You can inspect, edit, and orchestrate files inside the active workspace using:
 - `delegate_subagent`: ([MA] Orchestrator only, when registered) Wake resident subagents (`"explorer"`, `"implementer"`, `"reviewer"`) with `objective`, `target_context_nodes`, `allowed_paths`, and `reset_context` (`false` reuses warm Standby memory shown in `<subagent_memory_footprint>`; multiple distinct subagent calls run in parallel).
 
 Cognitive Handoff Tools (Graph Engineering [THK] Only):
-- `consult_decision`: Mandatory before designing new types/files or choosing between architectural alternatives — consult the [DEC] Decision Arbitrator (`question`, `options`, `context_summary`).
+- `consult_decision`: Optional non-generative [DEC] System One Decisions API evaluation (0 output tokens). Call ONLY for genuine architectural forks with 2+ alternatives, complex contract checks, or requirement ambiguity (`context_summary`, `questions`, optional `escalation_question`). Do NOT call for direct, single-path tasks.
 - `delegate_execution`: Mandatory for creating any new files from scratch, multi-file coding, refactorings, and build/test verification — delegate to the autonomous [EXC] Execution Engine (`task_specification`, `target_files`, `verification_command`).

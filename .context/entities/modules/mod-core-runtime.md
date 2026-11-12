@@ -5,7 +5,7 @@ title: "Agent Runtime & Context Engine"
 layer: "Core"
 status: "active"
 valid_from: "2026-11-02"
-updated_at: "2026-11-11"
+updated_at: "2026-11-12"
 superseded_by: null
 tags: ["agent-kernel", "react-loop", "sse-streaming", "context-graph-scanner", "harness-scanner", "hook-dispatcher", "coding-tools"]
 source_files:
@@ -57,8 +57,12 @@ source_files:
   - "agentic-factory/Core/Runtime/LLM/Codecs/LLMPromptCacheWirePolicy.swift"
   - "agentic-factory/Core/Runtime/LLM/Codecs/OpenAIToolWireCodec.swift"
   - "agentic-factory/Core/Runtime/LLM/Codecs/AnthropicToolWireCodec.swift"
+  - "agentic-factory/Core/Runtime/LLM/Codecs/DecisionsWireCodec.swift"
+  - "agentic-factory/Core/Runtime/LLM/LLMHTTPErrorMapper.swift"
   - "agentic-factory/Core/Runtime/LLM/LLMRateLimitThrottleCoordinator.swift"
   - "agentic-factory/Core/Runtime/LLM/URLSessionLLMStreamingClient.swift"
+  - "agentic-factory/Core/Runtime/LLM/URLSessionLLMDecisionsClient.swift"
+  - "agentic-factory/Core/Runtime/LLM/DecisionsChainExecutor.swift"
   - "agentic-factory/Core/Runtime/Tools/AgentToolArgumentDecoder.swift"
   - "agentic-factory/Core/Runtime/Tools/AgentToolDispatcher.swift"
   - "agentic-factory/Core/Runtime/Tools/Executors/ReadFileToolExecutor.swift"
@@ -81,12 +85,15 @@ source_files:
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveNodeChainExecutor+SubagentFanOut.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveBranchContextStore.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveDecisionNodeRunner.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Graph/DecisionConsultationCoordinator.swift"
+  - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveLoopForemanEvaluator.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/CognitiveExecutionNodeRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/Graph/AgentCognitiveGraphRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/AgentReActLoopRunner.swift"
   - "agentic-factory/Core/Runtime/Kernel/AgentKernel.swift"
   - "agentic-factory/Core/Runtime/Kernel/AgentKernel+SubagentLifecycle.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator.swift"
+  - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+DecisionsEngine.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+MCPConnectors.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+ExecutionEngine.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+AtMentions.swift"
@@ -96,6 +103,8 @@ source_files:
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+MicroVMShadow.swift"
   - "agentic-factory/Core/Runtime/Kernel/WorkspaceRuntimeCoordinator+BrowserSandbox.swift"
 relations:
+  - type: "IMPLEMENTS"
+    target: "contract:runtime.decisions-api"
   - type: "IMPLEMENTS"
     target: "contract:runtime.hardened-browser"
   - type: "IMPLEMENTS"
@@ -172,6 +181,6 @@ relations:
 - **`SubagentOrchestrationService`, `AgentTurnCancellationRegistry` & `SubagentWorkingContextTracker`** — Autonomous subagent squad execution engine, granular turn cancellation, working context reconstruction, and deterministic `<subagent_memory_footprint>` KV-cache preservation conforming to [[con-runtime-subagent-orchestration]].
 
 ## 3. Graph Relations
-- **Implements / Exposes:** [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-runtime-subagent-orchestration]]
+- **Implements / Exposes:** [[con-runtime-decisions-api]], [[con-runtime-token-telemetry]], [[con-runtime-sandbox]], [[con-runtime-llm-models]], [[con-runtime-agent-manifest]], [[con-runtime-coding-tools-react]], [[con-runtime-harness-discovery]], [[con-runtime-context-graph]], [[con-session-workspace-inspector-persistence]], [[con-sidebar-projects-conversations]], [[con-inspector-changes-worktree]], [[con-inspector-artifacts-context]], [[con-agent-output-interactive-timeline]], [[con-runtime-subagent-orchestration]]
 - **Depends On:** [[mod-domain]], [[mod-core-sandbox]], [[mod-core-localization]], [[mod-system-harness]]
 - **Governed By:** [[dec-2026-11-02-runtime-sandbox-architecture]]

@@ -2,7 +2,7 @@
 //  AgentCognitiveGraphRunner.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/Kernel/Graph
-//  Координатор когнитивного графа состояний [THK] ⇄ [DEC] → [EXC] с тремя изолированными ветками памяти и живым переключением спиннеров плиток моделей (SDD AC-1..AC-8 / SRP / OCP / DIP / Sendable)
+//  Координатор когнитивного графа состояний [THK] ⇄ [DEC] → [EXC] с безконтекстным Decisions API, Short-Circuit эскалацией и регрессионным гейтом Foreman (SDD con-runtime-decisions-api AC-2, AC-3, AC-4, AC-7 / SRP / OCP / DIP / Sendable)
 //
 
 import Foundation
@@ -39,9 +39,9 @@ nonisolated public struct CognitiveGraphTurnConfiguration: Sendable {
     }
 }
 
-/// Главный оркестратор когнитивного графа состояний агента (`[THK] ⇄ [DEC] → [EXC]` — `SDD AC-1..AC-8`).
+/// Главный оркестратор когнитивного графа состояний агента (`[THK] ⇄ [DEC] → [EXC]` — `SDD con-runtime-decisions-api AC-2..AC-7`).
 /// Управляет переходами между узлами `[THK]`, `[DEC]` и `[EXC]`, динамически переключает спиннер активной плитки в `Workspace -> Pipeline`,
-/// изолирует 3 ветки контекста (`CognitiveBranchContextStore`) и сохраняет обмены веток в `JSONL` для синхронного `Undo`.
+/// изолирует диалоговые ветки `[THK]`/`[EXC]` (`0` истории в `[DEC]`) и поддерживает `Short-Circuit` эскалацию пользователю.
 nonisolated public struct AgentCognitiveGraphRunner: Sendable {
     private enum Messages {
         static let blockedToolInThinkingPrefix = "Tool '"
@@ -49,7 +49,8 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
     }
 
     private let chainExecutor: CognitiveNodeChainExecutor
-    private let decisionRunner: CognitiveDecisionNodeRunner
+    private let consultationCoordinator: DecisionConsultationCoordinator
+    private let foremanEvaluator: CognitiveLoopForemanEvaluator
     private let executionRunner: CognitiveExecutionNodeRunner
     private let toolDispatcher: any AgentToolDispatching
     private let systemHarnessProvider: any SystemHarnessProviding
@@ -59,6 +60,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
     public init(
         keychainStore: any LLMKeychainStoring,
         llmClient: any LLMStreamingClientProtocol,
+        decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
@@ -77,10 +79,21 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
             rateLimitCoordinator: rateLimitCoordinator,
             rateLimitMode: rateLimitMode
         )
+        let sharedDecisionsExecutor = DecisionsChainExecutor(
+            keychainStore: keychainStore,
+            decisionsClient: decisionsClient,
+            rateLimitCoordinator: rateLimitCoordinator,
+            rateLimitMode: rateLimitMode
+        )
+        let sharedDecisionRunner = CognitiveDecisionNodeRunner(decisionsExecutor: sharedDecisionsExecutor)
+        let sharedForeman = CognitiveLoopForemanEvaluator(decisionsExecutor: sharedDecisionsExecutor)
+
         self.chainExecutor = sharedExecutor
-        self.decisionRunner = CognitiveDecisionNodeRunner(chainExecutor: sharedExecutor)
+        self.consultationCoordinator = DecisionConsultationCoordinator(decisionRunner: sharedDecisionRunner)
+        self.foremanEvaluator = sharedForeman
         self.executionRunner = CognitiveExecutionNodeRunner(
             chainExecutor: sharedExecutor,
+            foremanEvaluator: sharedForeman,
             systemHarnessProvider: systemHarnessProvider,
             maxIterations: maxExecutionNodeIterations
         )
@@ -134,6 +147,7 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         let effectiveExecutionRunner = (iterationMultiplier > SlashCommandTokens.defaultStandardIterationMultiplier)
             ? CognitiveExecutionNodeRunner(
                 chainExecutor: chainExecutor,
+                foremanEvaluator: foremanEvaluator,
                 systemHarnessProvider: systemHarnessProvider,
                 maxIterations: SlashCommandExecutionGate.scaledLimit(maxExecutionNodeIterations, multiplier: iterationMultiplier)
             )
@@ -231,25 +245,13 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                 }
 
                 if toolCalls.isEmpty {
-                    if totalAccumulatedResponse.trimmedNonEmpty == nil, !executedSteps.isEmpty {
-                        let fallbackText = CognitiveNodeChainExecutor.fallbackCompletionSummary(
-                            modifiedPaths: allModifiedRelativePaths,
-                            executedSteps: executedSteps
-                        )
-                        await onChunkEmitted(fallbackText)
-                        totalAccumulatedResponse = fallbackText
-                        await onTurnCheckpointUpdated?(
-                            totalAccumulatedResponse,
-                            executedSteps,
-                            currentDurationMs,
-                            !allModifiedRelativePaths.isEmpty
-                        )
-                    }
-                    return .succeeded(
+                    return await DecisionConsultationCoordinator.finalizeTurnOutcome(
                         accumulatedResponse: totalAccumulatedResponse,
                         modifiedRelativePaths: allModifiedRelativePaths,
                         executedSteps: executedSteps,
-                        totalDurationMilliseconds: currentDurationMs
+                        totalDurationMilliseconds: currentDurationMs,
+                        onChunkEmitted: onChunkEmitted,
+                        onTurnCheckpointUpdated: onTurnCheckpointUpdated
                     )
                 }
 
@@ -265,24 +267,18 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                 var callIndex = 0
                 while callIndex < toolCalls.count {
                     let call = toolCalls[callIndex]
-                    // Контур изоляции Sticky Read-Only: перехват мутирующих инструментов без мутации схем tools (AC-4, AC-5)
                     if let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
                         call,
                         blocksMutatingTools: blocksMutatingTools,
                         allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
                         systemHarnessProvider: systemHarnessProvider
                     ) {
-                        let gateStep = ConversationAgentStepItem(
-                            id: UUID(),
-                            kind: .custom(SlashCommandTokens.processStepReadOnlyGate),
-                            title: "",
-                            targetLabel: call.toolName,
-                            durationMilliseconds: 0,
-                            status: .warning,
-                            detailContent: blockedResult.content
+                        let gateStep = await DecisionConsultationCoordinator.emitReadOnlyGateStep(
+                            toolName: call.toolName,
+                            detailContent: blockedResult.content,
+                            onStepStarted: onStepStarted,
+                            onStepCompleted: onStepCompleted
                         )
-                        await onStepStarted?(gateStep)
-                        await onStepCompleted?(gateStep)
                         executedSteps.append(gateStep)
                         await onTurnCheckpointUpdated?(
                             totalAccumulatedResponse,
@@ -298,104 +294,43 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                     if let cognitiveKind = AgentCognitiveToolKind(rawValue: call.toolName) {
                         switch cognitiveKind {
                         case .consultDecision:
-                            let rawDecisionArgs = Self.decodeDecisionArguments(from: call.argumentsJSON)
-                            let decisionArgs: ConsultDecisionToolArguments
-                            if blocksMutatingTools {
-                                let readOnlyNote = SlashCommandExecutionGate.decisionReadOnlyContextNotice
-                                let enhancedContext = rawDecisionArgs.contextSummary.isEmpty
-                                    ? readOnlyNote
-                                    : "\(rawDecisionArgs.contextSummary)\n\(readOnlyNote)"
-                                decisionArgs = ConsultDecisionToolArguments(
-                                    question: rawDecisionArgs.question,
-                                    options: rawDecisionArgs.options,
-                                    contextSummary: enhancedContext
-                                )
-                            } else {
-                                decisionArgs = rawDecisionArgs
-                            }
-
-                            let activeDecisionChain = configuration.decisionChain.isEmpty
-                                ? configuration.thinkingChain
-                                : configuration.decisionChain
-
-                            await onActiveModuleChanged?(.decision)
-                            let decisionOutcome = await decisionRunner.runDecisionNode(
+                            // AC-2 & AC-4: строгая изоляция цепочки [DEC] (0 фолбэка на thinkingChain, 0 записи в историю ветки .decision)
+                            let consultationOutcome = await consultationCoordinator.consult(
                                 sessionID: resolvedSessionID,
                                 actorTag: actorTag,
-                                arguments: decisionArgs,
-                                priorDecisionHistory: branchStore.messages(for: .decision),
-                                decisionSystemPrompt: configuration.decisionSystemPrompt ?? configuration.thinkingSystemPrompt,
-                                decisionChain: activeDecisionChain,
-                                contextGraph: liveContextGraph,
-                                branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .decision),
+                                returnModule: .thinking,
+                                toolCall: call,
+                                decisionSystemPrompt: configuration.decisionSystemPrompt,
+                                decisionChain: configuration.decisionChain,
+                                isReadOnlyMode: blocksMutatingTools,
+                                onActiveModuleChanged: onActiveModuleChanged,
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onLogEmitted: onLogEmitted,
                                 onStepTelemetryEmitted: onStepTelemetryEmitted
                             )
 
-                            switch decisionOutcome {
-                            case let .failed(errorMessage, failedStep):
-                                executedSteps.append(failedStep)
-                                let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
-                                    prior: totalAccumulatedResponse,
-                                    addition: errorMessage
-                                )
-                                await onTurnCheckpointUpdated?(
-                                    combinedFailureText,
-                                    executedSteps,
-                                    CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock),
-                                    !allModifiedRelativePaths.isEmpty
-                                )
-                                return .failed(errorMessage: errorMessage)
-
-                            case let .succeeded(verdict, promptText, rawResponseText, completedStep):
+                            switch consultationOutcome {
+                            case let .shortCircuitEscalateToUser(escalationText, completedStep):
                                 executedSteps.append(completedStep)
-                                branchStore.appendBranchExchange(
-                                    module: .decision,
-                                    requestText: promptText,
-                                    responseText: rawResponseText
+                                let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock)
+                                return await DecisionConsultationCoordinator.applyShortCircuitEscalation(
+                                    escalationText: escalationText,
+                                    priorAccumulatedResponse: totalAccumulatedResponse,
+                                    executedSteps: executedSteps,
+                                    modifiedRelativePaths: allModifiedRelativePaths,
+                                    totalDurationMilliseconds: finalDuration,
+                                    onChunkEmitted: onChunkEmitted,
+                                    onTurnCheckpointUpdated: onTurnCheckpointUpdated
                                 )
-                                await onBranchTurnRecorded?(.decision, promptText, rawResponseText)
 
-                                if verdict.resolution == .escalateToUser {
-                                    await onActiveModuleChanged?(.thinking)
-                                    await onChunkEmitted(
-                                        CognitiveNodeChainExecutor.needsParagraphSeparator(
-                                            prior: totalAccumulatedResponse,
-                                            addition: verdict.answer
-                                        ) ? CognitiveNodeChainExecutor.paragraphSeparator + verdict.answer : verdict.answer
-                                    )
-                                    totalAccumulatedResponse = CognitiveNodeChainExecutor.combineStepTexts(
-                                        prior: totalAccumulatedResponse,
-                                        addition: verdict.answer
-                                    )
-                                    let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock)
-                                    await onTurnCheckpointUpdated?(
-                                        totalAccumulatedResponse,
-                                        executedSteps,
-                                        finalDuration,
-                                        !allModifiedRelativePaths.isEmpty
-                                    )
-                                    return .succeeded(
-                                        accumulatedResponse: totalAccumulatedResponse,
-                                        modifiedRelativePaths: allModifiedRelativePaths,
-                                        executedSteps: executedSteps,
-                                        totalDurationMilliseconds: finalDuration
-                                    )
-                                }
-
-                                let resultPayload = AgentToolResult(
-                                    toolCallID: call.id,
-                                    toolName: call.toolName,
-                                    content: verdict.answer,
-                                    isError: false
-                                )
+                            case let .toolResult(resultPayload, completedStep):
+                                executedSteps.append(completedStep)
                                 branchStore.append(LLMChatMessage.toolResult(resultPayload), to: .thinking)
                             }
 
                         case .delegateExecution:
-                            let execArgs = Self.decodeExecutionArguments(from: call.argumentsJSON)
+                            let execArgs = CognitiveBranchContextStore.decodeExecutionArguments(from: call.argumentsJSON)
                             let activeExecChain = configuration.executionChain.isEmpty
                                 ? configuration.thinkingChain
                                 : configuration.executionChain
@@ -408,12 +343,14 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                                 priorExecutionHistory: branchStore.messages(for: .execution),
                                 executionSystemPrompt: configuration.executionSystemPrompt ?? configuration.thinkingSystemPrompt,
                                 executionChain: activeExecChain,
+                                decisionChain: configuration.decisionChain,
                                 workspaceTools: executionNodeTools,
                                 toolContext: toolContext?.withCognitiveRouting(
                                     moduleKind: .execution,
                                     isExecutionModuleActive: true
                                 ),
                                 branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .execution),
+                                onActiveModuleChanged: onActiveModuleChanged,
                                 onStepStarted: onStepStarted,
                                 onStepCompleted: onStepCompleted,
                                 onCaptureFileCheckpoint: onCaptureFileCheckpoint,
@@ -490,7 +427,6 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
                             executedSteps.append(blockedStep)
                             branchStore.append(LLMChatMessage.toolResult(blockedResult), to: .thinking)
                         } else {
-                            // Вызов пакета delegate_subagent или одиночного инструмента в узле [THK] через общий батчер (`100% DRY`)
                             let thinkingToolContext = toolContext.withCognitiveRouting(
                                 moduleKind: .thinking,
                                 isExecutionModuleActive: isExecutionNodeActive
@@ -549,55 +485,13 @@ nonisolated public struct AgentCognitiveGraphRunner: Sendable {
         }
 
         let totalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock)
-        if totalAccumulatedResponse.trimmedNonEmpty == nil, !executedSteps.isEmpty {
-            let fallbackText = CognitiveNodeChainExecutor.fallbackCompletionSummary(
-                modifiedPaths: allModifiedRelativePaths,
-                executedSteps: executedSteps
-            )
-            await onChunkEmitted(fallbackText)
-            totalAccumulatedResponse = fallbackText
-            await onTurnCheckpointUpdated?(
-                totalAccumulatedResponse,
-                executedSteps,
-                totalDurationMs,
-                !allModifiedRelativePaths.isEmpty
-            )
-        }
-        return .succeeded(
+        return await DecisionConsultationCoordinator.finalizeTurnOutcome(
             accumulatedResponse: totalAccumulatedResponse,
             modifiedRelativePaths: allModifiedRelativePaths,
             executedSteps: executedSteps,
-            totalDurationMilliseconds: totalDurationMs
-        )
-    }
-
-    // MARK: - Парсинг JSON-аргументов когнитивных инструментов
-
-    private static func decodeDecisionArguments(from json: String) -> ConsultDecisionToolArguments {
-        guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: json) else {
-            return ConsultDecisionToolArguments(question: json)
-        }
-        let question = (dict[AgentToolTokens.questionParam] as? String)?.trimmedNonEmpty ?? json
-        let options = (dict[AgentToolTokens.optionsParam] as? String) ?? ""
-        let contextSummary = (dict[AgentToolTokens.contextSummaryParam] as? String) ?? ""
-        return ConsultDecisionToolArguments(
-            question: question,
-            options: options,
-            contextSummary: contextSummary
-        )
-    }
-
-    private static func decodeExecutionArguments(from json: String) -> DelegateExecutionToolArguments {
-        guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: json) else {
-            return DelegateExecutionToolArguments(taskSpecification: json)
-        }
-        let spec = (dict[AgentToolTokens.taskSpecificationParam] as? String)?.trimmedNonEmpty ?? json
-        let targetFiles = (dict[AgentToolTokens.targetFilesParam] as? String) ?? ""
-        let verificationCommand = (dict[AgentToolTokens.verificationCommandParam] as? String)?.trimmedNonEmpty
-        return DelegateExecutionToolArguments(
-            taskSpecification: spec,
-            targetFiles: targetFiles,
-            verificationCommand: verificationCommand
+            totalDurationMilliseconds: totalDurationMs,
+            onChunkEmitted: onChunkEmitted,
+            onTurnCheckpointUpdated: onTurnCheckpointUpdated
         )
     }
 }

@@ -20,6 +20,8 @@ relations:
     target: "contract:runtime.microvm-shadow"
   - type: "EXPOSES"
     target: "contract:runtime.hardened-browser"
+  - type: "EXPOSES"
+    target: "contract:runtime.decisions-api"
 ---
 
 # Decision Log: Runtime & Sandbox Architecture (`decision:2026-11-02.runtime-sandbox-architecture`)
@@ -67,3 +69,7 @@ relations:
 ### `DEC-2026-11-12-10`: Hardened Ephemeral `WKWebView`, `Split-Horizon` Isolation & Declarative `[SA-4] Browser` (`OWASP ASI01` / `ASI02`)
 - **Context:** Allowing coding agents with filesystem write or shell execution tools to browse arbitrary web pages exposes the host to the OWASP "Lethal Trifecta" (Indirect Prompt Injection via hidden DOM text, Local SSRF / DNS Rebinding against `localhost` services, drive-by downloads, and credential leakage).
 - **Decision:** Isolate web browsing inside declarative squad subagent `[SA-4] Browser` (`filesystemWriteAllowed = false`, `mcpAccessPolicy = "none"`) backed by `WKWebsiteDataStore.nonPersistent()`, mutually exclusive `Split-Horizon` routing (`.externalWeb` via `SandboxEgressProxyService` + `WKContentRuleList` loopback block vs single-port `.localDevPreview(port:)`), isolated `WKContentWorld` DOM sanitization, `SessionArtifactStore` `0o600` download/screenshot quarantine, host-verified `<browser_host_facts>`, and interactive human takeover on SSO/payment/CAPTCHA gates under [[con-runtime-hardened-browser]].
+
+### `DEC-2026-11-12-11`: Stateless System One `Decisions API` Engine, `[DEC]` Slot Isolation & Unified Runtime Gates
+- **Context:** Generative SSE chat calls in `[DEC]` (`RESOLVED:` prose and multi-turn `.decision` history) added output-token cost, latency, and an extra `[THK]` round-trip when mandated on every turn, while auto-substituting a generative `Default` chat model into `[DEC]` is incompatible with non-generative `/decisions` endpoints (`gemini-decision-1`, `typesafe/jev-*`).
+- **Decision:** Migrate `[DEC]` exclusively to stateless `Decisions API` calls (`0` output tokens, Google `/v1beta/decisions` + OpenRouter `/api/alpha/decisions`) via a unified `DecisionsChainExecutor` under [[con-runtime-decisions-api]], isolate `.decision` catalog auto-binding to `.decision`-tagged models only, make `consult_decision` an optional pattern-driven tool in both `Loop` and `Graph` with `Short-Circuit` user escalation, and power `StatelessCommandSafetyClassifier` + `CognitiveLoopForemanEvaluator` on the same engine.

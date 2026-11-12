@@ -2,7 +2,7 @@
 //  URLSessionLLMStreamingClient.swift
 //  MCP Coop: Agentic Factory
 //  Core/Runtime/LLM
-//  Сетевой потоковый клиент на базе URLSession.bytes с поддержкой протоколов SSE OpenAI-compatible и Anthropic Messages, включая потоковые вызовы инструментов (AC-3, AC-5, AC-6 / SRP / Sendable / Structured Concurrency)
+//  Сетевой потоковый клиент на базе URLSession.bytes с поддержкой протоколов SSE OpenAI-compatible и Anthropic Messages, включая потоковые вызовы инструментов (AC-3, AC-5, AC-6 / SRP / DRY / Sendable / Structured Concurrency)
 //
 
 import Foundation
@@ -10,54 +10,23 @@ import Foundation
 /// Клиент потокового вывода ответов и вызовов инструментов LLM через URLSession SSE с поддержкой протоколов
 /// OpenAI-compatible (`POST /v1/chat/completions`) и Anthropic (`POST /v1/messages`) (`AC-3`, `AC-5`).
 nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendable {
-    // MARK: - Системные константы протокола (Zero Magic Numbers & Strings)
-
-    private static let httpPostMethod = "POST"
-    private static let contentTypeHeader = "Content-Type"
-    private static let acceptHeader = "Accept"
-    private static let authorizationHeader = "Authorization"
-    private static let anthropicAPIKeyHeader = "x-api-key"
-    private static let anthropicVersionHeader = "anthropic-version"
-    private static let refererHeader = "HTTP-Referer"
-    private static let titleHeader = "X-Title"
-
-    private static let applicationJsonValue = "application/json"
-    private static let textEventStreamValue = "text/event-stream"
-    private static let bearerPrefix = "Bearer "
-    private static let anthropicVersionValue = "2023-06-01"
-    private static let openRouterRefererValue = "https://mcp-coop.org"
-    private static let openRouterTitleValue = "MCP Coop Agentic Factory"
-    private static let openRouterProviderKeyword = "openrouter"
+    // MARK: - Системные константы протокола SSE (Zero Magic Numbers & Strings)
 
     private static let anthropicMaxTokens = 8192
     private static let sseDataPrefix = "data:"
     private static let sseEventPrefix = "event:"
     private static let commentPrefix = ":"
     private static let sseDoneMarker = "[DONE]"
-    private static let maxErrorLines = 20
-    private static let maxErrorCharacters = 4096
 
     private static let defaultStreamErrorModelTitle = "LLM"
-    private static let nonHTTPResponseErrorMessage = "Invalid non-HTTP response from server."
     private static let unknownOpenAISSEErrorMessage = "Unknown LLM SSE stream error"
     private static let unknownAnthropicSSEErrorMessage = "Unknown Anthropic SSE stream error"
 
     private enum JSONKeys {
         static let error = "error"
         static let message = "message"
-        static let detail = "detail"
         static let code = "code"
         static let type = "type"
-    }
-
-    private enum HTTPStatus {
-        static let successRange = 200...299
-        static let unauthorized = 401
-        static let paymentRequired = 402
-        static let forbidden = 403
-        static let tooManyRequests = 429
-        static let defaultServerError = 500
-        static let serverErrorRange = 500...599
     }
 
     // MARK: - Зависимости
@@ -111,16 +80,15 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
                     let (bytes, response) = try await session.bytes(for: urlRequest)
 
                     guard let httpResponse = response as? HTTPURLResponse else {
-                        throw LLMRuntimeError.networkFailure(message: Self.nonHTTPResponseErrorMessage)
+                        throw LLMRuntimeError.networkFailure(message: LLMHTTPWireTokens.nonHTTPResponseErrorMessage)
                     }
 
-                    guard HTTPStatus.successRange.contains(httpResponse.statusCode) else {
-                        let error = try await parseHTTPError(
+                    guard LLMHTTPErrorMapper.isSuccessStatusCode(httpResponse.statusCode) else {
+                        throw await LLMHTTPErrorMapper.parseStreamingHTTPError(
                             httpResponse: httpResponse,
                             bytes: bytes,
                             modelTitle: request.model.title
                         )
-                        throw error
                     }
 
                     var openAIAccumulator = OpenAIToolWireCodec.StreamAccumulator()
@@ -213,7 +181,9 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         let payload: String
         if trimmed.hasPrefix(sseDataPrefix) {
             let rawPayload = trimmed.dropFirst(sseDataPrefix.count)
-            payload = rawPayload.hasPrefix(" ") ? String(rawPayload.dropFirst()) : String(rawPayload)
+            payload = rawPayload.hasPrefix(AgentToolTokens.singleSpaceString)
+                ? String(rawPayload.dropFirst())
+                : String(rawPayload)
         } else if trimmed.hasPrefix(sseEventPrefix) {
             return nil
         } else {
@@ -231,13 +201,17 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
 
         if let errorDict = json[JSONKeys.error] as? [String: Any] {
             let message = (errorDict[JSONKeys.message] as? String) ?? unknownOpenAISSEErrorMessage
-            let code = (errorDict[JSONKeys.code] as? Int) ?? HTTPStatus.defaultServerError
-            throw mapStatusCodeToError(code, modelTitle: defaultStreamErrorModelTitle, message: message)
+            let code = (errorDict[JSONKeys.code] as? Int) ?? LLMHTTPWireTokens.defaultServerErrorStatusCode
+            throw LLMHTTPErrorMapper.mapStatusCodeToError(
+                code,
+                modelTitle: defaultStreamErrorModelTitle,
+                message: message
+            )
         }
 
         if let type = json[JSONKeys.type] as? String, type == JSONKeys.error {
             let message = (json[JSONKeys.message] as? String) ?? unknownAnthropicSSEErrorMessage
-            throw .serverError(statusCode: HTTPStatus.defaultServerError, message: message)
+            throw .serverError(statusCode: LLMHTTPWireTokens.defaultServerErrorStatusCode, message: message)
         }
 
         return json
@@ -251,22 +225,25 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         resolved: (endpointURL: URL, wireProtocol: LLMWireProtocolKind)
     ) throws -> URLRequest {
         var urlRequest = URLRequest(url: resolved.endpointURL)
-        urlRequest.httpMethod = Self.httpPostMethod
-        urlRequest.setValue(Self.applicationJsonValue, forHTTPHeaderField: Self.contentTypeHeader)
-        urlRequest.setValue(Self.textEventStreamValue, forHTTPHeaderField: Self.acceptHeader)
+        urlRequest.httpMethod = LLMHTTPWireTokens.httpPostMethod
+        urlRequest.setValue(LLMHTTPWireTokens.applicationJsonValue, forHTTPHeaderField: LLMHTTPWireTokens.contentTypeHeader)
+        urlRequest.setValue(LLMHTTPWireTokens.textEventStreamValue, forHTTPHeaderField: LLMHTTPWireTokens.acceptHeader)
 
         switch resolved.wireProtocol {
         case .openAICompatible:
-            urlRequest.setValue("\(Self.bearerPrefix)\(apiKey)", forHTTPHeaderField: Self.authorizationHeader)
-            if request.model.provider.localizedCaseInsensitiveContains(Self.openRouterProviderKeyword) {
-                urlRequest.setValue(Self.openRouterRefererValue, forHTTPHeaderField: Self.refererHeader)
-                urlRequest.setValue(Self.openRouterTitleValue, forHTTPHeaderField: Self.titleHeader)
+            urlRequest.setValue(
+                "\(LLMHTTPWireTokens.bearerPrefix)\(apiKey)",
+                forHTTPHeaderField: LLMHTTPWireTokens.authorizationHeader
+            )
+            if request.model.provider.localizedCaseInsensitiveContains(LLMHTTPWireTokens.openRouterProviderKeyword) {
+                urlRequest.setValue(LLMHTTPWireTokens.openRouterRefererValue, forHTTPHeaderField: LLMHTTPWireTokens.refererHeader)
+                urlRequest.setValue(LLMHTTPWireTokens.openRouterTitleValue, forHTTPHeaderField: LLMHTTPWireTokens.titleHeader)
             }
             urlRequest.httpBody = try OpenAIToolWireCodec.encodeRequestBody(for: request)
 
         case .anthropicMessages:
-            urlRequest.setValue(apiKey, forHTTPHeaderField: Self.anthropicAPIKeyHeader)
-            urlRequest.setValue(Self.anthropicVersionValue, forHTTPHeaderField: Self.anthropicVersionHeader)
+            urlRequest.setValue(apiKey, forHTTPHeaderField: LLMHTTPWireTokens.anthropicAPIKeyHeader)
+            urlRequest.setValue(LLMHTTPWireTokens.anthropicVersionValue, forHTTPHeaderField: LLMHTTPWireTokens.anthropicVersionHeader)
             urlRequest.httpBody = try AnthropicToolWireCodec.encodeRequestBody(
                 for: request,
                 maxTokens: Self.anthropicMaxTokens
@@ -274,74 +251,5 @@ nonisolated public struct URLSessionLLMStreamingClient: LLMStreamingClientProtoc
         }
 
         return urlRequest
-    }
-
-    private static func mapStatusCodeToError(
-        _ statusCode: Int,
-        modelTitle: String,
-        message: String
-    ) -> LLMRuntimeError {
-        switch statusCode {
-        case HTTPStatus.unauthorized, HTTPStatus.forbidden:
-            return .authenticationFailed(modelTitle: modelTitle, message: message)
-        case HTTPStatus.paymentRequired, HTTPStatus.tooManyRequests:
-            return .rateLimitedOrQuotaExhausted(statusCode: statusCode, message: message)
-        case HTTPStatus.serverErrorRange:
-            return .serverError(statusCode: statusCode, message: message)
-        default:
-            return .networkFailure(message: "HTTP \(statusCode): \(message)")
-        }
-    }
-
-    // MARK: - Обработка HTTP-ошибок (4xx, 5xx)
-
-    private func parseHTTPError(
-        httpResponse: HTTPURLResponse,
-        bytes: URLSession.AsyncBytes,
-        modelTitle: String
-    ) async throws -> LLMRuntimeError {
-        var errorBody = ""
-        var lineCount = 0
-
-        do {
-            for try await line in bytes.lines {
-                if !errorBody.isEmpty {
-                    errorBody.append("\n")
-                }
-                errorBody.append(line)
-                lineCount += 1
-                if lineCount >= Self.maxErrorLines || errorBody.count >= Self.maxErrorCharacters {
-                    break
-                }
-            }
-        } catch {}
-
-        let extractedMessage = extractErrorMessage(from: errorBody)
-        let message = extractedMessage ?? (errorBody.isEmpty ? HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode) : errorBody)
-        return Self.mapStatusCodeToError(httpResponse.statusCode, modelTitle: modelTitle, message: message)
-    }
-
-    private func extractErrorMessage(from body: String) -> String? {
-        guard let data = body.data(using: .utf8),
-              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            return nil
-        }
-
-        if let errorDict = json[JSONKeys.error] as? [String: Any] {
-            if let message = (errorDict[JSONKeys.message] as? String)?.trimmedNonEmpty {
-                return message
-            }
-            if let detail = (errorDict[JSONKeys.detail] as? String)?.trimmedNonEmpty {
-                return detail
-            }
-        }
-
-        for key in [JSONKeys.message, JSONKeys.detail, JSONKeys.error] {
-            if let value = (json[key] as? String)?.trimmedNonEmpty {
-                return value
-            }
-        }
-
-        return nil
     }
 }

@@ -5,7 +5,7 @@ title: "index.md"
 layer: "CrossCutting"
 status: "active"
 valid_from: "2026-10-29"
-updated_at: "2026-11-11"
+updated_at: "2026-11-12"
 superseded_by: null
 tags: ["architecture-map", "entry-point", "got-index"]
 source_files: []
@@ -86,3 +86,4 @@ relations:
 - [[con-runtime-local-permissions]] — Four-tier `Local Permissions` modes (`Request Review` / `Default` / `Auto` / `Turbo`), deterministic shell AST analyzer + stateless `[DEC]` safety classifier, loopback `HTTP/CONNECT` domain proxy with `PrivateIPRangeGuard` SSRF defense, and 100% server KV-cache invariance.
 - [[con-runtime-microvm-shadow]] — On-demand `Virtualization.framework` Linux `Micro-VM` warm pool (`VirtioFS RO + OverlayFS`), hybrid `Seatbelt` vs `Micro-VM` tier router, and APFS Copy-on-Write speculative shadow dry-run with multi-file diff review.
 - [[con-runtime-hardened-browser]] — Hardened ephemeral `WKWebView` with `Split-Horizon` network isolation (`External Web` proxy vs single-port `Local Dev Preview`), isolated `WKContentWorld` DOM sanitizer, `SessionArtifactStore` `0o600` quarantine, declarative `[SA-4] Browser` subagent, host-verified `<browser_host_facts>`, and interactive human takeover modal.
+- [[con-runtime-decisions-api]] — Non-generative System One `Decisions API` engine (`gemini-decision-1` / `Jev`, `0` output tokens), strict `[DEC]` slot isolation, optional `consult_decision` tool in `Loop` & `Graph` with `Short-Circuit` escalation, native `[DEC]` safety classifier, and `Foreman` loop-abort gate.

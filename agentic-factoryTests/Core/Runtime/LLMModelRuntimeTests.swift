@@ -640,7 +640,7 @@ struct LLMModelRuntimeTests {
             let dec1 = LLMModelDescriptor(
                 title: "Decision Architect",
                 provider: Self.openRouterProvider,
-                modelIdentifier: "deepseek/deepseek-r1",
+                modelIdentifier: "typesafe/jev-large",
                 recommendedTag: .decision,
                 isDefault: false
             )
@@ -728,6 +728,47 @@ struct LLMModelRuntimeTests {
             #expect(configAfterEdit.hasProfileModels(for: .execution))
             #expect(configAfterEdit.profileModels(for: .execution).map(\.id) == [thk1.id])
             #expect(configAfterEdit.resolvedActiveChain(for: .mainAgent, module: .execution).map(\.id) == [thk1.id])
+        }
+    }
+
+    @Test("con-runtime-decisions-api AC-2: Strict [DEC] slot isolation prevents generative Default model from leaking into .decision when no .decision model is registered")
+    @MainActor
+    func decisionSlotNeverInheritsGenerativeDefaultModel() async throws {
+        try await Self.withIsolatedCoordinatorHarness { harness in
+            let coordinator = harness.coordinator
+
+            let defaultThinkingModel = LLMModelDescriptor(
+                title: "Generative Default Model",
+                provider: Self.openRouterProvider,
+                modelIdentifier: "anthropic/claude-sonnet-4",
+                recommendedTag: .thinking,
+                isDefault: true
+            )
+            coordinator.saveModel(defaultThinkingModel, apiKey: "key-default-thk")
+
+            let configWithoutDec = coordinator.modelCatalogConfiguration
+
+            // Генеративные модули [THK] и [EXC] получают Default-модель, а негенеративный [DEC] остаётся строго пустым (Models (0))
+            #expect(configWithoutDec.defaultAutomaticModelIDs(for: .thinking) == [defaultThinkingModel.id])
+            #expect(configWithoutDec.defaultAutomaticModelIDs(for: .execution) == [defaultThinkingModel.id])
+            #expect(configWithoutDec.defaultAutomaticModelIDs(for: .decision).isEmpty)
+            #expect(configWithoutDec.resolvedActiveChain(for: .mainAgent, module: .decision).isEmpty)
+            #expect(!configWithoutDec.shouldDisplayDefaultBadge(for: defaultThinkingModel, inModule: .decision))
+            #expect(configWithoutDec.shouldDisplayDefaultBadge(for: defaultThinkingModel, inModule: .execution))
+
+            // После добавления профильной модели Decisions API слот [DEC] активирует именно её
+            let nativeDecisionModel = LLMModelDescriptor(
+                title: "Gemini Decision 1",
+                provider: "Google",
+                modelIdentifier: "gemini-decision-1",
+                recommendedTag: .decision,
+                isDefault: false
+            )
+            coordinator.saveModel(nativeDecisionModel, apiKey: "AIzaSy-test-dec")
+
+            let configWithDec = coordinator.modelCatalogConfiguration
+            #expect(configWithDec.defaultAutomaticModelIDs(for: .decision) == [nativeDecisionModel.id])
+            #expect(configWithDec.resolvedActiveChain(for: .mainAgent, module: .decision).map(\.id) == [nativeDecisionModel.id])
         }
     }
 }

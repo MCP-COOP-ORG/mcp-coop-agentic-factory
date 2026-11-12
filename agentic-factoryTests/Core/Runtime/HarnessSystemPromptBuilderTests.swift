@@ -111,12 +111,12 @@ struct HarnessSystemPromptBuilderTests {
         #expect(disabledOutput.allowedReadOnlySkillDirectoryPaths.isEmpty)
     }
 
-    @Test("AC-1 & AC-2: Separates Loop Engineering vs Graph Engineering workflows and <tool_use_guidelines> across [THK], [DEC], [EXC]")
+    @Test("AC-1, AC-2 & AC-5: Separates Loop Engineering vs Graph Engineering workflows, pattern-driven consult_decision contract, and tool guidelines across [THK], [DEC], [EXC]")
     func separatesLoopAndGraphWorkflowsAndToolGuidelines() {
         let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
         let builder = HarnessSystemPromptBuilder()
 
-        // 1. Loop Engineering (.loop): содержит Loop Workflow и только 6 базовых инструментов без consult_decision / delegate_execution
+        // 1. Loop Engineering (.loop): содержит Loop Workflow, паттерн-ориентированный consult_decision контракт и отключённый delegate_execution
         let loopOutput = builder.build(
             manifest: manifest,
             harnessCatalog: .empty,
@@ -128,7 +128,13 @@ struct HarnessSystemPromptBuilderTests {
         #expect(loopOutput.systemPrompt.contains(Self.loopWorkflowMarker))
         #expect(!loopOutput.systemPrompt.contains(Self.graphWorkflowMarker))
         #expect(loopOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
-        #expect(!loopOutput.systemPrompt.contains(AgentToolTokens.optionsParam))
+        #expect(loopOutput.systemPrompt.contains(AgentToolTokens.consultDecisionToolName))
+        #expect(loopOutput.systemPrompt.contains(AgentToolTokens.escalationQuestionParam))
+        #expect(loopOutput.systemPrompt.contains(DecisionsAPITokens.noul))
+        #expect(loopOutput.systemPrompt.contains(DecisionsAPITokens.choice))
+        #expect(loopOutput.systemPrompt.contains(DecisionsAPITokens.score))
+        // delegate_execution остаётся выключенным в .loop (прямое создание файлов в рабочей области без delegate_execution)
+        #expect(!DefaultSystemHarnessProvider.shared.toolUseGuidelines(for: .loop, module: .thinking).contains(AgentToolTokens.delegateExecutionToolName))
         #expect(!loopOutput.systemPrompt.contains(AgentToolTokens.taskSpecificationParam))
 
         // 2. Graph Engineering [THK] (.graph, .thinking): содержит Graph Workflow + consult_decision и delegate_execution
@@ -141,10 +147,15 @@ struct HarnessSystemPromptBuilderTests {
             engineeringMode: .graph
         )
         #expect(graphThinkingOutput.systemPrompt.contains(Self.graphWorkflowMarker))
+        #expect(!graphThinkingOutput.systemPrompt.contains(Self.loopWorkflowMarker))
         #expect(graphThinkingOutput.systemPrompt.contains(AgentToolTokens.consultDecisionToolName))
         #expect(graphThinkingOutput.systemPrompt.contains(AgentToolTokens.delegateExecutionToolName))
+        #expect(graphThinkingOutput.systemPrompt.contains(AgentToolTokens.escalationQuestionParam))
+        #expect(graphThinkingOutput.systemPrompt.contains(DecisionsAPITokens.noul))
+        #expect(graphThinkingOutput.systemPrompt.contains(DecisionsAPITokens.choice))
+        #expect(graphThinkingOutput.systemPrompt.contains(DecisionsAPITokens.score))
 
-        // 3. Graph Engineering [EXC] (.graph, .execution): содержит только 6 базовых инструментов без consult_decision / delegate_execution
+        // 3. Graph Engineering [EXC] (.graph, .execution): содержит только базовые инструменты без consult_decision / delegate_execution
         let graphExecutionOutput = builder.build(
             manifest: manifest,
             harnessCatalog: .empty,
@@ -156,6 +167,98 @@ struct HarnessSystemPromptBuilderTests {
         #expect(graphExecutionOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
         #expect(!graphExecutionOutput.systemPrompt.contains(AgentToolTokens.consultDecisionToolName))
         #expect(!graphExecutionOutput.systemPrompt.contains(AgentToolTokens.delegateExecutionToolName))
+    }
+
+    // MARK: - SDD AC-5: Негенеративная рубрика архитектурных инвариантов узла решений [DEC]
+
+    @Test("AC-5: .decision module prompt compiles non-generative architectural evaluation rubric and decision invariants")
+    func compilesDecisionModuleRubricWithoutGenerativeProse() {
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let builder = HarnessSystemPromptBuilder()
+
+        let decisionOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: false,
+            moduleKind: .decision,
+            engineeringMode: .graph
+        )
+
+        // 1. Содержит ключевые маркеры новой негенеративной рубрики и инвариантов решений
+        #expect(decisionOutput.systemPrompt.contains("Architectural Evaluation Rubric"))
+        #expect(decisionOutput.systemPrompt.contains(DecisionsAPITokens.systemCanResolveQuestionKey))
+        #expect(decisionOutput.systemPrompt.contains("0 output tokens"))
+        #expect(decisionOutput.systemPrompt.contains("Clean Architecture"))
+
+        // 2. Исключает устаревшие генеративные prose-маркеры чата
+        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.decisionResolvedPrefix))
+        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.decisionEscalateToUserPrefix))
+
+        // 3. Исключает каталоги навыков и руководства по инструментам для узла решений
+        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
+        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
+    }
+
+    // MARK: - SDD AC-3: Рекурсивная вложенная JSON Schema для consult_decision
+
+    @Test("AC-3: DefaultSystemHarnessProvider preserves recursive nested JSON Schema for consult_decision")
+    func consultDecisionPreservesRecursiveNestedJSONSchema() throws {
+        let toolDef = DefaultSystemHarnessProvider.shared.cognitiveToolDefinition(for: .consultDecision)
+        #expect(toolDef.name == AgentCognitiveToolKind.consultDecision.rawValue)
+        #expect(toolDef.requiredParameters == [
+            AgentToolTokens.contextSummaryParam,
+            AgentToolTokens.questionsParam
+        ])
+
+        let schema = toolDef.inputSchemaDictionary
+        #expect(schema[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.objectSchemaType)
+        let required = schema[AgentToolTokens.schemaRequiredKey] as? [String]
+        #expect(required == [
+            AgentToolTokens.contextSummaryParam,
+            AgentToolTokens.questionsParam
+        ])
+
+        let properties = try #require(schema[AgentToolTokens.schemaPropertiesKey] as? [String: Any])
+        #expect(properties[AgentToolTokens.contextSummaryParam] != nil)
+        #expect(properties[AgentToolTokens.escalationQuestionParam] != nil)
+
+        let questionsProp = try #require(properties[AgentToolTokens.questionsParam] as? [String: Any])
+        #expect(questionsProp[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.arraySchemaType)
+
+        let questionsItems = try #require(questionsProp[AgentToolTokens.schemaItemsKey] as? [String: Any])
+        #expect(questionsItems[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.objectSchemaType)
+        let itemRequired = questionsItems[AgentToolTokens.schemaRequiredKey] as? [String]
+        #expect(itemRequired == [
+            AgentToolTokens.idParam,
+            AgentToolTokens.schemaTypeKey,
+            AgentToolTokens.instructionsParam
+        ])
+
+        let itemProps = try #require(questionsItems[AgentToolTokens.schemaPropertiesKey] as? [String: Any])
+        let typeProp = try #require(itemProps[AgentToolTokens.schemaTypeKey] as? [String: Any])
+        #expect(typeProp[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.stringSchemaType)
+        let enumVals = typeProp[AgentToolTokens.schemaEnumKey] as? [String]
+        #expect(enumVals == [
+            DecisionsAPITokens.noul,
+            DecisionsAPITokens.choice,
+            DecisionsAPITokens.score
+        ])
+
+        let optionsProp = try #require(itemProps[AgentToolTokens.optionsParam] as? [String: Any])
+        #expect(optionsProp[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.arraySchemaType)
+        let optionsItems = try #require(optionsProp[AgentToolTokens.schemaItemsKey] as? [String: Any])
+        #expect(optionsItems[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.objectSchemaType)
+        let optionRequired = optionsItems[AgentToolTokens.schemaRequiredKey] as? [String]
+        #expect(optionRequired == [AgentToolTokens.keyParam, AgentToolTokens.schemaDescriptionKey])
+        let optionProps = try #require(optionsItems[AgentToolTokens.schemaPropertiesKey] as? [String: Any])
+        #expect(optionProps[AgentToolTokens.keyParam] != nil)
+        #expect(optionProps[AgentToolTokens.schemaDescriptionKey] != nil)
+
+        let rubricProp = try #require(itemProps[AgentToolTokens.rubricLevelsParam] as? [String: Any])
+        #expect(rubricProp[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.arraySchemaType)
+        let rubricItems = try #require(rubricProp[AgentToolTokens.schemaItemsKey] as? [String: Any])
+        #expect(rubricItems[AgentToolTokens.schemaTypeKey] as? String == AgentToolTokens.stringSchemaType)
     }
 
     // MARK: - SDD AC-11: A/B изоляция системного промпта и инструментов при отключении Context Graph

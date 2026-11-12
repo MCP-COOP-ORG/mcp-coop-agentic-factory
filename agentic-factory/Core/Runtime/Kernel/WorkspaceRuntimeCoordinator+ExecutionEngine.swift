@@ -309,19 +309,14 @@ extension WorkspaceRuntimeCoordinator {
         let thinkingSystemPrompt = thinkingPromptOutput.systemPrompt.trimmedNonEmpty
         let thinkingTools = thinkingMCPDisclosure.tools
         let executionTools = executionMCPDisclosure.tools
+        let decisionChain = resolvedActiveDecisionChain(for: actorTag)
+        let decisionSystemPrompt: String? = decisionChain.isEmpty
+            ? nil
+            : buildModulePrompt(.decision, false, nil).systemPrompt.trimmedNonEmpty
 
         switch activeEngineeringMode {
         case .loop:
-            let loopRunner = AgentReActLoopRunner(
-                keychainStore: keychainStore,
-                llmClient: llmClient,
-                toolDispatcher: toolDispatcher,
-                systemHarnessProvider: systemHarnessProvider,
-                promptCacheCoordinator: kernel.promptCacheCoordinator,
-                readCacheStore: kernel.readCacheStore,
-                rateLimitCoordinator: kernel.rateLimitCoordinator,
-                rateLimitMode: activeRateLimitMode
-            )
+            let loopRunner = makeLoopRunnerForActiveTurn(rateLimitMode: activeRateLimitMode)
             let result = await cancellationRegistry.runInterruptibleTurn(
                 sessionID: resolvedSessionID,
                 actorTag: actorTag,
@@ -332,6 +327,8 @@ extension WorkspaceRuntimeCoordinator {
                         systemPrompt: thinkingSystemPrompt,
                         thinkingChain: activeChain,
                         executionChain: resolvedExecutionChain,
+                        decisionChain: decisionChain,
+                        decisionSystemPrompt: decisionSystemPrompt,
                         toolContext: toolContext,
                         mcpToolsByModule: [
                             .thinking: thinkingTools,
@@ -360,9 +357,6 @@ extension WorkspaceRuntimeCoordinator {
             wasCancelled = result.wasCancelled
 
         case .graph:
-            let decisionChain = modelCatalogConfiguration.resolvedActiveChain(for: actorTag, module: .decision)
-
-            let decisionPromptOutput = buildModulePrompt(.decision, false, nil)
             let executionPromptOutput = buildModulePrompt(
                 .execution,
                 true,
@@ -379,7 +373,7 @@ extension WorkspaceRuntimeCoordinator {
 
             let graphConfiguration = CognitiveGraphTurnConfiguration(
                 thinkingSystemPrompt: thinkingSystemPrompt,
-                decisionSystemPrompt: decisionPromptOutput.systemPrompt.trimmedNonEmpty,
+                decisionSystemPrompt: decisionSystemPrompt,
                 executionSystemPrompt: executionPromptOutput.systemPrompt.trimmedNonEmpty,
                 thinkingChain: activeChain,
                 decisionChain: decisionChain,
@@ -388,16 +382,7 @@ extension WorkspaceRuntimeCoordinator {
                 mcpExecutionTools: executionTools
             )
 
-            let graphRunner = AgentCognitiveGraphRunner(
-                keychainStore: keychainStore,
-                llmClient: llmClient,
-                toolDispatcher: toolDispatcher,
-                systemHarnessProvider: systemHarnessProvider,
-                promptCacheCoordinator: kernel.promptCacheCoordinator,
-                readCacheStore: kernel.readCacheStore,
-                rateLimitCoordinator: kernel.rateLimitCoordinator,
-                rateLimitMode: activeRateLimitMode
-            )
+            let graphRunner = makeGraphRunnerForActiveTurn(rateLimitMode: activeRateLimitMode)
 
             let result = await cancellationRegistry.runInterruptibleTurn(
                 sessionID: resolvedSessionID,
