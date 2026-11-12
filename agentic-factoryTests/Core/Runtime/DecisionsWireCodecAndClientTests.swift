@@ -165,7 +165,7 @@ struct DecisionsWireCodecAndClientTests {
             )
         ]
 
-        // Диалект Google Gemini: строковый "input", снятый префикс "models/"
+        // Диалект Google Gemini: строковый "input", снятый префикс "models/", вклеивание true/false якорей в instructions без лишних ключей
         let textRequest = LLMDecisionsRequest(
             model: googleModel,
             apiKey: Tokens.googleAPIKey,
@@ -177,8 +177,15 @@ struct DecisionsWireCodecAndClientTests {
         #expect(googleJSON[DecisionsAPITokens.model] as? String == Tokens.googleNormalizedModelID)
         #expect(googleJSON[DecisionsAPITokens.input] as? String == Tokens.sampleStateText)
         #expect(googleJSON[DecisionsAPITokens.state] == nil)
+        let googleQuestions = try #require(googleJSON[DecisionsAPITokens.questions] as? [String: [String: Any]])
+        let googleNoulQuestion = try #require(googleQuestions[Tokens.noulKey])
+        #expect(googleNoulQuestion[DecisionsAPITokens.trueDescription] == nil)
+        #expect(googleNoulQuestion[DecisionsAPITokens.falseDescription] == nil)
+        let mergedNoulInstructions = try #require(googleNoulQuestion[DecisionsAPITokens.instructions] as? String)
+        #expect(mergedNoulInstructions.contains("No side effects"))
+        #expect(mergedNoulInstructions.contains("Mutates external state"))
 
-        // Диалект OpenRouter System One: мультимодальный массив "state", сохранённый namespace "typesafe/jev-large"
+        // Диалект OpenRouter System One: мультимодальный массив "state", сохранённый namespace "typesafe/jev-large" и явные true/false_description
         let openRouterModel = LLMModelDescriptor(
             title: Tokens.secondaryModelTitle,
             provider: Tokens.openRouterProvider,
@@ -202,6 +209,9 @@ struct DecisionsWireCodecAndClientTests {
         let openRouterJSON = try #require(JSONSerialization.jsonObject(with: openRouterData) as? [String: Any])
         #expect(openRouterJSON[DecisionsAPITokens.model] as? String == Tokens.openRouterModelID)
         #expect(openRouterJSON[DecisionsAPITokens.input] == nil)
+        let openRouterQuestions = try #require(openRouterJSON[DecisionsAPITokens.questions] as? [String: [String: Any]])
+        #expect(openRouterQuestions[Tokens.noulKey]?[DecisionsAPITokens.trueDescription] as? String == "No side effects")
+        #expect(openRouterQuestions[Tokens.noulKey]?[DecisionsAPITokens.falseDescription] as? String == "Mutates external state")
         let stateBlocks = try #require(openRouterJSON[DecisionsAPITokens.state] as? [[String: Any]])
         #expect(stateBlocks.count == 2)
         #expect(stateBlocks[0][DecisionsAPITokens.type] as? String == DecisionsAPITokens.text)
@@ -257,6 +267,27 @@ struct DecisionsWireCodecAndClientTests {
         #expect(decoded3.usage.cacheReadInputTokens == 256)
         #expect(decoded3.usage.outputTokens == 0)
         #expect(decoded3.answers[Tokens.noulKey] == .noul(probability: 0.95, confidence: 1.0))
+
+        // Реальный формат ответа Google v1beta/decisions (ключ "noul", "choice", "score", строковый confidence и вложенные объекты)
+        let liveGooglePayload = """
+        {
+          "model": "gemini-decision-1",
+          "answers": {
+            "is_safe": { "type": "noul", "noul": 0.98, "confidence": "high" },
+            "can_resolve_without_user": { "noul": 0.30, "confidence": "medium" },
+            "cache_backend": { "type": "choice", "choice": "disk", "probabilities": { "memory": 0.12, "disk": 0.88 }, "confidence": "very_high" },
+            "code_quality": { "type": "score", "score": 1.65, "probabilities": { "0": 0.05, "1": 0.25, "2": 0.70 }, "legend": ["low", "medium", "high"], "confidence": "low" }
+          },
+          "usage": { "input_tokens": 3912, "output_tokens": 999 }
+        }
+        """
+        let decodedLive = try DecisionsWireCodec.decodeResponse(from: Data(liveGooglePayload.utf8))
+        #expect(decodedLive.usage.inputTokens == 3912)
+        #expect(decodedLive.usage.outputTokens == 0)
+        #expect(decodedLive.answers[Tokens.noulKey] == .noul(probability: 0.98, confidence: 0.90))
+        #expect(decodedLive.answers[DecisionsAPITokens.systemCanResolveQuestionKey] == .noul(probability: 0.30, confidence: 0.70))
+        #expect(decodedLive.answers[Tokens.choiceKey] == .choice(selected: Tokens.optionDisk, probabilities: [Tokens.optionMemory: 0.12, Tokens.optionDisk: 0.88], confidence: 0.95))
+        #expect(decodedLive.answers[Tokens.scoreKey] == .score(expectedScore: 1.65, probabilities: ["0": 0.05, "1": 0.25, "2": 0.70], legend: [Tokens.legendLow, Tokens.legendMedium, Tokens.legendHigh], confidence: 0.40))
     }
 
     // MARK: - 4. Заголовки URLSessionLLMDecisionsClient и HTTP-маппинг LLMHTTPErrorMapper (400, 401, 429, 503)

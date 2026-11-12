@@ -89,11 +89,12 @@ nonisolated public enum BrowserSplitHorizonPolicy: Sendable {
     @MainActor
     public static func compileContentRuleList(
         for mode: BrowserNetworkHorizonMode,
-        in store: WKContentRuleListStore = .default()
+        in store: WKContentRuleListStore? = nil
     ) async throws -> WKContentRuleList {
+        let resolvedStore: WKContentRuleListStore = store ?? .default()
         let identifier = contentRuleListIdentifier(for: mode)
         let encodedJSON = encodedContentRuleListJSON(for: mode)
-        guard let compiledList = try await store.compileContentRuleList(
+        guard let compiledList = try await resolvedStore.compileContentRuleList(
             forIdentifier: identifier,
             encodedContentRuleList: encodedJSON
         ) else {

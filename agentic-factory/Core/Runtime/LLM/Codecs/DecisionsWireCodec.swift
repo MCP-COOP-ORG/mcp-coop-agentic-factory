@@ -98,7 +98,7 @@ nonisolated public enum DecisionsWireCodec: Sendable {
         let encodedInput = encodeInputBlocks(request.inputBlocks)
         var encodedQuestions: [String: [String: Any]] = [:]
         for (key, payload) in request.questions {
-            encodedQuestions[key] = encodeQuestionPayload(payload)
+            encodedQuestions[key] = encodeQuestionPayload(payload, dialect: dialect)
         }
 
         let modelID = normalizedModelIdentifier(request.model.modelIdentifier, for: dialect)
@@ -191,17 +191,50 @@ nonisolated public enum DecisionsWireCodec: Sendable {
         }
     }
 
-    private static func encodeQuestionPayload(_ payload: LLMDecisionQuestionPayload) -> [String: Any] {
+    private enum ConfidenceTiers {
+        static let truePrefix = "\nTrue when: "
+        static let falsePrefix = "\nFalse when: "
+        static let veryHigh = "very_high"
+        static let high = "high"
+        static let medium = "medium"
+        static let low = "low"
+        static let veryLow = "very_low"
+        static let veryHighScore = 0.95
+        static let highScore = 0.90
+        static let mediumScore = 0.70
+        static let lowScore = 0.40
+        static let veryLowScore = 0.20
+    }
+
+    private static func encodeQuestionPayload(
+        _ payload: LLMDecisionQuestionPayload,
+        dialect: LLMDecisionsDialectKind
+    ) -> [String: Any] {
         switch payload {
         case let .noul(instructions, trueDescription, falseDescription):
+            let trueDesc = trueDescription?.trimmedNonEmpty
+            let falseDesc = falseDescription?.trimmedNonEmpty
+            if dialect == .googleGemini {
+                var mergedInstructions = instructions
+                if let trueDesc {
+                    mergedInstructions += "\(ConfidenceTiers.truePrefix)\(trueDesc)"
+                }
+                if let falseDesc {
+                    mergedInstructions += "\(ConfidenceTiers.falsePrefix)\(falseDesc)"
+                }
+                return [
+                    DecisionsAPITokens.type: DecisionsAPITokens.noul,
+                    DecisionsAPITokens.instructions: mergedInstructions
+                ]
+            }
             var dict: [String: Any] = [
                 DecisionsAPITokens.type: DecisionsAPITokens.noul,
                 DecisionsAPITokens.instructions: instructions
             ]
-            if let trueDesc = trueDescription?.trimmedNonEmpty {
+            if let trueDesc {
                 dict[DecisionsAPITokens.trueDescription] = trueDesc
             }
-            if let falseDesc = falseDescription?.trimmedNonEmpty {
+            if let falseDesc {
                 dict[DecisionsAPITokens.falseDescription] = falseDesc
             }
             return dict
@@ -269,7 +302,7 @@ nonisolated public enum DecisionsWireCodec: Sendable {
         if dict[DecisionsAPITokens.selected] != nil || dict[DecisionsAPITokens.choice] != nil {
             return DecisionsAPITokens.choice
         }
-        if dict[DecisionsAPITokens.probability] != nil {
+        if dict[DecisionsAPITokens.noul] != nil || dict[DecisionsAPITokens.probability] != nil {
             return DecisionsAPITokens.noul
         }
         if let probs = dict[DecisionsAPITokens.probabilities] as? [String: Any] {
@@ -284,24 +317,35 @@ nonisolated public enum DecisionsWireCodec: Sendable {
     }
 
     private static func decodeNoulAnswer(from dict: [String: Any]) -> LLMDecisionAnswerPayload? {
+        if let nestedNoul = dict[DecisionsAPITokens.noul] as? [String: Any],
+           let nestedDecoded = decodeNoulAnswer(from: nestedNoul) {
+            return nestedDecoded
+        }
         let probsDict = parseProbabilitiesMap(dict[DecisionsAPITokens.probabilities])
-        let probability = doubleValue(dict[DecisionsAPITokens.probability])
+        let probability = doubleValue(dict[DecisionsAPITokens.noul])
+            ?? doubleValue(dict[DecisionsAPITokens.probability])
             ?? probsDict[DecisionsAPITokens.booleanTrueKey]
             ?? doubleValue(dict[DecisionsAPITokens.booleanTrueKey])
             ?? doubleValue(dict[DecisionsAPITokens.value])
+            ?? boolProbabilityFallback(dict[DecisionsAPITokens.noul])
             ?? boolProbabilityFallback(dict[DecisionsAPITokens.answer])
 
         guard let probability else {
             return nil
         }
         let clampedProb = clampUnitInterval(probability)
-        let confidence = clampUnitInterval(
-            doubleValue(dict[DecisionsAPITokens.confidence]) ?? max(clampedProb, 1.0 - clampedProb)
+        let confidence = confidenceValue(
+            dict[DecisionsAPITokens.confidence],
+            fallback: max(clampedProb, 1.0 - clampedProb)
         )
         return .noul(probability: clampedProb, confidence: confidence)
     }
 
     private static func decodeChoiceAnswer(from dict: [String: Any]) -> LLMDecisionAnswerPayload? {
+        if let nestedChoice = dict[DecisionsAPITokens.choice] as? [String: Any],
+           let nestedDecoded = decodeChoiceAnswer(from: nestedChoice) {
+            return nestedDecoded
+        }
         let probs = parseProbabilitiesMap(dict[DecisionsAPITokens.probabilities])
         let explicitSelected = (dict[DecisionsAPITokens.selected] as? String)?.trimmedNonEmpty
             ?? (dict[DecisionsAPITokens.choice] as? String)?.trimmedNonEmpty
@@ -320,9 +364,9 @@ nonisolated public enum DecisionsWireCodec: Sendable {
         guard let selected else {
             return nil
         }
-        let fallbackConfidence = probs[selected] ?? 1.0
-        let confidence = clampUnitInterval(
-            doubleValue(dict[DecisionsAPITokens.confidence]) ?? fallbackConfidence
+        let confidence = confidenceValue(
+            dict[DecisionsAPITokens.confidence],
+            fallback: probs[selected] ?? 1.0
         )
         return .choice(selected: selected, probabilities: probs, confidence: confidence)
     }
@@ -331,6 +375,10 @@ nonisolated public enum DecisionsWireCodec: Sendable {
         from dict: [String: Any],
         requestedPayload: LLMDecisionQuestionPayload?
     ) -> LLMDecisionAnswerPayload? {
+        if let nestedScore = dict[DecisionsAPITokens.score] as? [String: Any],
+           let nestedDecoded = decodeScoreAnswer(from: nestedScore, requestedPayload: requestedPayload) {
+            return nestedDecoded
+        }
         let probs = parseProbabilitiesMap(dict[DecisionsAPITokens.probabilities])
         let explicitExpected = doubleValue(dict[DecisionsAPITokens.expectedScore])
             ?? doubleValue(dict[DecisionsAPITokens.expectedScoreCamel])
@@ -354,9 +402,9 @@ nonisolated public enum DecisionsWireCodec: Sendable {
             rawLegend: dict[DecisionsAPITokens.legend],
             requestedPayload: requestedPayload
         )
-        let maxBucketProb = probs.values.max() ?? 1.0
-        let confidence = clampUnitInterval(
-            doubleValue(dict[DecisionsAPITokens.confidence]) ?? maxBucketProb
+        let confidence = confidenceValue(
+            dict[DecisionsAPITokens.confidence],
+            fallback: probs.values.max() ?? 1.0
         )
         return .score(
             expectedScore: expectedScore,
@@ -366,69 +414,65 @@ nonisolated public enum DecisionsWireCodec: Sendable {
         )
     }
 
+    private static func confidenceValue(_ rawValue: Any?, fallback: Double) -> Double {
+        if let numeric = doubleValue(rawValue) {
+            return clampUnitInterval(numeric)
+        }
+        if let label = (rawValue as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            switch label {
+            case ConfidenceTiers.veryHigh: return ConfidenceTiers.veryHighScore
+            case ConfidenceTiers.high: return ConfidenceTiers.highScore
+            case ConfidenceTiers.medium: return ConfidenceTiers.mediumScore
+            case ConfidenceTiers.low: return ConfidenceTiers.lowScore
+            case ConfidenceTiers.veryLow: return ConfidenceTiers.veryLowScore
+            default: break
+            }
+        }
+        return clampUnitInterval(fallback)
+    }
+
     private static func decodeScoreLegend(
         rawLegend: Any?,
         requestedPayload: LLMDecisionQuestionPayload?
     ) -> [String] {
-        if let arrayLegend = rawLegend as? [String] {
-            return arrayLegend
-        }
+        if let arrayLegend = rawLegend as? [String] { return arrayLegend }
         if let rawArray = rawLegend as? [Any] {
             let converted = rawArray.compactMap { $0 as? String }
-            if !converted.isEmpty {
-                return converted
-            }
+            if !converted.isEmpty { return converted }
         }
         if let dictLegend = rawLegend as? [String: Any] {
-            let sortedEntries = dictLegend.compactMap { key, value -> (index: Int, rawKey: String, label: String)? in
-                guard let label = value as? String else { return nil }
-                return (index: Int(key) ?? Int.max, rawKey: key, label: label)
-            }.sorted { lhs, rhs in
-                if lhs.index != rhs.index {
-                    return lhs.index < rhs.index
+            return dictLegend
+                .compactMap { key, value -> (index: Int, rawKey: String, label: String)? in
+                    (value as? String).map { (Int(key) ?? Int.max, key, $0) }
                 }
-                return lhs.rawKey < rhs.rawKey
-            }
-            return sortedEntries.map(\.label)
+                .sorted { $0.index != $1.index ? $0.index < $1.index : $0.rawKey < $1.rawKey }
+                .map(\.label)
         }
-        if case let .score(_, criteria)? = requestedPayload {
-            return criteria
-        }
+        if case let .score(_, criteria)? = requestedPayload { return criteria }
         return []
     }
 
     private static func parseProbabilitiesMap(_ rawValue: Any?) -> [String: Double] {
         if let dict = rawValue as? [String: Any] {
-            var mapped: [String: Double] = [:]
-            for (key, val) in dict {
-                if let numeric = doubleValue(val) {
-                    mapped[key] = clampUnitInterval(numeric)
-                }
+            return dict.reduce(into: [:]) { acc, entry in
+                if let numeric = doubleValue(entry.value) { acc[entry.key] = clampUnitInterval(numeric) }
             }
-            return mapped
         }
         if let array = rawValue as? [Any] {
-            var mapped: [String: Double] = [:]
-            for (idx, val) in array.enumerated() {
-                if let numeric = doubleValue(val) {
-                    mapped[String(idx)] = clampUnitInterval(numeric)
-                }
+            return array.enumerated().reduce(into: [:]) { acc, item in
+                if let numeric = doubleValue(item.element) { acc[String(item.offset)] = clampUnitInterval(numeric) }
             }
-            return mapped
         }
         return [:]
     }
 
     private static func parseUsage(from usageDict: [String: Any]?) -> LLMTokenUsage {
-        guard let usageDict else {
-            return .zero
-        }
+        guard let usageDict else { return .zero }
         let inputTokens = intValue(usageDict[DecisionsAPITokens.totalInputTokens])
             ?? intValue(usageDict[DecisionsAPITokens.promptTokens])
             ?? intValue(usageDict[DecisionsAPITokens.inputTokens])
             ?? intValue(usageDict[DecisionsAPITokens.promptTokenCountCamel])
             ?? 0
-
         let promptDetails = usageDict[DecisionsAPITokens.promptTokensDetails] as? [String: Any]
         let cacheRead = intValue(usageDict[DecisionsAPITokens.cacheReadInputTokens])
             ?? intValue(usageDict[DecisionsAPITokens.cachedTokens])
@@ -436,37 +480,17 @@ nonisolated public enum DecisionsWireCodec: Sendable {
             ?? intValue(usageDict[DecisionsAPITokens.cachedContentTokenCount])
             ?? intValue(usageDict[DecisionsAPITokens.cachedContentTokenCountCamel])
             ?? 0
-
-        return LLMTokenUsage(
-            inputTokens: inputTokens,
-            outputTokens: 0,
-            cacheReadInputTokens: cacheRead,
-            cacheCreationInputTokens: 0,
-            reasoningOutputTokens: 0
-        )
+        return LLMTokenUsage(inputTokens: inputTokens, outputTokens: 0, cacheReadInputTokens: cacheRead)
     }
 
     private static func doubleValue(_ value: Any?) -> Double? {
-        if let boolVal = value as? Bool {
-            let _ = boolVal
-            // Исключаем интерпретацию JSON Bool как NSNumber(1/0) там, где ожидается явный Double
-            if type(of: value as Any) == Bool.self {
-                return nil
-            }
-        }
-        if let doubleVal = value as? Double {
-            return doubleVal.isFinite ? doubleVal : nil
-        }
-        if let intVal = value as? Int {
-            return Double(intVal)
-        }
         if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() {
-                return nil
-            }
+            guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
             let doubleVal = number.doubleValue
             return doubleVal.isFinite ? doubleVal : nil
         }
+        if let doubleVal = value as? Double { return doubleVal.isFinite ? doubleVal : nil }
+        if let intVal = value as? Int { return Double(intVal) }
         if let str = value as? String, let parsed = Double(str.trimmingCharacters(in: .whitespacesAndNewlines)), parsed.isFinite {
             return parsed
         }
@@ -474,23 +498,16 @@ nonisolated public enum DecisionsWireCodec: Sendable {
     }
 
     private static func boolProbabilityFallback(_ value: Any?) -> Double? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
-            if let boolVal = value as? Bool {
-                return boolVal ? 1.0 : 0.0
-            }
-            return nil
+        if let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+            return number.boolValue ? 1.0 : 0.0
         }
-        return number.boolValue ? 1.0 : 0.0
+        if let boolVal = value as? Bool { return boolVal ? 1.0 : 0.0 }
+        return nil
     }
 
     private static func intValue(_ value: Any?) -> Int? {
-        if let intVal = value as? Int {
-            return intVal
-        }
-        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
-            return number.intValue
-        }
-        return nil
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() { return number.intValue }
+        return value as? Int
     }
 
     private static func clampUnitInterval(_ value: Double) -> Double {
