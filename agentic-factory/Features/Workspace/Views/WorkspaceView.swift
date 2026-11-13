@@ -49,7 +49,7 @@ public struct WorkspaceSplitView<AuxiliaryColumn: View>: View {
         .padding(workspaceMetrics.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            theme.surfaceContent
+            Color.clear
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture {

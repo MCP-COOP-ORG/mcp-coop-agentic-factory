@@ -12,8 +12,8 @@ public struct WarmGraphiteTheme: ThemePalette {
     public var displayName: String { AppStrings.themeWarmGraphiteDisplayName }
     public let colorScheme: ColorScheme = .dark
 
-    // Тёплые графитовые поверхности
-    public let surfaceWindow  = Color(red: 26/255, green: 26/255, blue: 23/255)  // #1A1A17
+    // Тёплые графитовые поверхности (#6ba0c0 темнее: ~#4a7a96 / #3a6279)
+    public let surfaceWindow  = Color(red: 58/255, green: 98/255, blue: 121/255) // #3A6279 (глубокий тёмный сине-стальной на базе #6ba0c0)
     public let surfaceSidebar = Color(red: 31/255, green: 32/255, blue: 29/255)  // #1F201D
     public let surfaceContent = Color(red: 39/255, green: 40/255, blue: 36/255)  // #272824
     public let surfaceHover   = Color.white.opacity(0.08)

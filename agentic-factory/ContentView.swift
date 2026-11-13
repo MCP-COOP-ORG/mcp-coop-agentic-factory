@@ -113,6 +113,13 @@ struct ContentView: View {
             }
         }
         .appAppearanceEnvironment(palette: activePalette, locale: activeLocale)
+        .background(
+            ZStack {
+                activePalette.surfaceWindow
+                AppBackgroundPatternView()
+            }
+            .ignoresSafeArea()
+        )
         .focusedSceneValue(\.sidebarCommandHandler, sidebarViewModel)
     }
 }
@@ -733,7 +740,7 @@ private struct RootSplitView: View {
         let coordinator = runtimeCoordinator
         let workspaceVM = workspaceViewModel
         let browserVM = browserViewerViewModel
-        Task { @MainActor in
+        Task { @MainActor [workspaceVM] in
             let webViewSession = await coordinator.ensureActiveBrowserWebViewSession()
             browserVM.onSetInteractiveTakeover = { [weak coordinator] isEnabled in
                 coordinator?.setBrowserInteractiveTakeover(isEnabled)

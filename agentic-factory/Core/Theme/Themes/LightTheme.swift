@@ -12,8 +12,8 @@ public struct LightTheme: ThemePalette {
     public var displayName: String { AppStrings.themeLightTitle }
     public let colorScheme: ColorScheme = .light
 
-    // Светлые нейтральные поверхности
-    public let surfaceWindow  = Color(red: 246/255, green: 247/255, blue: 249/255) // #F6F7F9
+    // Светлые нейтральные поверхности (Кофейно-бежевый)
+    public let surfaceWindow  = Color(red: 243/255, green: 238/255, blue: 231/255) // #F3EEE7 (тёплый кофейно-бежевый)
     public let surfaceSidebar = Color(red: 240/255, green: 241/255, blue: 244/255) // #F0F1F4
     public let surfaceContent = Color(red: 255/255, green: 255/255, blue: 255/255) // #FFFFFF
     public let surfaceHover   = Color.black.opacity(0.06)
