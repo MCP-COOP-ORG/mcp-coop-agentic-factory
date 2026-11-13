@@ -27,6 +27,7 @@
 		5CB694223092532B00D8AEB6 /* MCP Coop Agentic Factory.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MCP Coop Agentic Factory.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CB694333092532C00D8AEB6 /* agentic-factoryTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "agentic-factoryTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CB6943D3092532C00D8AEB6 /* agentic-factoryUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "agentic-factoryUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF0000000000000000000003 /* MCP Coop Agentic Factory Next.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MCP Coop Agentic Factory Next.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -36,6 +37,17 @@
 				Info.plist,
 			);
 			target = 5CB694213092532B00D8AEB6 /* agentic-factory */;
+		};
+		AF0000000000000000000004 /* Exceptions for "App" folder in "AgenticFactoryApp" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				README.md,
+				Composition/README.md,
+				Entry/README.md,
+				Resources/Info.plist,
+				Resources/README.md,
+			);
+			target = AF0000000000000000000006 /* AgenticFactoryApp */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -56,6 +68,14 @@
 		5CB694403092532C00D8AEB6 /* agentic-factoryUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "agentic-factoryUITests";
+			sourceTree = "<group>";
+		};
+		AF0000000000000000000005 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AF0000000000000000000004 /* Exceptions for "App" folder in "AgenticFactoryApp" target */,
+			);
+			path = App;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -79,18 +99,26 @@
 			files = (
 			);
 		};
+		AF0000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				AF0000000000000000000001 /* AgenticFactoryKit in Frameworks */,
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXBuildFile section */
 		5CB694513092532C00D8AEB6 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB694503092532C00D8AEB6 /* SwiftTerm */; };
 		5CB694543092532C00D8AEB6 /* STTextView in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB694533092532C00D8AEB6 /* STTextView */; };
 		5CB694573092532C00D8AEB6 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = 5CB694563092532C00D8AEB6 /* MCP */; };
+		AF0000000000000000000001 /* AgenticFactoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = AF0000000000000000000002 /* AgenticFactoryKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXGroup section */
 		5CB694193092532B00D8AEB6 = {
 			isa = PBXGroup;
 			children = (
+				AF0000000000000000000005 /* App */,
 				5CB694243092532B00D8AEB6 /* agentic-factory */,
 				5CB694363092532C00D8AEB6 /* agentic-factoryTests */,
 				5CB694403092532C00D8AEB6 /* agentic-factoryUITests */,
@@ -102,6 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				5CB694223092532B00D8AEB6 /* MCP Coop Agentic Factory.app */,
+				AF0000000000000000000003 /* MCP Coop Agentic Factory Next.app */,
 				5CB694333092532C00D8AEB6 /* agentic-factoryTests.xctest */,
 				5CB6943D3092532C00D8AEB6 /* agentic-factoryUITests.xctest */,
 			);
@@ -176,6 +205,27 @@
 			productReference = 5CB6943D3092532C00D8AEB6 /* agentic-factoryUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		AF0000000000000000000006 /* AgenticFactoryApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AF000000000000000000000B /* Build configuration list for PBXNativeTarget "AgenticFactoryApp" */;
+			buildPhases = (
+				AF0000000000000000000008 /* Sources */,
+				AF0000000000000000000007 /* Frameworks */,
+				AF0000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				AF0000000000000000000005 /* App */,
+			);
+			name = AgenticFactoryApp;
+			packageProductDependencies = (
+				AF0000000000000000000002 /* AgenticFactoryKit */,
+			);
+			productName = AgenticFactoryApp;
+			productReference = AF0000000000000000000003 /* MCP Coop Agentic Factory Next.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -197,6 +247,9 @@
 						CreatedOnToolsVersion = 27.1;
 						TestTargetID = 5CB694213092532B00D8AEB6;
 					};
+					AF0000000000000000000006 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = 5CB6941D3092532B00D8AEB6 /* Build configuration list for PBXProject "agentic-factory" */;
@@ -210,6 +263,7 @@
 			mainGroup = 5CB694193092532B00D8AEB6;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				AF000000000000000000000A /* XCLocalSwiftPackageReference "Packages/AgenticFactoryKit" */,
 				5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 				5CB694523092532C00D8AEB6 /* XCRemoteSwiftPackageReference "STTextView" */,
 				5CB694553092532C00D8AEB6 /* XCRemoteSwiftPackageReference "swift-sdk" */,
@@ -220,6 +274,7 @@
 			projectRoot = "";
 			targets = (
 				5CB694213092532B00D8AEB6 /* agentic-factory */,
+				AF0000000000000000000006 /* AgenticFactoryApp */,
 				5CB694323092532C00D8AEB6 /* agentic-factoryTests */,
 				5CB6943C3092532C00D8AEB6 /* agentic-factoryUITests */,
 			);
@@ -242,6 +297,11 @@
 			files = (
 			);
 		};
+		AF0000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -256,6 +316,11 @@
 			);
 		};
 		5CB694393092532C00D8AEB6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		AF0000000000000000000008 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
 			);
@@ -630,6 +695,70 @@
 			};
 			name = Release;
 		};
+		AF000000000000000000000C /* Debug configuration for PBXNativeTarget "AgenticFactoryApp" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "App/Resources/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "MCP Coop: Agentic Factory (Next)";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.agentic-factory.next";
+				PRODUCT_NAME = "MCP Coop Agentic Factory Next";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		AF000000000000000000000D /* Release configuration for PBXNativeTarget "AgenticFactoryApp" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "App/Resources/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "MCP Coop: Agentic Factory (Next)";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.agentic-factory.next";
+				PRODUCT_NAME = "MCP Coop Agentic Factory Next";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -665,7 +794,22 @@
 			);
 			defaultConfigurationName = Release;
 		};
+		AF000000000000000000000B /* Build configuration list for PBXNativeTarget "AgenticFactoryApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AF000000000000000000000C /* Debug configuration for PBXNativeTarget "AgenticFactoryApp" */,
+				AF000000000000000000000D /* Release configuration for PBXNativeTarget "AgenticFactoryApp" */,
+			);
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AF000000000000000000000A /* XCLocalSwiftPackageReference "Packages/AgenticFactoryKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AgenticFactoryKit;
+		};
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
 		5CB6944F3092532C00D8AEB6 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
@@ -709,6 +853,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5CB694553092532C00D8AEB6 /* XCRemoteSwiftPackageReference "swift-sdk" */;
 			productName = MCP;
+		};
+		AF0000000000000000000002 /* AgenticFactoryKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AF000000000000000000000A /* XCLocalSwiftPackageReference "Packages/AgenticFactoryKit" */;
+			productName = AgenticFactoryKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
