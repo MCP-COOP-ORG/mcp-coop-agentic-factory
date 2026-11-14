@@ -88,7 +88,9 @@ let package = Package(
                 "Resources/README.md",
                 "Resources/Dataset/README.md"
             ],
-            // Ресурсы Dataset (Bundle.module) подключаются на Фазе 1.
+            resources: [
+                .process("Resources/Dataset")
+            ],
             swiftSettings: headlessSwiftSettings
         ),
         .target(
@@ -246,7 +248,7 @@ let package = Package(
         ),
         .testTarget(
             name: "DomainTests",
-            dependencies: ["Domain"],
+            dependencies: ["Domain", "SystemHarness"],
             exclude: ["README.md"],
             swiftSettings: headlessSwiftSettings
         ),

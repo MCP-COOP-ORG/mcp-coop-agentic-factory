@@ -1,0 +1,1 @@
+When a task matches a skill's description below, call `read_file` on its `<location>` path to load full instructions before acting:
