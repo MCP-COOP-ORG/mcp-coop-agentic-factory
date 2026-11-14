@@ -3,8 +3,8 @@
 > **Документ:** Architecture & Refactoring Specification (SDD)
 > **Проект:** `MCP Coop: Agentic Factory - AI Workflows & Harness Wizard`
 > **Целевой стек:** macOS 26/27+, Xcode 27.1+, Swift 6.2–6.4 (`SwiftLanguageMode.v6`), Swift Package Manager (Single Multi-Target Package)
-> **Статус:** `Active — Фазы 0 и 1 завершены, готовность к Фазе 2`
-> **Дата:** `2026-11-12` (обновлено `2026-11-14`)
+> **Статус:** `Active — Фазы 0, 1 и 2 завершены, готовность к Фазе 3`
+> **Дата:** `2026-11-12` (обновлено `2026-11-15`)
 
 ---
 
@@ -448,7 +448,7 @@ struct AppRootView: View {
   4. Переносим и адаптируем юнит-тесты в `Tests/CommonFoundationTests` и `Tests/DomainTests`.
 - **Критерий готовности фазы:** `swift test` для фундамента и домена выполняется автономно за доли секунды без запуска `.app` (`0` импортов `SwiftUI`/`AppKit`).
 
-### Фаза 2. Сборка чистого Headless-движка (`PlatformServices`, `EngineSandbox`, `EngineContext`, `EngineRuntime`)
+### ✅ Фаза 2. Сборка чистого Headless-движка (`PlatformServices`, `EngineSandbox`, `EngineContext`, `EngineRuntime`) *(Выполнено, детальная спека: [phase-2-headless-engine-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-2-headless-engine-sdd.md))*
 - **Что делаем:**
   1. Копируем и причёсываем под `Domain`-контракты системные адаптеры (`MacOSKeychainService`, `SpeechAnalyzer`, `WorkspaceSystemService`) в `PlatformServices`.
   2. Переносим копию песочницы и локальных `JSONL`/карантин-сторов в `EngineSandbox` (оставляя точечный `@MainActor` только на `WKWebView`-контроллере в `BrowserSandbox/`).

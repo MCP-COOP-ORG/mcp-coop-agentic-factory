@@ -130,7 +130,9 @@ let package = Package(
                 "TechStack/README.md",
                 "TechStack/Resources/README.md"
             ],
-            // Сигнатуры стека (Bundle.module) подключаются на Фазе 2.
+            resources: [
+                .process("TechStack/Resources")
+            ],
             swiftSettings: headlessSwiftSettings
         ),
         .target(
@@ -253,6 +255,12 @@ let package = Package(
             swiftSettings: headlessSwiftSettings
         ),
         .testTarget(
+            name: "PlatformServicesTests",
+            dependencies: ["PlatformServices", "Domain"],
+            exclude: ["README.md"],
+            swiftSettings: headlessSwiftSettings
+        ),
+        .testTarget(
             name: "EngineSandboxTests",
             dependencies: ["EngineSandbox"],
             exclude: ["README.md"],
@@ -266,7 +274,14 @@ let package = Package(
         ),
         .testTarget(
             name: "EngineRuntimeTests",
-            dependencies: ["EngineRuntime"],
+            dependencies: [
+                "EngineRuntime",
+                "Domain",
+                "EngineSandbox",
+                "EngineContext",
+                "SystemHarness",
+                "CommonFoundation"
+            ],
             exclude: ["README.md"],
             swiftSettings: headlessSwiftSettings
         ),

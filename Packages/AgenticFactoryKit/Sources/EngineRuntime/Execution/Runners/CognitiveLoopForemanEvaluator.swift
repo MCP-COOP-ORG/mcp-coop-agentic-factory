@@ -1,0 +1,225 @@
+// ABOUTME: EngineRuntime/Execution/Runners/CognitiveLoopForemanEvaluator.swift
+// ROLE: Единый Sendable-гейт прерывания регрессионных циклов ошибок (Foreman) поверх Decisions API для Graph [EXC] и Loop.
+// BOUNDARIES: Запрещено добавлять генеративные текстовые запросы, прямое изменение истории чата или UI-зависимости (@MainActor, AppStrings).
+// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+
+package import Domain
+package import Foundation
+
+/// Типизированные лимиты и маркеры аудитора регрессионных петель `Foreman` (`Zero-Hardcode`).
+package enum ForemanEvaluatorTokens: Sendable {
+    package static let maxRecentErrorSnippets = 2
+    package static let maxSnippetCharacters = 600
+    package static let toolErrorSeparator = " | "
+
+    package static let maxObjectiveCharacters = 1_000
+    package static let unspecifiedObjectivePlaceholder = "(unspecified objective)"
+    package static let noTouchedFilesPlaceholder = "(none)"
+    package static let fileListSeparator = ", "
+    package static let newline = "\n"
+
+    package static let objectiveHeader = "OBJECTIVE: "
+    package static let touchedFilesHeader = "TOUCHED_FILES: "
+    package static let consecutiveErrorsHeader = "CONSECUTIVE_ERRORS:"
+    package static let numberedBulletSeparator = ". "
+
+    package static let progressInstructions = "The agent's recent tool calls are making measurable progress toward resolving the underlying problem rather than repeating a failing trajectory."
+    package static let progressTrueDescription = "Each step narrowed down or fixed a distinct error."
+    package static let progressFalseDescription = "The agent is stuck repeating failing edits or commands without resolving the root cause."
+
+    package static let actionInstructions = "Select whether the agent should continue local fixing or abort the current trajectory to replan."
+    package static let continueFixingCriterion = "Errors are localized and converging toward a working solution."
+    package static let abortAndReplanCriterion = "Trajectory is regressing or looping on repeated errors and requires a strategy reset or architectural replan."
+
+    package static let foremanStepTargetLabel = "Foreman Loop Gate"
+    package static let defaultNeutralProbability = 1.0
+
+    package static let abortReasonPrefix = "Regression loop detected by [DEC] Foreman (action="
+    package static let abortReasonConfidenceMid = ", confidence="
+    package static let abortReasonProgressMid = ", progress_probability="
+    package static let abortReasonSuffix = ")."
+
+    package static let loopResetPrefix = "\n\n[DEC Foreman — Strategy Reset Required]: "
+    package static let loopResetSuffix = " Stop repeating the failing command/edit and reformulate your approach or inspect the root cause first."
+}
+
+/// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph [EXC]` или `Loop`).
+package struct ForemanTrackerState: Sendable, Equatable {
+    package private(set) var consecutiveErrorIterations: Int = 0
+    package private(set) var recentErrorSnippets: [String] = []
+    package private(set) var touchedFilePaths: [String] = []
+
+    package init() {}
+
+    /// Фиксирует результаты инструментов за завершённую итерацию и сбрасывает счётчик при отсутствии ошибок.
+    package mutating func recordIterationToolResults(_ toolResults: [AgentToolResult]) {
+        guard !toolResults.isEmpty else { return }
+
+        for result in toolResults {
+            for path in result.modifiedRelativePaths where !touchedFilePaths.contains(path) {
+                touchedFilePaths.append(path)
+            }
+        }
+
+        let failingResults = toolResults.filter(\.isError)
+        guard !failingResults.isEmpty else {
+            consecutiveErrorIterations = 0
+            recentErrorSnippets.removeAll()
+            return
+        }
+
+        consecutiveErrorIterations += 1
+        let combinedErrorText = failingResults.map { result in
+            "[\(result.toolName)] \(result.content.trimmingCharacters(in: .whitespacesAndNewlines))"
+        }.joined(separator: ForemanEvaluatorTokens.toolErrorSeparator)
+        let boundedSnippet = String(combinedErrorText.prefix(ForemanEvaluatorTokens.maxSnippetCharacters))
+        recentErrorSnippets.append(boundedSnippet)
+        if recentErrorSnippets.count > ForemanEvaluatorTokens.maxRecentErrorSnippets {
+            recentErrorSnippets.removeFirst(recentErrorSnippets.count - ForemanEvaluatorTokens.maxRecentErrorSnippets)
+        }
+    }
+
+    /// Сбрасывает счётчик последовательных ошибок после запуска проверки `Foreman`.
+    package mutating func resetConsecutiveErrorCounter() {
+        consecutiveErrorIterations = 0
+    }
+}
+
+/// Директива `CognitiveLoopForemanEvaluator` по итогам оценки регрессионной петли ошибок.
+package enum ForemanEvaluationDirective: Sendable, Equatable {
+    case continueExecution
+    case abortTrajectory(reason: String, completedStep: ConversationAgentStepItem?)
+}
+
+/// Единый `Sendable`-аудитор регрессионных циклов (`Foreman`), разделяемый между `CognitiveExecutionNodeRunner` и `AgentReActLoopRunner` (`100% DRY`).
+package struct CognitiveLoopForemanEvaluator: Sendable {
+    private let decisionsExecutor: DecisionsChainExecutor
+
+    package init(decisionsExecutor: DecisionsChainExecutor) {
+        self.decisionsExecutor = decisionsExecutor
+    }
+
+    /// Проверяет порог последовательных ошибок и при необходимости выполняет оценку траектории через `DecisionsChainExecutor`.
+    package func evaluateIfNeeded(
+        sessionID: UUID = UUID(),
+        actorTag: AgentActorTag,
+        returnModule: AgentModelModuleKind,
+        objectiveSummary: String,
+        decisionChain: [LLMModelDescriptor],
+        state: inout ForemanTrackerState,
+        onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
+        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+        onLogEmitted: (@Sendable (AgentRuntimeLogRecord) async -> Void)? = nil,
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+    ) async -> ForemanEvaluationDirective {
+        guard state.consecutiveErrorIterations >= DecisionsAPITokens.foremanConsecutiveErrorTriggerCount,
+              !decisionChain.isEmpty else {
+            return .continueExecution
+        }
+
+        let capturedErrors = state.recentErrorSnippets
+        let capturedFiles = state.touchedFilePaths
+        state.resetConsecutiveErrorCounter()
+
+        let inputText = Self.buildForemanInputState(
+            objectiveSummary: objectiveSummary,
+            touchedFiles: capturedFiles,
+            errorSnippets: capturedErrors
+        )
+        let questions: [String: LLMDecisionQuestionPayload] = [
+            DecisionsAPITokens.foremanProgressQuestionKey: .noul(
+                instructions: ForemanEvaluatorTokens.progressInstructions,
+                trueDescription: ForemanEvaluatorTokens.progressTrueDescription,
+                falseDescription: ForemanEvaluatorTokens.progressFalseDescription
+            ),
+            DecisionsAPITokens.foremanActionQuestionKey: .choice(
+                instructions: ForemanEvaluatorTokens.actionInstructions,
+                criteria: [
+                    DecisionsAPITokens.foremanOptionContinueFixing: ForemanEvaluatorTokens.continueFixingCriterion,
+                    DecisionsAPITokens.foremanOptionAbortAndReplan: ForemanEvaluatorTokens.abortAndReplanCriterion
+                ]
+            )
+        ]
+
+        await onActiveModuleChanged?(.decision)
+        let outcome = await decisionsExecutor.evaluateWithFallback(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            moduleKind: .decision,
+            chain: decisionChain,
+            inputText: inputText,
+            questions: questions,
+            onLogEmitted: onLogEmitted,
+            onStepTelemetryEmitted: onStepTelemetryEmitted
+        )
+        await onActiveModuleChanged?(returnModule)
+
+        guard case let .success(response, _, durationMilliseconds) = outcome else {
+            return .continueExecution
+        }
+
+        let progressProbability: Double = if case let .noul(prob, _) = response.answers[DecisionsAPITokens.foremanProgressQuestionKey] {
+            prob
+        } else {
+            ForemanEvaluatorTokens.defaultNeutralProbability
+        }
+
+        let (selectedAction, actionConfidence): (String, Double) = if case let .choice(selected, _, confidence) = response.answers[DecisionsAPITokens.foremanActionQuestionKey] {
+            (selected.trimmingCharacters(in: .whitespacesAndNewlines), confidence)
+        } else {
+            (DecisionsAPITokens.foremanOptionContinueFixing, 0.0)
+        }
+
+        let shouldAbort = (selectedAction == DecisionsAPITokens.foremanOptionAbortAndReplan
+            && actionConfidence >= DecisionsAPITokens.foremanAbortActionConfidenceThreshold)
+            || (progressProbability < DecisionsAPITokens.foremanMinProgressProbabilityThreshold)
+
+        guard shouldAbort else {
+            return .continueExecution
+        }
+
+        let reason = "\(ForemanEvaluatorTokens.abortReasonPrefix)\(selectedAction)\(ForemanEvaluatorTokens.abortReasonConfidenceMid)\(DecisionsAPITokens.formatProbability(actionConfidence))\(ForemanEvaluatorTokens.abortReasonProgressMid)\(DecisionsAPITokens.formatProbability(progressProbability))\(ForemanEvaluatorTokens.abortReasonSuffix)"
+        let completedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
+            id: UUID(),
+            module: .decision,
+            targetLabel: ForemanEvaluatorTokens.foremanStepTargetLabel,
+            durationMilliseconds: durationMilliseconds,
+            status: .warning,
+            detailContent: "\(inputText)\(AgentToolTokens.cognitiveStepDetailSeparator)\(reason)"
+        )
+        await onStepStarted?(completedStep)
+        await onStepCompleted?(completedStep)
+
+        return .abortTrajectory(reason: reason, completedStep: completedStep)
+    }
+
+    /// Формирует директиву сброса стратегии для дозаписи в завершающий `tool_result` линейного цикла `Loop` с сохранением префиксного KV-кэша.
+    package static func formatLoopStrategyResetDirective(reason: String) -> String {
+        "\(ForemanEvaluatorTokens.loopResetPrefix)\(reason)\(ForemanEvaluatorTokens.loopResetSuffix)"
+    }
+
+    private static func buildForemanInputState(
+        objectiveSummary: String,
+        touchedFiles: [String],
+        errorSnippets: [String]
+    ) -> String {
+        let trimmedObjective = objectiveSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+        let boundedObjective = trimmedObjective.isEmpty
+            ? ForemanEvaluatorTokens.unspecifiedObjectivePlaceholder
+            : String(trimmedObjective.prefix(ForemanEvaluatorTokens.maxObjectiveCharacters))
+        let filesSummary = touchedFiles.isEmpty
+            ? ForemanEvaluatorTokens.noTouchedFilesPlaceholder
+            : touchedFiles.joined(separator: ForemanEvaluatorTokens.fileListSeparator)
+
+        var lines: [String] = [
+            "\(ForemanEvaluatorTokens.objectiveHeader)\(boundedObjective)",
+            "\(ForemanEvaluatorTokens.touchedFilesHeader)\(filesSummary)",
+            ForemanEvaluatorTokens.consecutiveErrorsHeader
+        ]
+        for (index, snippet) in errorSnippets.enumerated() {
+            lines.append("\(index + 1)\(ForemanEvaluatorTokens.numberedBulletSeparator)\(snippet)")
+        }
+        return lines.joined(separator: ForemanEvaluatorTokens.newline)
+    }
+}

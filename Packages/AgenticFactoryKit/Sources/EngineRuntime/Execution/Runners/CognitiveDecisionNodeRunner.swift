@@ -1,0 +1,120 @@
+// ABOUTME: EngineRuntime/Execution/Runners/CognitiveDecisionNodeRunner.swift
+// ROLE: Безконтекстный исполнитель узла решений [DEC] поверх Decisions API с авто-инъекцией can_resolve_without_user и калиброванным вердиктом.
+// BOUNDARIES: Запрещено накапливать диалоговую историю чата, вызывать генеративные стриминговые модели или добавлять UI-зависимости (@MainActor, AppStrings).
+// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+
+package import Domain
+package import Foundation
+
+/// Результат работы негенеративного узла `[DEC]` при обработке `consult_decision`.
+package enum CognitiveDecisionNodeOutcome: Sendable, Equatable {
+    case succeeded(
+        verdict: ConsultDecisionVerdict,
+        completedStep: ConversationAgentStepItem
+    )
+    case failed(errorMessage: String, failedStep: ConversationAgentStepItem)
+}
+
+/// Типизированные промпт-инструкции системных вопросов `CognitiveDecisionNodeRunner` (`Zero-Hardcode`).
+package enum CognitiveDecisionNodeTokens: Sendable {
+    package static let systemCanResolveInstructions = "The provided context and project rules contain enough unambiguous information to resolve all requested questions without asking the human user."
+}
+
+/// Специализированный раннер когнитивного узла `[DEC]` поверх `DecisionsChainExecutor`.
+/// Выполняет `100%` безконтекстную оценку вопросов (`0` истории чата, `0` выходных токенов), автоматически добавляя
+/// системный `noul`-индикатор `can_resolve_without_user`, и возвращает либо `RESOLVED`, либо `ESCALATE_TO_USER`.
+package struct CognitiveDecisionNodeRunner: Sendable {
+    private let decisionsExecutor: DecisionsChainExecutor
+
+    package init(decisionsExecutor: DecisionsChainExecutor) {
+        self.decisionsExecutor = decisionsExecutor
+    }
+
+    /// Выполняет безконтекстную консультацию в узле `[DEC]` с публикацией шага `.cognitiveNode(.decision)` в таймлайне.
+    package func runDecisionNode(
+        sessionID: UUID = UUID(),
+        actorTag: AgentActorTag,
+        arguments: ConsultDecisionToolArguments,
+        decisionSystemPrompt: String?,
+        decisionChain: [LLMModelDescriptor],
+        isReadOnlyMode: Bool = false,
+        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
+        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+    ) async -> CognitiveDecisionNodeOutcome {
+        var effectiveQuestions = arguments.questions
+        if effectiveQuestions[DecisionsAPITokens.systemCanResolveQuestionKey] == nil {
+            effectiveQuestions[DecisionsAPITokens.systemCanResolveQuestionKey] = .noul(
+                instructions: CognitiveDecisionNodeTokens.systemCanResolveInstructions
+            )
+        }
+
+        let inputText = CognitiveBranchContextStore.formatDecisionInputState(
+            decisionSystemPrompt: decisionSystemPrompt,
+            arguments: arguments,
+            isReadOnlyMode: isReadOnlyMode
+        )
+        let (stepTarget, detailPrompt) = CognitiveBranchContextStore.formatDecisionTimelineSummary(from: arguments)
+
+        let stepID = UUID()
+        let runningStep = ConversationAgentStepItem.makeCognitiveNodeStep(
+            id: stepID,
+            module: .decision,
+            targetLabel: stepTarget,
+            status: .running,
+            detailContent: detailPrompt
+        )
+        await onStepStarted?(runningStep)
+
+        let nodeClock = ContinuousClock()
+        let startTime = nodeClock.now
+
+        let evaluationOutcome = await decisionsExecutor.evaluateWithFallback(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            moduleKind: .decision,
+            chain: decisionChain,
+            inputText: inputText,
+            questions: effectiveQuestions,
+            onLogEmitted: onLogEmitted,
+            onStepTelemetryEmitted: onStepTelemetryEmitted
+        )
+
+        let fallbackDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: nodeClock)
+
+        switch evaluationOutcome {
+        case let .failure(errorMessage):
+            let failedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
+                id: stepID,
+                module: .decision,
+                targetLabel: stepTarget,
+                durationMilliseconds: fallbackDurationMs,
+                status: .failed,
+                detailContent: errorMessage
+            )
+            await onStepCompleted?(failedStep)
+            return .failed(errorMessage: errorMessage, failedStep: failedStep)
+
+        case let .success(response, _, durationMilliseconds):
+            let verdict = CognitiveBranchContextStore.evaluateAndFormatDecisionVerdict(
+                arguments: arguments,
+                response: response
+            )
+            let resolvedDuration = max(durationMilliseconds, fallbackDurationMs)
+            let completedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
+                id: stepID,
+                module: .decision,
+                targetLabel: stepTarget,
+                durationMilliseconds: resolvedDuration,
+                status: verdict.resolution == .escalateToUser ? .warning : .succeeded,
+                detailContent: "\(detailPrompt)\(AgentToolTokens.cognitiveStepDetailSeparator)\(verdict.answer)"
+            )
+            await onStepCompleted?(completedStep)
+            return .succeeded(
+                verdict: verdict,
+                completedStep: completedStep
+            )
+        }
+    }
+}

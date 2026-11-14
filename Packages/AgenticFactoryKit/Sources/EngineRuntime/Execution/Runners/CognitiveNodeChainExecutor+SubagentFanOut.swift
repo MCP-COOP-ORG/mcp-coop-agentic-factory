@@ -1,0 +1,303 @@
+// ABOUTME: EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor+SubagentFanOut.swift
+// ROLE: Параллельное fan-out исполнение пакетов delegate_subagent и координация кэша чтения/инвалидации Контура #4 для инструментов рабочей области.
+// BOUNDARIES: Запрещено добавлять неструктурированный параллелизм (Task.detached), UI-колбэки на @MainActor или дублирующий модификатор package внутри package extension.
+// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+
+package import Domain
+import EngineContext
+import Foundation
+import SystemHarness
+
+package extension CognitiveNodeChainExecutor {
+    private enum FanOutLaneKey: Hashable, Sendable {
+        case resolvedSubagent(AgentActorTag)
+        case unresolvedRawIdentifier(String)
+        case unparsedCall(Int)
+    }
+
+    private struct IndexedSubagentCall: Sendable {
+        let originalIndex: Int
+        let call: AgentToolCall
+    }
+
+    private struct IndexedSubagentOutcome: Sendable {
+        let originalIndex: Int
+        let result: AgentToolResult
+        let completedStep: ConversationAgentStepItem
+    }
+
+    /// Проверяет, является ли вызов инструмента обращением к `delegate_subagent`.
+    static func isDelegateSubagentCall(_ call: AgentToolCall) -> Bool {
+        call.toolName == AgentToolTokens.delegateSubagentToolName
+    }
+
+    /// Выполняет пакет вызовов `delegate_subagent`: разные саб-агенты работают параллельно в `withTaskGroup`,
+    /// вызовы к одному саб-агенту сериализуются в его индивидуальной полосе (`lane`), а порядок результатов сохраняется.
+    func executeSubagentFanOutBatch(
+        calls: [AgentToolCall],
+        toolContext: AgentToolExecutionContext,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
+        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
+        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+    ) async -> [(result: AgentToolResult, completedStep: ConversationAgentStepItem)] {
+        guard !calls.isEmpty else { return [] }
+        if calls.count == 1, let singleCall = calls.first {
+            let outcome = await executeWorkspaceToolCall(
+                call: singleCall, toolContext: toolContext,
+                onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
+                onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
+                onWorkspaceToolCompleted: onWorkspaceToolCompleted
+            )
+            return [outcome]
+        }
+
+        var orderedLaneKeys: [FanOutLaneKey] = []
+        var lanesByKey: [FanOutLaneKey: [IndexedSubagentCall]] = [:]
+
+        for (index, call) in calls.enumerated() {
+            let laneKey = Self.resolveLaneKey(
+                for: call, fallbackIndex: index, systemHarnessProvider: systemHarnessProvider
+            )
+            if lanesByKey[laneKey] == nil {
+                orderedLaneKeys.append(laneKey)
+                lanesByKey[laneKey] = []
+            }
+            lanesByKey[laneKey]?.append(IndexedSubagentCall(originalIndex: index, call: call))
+        }
+
+        let lanes: [[IndexedSubagentCall]] = orderedLaneKeys.compactMap { lanesByKey[$0] }
+        let collectedOutcomes: [IndexedSubagentOutcome] = await withTaskGroup(
+            of: [IndexedSubagentOutcome].self
+        ) { group in
+            for lane in lanes {
+                group.addTask {
+                    var laneResults: [IndexedSubagentOutcome] = []
+                    laneResults.reserveCapacity(lane.count)
+                    for item in lane {
+                        let (toolResult, completedStep) = await self.executeWorkspaceToolCall(
+                            call: item.call, toolContext: toolContext,
+                            onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
+                            onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
+                            onWorkspaceToolCompleted: onWorkspaceToolCompleted
+                        )
+                        laneResults.append(
+                            IndexedSubagentOutcome(
+                                originalIndex: item.originalIndex,
+                                result: toolResult,
+                                completedStep: completedStep
+                            )
+                        )
+                    }
+                    return laneResults
+                }
+            }
+
+            var allOutcomes: [IndexedSubagentOutcome] = []
+            allOutcomes.reserveCapacity(calls.count)
+            for await laneOutcomes in group {
+                allOutcomes.append(contentsOf: laneOutcomes)
+            }
+            return allOutcomes
+        }
+
+        return collectedOutcomes
+            .sorted { $0.originalIndex < $1.originalIndex }
+            .map { ($0.result, $0.completedStep) }
+    }
+
+    /// Результат исполнения одиночного инструмента рабочей области либо сгруппированного пакета `delegate_subagent`.
+    struct WorkspaceOrFanOutChunkOutcome: Sendable {
+        package let outcomes: [(result: AgentToolResult, completedStep: ConversationAgentStepItem)]
+        package let updatedContextGraph: ContextGraphSnapshot?
+        package let nextCallIndex: Int
+
+        package init(
+            outcomes: [(result: AgentToolResult, completedStep: ConversationAgentStepItem)],
+            updatedContextGraph: ContextGraphSnapshot?,
+            nextCallIndex: Int
+        ) {
+            self.outcomes = outcomes
+            self.updatedContextGraph = updatedContextGraph
+            self.nextCallIndex = nextCallIndex
+        }
+    }
+
+    /// Выполняет пакет подряд идущих вызовов `delegate_subagent` или один прямой вызов инструмента рабочей области,
+    /// автоматически пересканируя `.context/` при файловых мутациях (`100% DRY` для `Loop`, `Graph` и `[EXC]`).
+    func executeNextWorkspaceOrFanOutChunk(
+        toolCalls: [AgentToolCall],
+        startingAt callIndex: Int,
+        toolContext: AgentToolExecutionContext,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        canIncludeInSubagentBatch: (AgentToolCall) -> Bool = { _ in true },
+        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
+        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
+        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+        onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+    ) async -> WorkspaceOrFanOutChunkOutcome {
+        let currentCall = toolCalls[callIndex]
+        let outcomes: [(result: AgentToolResult, completedStep: ConversationAgentStepItem)]
+        let nextIndex: Int
+
+        if Self.isDelegateSubagentCall(currentCall) {
+            var fanOutCalls: [AgentToolCall] = [currentCall]
+            var probeIndex = callIndex + 1
+            while probeIndex < toolCalls.count {
+                let candidate = toolCalls[probeIndex]
+                guard Self.isDelegateSubagentCall(candidate),
+                      canIncludeInSubagentBatch(candidate) else {
+                    break
+                }
+                fanOutCalls.append(candidate)
+                probeIndex += 1
+            }
+            outcomes = await executeSubagentFanOutBatch(
+                calls: fanOutCalls, toolContext: toolContext,
+                systemHarnessProvider: systemHarnessProvider,
+                onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
+                onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
+                onWorkspaceToolCompleted: onWorkspaceToolCompleted
+            )
+            nextIndex = probeIndex
+        } else {
+            let singleOutcome = await executeWorkspaceToolCall(
+                call: currentCall, toolContext: toolContext,
+                onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
+                onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
+                onWorkspaceToolCompleted: onWorkspaceToolCompleted
+            )
+            outcomes = [singleOutcome]
+            nextIndex = callIndex + 1
+        }
+
+        let didMutateWorkspace = outcomes.contains { !$0.result.modifiedRelativePaths.isEmpty }
+        let updatedGraph: ContextGraphSnapshot? = (didMutateWorkspace && toolContext.contextGraphMode.isEnabled)
+            ? WorkspaceContextGraphScanner().scanContextGraph(workspaceAuthority: toolContext.workspaceAuthority)
+            : nil
+
+        return WorkspaceOrFanOutChunkOutcome(
+            outcomes: outcomes,
+            updatedContextGraph: updatedGraph,
+            nextCallIndex: nextIndex
+        )
+    }
+
+    /// Дедуплицированно добавляет изменённые относительные пути из результата инструмента в накопительный массив хода.
+    static func appendUniqueModifiedPaths(
+        from result: AgentToolResult,
+        into destination: inout [String]
+    ) {
+        for path in result.modifiedRelativePaths where !destination.contains(path) {
+            destination.append(path)
+        }
+    }
+
+    private static func resolveLaneKey(
+        for call: AgentToolCall,
+        fallbackIndex: Int,
+        systemHarnessProvider: any SystemHarnessProviding
+    ) -> FanOutLaneKey {
+        guard let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
+              let rawTarget = (args[AgentToolTokens.agentParam] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawTarget.isEmpty else {
+            return .unparsedCall(fallbackIndex)
+        }
+        if let spec = systemHarnessProvider.resolveSubagent(by: rawTarget) {
+            return .resolvedSubagent(spec.actorTag)
+        }
+        return .unresolvedRawIdentifier(rawTarget.lowercased())
+    }
+}
+
+extension CognitiveNodeChainExecutor {
+    /// Применяет дедупликацию чтения (`SHA-256`) либо инвалидацию Контура #4 по результатам вызова инструмента рабочей области.
+    func applyContour4ReadCacheOrInvalidation(
+        call: AgentToolCall,
+        resolvedToolKind: AgentToolKind?,
+        targetPath: String?,
+        rawResult: AgentToolResult,
+        toolContext: AgentToolExecutionContext
+    ) -> AgentToolResult {
+        guard !rawResult.isError else { return rawResult }
+        let sessionID = toolContext.sessionID
+        let actorTag = toolContext.actorTag
+        let moduleKind = toolContext.activeModuleKind ?? .thinking
+        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+
+        switch resolvedToolKind {
+        case .readFile:
+            let args = (try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON)) ?? [:]
+            let rawPath = (args[AgentToolTokens.pathParam] as? String) ?? targetPath ?? ""
+            let targetKey = ToolOutputReadCacheStore.makeReadFileTargetKey(
+                path: rawPath,
+                startLine: args[AgentToolTokens.startLineParam] as? Int,
+                endLine: args[AgentToolTokens.endLineParam] as? Int
+            )
+            return deduplicateReadToolResult(targetKey: targetKey, branchKey: branchKey, rawResult: rawResult)
+
+        case .queryContext:
+            let args = (try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON)) ?? [:]
+            let query = (args[AgentToolTokens.nodeIDParam] as? String)
+                ?? (args[AgentToolTokens.queryParam] as? String)
+                ?? targetPath
+                ?? ""
+            let targetKey = ToolOutputReadCacheStore.makeQueryContextTargetKey(
+                query: query,
+                depth: args[AgentToolTokens.depthParam] as? Int,
+                includeAST: args[AgentToolTokens.includeASTParam] as? Bool
+            )
+            return deduplicateReadToolResult(targetKey: targetKey, branchKey: branchKey, rawResult: rawResult)
+
+        case .writeFile, .editFile:
+            var invalidatedPaths = Set(rawResult.modifiedRelativePaths)
+            if let targetPath, !targetPath.isEmpty {
+                invalidatedPaths.insert(targetPath)
+            }
+            for path in invalidatedPaths {
+                readCacheStore.invalidateFile(sessionID: sessionID, relativePath: path)
+            }
+            return rawResult
+
+        case .runCommand:
+            readCacheStore.invalidateBranchOnCommandOrCompaction(
+                sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind
+            )
+            return rawResult
+
+        case .searchCodebase, .delegateSubagent,
+             .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot,
+             .none:
+            return rawResult
+        }
+    }
+
+    private func deduplicateReadToolResult(
+        targetKey: String,
+        branchKey: AgentBranchCacheKey,
+        rawResult: AgentToolResult
+    ) -> AgentToolResult {
+        let stepIndex = readCacheStore.currentStepIndex(for: branchKey)
+        let dedup = readCacheStore.deduplicateIfUnchanged(
+            sessionID: branchKey.sessionID,
+            actorTag: branchKey.actorTag,
+            moduleKind: branchKey.moduleKind,
+            stepIndex: stepIndex,
+            toolName: rawResult.toolName,
+            targetKey: targetKey,
+            freshOutput: rawResult.content
+        )
+        guard dedup.wasCacheHit else { return rawResult }
+        readCacheStore.recordReadCacheHit(branchKey: branchKey, savedTokens: dedup.savedTokens)
+        return AgentToolResult(
+            toolCallID: rawResult.toolCallID,
+            toolName: rawResult.toolName,
+            content: dedup.output,
+            isError: false,
+            modifiedRelativePaths: rawResult.modifiedRelativePaths
+        )
+    }
+}

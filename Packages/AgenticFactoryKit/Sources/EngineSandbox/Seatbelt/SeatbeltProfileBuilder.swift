@@ -1,0 +1,256 @@
+// ABOUTME: EngineSandbox/Seatbelt/SeatbeltProfileBuilder.swift
+// ROLE: Генератор профилей macOS Seatbelt (SBPL v1) по принципу Deny-Default с ролевыми правами RW/RO и защитой секретов хоста.
+// BOUNDARIES: Запрещены запуск sandbox-exec, мутации файловой системы и сетевые вызовы.
+// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+
+import Darwin
+package import Domain
+package import Foundation
+
+// MARK: - Политика исполнения в песочнице (SandboxExecutionPolicyKind)
+
+/// Политика профилирования `Seatbelt`: однократная команда или долгоживущий Stdio MCP-сервер.
+package enum SandboxExecutionPolicyKind: Sendable, Equatable {
+    /// Однократная изолированная команда (без прямого доступа к сети, запись по правам `WorkspaceAuthority`).
+    case standardCommand
+    /// Долгоживущий локальный Stdio MCP-сервер с контролируемыми корнями и сетевой политикой.
+    case mcpStdioServer(
+        allowedRoots: [URL] = [],
+        workspaceReadOnly: Bool = false,
+        allowedOutboundHostnames: [String] = []
+    )
+}
+
+// MARK: - Построитель профиля Seatbelt (SeatbeltProfileBuilder)
+
+/// Построитель строгих профилей `Seatbelt` (`SBPL version 1`) для изоляции дочерних процессов.
+package struct SeatbeltProfileBuilder: Sendable {
+    private enum Directives {
+        static let version = "(version 1)"
+        static let denyDefault = "(deny default)"
+        static let importBsdProfile = "(import \"bsd.sb\")"
+        static let denyNetwork = "(deny network*)"
+        static let allowNetworkOutbound = "(allow network-outbound)"
+        static let allowNetworkOutboundLocalProxyPrefix = "(allow network-outbound (remote ip \"localhost:"
+        static let allowNetworkOutboundLocalProxySuffix = "\"))"
+        static let allowSystemSocket = "(allow system-socket)"
+        static let allowNetworkBindLocal = "(allow network-bind (local ip \"localhost:*\"))"
+        static let allowNetworkInboundLocal = "(allow network-inbound (local ip \"localhost:*\"))"
+        static let allowProcessExec = "(allow process-exec*)"
+        static let allowProcessFork = "(allow process-fork)"
+        static let allowProcessInfo = "(allow process-info*)"
+        static let allowFileReadMetadata = "(allow file-read-metadata)"
+        static let allowFileMapExecutable = "(allow file-map-executable)"
+        static let allowSysctlRead = "(allow sysctl-read)"
+        static let allowMachLookupPrefix = "(allow mach-lookup"
+        static let denyMachLookupPrefix = "(deny mach-lookup"
+        static let globalNamePrefix = "(global-name \""
+        static let globalNameSuffix = "\")"
+        static let allowFileReadPrefix = "(allow file-read*"
+        static let allowFileWritePrefix = "(allow file-write*"
+        static let denyFileWritePrefix = "(deny file-write*"
+        static let denyFileReadWritePrefix = "(deny file-read* file-write*"
+        static let subpathPrefix = "(subpath \""
+        static let pathPrefixFilter = "(prefix \""
+        static let dotenvVariantDot = "."
+        static let subpathSuffix = "\")"
+        static let clauseSeparator = " "
+        static let closingParenthesis = ")"
+        static let backslash = "\\"
+        static let escapedBackslash = "\\\\"
+        static let doubleQuote = "\""
+        static let escapedDoubleQuote = "\\\""
+        static let lineBreak = "\n"
+    }
+
+    package init() {}
+
+    // MARK: - Генерация профиля Seatbelt
+
+    /// Формирует полный текст профиля `sandbox-exec` с учётом ролевых полномочий `WorkspaceAuthority`,
+    /// белого списка Mach-сервисов, локального прокси-туннеля и запрета чтения домашних секретов хоста.
+    package func buildProfile(
+        for authority: WorkspaceAuthority,
+        sessionTempDirectoryURL: URL = FileManager.default.temporaryDirectory,
+        policy: SandboxExecutionPolicyKind = .standardCommand,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
+    ) -> String {
+        let canonicalRootPath = Self.resolveKernelPath(
+            Self.trimmedTrailingSlash(from: authority.rootDirectoryPath)
+        )
+        let escapedRootPath = Self.escapePath(canonicalRootPath)
+        let escapedTempPath = Self.escapePath(
+            Self.resolveKernelPath(
+                Self.trimmedTrailingSlash(from: sessionTempDirectoryURL.path)
+            )
+        )
+
+        var lines: [String] = [
+            Directives.version,
+            Directives.denyDefault,
+            Directives.importBsdProfile
+        ]
+
+        if let egressProxyEndpoint {
+            if case .mcpStdioServer = policy {
+                lines.append(Directives.allowNetworkBindLocal)
+                lines.append(Directives.allowNetworkInboundLocal)
+            }
+            lines.append(
+                "\(Directives.allowNetworkOutboundLocalProxyPrefix)\(egressProxyEndpoint.port)\(Directives.allowNetworkOutboundLocalProxySuffix)"
+            )
+        } else {
+            switch policy {
+            case .standardCommand:
+                lines.append(Directives.denyNetwork)
+            case let .mcpStdioServer(_, _, allowedOutboundHostnames):
+                lines.append(Directives.allowSystemSocket)
+                lines.append(Directives.allowNetworkBindLocal)
+                lines.append(Directives.allowNetworkInboundLocal)
+                if !allowedOutboundHostnames.isEmpty {
+                    lines.append(Directives.allowNetworkOutbound)
+                }
+            }
+        }
+
+        lines.append(contentsOf: [
+            Directives.allowProcessExec,
+            Directives.allowProcessFork,
+            Directives.allowProcessInfo,
+            Directives.allowFileReadMetadata,
+            Directives.allowFileMapExecutable,
+            Directives.allowSysctlRead
+        ])
+
+        appendMachLookupPolicy(to: &lines)
+
+        for systemSubpath in SandboxTokens.seatbeltReadOnlySystemSubpaths {
+            let escapedSystemPath = Self.escapePath(systemSubpath)
+            lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedSystemPath))
+        }
+
+        lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedTempPath))
+
+        switch policy {
+        case .standardCommand:
+            lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedRootPath))
+            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
+            if authority.capabilities.contains(.writeWorkspace) {
+                let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
+                lines.append("\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)")
+                appendProtectedDenials(to: &lines, rootPath: canonicalRootPath)
+            } else {
+                // Роли только для чтения (Explorer / Reviewer без .writeWorkspace): запись разрешена только во временный каталог сессии.
+                lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
+            }
+
+        case let .mcpStdioServer(allowedRoots, workspaceReadOnly, _):
+            var allRoots = [canonicalRootPath]
+            for rootURL in allowedRoots {
+                let resolved = Self.resolveKernelPath(Self.trimmedTrailingSlash(from: rootURL.path))
+                if !allRoots.contains(resolved) {
+                    allRoots.append(resolved)
+                }
+            }
+
+            for root in allRoots {
+                let escaped = Self.escapePath(root)
+                lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escaped))
+                if !workspaceReadOnly {
+                    lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileWritePrefix, escapedPath: escaped))
+                    appendProtectedDenials(to: &lines, rootPath: root)
+                }
+            }
+
+            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
+            lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
+        }
+
+        appendHostCredentialsDenials(to: &lines, homeDirectoryURL: homeDirectoryURL)
+
+        return lines.joined(separator: Directives.lineBreak)
+    }
+
+    private func appendMachLookupPolicy(to lines: inout [String]) {
+        if let allowRule = Self.makeMachLookupRule(
+            prefix: Directives.allowMachLookupPrefix,
+            serviceNames: SandboxTokens.seatbeltAllowedMachServiceNames
+        ) {
+            lines.append(allowRule)
+        }
+        if let denyRule = Self.makeMachLookupRule(
+            prefix: Directives.denyMachLookupPrefix,
+            serviceNames: SandboxTokens.seatbeltDeniedMachServiceNames
+        ) {
+            lines.append(denyRule)
+        }
+    }
+
+    private func appendProtectedDenials(to lines: inout [String], rootPath: String) {
+        for protectedSubpath in ProtectedPathPolicy.protectedRelativeSubpaths {
+            let rawProtectedPath = "\(rootPath)\(SandboxTokens.pathSeparator)\(protectedSubpath)"
+            let escapedProtectedPath = Self.escapePath(rawProtectedPath)
+            lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileWritePrefix, escapedPath: escapedProtectedPath))
+            if protectedSubpath == ProtectedPathPolicy.dotenvFilePrefix {
+                let dotenvPrefixRule = "\(Directives.denyFileWritePrefix) \(Directives.pathPrefixFilter)\(escapedProtectedPath)\(Directives.dotenvVariantDot)\(Directives.subpathSuffix)\(Directives.closingParenthesis)"
+                lines.append(dotenvPrefixRule)
+            }
+        }
+    }
+
+    private func appendHostCredentialsDenials(to lines: inout [String], homeDirectoryURL: URL) {
+        let canonicalHomePath = Self.resolveKernelPath(
+            Self.trimmedTrailingSlash(from: homeDirectoryURL.path)
+        )
+        for credentialSubpath in ProtectedPathPolicy.hostCredentialHomeSubpaths {
+            let candidatePath = "\(canonicalHomePath)\(SandboxTokens.pathSeparator)\(credentialSubpath)"
+            let resolvedPath = Self.resolveKernelPath(candidatePath)
+            let escapedPath = Self.escapePath(resolvedPath)
+            lines.append(
+                Self.makeSingleSubpathRule(
+                    prefix: Directives.denyFileReadWritePrefix,
+                    escapedPath: escapedPath
+                )
+            )
+        }
+    }
+
+    // MARK: - Экранирование и канонизация путей ядра XNU
+
+    /// Экранирует обратные слэши `\` и двойные кавычки `"` перед подстановкой в `(subpath "...")`.
+    package static func escapePath(_ rawPath: String) -> String {
+        rawPath
+            .replacingOccurrences(of: Directives.backslash, with: Directives.escapedBackslash)
+            .replacingOccurrences(of: Directives.doubleQuote, with: Directives.escapedDoubleQuote)
+    }
+
+    /// Разрешает реальный путь ядра XNU через POSIX `realpath(3)` с сохранением префиксов `/private/var` и `/private/tmp`.
+    package static func resolveKernelPath(_ rawPath: String) -> String {
+        if let resolvedPointer = Darwin.realpath(rawPath, nil) {
+            defer { free(resolvedPointer) }
+            return trimmedTrailingSlash(from: String(cString: resolvedPointer))
+        }
+        return trimmedTrailingSlash(from: rawPath)
+    }
+
+    private static func makeMachLookupRule(prefix: String, serviceNames: [String]) -> String? {
+        guard !serviceNames.isEmpty else { return nil }
+        let clauses = serviceNames.map { serviceName in
+            let escapedServiceName = escapePath(serviceName)
+            return "\(Directives.globalNamePrefix)\(escapedServiceName)\(Directives.globalNameSuffix)"
+        }.joined(separator: Directives.clauseSeparator)
+        return "\(prefix) \(clauses)\(Directives.closingParenthesis)"
+    }
+
+    private static func makeSingleSubpathRule(prefix: String, escapedPath: String) -> String {
+        "\(prefix) \(Directives.subpathPrefix)\(escapedPath)\(Directives.subpathSuffix)\(Directives.closingParenthesis)"
+    }
+
+    private static func trimmedTrailingSlash(from path: String) -> String {
+        guard path.count > 1, path.hasSuffix(SandboxTokens.pathSeparator) else {
+            return path
+        }
+        return String(path.dropLast())
+    }
+}

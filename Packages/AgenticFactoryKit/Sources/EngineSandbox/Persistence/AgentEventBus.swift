@@ -1,0 +1,77 @@
+// ABOUTME: EngineSandbox/Persistence/AgentEventBus.swift
+// ROLE: Потокобезопасная неизолированная шина событий рантайма поверх MutexBox с кольцевым буфером AsyncStream и CQRS-индексаторами.
+// BOUNDARIES: Запрещены NSLock, привязка к @MainActor и файловый I/O.
+// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+
+import CommonFoundation
+package import Domain
+import Foundation
+
+/// Потокобезопасная шина событий сессии агента поверх `CommonFoundation.MutexBox`.
+package final class AgentEventBus: Sendable {
+    private struct State: Sendable {
+        var continuations: [UUID: AsyncStream<AgentSessionEvent>.Continuation] = [:]
+        var knowledgeBaseSinks: [String: KnowledgeBaseIndexingSink] = [:]
+    }
+
+    private let state = MutexBox(State())
+
+    package init() {}
+
+    /// Количество активных потоковых подписчиков `AsyncStream`.
+    package var activeSubscriberCount: Int {
+        state.read { $0.continuations.count }
+    }
+
+    /// Упорядоченный список идентификаторов зарегистрированных `CQRS`-индексаторов базы знаний.
+    package var registeredSinkIDs: [String] {
+        state.read { Array($0.knowledgeBaseSinks.keys).sorted() }
+    }
+
+    /// Создаёт поток событий с кольцевым буфером `SandboxTokens.eventBusBufferCapacity` и автоочисткой при завершении.
+    package func subscribe() -> AsyncStream<AgentSessionEvent> {
+        let subscriberID = UUID()
+        return AsyncStream(
+            bufferingPolicy: .bufferingNewest(SandboxTokens.eventBusBufferCapacity)
+        ) { continuation in
+            state.withLock { mutableState in
+                mutableState.continuations[subscriberID] = continuation
+            }
+            continuation.onTermination = { [weak self] _ in
+                self?.removeSubscriber(id: subscriberID)
+            }
+        }
+    }
+
+    package func registerKnowledgeBaseSink(_ sink: KnowledgeBaseIndexingSink) {
+        state.withLock { mutableState in
+            mutableState.knowledgeBaseSinks[sink.id] = sink
+        }
+    }
+
+    package func unregisterKnowledgeBaseSink(id: String) {
+        state.withLock { mutableState in
+            _ = mutableState.knowledgeBaseSinks.removeValue(forKey: id)
+        }
+    }
+
+    /// Синхронно отправляет событие во все активные `AsyncStream`-подписки и затем уведомляет `KnowledgeBaseIndexingSink`.
+    package func publish(_ event: AgentSessionEvent) async {
+        let sinksSnapshot = state.read { currentState -> [KnowledgeBaseIndexingSink] in
+            for continuation in currentState.continuations.values {
+                continuation.yield(event)
+            }
+            return Array(currentState.knowledgeBaseSinks.values)
+        }
+
+        for sink in sinksSnapshot {
+            await sink.onEvent(event)
+        }
+    }
+
+    private func removeSubscriber(id: UUID) {
+        state.withLock { mutableState in
+            _ = mutableState.continuations.removeValue(forKey: id)
+        }
+    }
+}

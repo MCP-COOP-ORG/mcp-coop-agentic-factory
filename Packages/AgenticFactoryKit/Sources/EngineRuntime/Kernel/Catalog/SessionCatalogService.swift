@@ -1,0 +1,342 @@
+// ABOUTME: EngineRuntime/Kernel/Catalog/SessionCatalogService.swift
+// ROLE: Каталог манифестов сессий и детерминированная event-sourced реконструкция (`Replay`) истории из `JSONL`.
+// BOUNDARIES: Без UI/AppStrings, без акторной блокировки активного хода `AgentKernel` и без операций промоушена `Scratch -> Project`.
+// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§3.1 п.7, §4 Слайс 2.6b)
+
+package import Domain
+import EngineSandbox
+package import Foundation
+import SystemHarness
+
+/// Потокобезопасный сервис управления каталогом сессий и реконструкцией диалогов, логов, изменений и веток из `JSONL`.
+package struct SessionCatalogService: Sendable {
+    package let projectConfigStore: any ProjectConfigStoring
+    package let sessionStore: any SessionEventStoring
+    package let scratchProvider: any ScratchWorkspaceProviding
+    package let snapshotService: any WorkspaceSnapshotting
+
+    package init(
+        projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
+        sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
+        scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
+        snapshotService: any WorkspaceSnapshotting = WorkspaceSnapshotService()
+    ) {
+        self.projectConfigStore = projectConfigStore
+        self.sessionStore = sessionStore
+        self.scratchProvider = scratchProvider
+        self.snapshotService = snapshotService
+    }
+
+    /// Загружает все манифесты сессий из `~/.mcp-coop/sessions/`, отсортированные по закреплению и дате обновления.
+    package func loadAllSessionManifests() async throws -> [AgentSessionManifest] {
+        try await sessionStore.loadAllManifests()
+    }
+
+    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту с подгрузкой вынесенных блобов `> 64 KB`.
+    package func loadConversationHistory(
+        sessionID: UUID,
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
+    ) async throws -> [AgentActorTag: [ConversationMessage]] {
+        var messagesByAgent: [AgentActorTag: [ConversationMessage]] = [:]
+
+        for agent in agents {
+            let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+            let events = Self.sliceEventsAfterSubagentReset(allEvents, actorTag: agent)
+            var agentMessages: [ConversationMessage] = []
+            var pendingExternalHookSteps: [ConversationAgentStepItem] = []
+
+            for event in events {
+                switch event.payload {
+                case let .hookExecuted(decision, durationMs) where decision.shouldDisplayInChatTimeline:
+                    pendingExternalHookSteps.append(
+                        ConversationAgentStepItem(
+                            id: event.id,
+                            kind: .externalHook(decision.eventKind),
+                            title: decision.hookID,
+                            durationMilliseconds: durationMs,
+                            status: decision.isAllowed ? .succeeded : .failed,
+                            detailContent: decision.contextSummary ?? decision.reason
+                        )
+                    )
+
+                case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug, mentions):
+                    let resolvedText = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+                    agentMessages.append(
+                        ConversationMessage(
+                            id: event.id,
+                            role: .user,
+                            text: resolvedText,
+                            timestamp: event.timestamp,
+                            attachments: attachments,
+                            mentions: mentions,
+                            invokedSlashCommandSlug: slashCommandSlug
+                        )
+                    )
+
+                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan):
+                    let resolvedText = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+                    let resolvedSteps = await resolveStepBlobs(steps, sessionID: sessionID)
+                    let (messageText, executionSteps): (String, [ConversationAgentStepItem]) =
+                        if resolvedSteps.isEmpty && resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
+                            ConversationContentParser.extractLegacyInlineToolSteps(from: resolvedText)
+                        } else {
+                            (resolvedText, resolvedSteps)
+                        }
+
+                    agentMessages.append(
+                        ConversationMessage(
+                            id: event.id,
+                            role: .agent,
+                            text: messageText,
+                            timestamp: event.timestamp,
+                            externalHookSteps: pendingExternalHookSteps,
+                            executionSteps: executionSteps,
+                            totalWorkedDurationMilliseconds: totalDuration,
+                            hasFileChangesInTurn: hasChanges,
+                            grillQuestionPayload: grill,
+                            hasActionablePlanArtifact: hasPlan
+                        )
+                    )
+                    pendingExternalHookSteps.removeAll()
+
+                case let .contextCompacted(summary):
+                    agentMessages.append(
+                        ConversationMessage(
+                            id: event.id,
+                            role: .agent,
+                            text: "",
+                            timestamp: event.timestamp,
+                            compactionSummary: summary
+                        )
+                    )
+
+                default:
+                    break
+                }
+            }
+
+            if !pendingExternalHookSteps.isEmpty, !agentMessages.isEmpty {
+                agentMessages.append(ConversationMessage(role: .agent, text: "", externalHookSteps: pendingExternalHookSteps))
+            }
+            messagesByAgent[agent] = agentMessages
+        }
+
+        return messagesByAgent
+    }
+
+    /// Загружает хронологически упорядоченную историю диагностических записей лога сессии.
+    package func loadSessionLogRecords(
+        sessionID: UUID,
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
+    ) async throws -> [AgentRuntimeLogRecord] {
+        let events = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
+            if case .logEmitted = $0 { return true }
+            return false
+        }
+        return events.compactMap { event in
+            guard case let .logEmitted(record) = event.payload else { return nil }
+            return record
+        }.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    /// Реконструирует детерминированный список изменённых файлов сессии из событий `.fileChanged`.
+    package func loadSessionChangedFiles(
+        sessionID: UUID,
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
+        workspaceRootPath: String? = nil
+    ) async throws -> [AgentChangedFileItem] {
+        let chronologicalEvents = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
+            if case .fileChanged = $0 { return true }
+            return false
+        }
+
+        var latestByRelativePath: [String: AgentChangedFileItem] = [:]
+        for event in chronologicalEvents {
+            guard case let .fileChanged(dirPath, fileName, kind, added, deleted) = event.payload else { continue }
+            let item = AgentChangedFileItem(
+                id: event.id,
+                directoryPath: dirPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: added,
+                deletedLines: deleted,
+                timestamp: event.timestamp,
+                actorTag: event.actorTag,
+                workspaceRootPath: workspaceRootPath
+            )
+            latestByRelativePath[item.relativePath] = item
+        }
+        return AgentChangedFileItem.sortDeterministically(Array(latestByRelativePath.values))
+    }
+
+    /// Реконструирует детерминированный список артефактов сессии с учётом `.artifactProduced` и `.artifactRemoved`.
+    package func loadSessionArtifacts(
+        sessionID: UUID,
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
+    ) async throws -> [AgentArtifactItem] {
+        let chronologicalEvents = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
+            switch $0 {
+            case .artifactProduced, .artifactRemoved: true
+            default: false
+            }
+        }
+
+        var latestByIdentityKey: [String: AgentArtifactItem] = [:]
+        for event in chronologicalEvents {
+            switch event.payload {
+            case let .artifactProduced(fileName, kind, filePath, byteCount, sha256Hex):
+                let item = AgentArtifactItem(
+                    id: event.id,
+                    fileName: fileName,
+                    kind: kind,
+                    timestamp: event.timestamp,
+                    actorTag: event.actorTag,
+                    artifactFilePath: filePath,
+                    byteCount: byteCount,
+                    sha256Hex: sha256Hex
+                )
+                latestByIdentityKey[item.runtimeIdentityKey] = item
+            case let .artifactRemoved(fileName, kind):
+                latestByIdentityKey.removeValue(forKey: AgentArtifactItem.runtimeIdentityKey(kind: kind, fileName: fileName))
+            default:
+                break
+            }
+        }
+        return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
+    }
+
+    /// Собирает активное окно диалога для вызова LLM с учётом сброса памяти сабагента и последнего чекпоинта `/compact`.
+    package func loadActiveLLMConversationMessages(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        artifactStore: any SessionArtifactStoring
+    ) async throws -> [LLMChatMessage] {
+        let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let events = Array(Self.sliceEventsAfterSubagentReset(allEvents, actorTag: actorTag))
+        guard !events.isEmpty else { return [] }
+
+        var result: [LLMChatMessage] = []
+        let relevantEvents: ArraySlice<AgentSessionEvent>
+
+        if let lastCompactionIndex = Self.lastCompactionIndex(in: events) {
+            guard case let .contextCompacted(summary) = events[lastCompactionIndex].payload else { return [] }
+            result.append(LLMChatMessage(role: .user, content: SlashCommandTokens.compactedSummaryUserHeader + summary.summaryMarkdown))
+            result.append(LLMChatMessage(role: .agent, content: SlashCommandTokens.compactedSummaryAgentAck))
+            relevantEvents = events[(lastCompactionIndex + 1)...]
+        } else {
+            relevantEvents = events[...]
+        }
+
+        for event in relevantEvents {
+            switch event.payload {
+            case let .userPromptSubmitted(preview, blobRef, attachments, _, _):
+                let text = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+                let images = artifactStore.loadImageAttachments(for: attachments)
+                result.append(LLMChatMessage(role: .user, content: text, imageAttachments: images))
+            case let .agentResponseEmitted(preview, blobRef, _, _, _, _, _):
+                let text = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+                if text.trimmedNonEmpty != nil {
+                    result.append(LLMChatMessage(role: .agent, content: text))
+                }
+            default:
+                break
+            }
+        }
+        return result
+    }
+
+    /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) после последнего сброса и `/compact`.
+    package func loadCognitiveBranchHistories(
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async throws -> [AgentModelModuleKind: [LLMChatMessage]] {
+        let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let events = Array(Self.sliceEventsAfterSubagentReset(allEvents, actorTag: actorTag))
+        var histories: [AgentModelModuleKind: [LLMChatMessage]] = [.decision: [], .execution: []]
+
+        let relevantEvents: ArraySlice<AgentSessionEvent> =
+            if let lastCompactionIndex = Self.lastCompactionIndex(in: events) {
+                events[(lastCompactionIndex + 1)...]
+            } else {
+                events[...]
+            }
+
+        for event in relevantEvents {
+            guard case let .cognitiveBranchTurnRecorded(module, reqPreview, reqBlob, respPreview, respBlob) = event.payload else {
+                continue
+            }
+            let req = await resolvePayloadText(preview: reqPreview, blobReference: reqBlob, sessionID: sessionID)
+            let resp = await resolvePayloadText(preview: respPreview, blobReference: respBlob, sessionID: sessionID)
+            histories[module, default: []].append(LLMChatMessage(role: .user, content: req))
+            histories[module, default: []].append(LLMChatMessage(role: .agent, content: resp))
+        }
+        return histories
+    }
+
+    /// Отсекает события резидентного сабагента до последнего маркера `.subagentStateChanged(_, resetMemory: true)`.
+    package static func sliceEventsAfterSubagentReset(
+        _ events: [AgentSessionEvent],
+        actorTag: AgentActorTag
+    ) -> ArraySlice<AgentSessionEvent> {
+        guard actorTag.isSubAgent, !events.isEmpty else { return events[...] }
+        guard let lastResetIndex = events.lastIndex(where: {
+            if case let .subagentStateChanged(_, resetMemory) = $0.payload { return resetMemory }
+            return false
+        }) else {
+            return events[...]
+        }
+        let nextIndex = lastResetIndex + 1
+        return nextIndex < events.count ? events[nextIndex...] : ArraySlice()
+    }
+
+    private static func lastCompactionIndex(in events: [AgentSessionEvent]) -> Int? {
+        events.lastIndex {
+            if case .contextCompacted = $0.payload { return true }
+            return false
+        }
+    }
+
+    private func resolvePayloadText(
+        preview: String,
+        blobReference: SessionBlobReference?,
+        sessionID: UUID
+    ) async -> String {
+        if let blobReference,
+           let fullText = try? await sessionStore.loadBlobText(reference: blobReference, sessionID: sessionID) {
+            return fullText
+        }
+        return preview
+    }
+
+    private func resolveStepBlobs(
+        _ steps: [ConversationAgentStepItem],
+        sessionID: UUID
+    ) async -> [ConversationAgentStepItem] {
+        var resolved: [ConversationAgentStepItem] = []
+        resolved.reserveCapacity(steps.count)
+        for var step in steps {
+            if let blobRef = step.blobReference,
+               let fullDetail = try? await sessionStore.loadBlobText(reference: blobRef, sessionID: sessionID) {
+                step.detailContent = fullDetail
+            }
+            resolved.append(step)
+        }
+        return resolved
+    }
+
+    private func collectChronologicalEvents(
+        sessionID: UUID,
+        agents: [AgentActorTag],
+        matching predicate: (AgentSessionEventPayload) -> Bool
+    ) async throws -> [AgentSessionEvent] {
+        var matched: [AgentSessionEvent] = []
+        for agent in agents {
+            let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+            for event in events where predicate(event.payload) {
+                matched.append(event)
+            }
+        }
+        matched.sort { $0.timestamp < $1.timestamp }
+        return matched
+    }
+}

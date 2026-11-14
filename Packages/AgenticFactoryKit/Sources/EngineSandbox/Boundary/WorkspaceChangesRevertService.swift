@@ -1,0 +1,214 @@
+// ABOUTME: EngineSandbox/Boundary/WorkspaceChangesRevertService.swift
+// ROLE: Безопасный точечный и пакетный откат незакоммиченных изменений в Git, APFS CoW снапшотах и Scratch-директориях.
+// BOUNDARIES: Запрещены мутации путей ProtectedPathPolicy, запуск произвольного shell и импорты UI-фреймворков.
+// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+
+package import Domain
+import Foundation
+
+/// Безопасный сервис отката незакоммиченных изменений одного или всех файлов рабочей области.
+/// Восстанавливает модифицированные/удалённые файлы из `HEAD`/индекса или базового APFS-снапшота
+/// и удаляет добавленные файлы строго внутри границы `PathCanonicalizer`.
+package struct WorkspaceChangesRevertService: WorkspaceChangesReverting, Sendable {
+    private let gitRunner: SafeGitCommandRunner
+    private let canonicalizer: PathCanonicalizer
+
+    package init(
+        gitRunner: SafeGitCommandRunner = SafeGitCommandRunner(),
+        canonicalizer: PathCanonicalizer = PathCanonicalizer()
+    ) {
+        self.gitRunner = gitRunner
+        self.canonicalizer = canonicalizer
+    }
+
+    /// Откатывает изменения одного файла рабочей области.
+    @discardableResult
+    package func revertFile(
+        _ fileItem: AgentChangedFileItem,
+        authority: WorkspaceAuthority
+    ) -> Bool {
+        let relativePath = fileItem.relativePath
+        guard !relativePath.isEmpty,
+              !ProtectedPathPolicy.isWriteProtected(relativePath: relativePath) else {
+            return false
+        }
+
+        let rootURL = authority.effectiveRootURL(for: fileItem)
+        guard FileManager.default.fileExists(atPath: rootURL.path) else {
+            return false
+        }
+
+        if gitRunner.isGitRepository(at: rootURL) {
+            return revertGitFile(
+                fileItem,
+                relativePath: relativePath,
+                rootURL: rootURL,
+                authority: authority
+            )
+        }
+
+        return revertNonGitFile(
+            fileItem,
+            relativePath: relativePath,
+            rootURL: rootURL,
+            authority: authority
+        )
+    }
+
+    /// Откатывает все незакоммиченные изменения переданного списка файлов и возвращает число успешно откаченных элементов.
+    @discardableResult
+    package func revertAllFiles(
+        _ files: [AgentChangedFileItem],
+        authority: WorkspaceAuthority
+    ) -> Int {
+        var revertedCount = 0
+        for fileItem in files {
+            if revertFile(fileItem, authority: authority) {
+                revertedCount += 1
+            }
+        }
+        return revertedCount
+    }
+
+    // MARK: - Приватная реализация отката для Git и Non-Git рабочих областей
+
+    private func revertGitFile(
+        _ fileItem: AgentChangedFileItem,
+        relativePath: String,
+        rootURL: URL,
+        authority: WorkspaceAuthority
+    ) -> Bool {
+        switch fileItem.kind {
+        case .added:
+            _ = gitRunner.runGit(
+                subcommandArguments: [
+                    SandboxTokens.gitSubcommandRm,
+                    SandboxTokens.gitFlagForceShort,
+                    SandboxTokens.gitFlagCached,
+                    SandboxTokens.gitFlagIgnoreUnmatch,
+                    SandboxTokens.gitPathspecSeparator,
+                    relativePath
+                ],
+                in: rootURL
+            )
+            return removeWorkingTreeFileIfSafe(
+                relativePath: relativePath,
+                rootURL: rootURL,
+                authority: authority
+            )
+
+        case .modified, .deleted:
+            let headCheckout = gitRunner.runGit(
+                subcommandArguments: [
+                    SandboxTokens.gitSubcommandCheckout,
+                    SandboxTokens.gitHeadRefLiteral,
+                    SandboxTokens.gitPathspecSeparator,
+                    relativePath
+                ],
+                in: rootURL
+            )
+            if headCheckout.isSuccess {
+                return true
+            }
+
+            let indexCheckout = gitRunner.runGit(
+                subcommandArguments: [
+                    SandboxTokens.gitSubcommandCheckout,
+                    SandboxTokens.gitPathspecSeparator,
+                    relativePath
+                ],
+                in: rootURL
+            )
+            return indexCheckout.isSuccess
+        }
+    }
+
+    private func revertNonGitFile(
+        _ fileItem: AgentChangedFileItem,
+        relativePath: String,
+        rootURL: URL,
+        authority: WorkspaceAuthority
+    ) -> Bool {
+        let projectRootURL = authority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let hasBaseSnapshot = authority.isIsolatedWorktreeActive && projectRootURL.path != rootURL.path
+
+        switch fileItem.kind {
+        case .added:
+            return removeWorkingTreeFileIfSafe(
+                relativePath: relativePath,
+                rootURL: rootURL,
+                authority: authority
+            )
+
+        case .modified, .deleted:
+            guard hasBaseSnapshot else {
+                if fileItem.kind == .modified {
+                    return removeWorkingTreeFileIfSafe(
+                        relativePath: relativePath,
+                        rootURL: rootURL,
+                        authority: authority
+                    )
+                }
+                return false
+            }
+
+            let baseFileURL = projectRootURL.appendingPathComponent(relativePath)
+            let baseAuthority = authority.replacingRootDirectory(projectRootURL, preserveCheckoutContext: false)
+            guard let validatedBaseURL = try? canonicalizer.validatePath(
+                baseFileURL,
+                intent: .read,
+                authority: baseAuthority
+            ),
+            let baseData = try? Data(contentsOf: validatedBaseURL) else {
+                return false
+            }
+
+            let targetCandidateURL = rootURL.appendingPathComponent(relativePath)
+            let targetAuthority = authority.replacingRootDirectory(rootURL)
+            let parentDirURL = targetCandidateURL.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: parentDirURL, withIntermediateDirectories: true)
+
+            guard let validatedTargetURL = try? canonicalizer.validatePath(
+                targetCandidateURL,
+                intent: .write,
+                authority: targetAuthority
+            ) else {
+                return false
+            }
+
+            do {
+                try baseData.write(to: validatedTargetURL, options: .atomic)
+                return true
+            } catch {
+                return false
+            }
+        }
+    }
+
+    private func removeWorkingTreeFileIfSafe(
+        relativePath: String,
+        rootURL: URL,
+        authority: WorkspaceAuthority
+    ) -> Bool {
+        let candidateURL = rootURL.appendingPathComponent(relativePath)
+        let validationAuthority = authority.replacingRootDirectory(rootURL)
+        guard let validatedURL = try? canonicalizer.validatePath(
+            candidateURL,
+            intent: .write,
+            authority: validationAuthority
+        ) else {
+            return false
+        }
+
+        guard FileManager.default.fileExists(atPath: validatedURL.path) else {
+            return true
+        }
+
+        do {
+            try FileManager.default.removeItem(at: validatedURL)
+            return true
+        } catch {
+            return false
+        }
+    }
+}

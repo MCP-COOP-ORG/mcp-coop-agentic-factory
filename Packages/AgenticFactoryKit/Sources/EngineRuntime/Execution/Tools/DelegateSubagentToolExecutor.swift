@@ -1,0 +1,95 @@
+// ABOUTME: EngineRuntime/Execution/Tools/DelegateSubagentToolExecutor.swift
+// ROLE: Исполнитель инструмента delegate_subagent и протокол оркестрации резидентных субагентов SubagentOrchestrating.
+// BOUNDARIES: Блокирует рекурсивный вызов из субагентов; не зависит от конкретной реализации AgentKernel.
+// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+
+package import Domain
+import Foundation
+import SystemHarness
+
+/// Протокол сервиса оркестрации автономного цикла резидентного субагента.
+package protocol SubagentOrchestrating: Sendable {
+    /// Выполняет делегирование задачи резидентному субагенту и возвращает результат с `<subagent_memory_footprint>`.
+    func executeDelegation(
+        callID: String,
+        rawAgentIdentifier: String,
+        objective: String,
+        targetContextNodeIDs: [String],
+        allowedRelativePaths: [String],
+        resetContext: Bool,
+        parentContext: AgentToolExecutionContext
+    ) async -> AgentToolResult
+}
+
+/// Исполнитель инструмента `delegate_subagent` для пробуждения резидентных субагентов отряда (`[MA] -> [SA-1..N]`).
+package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
+    private enum Tokens {
+        static let listDelimiters = ",;\n"
+        static let nestedSubagentForbiddenError = "Subagents cannot invoke 'delegate_subagent' recursively. Return your findings or ARCHITECTURAL_BLOCKER directly to the Orchestrator."
+    }
+
+    package let kind: AgentToolKind = .delegateSubagent
+    private let orchestrator: any SubagentOrchestrating
+    private let systemHarnessProvider: any SystemHarnessProviding
+
+    package init(
+        orchestrator: any SubagentOrchestrating,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
+    ) {
+        self.orchestrator = orchestrator
+        self.systemHarnessProvider = systemHarnessProvider
+    }
+
+    package var definition: AgentToolDefinition {
+        systemHarnessProvider.toolDefinition(for: .delegateSubagent)
+    }
+
+    package func execute(
+        callID: String,
+        argumentsJSON: String,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult {
+        guard !context.actorTag.isSubAgent else {
+            return errorResult(callID: callID, content: Tokens.nestedSubagentForbiddenError)
+        }
+
+        return await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+            let rawAgent = try AgentToolArgumentDecoder.requireString(AgentToolTokens.agentParam, in: args)
+            let objective = try AgentToolArgumentDecoder.requireString(AgentToolTokens.objectiveParam, in: args)
+            let rawNodes = AgentToolArgumentDecoder.optionalString(AgentToolTokens.targetContextNodesParam, in: args)
+            let rawAllowedPaths = AgentToolArgumentDecoder.optionalString(AgentToolTokens.allowedPathsParam, in: args)
+            let resetContext = AgentToolArgumentDecoder.optionalBool(
+                AgentToolTokens.resetContextParam,
+                in: args,
+                default: false
+            )
+
+            let parsedNodeIDs = Self.parseDelimitedItems(rawNodes)
+            let parsedAllowedPaths = Self.parseDelimitedItems(rawAllowedPaths)
+
+            return await orchestrator.executeDelegation(
+                callID: callID,
+                rawAgentIdentifier: rawAgent,
+                objective: objective,
+                targetContextNodeIDs: parsedNodeIDs,
+                allowedRelativePaths: parsedAllowedPaths,
+                resetContext: resetContext,
+                parentContext: context
+            )
+        }
+    }
+
+    /// Разбирает строку идентификаторов узлов или относительных путей, разделённых запятыми, точками с запятой или переводами строк.
+    package static func parseDelimitedItems(_ rawValue: String?) -> [String] {
+        guard let rawValue else { return [] }
+        let delimiterSet = CharacterSet(charactersIn: Tokens.listDelimiters)
+        var seen = Set<String>()
+        var ordered: [String] = []
+        for piece in rawValue.components(separatedBy: delimiterSet) {
+            let trimmed = piece.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            ordered.append(trimmed)
+        }
+        return ordered
+    }
+}

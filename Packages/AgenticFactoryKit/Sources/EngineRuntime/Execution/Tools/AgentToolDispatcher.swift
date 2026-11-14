@@ -1,0 +1,321 @@
+// ABOUTME: EngineRuntime/Execution/Tools/AgentToolDispatcher.swift
+// ROLE: Реестр и диспетчер инструментов кодинг-агента с гейтами PreToolUse/PostToolUse и диагностическим логированием.
+// BOUNDARIES: Не содержит прямого I/O и UI-логики; маршрутизирует вызовы в AgentToolExecuting и MCPToolCallExecutor.
+// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+
+package import Domain
+package import EngineSandbox
+import Foundation
+import SystemHarness
+
+/// Диспетчер инструментов кодинг-агента, связывающий хуки `PreToolUse` / `PostToolUse` и реестр `AgentToolExecuting`.
+package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
+    private enum Tokens {
+        static let unknownToolPrefix = "Unsupported or unregistered tool: "
+        static let availableToolsInfix = ". Available workspace tools: "
+        static let directToolHintSuffix = ". Call these tools directly."
+        static let hookBlockedPrefix = "Tool execution blocked by PreToolUse hook: "
+        static let defaultBlockReason = "Policy denied tool execution."
+        static let contextGraphDisabledError = "Tool 'query_context' is disabled because Context Graph mode is set to Disabled in Settings."
+        static let startedVerb = "Invoking"
+        static let completedVerb = "Completed"
+        static let failedVerb = "Failed"
+        static let refSummaryOpen = " [ref="
+        static let refSummaryClose = "]"
+        static let openParen = "("
+        static let closeParen = ")"
+    }
+
+    private let executorsByName: [String: any AgentToolExecuting]
+    private let orderedDefinitions: [AgentToolDefinition]
+    private let hookDispatcher: any AgentHookDispatching
+    private let mcpToolExecutor: MCPToolCallExecutor?
+    private let readCacheStore: ToolOutputReadCacheStore?
+
+    package init(
+        executors: [any AgentToolExecuting]? = nil,
+        hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
+        mcpToolExecutor: MCPToolCallExecutor? = nil,
+        subagentOrchestrator: (any SubagentOrchestrating)? = nil,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        permissionGate: (any CommandPermissionGating)? = nil,
+        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
+        sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
+        tierRouter: (any SandboxTierRouting)? = nil,
+        routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
+        shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
+        onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
+        onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
+        browserSessionRegistry: BrowserSessionRegistry? = nil,
+        allowedToolKinds: Set<AgentToolKind>? = nil,
+        readCacheStore: ToolOutputReadCacheStore? = nil
+    ) {
+        var defaultExecutors: [any AgentToolExecuting] = [
+            ReadFileToolExecutor(readCacheStore: readCacheStore),
+            WriteFileToolExecutor(readCacheStore: readCacheStore),
+            EditFileToolExecutor(readCacheStore: readCacheStore),
+            SearchCodebaseToolExecutor(),
+            RunCommandToolExecutor(
+                sandboxExecutor: sandboxExecutor,
+                permissionGate: permissionGate,
+                egressProxyEndpointProvider: egressProxyEndpointProvider,
+                tierRouter: tierRouter,
+                routingContextProvider: routingContextProvider,
+                shadowDryRunService: shadowDryRunService,
+                onShadowDeltaStaged: onShadowDeltaStaged,
+                onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
+                readCacheStore: readCacheStore
+            ),
+            QueryContextToolExecutor()
+        ]
+        if let subagentOrchestrator {
+            defaultExecutors.append(
+                DelegateSubagentToolExecutor(
+                    orchestrator: subagentOrchestrator,
+                    systemHarnessProvider: systemHarnessProvider
+                )
+            )
+        }
+        if let browserSessionRegistry {
+            defaultExecutors.append(
+                contentsOf: browserSessionRegistry.makeToolExecutors(
+                    systemHarnessProvider: systemHarnessProvider
+                )
+            )
+        }
+        let unfilteredExecutors: [any AgentToolExecuting] = executors ?? defaultExecutors
+        let resolvedExecutors: [any AgentToolExecuting]
+        if let allowedToolKinds {
+            resolvedExecutors = unfilteredExecutors.filter { allowedToolKinds.contains($0.kind) }
+        } else {
+            resolvedExecutors = unfilteredExecutors
+        }
+
+        var map: [String: any AgentToolExecuting] = [:]
+        var defs: [AgentToolDefinition] = []
+        for executor in resolvedExecutors {
+            map[executor.kind.rawValue] = executor
+            defs.append(executor.definition)
+        }
+        self.executorsByName = map
+        self.orderedDefinitions = defs
+        self.hookDispatcher = hookDispatcher
+        self.mcpToolExecutor = mcpToolExecutor
+        self.readCacheStore = readCacheStore
+    }
+
+    package var registeredDefinitions: [AgentToolDefinition] {
+        orderedDefinitions
+    }
+
+    /// Извлекает краткую сводку главного аргумента вызова инструмента для отображения и логирования.
+    package func summarizeArguments(for call: AgentToolCall) -> String {
+        guard let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) else {
+            return ""
+        }
+        if call.toolName == AgentToolTokens.delegateSubagentToolName {
+            let target = (dict[AgentToolTokens.agentParam] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let objective = (dict[AgentToolTokens.objectiveParam] as? String)?
+                .replacingOccurrences(of: AgentToolTokens.newlineString, with: AgentToolTokens.singleSpaceString)
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let combined = objective.isEmpty ? target : "\(target)\(MCPDomainTokens.summaryColonSeparator)\(objective)"
+            return String(combined.prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
+        }
+        if call.toolName == MCPDomainTokens.lazyBridgeToolName,
+           let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String,
+           let toolName = dict[MCPDomainTokens.lazyBridgeToolNameParam] as? String {
+            return String(
+                "\(serverID)\(MCPDomainTokens.summaryColonSeparator)\(toolName)"
+                    .prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength)
+            )
+        }
+        if call.toolName == AgentToolTokens.browserActToolName,
+           let action = dict[AgentToolTokens.actionParam] as? String, !action.isEmpty {
+            if let ref = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.refParam, in: dict) {
+                return String(
+                    "\(action)\(Tokens.refSummaryOpen)\(ref)\(Tokens.refSummaryClose)"
+                        .prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength)
+                )
+            }
+            return String(action.prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
+        }
+        for key in [
+            AgentToolTokens.pathParam,
+            AgentToolTokens.urlParam,
+            AgentToolTokens.queryParam,
+            AgentToolTokens.commandParam,
+            AgentToolTokens.nodeIDParam
+        ] {
+            if let value = dict[key] as? String, !value.isEmpty {
+                let singleLine = value.replacingOccurrences(
+                    of: AgentToolTokens.newlineString,
+                    with: AgentToolTokens.singleSpaceString
+                )
+                return String(singleLine.prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
+            }
+        }
+        return ""
+    }
+
+    /// Выполняет вызов инструмента с проверками `PreToolUse` / `PostToolUse` и эмиссией логов.
+    package func dispatch(
+        call: AgentToolCall,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolDispatchOutcome {
+        let summary = summarizeArguments(for: call)
+        var logs: [AgentRuntimeLogRecord] = []
+
+        let directExecutor = executorsByName[call.toolName]
+        let canExecuteViaMCP = (directExecutor == nil) && (mcpToolExecutor?.canHandle(toolName: call.toolName) == true)
+
+        guard directExecutor != nil || canExecuteViaMCP else {
+            let availableNames = orderedDefinitions.map(\.name).joined(separator: HarnessTokens.commaSeparator)
+            let errText = "\(Tokens.unknownToolPrefix)\(call.toolName)\(Tokens.availableToolsInfix)\(availableNames)\(Tokens.directToolHintSuffix)"
+            logs.append(
+                AgentRuntimeLogRecord(
+                    level: .error,
+                    actorTag: context.actorTag,
+                    message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(errText)"
+                )
+            )
+            return AgentToolDispatchOutcome(
+                result: AgentToolResult(toolCallID: call.id, toolName: call.toolName, content: errText, isError: true),
+                argumentSummary: summary,
+                emittedLogs: logs
+            )
+        }
+
+        if !context.contextGraphMode.isEnabled && call.toolName == AgentToolTokens.queryContextToolName {
+            let blockMessage = Tokens.contextGraphDisabledError
+            logs.append(
+                AgentRuntimeLogRecord(
+                    level: .warning,
+                    actorTag: context.actorTag,
+                    message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(blockMessage)"
+                )
+            )
+            return AgentToolDispatchOutcome(
+                result: AgentToolResult(
+                    toolCallID: call.id,
+                    toolName: call.toolName,
+                    content: blockMessage,
+                    isError: true
+                ),
+                argumentSummary: summary,
+                emittedLogs: logs
+            )
+        }
+
+        let prePayload = AgentHookPayload(
+            sessionID: context.sessionID,
+            actorTag: context.actorTag,
+            eventKind: .preToolUse,
+            workspaceAuthority: context.workspaceAuthority,
+            activeHookTileIDs: context.activeHookTileIDs,
+            targetRelativePath: summary.isEmpty ? call.toolName : summary
+        )
+
+        if let preDecisions = try? await hookDispatcher.dispatch(
+            payload: prePayload,
+            authority: context.workspaceAuthority,
+            customHooks: context.customHooks
+        ) {
+            for decision in preDecisions {
+                logs.append(contentsOf: decision.emittedLogs)
+            }
+            if let blocked = preDecisions.first(where: { !$0.isAllowed }) {
+                let reason = blocked.reason ?? Tokens.defaultBlockReason
+                let blockMessage = "\(Tokens.hookBlockedPrefix)\(reason)"
+                logs.append(
+                    AgentRuntimeLogRecord(
+                        level: .warning,
+                        actorTag: context.actorTag,
+                        message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(blockMessage)"
+                    )
+                )
+                return AgentToolDispatchOutcome(
+                    result: AgentToolResult(
+                        toolCallID: call.id,
+                        toolName: call.toolName,
+                        content: blockMessage,
+                        isError: true
+                    ),
+                    argumentSummary: summary,
+                    emittedLogs: logs
+                )
+            }
+        }
+
+        logs.append(
+            AgentRuntimeLogRecord(
+                level: .info,
+                actorTag: context.actorTag,
+                message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(Tokens.startedVerb)\(AgentToolTokens.singleSpaceString)\(call.toolName)\(Tokens.openParen)\(summary)\(Tokens.closeParen)"
+            )
+        )
+
+        let toolResult: AgentToolResult
+        if let directExecutor {
+            toolResult = await directExecutor.execute(
+                callID: call.id,
+                argumentsJSON: call.argumentsJSON,
+                context: context
+            )
+        } else if let mcpToolExecutor {
+            toolResult = await mcpToolExecutor.execute(
+                call: call,
+                context: context,
+                moduleKind: context.activeModuleKind,
+                isExecutionModuleActive: context.isExecutionModuleActive
+            )
+        } else {
+            toolResult = AgentToolResult(
+                toolCallID: call.id,
+                toolName: call.toolName,
+                content: Tokens.defaultBlockReason,
+                isError: true
+            )
+        }
+
+        if !toolResult.isError, let readCacheStore {
+            for modifiedPath in toolResult.modifiedRelativePaths {
+                readCacheStore.invalidateFile(sessionID: context.sessionID, relativePath: modifiedPath)
+            }
+        }
+
+        let statusVerb = toolResult.isError ? Tokens.failedVerb : Tokens.completedVerb
+        let statusLevel: AgentLogLevel = toolResult.isError ? .warning : .success
+        logs.append(
+            AgentRuntimeLogRecord(
+                level: statusLevel,
+                actorTag: context.actorTag,
+                message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(statusVerb)\(AgentToolTokens.singleSpaceString)\(call.toolName)\(Tokens.openParen)\(summary)\(Tokens.closeParen)"
+            )
+        )
+
+        let postPayload = AgentHookPayload(
+            sessionID: context.sessionID,
+            actorTag: context.actorTag,
+            eventKind: .postToolUse,
+            workspaceAuthority: context.workspaceAuthority,
+            activeHookTileIDs: context.activeHookTileIDs,
+            targetRelativePath: summary.isEmpty ? call.toolName : summary
+        )
+        if let postDecisions = try? await hookDispatcher.dispatch(
+            payload: postPayload,
+            authority: context.workspaceAuthority,
+            customHooks: context.customHooks
+        ) {
+            for decision in postDecisions {
+                logs.append(contentsOf: decision.emittedLogs)
+            }
+        }
+
+        return AgentToolDispatchOutcome(
+            result: toolResult,
+            argumentSummary: summary,
+            emittedLogs: logs
+        )
+    }
+}
