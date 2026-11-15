@@ -17,7 +17,7 @@ package enum AppStrings {
         static let languageRussianDefault = "Russian (Русский)"
 
         static let smokeTitleKey = "smoke.title"
-        static let smokeTitleDefault = "Agentic Factory — Phase 3A Smoke Harness"
+        static let smokeTitleDefault = "MCP COOP — Phase 3A Smoke Harness"
         static let smokeSubtitleKey = "smoke.subtitle"
         static let smokeSubtitleDefault = "Headless runtime, reactive stores, and hexagonal adapters verification"
         static let smokeModelsCountFormatKey = "smoke.modelsCountFormat"

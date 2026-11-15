@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+  <!-- Мелкая сетка (шаг 12px) 20% alpha -->
+  <g stroke="rgba(74, 85, 104, 0.40)" stroke-width="0.5">
+    <path d="M12 0V480 M24 0V480 M36 0V480 M48 0V480 M72 0V480 M84 0V480 M96 0V480 M108 0V480 M132 0V480 M144 0V480 M156 0V480 M168 0V480 M192 0V480 M204 0V480 M216 0V480 M228 0V480 M252 0V480 M264 0V480 M276 0V480 M288 0V480 M312 0V480 M324 0V480 M336 0V480 M348 0V480 M372 0V480 M384 0V480 M396 0V480 M408 0V480 M432 0V480 M444 0V480 M456 0V480 M468 0V480"/>
+    <path d="M0 12H480 M0 24H480 M0 36H480 M0 48H480 M0 72H480 M0 84H480 M0 96H480 M0 108H480 M0 132H480 M0 144H480 M0 156H480 M0 168H480 M0 192H480 M0.404H480 M0 216H480 M0 228H480 M0 252H480 M0 264H480 M0 276H480 M0 288H480 M0 312H480 M0 324H480 M0 336H480 M0 348H480 M0 372H480 M0 384H480 M0 396H480 M0 408H480 M0 432H480 M0 444H480 M0 456H480 M0 468H480"/>
+  </g>
+
+  <!-- Основная сетка (шаг 60px) 20% alpha -->
+  <g stroke="rgba(74, 85, 104, 0.40)" stroke-width="1.0">
+    <path d="M0 0V480 M60 0V480 M120 0V480 M180 0V480 M240 0V480 M300 0V480 M360 0V480 M420 0V480 M480 0V480"/>
+    <path d="M0 0H480 M0 60H480 M0 120H480 M0 180H480 M0 240H480 M0 300H480 M0 360H480 M0 420H480 M0 480H480"/>
+  </g>
+
+  <!-- Чертежная графика и схемы (20% alpha) -->
+  <g fill="none" stroke="rgba(74, 85, 104, 0.40)" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round">
+    <!-- СЕКЦИЯ 1: ИСХОДНЫЕ ЭЛЕМЕНТЫ (0..240, 0..240) -->
+    <path d="M16 146H52 M34 134V158 M18 146Q26 135 34 146T50 146"/>
+    <path d="M196 36H222V18Z M217 36V31H222"/>
+    <path d="M74 26L94 16 M90 15L94 16L92 20 M74 26H96 M83 26A9 9 0 0 0 81 22"/>
+    <path d="M142 198L164 186 M160 185L164 186L162 190 M142 198L162 208"/>
+    <path d="M134 96H166 M140 76V102 M141 94C148 93 156 86 162 76"/>
+    <path d="M84 184H112 M98 168V192 M88 172Q98 196 108 172"/>
+    <circle cx="42" cy="76" r="10"/>
+    <path d="M42 76L49 69 M30 76H33 M51 76H54 M42 64V67 M42 85V88"/>
+    <path d="M188 118H218V136" stroke-dasharray="2,2"/>
+    <path d="M188 136L218 118"/>
+    <path d="M18 202L36 194L42 208" stroke-dasharray="1.5,1.5"/>
+    <path d="M114 54Q122 50 128 56 M125 56L128 56L128 53"/>
+    <path d="M68 118Q62 126 70 132 M67 132L70 132L70 129"/>
+    <path d="M172 154Q180 158 176 166 M174 164L176 166L178 164"/>
+    <circle cx="26" cy="48" r="1.2"/><circle cx="118" cy="30" r="1.2"/><circle cx="176" cy="52" r="1.2"/>
+    <circle cx="88" cy="92" r="1.2"/><circle cx="226" cy="84" r="1.2"/><circle cx="22" cy="176" r="1.2"/>
+    <circle cx="128" cy="162" r="1.2"/><circle cx="204" cy="214" r="1.2"/>
+
+    <!-- СЕКЦИЯ 2: НОВЫЕ ЭЛЕМЕНТЫ (240..480, 0..240) -->
+    <path d="M256 54H296 M276 30V58 M260 54C268 54 272 34 276 34C280 34 284 54 292 54"/>
+    <path d="M270 42V54 M276 34V54 M282 42V54" stroke-dasharray="1.5,1.5"/>
+    <polygon points="410,24 424,31 424,47 410,54 396,47 396,31"/>
+    <path d="M396 31L410 38L424 31 M410 38V54"/>
+    <path d="M336 106H370 M352 90V124 M356 94Q357 104 368 105 M348 120Q347 110 338 109"/>
+    <circle cx="282" cy="144" r="10"/>
+    <path d="M282 144L289 137 M280 128L298 146"/>
+    <path d="M408 130L424 120L440 134L456 122" stroke-dasharray="2,2"/>
+    <circle cx="408" cy="130" r="1.3"/><circle cx="424" cy="120" r="1.3"/><circle cx="440" cy="134" r="1.3"/><circle cx="456" cy="122" r="1.3"/>
+    <path d="M320 194L348 180 M320 194H352 M320 194L350 187" stroke-dasharray="1.5,1.5"/>
+    <path d="M332 194A12 12 0 0 0 330 189"/>
+    <path d="M308 72Q316 68 322 74 M319 74L322 74L322 71"/>
+    <path d="M346 156Q354 160 350 168 M348 166L350 168L352 166"/>
+    <circle cx="254" cy="94" r="1.2"/><circle cx="462" cy="62" r="1.2"/><circle cx="340" cy="226" r="1.2"/>
+
+    <!-- СЕКЦИЯ 3: НОВЫЕ ЭЛЕМЕНТЫ (0..240, 240..480) -->
+    <path d="M24 294H62 M32 270V300 M34 290C42 274 52 274 58 288"/>
+    <path d="M38 282V294 M43 278V294 M48 278V294 M53 282V294" stroke-dasharray="1.5,1.5"/>
+    <polygon points="144,264 160,278 144,292 128,278"/>
+    <path d="M128 278H160 M144 264V292" stroke-dasharray="2,2"/>
+    <path d="M192 316H226 M208 304V328 M194 308Q202 308 210 316T224 324"/>
+    <path d="M78 360L98 346 M94 346L98 346L97 350 M78 360L102 364 M99 362L102 364L98 366 M78 360L120 350" stroke-dasharray="2,2"/>
+    <ellipse cx="164" cy="394" rx="16" ry="8" transform="rotate(-18 164 394)"/>
+    <path d="M146 400L182 388 M158 382L170 406" stroke-dasharray="1.5,1.5"/>
+    <path d="M42 432A3 3 0 0 1 45 435A6 6 0 0 1 39 441A9 9 0 0 1 30 432A12 12 0 0 1 42 420"/>
+    <path d="M106 312Q114 308 120 314 M117 314L120 314L120 311"/>
+    <path d="M68 408Q62 416 70 422 M67 422L70 422L70 419"/>
+    <circle cx="196" cy="254" r="1.2"/><circle cx="114" cy="442" r="1.2"/>
+
+    <!-- СЕКЦИЯ 4: НОВЫЕ ЭЛЕМЕНТЫ (240..480, 240..480) -->
+    <path d="M268 286H302 M284 268V302 M274 300C282 298 283 286 284 286C285 286 288 272 296 270"/>
+    <polygon points="396,264 410,272 410,288 396,296 382,288 382,272"/>
+    <circle cx="396" cy="280" r="10" stroke-dasharray="2,2"/>
+    <path d="M318 350H364 M324 336V364 M324 350Q329 338 334 350T344 350T354 350T362 350"/>
+    <polygon points="418,374 446,374 454,356 426,356"/>
+    <path d="M426 356V374 M426 370H430V374" stroke-dasharray="1.5,1.5"/>
+    <circle cx="282" cy="420" r="12" stroke-dasharray="3,2"/>
+    <path d="M266 420H298 M282 404V436 M282 420L294 408"/>
+    <path d="M382 442H392V434H402V426H412V418H422"/>
+    <path d="M346 298Q354 294 360 300 M357 300L360 300L360 297"/>
+    <path d="M348 412Q356 416 352 424 M350 422L352 424L354 422"/>
+    <circle cx="238" cy="456" r="1.2"/><circle cx="454" cy="444" r="1.2"/>
+  </g>
+
+  <!-- Математические формулы (20% alpha) -->
+  <g fill="rgba(74, 85, 104, 0.40)" font-family="monospace, 'Courier New', sans-serif" font-size="7.5">
+    <!-- СЕКЦИЯ 1 -->
+    <text x="14" y="24" transform="rotate(-7 14,24)">π = 3.14</text>
+    <text x="52" y="16" transform="rotate(5 52,16)">e = 2.718</text>
+    <text x="116" y="20" transform="rotate(-4 116,20)">∫ uⁿ du</text>
+    <text x="158" y="32" transform="rotate(8 158,32)">n - 1</text>
+    <text x="18" y="42" transform="rotate(4 18,42)">√(x² + y²)</text>
+    <text x="78" y="46" transform="rotate(-6 78,46)">y = Δx / Δz</text>
+    <text x="136" y="54" transform="rotate(-9 136,54)">(a + b)²</text>
+    <text x="190" y="58" transform="rotate(6 190,58)">xⁿ⁺¹</text>
+    <text x="10" y="68" transform="rotate(-5 10,68)">lim x→0</text>
+    <text x="64" y="76" transform="rotate(7 64,76)">a / sin α</text>
+    <text x="112" y="78" transform="rotate(-3 112,78)">1 / x⁻ᵃ = xᵃ</text>
+    <text x="178" y="82" transform="rotate(-8 178,82)">logₐ x</text>
+    <text x="16" y="106" transform="rotate(6 16,106)">∑ (xᵢ - μ)²</text>
+    <text x="76" y="108" transform="rotate(-5 76,108)">x ≥ 6</text>
+    <text x="114" y="114" transform="rotate(4 114,114)">f'(x) = dy/dx</text>
+    <text x="184" y="104" transform="rotate(-6 184,104)">2x + 1</text>
+    <text x="12" y="128" transform="rotate(-4 12,128)">-π/2</text>
+    <text x="56" y="126" transform="rotate(8 56,126)">π/2</text>
+    <text x="92" y="134" transform="rotate(-7 92,134)">√(n-1)/(n+5)</text>
+    <text x="162" y="144" transform="rotate(5 162,144)">sin²α + cos²α = 1</text>
+    <text x="64" y="156" transform="rotate(-6 64,156)">3a³/2 - 2b</text>
+    <text x="124" y="154" transform="rotate(7 124,154)">x/y</text>
+    <text x="194" y="168" transform="rotate(-5 194,168)">∞</text>
+    <text x="14" y="184" transform="rotate(5 14,184)">13 × 7</text>
+    <text x="54" y="188" transform="rotate(-8 54,188)">n = 1</text>
+    <text x="122" y="182" transform="rotate(4 122,182)">b / sin β</text>
+    <text x="182" y="190" transform="rotate(7 182,190)">√17</text>
+    <text x="16" y="222" transform="rotate(-6 16,222)">xₙ₊₂</text>
+    <text x="58" y="216" transform="rotate(4 58,216)">a² + b² = c²</text>
+    <text x="116" y="224" transform="rotate(-5 116,224)">eⁱᵖ + 1 = 0</text>
+    <text x="178" y="228" transform="rotate(6 178,228)">Δt → 0</text>
+
+    <!-- СЕКЦИЯ 2 -->
+    <text x="254" y="22" transform="rotate(6 254,22)">σ² = Var(X)</text>
+    <text x="312" y="18" transform="rotate(-5 312,18)">∇ × E = -∂B/∂t</text>
+    <text x="390" y="22" transform="rotate(4 390,22)">det(A - λI) = 0</text>
+    <text x="250" y="44" transform="rotate(-4 250,44)">∮ B·dl = μ₀I</text>
+    <text x="328" y="48" transform="rotate(7 328,48)">z = r(cos θ + i sin θ)</text>
+    <text x="430" y="40" transform="rotate(-6 430,40)">k = 1/R</text>
+    <text x="256" y="70" transform="rotate(5 256,70)">E = mc²</text>
+    <text x="306" y="76" transform="rotate(-7 306,76)">P(A|B) = P(B|A)P(A)/P(B)</text>
+    <text x="414" y="80" transform="rotate(6 414,80)">λ = h/p</text>
+    <text x="248" y="104" transform="rotate(-5 248,104)">tanh(x) = sinh/cosh</text>
+    <text x="334" y="112" transform="rotate(4 334,112)">d/dx [ln x] = 1/x</text>
+    <text x="408" y="106" transform="rotate(-4 408,106)">[A, B] = AB - BA</text>
+    <text x="252" y="132" transform="rotate(6 252,132)">Γ(n) = (n-1)!</text>
+    <text x="316" y="138" transform="rotate(-6 316,138)">v = ω × r</text>
+    <text x="368" y="146" transform="rotate(5 368,146)">x(t) = A cos(ωt + φ)</text>
+    <text x="254" y="166" transform="rotate(-4 254,166)">∫ e⁻ˣ² dx = √π/2</text>
+    <text x="340" y="170" transform="rotate(7 340,170)">dS ≥ dQ/T</text>
+    <text x="412" y="162" transform="rotate(-5 412,162)">F = G(m₁m₂)/r²</text>
+    <text x="258" y="196" transform="rotate(5 258,196)">H|ψ⟩ = E|ψ⟩</text>
+    <text x="320" y="202" transform="rotate(-6 320.402)">aₙ = (1/π)∫ f(x)cos(nx)</text>
+    <text x="406" y="198" transform="rotate(4 406,198)">∂²u/∂t² = c²∇²u</text>
+    <text x="250" y="226" transform="rotate(-3 250,226)">y' + P(x)y = Q(x)</text>
+    <text x="336" y="232" transform="rotate(5 336,232)">cos 2θ = cos²θ - sin²θ</text>
+    <text x="418" y="224" transform="rotate(-7 418,224)">Δx · Δp ≥ ℏ/2</text>
+
+    <!-- СЕКЦИЯ 3 -->
+    <text x="16" y="258" transform="rotate(5 16,258)">∇ · B = 0</text>
+    <text x="76" y="252" transform="rotate(-6 76,252)">i² = j² = k² = -1</text>
+    <text x="160" y="260" transform="rotate(4 160,260)">L = T - V</text>
+    <text x="18" y="280" transform="rotate(-5 18,280)">curl(grad f) = 0</text>
+    <text x="88" y="284" transform="rotate(6 88,284)">∮ F·dr = ∬ (curl F)·dS</text>
+    <text x="186" y="282" transform="rotate(-4 186,282)">s = rθ</text>
+    <text x="14" y="312" transform="rotate(4 14,312)">div(curl v) = 0</text>
+    <text x="72" y="320" transform="rotate(-7 72,320)">A = πab</text>
+    <text x="126" y="314" transform="rotate(6 126,314)">cos(α + β)</text>
+    <text x="174" y="322" transform="rotate(-5 174,322)">sinh x = (eˣ - e⁻ˣ)/2</text>
+    <text x="16" y="344" transform="rotate(-4 16,344)">d/dx [tan x] = sec²x</text>
+    <text x="96" y="348" transform="rotate(7 96,348)">λf = c</text>
+    <text x="148" y="342" transform="rotate(-6 148,342)">F = q(E + v × B)</text>
+    <text x="18" y="376" transform="rotate(6 18,376)">x = (-b ± √D)/2a</text>
+    <text x="86" y="380" transform="rotate(-5 86,380)">D = b² - 4ac</text>
+    <text x="142" y="374" transform="rotate(4 142,374)">1 + tan²θ = sec²θ</text>
+    <text x="186" y="384" transform="rotate(-7 186,384)">p = mv</text>
+    <text x="14" y="408" transform="rotate(-6 14,408)">y - y₁ = m(x - x₁)</text>
+    <text x="82" y="414" transform="rotate(5 82,414)">pV = nRT</text>
+    <text x="146" y="406" transform="rotate(-4 146,406)">w = mg</text>
+    <text x="188" y="416" transform="rotate(6 188,416)">T = 2π√(L/g)</text>
+    <text x="16" y="440" transform="rotate(4 16,440)">log(xy) = log x + log y</text>
+    <text x="98" y="446" transform="rotate(-6 98,446)">a/sin A = 2R</text>
+    <text x="156" y="438" transform="rotate(5 156,438)">E_k = ½mv²</text>
+    <text x="18" y="468" transform="rotate(-5 18,468)">f''(x) &gt; 0 (convex)</text>
+    <text x="92" y="472" transform="rotate(7 92,472)">W = ∫ F·dx</text>
+    <text x="152" y="464" transform="rotate(-4 152,464)">e = lim(1 + 1/n)ⁿ</text>
+
+    <!-- СЕКЦИЯ 4 -->
+    <text x="254" y="260" transform="rotate(-6 254,260)">∂ρ/∂t + ∇·j = 0</text>
+    <text x="330" y="254" transform="rotate(5 330,254)">R_μν - ½Rg_μν = 8πGT_μν</text>
+    <text x="424" y="262" transform="rotate(-4 424,262)">G = 6.674×10⁻¹¹</text>
+    <text x="250" y="286" transform="rotate(4 250,286)">c = 299792458 m/s</text>
+    <text x="326" y="292" transform="rotate(-7 326,292)">∇²V = -ρ/ε₀</text>
+    <text x="410" y="288" transform="rotate(6 410,288)">ℏ = h/2π</text>
+    <text x="256" y="318" transform="rotate(-5 256,318)">d/dx [aˣ] = aˣ ln a</text>
+    <text x="338" y="324" transform="rotate(6 338,324)">∮ E·dA = Q/ε₀</text>
+    <text x="416" y="316" transform="rotate(-4 416,316)">U = -GMm/r</text>
+    <text x="252" y="348" transform="rotate(5 252,348)">J_α(x) = ∑ (-1)ᵐ/...</text>
+    <text x="328" y="354" transform="rotate(-6 328,354)">a_c = v²/r</text>
+    <text x="398" y="346" transform="rotate(4 398,346)">F_f ≤ μN</text>
+    <text x="258" y="378" transform="rotate(-4 258,378)">τ = r × F</text>
+    <text x="314" y="384" transform="rotate(7 314,384)">L = Iω</text>
+    <text x="372" y="376" transform="rotate(-5 372,376)">I = ∫ r² dm</text>
+    <text x="428" y="382" transform="rotate(6 428,382)">K = ½Iω²</text>
+    <text x="250" y="412" transform="rotate(6 250,412)">Q = mcΔT</text>
+    <text x="322" y="418" transform="rotate(-5 322,418)">η = 1 - T_c/T_h</text>
+    <text x="394" y="410" transform="rotate(4 394,410)">B = μ₀nI</text>
+    <text x="256" y="442" transform="rotate(-4 256,442)">P = IV = I²R</text>
+    <text x="326" y="448" transform="rotate(7 326,448)">X_C = 1/(2πfC)</text>
+    <text x="402" y="440" transform="rotate(-6 402,440)">X_L = 2πfL</text>
+    <text x="252" y="470" transform="rotate(5 252,470)">Z = √(R² + (X_L - X_C)²)</text>
+    <text x="348" y="474" transform="rotate(-4 348,474)">f_0 = 1/(2π√LC)</text>
+    <text x="424" y="466" transform="rotate(6 424,466)">Q = ω_0 L/R</text>
+  </g>
+</svg>

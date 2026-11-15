@@ -62,10 +62,18 @@ final class RuntimeEscalationBridge {
     }
 }
 
+/// Имена переменных окружения композиционного слоя `AppComposition`.
+package enum CompositionEnvironmentTokens {
+    package static let disableKeychain = "MCP_COOP_DISABLE_KEYCHAIN"
+    static let enabledFlagNumeric = "1"
+    static let enabledFlagBoolean = "true"
+}
+
 /// Сборочный контейнер боевых сервисов Фаз 1–2 и координатор активной сессии `AgentKernel`.
 package final class RuntimeServiceGraph {
     package let homeDirectoryURL: URL
     package let profileRootURL: URL
+    package let isKeychainDisabledByEnvironment: Bool
     package let profileStore: AppProfileStore
     package let languageManager: LanguageManager
     package let llmKeychainStore: any LLMKeychainStoring
@@ -131,7 +139,11 @@ package final class RuntimeServiceGraph {
             defaultLanguage: profileStore.languageCode
         )
 
-        let sharedIsolatedKeychain = resolvedPaths.isIsolatedOverride ? InMemoryKeychainStore() : nil
+        let isKeychainDisabled = Self.isKeychainDisabled(environmentOverride: environmentOverride)
+        self.isKeychainDisabledByEnvironment = isKeychainDisabled
+        let sharedIsolatedKeychain = (resolvedPaths.isIsolatedOverride || isKeychainDisabled)
+            ? InMemoryKeychainStore()
+            : nil
         let resolvedLLMKeychain: any LLMKeychainStoring = llmKeychainStore
             ?? sharedIsolatedKeychain
             ?? MacOSKeychainService()
@@ -336,6 +348,18 @@ package final class RuntimeServiceGraph {
         )) != nil {
             activeKernelSessionID = manifest.sessionID
         }
+    }
+
+    private static func isKeychainDisabled(environmentOverride: [String: String]?) -> Bool {
+        let envMap = environmentOverride ?? ProcessInfo.processInfo.environment
+        guard let raw = envMap[CompositionEnvironmentTokens.disableKeychain]?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        else {
+            return false
+        }
+        return raw == CompositionEnvironmentTokens.enabledFlagNumeric
+            || raw == CompositionEnvironmentTokens.enabledFlagBoolean
     }
 
     private static func resolveProfileDirectories(

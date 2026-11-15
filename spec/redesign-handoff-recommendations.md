@@ -50,6 +50,18 @@
 - Таргет `AgenticFactoryApp` (папка `App/` в `.xcodeproj`) находится снаружи `Package.swift` и видит только `public`-символы из таргета **`AppComposition`**.
 - Когда новый каркас окна редизайна будет готов, добавьте зависимости `"FeatureProjects"`, `"FeatureChat"` и остальных `Feature*` в таргет `AppComposition` в [Package.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Package.swift) и замените временный [BootstrapSmokeDiagnosticsView.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Sources/AppComposition/BootstrapSmokeDiagnosticsView.swift) на боевую `public struct WorkbenchRootView: View` (использующую внутри `container.workbench` и `container.languageManager`). Сам [AppRootView.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/App/Entry/AppRootView.swift) останется на ~25 строк!
 
+### 2.4. Пользовательский бренд `MCP COOP` и параллельный запуск версий (`Xcode ⌘R` vs `Makefile`)
+- **Пользовательский бренд новой версии:** для пользователя новое приложение называется строго **`MCP COOP`** (всеми заглавными, **без** `Agentic Factory` и без `Next` — бандл `MCP COOP.app`, заголовки окон/экранов/About тоже должны использовать бренд `MCP COOP`). При этом технические имена файлов, `.xcodeproj`, схемы `AgenticFactoryApp` и пакета `AgenticFactoryKit` в коде намеренно оставлены как есть и переименовывать их не нужно.
+- **В Xcode по умолчанию (`⌘R` / `#Preview` / `⌘U`):** дефолтной схемой (`orderHint = 0`) настроена [AgenticFactoryApp.xcscheme](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory.xcodeproj/xcshareddata/xcschemes/AgenticFactoryApp.xcscheme), собирающая `MCP COOP.app` (Bundle ID `org.mcp-coop-1.mcp-coop`, с перенесённой иконкой в `App/Resources/Assets.xcassets`, стартом на весь `visibleFrame` экрана и отраслевым минимумом окна `900×600 pt` в `AppRootView.swift`) в `Debug`-режиме.
+- **Через терминал (`Makefile` / [install-release.sh](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/scripts/install-release.sh)):**
+  - `make install` / `make run` — собирает старый контур (`MCP Coop Agentic Factory.app`) в `/Applications`.
+  - `make install-new` / `make run-new` (`./scripts/install-release.sh --new --open`) — собирает Release-версию нового редизайна в `/Applications/MCP COOP.app` рядом со старой.
+
+> [!WARNING]
+> **Временный флаг отключения macOS Keychain при `⌘R` (`MCP_COOP_DISABLE_KEYCHAIN=1`):**
+> На время вёрстки редизайна в схеме [AgenticFactoryApp.xcscheme](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory.xcodeproj/xcshareddata/xcschemes/AgenticFactoryApp.xcscheme) (`Edit Scheme -> Run -> Arguments -> Environment Variables`) включена переменная **`MCP_COOP_DISABLE_KEYCHAIN=1`**, заставляющая [RuntimeServiceGraph.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph.swift) использовать `InMemoryKeychainStore` вместо системной связки ключей (чтобы при ad-hoc пересборках `CODE_SIGN_IDENTITY = "-"` macOS не спрашивала пароль Keychain на каждый релоад).
+> **Не забудьте при переходе к проверке живых LLM/MCP-запросов в Xcode:** снять галочку `MCP_COOP_DISABLE_KEYCHAIN` в схеме (и при необходимости выставить постоянный `Apple Development` сертификат подписи вместо `"-"`, чтобы Keychain доверял пересборкам без пароля). В Release-сборке `make run-new` этот флаг не выставлен и работает боевой `MacOSKeychainService`.
+
 ---
 
 ## 3. Рекомендуемая дорожная карта оставшихся работ (`3` этапа)

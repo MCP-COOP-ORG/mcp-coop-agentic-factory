@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>MCP Coop: Agentic Factory (Next)</string>
+	<string>MCP COOP</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconFile</key>
@@ -22,7 +22,7 @@
 		<string>ru</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>MCP Coop: Agentic Factory (Next)</string>
+	<string>MCP COOP</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
@@ -34,6 +34,6 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>MCP Coop: Agentic Factory uses the microphone to transcribe your voice into agent prompts on-device.</string>
+	<string>MCP COOP uses the microphone to transcribe your voice into agent prompts on-device.</string>
 </dict>
 </plist>

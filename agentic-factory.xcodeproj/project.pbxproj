@@ -27,7 +27,7 @@
 		5CB694223092532B00D8AEB6 /* MCP Coop Agentic Factory.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MCP Coop Agentic Factory.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CB694333092532C00D8AEB6 /* agentic-factoryTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "agentic-factoryTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CB6943D3092532C00D8AEB6 /* agentic-factoryUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "agentic-factoryUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
-		AF0000000000000000000003 /* MCP Coop Agentic Factory Next.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MCP Coop Agentic Factory Next.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF0000000000000000000003 /* MCP COOP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MCP COOP.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -130,7 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				5CB694223092532B00D8AEB6 /* MCP Coop Agentic Factory.app */,
-				AF0000000000000000000003 /* MCP Coop Agentic Factory Next.app */,
+				AF0000000000000000000003 /* MCP COOP.app */,
 				5CB694333092532C00D8AEB6 /* agentic-factoryTests.xctest */,
 				5CB6943D3092532C00D8AEB6 /* agentic-factoryUITests.xctest */,
 			);
@@ -223,7 +223,7 @@
 				AF0000000000000000000002 /* AgenticFactoryKit */,
 			);
 			productName = AgenticFactoryApp;
-			productReference = AF0000000000000000000003 /* MCP Coop Agentic Factory Next.app */;
+			productReference = AF0000000000000000000003 /* MCP COOP.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -698,6 +698,8 @@
 		AF000000000000000000000C /* Debug configuration for PBXNativeTarget "AgenticFactoryApp" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -709,13 +711,13 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "App/Resources/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "MCP Coop: Agentic Factory (Next)";
+				INFOPLIST_KEY_CFBundleDisplayName = "MCP COOP";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.agentic-factory.next";
-				PRODUCT_NAME = "MCP Coop Agentic Factory Next";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.mcp-coop";
+				PRODUCT_NAME = "MCP COOP";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -730,6 +732,8 @@
 		AF000000000000000000000D /* Release configuration for PBXNativeTarget "AgenticFactoryApp" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -741,13 +745,13 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "App/Resources/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "MCP Coop: Agentic Factory (Next)";
+				INFOPLIST_KEY_CFBundleDisplayName = "MCP COOP";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.agentic-factory.next";
-				PRODUCT_NAME = "MCP Coop Agentic Factory Next";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.mcp-coop";
+				PRODUCT_NAME = "MCP COOP";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

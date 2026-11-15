@@ -12,6 +12,7 @@ public import SwiftUI
 public struct BootstrapSmokeDiagnosticsView: View {
     private enum LayoutTokens {
         static let outerPadding: CGFloat = 24
+        static let cardMaxWidth: CGFloat = 720
         static let cardPadding: CGFloat = 20
         static let sectionSpacing: CGFloat = 16
         static let itemSpacing: CGFloat = 10
@@ -131,7 +132,9 @@ public struct BootstrapSmokeDiagnosticsView: View {
             RoundedRectangle(cornerRadius: LayoutTokens.cardCornerRadius)
                 .strokeBorder(.primary.opacity(LayoutTokens.strokeOpacity))
         )
+        .frame(maxWidth: LayoutTokens.cardMaxWidth)
         .padding(LayoutTokens.outerPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.locale, manager.activeLocale)
         .accessibilityIdentifier(AppAccessibilityIDs.Smoke.rootContainer)
     }
