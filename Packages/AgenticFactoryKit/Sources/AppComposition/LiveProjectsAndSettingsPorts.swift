@@ -1,0 +1,270 @@
+// ABOUTME: AppComposition/LiveProjectsAndSettingsPorts.swift
+// ROLE: Боевые адаптеры SettingsActionPort и ProjectsActionPort поверх AppProfileStore, Keychain и SessionCatalogService.
+// BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и прямое хранение состояния вне сервисов.
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+
+import DesignSystem
+import Domain
+import EngineRuntime
+import EngineSandbox
+import Foundation
+import PlatformServices
+package import PresentationState
+
+/// Слабая ссылка на `WorkbenchStateContainer`, устраняющая циклическую зависимость при сборке портов.
+package final class WorkbenchCoordinatorBox {
+    package weak var workbench: WorkbenchStateContainer?
+
+    package init() {}
+
+    func resolveManifest(
+        using services: RuntimeServiceGraph,
+        sessionID: UUID
+    ) async -> AgentSessionManifest? {
+        await services.resolveManifest(
+            for: sessionID,
+            fallbackSessions: workbench?.projects.sessions ?? []
+        )
+    }
+
+    func resolveAuthority(
+        using services: RuntimeServiceGraph,
+        sessionID: UUID?
+    ) async -> WorkspaceAuthority? {
+        await services.resolveAuthority(
+            for: sessionID,
+            fallbackSessions: workbench?.projects.sessions ?? []
+        )
+    }
+
+    func requireAuthority(
+        using services: RuntimeServiceGraph,
+        sessionID: UUID
+    ) async throws -> WorkspaceAuthority {
+        guard let manifest = await resolveManifest(using: services, sessionID: sessionID) else {
+            throw LiveCompositionError.sessionNotFound(sessionID)
+        }
+        return manifest.authority
+    }
+}
+
+/// Фабрики боевых адаптеров настроек профиля и каталога проектов/сессий.
+package enum LiveProjectsAndSettingsPorts {
+    package static func makeSettingsPort(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> SettingsActionPort {
+        SettingsActionPort(
+            loadSettings: {
+                let profile = services.profileStore
+                services.languageManager.currentLanguage = profile.languageCode
+
+                let installedIDEs = services.workspaceSystem.detectInstalledIDEs()
+                let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
+                    ?? LLMModelCatalogConfiguration()
+
+                var configuredIDs: Set<UUID> = []
+                for model in modelCatalog.models {
+                    if let key = try? services.llmKeychainStore.loadAPIKey(forModelID: model.id),
+                       !key.isEmpty {
+                        configuredIDs.insert(model.id)
+                    }
+                }
+
+                return SettingsSnapshot(
+                    themeMode: profile.themeMode,
+                    languageCode: profile.languageCode,
+                    engineeringMode: profile.engineeringMode,
+                    contextGraphMode: profile.contextGraphMode,
+                    apiRateLimitMode: profile.apiRateLimitMode,
+                    sandboxRoutingPolicy: profile.sandboxRoutingPolicy,
+                    autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
+                    externalIDE: profile.externalIDE,
+                    installedIDEs: installedIDEs,
+                    modelCatalog: modelCatalog,
+                    configuredAPIKeyModelIDs: configuredIDs
+                )
+            },
+            saveThemeMode: { mode in
+                services.profileStore.themeMode = mode
+            },
+            saveLanguageCode: { code in
+                services.profileStore.languageCode = code
+                services.languageManager.currentLanguage = code
+            },
+            saveEngineeringMode: { mode in
+                services.profileStore.engineeringMode = mode
+            },
+            saveContextGraphMode: { mode in
+                services.profileStore.contextGraphMode = mode
+            },
+            saveAPIRateLimitMode: { mode in
+                services.profileStore.apiRateLimitMode = mode
+            },
+            saveSandboxRoutingPolicy: { policy in
+                services.profileStore.sandboxRoutingPolicy = policy
+            },
+            saveAutoCleanScratch: { isEnabled in
+                services.profileStore.autoCleanEmptyScratchSessions = isEnabled
+            },
+            saveExternalIDE: { selection in
+                services.profileStore.externalIDE = selection
+            },
+            detectInstalledIDEs: {
+                services.workspaceSystem.detectInstalledIDEs()
+            },
+            pickCustomIDE: {
+                services.workspaceSystem.pickExternalIDEApplication()
+            },
+            saveModelCatalog: { catalog in
+                try services.modelCatalogStore.saveCatalogConfiguration(catalog)
+                if let activeSessionID = coordinator.workbench?.orchestration.activeSessionID {
+                    await coordinator.workbench?.orchestration.loadOrchestration(for: activeSessionID)
+                }
+            },
+            saveAPIKey: { modelID, apiKey in
+                try services.llmKeychainStore.saveAPIKey(apiKey, forModelID: modelID)
+            },
+            deleteAPIKey: { modelID in
+                try services.llmKeychainStore.deleteAPIKey(forModelID: modelID)
+            },
+            hasAPIKey: { modelID in
+                guard let stored = try? services.llmKeychainStore.loadAPIKey(forModelID: modelID) else {
+                    return false
+                }
+                return !stored.isEmpty
+            }
+        )
+    }
+
+    package static func makeProjectsPort(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> ProjectsActionPort {
+        ProjectsActionPort(
+            loadCatalog: {
+                let projects = try services.catalogService.loadAllProjects()
+                let sessions = try await services.catalogService.loadAllSessionManifests()
+                return ProjectsCatalogSnapshot(projects: projects, sessions: sessions)
+            },
+            pickAndAddProject: {
+                guard let selectedURL = services.workspaceSystem.pickProjectDirectory() else {
+                    return nil
+                }
+                return try services.catalogService.registerOrUpdateProject(at: selectedURL)
+            },
+            addProjectAtURL: { directoryURL in
+                try services.catalogService.registerOrUpdateProject(at: directoryURL)
+            },
+            removeProject: { projectID in
+                try services.catalogService.deleteProjectConfig(id: projectID)
+            },
+            setProjectTrusted: { projectID, isTrusted in
+                guard let updated = try services.catalogService.setProjectTrust(
+                    projectID: projectID,
+                    isTrusted: isTrusted
+                ) else {
+                    throw LiveCompositionError.projectNotFound(projectID)
+                }
+                if coordinator.workbench?.projects.selectedSession?.projectID == projectID {
+                    _ = try? await services.kernel.setActiveWorkspaceTrust(isTrusted)
+                }
+                return updated
+            },
+            createProjectSession: { projectID in
+                guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
+                    throw LiveCompositionError.projectNotFound(projectID)
+                }
+                let manifest = try await services.catalogService.createProjectSession(for: project)
+                await services.activateSessionInKernel(manifest)
+                services.profileStore.lastActiveSessionID = manifest.sessionID
+                return manifest
+            },
+            createScratchSession: {
+                let manifest = try await services.catalogService.createScratchSession()
+                await services.activateSessionInKernel(manifest)
+                services.profileStore.lastActiveSessionID = manifest.sessionID
+                return manifest
+            },
+            renameSession: { sessionID, newTitle in
+                try await mutateManifest(services: services, sessionID: sessionID) { manifest in
+                    manifest.title = newTitle
+                    manifest.isCustomTitle = true
+                    manifest.updatedAt = Date()
+                }
+            },
+            setSessionPinned: { sessionID, isPinned in
+                try await mutateManifest(services: services, sessionID: sessionID) { manifest in
+                    manifest.isPinned = isPinned
+                    manifest.updatedAt = Date()
+                }
+            },
+            setSessionArchived: { sessionID, isArchived in
+                try await mutateManifest(services: services, sessionID: sessionID) { manifest in
+                    manifest.isArchived = isArchived
+                    manifest.updatedAt = Date()
+                }
+            },
+            markSessionRead: { sessionID, isUnread in
+                try await mutateManifest(services: services, sessionID: sessionID) { manifest in
+                    manifest.isUnread = isUnread
+                }
+            },
+            deleteSession: { sessionID in
+                if services.activeKernelSessionID == sessionID {
+                    try await services.kernel.deleteSession(sessionID: sessionID)
+                    services.activeKernelSessionID = nil
+                } else {
+                    try await services.catalogService.deleteSessionFromDisk(sessionID: sessionID)
+                }
+                if services.profileStore.lastActiveSessionID == sessionID {
+                    services.profileStore.lastActiveSessionID = nil
+                }
+            },
+            promoteScratchToProject: { sessionID, projectID in
+                guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
+                    throw LiveCompositionError.projectNotFound(projectID)
+                }
+                let promoted: AgentSessionManifest?
+                if services.activeKernelSessionID == sessionID {
+                    promoted = try await services.kernel.promoteSessionToProject(
+                        sessionID: sessionID,
+                        targetProject: project
+                    )
+                } else {
+                    promoted = try await services.catalogService.promoteStoredSessionToProject(
+                        sessionID: sessionID,
+                        targetProject: project
+                    )
+                }
+                guard let promoted else {
+                    throw LiveCompositionError.sessionNotFound(sessionID)
+                }
+                return promoted
+            }
+        )
+    }
+
+    private static func mutateManifest(
+        services: RuntimeServiceGraph,
+        sessionID: UUID,
+        mutate: @escaping @Sendable (inout AgentSessionManifest) -> Void
+    ) async throws -> AgentSessionManifest {
+        let updated: AgentSessionManifest?
+        if services.activeKernelSessionID == sessionID {
+            updated = try await services.kernel.updateSessionManifest(
+                sessionID: sessionID,
+                mutate: mutate
+            )
+        } else {
+            updated = try await services.catalogService.updateSessionManifest(
+                sessionID: sessionID,
+                mutate: mutate
+            )
+        }
+        guard let updated else {
+            throw LiveCompositionError.sessionNotFound(sessionID)
+        }
+        return updated
+    }
+}

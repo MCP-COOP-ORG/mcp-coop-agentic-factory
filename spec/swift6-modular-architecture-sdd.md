@@ -457,18 +457,23 @@ struct AppRootView: View {
   5. Подключаем модульные тесты ядра в `Tests/Engine*Tests`.
 - **Критерий готовности фазы:** 100% агентного бэкенда компилируется и проходит тесты в `AgenticFactoryKit` полностью автономно в режиме Swift 6 (`nonisolated`), пока старое приложение продолжает работать рядом без единого изменения.
 
-### Фаза 3. Создание новой `DesignSystem` и `#Preview` Storybook с чистого листа (Старт редизайна)
+### ✅ Фаза 3A. Невизуальное ядро `DesignSystem`, реактивные сторы `PresentationState` и боевые адаптеры `AppComposition` *(Выполнено, детальная спека: [phase-3a-state-and-adapters-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3a-state-and-adapters-sdd.md))*
+- **Что сделано до старта визуального редизайна (нулевой перерасход на старую вёрстку):**
+  1. В `DesignSystem` перенесён словарь `Localizable.xcstrings` (`Bundle.module`, `556` ключей `en`/`ru`), реализован `LanguageManager`, модульная `SRP`-нарезка доменных `AppStrings+*`, базовый `AppAccessibilityIDs` и `AppShortcutsAndFocus`.
+  2. В `PresentationState` собраны `8` независимых `@Observable`-сторов (`ModalRouter`, `SettingsStore`, `ProjectsStore`, `ChatSessionStore`, изолированный `PromptComposerStore`, `OrchestrationStore`, `SourceControlStore`, `DiagnosticsStore`) на `Struct Witnesses` (`*ActionPort`) с готовыми `.previewMock` и реестром `WorkbenchStateContainer`.
+  3. В новом таргете `AppComposition` внутри `AgenticFactoryKit` сшиты боевые гексагональные адаптеры ко всем фасадам Фазы 2 и `AgentEventBus` (`0` перекрасок `package -> public` в ядре), а параллельная схема `AgenticFactoryApp` выводит живой диагностический `BootstrapSmokeDiagnosticsView` (`248/248` тестов пакета зелёные, `0 warnings`).
+
+### Фаза 3B. Создание визуальной `DesignSystem` и `#Preview` Storybook с чистого листа (Старт редизайна)
 - **Что делаем:**
-  1. Переносим и обновляем токены, локализацию (`Localizable.xcstrings` в `Bundle.module`) и `AccessibilityIDs` в таргет `DesignSystem` (`.defaultIsolation(MainActor.self)`).
-  2. Вместо переноса старых разнородных вьюшек проектируем с чистого листа под новый дизайн 12–15 атомов (`Primitives/` на `.plain`-стилях без системной мишуры macOS), молекул (`Patterns/`: `DSTreeRow`, `DSInfoTile`, единый `DSBanner`, `DSPopover`), капсул `AppKitBridges/` и слотовый каркас `WorkbenchShell` (`Shell/`).
+  1. Проектируем визуальные токены палитр, типографики, сетки отступов и иконок в `DesignSystem/Tokens/` (`.defaultIsolation(MainActor.self)`).
+  2. Вместо переноса старых разнородных вьюшек создаём с чистого листа под новый дизайн 12–15 атомов (`Primitives/` на `.plain`-стилях без системной мишуры macOS), молекул (`Patterns/`: `DSTreeRow`, `DSInfoTile`, единый `DSBanner`, `DSPopover`), капсул `AppKitBridges/` и слотовый каркас `WorkbenchShell` (`Shell/`).
   3. Собираем интерактивную витрину `DesignSystemGalleryPreview.swift` и утверждаем визуальный стиль редизайна в Light и Dark темах.
 - **Критерий готовности фазы:** `#Preview` витрины открывается мгновенно (<1 сек); тесты `DesignSystemTests` подтверждают полноту палитр и 100% паритет переводов `en`/`ru`.
 
-### Фаза 4. Сборка `PresentationState`, `AppBootstrapper` и новых виджетов `Feature*` в параллельном `App`
+### Фаза 4. Сборка новых виджетов `Feature*` в параллельном `App` поверх готовых сторов и адаптеров
 - **Что делаем:**
-  1. Реализуем в `PresentationState` реактивные `@Observable`-сторы и `ModalRouter` (включая `.previewMock`-фабрики для мгновенной вёрстки экранов).
-  2. Пишем `App/Composition/AppBootstrapper.swift`, связывающий живой `EngineRuntime` со сторами `PresentationState` в чистом Swift-коде (мы вообще **не трогаем и не чиним** старый 764-строчный `ContentView.swift`).
-  3. Собираем независимые смысловые виджеты нового интерфейса (`FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal` с `SwiftTerm`, `FeatureSourceControl` с `STTextView`, `FeatureDiagnostics`, `FeatureSettings`) и компонуем их в ячейках `WorkbenchShell` внутри `App/Entry/AppRootView.swift` (~35 строк).
+  1. Поверх уже готовых и протестированных на Фазе 3A сторов `PresentationState` (`.previewMock`) и боевых адаптеров `AppComposition` собираем независимые смысловые виджеты нового интерфейса (`FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal` с `SwiftTerm`, `FeatureSourceControl` с `STTextView`, `FeatureDiagnostics`, `FeatureSettings`).
+  2. Компонуем новые виджеты в ячейках `WorkbenchShell` внутри `App/Entry/AppRootView.swift` (~35 строк), вообще **не трогая и не чиня** старый 764-строчный `ContentView.swift`.
 - **Критерий готовности фазы:** новый таргет `App` запускается как полноценное приложение с новым дизайном — старую и новую версии можно открыть на Mac одновременно бок о бок и сверить все рабочие сценарии.
 
 ### Фаза 5. Атомарное переключение точки входа (`Cutover`) и удаление старого монолита

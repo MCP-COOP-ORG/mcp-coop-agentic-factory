@@ -1,0 +1,248 @@
+// ABOUTME: PresentationState/SourceControlStore.swift
+// ROLE: Реактивный @Observable стор изменений рабочего дерева Git, мультифайловых диффов и Shadow dry-run.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и выполнение команд оболочки вне SourceControlActionPort.
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+
+package import Domain
+package import Foundation
+import Observation
+
+/// Реактивное хранилище Git-изменений, дерева директорий, открытого документа диффа и спекулятивного dry-run.
+@Observable
+package final class SourceControlStore {
+    package private(set) var activeSessionID: UUID?
+    package private(set) var changedFiles: [AgentChangedFileItem]
+    package var selectedChangeKindFilter: AgentChangeKind?
+    package private(set) var unpushedCommits: [AgentUnpushedCommitItem]
+    package private(set) var branchName: String?
+    package private(set) var isolationMode: WorkspaceIsolationMode
+    package private(set) var isGitRepository: Bool
+    package private(set) var activeDiffDocument: AgentFileDiffDocument?
+    package private(set) var shadowDryRunOutcome: ShadowDryRunOutcome?
+    package private(set) var isBusy: Bool = false
+    package private(set) var lastErrorMessage: String?
+
+    @ObservationIgnored private let port: SourceControlActionPort
+
+    package init(
+        activeSessionID: UUID? = nil,
+        initialSnapshot: SourceControlSnapshot = .empty,
+        activeDiffDocument: AgentFileDiffDocument? = nil,
+        shadowDryRunOutcome: ShadowDryRunOutcome? = nil,
+        port: SourceControlActionPort = .noop
+    ) {
+        self.activeSessionID = activeSessionID
+        self.changedFiles = AgentChangedFileItem.sortDeterministically(initialSnapshot.changedFiles)
+        self.unpushedCommits = initialSnapshot.unpushedCommits
+        self.branchName = initialSnapshot.branchName
+        self.isolationMode = initialSnapshot.isolationMode
+        self.isGitRepository = initialSnapshot.isGitRepository
+        self.activeDiffDocument = activeDiffDocument
+        self.shadowDryRunOutcome = shadowDryRunOutcome
+        self.port = port
+    }
+
+    // MARK: - Вычисляемые проекции дерева изменений
+
+    package var filteredChangedFiles: [AgentChangedFileItem] {
+        guard let filter = selectedChangeKindFilter else {
+            return changedFiles
+        }
+        return changedFiles.filter { $0.kind == filter }
+    }
+
+    package var directoryTree: [AgentChangeDirectoryTreeNode] {
+        AgentChangeDirectoryTreeNode.buildTree(from: filteredChangedFiles)
+    }
+
+    package var totalAddedLines: Int {
+        filteredChangedFiles.reduce(0) { $0 + $1.addedLines }
+    }
+
+    package var totalDeletedLines: Int {
+        filteredChangedFiles.reduce(0) { $0 + $1.deletedLines }
+    }
+
+    // MARK: - Синхронные мутации и приёмники событий
+
+    package func applySnapshot(_ snapshot: SourceControlSnapshot) {
+        changedFiles = AgentChangedFileItem.sortDeterministically(snapshot.changedFiles)
+        unpushedCommits = snapshot.unpushedCommits
+        branchName = snapshot.branchName
+        isolationMode = snapshot.isolationMode
+        isGitRepository = snapshot.isGitRepository
+    }
+
+    package func upsertChangedFile(_ candidate: AgentChangedFileItem) {
+        var updated = changedFiles
+        _ = updated.upsertRuntimeItem(candidate)
+        changedFiles = AgentChangedFileItem.sortDeterministically(updated)
+    }
+
+    package func expandCollapsedDiffRange(id rangeID: UUID) {
+        guard let activeDiffDocument else { return }
+        self.activeDiffDocument = activeDiffDocument.expandingCollapsedRange(id: rangeID)
+    }
+
+    package func closeActiveDiff() {
+        activeDiffDocument = nil
+    }
+
+    package func clearActiveSession() {
+        activeSessionID = nil
+        activeDiffDocument = nil
+        shadowDryRunOutcome = nil
+        lastErrorMessage = nil
+        applySnapshot(.empty)
+    }
+
+    package func dismissError() {
+        lastErrorMessage = nil
+    }
+
+    // MARK: - Асинхронные операции через порт
+
+    package func scanChanges(sessionID: UUID? = nil) async {
+        guard let targetSessionID = sessionID ?? activeSessionID else { return }
+        activeSessionID = targetSessionID
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.scanChanges(targetSessionID)
+            applySnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func loadFileDiff(for fileItem: AgentChangedFileItem) async {
+        guard let activeSessionID else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            activeDiffDocument = try await port.loadFileDiff(activeSessionID, fileItem)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func revertFile(_ fileItem: AgentChangedFileItem) async {
+        guard let activeSessionID else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.revertFile(activeSessionID, fileItem)
+            applySnapshot(snapshot)
+            if activeDiffDocument?.fileItem.runtimeIdentityKey == fileItem.runtimeIdentityKey {
+                activeDiffDocument = nil
+            }
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func revertAllChanges() async {
+        guard let activeSessionID else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.revertAllChanges(activeSessionID)
+            applySnapshot(snapshot)
+            activeDiffDocument = nil
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func switchIsolationMode(_ mode: WorkspaceIsolationMode) async {
+        guard let activeSessionID else {
+            isolationMode = mode
+            return
+        }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.switchIsolationMode(activeSessionID, mode)
+            applySnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func pushCurrentBranch() async {
+        guard let activeSessionID else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.pushCurrentBranch(activeSessionID)
+            applySnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func runShadowDryRun(commandLine: String) async {
+        guard let activeSessionID else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            shadowDryRunOutcome = try await port.runShadowDryRun(activeSessionID, commandLine)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func applyShadowDryRun() async {
+        guard let activeSessionID, let outcome = shadowDryRunOutcome else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.applyShadowDryRun(activeSessionID, outcome.delta.id)
+            shadowDryRunOutcome = nil
+            applySnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func discardShadowDryRun() async {
+        guard let activeSessionID, let outcome = shadowDryRunOutcome else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            try await port.discardShadowDryRun(activeSessionID, outcome.delta.id)
+            shadowDryRunOutcome = nil
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Фабрика превью
+
+    package static func previewMock() -> SourceControlStore {
+        SourceControlStore(
+            activeSessionID: PresentationPreviewSeeds.projectSessionID,
+            initialSnapshot: .previewSample,
+            activeDiffDocument: PresentationPreviewSeeds.sampleDiffDocument,
+            port: .previewMock
+        )
+    }
+}

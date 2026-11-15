@@ -1,0 +1,380 @@
+// ABOUTME: AppComposition/LiveChatAndComposerPorts.swift
+// ROLE: Боевые адаптеры ChatSessionActionPort и PromptComposerActionPort поверх AgentKernel и RuntimeTurnOrchestrator.
+// BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые мутации состояния вне @MainActor.
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+
+import DesignSystem
+import Domain
+import EngineRuntime
+import EngineSandbox
+import Foundation
+import PlatformServices
+package import PresentationState
+import SystemHarness
+
+/// Фабрики боевых адаптеров диалогового таймлайна, потоковых ходов и композитора промпта.
+package enum LiveChatAndComposerPorts {
+    private enum Tokens {
+        static let compactSlashPrefix = "/compact"
+        static let compactSlashSpace = " "
+        static let grillReplySeparator = "\n\n"
+    }
+
+    package static func makeChatSessionPort(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> ChatSessionActionPort {
+        ChatSessionActionPort(
+            loadTimeline: { sessionID, actorTag in
+                try await buildTimelineSnapshot(
+                    services: services,
+                    coordinator: coordinator,
+                    sessionID: sessionID,
+                    actorTag: actorTag
+                )
+            },
+            submitTurn: { sessionID, submission in
+                try await executeLiveTurn(
+                    services: services,
+                    coordinator: coordinator,
+                    sessionID: sessionID,
+                    submission: submission
+                )
+            },
+            cancelTurn: { sessionID in
+                services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
+                await services.kernel.cancelAllActiveTurnExecutions()
+            },
+            rollbackToUserPrompt: { sessionID, userEventID, actorTag, revertFileChanges in
+                if let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) {
+                    await services.activateSessionInKernel(manifest)
+                }
+                try await services.kernel.rollbackToUserPrompt(
+                    eventID: userEventID,
+                    actorTag: actorTag,
+                    revertFileChanges: revertFileChanges
+                )
+                return try await buildTimelineSnapshot(
+                    services: services,
+                    coordinator: coordinator,
+                    sessionID: sessionID,
+                    actorTag: actorTag
+                )
+            },
+            submitGrillAnswers: { sessionID, actorTag, selectedOptionID, customAnswer in
+                let currentMessages = coordinator.workbench?.chatSession.messages ?? []
+                if let lastAgentMessage = currentMessages.last(where: { $0.grillQuestionPayload != nil }) {
+                    try? await services.catalogService.updateSelectedGrillOption(
+                        sessionID: sessionID,
+                        actorTag: actorTag,
+                        messageID: lastAgentMessage.id,
+                        selectedOptionID: selectedOptionID
+                    )
+                }
+
+                let optionLabel = coordinator.workbench?.chatSession.pendingGrillPayload?.options
+                    .first(where: { $0.id == selectedOptionID })?.title ?? selectedOptionID
+                let extra = customAnswer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let composedReply = extra.isEmpty
+                    ? optionLabel
+                    : optionLabel + Tokens.grillReplySeparator + extra
+
+                return try await executeLiveTurn(
+                    services: services,
+                    coordinator: coordinator,
+                    sessionID: sessionID,
+                    submission: PromptTurnSubmission(prompt: composedReply, actorTag: actorTag)
+                )
+            },
+            acceptLearnProposal: { sessionID, proposal in
+                let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID)
+                let targetScope: HarnessScope = manifest?.projectID != nil ? .local : .global
+                let outcome = try await services.slashAndMentionService.persistLearnProposal(
+                    proposal,
+                    targetScope: targetScope,
+                    workspaceAuthority: manifest?.authority,
+                    kernel: services.kernel
+                )
+                await coordinator.workbench?.orchestration.loadOrchestration(for: sessionID)
+                return outcome.writeResult.writtenFileURL
+            },
+            compactSession: { sessionID, actorTag, focusInstruction in
+                let focus = focusInstruction?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let rawCommand = focus.isEmpty
+                    ? Tokens.compactSlashPrefix
+                    : Tokens.compactSlashPrefix + Tokens.compactSlashSpace + focus
+                return try await runCompactionCommand(
+                    services: services,
+                    coordinator: coordinator,
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    rawPrompt: rawCommand
+                )
+            }
+        )
+    }
+
+    package static func makePromptComposerPort(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> PromptComposerActionPort {
+        PromptComposerActionPort(
+            loadAutocompleteCatalogs: { sessionID in
+                let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
+                let harnessCatalog = services.harnessScanner.scanHarness(
+                    workspaceAuthority: authority,
+                    homeDirectoryURL: services.homeDirectoryURL
+                )
+                let disabledIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
+                let slashCommands = services.slashAndMentionService.availableSlashCommands(
+                    harnessCatalog: harnessCatalog,
+                    disabledHarnessIDs: disabledIDs
+                )
+                let contextGraph = coordinator.workbench?.orchestration.contextGraph
+                    ?? services.contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
+                let mcpResources = (coordinator.workbench?.orchestration.mcpSnapshotsByServerID ?? [:])
+                    .values
+                    .flatMap(\.discoveredResources)
+
+                let catalogInput = AtMentionCatalogInput(
+                    workspaceAuthority: authority,
+                    contextGraphMode: services.profileStore.contextGraphMode,
+                    contextGraphSnapshot: contextGraph,
+                    changedFiles: coordinator.workbench?.sourceControl.changedFiles ?? [],
+                    unpushedCommits: coordinator.workbench?.sourceControl.unpushedCommits ?? [],
+                    sessionArtifacts: coordinator.workbench?.diagnostics.artifacts ?? [],
+                    mcpResources: mcpResources,
+                    squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
+                )
+                let mentionSnapshot = services.slashAndMentionService.buildAtMentionCatalog(input: catalogInput)
+                return PromptAutocompleteCatalogs(
+                    slashCommands: slashCommands,
+                    atMentions: mentionSnapshot.allCandidates
+                )
+            },
+            pickAttachmentFiles: { mode in
+                services.workspaceSystem.pickContextFiles(mode: mode).map { fileURL in
+                    let byteCount = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    return ComposerAttachmentDraft(fileURL: fileURL, mode: mode, byteCount: byteCount)
+                }
+            },
+            startVoiceRecording: { onSegment in
+                services.activeVoiceTranscriptionTask?.cancel()
+                let stream = services.speechService.startTranscribing(
+                    preferredLocale: services.languageManager.activeLocale,
+                    contextualStrings: []
+                )
+                services.activeVoiceTranscriptionTask = Task {
+                    do {
+                        for try await segment in stream {
+                            guard !Task.isCancelled else { break }
+                            onSegment(segment)
+                        }
+                    } catch {
+                        // Остановка микрофонного потока управляется SpeechAnalyzerService.
+                    }
+                }
+            },
+            stopVoiceRecording: {
+                services.activeVoiceTranscriptionTask?.cancel()
+                services.activeVoiceTranscriptionTask = nil
+                await services.speechService.stopTranscribing()
+            }
+        )
+    }
+
+    // MARK: - Приватная оркестрация живого хода и компактизации
+
+    private static func buildTimelineSnapshot(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async throws -> ChatTimelineSnapshot {
+        let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID)
+        if let manifest {
+            await services.activateSessionInKernel(manifest)
+        }
+        let histories = try await services.catalogService.loadConversationHistory(
+            sessionID: sessionID,
+            agents: [actorTag]
+        )
+        let messages = histories[actorTag] ?? []
+        let events = try await services.sessionEventStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        let stickyMode = services.slashAndMentionService.recomputeStickyMode(from: messages)
+        return ChatTimelineSnapshot(
+            manifest: manifest,
+            messages: messages,
+            events: events,
+            activeStickyMode: stickyMode
+        )
+    }
+
+    private static func executeLiveTurn(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID,
+        submission: PromptTurnSubmission
+    ) async throws -> ChatTimelineSnapshot {
+        guard let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) else {
+            throw LiveCompositionError.sessionNotFound(sessionID)
+        }
+        await services.activateSessionInKernel(manifest)
+
+        let ingestedAttachments = submission.attachmentURLs.isEmpty
+            ? []
+            : (try await services.kernel.attachContextFiles(
+                submission.attachmentURLs,
+                actorTag: submission.actorTag
+            )).acceptedArtifacts
+
+        let harnessCatalog = coordinator.workbench?.orchestration.harnessCatalog
+            ?? services.harnessScanner.scanHarness(
+                workspaceAuthority: manifest.authority,
+                homeDirectoryURL: services.homeDirectoryURL
+            )
+        let disabledHarnessIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
+        let currentSticky = coordinator.workbench?.chatSession.activeStickyMode
+        let parsedSlash = submission.invokedSlashCommand ?? services.slashAndMentionService.parseSlashInput(
+            prompt: submission.prompt,
+            harnessCatalog: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            activeStickyMode: currentSticky
+        )
+
+        if parsedSlash.explicitDescriptor?.source == .systemHarness(.compact) {
+            return try await runCompactionCommand(
+                services: services,
+                coordinator: coordinator,
+                sessionID: sessionID,
+                actorTag: submission.actorTag,
+                rawPrompt: submission.prompt
+            )
+        }
+
+        let agentCatalog = (try? services.agentCatalogStore.loadCatalogConfiguration())
+            ?? .defaultSquadConfiguration()
+        let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+        let contextGraph = coordinator.workbench?.orchestration.contextGraph
+            ?? services.contextGraphScanner.scanContextGraph(workspaceAuthority: manifest.authority)
+        let project = services.resolveProject(
+            for: manifest,
+            fallbackProjects: coordinator.workbench?.projects.projects ?? []
+        )
+
+        let turnInput = RuntimeTurnOrchestrationInput(
+            prompt: submission.prompt,
+            actorTag: submission.actorTag,
+            engineeringMode: services.profileStore.engineeringMode,
+            rateLimitMode: services.profileStore.apiRateLimitMode,
+            localPermissionMode: .defaultValue,
+            contextGraphMode: services.profileStore.contextGraphMode,
+            contextGraph: contextGraph,
+            agentCatalog: agentCatalog,
+            modelCatalog: modelCatalog,
+            harnessCatalog: harnessCatalog,
+            mcpSnapshots: Array((coordinator.workbench?.orchestration.mcpSnapshotsByServerID ?? [:]).values),
+            attachments: ingestedAttachments,
+            mentions: submission.resolvedMentions,
+            contextSupplement: services.artifactStore.buildPromptContextSupplement(for: ingestedAttachments),
+            parsedSlashInvocation: parsedSlash,
+            activeStickyModesByAgentCode: currentSticky.map { [submission.actorTag.code: $0] } ?? [:],
+            disabledHarnessIDsByAgentCode: disabledHarnessIDs.isEmpty
+                ? [:]
+                : [submission.actorTag.code: disabledHarnessIDs.sorted()],
+            projectID: manifest.projectID,
+            projectName: project?.name ?? SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
+            existingChangedFiles: coordinator.workbench?.sourceControl.changedFiles ?? []
+        )
+
+        let targetActor = submission.actorTag
+        let callbacks = AgentKernelTurnCallbacks(
+            onActiveModuleChanged: { @Sendable [weak coordinator] actor, moduleKind in
+                await MainActor.run {
+                    guard actor == targetActor else { return }
+                    coordinator?.workbench?.chatSession.setActiveModuleSlot(moduleKind)
+                }
+            },
+            onChunkEmitted: { @Sendable [weak coordinator] actor, chunk in
+                await MainActor.run {
+                    guard actor == targetActor else { return }
+                    coordinator?.workbench?.chatSession.appendStreamingChunk(chunk)
+                }
+            },
+            onTelemetryUpdated: { @Sendable [weak coordinator, services] _ in
+                let snapshots = await services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
+                await MainActor.run {
+                    for snapshot in snapshots.values {
+                        coordinator?.workbench?.orchestration.applyTelemetry(snapshot)
+                    }
+                }
+            }
+        )
+
+        let outcome = try await services.turnOrchestrator.executeTurn(turnInput, callbacks: callbacks)
+        if case let .completedOnline(_, _, turnResult, _) = outcome,
+           let proposal = turnResult.extractedOutput?.learnProposal {
+            coordinator.workbench?.chatSession.pendingLearnProposal = proposal
+        }
+        if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: sessionID) {
+            coordinator.workbench?.projects.upsertSessionManifest(refreshed)
+        }
+        return try await buildTimelineSnapshot(
+            services: services,
+            coordinator: coordinator,
+            sessionID: sessionID,
+            actorTag: submission.actorTag
+        )
+    }
+
+    private static func runCompactionCommand(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        rawPrompt: String
+    ) async throws -> ChatTimelineSnapshot {
+        guard let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) else {
+            throw LiveCompositionError.sessionNotFound(sessionID)
+        }
+        await services.activateSessionInKernel(manifest)
+
+        let harnessCatalog = services.harnessScanner.scanHarness(
+            workspaceAuthority: manifest.authority,
+            homeDirectoryURL: services.homeDirectoryURL
+        )
+        let parsed = services.slashAndMentionService.parseSlashInput(
+            prompt: rawPrompt,
+            harnessCatalog: harnessCatalog
+        )
+        let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+
+        let outcome = await services.slashAndMentionService.executeCompaction(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            parsedInvocation: parsed,
+            candidateModels: modelCatalog.models,
+            keychainStore: services.llmKeychainStore,
+            rateLimitMode: services.profileStore.apiRateLimitMode,
+            kernel: services.kernel
+        )
+
+        switch outcome {
+        case .nothingToCompact, .compacted:
+            return try await buildTimelineSnapshot(
+                services: services,
+                coordinator: coordinator,
+                sessionID: sessionID,
+                actorTag: actorTag
+            )
+        case let .noModelConfigured(diagnostic):
+            throw LiveCompositionError.compactionFailed(
+                AppStrings.diagnosticMessage(diagnostic, manager: services.languageManager)
+            )
+        case let .failed(reason):
+            throw LiveCompositionError.compactionFailed(reason)
+        }
+    }
+}

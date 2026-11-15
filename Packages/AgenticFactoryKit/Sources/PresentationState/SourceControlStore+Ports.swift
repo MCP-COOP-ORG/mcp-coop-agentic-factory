@@ -1,0 +1,149 @@
+// ABOUTME: PresentationState/SourceControlStore+Ports.swift
+// ROLE: Снимок рабочего дерева Git и Struct Witness порт действий SourceControlActionPort.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и вызовы системного git напрямую.
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+
+package import Domain
+package import Foundation
+
+/// Консистентный срез рабочего дерева Git, неподтверждённых коммитов и режима изоляции чекаута.
+package struct SourceControlSnapshot: Equatable {
+    package var changedFiles: [AgentChangedFileItem]
+    package var unpushedCommits: [AgentUnpushedCommitItem]
+    package var branchName: String?
+    package var isolationMode: WorkspaceIsolationMode
+    package var isGitRepository: Bool
+
+    package init(
+        changedFiles: [AgentChangedFileItem] = [],
+        unpushedCommits: [AgentUnpushedCommitItem] = [],
+        branchName: String? = nil,
+        isolationMode: WorkspaceIsolationMode = .directCheckout,
+        isGitRepository: Bool = false
+    ) {
+        self.changedFiles = changedFiles
+        self.unpushedCommits = unpushedCommits
+        self.branchName = branchName
+        self.isolationMode = isolationMode
+        self.isGitRepository = isGitRepository
+    }
+
+    package static let empty = Self()
+
+    package static let previewSample = Self(
+        changedFiles: PresentationPreviewSeeds.sampleChangedFiles,
+        unpushedCommits: PresentationPreviewSeeds.sampleUnpushedCommits,
+        branchName: PresentationPreviewSeeds.sampleBranchName,
+        isolationMode: .directCheckout,
+        isGitRepository: true
+    )
+}
+
+/// Гексагональный порт сканирования Git-диффов, отката правок, переключения worktree и Shadow CoW dry-run.
+package struct SourceControlActionPort {
+    package var scanChanges: @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot
+    package var loadFileDiff: @MainActor (
+        _ sessionID: UUID,
+        _ fileItem: AgentChangedFileItem
+    ) async throws -> AgentFileDiffDocument
+    package var revertFile: @MainActor (
+        _ sessionID: UUID,
+        _ fileItem: AgentChangedFileItem
+    ) async throws -> SourceControlSnapshot
+    package var revertAllChanges: @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot
+    package var switchIsolationMode: @MainActor (
+        _ sessionID: UUID,
+        _ mode: WorkspaceIsolationMode
+    ) async throws -> SourceControlSnapshot
+    package var pushCurrentBranch: @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot
+    package var runShadowDryRun: @MainActor (
+        _ sessionID: UUID,
+        _ commandLine: String
+    ) async throws -> ShadowDryRunOutcome?
+    package var applyShadowDryRun: @MainActor (
+        _ sessionID: UUID,
+        _ deltaID: UUID
+    ) async throws -> SourceControlSnapshot
+    package var discardShadowDryRun: @MainActor (_ sessionID: UUID, _ deltaID: UUID) async throws -> Void
+
+    package init(
+        scanChanges: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
+            .empty
+        },
+        loadFileDiff: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ fileItem: AgentChangedFileItem
+        ) async throws -> AgentFileDiffDocument = { _, fileItem in
+            AgentFileDiffDocument(fileItem: fileItem, segments: [])
+        },
+        revertFile: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ fileItem: AgentChangedFileItem
+        ) async throws -> SourceControlSnapshot = { _, _ in .empty },
+        revertAllChanges: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
+            .empty
+        },
+        switchIsolationMode: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ mode: WorkspaceIsolationMode
+        ) async throws -> SourceControlSnapshot = { _, mode in
+            SourceControlSnapshot(isolationMode: mode)
+        },
+        pushCurrentBranch: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
+            .empty
+        },
+        runShadowDryRun: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ commandLine: String
+        ) async throws -> ShadowDryRunOutcome? = { _, _ in nil },
+        applyShadowDryRun: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ deltaID: UUID
+        ) async throws -> SourceControlSnapshot = { _, _ in .empty },
+        discardShadowDryRun: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ deltaID: UUID
+        ) async throws -> Void = { _, _ in }
+    ) {
+        self.scanChanges = scanChanges
+        self.loadFileDiff = loadFileDiff
+        self.revertFile = revertFile
+        self.revertAllChanges = revertAllChanges
+        self.switchIsolationMode = switchIsolationMode
+        self.pushCurrentBranch = pushCurrentBranch
+        self.runShadowDryRun = runShadowDryRun
+        self.applyShadowDryRun = applyShadowDryRun
+        self.discardShadowDryRun = discardShadowDryRun
+    }
+
+    package static let noop = Self()
+
+    package static let previewMock = Self(
+        scanChanges: { _ in .previewSample },
+        loadFileDiff: { _, fileItem in
+            PresentationPreviewSeeds.makeSampleDiffDocument(for: fileItem)
+        },
+        revertFile: { _, reverted in
+            var snapshot = SourceControlSnapshot.previewSample
+            snapshot.changedFiles.removeAll { $0.runtimeIdentityKey == reverted.runtimeIdentityKey }
+            return snapshot
+        },
+        revertAllChanges: { _ in
+            var snapshot = SourceControlSnapshot.previewSample
+            snapshot.changedFiles = []
+            return snapshot
+        },
+        switchIsolationMode: { _, mode in
+            var snapshot = SourceControlSnapshot.previewSample
+            snapshot.isolationMode = mode
+            return snapshot
+        },
+        pushCurrentBranch: { _ in
+            var snapshot = SourceControlSnapshot.previewSample
+            snapshot.unpushedCommits = []
+            return snapshot
+        },
+        runShadowDryRun: { _, _ in PresentationPreviewSeeds.sampleShadowDryRunOutcome },
+        applyShadowDryRun: { _, _ in .previewSample }
+    )
+}

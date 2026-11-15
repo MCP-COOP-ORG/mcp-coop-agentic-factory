@@ -1,0 +1,192 @@
+// ABOUTME: AppComposition/RuntimeEventStreamBinder.swift
+// ROLE: Реактивный транслятор событий AgentEventBus и переключений активной сессии в сторы WorkbenchStateContainer.
+// BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и утечки неконтролируемых фоновых Task.
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+
+import Domain
+import EngineRuntime
+import EngineSandbox
+package import Foundation
+package import PresentationState
+
+/// Координирует подписку на `AgentEventBus`, обратные вызовы браузера/песочницы и смену выбранной сессии.
+package final class RuntimeEventStreamBinder {
+    private let services: RuntimeServiceGraph
+    private unowned let workbench: WorkbenchStateContainer
+    private var eventStreamTask: Task<Void, Never>?
+    private var sessionReloadTask: Task<Void, Never>?
+
+    package init(
+        services: RuntimeServiceGraph,
+        workbench: WorkbenchStateContainer
+    ) {
+        self.services = services
+        self.workbench = workbench
+    }
+
+    /// Активирует подписку на шину событий `AgentEventBus`, эскалации безопасности и выбор сессии.
+    package func start() {
+        stop()
+
+        workbench.projects.onSessionSelected = { [weak self] sessionID in
+            self?.handleSessionSelectionChanged(sessionID)
+        }
+
+        services.browserSessionRegistry.onHostFactsUpdated = { [weak self] sessionID, facts in
+            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
+            self.workbench.diagnostics.applyBrowserHostFacts(facts)
+        }
+        services.browserSessionRegistry.onArtifactProduced = { [weak self] sessionID, item, _ in
+            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
+            self.workbench.diagnostics.upsertArtifact(item)
+        }
+        services.browserSessionRegistry.onHandoffTriggered = { [weak self] sessionID, _ in
+            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
+            self.workbench.modalRouter.present(.browserTakeover(sessionID: sessionID))
+        }
+
+        services.escalationBridge.onCommandEscalation = { [weak self] request in
+            guard let self else { return .deny }
+            return await withCheckedContinuation { continuation in
+                self.workbench.modalRouter.enqueueEscalation(.mcp(request)) { resolution in
+                    continuation.resume(returning: resolution)
+                }
+            }
+        }
+        services.escalationBridge.onMCPServerEscalation = { [weak self] request in
+            guard let self else { return false }
+            let resolution = await withCheckedContinuation { continuation in
+                self.workbench.modalRouter.enqueueEscalation(.mcp(request)) { decision in
+                    continuation.resume(returning: decision)
+                }
+            }
+            return resolution.isApproved
+        }
+        services.escalationBridge.onShadowDeltaStaged = { [weak self] delta in
+            guard let self else { return }
+            self.services.stagedShadowDeltasByID[delta.id] = delta
+            if self.workbench.projects.selectedSessionID == delta.sessionID {
+                self.workbench.modalRouter.present(.shadowDryRunReview(sessionID: delta.sessionID))
+            }
+        }
+
+        let stream = services.eventBus.subscribe()
+        eventStreamTask = Task { [weak self] in
+            for await event in stream {
+                guard !Task.isCancelled, let self else { break }
+                await self.routeSessionEvent(event)
+            }
+        }
+    }
+
+    /// Останавливает фоновое чтение потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
+    package func stop() {
+        eventStreamTask?.cancel()
+        eventStreamTask = nil
+        sessionReloadTask?.cancel()
+        sessionReloadTask = nil
+        workbench.projects.onSessionSelected = nil
+        services.browserSessionRegistry.onHostFactsUpdated = nil
+        services.browserSessionRegistry.onArtifactProduced = nil
+        services.browserSessionRegistry.onHandoffTriggered = nil
+        services.escalationBridge.onCommandEscalation = nil
+        services.escalationBridge.onMCPServerEscalation = nil
+        services.escalationBridge.onShadowDeltaStaged = nil
+    }
+
+    /// Запускает асинхронную перезагрузку контекста при переключении выбранной сессии в `ProjectsStore`.
+    package func handleSessionSelectionChanged(_ sessionID: UUID?) {
+        services.profileStore.lastActiveSessionID = sessionID
+        sessionReloadTask?.cancel()
+
+        guard let sessionID else {
+            sessionReloadTask = nil
+            workbench.chatSession.clearActiveSession()
+            workbench.orchestration.clearActiveSession()
+            workbench.sourceControl.clearActiveSession()
+            workbench.diagnostics.clearActiveSession()
+            return
+        }
+
+        sessionReloadTask = Task { [weak self] in
+            await self?.reloadSessionNow(sessionID)
+        }
+    }
+
+    /// Детерминированно загружает все сторы рабочей среды для указанной сессии.
+    package func reloadSessionNow(_ sessionID: UUID) async {
+        if let manifest = await services.resolveManifest(
+            for: sessionID,
+            fallbackSessions: workbench.projects.sessions
+        ) {
+            await services.activateSessionInKernel(manifest)
+        }
+        guard !Task.isCancelled else { return }
+
+        async let timelineLoad: Void = workbench.chatSession.loadTimeline(sessionID: sessionID)
+        async let composerLoad: Void = workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
+        async let orchestrationLoad: Void = workbench.orchestration.loadOrchestration(for: sessionID)
+        async let sourceControlLoad: Void = workbench.sourceControl.scanChanges(sessionID: sessionID)
+        async let diagnosticsLoad: Void = workbench.diagnostics.loadDiagnostics(sessionID: sessionID)
+
+        _ = await (timelineLoad, composerLoad, orchestrationLoad, sourceControlLoad, diagnosticsLoad)
+    }
+
+    // MARK: - Маршрутизация доменных событий шины
+
+    private func routeSessionEvent(_ event: AgentSessionEvent) async {
+        let activeSessionID = workbench.projects.selectedSessionID
+
+        if activeSessionID == event.sessionID {
+            workbench.chatSession.applySessionEvent(event)
+            applyEventSideEffectsToActiveStores(event)
+        } else if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: event.sessionID) {
+            workbench.projects.upsertSessionManifest(refreshed)
+        }
+    }
+
+    private func applyEventSideEffectsToActiveStores(_ event: AgentSessionEvent) {
+        switch event.payload {
+        case let .logEmitted(record):
+            workbench.diagnostics.appendLog(record)
+        case let .artifactProduced(fileName, kind, artifactFilePath, byteCount, sha256Hex):
+            workbench.diagnostics.upsertArtifact(
+                AgentArtifactItem(
+                    id: event.id,
+                    fileName: fileName,
+                    kind: kind,
+                    timestamp: event.timestamp,
+                    actorTag: event.actorTag,
+                    artifactFilePath: artifactFilePath ?? "",
+                    byteCount: byteCount,
+                    sha256Hex: sha256Hex
+                )
+            )
+        case let .artifactRemoved(fileName, kind):
+            workbench.diagnostics.removeArtifact(fileName: fileName, kind: kind)
+        case let .fileChanged(directoryPath, fileName, kind, addedLines, deletedLines):
+            let rootPath = workbench.projects.selectedSession?.authority.rootDirectoryURL.path ?? ""
+            workbench.sourceControl.upsertChangedFile(
+                AgentChangedFileItem(
+                    id: event.id,
+                    directoryPath: directoryPath,
+                    fileName: fileName,
+                    kind: kind,
+                    addedLines: addedLines,
+                    deletedLines: deletedLines,
+                    timestamp: event.timestamp,
+                    actorTag: event.actorTag,
+                    workspaceRootPath: rootPath
+                )
+            )
+        case let .subagentStateChanged(state, resetMemory):
+            workbench.orchestration.applySubagentLifecycle(
+                state,
+                for: event.actorTag,
+                resetMemory: resetMemory
+            )
+        default:
+            break
+        }
+    }
+}

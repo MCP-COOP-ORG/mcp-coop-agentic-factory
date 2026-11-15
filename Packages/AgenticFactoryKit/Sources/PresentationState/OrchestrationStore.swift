@@ -1,0 +1,328 @@
+// ABOUTME: PresentationState/OrchestrationStore.swift
+// ROLE: Реактивный @Observable стор оркестрации агентов, слотов моделей, Harness, Context Graph, MCP и телеметрии.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямые вызовы файловой системы или акторов ядра.
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+
+package import Domain
+package import Foundation
+import Observation
+
+/// Реактивное хранилище топологии агентов, когнитивных слотов `[THK]/[DEC]/[EXC]`, Harness, MCP и телеметрии.
+@Observable
+package final class OrchestrationStore {
+    package private(set) var activeSessionID: UUID?
+    package private(set) var selectedAgentTag: AgentActorTag
+    package private(set) var activeAgentManifest: AgentManifestDescriptor?
+    package private(set) var agentCatalog: AgentCatalogConfiguration
+    package private(set) var modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]]
+    package private(set) var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState]
+    package private(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
+    package private(set) var harnessCatalog: HarnessCatalogSnapshot?
+    package private(set) var disabledHarnessIDs: Set<String>
+    package private(set) var contextGraph: ContextGraphSnapshot?
+    package private(set) var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
+    package private(set) var sessionTelemetry: AgentSessionTelemetrySnapshot?
+    package private(set) var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    package private(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
+    package private(set) var isLoading: Bool = false
+    package private(set) var lastErrorMessage: String?
+
+    @ObservationIgnored private let port: OrchestrationActionPort
+
+    package init(
+        activeSessionID: UUID? = nil,
+        selectedAgentTag: AgentActorTag = .mainAgent,
+        initialSnapshot: OrchestrationSnapshot = .empty,
+        port: OrchestrationActionPort = .noop
+    ) {
+        self.activeSessionID = activeSessionID
+        self.selectedAgentTag = selectedAgentTag
+        self.agentCatalog = initialSnapshot.agentCatalog
+        self.activeAgentManifest = initialSnapshot.activeAgentManifest
+            ?? initialSnapshot.agentCatalog.manifest(for: selectedAgentTag)
+        self.modelChainsByAgent = initialSnapshot.modelChainsByAgent
+        self.subagentLifecycleStates = initialSnapshot.subagentLifecycleStates
+        self.subagentWorkingContexts = initialSnapshot.subagentWorkingContexts
+        self.harnessCatalog = initialSnapshot.harnessCatalog
+        self.disabledHarnessIDs = initialSnapshot.disabledHarnessIDs
+        self.contextGraph = initialSnapshot.contextGraph
+        self.mcpSnapshotsByServerID = initialSnapshot.mcpSnapshotsByServerID
+        self.sessionTelemetry = initialSnapshot.sessionTelemetry
+        self.telemetryByAgent = initialSnapshot.telemetryByAgent
+        self.port = port
+    }
+
+    // MARK: - Вычисляемые проекции и синхронные селекторы
+
+    package func modelChain(
+        for actorTag: AgentActorTag = .mainAgent,
+        slot: AgentModelModuleKind
+    ) -> [UUID] {
+        modelChainsByAgent[actorTag]?[slot] ?? []
+    }
+
+    package func isHarnessEntityEnabled(_ entityID: String) -> Bool {
+        !disabledHarnessIDs.contains(entityID)
+    }
+
+    package func lifecycleState(for actorTag: AgentActorTag) -> SubagentLifecycleState {
+        subagentLifecycleStates[actorTag] ?? .sleeping
+    }
+
+    package func selectAgent(_ actorTag: AgentActorTag) {
+        selectedAgentTag = actorTag
+        if let manifest = agentCatalog.manifest(for: actorTag) {
+            activeAgentManifest = manifest
+        }
+        if let agentTelemetry = telemetryByAgent[actorTag] {
+            sessionTelemetry = agentTelemetry
+        }
+    }
+
+    package func dismissError() {
+        lastErrorMessage = nil
+    }
+
+    package func clearActiveSession() {
+        activeSessionID = nil
+        applyOrchestrationSnapshot(.empty)
+    }
+
+    package func applyOrchestrationSnapshot(_ snapshot: OrchestrationSnapshot) {
+        agentCatalog = snapshot.agentCatalog
+        activeAgentManifest = snapshot.activeAgentManifest
+            ?? snapshot.agentCatalog.manifest(for: selectedAgentTag)
+        modelChainsByAgent = snapshot.modelChainsByAgent
+        subagentLifecycleStates = snapshot.subagentLifecycleStates
+        subagentWorkingContexts = snapshot.subagentWorkingContexts
+        harnessCatalog = snapshot.harnessCatalog
+        disabledHarnessIDs = snapshot.disabledHarnessIDs
+        contextGraph = snapshot.contextGraph
+        mcpSnapshotsByServerID = snapshot.mcpSnapshotsByServerID
+        telemetryByAgent = snapshot.telemetryByAgent
+        sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]
+    }
+
+    // MARK: - Асинхронные операции через порт
+
+    package func loadOrchestration(for sessionID: UUID? = nil) async {
+        let resolvedSessionID = sessionID ?? activeSessionID
+        activeSessionID = resolvedSessionID
+        isLoading = true
+        lastErrorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let snapshot = try await port.loadOrchestration(resolvedSessionID)
+            applyOrchestrationSnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func assignModelToSlot(
+        modelID: UUID,
+        slot: AgentModelModuleKind,
+        for actorTag: AgentActorTag = .mainAgent
+    ) async {
+        lastErrorMessage = nil
+        do {
+            try await port.assignModelToSlot(activeSessionID, actorTag, slot, modelID)
+            var agentSlots = modelChainsByAgent[actorTag] ?? [:]
+            var chain = agentSlots[slot] ?? []
+            if !chain.contains(modelID) {
+                chain.append(modelID)
+            }
+            agentSlots[slot] = chain
+            modelChainsByAgent[actorTag] = agentSlots
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func removeModelFromSlot(
+        modelID: UUID,
+        slot: AgentModelModuleKind,
+        for actorTag: AgentActorTag = .mainAgent
+    ) async {
+        lastErrorMessage = nil
+        do {
+            try await port.removeModelFromSlot(activeSessionID, actorTag, slot, modelID)
+            guard var agentSlots = modelChainsByAgent[actorTag],
+                  var chain = agentSlots[slot] else {
+                return
+            }
+            chain.removeAll { $0 == modelID }
+            if chain.isEmpty {
+                agentSlots.removeValue(forKey: slot)
+            } else {
+                agentSlots[slot] = chain
+            }
+            modelChainsByAgent[actorTag] = agentSlots
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func setHarnessEntityEnabled(_ entityID: String, isEnabled: Bool) async {
+        lastErrorMessage = nil
+        do {
+            try await port.setHarnessEntityEnabled(activeSessionID, entityID, isEnabled)
+            if isEnabled {
+                disabledHarnessIDs.remove(entityID)
+            } else {
+                disabledHarnessIDs.insert(entityID)
+            }
+            synchronizeHarnessBindingsIfAvailable()
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func toggleHarnessEntity(_ entityID: String) async {
+        await setHarnessEntityEnabled(entityID, isEnabled: !isHarnessEntityEnabled(entityID))
+    }
+
+    package func refreshContextGraph() async {
+        isLoading = true
+        lastErrorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            contextGraph = try await port.refreshContextGraph(activeSessionID)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func syncMCPServers() async {
+        isLoading = true
+        lastErrorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            mcpSnapshotsByServerID = try await port.syncMCPServers(activeSessionID)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func saveMCPServer(_ draft: HarnessMCPServerDescriptor) async {
+        lastErrorMessage = nil
+        do {
+            let snapshot = try await port.saveMCPServer(activeSessionID, draft)
+            mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func deleteMCPServer(serverID: String) async {
+        lastErrorMessage = nil
+        do {
+            try await port.deleteMCPServer(activeSessionID, serverID)
+            mcpSnapshotsByServerID.removeValue(forKey: serverID)
+            configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
+            if let existingCatalog = harnessCatalog {
+                let filtered = existingCatalog.items.filter { item in
+                    !(item.kind == .mcpServer && (item.id == serverID || item.title == serverID))
+                }
+                harnessCatalog = HarnessCatalogSnapshot(items: filtered)
+                synchronizeHarnessBindingsIfAvailable()
+            }
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func saveMCPSecret(serverID: String, envKey: String, secretValue: String) async {
+        lastErrorMessage = nil
+        do {
+            try await port.saveMCPSecret(serverID, envKey, secretValue)
+            var keys = configuredMCPSecretKeysByServerID[serverID] ?? []
+            keys.insert(envKey)
+            configuredMCPSecretKeysByServerID[serverID] = keys
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func setSubagentOverride(
+        _ state: SubagentLifecycleState,
+        for actorTag: AgentActorTag
+    ) async {
+        lastErrorMessage = nil
+        do {
+            try await port.setSubagentOverride(activeSessionID, actorTag, state)
+            subagentLifecycleStates[actorTag] = state
+            if state == .stopped {
+                subagentWorkingContexts.removeValue(forKey: actorTag)
+            }
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Реактивные приёмники фоновых событий
+
+    package func applySubagentLifecycle(
+        _ state: SubagentLifecycleState,
+        for actorTag: AgentActorTag,
+        resetMemory: Bool = false
+    ) {
+        subagentLifecycleStates[actorTag] = state
+        if resetMemory {
+            subagentWorkingContexts.removeValue(forKey: actorTag)
+        }
+    }
+
+    package func applySubagentContext(
+        _ context: SubagentWorkingContextSnapshot,
+        for actorTag: AgentActorTag
+    ) {
+        subagentWorkingContexts[actorTag] = context
+    }
+
+    package func applyTelemetry(_ snapshot: AgentSessionTelemetrySnapshot) {
+        telemetryByAgent[snapshot.agentActor] = snapshot
+        if snapshot.agentActor == selectedAgentTag || sessionTelemetry == nil {
+            sessionTelemetry = snapshot
+        }
+    }
+
+    package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
+        mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+    }
+
+    // MARK: - Фабрика превью
+
+    package static func previewMock() -> OrchestrationStore {
+        OrchestrationStore(
+            activeSessionID: PresentationPreviewSeeds.projectSessionID,
+            selectedAgentTag: .mainAgent,
+            initialSnapshot: .previewSample,
+            port: .previewMock
+        )
+    }
+
+    // MARK: - Приватные инварианты
+
+    private func synchronizeHarnessBindingsIfAvailable() {
+        guard let harnessCatalog else { return }
+        agentCatalog.applyHarnessBindings(
+            from: harnessCatalog,
+            disabledHarnessIDs: disabledHarnessIDs,
+            for: .mainAgent
+        )
+        if let updatedManifest = agentCatalog.manifest(for: selectedAgentTag) {
+            activeAgentManifest = updatedManifest
+        } else if activeAgentManifest?.actorTag == .mainAgent {
+            let resolved = harnessCatalog.resolvedBoundNames(excluding: disabledHarnessIDs)
+            activeAgentManifest?.boundSkills = resolved.skills
+            activeAgentManifest?.boundRules = resolved.rules
+            activeAgentManifest?.boundHooks = resolved.hooks
+            activeAgentManifest?.boundMCPServers = resolved.mcpServers
+            activeAgentManifest?.disabledHarnessIDs = disabledHarnessIDs.sorted()
+        }
+    }
+}

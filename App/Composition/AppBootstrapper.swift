@@ -1,17 +1,13 @@
-internal import Domain
-internal import EngineRuntime
-internal import Observation
-internal import PresentationState
+// ABOUTME: App/Composition/AppBootstrapper.swift
+// ROLE: Тонкий держатель корневого контейнера AppEnvironmentContainer для таргета AgenticFactoryApp.
+// BOUNDARIES: Запрещены прямые импорты внутренних модулей пакета (Engine*, PresentationState, DesignSystem).
+// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
 
-/// Корневой сборщик зависимостей (`Composition Root`) нового модульного контура `App`.
-/// На Фазе 4 здесь связываются фоновые акторы `EngineRuntime` и реактивные сторы `PresentationState`.
+internal import AppComposition
+internal import Observation
+
+/// Корневой держатель композиционного окружения модульного приложения `AgenticFactoryApp`.
 @Observable
 final class AppBootstrapper {
-    let runtimeModuleName: String
-    let stateModuleName: String
-
-    init() {
-        self.runtimeModuleName = EngineRuntimeModule.moduleName
-        self.stateModuleName = PresentationStateModule.moduleName
-    }
+    let environment = AppEnvironmentContainer()
 }

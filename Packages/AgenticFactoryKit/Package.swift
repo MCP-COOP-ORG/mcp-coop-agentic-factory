@@ -41,7 +41,8 @@ let package = Package(
                 "FeatureTerminal",
                 "FeatureSourceControl",
                 "FeatureDiagnostics",
-                "FeatureSettings"
+                "FeatureSettings",
+                "AppComposition"
             ]
         )
     ],
@@ -181,7 +182,9 @@ let package = Package(
                 "Shell/README.md",
                 "Tokens/README.md"
             ],
-            // Каталог Localizable.xcstrings (Bundle.module) подключается на Фазе 3.
+            resources: [
+                .process("Localization/Resources")
+            ],
             swiftSettings: uiSwiftSettings
         ),
 
@@ -239,6 +242,22 @@ let package = Package(
             exclude: ["README.md"],
             swiftSettings: uiSwiftSettings
         ),
+        .target(
+            name: "AppComposition",
+            dependencies: [
+                "Domain",
+                "CommonFoundation",
+                "SystemHarness",
+                "PlatformServices",
+                "EngineSandbox",
+                "EngineContext",
+                "EngineRuntime",
+                "PresentationState",
+                "DesignSystem"
+            ],
+            exclude: ["README.md"],
+            swiftSettings: uiSwiftSettings
+        ),
 
         // MARK: - 5. Isolated Module Tests (Swift Testing, zero TEST_HOST)
 
@@ -287,13 +306,29 @@ let package = Package(
         ),
         .testTarget(
             name: "PresentationStateTests",
-            dependencies: ["PresentationState"],
+            dependencies: ["PresentationState", "Domain"],
             exclude: ["README.md"],
             swiftSettings: uiSwiftSettings
         ),
         .testTarget(
             name: "DesignSystemTests",
-            dependencies: ["DesignSystem"],
+            dependencies: ["DesignSystem", "Domain"],
+            exclude: ["README.md"],
+            swiftSettings: uiSwiftSettings
+        ),
+        .testTarget(
+            name: "AppCompositionTests",
+            dependencies: [
+                "AppComposition",
+                "PresentationState",
+                "DesignSystem",
+                "Domain",
+                "EngineRuntime",
+                "EngineSandbox",
+                "PlatformServices",
+                "EngineContext",
+                "SystemHarness"
+            ],
             exclude: ["README.md"],
             swiftSettings: uiSwiftSettings
         ),
@@ -306,7 +341,8 @@ let package = Package(
                 "FeatureTerminal",
                 "FeatureSourceControl",
                 "FeatureDiagnostics",
-                "FeatureSettings"
+                "FeatureSettings",
+                "AppComposition"
             ],
             exclude: ["README.md"],
             swiftSettings: uiSwiftSettings
