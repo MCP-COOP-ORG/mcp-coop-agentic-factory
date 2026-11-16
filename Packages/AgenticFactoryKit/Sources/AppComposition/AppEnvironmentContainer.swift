@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/AppEnvironmentContainer.swift
 // ROLE: Узкая public-граница композиционного корня пакета AgenticFactoryKit для тонкой оболочки App/.
-// BOUNDARIES: Запрещена утечка package-типов Фаз 1–2 и PresentationState в public-сигнатуры этого класса.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// BOUNDARIES: Запрещена утечка внутренних package-типов домена, рантайма и PresentationState в public-сигнатуры этого класса.
+// CONTEXT: Корневой Composition Root приложения, связывающий фоновые сервисы, хранилища и реактивные сторы.
 
 package import DesignSystem
 package import Domain
@@ -9,7 +9,7 @@ public import Foundation
 public import Observation
 package import PresentationState
 
-/// Корневой контейнер окружения приложения, связывающий боевые сервисы Фаз 1–2 с реактивными сторами Фазы 3A.
+/// Корневой контейнер окружения приложения, связывающий фоновые сервисы и реактивные сторы.
 @Observable
 public final class AppEnvironmentContainer {
     public private(set) var isBootstrapped: Bool = false
@@ -36,6 +36,8 @@ public final class AppEnvironmentContainer {
         mcpKeychainStore: (any MCPKeychainStoring)? = nil,
         environmentOverride: [String: String]? = nil
     ) {
+        AppSystemDefaults.configureToolTipDelay(in: userDefaults)
+
         let services = RuntimeServiceGraph(
             profileRootURL: profileRootURL,
             userDefaults: userDefaults,

@@ -1,27 +1,32 @@
 // ABOUTME: AppComposition/BootstrapSmokeDiagnosticsView.swift
-// ROLE: Базовый экран главного окна MCP COOP с четырёхслотовым WorkbenchShell, SVG-фоном и вкладочными контейнерами.
-// BOUNDARIES: Запрещена финальная вёрстка экранов редизайна Фазы 4 и утечка package-типов в public API.
-// CONTEXT: Базовый экран оконной сцены поверх WorkbenchShell и AppEnvironmentContainer.
+// ROLE: Базовый экран главного окна MCP COOP с WorkbenchShell, диагностикой окружения и витриной DesignSystem.
+// BOUNDARIES: Запрещена утечка package-типов в public API и использование системных стилей Aqua поверх DesignSystem.
+// CONTEXT: Корневое представление оконной сцены поверх WorkbenchShell и AppEnvironmentContainer.
 
 import DesignSystem
 import Domain
 import PresentationState
 public import SwiftUI
 
-/// Корневое представление окна `MCP COOP` поверх `WorkbenchShell` с реактивным SVG-фоном и каркасом всех четырёх вкладочных контейнеров.
+/// Корневое представление окна `MCP COOP` поверх `WorkbenchShell` с диагностическим стендом и витриной `DesignSystem`.
 public struct BootstrapSmokeDiagnosticsView: View {
+    private enum CenterDisplayMode: String, CaseIterable, Hashable, Sendable {
+        case smoke
+        case showcase
+    }
+
     private enum LayoutTokens {
-        static let sectionSpacing: CGFloat = 16
-        static let itemSpacing: CGFloat = 10
-        static let compactSpacing: CGFloat = 6
-        static let badgeHorizontalPadding: CGFloat = 10
-        static let badgeVerticalPadding: CGFloat = 4
         static let metricSeparator = " • "
-        static let readySymbol = "checkmark.circle.fill"
+        static let demoCommand = "rm -rf ./tmp-build-cache"
+        static let demoVerdictReason = "Deletes temporary workspace build artifacts."
+        static let demoBannerCode = "E_SANDBOX_DEMO"
+        static let demoBannerTitle = "Sandbox Policy Notice"
+        static let demoBannerMessage = "Non-blocking diagnostic alert triggered from WorkbenchModalHost."
     }
 
     @State private var appearanceObserver = SystemAppearanceObserver()
     @State private var layoutState = WorkbenchLayoutState()
+    @State private var displayMode: CenterDisplayMode = .smoke
 
     private let container: AppEnvironmentContainer
 
@@ -35,9 +40,7 @@ public struct BootstrapSmokeDiagnosticsView: View {
         let activePalette = appearanceObserver.resolvedPalette(for: workbench.settings.themeMode)
 
         let bottomSlotSelection = Binding<WorkbenchCenterBottomTab>(
-            get: {
-                workbench.promptComposer.bottomInputMode == .terminal ? .terminal : .prompt
-            },
+            get: { workbench.promptComposer.bottomInputMode == .terminal ? .terminal : .prompt },
             set: { newTab in
                 workbench.promptComposer.bottomInputMode = (newTab == .terminal) ? .terminal : .prompt
             }
@@ -64,10 +67,7 @@ public struct BootstrapSmokeDiagnosticsView: View {
                     tabPlacement: .bottomLeading
                 ) { activeTab in
                     if activeTab == .telemetry {
-                        telemetryDiagnosticsSection(
-                            manager: manager,
-                            palette: activePalette
-                        )
+                        centerDiagnosticOrShowcase(manager: manager, palette: activePalette)
                     } else {
                         placeholderLabel(AppStrings.centerMainTabTitle(activeTab, manager: manager), palette: activePalette)
                     }
@@ -92,13 +92,53 @@ public struct BootstrapSmokeDiagnosticsView: View {
                 }
             }
         )
+        .workbenchModalHost(router: workbench.modalRouter, manager: manager)
         .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
         .accessibilityIdentifier(AppAccessibilityIDs.Smoke.rootContainer)
     }
 
+    private func centerDiagnosticOrShowcase(
+        manager: LanguageManager,
+        palette: ThemePalette
+    ) -> some View {
+        let workbench = container.workbench
+
+        return VStack(alignment: .leading, spacing: DSSpacing.md) {
+            DSSegmentedControl(
+                items: [
+                    DSSegmentItem(
+                        id: CenterDisplayMode.smoke,
+                        title: AppStrings.DesignSystem.modeSmoke(manager: manager),
+                        systemImage: AppSymbols.cpu
+                    ),
+                    DSSegmentItem(
+                        id: CenterDisplayMode.showcase,
+                        title: AppStrings.DesignSystem.modeShowcase(manager: manager),
+                        systemImage: AppSymbols.sparkles
+                    )
+                ],
+                selection: $displayMode,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.DesignSystem.modeSwitcher
+            )
+
+            if displayMode == .showcase {
+                DesignSystemGalleryView(
+                    manager: manager,
+                    onTriggerBanner: { triggerDemoBanner(router: workbench.modalRouter) },
+                    onTriggerEscalation: { triggerDemoEscalation(router: workbench.modalRouter) },
+                    onTriggerModal: { workbench.modalRouter.present(.settings) }
+                )
+            } else {
+                telemetryDiagnosticsSection(manager: manager, palette: palette)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     private func placeholderLabel(_ text: String, palette: ThemePalette) -> some View {
         Text(text)
-            .font(.callout)
+            .font(DSTypography.callout)
             .foregroundStyle(palette.textSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
@@ -114,77 +154,154 @@ public struct BootstrapSmokeDiagnosticsView: View {
             AppStrings.Smoke.sessionsCount(workbench.projects.sessions.count, manager: manager)
         ].joined(separator: LayoutTokens.metricSeparator)
 
-        return VStack(alignment: .leading, spacing: LayoutTokens.sectionSpacing) {
-            HStack(alignment: .top, spacing: LayoutTokens.itemSpacing) {
-                VStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
+        let themeBinding = Binding<AppThemeMode>(
+            get: { workbench.settings.themeMode },
+            set: { newMode in
+                Task { await workbench.settings.setThemeMode(newMode) }
+            }
+        )
+
+        return VStack(alignment: .leading, spacing: DSSpacing.xl) {
+            HStack(alignment: .top, spacing: DSSpacing.md) {
+                VStack(alignment: .leading, spacing: DSSpacing.sm) {
                     Text(AppStrings.Smoke.title(manager: manager))
-                        .font(.title3.weight(.semibold))
+                        .font(DSTypography.pageTitle)
                         .foregroundStyle(palette.textPrimary)
                     Text(AppStrings.Smoke.subtitle(manager: manager))
-                        .font(.subheadline)
+                        .font(DSTypography.cardTitle)
                         .foregroundStyle(palette.textSecondary)
                 }
                 Spacer()
-                Label(AppStrings.Smoke.statusReady(manager: manager), systemImage: LayoutTokens.readySymbol)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(container.isBootstrapped ? .green : palette.textSecondary)
-                    .padding(.horizontal, LayoutTokens.badgeHorizontalPadding)
-                    .padding(.vertical, LayoutTokens.badgeVerticalPadding)
-                    .background(.quaternary, in: .capsule)
+                DSBadge(
+                    text: AppStrings.Smoke.statusReady(manager: manager),
+                    systemImage: AppSymbols.statusSuccess,
+                    tone: container.isBootstrapped ? .success : .neutral
+                )
             }
 
-            Divider()
+            DSDivider()
 
-            VStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
                 Text(metricsSummaryText)
-                    .font(.callout.monospacedDigit())
+                    .font(DSTypography.monoBody)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier(AppAccessibilityIDs.Smoke.metricsSummaryLabel)
 
                 Text(AppStrings.Smoke.activeLocale(manager.resolvedLanguageCode, manager: manager))
-                    .font(.caption.monospaced())
+                    .font(DSTypography.monoCaption)
                     .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier(AppAccessibilityIDs.Smoke.activeLocaleLabel)
             }
 
-            HStack(spacing: LayoutTokens.itemSpacing) {
-                ForEach(AppThemeMode.allCases, id: \.self) { mode in
-                    Button(AppStrings.themeTitle(mode, manager: manager)) {
-                        Task { await workbench.settings.setThemeMode(mode) }
-                    }
-                    .buttonStyle(.bordered)
-                }
-                Spacer()
-            }
+            DSSegmentedControl(
+                items: AppThemeMode.allCases.map { mode in
+                    DSSegmentItem(
+                        id: mode,
+                        title: AppStrings.themeTitle(mode, manager: manager),
+                        systemImage: themeSymbol(for: mode)
+                    )
+                },
+                selection: themeBinding
+            )
 
-            HStack(spacing: LayoutTokens.itemSpacing) {
-                Button(AppStrings.Smoke.switchEnglish(manager: manager)) {
+            HStack(spacing: DSSpacing.sm) {
+                DSButton(
+                    title: AppStrings.Smoke.switchEnglish(manager: manager),
+                    variant: .secondary,
+                    accessibilityID: AppAccessibilityIDs.Smoke.languageSegmentEnglish
+                ) {
                     Task { await workbench.settings.setLanguageCode(.english) }
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentEnglish)
 
-                Button(AppStrings.Smoke.switchRussian(manager: manager)) {
+                DSButton(
+                    title: AppStrings.Smoke.switchRussian(manager: manager),
+                    variant: .secondary,
+                    accessibilityID: AppAccessibilityIDs.Smoke.languageSegmentRussian
+                ) {
                     Task { await workbench.settings.setLanguageCode(.russian) }
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentRussian)
 
-                Button(AppStrings.languageTitle(.system, manager: manager)) {
+                DSButton(
+                    title: AppStrings.languageTitle(.system, manager: manager),
+                    variant: .secondary,
+                    accessibilityID: AppAccessibilityIDs.Smoke.languageSegmentSystem
+                ) {
                     Task { await workbench.settings.setLanguageCode(.system) }
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentSystem)
 
                 Spacer()
 
-                Button(AppStrings.Smoke.createScratchSession(manager: manager)) {
+                DSButton(
+                    title: AppStrings.Smoke.createScratchSession(manager: manager),
+                    leadingSymbol: AppSymbols.plus,
+                    variant: .primary,
+                    accessibilityID: AppAccessibilityIDs.Smoke.createScratchButton
+                ) {
                     Task { _ = await workbench.projects.createScratchSession() }
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.createScratchButton)
+            }
+
+            HStack(spacing: DSSpacing.sm) {
+                DSButton(
+                    title: AppStrings.DesignSystem.demoBannerButton(manager: manager),
+                    leadingSymbol: AppSymbols.statusInfo,
+                    variant: .secondary,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.DesignSystem.demoBannerButton
+                ) {
+                    triggerDemoBanner(router: workbench.modalRouter)
+                }
+
+                DSButton(
+                    title: AppStrings.DesignSystem.demoEscalationButton(manager: manager),
+                    leadingSymbol: AppSymbols.securityShield,
+                    variant: .destructive,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.DesignSystem.demoEscalationButton
+                ) {
+                    triggerDemoEscalation(router: workbench.modalRouter)
+                }
+
+                DSButton(
+                    title: AppStrings.DesignSystem.demoModalButton(manager: manager),
+                    leadingSymbol: AppSymbols.openExternalApp,
+                    variant: .secondary,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.DesignSystem.demoModalButton
+                ) {
+                    workbench.modalRouter.present(.settings)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func themeSymbol(for mode: AppThemeMode) -> String {
+        switch mode {
+        case .system: AppSymbols.themeSystem
+        case .light: AppSymbols.themeLight
+        case .dark: AppSymbols.themeDark
+        }
+    }
+
+    private func triggerDemoBanner(router: ModalRouter) {
+        router.showBanner(
+            WorkbenchAlertBanner(
+                severity: .info,
+                code: LayoutTokens.demoBannerCode,
+                title: LayoutTokens.demoBannerTitle,
+                message: LayoutTokens.demoBannerMessage
+            )
+        )
+    }
+
+    private func triggerDemoEscalation(router: ModalRouter) {
+        router.enqueueEscalation(
+            .commandPermission(
+                sessionID: UUID(),
+                commandLine: LayoutTokens.demoCommand,
+                verdict: .ask(reason: LayoutTokens.demoVerdictReason)
+            )
+        )
     }
 }

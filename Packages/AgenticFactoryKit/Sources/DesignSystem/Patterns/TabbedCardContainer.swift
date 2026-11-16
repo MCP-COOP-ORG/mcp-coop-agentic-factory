@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Patterns/TabbedCardContainer.swift
 // ROLE: Универсальный составной паттерн карточки с трапециевидными папочными вкладками сверху или снизу и поддержкой Binding.
 // BOUNDARIES: Полностью независим от WorkbenchShell и бизнес-сторов; запрещены статические свойства внутри generic-типов.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Patterns)
+// CONTEXT: Ключевой карточный контейнер DesignSystem/Patterns для встраивания в слоты WorkbenchShell.
 
 package import SwiftUI
 
@@ -24,10 +24,10 @@ nonisolated package enum TabbedCardTabPlacement: Sendable, Equatable {
 /// Токены геометрии и тени универсального паттерна `TabbedCardContainer`.
 nonisolated package enum TabbedCardMetrics {
     package static let bodyPadding: CGFloat = 20
-    package static let bodyCornerRadius: CGFloat = 12
+    package static let bodyCornerRadius: CGFloat = DSRadius.card
     package static let bodyTabEdgeCornerRadius: CGFloat = 1
     package static let tabTopCornerRadius: CGFloat = 8
-    package static let borderWidth: CGFloat = 2
+    package static let borderWidth: CGFloat = DSStroke.strong
     package static let shadowRadius: CGFloat = 16
     package static let shadowOpacity: Double = 0.35
     package static let tabRowZIndex: Double = 1
@@ -176,7 +176,7 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View>: View
             .fill(theme.surfaceContent)
             .overlay(
                 shape.stroke(
-                    theme.textPrimary,
+                    theme.borderStrong,
                     style: StrokeStyle(
                         lineWidth: TabbedCardMetrics.borderWidth,
                         lineCap: .round,

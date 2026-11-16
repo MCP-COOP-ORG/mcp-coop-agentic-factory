@@ -1,0 +1,325 @@
+// ABOUTME: DesignSystem/Primitives/DSButtonPrimitives.swift
+// ROLE: Базовые интерактивные кнопки DSButton и DSIconButton поверх .buttonStyle(.plain) и .pointingHandCursor().
+// BOUNDARIES: Запрещены доменные модели и сырые магические числа; все стили читаются из ThemePalette и шкал DesignSystem.
+// CONTEXT: Базовые кнопочные атомы DesignSystem, на которые опираются паттерны и виджеты фич.
+
+package import SwiftUI
+
+/// Визуальный вариант кнопки `DSButton`.
+nonisolated package enum DSButtonVariant: String, CaseIterable, Sendable {
+    case primary
+    case secondary
+    case ghost
+    case destructive
+}
+
+/// Стандартная размерная сетка интерактивных контролов `DesignSystem`.
+nonisolated package enum DSControlSize: String, CaseIterable, Sendable {
+    case compact
+    case regular
+    case large
+
+    var height: CGFloat {
+        switch self {
+        case .compact: DSControlMetrics.compactHeight
+        case .regular: DSControlMetrics.regularHeight
+        case .large: DSControlMetrics.largeHeight
+        }
+    }
+
+    var iconSlotSize: CGFloat {
+        switch self {
+        case .compact, .regular: DSControlMetrics.iconSlot
+        case .large: DSControlMetrics.largeIconSlot
+        }
+    }
+
+    var horizontalPadding: CGFloat {
+        switch self {
+        case .compact: DSSpacing.md
+        case .regular: DSSpacing.lg
+        case .large: DSSpacing.xl
+        }
+    }
+
+    var iconPointSize: CGFloat {
+        switch self {
+        case .compact: 11
+        case .regular: 12
+        case .large: 13
+        }
+    }
+
+    @MainActor
+    var font: Font {
+        switch self {
+        case .compact: DSTypography.captionMedium
+        case .regular: DSTypography.callout.weight(.medium)
+        case .large: DSTypography.bodyMedium
+        }
+    }
+}
+
+/// Вариант иконочной кнопки `DSIconButton`.
+nonisolated package enum DSIconButtonVariant: Sendable, Equatable {
+    case ghost
+    case outlined
+}
+
+/// Универсальная текстовая/иконочная кнопка дизайн-системы с полной защитой от системных бейзелов macOS.
+package struct DSButton: View {
+    private enum Tokens {
+        static let primaryHoverOverlayOpacity: Double = 0.10
+        static let spinnerScale: CGFloat = 0.55
+    }
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
+
+    private let title: String
+    private let leadingSymbol: String?
+    private let trailingSymbol: String?
+    private let variant: DSButtonVariant
+    private let size: DSControlSize
+    private let isLoading: Bool
+    private let isDisabled: Bool
+    private let accessibilityID: String?
+    private let action: () -> Void
+
+    package init(
+        title: String,
+        leadingSymbol: String? = nil,
+        trailingSymbol: String? = nil,
+        variant: DSButtonVariant = .secondary,
+        size: DSControlSize = .regular,
+        isLoading: Bool = false,
+        isDisabled: Bool = false,
+        accessibilityID: String? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.leadingSymbol = leadingSymbol
+        self.trailingSymbol = trailingSymbol
+        self.variant = variant
+        self.size = size
+        self.isLoading = isLoading
+        self.isDisabled = isDisabled
+        self.accessibilityID = accessibilityID
+        self.action = action
+    }
+
+    private var isInteractive: Bool {
+        !isDisabled && !isLoading
+    }
+
+    package var body: some View {
+        Button(action: action) {
+            HStack(spacing: DSSpacing.sm) {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(Tokens.spinnerScale)
+                        .frame(width: size.iconPointSize, height: size.iconPointSize)
+                } else if let leadingSymbol {
+                    Image(systemName: leadingSymbol)
+                        .font(.system(size: size.iconPointSize, weight: .medium))
+                }
+
+                Text(title)
+                    .font(size.font)
+                    .lineLimit(1)
+
+                if let trailingSymbol {
+                    Image(systemName: trailingSymbol)
+                        .font(.system(size: size.iconPointSize, weight: .medium))
+                }
+            }
+            .foregroundStyle(foregroundColor)
+            .padding(.horizontal, size.horizontalPadding)
+            .frame(height: size.height)
+            .background(backgroundShape)
+            .overlay(borderShape)
+            .contentShape(.rect(cornerRadius: DSRadius.sm))
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .disabled(!isInteractive)
+        .opacity(isDisabled ? DSOpacity.disabled : 1.0)
+        .pointingHandCursor(enabled: isInteractive)
+        .onHover { hovering in
+            withAnimation(DSAnimation.hover) {
+                isHovered = hovering
+            }
+        }
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+
+    private var foregroundColor: Color {
+        switch variant {
+        case .primary:
+            theme.textOnAccent
+        case .secondary:
+            theme.textPrimary
+        case .ghost:
+            isHovered ? theme.textPrimary : theme.textSecondary
+        case .destructive:
+            theme.statusError
+        }
+    }
+
+    @ViewBuilder
+    private var backgroundShape: some View {
+        let shape = RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+        switch variant {
+        case .primary:
+            shape
+                .fill(theme.accentPrimary)
+                .overlay(
+                    shape.fill(Color.white.opacity(isHovered && isInteractive ? Tokens.primaryHoverOverlayOpacity : 0))
+                )
+        case .secondary:
+            shape.fill(isHovered && isInteractive ? theme.surfaceHover : theme.surfaceElevated)
+        case .ghost:
+            shape.fill(isHovered && isInteractive ? theme.surfaceHover : .clear)
+        case .destructive:
+            shape
+                .fill(theme.subtleFillColor(for: .danger))
+                .overlay(
+                    shape.fill(theme.statusError.opacity(isHovered && isInteractive ? DSOpacity.tintSubtle : 0))
+                )
+        }
+    }
+
+    @ViewBuilder
+    private var borderShape: some View {
+        let shape = RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+        switch variant {
+        case .primary:
+            shape.strokeBorder(theme.accentPrimary, lineWidth: DSStroke.subtle)
+        case .secondary:
+            shape.strokeBorder(
+                isHovered && isInteractive ? theme.borderHover : theme.borderSubtle,
+                lineWidth: DSStroke.subtle
+            )
+        case .ghost:
+            EmptyView()
+        case .destructive:
+            shape.strokeBorder(theme.subtleBorderColor(for: .danger), lineWidth: DSStroke.subtle)
+        }
+    }
+}
+
+/// Компактная квадратная кнопка-иконка с поддержкой тултипа, поворота и активного состояния.
+package struct DSIconButton: View {
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
+
+    private let systemImage: String
+    private let tooltip: String
+    private let variant: DSIconButtonVariant
+    private let size: DSControlSize
+    private let isActive: Bool
+    private let rotationDegrees: Double
+    private let accessibilityID: String?
+    private let action: () -> Void
+
+    package init(
+        systemImage: String,
+        tooltip: String = "",
+        variant: DSIconButtonVariant = .ghost,
+        size: DSControlSize = .regular,
+        isActive: Bool = false,
+        rotationDegrees: Double = 0,
+        accessibilityID: String? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.systemImage = systemImage
+        self.tooltip = tooltip
+        self.variant = variant
+        self.size = size
+        self.isActive = isActive
+        self.rotationDegrees = rotationDegrees
+        self.accessibilityID = accessibilityID
+        self.action = action
+    }
+
+    package var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: size.iconPointSize, weight: .medium))
+                .rotationEffect(.degrees(rotationDegrees))
+                .foregroundStyle(foregroundColor)
+                .frame(width: size.iconSlotSize, height: size.iconSlotSize)
+                .background(
+                    RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                        .fill(backgroundColor)
+                )
+                .overlay(borderOverlay)
+                .contentShape(.rect(cornerRadius: DSRadius.sm))
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .pointingHandCursor()
+        .onHover { hovering in
+            withAnimation(DSAnimation.hover) {
+                isHovered = hovering
+            }
+        }
+        .optionalHelp(tooltip)
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+
+    private var foregroundColor: Color {
+        if isActive { return theme.accentPrimary }
+        return isHovered ? theme.textPrimary : theme.textSecondary
+    }
+
+    private var backgroundColor: Color {
+        if isActive { return theme.surfaceSelected }
+        if isHovered { return theme.surfaceHover }
+        return variant == .outlined ? theme.surfaceElevated : .clear
+    }
+
+    @ViewBuilder
+    private var borderOverlay: some View {
+        let shape = RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+        if variant == .outlined || isActive {
+            shape.strokeBorder(
+                isActive ? theme.accentPrimary.opacity(DSOpacity.borderTint) : (isHovered ? theme.borderHover : theme.borderSubtle),
+                lineWidth: DSStroke.subtle
+            )
+        }
+    }
+}
+
+package extension View {
+    /// Применяет `.accessibilityIdentifier`, только если передан непустой идентификатор.
+    @ViewBuilder
+    func optionalAccessibilityIdentifier(_ id: String?) -> some View {
+        if let id, !id.isEmpty {
+            accessibilityIdentifier(id)
+        } else {
+            self
+        }
+    }
+
+    /// Применяет `.help(...)`, только если передана непустая подсказка.
+    @ViewBuilder
+    func optionalHelp(_ tooltip: String) -> some View {
+        if tooltip.isEmpty {
+            self
+        } else {
+            help(tooltip)
+        }
+    }
+
+    /// Включает курсор руки при наведении, когда контрол интерактивен.
+    @ViewBuilder
+    func pointingHandCursor(enabled: Bool) -> some View {
+        if enabled {
+            pointingHandCursor()
+        } else {
+            self
+        }
+    }
+}

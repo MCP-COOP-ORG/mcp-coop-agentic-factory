@@ -1,0 +1,271 @@
+// ABOUTME: DesignSystem/Primitives/DSSurfaceAndBadgePrimitives.swift
+// ROLE: Поверхностные и статусные атомы: DSSurfaceCard, DSBadge, DSChip, DSDivider и DSEmptyState.
+// BOUNDARIES: Чистые презентационные примитивы поверх ThemePalette и DSTone без доменных зависимостей.
+// CONTEXT: Базовые контейнеры поверхностей, статусные бейджи, чипы и пустые состояния DesignSystem.
+
+package import SwiftUI
+
+/// Вложенная карточка-контейнер на фоне `surfaceElevated` с тонкой обводкой `1pt`.
+package struct DSSurfaceCard<Content: View>: View {
+    @Environment(\.theme) private var theme
+
+    private let padding: CGFloat
+    private let content: () -> Content
+
+    package init(
+        padding: CGFloat = DSSpacing.lg,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.padding = padding
+        self.content = content
+    }
+
+    package var body: some View {
+        content()
+            .padding(padding)
+            .background(
+                RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
+                    .fill(theme.surfaceElevated)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
+                    .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
+            )
+    }
+}
+
+/// Компактный статусный бейдж с поддержкой семантических тонов `DSTone` и моноширинного режима.
+package struct DSBadge: View {
+    private enum Tokens {
+        static let iconSize: CGFloat = 10
+        static let verticalPadding: CGFloat = 2
+    }
+
+    @Environment(\.theme) private var theme
+
+    private let text: String
+    private let systemImage: String?
+    private let tone: DSTone
+    private let isMonospaced: Bool
+    private let accessibilityID: String?
+
+    package init(
+        text: String,
+        systemImage: String? = nil,
+        tone: DSTone = .neutral,
+        isMonospaced: Bool = false,
+        accessibilityID: String? = nil
+    ) {
+        self.text = text
+        self.systemImage = systemImage
+        self.tone = tone
+        self.isMonospaced = isMonospaced
+        self.accessibilityID = accessibilityID
+    }
+
+    package var body: some View {
+        HStack(spacing: DSSpacing.xs) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: Tokens.iconSize, weight: .semibold))
+            }
+            Text(text)
+                .font(isMonospaced ? DSTypography.monoMicro : DSTypography.microBadge)
+                .lineLimit(1)
+        }
+        .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.foregroundColor(for: tone))
+        .padding(.horizontal, DSSpacing.sm)
+        .padding(.vertical, Tokens.verticalPadding)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous)
+                .fill(theme.subtleFillColor(for: tone))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous)
+                .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
+        )
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+}
+
+/// Интерактивная плашка тега или контекстного вложения с опциональным префиксом кода и кнопкой удаления.
+package struct DSChip: View {
+    private enum Tokens {
+        static let iconSize: CGFloat = 10
+        static let removeIconSize: CGFloat = 9
+        static let verticalPadding: CGFloat = 3
+    }
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
+
+    private let text: String
+    private let codePrefix: String?
+    private let systemImage: String?
+    private let tone: DSTone
+    private let accessibilityID: String?
+    private let onTap: (() -> Void)?
+    private let onRemove: (() -> Void)?
+
+    package init(
+        text: String,
+        codePrefix: String? = nil,
+        systemImage: String? = nil,
+        tone: DSTone = .neutral,
+        accessibilityID: String? = nil,
+        onTap: (() -> Void)? = nil,
+        onRemove: (() -> Void)? = nil
+    ) {
+        self.text = text
+        self.codePrefix = codePrefix
+        self.systemImage = systemImage
+        self.tone = tone
+        self.accessibilityID = accessibilityID
+        self.onTap = onTap
+        self.onRemove = onRemove
+    }
+
+    package var body: some View {
+        HStack(spacing: DSSpacing.xs) {
+            if let onTap {
+                Button(action: onTap) {
+                    chipLabel
+                }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .pointingHandCursor()
+            } else {
+                chipLabel
+            }
+
+            if let onRemove {
+                Button(action: onRemove) {
+                    Image(systemName: AppSymbols.close)
+                        .font(.system(size: Tokens.removeIconSize, weight: .bold))
+                        .foregroundStyle(theme.textMuted)
+                }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .pointingHandCursor()
+            }
+        }
+        .padding(.horizontal, DSSpacing.sm)
+        .padding(.vertical, Tokens.verticalPadding)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                .fill(isHovered && onTap != nil ? theme.surfaceHover : theme.subtleFillColor(for: tone))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
+        )
+        .onHover { hovering in
+            withAnimation(DSAnimation.hover) {
+                isHovered = hovering
+            }
+        }
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+
+    private var chipLabel: some View {
+        HStack(spacing: DSSpacing.xs) {
+            if let codePrefix, !codePrefix.isEmpty {
+                Text(codePrefix)
+                    .font(DSTypography.monoMicro)
+                    .foregroundStyle(tone == .neutral ? theme.accentPrimary : theme.foregroundColor(for: tone))
+            }
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: Tokens.iconSize, weight: .medium))
+                    .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.foregroundColor(for: tone))
+            }
+            Text(text)
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// Тонкий разделитель в стиле `ThemePalette.divider`.
+package struct DSDivider: View {
+    @Environment(\.theme) private var theme
+
+    private let axis: Axis
+
+    package init(axis: Axis = .horizontal) {
+        self.axis = axis
+    }
+
+    package var body: some View {
+        Rectangle()
+            .fill(theme.divider)
+            .frame(
+                width: axis == .vertical ? DSStroke.subtle : nil,
+                height: axis == .horizontal ? DSStroke.subtle : nil
+            )
+    }
+}
+
+/// Универсальная заглушка пустого состояния с иконкой, заголовком, подзаголовком и опциональным действием.
+package struct DSEmptyState: View {
+    private enum Tokens {
+        static let iconSize: CGFloat = 24
+        static let maxTextWidth: CGFloat = 320
+    }
+
+    @Environment(\.theme) private var theme
+
+    private let systemImage: String
+    private let title: String
+    private let subtitle: String?
+    private let actionTitle: String?
+    private let onAction: (() -> Void)?
+    private let accessibilityID: String?
+
+    package init(
+        systemImage: String,
+        title: String,
+        subtitle: String? = nil,
+        actionTitle: String? = nil,
+        onAction: (() -> Void)? = nil,
+        accessibilityID: String? = nil
+    ) {
+        self.systemImage = systemImage
+        self.title = title
+        self.subtitle = subtitle
+        self.actionTitle = actionTitle
+        self.onAction = onAction
+        self.accessibilityID = accessibilityID
+    }
+
+    package var body: some View {
+        VStack(spacing: DSSpacing.md) {
+            Image(systemName: systemImage)
+                .font(.system(size: Tokens.iconSize, weight: .regular))
+                .foregroundStyle(theme.textMuted)
+
+            VStack(spacing: DSSpacing.xs) {
+                Text(title)
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
+                    .multilineTextAlignment(.center)
+
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(DSTypography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: Tokens.maxTextWidth)
+
+            if let actionTitle, let onAction {
+                DSButton(title: actionTitle, variant: .secondary, size: .compact, action: onAction)
+            }
+        }
+        .padding(DSSpacing.xl)
+        .frame(maxWidth: .infinity)
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+}

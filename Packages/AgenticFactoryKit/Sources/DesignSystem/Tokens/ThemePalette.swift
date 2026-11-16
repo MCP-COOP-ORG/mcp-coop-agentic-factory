@@ -1,8 +1,9 @@
 // ABOUTME: DesignSystem/Tokens/ThemePalette.swift
-// ROLE: Компактная value-структура палитры темы, hex-инициализатор Color и ключи окружения SwiftUI Environment.
-// BOUNDARIES: Запрещены рудиментарные токены «на вырост», экзистенциалы any ThemePalette и хардкод цветов во View.
+// ROLE: Семантическая палитра темы (22 слота), система тонов DSTone, мапперы Domain и ключи Environment.
+// BOUNDARIES: Запрещены экзистенциалы any ThemePalette и хардкод цветов во View; зависит только от Domain и SwiftUI.
 // CONTEXT: Базовая модель темы в DesignSystem, передаваемая через EnvironmentValues.theme во все экраны и компоненты.
 
+package import Domain
 package import SwiftUI
 
 /// Имена векторных SVG-паттернов фона в `DesignSystemAssets.xcassets` (`Bundle.module`).
@@ -11,7 +12,19 @@ package enum AppBackgroundAssetTokens {
     package static let darkPatternName = "MathBackgroundPatternDark"
 }
 
-/// Базовый набор семантических токенов темы окна `MCP COOP` (`Sendable` value-type без экзистенциалов).
+/// Семантический тон компонента дизайн-системы, транслируемый в цвета текущей `ThemePalette`.
+nonisolated package enum DSTone: String, CaseIterable, Sendable {
+    case neutral
+    case accent
+    case success
+    case info
+    case warning
+    case danger
+    case violet
+    case teal
+}
+
+/// Полная семантическая палитра темы окна `MCP COOP` (`22` цветовых слота + метаданные).
 package struct ThemePalette: Sendable, Equatable {
     private enum DefaultTokens {
         static let shadowHex: UInt32 = 0x000000
@@ -21,12 +34,35 @@ package struct ThemePalette: Sendable, Equatable {
     package let colorScheme: ColorScheme
     package let backgroundPatternAssetName: String
 
+    // Поверхности (6)
     package let surfaceWindow: Color
     package let surfaceContent: Color
+    package let surfaceElevated: Color
+    package let surfaceInput: Color
+    package let surfaceHover: Color
+    package let surfaceSelected: Color
+
+    // Текст (4)
     package let textPrimary: Color
     package let textSecondary: Color
+    package let textMuted: Color
+    package let textOnAccent: Color
+
+    // Контуры и тень (5)
+    package let borderStrong: Color
     package let borderSubtle: Color
+    package let borderHover: Color
+    package let divider: Color
     package let cardShadowColor: Color
+
+    // Акценты и статусы (7)
+    package let accentPrimary: Color
+    package let accentViolet: Color
+    package let accentTeal: Color
+    package let statusSuccess: Color
+    package let statusInfo: Color
+    package let statusWarning: Color
+    package let statusError: Color
 
     package init(
         id: String,
@@ -34,20 +70,122 @@ package struct ThemePalette: Sendable, Equatable {
         backgroundPatternAssetName: String,
         surfaceWindow: Color,
         surfaceContent: Color,
+        surfaceElevated: Color,
+        surfaceInput: Color,
+        surfaceHover: Color,
+        surfaceSelected: Color,
         textPrimary: Color,
         textSecondary: Color,
+        textMuted: Color,
+        textOnAccent: Color,
+        borderStrong: Color,
         borderSubtle: Color,
-        cardShadowColor: Color = Color(hex: DefaultTokens.shadowHex)
+        borderHover: Color,
+        divider: Color,
+        cardShadowColor: Color = Color(hex: DefaultTokens.shadowHex),
+        accentPrimary: Color,
+        accentViolet: Color,
+        accentTeal: Color,
+        statusSuccess: Color,
+        statusInfo: Color,
+        statusWarning: Color,
+        statusError: Color
     ) {
         self.id = id
         self.colorScheme = colorScheme
         self.backgroundPatternAssetName = backgroundPatternAssetName
         self.surfaceWindow = surfaceWindow
         self.surfaceContent = surfaceContent
+        self.surfaceElevated = surfaceElevated
+        self.surfaceInput = surfaceInput
+        self.surfaceHover = surfaceHover
+        self.surfaceSelected = surfaceSelected
         self.textPrimary = textPrimary
         self.textSecondary = textSecondary
+        self.textMuted = textMuted
+        self.textOnAccent = textOnAccent
+        self.borderStrong = borderStrong
         self.borderSubtle = borderSubtle
+        self.borderHover = borderHover
+        self.divider = divider
         self.cardShadowColor = cardShadowColor
+        self.accentPrimary = accentPrimary
+        self.accentViolet = accentViolet
+        self.accentTeal = accentTeal
+        self.statusSuccess = statusSuccess
+        self.statusInfo = statusInfo
+        self.statusWarning = statusWarning
+        self.statusError = statusError
+    }
+}
+
+package extension ThemePalette {
+    /// Возвращает основной цвет текста/иконки для переданного семантического тона.
+    func foregroundColor(for tone: DSTone) -> Color {
+        switch tone {
+        case .neutral: textSecondary
+        case .accent: accentPrimary
+        case .success: statusSuccess
+        case .info: statusInfo
+        case .warning: statusWarning
+        case .danger: statusError
+        case .violet: accentViolet
+        case .teal: accentTeal
+        }
+    }
+
+    /// Возвращает полупрозрачную заливку плашки/бейджа для переданного тона.
+    func subtleFillColor(for tone: DSTone) -> Color {
+        switch tone {
+        case .neutral: surfaceElevated
+        default: foregroundColor(for: tone).opacity(DSOpacity.tintSubtle)
+        }
+    }
+
+    /// Возвращает цвет обводки плашки/бейджа для переданного тона.
+    func subtleBorderColor(for tone: DSTone) -> Color {
+        switch tone {
+        case .neutral: borderSubtle
+        default: foregroundColor(for: tone).opacity(DSOpacity.borderTint)
+        }
+    }
+
+    /// Преобразует статус подключения MCP-сервера в семантический тон `DSTone`.
+    func tone(for status: MCPServerRuntimeStatus) -> DSTone {
+        switch status {
+        case .connected: .success
+        case .authRequired: .warning
+        case .error: .danger
+        case .connecting: .info
+        case .disconnected: .neutral
+        }
+    }
+
+    /// Преобразует уровень лога агента в семантический тон `DSTone`.
+    func tone(for level: AgentLogLevel) -> DSTone {
+        switch level {
+        case .success: .success
+        case .info: .info
+        case .warning: .warning
+        case .error: .danger
+        }
+    }
+
+    /// Преобразует бейдж `@mention` в семантический тон `DSTone`.
+    func tone(for badge: AtMentionBadgeKind) -> DSTone {
+        switch badge {
+        case .file, .directory: .info
+        case .symbol: .violet
+        case .contextNode, .mcpResource: .teal
+        case .git: .warning
+        case .subagent: .accent
+        case .artifact: .success
+        }
+    }
+
+    /// Преобразует категорию `@mention` в семантический тон `DSTone` через её дефолтный бейдж.
+    func tone(for category: AtMentionCategoryKind) -> DSTone {
+        tone(for: category.defaultBadge)
     }
 }
 

@@ -463,18 +463,17 @@ struct AppRootView: View {
   2. В `PresentationState` собраны `8` независимых `@Observable`-сторов (`ModalRouter`, `SettingsStore`, `ProjectsStore`, `ChatSessionStore`, изолированный `PromptComposerStore`, `OrchestrationStore`, `SourceControlStore`, `DiagnosticsStore`) на `Struct Witnesses` (`*ActionPort`) с готовыми `.previewMock` и реестром `WorkbenchStateContainer`.
   3. В новом таргете `AppComposition` внутри `AgenticFactoryKit` сшиты боевые гексагональные адаптеры ко всем фасадам Фазы 2 и `AgentEventBus` (`0` перекрасок `package -> public` в ядре), а параллельная схема `AgenticFactoryApp` выводит живой диагностический `BootstrapSmokeDiagnosticsView` (`248/248` тестов пакета зелёные, `0 warnings`).
 
-### Фаза 3B. Создание визуальной `DesignSystem` и `#Preview` Storybook с чистого листа (Старт редизайна)
-- **Что делаем:**
-  1. Проектируем визуальные токены палитр, типографики, сетки отступов и иконок в `DesignSystem/Tokens/` (`.defaultIsolation(MainActor.self)`).
-  2. Вместо переноса старых разнородных вьюшек создаём с чистого листа под новый дизайн 12–15 атомов (`Primitives/` на `.plain`-стилях без системной мишуры macOS), молекул (`Patterns/`: `DSTreeRow`, `DSInfoTile`, единый `DSBanner`, `DSPopover`), капсул `AppKitBridges/` и слотовый каркас `WorkbenchShell` (`Shell/`).
-  3. Собираем интерактивную витрину `DesignSystemGalleryPreview.swift` и утверждаем визуальный стиль редизайна в Light и Dark темах.
-- **Критерий готовности фазы:** `#Preview` витрины открывается мгновенно (<1 сек); тесты `DesignSystemTests` подтверждают полноту палитр и 100% паритет переводов `en`/`ru`.
+### ✅ Фаза 3B. Создание визуальной `DesignSystem`, `WorkbenchShell`, хоста `ModalRouter` и `#Preview` Storybook *(Выполнено, детальная спека: [phase-3b-design-system-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3b-design-system-sdd.md))*
+- **Что сделано:**
+  1. В `DesignSystem/Tokens/` заложена трёхуровневая система токенов без старого `any ThemePalette` и Бог-файла `ThemeDimensions`: 22-слотовая value-структура `ThemePalette` + `DSTone` и мапперы `Domain`, пресеты `LightTheme` и `WarmGraphiteTheme`, `SystemAppearanceObserver`, единые шкалы `DesignSystemScaleTokens` (`DSSpacing`, `DSRadius`, `DSStroke`, `DSOpacity`, `DSControlMetrics`, `DSTypography`, `DSAnimation`) и реестр `AppSymbols` + `AppSystemDefaults`.
+  2. Собраны чистые атомы `Primitives/` поверх `.buttonStyle(.plain)` и `.pointingHandCursor()` (`DSButtonPrimitives`, `DSInputAndSelectionPrimitives`, `DSSurfaceAndBadgePrimitives`), составные молекулы `Patterns/` (`TabbedCardContainer`, `DSInfoTile`, `DSTreeRowAndBanner`, `DSPopoverAndModal`) и четырёхслотовый каркас окна `Shell/` (`WorkbenchShell`, `WorkbenchHeaderBar`, `WorkbenchLayoutState`, `WorkbenchSidebarTabs`, `AppBackgroundPatternView`).
+  3. Добавлена интерактивная витрина `Gallery/DesignSystemGalleryView.swift` (`#Preview` Light/Warm Graphite + живой режим Showcase) и реактивный модификатор `WorkbenchModalHostModifier` в `AppComposition` поверх `ModalRouter` (`activeBanner`, FIFO `pendingEscalation`, `activeSheet`), все модульные тесты пакета и сборка `MCP COOP.app` проходят с `0 warnings`.
 
-### Фаза 4. Сборка новых виджетов `Feature*` в параллельном `App` поверх готовых сторов и адаптеров
+### ⏳ Фаза 4. Сборка новых виджетов `Feature*` в параллельном `App` поверх готовых сторов, адаптеров и `DesignSystem` *(Следующий этап)*
 - **Что делаем:**
-  1. Поверх уже готовых и протестированных на Фазе 3A сторов `PresentationState` (`.previewMock`) и боевых адаптеров `AppComposition` собираем независимые смысловые виджеты нового интерфейса (`FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal` с `SwiftTerm`, `FeatureSourceControl` с `STTextView`, `FeatureDiagnostics`, `FeatureSettings`).
-  2. Компонуем новые виджеты в ячейках `WorkbenchShell` внутри `App/Entry/AppRootView.swift` (~35 строк), вообще **не трогая и не чиня** старый 764-строчный `ContentView.swift`.
-- **Критерий готовности фазы:** новый таргет `App` запускается как полноценное приложение с новым дизайном — старую и новую версии можно открыть на Mac одновременно бок о бок и сверить все рабочие сценарии.
+  1. Поверх готовых сторов `PresentationState` (`.previewMock`), боевых адаптеров `AppComposition` и кирпичиков `DesignSystem` собираем `7` независимых смысловых модулей (`FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal` с `SwiftTerm`, `FeatureSourceControl` с `STTextView`, `FeatureDiagnostics`, `FeatureSettings`).
+  2. Подключаем готовые модули `Feature*` в ячейки `WorkbenchShell` и маршруты `WorkbenchModalHostModifier` внутри `AppComposition`, заменяя временный `BootstrapSmokeDiagnosticsView` на боевой корневой экран (и вообще **не трогая** старый 764-строчный `ContentView.swift`).
+- **Критерий готовности фазы:** таргет `AgenticFactoryApp` (`MCP COOP.app`) работает как полнофункциональное приложение на новой модульной архитектуре — старую и новую версии можно открыть на Mac одновременно бок о бок и сверить все рабочие сценарии (после чего визуальный стиль `DesignSystem` может свободно дорабатываться в изолированных файлах `Tokens / Primitives / Patterns`).
 
 ### Фаза 5. Атомарное переключение точки входа (`Cutover`) и удаление старого монолита
 - **Что делаем:**

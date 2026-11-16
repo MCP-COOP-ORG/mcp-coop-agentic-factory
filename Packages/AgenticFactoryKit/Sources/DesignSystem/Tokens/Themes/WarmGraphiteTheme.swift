@@ -8,11 +8,31 @@ import SwiftUI
 package extension ThemePalette {
     private enum WarmGraphiteTokens {
         static let id = "warmGraphite"
+
         static let surfaceWindowHex: UInt32 = 0x3A6279
         static let surfaceContentHex: UInt32 = 0x272824
+        static let surfaceElevatedHex: UInt32 = 0x30322C
+        static let surfaceInputHex: UInt32 = 0x1E1F1C
+        static let surfaceHoverOpacity: Double = 0.07
+        static let surfaceSelectedOpacity: Double = 0.18
+
         static let whiteHex: UInt32 = 0xFFFFFF
-        static let textSecondaryOpacity: Double = 0.60
-        static let borderOpacity: Double = 0.10
+        static let textSecondaryOpacity: Double = 0.62
+        static let textMutedOpacity: Double = 0.40
+        static let textOnAccentHex: UInt32 = 0x101518
+
+        static let borderSubtleOpacity: Double = 0.12
+        static let borderHoverOpacity: Double = 0.28
+        static let dividerHex: UInt32 = 0x3A3C36
+        static let cardShadowHex: UInt32 = 0x000000
+
+        static let accentPrimaryHex: UInt32 = 0x5B93B6
+        static let accentVioletHex: UInt32 = 0xA78BFA
+        static let accentTealHex: UInt32 = 0x2DD4BF
+        static let statusSuccessHex: UInt32 = 0x4AC97E
+        static let statusInfoHex: UInt32 = 0x5EA8F8
+        static let statusWarningHex: UInt32 = 0xEEB648
+        static let statusErrorHex: UInt32 = 0xF2645C
     }
 
     /// Тёмная графитовая тема по умолчанию (`#3A6279` + `MathBackgroundPatternDark`).
@@ -22,8 +42,25 @@ package extension ThemePalette {
         backgroundPatternAssetName: AppBackgroundAssetTokens.darkPatternName,
         surfaceWindow: Color(hex: WarmGraphiteTokens.surfaceWindowHex),
         surfaceContent: Color(hex: WarmGraphiteTokens.surfaceContentHex),
+        surfaceElevated: Color(hex: WarmGraphiteTokens.surfaceElevatedHex),
+        surfaceInput: Color(hex: WarmGraphiteTokens.surfaceInputHex),
+        surfaceHover: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.surfaceHoverOpacity),
+        surfaceSelected: Color(hex: WarmGraphiteTokens.accentPrimaryHex, opacity: WarmGraphiteTokens.surfaceSelectedOpacity),
         textPrimary: Color(hex: WarmGraphiteTokens.whiteHex),
         textSecondary: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.textSecondaryOpacity),
-        borderSubtle: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.borderOpacity)
+        textMuted: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.textMutedOpacity),
+        textOnAccent: Color(hex: WarmGraphiteTokens.textOnAccentHex),
+        borderStrong: Color(hex: WarmGraphiteTokens.whiteHex),
+        borderSubtle: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.borderSubtleOpacity),
+        borderHover: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.borderHoverOpacity),
+        divider: Color(hex: WarmGraphiteTokens.dividerHex),
+        cardShadowColor: Color(hex: WarmGraphiteTokens.cardShadowHex),
+        accentPrimary: Color(hex: WarmGraphiteTokens.accentPrimaryHex),
+        accentViolet: Color(hex: WarmGraphiteTokens.accentVioletHex),
+        accentTeal: Color(hex: WarmGraphiteTokens.accentTealHex),
+        statusSuccess: Color(hex: WarmGraphiteTokens.statusSuccessHex),
+        statusInfo: Color(hex: WarmGraphiteTokens.statusInfoHex),
+        statusWarning: Color(hex: WarmGraphiteTokens.statusWarningHex),
+        statusError: Color(hex: WarmGraphiteTokens.statusErrorHex)
     )
 }
