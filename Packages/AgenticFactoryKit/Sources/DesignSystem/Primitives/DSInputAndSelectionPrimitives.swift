@@ -54,9 +54,9 @@ package struct DSTextField: View {
             }
 
             TextField(
-                "",
+                String(),
                 text: $text,
-                prompt: Text(placeholder).foregroundStyle(theme.textMuted)
+                prompt: Text(verbatim: placeholder).foregroundStyle(theme.textMuted)
             )
             .textFieldStyle(.plain)
             .font(DSTypography.callout)
