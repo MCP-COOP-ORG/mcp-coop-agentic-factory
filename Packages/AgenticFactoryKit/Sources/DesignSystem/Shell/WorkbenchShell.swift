@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchShell.swift
 // ROLE: Четырёхслотовый контейнер компоновки верстака (левый сайдбар, центр, диалоговая область, правый сайдбар).
 // BOUNDARIES: Запрещены кастомные переопределения системных кнопок окна и прямая привязка к бизнес-сторам.
-// CONTEXT: Корневой 4-слотовый геометрический каркас окна поверх AppBackgroundPatternView и WorkbenchLayoutState.
+// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Shell)
 
 package import SwiftUI
 
@@ -19,6 +19,8 @@ package struct WorkbenchShell<
     TrailingSidebar: View
 >: View {
     private let layout: WorkbenchLayoutState
+    private let onSearch: () -> Void
+    private let onSettings: () -> Void
     private let leadingSidebar: LeadingSidebar
     private let centerMain: CenterMain
     private let centerBottom: CenterBottom
@@ -26,12 +28,16 @@ package struct WorkbenchShell<
 
     package init(
         layout: WorkbenchLayoutState,
+        onSearch: @escaping () -> Void = {},
+        onSettings: @escaping () -> Void = {},
         @ViewBuilder leadingSidebar: () -> LeadingSidebar,
         @ViewBuilder centerMain: () -> CenterMain,
         @ViewBuilder centerBottom: () -> CenterBottom,
         @ViewBuilder trailingSidebar: () -> TrailingSidebar
     ) {
         self.layout = layout
+        self.onSearch = onSearch
+        self.onSettings = onSettings
         self.leadingSidebar = leadingSidebar()
         self.centerMain = centerMain()
         self.centerBottom = centerBottom()
@@ -40,7 +46,11 @@ package struct WorkbenchShell<
 
     package var body: some View {
         VStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
-            WorkbenchHeaderBar(layout: layout)
+            WorkbenchHeaderBar(
+                layout: layout,
+                onSearch: onSearch,
+                onSettings: onSettings
+            )
 
             HStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
                 Group {
@@ -50,7 +60,7 @@ package struct WorkbenchShell<
                         leadingSidebar
                     }
                 }
-                .padding(WorkbenchLayoutMetrics.slotPadding)
+                .padding([.top, .bottom, .leading], WorkbenchLayoutMetrics.slotPadding)
                 .frame(width: WorkbenchLayoutMetrics.sidebarWidth)
                 .frame(maxHeight: .infinity)
                 .frame(width: layout.effectiveLeftSidebarWidth, alignment: .trailing)
@@ -59,11 +69,13 @@ package struct WorkbenchShell<
 
                 VStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
                     centerMain
-                        .padding(WorkbenchLayoutMetrics.slotPadding)
+                        .padding([.top, .leading, .trailing], WorkbenchLayoutMetrics.slotPadding)
+                        .padding(.bottom, WorkbenchLayoutMetrics.centerVerticalOverlapPadding)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     centerBottom
-                        .padding(WorkbenchLayoutMetrics.slotPadding)
+                        .padding([.bottom, .leading, .trailing], WorkbenchLayoutMetrics.slotPadding)
+                        .padding(.top, WorkbenchLayoutMetrics.centerVerticalOverlapPadding)
                         .frame(maxWidth: .infinity)
                         .frame(height: WorkbenchLayoutMetrics.bottomAreaHeight)
                 }
@@ -76,7 +88,7 @@ package struct WorkbenchShell<
                         trailingSidebar
                     }
                 }
-                .padding(WorkbenchLayoutMetrics.slotPadding)
+                .padding([.top, .bottom, .trailing], WorkbenchLayoutMetrics.slotPadding)
                 .frame(width: WorkbenchLayoutMetrics.sidebarWidth)
                 .frame(maxHeight: .infinity)
                 .frame(width: layout.effectiveRightSidebarWidth, alignment: .leading)

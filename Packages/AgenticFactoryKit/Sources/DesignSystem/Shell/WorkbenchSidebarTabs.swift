@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchSidebarTabs.swift
-// ROLE: Типизированные перечисления вкладок левого и правого сайдбаров верстака с SF Symbols и accessibility ID.
-// BOUNDARIES: Запрещены хардкод-строки в switch-ветках и привязка к состоянию WorkbenchLayoutState.
-// CONTEXT: Конфигурация вкладок левого и правого сайдбаров для TabbedCardContainer в WorkbenchShell.
+// ROLE: Типизированные перечисления вкладок всех четырёх слотов верстака с SF Symbols и каноническими accessibility ID.
+// BOUNDARIES: Запрещены ручные строковые ID вне AppAccessibilityIDs.Shell и привязка к состоянию WorkbenchLayoutState.
+// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Shell)
 
 import Foundation
 
@@ -10,8 +10,6 @@ package enum WorkbenchLeadingSidebarTab: String, CaseIterable, Identifiable, Sen
     private enum Tokens {
         static let conversationsSymbol = "bubble.left.and.bubble.right"
         static let projectsSymbol = "folder"
-        static let conversationsAccessibilityID = "af.shell.leadingSidebar.tab.conversations"
-        static let projectsAccessibilityID = "af.shell.leadingSidebar.tab.projects"
     }
 
     case projects
@@ -29,12 +27,7 @@ package enum WorkbenchLeadingSidebarTab: String, CaseIterable, Identifiable, Sen
     }
 
     package var accessibilityID: String {
-        switch self {
-        case .conversations:
-            return Tokens.conversationsAccessibilityID
-        case .projects:
-            return Tokens.projectsAccessibilityID
-        }
+        AppAccessibilityIDs.Shell.leadingSidebarTab(rawValue)
     }
 
     package static func cardItems(manager: LanguageManager? = nil) -> [TabbedCardItem<Self>] {
@@ -55,9 +48,6 @@ package enum WorkbenchTrailingSidebarTab: String, CaseIterable, Identifiable, Se
         static let logsSymbol = "text.alignleft"
         static let changesSymbol = "arrow.triangle.branch"
         static let artifactsSymbol = "shippingbox"
-        static let logsAccessibilityID = "af.shell.trailingSidebar.tab.logs"
-        static let changesAccessibilityID = "af.shell.trailingSidebar.tab.changes"
-        static let artifactsAccessibilityID = "af.shell.trailingSidebar.tab.artifacts"
     }
 
     case logs
@@ -78,14 +68,7 @@ package enum WorkbenchTrailingSidebarTab: String, CaseIterable, Identifiable, Se
     }
 
     package var accessibilityID: String {
-        switch self {
-        case .logs:
-            return Tokens.logsAccessibilityID
-        case .changes:
-            return Tokens.changesAccessibilityID
-        case .artifacts:
-            return Tokens.artifactsAccessibilityID
-        }
+        AppAccessibilityIDs.Shell.trailingSidebarTab(rawValue)
     }
 
     package static func cardItems(manager: LanguageManager? = nil) -> [TabbedCardItem<Self>] {
@@ -93,6 +76,93 @@ package enum WorkbenchTrailingSidebarTab: String, CaseIterable, Identifiable, Se
             TabbedCardItem(
                 id: tab,
                 title: AppStrings.sidebarTabTitle(tab, manager: manager),
+                systemImage: tab.systemImage,
+                accessibilityID: tab.accessibilityID
+            )
+        }
+    }
+}
+
+/// Вкладки главной верхней области верстака (`centerMain`).
+package enum WorkbenchCenterMainTab: String, CaseIterable, Identifiable, Sendable {
+    private enum Tokens {
+        static let chatSymbol = "bubble.left.and.bubble.right"
+        static let pipelineSymbol = "point.3.connected.trianglepath.dotted"
+        static let harnessSymbol = "wrench.and.screwdriver"
+        static let contextSymbol = "square.stack.3d.up"
+        static let telemetrySymbol = "waveform.path.ecg"
+    }
+
+    case chat
+    case pipeline
+    case harness
+    case context
+    case telemetry
+
+    package var id: String { rawValue }
+
+    package var systemImage: String {
+        switch self {
+        case .chat:
+            return Tokens.chatSymbol
+        case .pipeline:
+            return Tokens.pipelineSymbol
+        case .harness:
+            return Tokens.harnessSymbol
+        case .context:
+            return Tokens.contextSymbol
+        case .telemetry:
+            return Tokens.telemetrySymbol
+        }
+    }
+
+    package var accessibilityID: String {
+        AppAccessibilityIDs.Shell.centerMainTab(rawValue)
+    }
+
+    package static func cardItems(manager: LanguageManager? = nil) -> [TabbedCardItem<Self>] {
+        allCases.map { tab in
+            TabbedCardItem(
+                id: tab,
+                title: AppStrings.centerMainTabTitle(tab, manager: manager),
+                systemImage: tab.systemImage,
+                accessibilityID: tab.accessibilityID
+            )
+        }
+    }
+}
+
+/// Вкладки нижней области верстака (`centerBottom`, отображаются только иконками).
+package enum WorkbenchCenterBottomTab: String, CaseIterable, Identifiable, Sendable {
+    private enum Tokens {
+        static let promptSymbol = "text.bubble"
+        static let terminalSymbol = "terminal"
+        static let iconOnlyEmptyTitle = ""
+    }
+
+    case prompt
+    case terminal
+
+    package var id: String { rawValue }
+
+    package var systemImage: String {
+        switch self {
+        case .prompt:
+            return Tokens.promptSymbol
+        case .terminal:
+            return Tokens.terminalSymbol
+        }
+    }
+
+    package var accessibilityID: String {
+        AppAccessibilityIDs.Shell.centerBottomTab(rawValue)
+    }
+
+    package static func cardItems() -> [TabbedCardItem<Self>] {
+        allCases.map { tab in
+            TabbedCardItem(
+                id: tab,
+                title: Tokens.iconOnlyEmptyTitle,
                 systemImage: tab.systemImage,
                 accessibilityID: tab.accessibilityID
             )

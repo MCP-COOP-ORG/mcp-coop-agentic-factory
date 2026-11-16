@@ -12,6 +12,7 @@ package enum WorkbenchLayoutMetrics {
     package static let bottomAreaHeight: CGFloat = 300
     package static let dividerThickness: CGFloat = 1
     package static let slotPadding: CGFloat = 20
+    package static let centerVerticalOverlapPadding: CGFloat = -8
 }
 
 /// Токены системных SF Symbols для управления сайдбарами и тулбаром верстака.

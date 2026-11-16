@@ -1,19 +1,12 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchToolbarButtons.swift
-// ROLE: Инкапсулированная верхняя шапка окна (WorkbenchHeaderBar) и кнопки управления сайдбарами вровень с системными тремя точками.
-// BOUNDARIES: Запрещены кастомные фоны кнопок при наведении и использование системного NSToolbarItem.
-// CONTEXT: Верхняя панель управления сайдбарами в WorkbenchShell поверх WorkbenchLayoutState и ThemePalette.
+// ROLE: Верхняя шапка окна (WorkbenchHeaderBar) и кнопки управления сайдбарами, поиском и настройками на базе ThemePalette.
+// BOUNDARIES: Запрещены кастомные фоны кнопок при наведении, системный NSToolbarItem и пустые захардкоженные действия.
+// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Shell)
 
 package import SwiftUI
 
-/// Стабильные accessibility-идентификаторы кнопок верхней панели верстака.
-package enum WorkbenchToolbarAccessibilityIDs {
-    package static let toggleLeftSidebar = "af.shell.toggleLeftSidebar"
-    package static let swapSidebarsLeading = "af.shell.swapSidebarsLeading"
-    package static let search = "af.shell.search"
-    package static let settings = "af.shell.settings"
-    package static let swapSidebarsTrailing = "af.shell.swapSidebarsTrailing"
-    package static let toggleRightSidebar = "af.shell.toggleRightSidebar"
-}
+/// Псевдоним канонического реестра `AppAccessibilityIDs.Shell` для обратной совместимости вызовов и тестов.
+package typealias WorkbenchToolbarAccessibilityIDs = AppAccessibilityIDs.Shell
 
 private enum WorkbenchToolbarMetrics {
     static let headerHeight: CGFloat = 32
@@ -24,8 +17,9 @@ private enum WorkbenchToolbarMetrics {
     static let bottomBorderHeight: CGFloat = 1
 }
 
-/// Иконка-кнопка верхней панели с нативным hover-состоянием (`.secondary` -> `.primary`) без фоновой подложки.
+/// Иконка-кнопка верхней панели с hover-переходом по палитре активной темы (`textSecondary -> textPrimary`) без подложки.
 package struct WorkbenchToolbarIconButton: View {
+    @Environment(\.theme) private var theme
     @State private var isHovered = false
 
     private let systemImage: String
@@ -46,7 +40,7 @@ package struct WorkbenchToolbarIconButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .imageScale(.large)
-                .foregroundStyle(isHovered ? .primary : .secondary)
+                .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
                 .frame(
                     width: WorkbenchToolbarMetrics.buttonSize,
                     height: WorkbenchToolbarMetrics.buttonSize
@@ -66,9 +60,17 @@ package struct WorkbenchHeaderBar: View {
     @Environment(\.theme) private var theme
 
     private let layout: WorkbenchLayoutState
+    private let onSearch: () -> Void
+    private let onSettings: () -> Void
 
-    package init(layout: WorkbenchLayoutState) {
+    package init(
+        layout: WorkbenchLayoutState,
+        onSearch: @escaping () -> Void = {},
+        onSettings: @escaping () -> Void = {}
+    ) {
         self.layout = layout
+        self.onSearch = onSearch
+        self.onSettings = onSettings
     }
 
     package var body: some View {
@@ -76,20 +78,20 @@ package struct WorkbenchHeaderBar: View {
             HStack(spacing: WorkbenchToolbarMetrics.itemSpacing) {
                 WorkbenchToolbarIconButton(
                     systemImage: layout.leftSidebarSymbol,
-                    accessibilityID: WorkbenchToolbarAccessibilityIDs.toggleLeftSidebar,
+                    accessibilityID: AppAccessibilityIDs.Shell.toggleLeftSidebar,
                     action: { layout.toggleLeftSidebar() }
                 )
 
                 WorkbenchToolbarIconButton(
                     systemImage: layout.swapSidebarsSymbol,
-                    accessibilityID: WorkbenchToolbarAccessibilityIDs.swapSidebarsLeading,
+                    accessibilityID: AppAccessibilityIDs.Shell.swapSidebarsLeading,
                     action: { layout.swapSidebars() }
                 )
 
                 WorkbenchToolbarIconButton(
                     systemImage: layout.searchSymbol,
-                    accessibilityID: WorkbenchToolbarAccessibilityIDs.search,
-                    action: {}
+                    accessibilityID: AppAccessibilityIDs.Shell.search,
+                    action: onSearch
                 )
             }
             .padding(.leading, WorkbenchToolbarMetrics.trafficLightsLeadingInset)
@@ -99,19 +101,19 @@ package struct WorkbenchHeaderBar: View {
             HStack(spacing: WorkbenchToolbarMetrics.itemSpacing) {
                 WorkbenchToolbarIconButton(
                     systemImage: layout.settingsSymbol,
-                    accessibilityID: WorkbenchToolbarAccessibilityIDs.settings,
-                    action: {}
+                    accessibilityID: AppAccessibilityIDs.Shell.settings,
+                    action: onSettings
                 )
 
                 WorkbenchToolbarIconButton(
                     systemImage: layout.swapSidebarsSymbol,
-                    accessibilityID: WorkbenchToolbarAccessibilityIDs.swapSidebarsTrailing,
+                    accessibilityID: AppAccessibilityIDs.Shell.swapSidebarsTrailing,
                     action: { layout.swapSidebars() }
                 )
 
                 WorkbenchToolbarIconButton(
                     systemImage: layout.rightSidebarSymbol,
-                    accessibilityID: WorkbenchToolbarAccessibilityIDs.toggleRightSidebar,
+                    accessibilityID: AppAccessibilityIDs.Shell.toggleRightSidebar,
                     action: { layout.toggleRightSidebar() }
                 )
             }

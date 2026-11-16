@@ -13,6 +13,10 @@ package enum AppBackgroundAssetTokens {
 
 /// Базовый набор семантических токенов темы окна `MCP COOP` (`Sendable` value-type без экзистенциалов).
 package struct ThemePalette: Sendable, Equatable {
+    private enum DefaultTokens {
+        static let shadowHex: UInt32 = 0x000000
+    }
+
     package let id: String
     package let colorScheme: ColorScheme
     package let backgroundPatternAssetName: String
@@ -22,6 +26,7 @@ package struct ThemePalette: Sendable, Equatable {
     package let textPrimary: Color
     package let textSecondary: Color
     package let borderSubtle: Color
+    package let cardShadowColor: Color
 
     package init(
         id: String,
@@ -31,7 +36,8 @@ package struct ThemePalette: Sendable, Equatable {
         surfaceContent: Color,
         textPrimary: Color,
         textSecondary: Color,
-        borderSubtle: Color
+        borderSubtle: Color,
+        cardShadowColor: Color = Color(hex: DefaultTokens.shadowHex)
     ) {
         self.id = id
         self.colorScheme = colorScheme
@@ -41,6 +47,7 @@ package struct ThemePalette: Sendable, Equatable {
         self.textPrimary = textPrimary
         self.textSecondary = textSecondary
         self.borderSubtle = borderSubtle
+        self.cardShadowColor = cardShadowColor
     }
 }
 

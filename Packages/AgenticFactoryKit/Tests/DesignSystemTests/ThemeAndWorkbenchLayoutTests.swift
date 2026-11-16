@@ -35,6 +35,7 @@ private enum TestLayoutTokens {
     static let swapTrailingID = "af.shell.swapSidebarsTrailing"
     static let toggleRightID = "af.shell.toggleRightSidebar"
     static let slotPadding: CGFloat = 20
+    static let centerVerticalOverlapPadding: CGFloat = -8
 }
 
 private enum TestTabbedCardTokens {
@@ -42,6 +43,7 @@ private enum TestTabbedCardTokens {
     static let bodyCornerRadius: CGFloat = 12
     static let tabTopCornerRadius: CGFloat = 8
     static let borderWidth: CGFloat = 2
+    static let tabRowEdgeInset: CGFloat = 0
     static let conversationsSymbol = "bubble.left.and.bubble.right"
     static let projectsSymbol = "folder"
     static let logsSymbol = "text.alignleft"
@@ -62,6 +64,39 @@ private enum TestTabbedCardTokens {
     static let ruLogs = "Логи"
     static let ruChanges = "Изменения"
     static let ruArtifacts = "Файлы"
+
+    static let chatSymbol = "bubble.left.and.bubble.right"
+    static let pipelineSymbol = "point.3.connected.trianglepath.dotted"
+    static let harnessSymbol = "wrench.and.screwdriver"
+    static let contextSymbol = "square.stack.3d.up"
+    static let telemetrySymbol = "waveform.path.ecg"
+    static let promptSymbol = "text.bubble"
+    static let terminalSymbol = "terminal"
+
+    static let chatID = "af.shell.centerMain.tab.chat"
+    static let pipelineID = "af.shell.centerMain.tab.pipeline"
+    static let harnessID = "af.shell.centerMain.tab.harness"
+    static let contextID = "af.shell.centerMain.tab.context"
+    static let telemetryID = "af.shell.centerMain.tab.telemetry"
+    static let promptID = "af.shell.centerBottom.tab.prompt"
+    static let terminalID = "af.shell.centerBottom.tab.terminal"
+
+    static let enChat = "Chat"
+    static let enPipeline = "Pipeline"
+    static let enHarness = "Harness"
+    static let enContext = "Context"
+    static let enTelemetry = "Telemetry"
+    static let enPrompt = "Prompt"
+    static let enTerminal = "Terminal"
+
+    static let ruChat = "Чат"
+    static let ruPipeline = "Пайплайн"
+    static let ruHarness = "Харнес"
+    static let ruContext = "Контекст"
+    static let ruTelemetry = "Телеметрия"
+    static let ruPrompt = "Промпт"
+    static let ruTerminal = "Терминал"
+    static let emptyTitle = ""
 }
 
 @Suite("ThemePalette and SystemAppearanceObserver Tests")
@@ -234,5 +269,99 @@ struct WorkbenchLayoutStateTests {
         #expect(AppStrings.sidebarTabTitle(.logs, manager: russianManager) == TestTabbedCardTokens.ruLogs)
         #expect(AppStrings.sidebarTabTitle(.changes, manager: russianManager) == TestTabbedCardTokens.ruChanges)
         #expect(AppStrings.sidebarTabTitle(.artifacts, manager: russianManager) == TestTabbedCardTokens.ruArtifacts)
+    }
+
+    @Test("Verifies center main and bottom tabs, placements, icon-only items, and EN/RU localization")
+    @MainActor
+    func centerMainAndBottomTabs() {
+        #expect(WorkbenchLayoutMetrics.centerVerticalOverlapPadding == TestLayoutTokens.centerVerticalOverlapPadding)
+        #expect(TabbedCardMetrics.tabRowEdgeInset == TestTabbedCardTokens.tabRowEdgeInset)
+
+        #expect(TabbedCardTabPlacement.topLeading.isBottom == false)
+        #expect(TabbedCardTabPlacement.topTrailing.isBottom == false)
+        #expect(TabbedCardTabPlacement.bottomLeading.isBottom == true)
+        #expect(TabbedCardTabPlacement.bottomTrailing.isBottom == true)
+        #expect(TabbedCardTabPlacement.topLeading.isLeading == true)
+        #expect(TabbedCardTabPlacement.topTrailing.isLeading == false)
+
+        #expect(WorkbenchCenterMainTab.allCases == [.chat, .pipeline, .harness, .context, .telemetry])
+        #expect(WorkbenchCenterMainTab.chat.systemImage == TestTabbedCardTokens.chatSymbol)
+        #expect(WorkbenchCenterMainTab.pipeline.systemImage == TestTabbedCardTokens.pipelineSymbol)
+        #expect(WorkbenchCenterMainTab.harness.systemImage == TestTabbedCardTokens.harnessSymbol)
+        #expect(WorkbenchCenterMainTab.context.systemImage == TestTabbedCardTokens.contextSymbol)
+        #expect(WorkbenchCenterMainTab.telemetry.systemImage == TestTabbedCardTokens.telemetrySymbol)
+        #expect(WorkbenchCenterMainTab.chat.accessibilityID == TestTabbedCardTokens.chatID)
+        #expect(WorkbenchCenterMainTab.pipeline.accessibilityID == TestTabbedCardTokens.pipelineID)
+        #expect(WorkbenchCenterMainTab.harness.accessibilityID == TestTabbedCardTokens.harnessID)
+        #expect(WorkbenchCenterMainTab.context.accessibilityID == TestTabbedCardTokens.contextID)
+        #expect(WorkbenchCenterMainTab.telemetry.accessibilityID == TestTabbedCardTokens.telemetryID)
+
+        #expect(WorkbenchCenterBottomTab.allCases == [.prompt, .terminal])
+        #expect(WorkbenchCenterBottomTab.prompt.systemImage == TestTabbedCardTokens.promptSymbol)
+        #expect(WorkbenchCenterBottomTab.terminal.systemImage == TestTabbedCardTokens.terminalSymbol)
+        #expect(WorkbenchCenterBottomTab.prompt.accessibilityID == TestTabbedCardTokens.promptID)
+        #expect(WorkbenchCenterBottomTab.terminal.accessibilityID == TestTabbedCardTokens.terminalID)
+
+        let bottomItems = WorkbenchCenterBottomTab.cardItems()
+        #expect(bottomItems.count == WorkbenchCenterBottomTab.allCases.count)
+        #expect(bottomItems.map(\.id) == [.prompt, .terminal])
+        #expect(bottomItems.allSatisfy { $0.title == TestTabbedCardTokens.emptyTitle })
+
+        let englishManager = LanguageManager(defaultLanguage: .english)
+        let enMainItems = WorkbenchCenterMainTab.cardItems(manager: englishManager)
+        #expect(enMainItems.map(\.id) == [.chat, .pipeline, .harness, .context, .telemetry])
+        #expect(enMainItems.map(\.title) == [
+            TestTabbedCardTokens.enChat,
+            TestTabbedCardTokens.enPipeline,
+            TestTabbedCardTokens.enHarness,
+            TestTabbedCardTokens.enContext,
+            TestTabbedCardTokens.enTelemetry
+        ])
+        #expect(AppStrings.centerBottomTabTitle(.prompt, manager: englishManager) == TestTabbedCardTokens.enPrompt)
+        #expect(AppStrings.centerBottomTabTitle(.terminal, manager: englishManager) == TestTabbedCardTokens.enTerminal)
+
+        let russianManager = LanguageManager(defaultLanguage: .russian)
+        let ruMainItems = WorkbenchCenterMainTab.cardItems(manager: russianManager)
+        #expect(ruMainItems.map(\.title) == [
+            TestTabbedCardTokens.ruChat,
+            TestTabbedCardTokens.ruPipeline,
+            TestTabbedCardTokens.ruHarness,
+            TestTabbedCardTokens.ruContext,
+            TestTabbedCardTokens.ruTelemetry
+        ])
+        #expect(AppStrings.centerBottomTabTitle(.prompt, manager: russianManager) == TestTabbedCardTokens.ruPrompt)
+        #expect(AppStrings.centerBottomTabTitle(.terminal, manager: russianManager) == TestTabbedCardTokens.ruTerminal)
+    }
+
+    @Test("Verifies canonical AppAccessibilityIDs.Shell namespace parity and Binding-driven TabbedCardContainer")
+    @MainActor
+    func canonicalShellAccessibilityAndBindingContainer() {
+        #expect(AppAccessibilityIDs.Shell.toggleLeftSidebar == TestLayoutTokens.toggleLeftID)
+        #expect(AppAccessibilityIDs.Shell.swapSidebarsLeading == TestLayoutTokens.swapLeadingID)
+        #expect(AppAccessibilityIDs.Shell.search == TestLayoutTokens.searchID)
+        #expect(AppAccessibilityIDs.Shell.settings == TestLayoutTokens.settingsID)
+        #expect(AppAccessibilityIDs.Shell.swapSidebarsTrailing == TestLayoutTokens.swapTrailingID)
+        #expect(AppAccessibilityIDs.Shell.toggleRightSidebar == TestLayoutTokens.toggleRightID)
+
+        #expect(AppAccessibilityIDs.Shell.leadingSidebarTab(WorkbenchLeadingSidebarTab.projects.rawValue) == TestTabbedCardTokens.projectsID)
+        #expect(AppAccessibilityIDs.Shell.trailingSidebarTab(WorkbenchTrailingSidebarTab.logs.rawValue) == TestTabbedCardTokens.logsID)
+        #expect(AppAccessibilityIDs.Shell.centerMainTab(WorkbenchCenterMainTab.chat.rawValue) == TestTabbedCardTokens.chatID)
+        #expect(AppAccessibilityIDs.Shell.centerBottomTab(WorkbenchCenterBottomTab.terminal.rawValue) == TestTabbedCardTokens.terminalID)
+
+        var selectedBottomTab: WorkbenchCenterBottomTab = .prompt
+        let binding = Binding<WorkbenchCenterBottomTab>(
+            get: { selectedBottomTab },
+            set: { selectedBottomTab = $0 }
+        )
+        let boundContainer = TabbedCardContainer(
+            items: WorkbenchCenterBottomTab.cardItems(),
+            selection: binding,
+            tabPlacement: .topTrailing
+        ) { activeTab in
+            Text(activeTab.rawValue)
+        }
+        _ = boundContainer
+        binding.wrappedValue = .terminal
+        #expect(selectedBottomTab == .terminal)
     }
 }
