@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-token Swift 6 API header builder, layer-boundary linter & subagent step gauge for AgenticFactoryKit.
-
-Usage:
-  1. Generate slice-scoped API header + TOC (defaults to /tmp or --out-dir <scratch_dir>):
-     python3 scripts/kit-dev-tools.py slice-header --out-dir <scratch_dir> [path_substring ...]
-
-  2. Static & architectural hygiene audit across targets:
-     python3 scripts/kit-dev-tools.py audit DesignSystem FeatureChat FeaturesTests ...
-
-  3. Measure subagent step count & compaction checkpoints:
-     python3 scripts/kit-dev-tools.py gauge <subagent_conversation_id>
-"""
+"""Zero-token Swift 6 prep brief, API header builder, audit & verify gates, and subagent step gauge."""
 import argparse
 import glob
 import json
@@ -18,54 +7,29 @@ import os
 import re
 import subprocess
 import sys
+import time
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-PKG = os.path.join(ROOT, "Packages/AgenticFactoryKit")
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import kit_audit_engine as engine  # noqa: E402
+
+ROOT = engine.ROOT
+PKG = engine.PKG
 BRAIN_ROOT = os.path.expanduser("~/.gemini/antigravity/brain")
-
-ALL_TARGETS = [
-    "CommonFoundation",
-    "Domain",
-    "SystemHarness",
-    "PlatformServices",
-    "EngineContext",
-    "EngineSandbox",
-    "EngineRuntime",
-    "DesignSystem",
-    "PresentationState",
-    "FeatureProjects",
-    "FeatureOrchestration",
-    "FeatureChat",
-    "FeatureTerminal",
-    "FeatureSourceControl",
-    "FeatureDiagnostics",
-    "FeatureSettings",
-    "AppComposition",
-]
-
-FEATURE_TARGETS = {
-    "FeatureProjects",
-    "FeatureOrchestration",
-    "FeatureChat",
-    "FeatureTerminal",
-    "FeatureSourceControl",
-    "FeatureDiagnostics",
-    "FeatureSettings",
-}
+ALL_TARGETS = engine.ALL_SOURCE_TARGETS
 
 
 def _extract_swift_api_stub(raw_lines):
-    """Extract compact Swift interface (package/public types including nested namespaces, protocol reqs, enum cases, members)."""
+    """Extract compact Swift interface (package/public types, protocol reqs, enum cases, members)."""
     cleaned = []
     for ln in raw_lines:
         no_comment = re.sub(r"//.*", "", ln).rstrip()
         if no_comment.strip():
             cleaned.append(no_comment)
 
-    out = []
-    depth = 0
-    container_stack = []
-
+    out, depth, container_stack = [], 0, []
     type_open_re = re.compile(
         r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:nonisolated\s+)?(package|public)\s+"
         r"(?:final\s+|indirect\s+)?(protocol|struct|class|actor|enum|extension|typealias)\b(.*)$"
@@ -77,7 +41,7 @@ def _extract_swift_api_stub(raw_lines):
         r"(init|func|var|let|case|subscript|associatedtype|typealias)\b"
     )
 
-    def _flush_containers_above(cur_depth):
+    def _flush(cur_depth):
         while container_stack and cur_depth < container_stack[-1][0]:
             _, _, chdr, cmems, indent = container_stack.pop()
             pad = "  " * indent
@@ -89,34 +53,30 @@ def _extract_swift_api_stub(raw_lines):
             else:
                 target_list.append(f"{pad}{chdr} {{}}")
 
-    i = 0
-    n = len(cleaned)
+    i, n = 0, len(cleaned)
     while i < n:
         ln = cleaned[i]
         stripped = ln.strip()
-
         if depth == 0 or (container_stack and depth == container_stack[-1][0]):
             m = type_open_re.match(ln)
             if m:
-                kind = m.group(2)
-                hdr = stripped
+                kind, hdr = m.group(2), stripped
                 if kind != "typealias":
                     while "{" not in hdr and i + 1 < n:
                         i += 1
                         hdr += " " + cleaned[i].strip()
-                open_braces = hdr.count("{")
-                close_braces = hdr.count("}")
+                op, cl = hdr.count("{"), hdr.count("}")
                 indent = len(container_stack)
                 pad = "  " * indent
                 target_list = container_stack[-1][3] if container_stack else out
-                if kind == "typealias" or (open_braces > 0 and open_braces == close_braces):
+                if kind == "typealias" or (op > 0 and op == cl):
                     target_list.append(pad + re.sub(r"\s+", " ", hdr))
                 else:
                     hdr_head = hdr.split("{", 1)[0].strip()
                     ckind = "pkg_ext" if kind == "extension" else kind
-                    container_stack.append((depth + open_braces, ckind, hdr_head, [], indent))
-                depth += open_braces - close_braces
-                _flush_containers_above(depth)
+                    container_stack.append((depth + op, ckind, hdr_head, [], indent))
+                depth += op - cl
+                _flush(depth)
                 i += 1
                 continue
 
@@ -125,50 +85,43 @@ def _extract_swift_api_stub(raw_lines):
             mm = member_start_re.match(ln)
             if mm:
                 vis, _, decl_kw = mm.group(1), mm.group(2), mm.group(3)
-                keep = False
-                if ckind == "protocol" and vis not in ("private", "fileprivate"):
-                    keep = True
-                elif ckind == "enum" and decl_kw == "case" and vis not in ("private", "fileprivate"):
-                    keep = True
-                elif ckind == "pkg_ext" and vis not in ("private", "fileprivate", "internal"):
-                    keep = True
-                elif vis in ("package", "public"):
-                    keep = True
-
+                keep = (
+                    (ckind == "protocol" and vis not in ("private", "fileprivate"))
+                    or (ckind == "enum" and decl_kw == "case" and vis not in ("private", "fileprivate"))
+                    or (ckind == "pkg_ext" and vis not in ("private", "fileprivate", "internal"))
+                    or (vis in ("package", "public"))
+                )
                 if keep:
                     sig_lines = [stripped]
-                    paren_balance = stripped.count("(") - stripped.count(")")
+                    paren_bal = stripped.count("(") - stripped.count(")")
                     brace_delta = stripped.count("{") - stripped.count("}")
-                    while paren_balance > 0 and i + 1 < n:
+                    while paren_bal > 0 and i + 1 < n:
                         i += 1
                         nxt = cleaned[i].strip()
                         sig_lines.append(nxt)
-                        paren_balance += nxt.count("(") - nxt.count(")")
+                        paren_bal += nxt.count("(") - nxt.count(")")
                         brace_delta += nxt.count("{") - nxt.count("}")
                     sig = re.sub(r"\s+", " ", " ".join(sig_lines))
                     mpad = "  " * (indent + 1)
                     if ckind == "protocol":
                         members.append(mpad + sig)
                     elif decl_kw in ("let", "var"):
-                        head = sig.split("{", 1)[0].split("=", 1)[0].strip()
-                        members.append(mpad + head)
+                        members.append(mpad + sig.split("{", 1)[0].split("=", 1)[0].strip())
                     else:
-                        head = sig.split("{", 1)[0].strip()
-                        members.append(mpad + head)
+                        members.append(mpad + sig.split("{", 1)[0].strip())
                     depth += brace_delta
-                    _flush_containers_above(depth)
+                    _flush(depth)
                     i += 1
                     continue
 
         depth += ln.count("{") - ln.count("}")
-        _flush_containers_above(depth)
+        _flush(depth)
         i += 1
-
     return out
 
 
-def build_slice_header(out_dir, patterns):
-    """Build a slice-scoped Swift API header + line-indexed TOC."""
+def build_slice_header(out_dir, patterns, quiet=False):
+    """Build slice-scoped Swift API header + line-indexed TOC."""
     os.makedirs(out_dir, exist_ok=True)
     header_out = os.path.join(out_dir, "slice_api_header.md")
     toc_out = os.path.join(out_dir, "slice_toc.md")
@@ -188,7 +141,7 @@ def build_slice_header(out_dir, patterns):
             rel = os.path.relpath(f, os.path.join(PKG, "Sources"))
             if rel.endswith("Module.swift"):
                 continue
-            if patterns and not any(p in rel for p in patterns):
+            if patterns and not any(p.lower() in rel.lower() for p in patterns):
                 continue
             stubs = _extract_swift_api_stub(open(f, encoding="utf-8").read().splitlines())
             if stubs:
@@ -211,137 +164,170 @@ def build_slice_header(out_dir, patterns):
 
     with open(header_out, "w", encoding="utf-8") as out:
         out.write("\n".join(lines))
-    size_bytes = os.path.getsize(header_out)
     with open(toc_out, "w", encoding="utf-8") as out:
         out.write("\n".join(toc))
-    print(
-        f"Wrote slice API header: {header_out} "
-        f"({matched_files} files -> {len(lines)} lines, {size_bytes} bytes); TOC: {toc_out}"
+    if not quiet:
+        size_bytes = os.path.getsize(header_out)
+        print(
+            f"Wrote slice API header: {header_out} "
+            f"({matched_files} files -> {len(lines)} lines, {size_bytes} bytes); TOC: {toc_out}"
+        )
+    return header_out, toc_out, matched_files
+
+
+def _count_design_system_tokens():
+    tokens_dir = os.path.join(engine.SOURCES_DIR, "DesignSystem/Tokens")
+    palette_path = os.path.join(tokens_dir, "ThemePalette.swift")
+    scale_path = os.path.join(tokens_dir, "DesignSystemScaleTokens.swift")
+    sym_paths = [
+        os.path.join(tokens_dir, "AppSymbols.swift"),
+        os.path.join(tokens_dir, "AppSymbols+Features.swift"),
+    ]
+    palette_slots = 0
+    if os.path.exists(palette_path):
+        txt = open(palette_path, encoding="utf-8").read()
+        palette_slots = len(re.findall(r"package\s+let\s+\w+\s*:\s*Color\b", txt))
+    scale_enums = []
+    if os.path.exists(scale_path):
+        txt = open(scale_path, encoding="utf-8").read()
+        scale_enums = re.findall(r"package\s+enum\s+(DS\w+)", txt)
+    symbol_count = 0
+    for sp in sym_paths:
+        if os.path.exists(sp):
+            txt = open(sp, encoding="utf-8").read()
+            symbol_count += len(re.findall(r'static\s+let\s+\w+\s*=\s*"[^"]+"', txt))
+    return palette_slots, scale_enums, symbol_count
+
+
+def prepare(modules, out_dir):
+    """Generate slice_api_header.md, slice_toc.md, task_brief.md and print a 35-55 line brief."""
+    os.makedirs(out_dir, exist_ok=True)
+    header_out, toc_out, matched_api = build_slice_header(out_dir, modules, quiet=True)
+    brief_out = os.path.join(out_dir, "task_brief.md")
+
+    st_lines = subprocess.check_output(
+        ["git", "-C", ROOT, "status", "--porcelain"], text=True
+    ).splitlines()
+    git_summary = "clean (0 modified)" if not st_lines else f"{len(st_lines)} changed/untracked"
+
+    swift_files = sorted(
+        glob.glob(os.path.join(engine.APP_DIR, "**/*.swift"), recursive=True)
+        + glob.glob(os.path.join(engine.SOURCES_DIR, "**/*.swift"), recursive=True)
     )
 
-
-def audit(targets, allow_cutover=False):
-    """Run static quality, ABOUTME, line-ceiling, and hexagonal boundary checks."""
-    issues = []
-    checked = 0
-    for area in ("Sources", "Tests"):
-        for t in targets:
-            tdir = os.path.join(PKG, area, t)
-            if not os.path.isdir(tdir):
-                continue
-            for f in sorted(glob.glob(os.path.join(tdir, "**/*.swift"), recursive=True)):
-                rel = os.path.relpath(f, PKG)
-                if os.path.basename(f).endswith("Module.swift"):
-                    issues.append(f"[LEFTOVER_PLACEHOLDER] {rel}")
-                    continue
-                checked += 1
-                raw_lines = open(f, encoding="utf-8").read().splitlines()
-                n = len(raw_lines)
-                if n > 500:
-                    issues.append(f"[LINE_CEILING >500] {rel}: {n} lines")
-                if len(raw_lines) < 4 or not (
-                    raw_lines[0].startswith("// ABOUTME: ")
-                    and raw_lines[1].startswith("// ROLE: ")
-                    and raw_lines[2].startswith("// BOUNDARIES: ")
-                    and raw_lines[3].startswith("// CONTEXT: ")
-                ):
-                    issues.append(f"[MISSING_ABOUTME] {rel}")
-
-                code_lines = [re.sub(r"//.*", "", ln) for ln in raw_lines]
-                text = "\n".join(code_lines)
-
-                if area == "Sources":
-                    if re.search(r"\bBundle\.main\b", text):
-                        issues.append(f"[FORBIDDEN_BUNDLE_MAIN] {rel}")
-                    if re.search(r"\b(fatalError|print|NSLog)\s*\(", text):
-                        issues.append(f"[FORBIDDEN_DEBUG_CALL] {rel}")
-
-                for idx, ln in enumerate(raw_lines, 1):
-                    if ln.strip().startswith("//") and re.search(r"\b(TODO|FIXME|HACK|XXX)\b", ln):
-                        issues.append(f"[COMMENT_MARKER] {rel}:{idx}")
-
-                if t == "PresentationState" and area == "Sources":
-                    for bad_mod in (
-                        "SwiftUI",
-                        "AppKit",
-                        "WebKit",
-                        "EngineRuntime",
-                        "EngineSandbox",
-                        "EngineContext",
-                        "PlatformServices",
-                        "SystemHarness",
-                        "DesignSystem",
-                    ):
-                        if re.search(rf"^\s*(?:package\s+|internal\s+|public\s+)?import\s+{bad_mod}\b", text, re.M):
-                            issues.append(f"[FORBIDDEN_IMPORT_IN_STATE:{bad_mod}] {rel}")
-
-                if t == "DesignSystem" and area == "Sources":
-                    for bad_mod in (
-                        "EngineRuntime",
-                        "EngineSandbox",
-                        "EngineContext",
-                        "PlatformServices",
-                        "SystemHarness",
-                        "PresentationState",
-                    ):
-                        if re.search(rf"^\s*(?:package\s+|internal\s+|public\s+)?import\s+{bad_mod}\b", text, re.M):
-                            issues.append(f"[FORBIDDEN_IMPORT_IN_DS:{bad_mod}] {rel}")
-                    if re.search(r"^\s*(?:package|public)\s+import\s+AppKit\b", text, re.M):
-                        issues.append(f"[LEAKED_APPKIT_IN_DS] {rel}")
-
-                if t in FEATURE_TARGETS and area == "Sources":
-                    for bad_mod in (
-                        "EngineRuntime",
-                        "EngineSandbox",
-                        "EngineContext",
-                        "PlatformServices",
-                        "SystemHarness",
-                        "MCP",
-                    ):
-                        if re.search(rf"^\s*(?:package\s+|internal\s+|public\s+)?import\s+{bad_mod}\b", text, re.M):
-                            issues.append(f"[FORBIDDEN_IMPORT_IN_FEATURE:{bad_mod}] {rel}")
-                    if t != "FeatureTerminal" and re.search(
-                        r"^\s*(?:package\s+|internal\s+|public\s+)?import\s+SwiftTerm\b", text, re.M
-                    ):
-                        issues.append(f"[SWIFTTERM_OUTSIDE_TERMINAL] {rel}")
-                    if t != "FeatureSourceControl" and re.search(
-                        r"^\s*(?:package\s+|internal\s+|public\s+)?import\s+STTextView\b", text, re.M
-                    ):
-                        issues.append(f"[STTEXTVIEW_OUTSIDE_SOURCE_CONTROL] {rel}")
-
-                in_ext = None
-                brace_depth = 0
-                for idx, ln in enumerate(raw_lines, 1):
-                    code = re.sub(r"//.*", "", ln)
-                    m_ext = re.match(r"^\s*(package|public)\s+extension\b", code)
-                    if in_ext is None and m_ext:
-                        in_ext = m_ext.group(1)
-                        brace_depth = code.count("{") - code.count("}")
-                        continue
-                    if in_ext is not None:
-                        if brace_depth == 1 and re.match(
-                            rf"^\s*{in_ext}\s+(?:static\s+)?(?:func|var|let|subscript)\b", code
-                        ):
-                            issues.append(f"[REDUNDANT_{in_ext.upper()}_IN_EXT] {rel}:{idx}")
-                        brace_depth += code.count("{") - code.count("}")
-                        if brace_depth <= 0:
-                            in_ext = None
-
-    if not allow_cutover:
-        st = subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain"], text=True)
-        for ln in st.splitlines():
-            path = ln[3:]
-            if path.startswith(("agentic-factory/", "agentic-factoryTests/", "agentic-factoryUITests/", ".context/")):
-                issues.append(f"[PROTECTED_PATH_MODIFIED] {ln}")
-
-    print(f"Audited {checked} Swift files across {targets}.")
-    if issues:
-        print(f"FOUND {len(issues)} ISSUES:")
-        for i in issues:
-            print("  -", i)
-        sys.exit(1)
+    tree_lines = []
+    if modules:
+        matched = []
+        for f in swift_files:
+            rel = os.path.relpath(f, ROOT)
+            if any(m.lower() in rel.lower() for m in modules):
+                cnt = len(open(f, encoding="utf-8").read().splitlines())
+                matched.append((rel, cnt))
+        tree_header = f"### Module Files ({', '.join(modules)}) — {len(matched)} files"
+        for rel, cnt in matched[:25]:
+            tag = " [NEAR_CEILING >=430L]" if cnt >= 430 else ""
+            tree_lines.append(f"- `{rel}` ({cnt}L){tag}")
+        if len(matched) > 25:
+            tree_lines.append(f"- ... +{len(matched) - 25} more (see `{brief_out}`)")
     else:
-        print("STATIC AUDIT PASSED: 0 issues!")
+        large = []
+        for f in swift_files:
+            cnt = len(open(f, encoding="utf-8").read().splitlines())
+            if cnt >= 420:
+                large.append((cnt, os.path.relpath(f, ROOT)))
+        large.sort(reverse=True)
+        tree_header = f"### Largest Files >=420L (Top {min(12, len(large))} of {len(large)})"
+        for cnt, rel in large[:12]:
+            tag = " [NEAR_CEILING >=430L]" if cnt >= 430 else ""
+            tree_lines.append(f"- `{rel}` ({cnt}L){tag}")
+        if not tree_lines:
+            tree_lines.append("- None (>=420L)")
+
+    slots, scale_enums, sym_count = _count_design_system_tokens()
+    brief = [
+        "# MCP COOP Task Brief",
+        f"- **Git Status:** {git_summary}",
+        f"- **API Header Files:** {matched_api} file(s) extracted",
+        "",
+        tree_header,
+        *tree_lines,
+        "",
+        "### DesignSystem Token Card",
+        f"- **ThemePalette:** `{slots}` semantic `Color` slots (`LightTheme`, `WarmGraphiteTheme`)",
+        f"- **DesignSystemScaleTokens:** `{'`, `'.join(scale_enums)}`",
+        f"- **AppSymbols:** `{sym_count}` icons (`AppSymbols.swift` + `AppSymbols+Features.swift`) — 0 local `enum Symbols` allowed",
+        "",
+        "### Generated Artifacts",
+        f"- `task_brief.md`: `{brief_out}`",
+        f"- `slice_toc.md`: `{toc_out}`",
+        f"- `slice_api_header.md`: `{header_out}`",
+    ]
+    with open(brief_out, "w", encoding="utf-8") as out:
+        out.write("\n".join(brief) + "\n")
+    print("\n".join(brief))
+
+
+def _run_step(cmd, cwd=ROOT):
+    t0 = time.monotonic()
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    return proc.returncode, time.monotonic() - t0, proc.stdout + "\n" + proc.stderr
+
+
+def verify(skip_build=False, skip_pmd=False):
+    """Run full audit + swift test + xcodebuild and print a compact verification passport."""
+    rows = []
+    overall_ok = True
+
+    t0 = time.monotonic()
+    aud_rc, aud_lines = engine.run_audit(targets=None, allow_cutover=False, skip_pmd=skip_pmd)
+    aud_dt = time.monotonic() - t0
+    for ln in aud_lines:
+        print(ln)
+    rows.append(("1. Static Audit + PMD", "PASS" if aud_rc == 0 else "FAIL", f"{aud_dt:.1f}s"))
+    if aud_rc != 0:
+        overall_ok = False
+
+    st_rc, st_dt, st_out = _run_step(["swift", "test", "--package-path", "Packages/AgenticFactoryKit"])
+    matches = re.findall(r"Test run with (\d+) tests? in (\d+) suites? passed", st_out)
+    if st_rc == 0:
+        if matches:
+            total_tests = sum(int(t) for t, _ in matches)
+            total_suites = sum(int(s) for _, s in matches)
+            st_note = f"Test run with {total_tests} tests in {total_suites} suites passed"
+        else:
+            st_note = "swift test passed"
+        print(f"Swift Testing: {st_note}")
+    else:
+        overall_ok = False
+        err_lines = [l for l in st_out.splitlines() if "error:" in l or "failed" in l.lower()][:20]
+        print("Swift Testing FAILED:")
+        for l in err_lines:
+            print(" ", l)
+    rows.append(("2. swift test (Kit)", "PASS" if st_rc == 0 else "FAIL", f"{st_dt:.1f}s"))
+
+    if not skip_build:
+        xb_rc, xb_dt, xb_out = _run_step([
+            "xcodebuild", "-project", "agentic-factory.xcodeproj",
+            "-scheme", "AgenticFactoryApp", "-destination", "platform=macOS",
+            "build", "-quiet",
+        ])
+        if xb_rc == 0:
+            print("Xcode Build: BUILD SUCCEEDED")
+        else:
+            overall_ok = False
+            errs = [l for l in xb_out.splitlines() if "error:" in l][:25]
+            print("Xcode Build FAILED:")
+            for l in errs:
+                print(" ", l)
+        rows.append(("3. xcodebuild (App)", "PASS" if xb_rc == 0 else "FAIL", f"{xb_dt:.1f}s"))
+    else:
+        rows.append(("3. xcodebuild (App)", "SKIP", "-"))
+
+    print("\n| Gate | Status | Duration |")
+    print("| :--- | :--- | :--- |")
+    for name, status, dur in rows:
+        print(f"| {name} | {status} | {dur} |")
+    sys.exit(0 if overall_ok else 1)
 
 
 def gauge(conv_id):
@@ -362,25 +348,46 @@ def gauge(conv_id):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="AgenticFactoryKit slice & audit developer tool")
+    parser = argparse.ArgumentParser(description="MCP COOP / AgenticFactoryKit DevEx & Audit CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_hdr = sub.add_parser("slice-header", help="Generate slice_api_header.md and slice_toc.md")
+    p_prep = sub.add_parser("prepare", help="Generate brief, TOC & API header for a module or whole kit")
+    p_prep.add_argument("--module", action="append", default=[], help="Module name or substring")
+    p_prep.add_argument("--out-dir", default="/tmp/mcp_coop_prep", help="Output directory")
+
+    p_hdr = sub.add_parser("slice-header", help="Legacy alias: generate slice_api_header.md and slice_toc.md")
     p_hdr.add_argument("--out-dir", default="/tmp/af_slice", help="Directory to write header & TOC")
     p_hdr.add_argument("patterns", nargs="*", help="Substring filters on <Target>/<Path>.swift")
 
-    p_aud = sub.add_parser("audit", help="Audit Swift targets for SRP ceiling, ABOUTME, and boundaries")
-    p_aud.add_argument("--allow-cutover", action="store_true", help="Allow legacy/context edits during Phase 5")
-    p_aud.add_argument("targets", nargs="+", help="Target directory names under Sources/ or Tests/")
+    p_aud = sub.add_parser("audit", help="Run architectural, hygiene, l10n & PMD CPD audit")
+    p_aud.add_argument("--allow-cutover", action="store_true", help="Allow legacy/.context edits")
+    p_aud.add_argument("--skip-pmd", action="store_true", help="Skip Homebrew PMD CPD clone scan")
+    p_aud.add_argument("--cpd-tokens", type=int, default=100, help="PMD CPD minimum tokens")
+    p_aud.add_argument("targets", nargs="*", help="Optional target names (defaults to all 27+App)")
+
+    p_ver = sub.add_parser("verify", help="Run audit + swift test + xcodebuild with compact passport")
+    p_ver.add_argument("--skip-build", action="store_true", help="Skip xcodebuild step")
+    p_ver.add_argument("--skip-pmd", action="store_true", help="Skip PMD CPD inside audit")
 
     p_gge = sub.add_parser("gauge", help="Measure subagent step count and compaction checkpoints")
     p_gge.add_argument("conv_id", help="Subagent conversation UUID")
 
     args = parser.parse_args()
-    if args.cmd == "slice-header":
+    if args.cmd == "prepare":
+        prepare(args.module, args.out_dir)
+    elif args.cmd == "slice-header":
         build_slice_header(args.out_dir, args.patterns)
     elif args.cmd == "audit":
-        audit(args.targets, allow_cutover=args.allow_cutover)
+        rc, lines = engine.run_audit(
+            targets=args.targets or None,
+            allow_cutover=args.allow_cutover,
+            skip_pmd=args.skip_pmd,
+            cpd_tokens=args.cpd_tokens,
+        )
+        print("\n".join(lines))
+        sys.exit(rc)
+    elif args.cmd == "verify":
+        verify(skip_build=args.skip_build, skip_pmd=args.skip_pmd)
     elif args.cmd == "gauge":
         gauge(args.conv_id)
 

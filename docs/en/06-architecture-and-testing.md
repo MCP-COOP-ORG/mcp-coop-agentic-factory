@@ -1,4 +1,4 @@
-# 06 · Clean Architecture, Storage & Verification
+# 06 · Modular Swift 6.2 Architecture, Storage & Verification
 
 <p align="left">
   <strong>🇺🇸 English</strong> · <a href="../ru/06-architecture-and-testing.md">🇷🇺 Русский</a>
@@ -9,79 +9,80 @@
 ---
 
 > [!IMPORTANT]
-> **Problem → Solution:** Fast-moving AI codebases quickly degrade into tightly coupled God-files, scattered magic constants, and flaky UI states. **Agentic Factory** enforces **Clean Architecture inward dependencies**, **Swift 6 strict actor concurrency**, **100% Zero-Magic token registries**, **crash-safe `JSONL` event sourcing**, and **95+ automated `Swift Testing` and `XCUITest` suites**.
+> **Problem → Solution:** Monolithic Xcode targets suffer from `MainActor Creep`, slow `TEST_HOST` test cycles, and leaked UI/SDK imports. **MCP COOP** uses a **Thin `App/` + Single Multi-Target `AgenticFactoryKit` (`Package.swift`)** architecture: **`17` modules** with `package` visibility, a single `public` boundary in `AppComposition`, split actor isolation (`headlessSwiftSettings` `nonisolated` vs `uiSwiftSettings` `.defaultIsolation(MainActor.self)`), **`275` instant `Swift Testing` tests across `10` targets (no `TEST_HOST`)**, and an automated quality pipeline (`make prep`, `make audit`, `make verify`).
 
 ---
 
-## 🏗️ Layer Dependency Graph
+## 🏗️ `AgenticFactoryKit` DAG (`17` Modules + `App/`)
 
 ```mermaid
-flowchart BT
-    Domain["Domain Layer — Pure Foundation Sendable Entities, Value Objects & Contracts"]
-    SH["SystemHarness — Bundled Markdown/JSON Dataset & Declarative Squad Graphs"]
-    Core["Core Layer — AgentKernel Actor, Sandbox/Micro-VM, MCP, LLM Codecs, Theme & L10n"]
-    Features["Features Layer — Decoupled @MainActor @Observable UI Modules (MVVM-C)"]
-    AppShell["AppShell — Window Lifecycle, Root Split Composition & Menu Command Bridge"]
-    Tests["Verification — 85+ Swift Testing Unit/Integration Suites + 11 XCUITest Suites"]
+flowchart TD
+    App["App/ (Thin macOS Entry: ~67 LOC)"] --> AC["AppComposition (Sole public Boundary, DI Graph, Live Ports & ModalHost)"]
 
-    SH --> Domain
-    Core --> Domain
-    Core --> SH
-    Features --> Domain
-    Features --> Core
-    AppShell --> Features
-    AppShell --> Core
-    Tests -.->|"Verifies"| Core & SH & Features
+    subgraph UI["uiSwiftSettings (.defaultIsolation(MainActor.self))"]
+        F["7 Independent Feature* Widgets (Projects · Orchestration · Chat · Terminal · SourceControl · Diagnostics · Settings)"]
+        DS["DesignSystem (23-Slot ThemePalette, AppSymbols, .plain Primitives, WorkbenchShell, L10n)"]
+        PS["PresentationState (8 @Observable Stores + ModalRouter — depends ONLY on Domain)"]
+    end
+
+    subgraph Engine["headlessSwiftSettings (nonisolated, 0% SwiftUI)"]
+        ER["EngineRuntime (internal import MCP)"]
+        EC["EngineContext (AST & .context/ GoT)"]
+        ES["EngineSandbox (Seatbelt, MicroVM, Browser, Network, Persistence)"]
+        PL["PlatformServices (Keychain, Speech, IDE)"]
+        SH["SystemHarness (Bundle.module Dataset)"]
+    end
+
+    subgraph Base["Pure Foundation (nonisolated)"]
+        Dom["Domain (Entities, Value Objects, Typed Errors, *ActionPort Struct Witnesses)"]
+        CF["CommonFoundation (Mutex, Crypto, Formatting)"]
+    end
+
+    AC --> F & DS & PS & ER & EC & ES & PL & SH
+    F --> DS & PS
+    DS --> Dom
+    PS --> Dom
+    ER --> EC & ES & SH & PL
+    EC & ES & PL & SH --> Dom
+    Dom --> CF
 ```
 
 ---
 
 ## 📐 Core Engineering Invariants
 
-1. **Strict Layer Isolation (`Domain` Purity)**:
-   - `Domain/` imports **only `Foundation`** — zero `SwiftUI`, `AppKit`, `WebKit`, or persistence coupling.
-   - Sibling `Features/` modules never import one another; cross-column coordination happens exclusively through `Domain` protocols, `Core` primitives, and `WorkspaceRuntimeCoordinator` (`+Feature` extensions preserving `SRP` with zero God-files).
-2. **100% Zero-Magic Policy**:
-   - Zero raw hex colors, layout numbers, inline SF Symbol strings, or hardcoded UI text in views. Every token lives in typed `Core` registries: `ThemePalette`, `ThemeDimensions`, `ThemeTypography`, `AppSymbols`, `AppAnimations`, `AppShortcuts`, `AppStrings` (`Localizable.xcstrings`), and `AppAccessibilityIDs`.
-3. **Swift 6 Concurrency & Actor Safety**:
-   - Background execution runs inside the reentrancy-safe `AgentKernel` actor and `Synchronization.Mutex`-backed `AgentEventBus`, bridged deterministically to `@MainActor @Observable` view models.
+1. **Compiler-Enforced Layer & SDK Isolation (`package` Visibility)**:
+   - All `17` modules share contracts internally via Swift `package` access; `0` `public`/`open` declarations exist outside `AppComposition`.
+   - `App/Entry/AppRootView.swift` stays `<= 60` lines; `Feature*` modules never import one another or any `Engine*` target.
+   - Heavy SDKs are strictly quarantined: `MCP` only in `EngineRuntime` (`internal import MCP`), `SwiftTerm` only in `FeatureTerminal`, and `STTextView` only in `FeatureSourceControl`.
+2. **Split Actor Isolation & `Struct Witnesses` (`*ActionPort`)**:
+   - `Package.swift` enforces `headlessSwiftSettings` (`nonisolated` default) on `CommonFoundation`, `Domain`, `SystemHarness`, `PlatformServices`, `EngineContext`, `EngineSandbox`, and `EngineRuntime`, while `uiSwiftSettings` applies `.defaultIsolation(MainActor.self)` to `PresentationState`, `DesignSystem`, `Feature*`, and `AppComposition`.
+   - `PresentationState` communicates with `AppComposition` live services strictly through `Domain` `Sendable` `Struct Witnesses` (`*ActionPort`), allowing `#Preview` and `Feature*` compilation in parallel with `Engine*`.
+3. **Zero-Hardcode (`ThemePalette` + `AppSymbols`)**:
+   - Zero raw hex colors, `Color.black`/`Color.white`, `.bordered`/`.borderedProminent`, or inline SF Symbol literals in `Feature*` / `AppComposition`. `DesignSystemTests` validates every registered `AppSymbols` entry against `NSImage(systemSymbolName:)` and verifies `Localizable.xcstrings` (`650` keys, `100%` EN/RU parity).
 
 ---
 
 ## 💾 Local Zero-Trust Storage Layout (`~/.mcp-coop/`)
 
-All runtime state is self-contained, inspectable, and crash-safe on disk while keeping credentials strictly inside **macOS Keychain**:
-
 ```text
 ~/.mcp-coop/
-├── config/
-│   ├── models.json                  # LLM model catalog & module chains (API keys live in macOS Keychain)
-│   ├── agents.json                  # AAIF agent manifests & bound harness IDs
-│   ├── mcp_config.json              # Global MCP server transport metadata (secrets live in Keychain)
-│   └── projects/<ProjectID>.json    # Canonical paths, Workspace Trust consent & allowed domains
-├── sessions/<SessionUUID>/
-│   ├── manifest.json                # Workspace/Inspector UI snapshot, sticky mode & model overrides
-│   ├── events-<agentCode>.jsonl     # Append-only per-agent event log ([MA], [SA-1..4])
-│   ├── blobs/<sha256>.blob          # Content-addressed offload for tool payloads > 64 KB
-│   ├── telemetry-<agentCode>.jsonl  # Per-session OTel GenAI step & cache analytics
-│   └── artifacts/                   # 0o700 dir / 0o600 non-executable quarantined files (<= 10 MB)
-├── sandbox/
-│   ├── scratch/<SessionUUID>/       # Isolated 0o700 standalone session workspaces
-│   ├── worktrees/                   # Detached Git worktrees & APFS clonefile snapshots
-│   └── vm/                          # On-demand SHA-256-verified Linux Micro-VM kernel & rootfs
-└── telemetry/
-    └── token-ledger.jsonl           # Global cross-project OTel GenAI analytical ledger
+├── config/          # models.json, agents.json, mcp_config.json, projects/<ID>.json (secrets in Keychain)
+├── sessions/<UUID>/ # manifest.json, events-<agent>.jsonl, blobs/<sha256>.blob, telemetry-*.jsonl, artifacts/ (0o700/0o600)
+├── sandbox/         # scratch/<UUID>/ (0o700), worktrees/ (Git + APFS clonefile), vm/ (SHA-256 Linux Micro-VM)
+└── telemetry/       # token-ledger.jsonl (Global cross-project OTel GenAI ledger)
 ```
 
 ---
 
-## ✅ Mirrored Verification Suite (`Swift Testing` + `XCUITest`)
+## ✅ `275` Instant Tests (`10` Targets) & Automated Quality Pipeline
 
-| Suite Tier | Scope & Methodology |
-| :--- | :--- |
-| **Sandbox, Git & Micro-VM Integration (`Core/Sandbox`)** | Real temporary filesystem boundaries, symlink escape blocking, `sandbox-exec` Seatbelt Mach/credential denials, `git worktree` & `Darwin.clonefile` shadow dry-runs, shell AST risk analysis, loopback anti-SSRF proxy, and warm Micro-VM pool lifecycle. |
-| **Runtime, Graph, Caching & MCP (`Core/Runtime`)** | `AgentKernel` boot/restore, `Loop` & `[THK] ⇄ [DEC] → [EXC]` state machines, dual-dialect `Decisions API` (`Short-Circuit` & `Foreman`), parallel subagent fan-out, 5-contour KV/SHA-256 caching, `.context/` AST & 4-contour validation, `/` & `@` resolvers, and `MCPSessionPool`. |
-| **Feature ViewModels & End-to-End UI (`Features` & `UITests`)** | Deterministic `@MainActor` state tests across all ViewModels plus **11 `XCUITest` suites** querying elements strictly through `UITestTokens` mirrored from `AppAccessibilityIDs` — locale-independent on any developer or CI machine. |
+- **Zero-`TEST_HOST` Unit & Integration Suites (`swift test --package-path Packages/AgenticFactoryKit`)**:
+  - **`10` mirrored test targets**: `CommonFoundationTests`, `DomainTests`, `PlatformServicesTests`, `EngineContextTests`, `EngineSandboxTests`, `EngineRuntimeTests`, `DesignSystemTests`, `PresentationStateTests`, `FeaturesTests`, and `AppCompositionTests` — running **275 `Swift Testing` tests** in seconds without booting `MCP COOP.app`.
+- **Automated DevEx & CI Gates (`scripts/kit-dev-tools.py` + `Makefile`)**:
+  - `make prep MODULE=<Target>` — generates `task_brief.md`, `slice_toc.md`, and `slice_api_header.md` with file line counts and `DesignSystem` token summary.
+  - `make audit` — checks `< 500` line ceilings, 4-line `ABOUTME` headers, DAG imports, `public` boundaries, Zero-Hardcode rules, `Localizable.xcstrings` parity, protected paths, and **Homebrew `PMD CPD`** clone detection.
+  - `make verify` — single final gate running `audit` + `swift test` + `xcodebuild` (`AgenticFactoryApp`) with a timed verification passport.
 
 ---
 

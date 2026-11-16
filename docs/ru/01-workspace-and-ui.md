@@ -1,4 +1,4 @@
-# 01 · Рабочая среда и нативный macOS UI
+# 01 · Модульный Workbench Shell, DesignSystem и нативный UI
 
 <p align="left">
   <a href="../en/01-workspace-and-ui.md">🇺🇸 English</a> · <strong>🇷🇺 Русский</strong>
@@ -9,56 +9,53 @@
 ---
 
 > [!IMPORTANT]
-> **Проблема → Решение:** Однопанельные чат-окна скрывают реальные действия автономных агентов, заставляя разработчика переключаться между терминалом, Git-клиентом и логами в разных окнах. **MCP Coop: Agentic Factory** предлагает специализированный **3-колоночный нативный кокпит для macOS**, где мультиагентная оркестрация, интерактивные диффы, живая PTY-оболочка и карантин артефактов синхронизированы в реальном времени.
+> **Проблема → Решение:** Однопанельные чат-окна скрывают действия агентов, а жёсткая привязка к `Sidebar / Workspace / Inspector` мешает эволюции интерфейса. **MCP COOP** переходит на **4-слотовый каркас `WorkbenchShell`**, изолированную **`DesignSystem` (`90% SwiftUI / 10% AppKit`)**, **`7` независимых виджетов `Feature*`** и единый **`ModalRouter` (`WorkbenchModalHostModifier`)**.
 
 ---
 
-## 🖥️ Топология 3-колоночного кокпита
+## 🖥️ Модульный 4-слотовый `WorkbenchShell` и `TabbedCardContainer`
 
 ```mermaid
 flowchart LR
-    subgraph Col1["1 · Адаптивный Sidebar"]
-        S1["Развёрнутый 300pt ↔ 52pt Mini-Rail"]
-        S2["2-уровневое дерево Projects и поиск ⌘F"]
-        S3["0o700 Scratch ↔ промоушен в Project"]
+    subgraph Leading["Слот 1 · leadingSidebar"]
+        FP["FeatureProjects — 2-уровневое дерево, поиск ⌘F и промоушен 0o700 Scratch"]
     end
 
-    subgraph Col2["2 · Центральный Workspace (70%)"]
-        W1["Верхняя дека — Agents · Pipeline · Harness · Context · Telemetry"]
-        W2["Таймлайн — Event-Sourced ходы, аккордеоны инструментов и атомарный Undo"]
-        W3["Нижний слот — Нативный промпт + Голос ↔ SwiftTerm PTY (⌘J)"]
+    subgraph Center["Слоты 2 и 3 · centerMain + centerBottom"]
+        FO["FeatureOrchestration (TabbedCardContainer) — Agents · Pipeline · Harness · Context · Telemetry"]
+        FC["FeatureChat — Event-Sourced таймлайн, атомарный Undo и изолированный PromptComposerStore"]
+        FT["FeatureTerminal — Пулируемый SwiftTerm PTY ($SHELL -l, ⌘J) в centerBottom"]
     end
 
-    subgraph Col3["3 · Реалтайм Inspector (30%)"]
-        I1["Logs — Поток Newest-First и бейджи акторов"]
-        I2["Changes — Дерево файлов, STTextView Diff и запуск IDE"]
-        I3["Artifacts — Карантинные планы, отчёты и вложения"]
+    subgraph Trailing["Слот 4 · trailingSidebar (TabbedCardContainer)"]
+        FD["FeatureDiagnostics — Поток логов, карантинные артефакты и браузер субагента"]
+        FSC["FeatureSourceControl — Изменения Git, worktrees и STTextView Diff Viewer"]
     end
 
-    Col1 --> Col2 --> Col3
+    Leading --> Center --> Trailing
 ```
 
 ---
 
-## ✨ Ключевые возможности интерфейса
+## ✨ Ключевые возможности и `7` виджетов `Feature*`
 
-| Область | Что доступно пользователю | Практическая ценность |
+| Модуль / Слот | Что доступно пользователю | Архитектурная изоляция |
 | :--- | :--- | :--- |
-| **Адаптивный `Sidebar` и `Scratch`-сессии** | Сворачивание в `52pt` иконочный **Mini-Rail** (слева или справа окна), мгновенный поиск `⌘F`, пиннинг/архивация чатов и перевод изолированной `Scratch`-сессии в полноценный `Project` в один клик. | Мгновенный старт прототипирования в защищённой песочнице без создания временных папок вручную. |
-| **Мультиагентная верхняя дека** | Переключение между `[MA] Orchestrator` и резидентными субагентами (`[SA-1..4]`), drag-and-drop и пиннинг плиток, настройка цепочек моделей `[THK]/[DEC]/[EXC]` и живые индикаторы активности. | Полная прозрачность того, какой когнитивный модуль, навык, хук или MCP-сервер работает прямо сейчас. |
-| **Интерактивный таймлайн и атомарный `Undo`** | Быстрая навигация по точкам промптов на боковой рельсе (**Anchor Rail**), раскрытие `26pt`-аккордеонов шагов со статистикой `+N / -M` и кнопка **`Undo to this point`** на любом сообщении. | Атомарно откатывает историю чата, все ветки когнитивной памяти, телеметрию и (опционально) изменённые файлы проекта. |
-| **Нативный композер и локальная диктовка** | Авторастущий AppKit `NSTextView` (`100pt ↔ 220pt`) со всплывающими палитрами `/` и `@`, чипами вложений `+` и живой локальной диктовкой через Apple `SpeechAnalyzer`. | Keyboard-first скорость работы в сочетании с голосовым вводом на устройстве без облачных задержек. |
-| **Встроенный `SwiftTerm` терминал (`⌘J`)** | Мгновенное переключение нижнего слота между промптом и полноценной login-оболочкой (`$SHELL -l`) с пулингом сессий на каждый чат, автосинхронизацией пути `Worktree` и 16-цветной ANSI-темизацией. | Сборка и Git-команды прямо внутри окна сессии с автоматическим обновлением `Inspector → Changes`. |
-| **TextKit 2 Diff Viewer и внешние IDE** | Модальный мультифайловый **`STTextView` Diff Viewer** из `Inspector → Changes` с догрузкой контекста, точечным откатом ханков/файлов, пушем локальных коммитов и открытием в *Xcode, Cursor, VS Code, Windsurf, Zed или Antigravity*. | Нативное ревью изменений агента на скорости TextKit 2 до фиксации в репозитории. |
+| **`FeatureProjects`** (`leadingSidebar`) | Сворачивание в `52pt` **Mini-Rail**, поиск `⌘F`, пиннинг/архивация чатов и перевод `Scratch`-сессии в `Project` в один клик. | Читает `ProjectsStore`; вызывает действия через `Domain`-порт `ProjectActionPort`. |
+| **`FeatureOrchestration`** (`centerMain` / дека) | Переключение между `[MA] Orchestrator` и субагентами (`[SA-1..4]`), пиннинг плиток, цепочки моделей `[THK]/[DEC]/[EXC]` и вкладки `Harness`, `Context`, `Telemetry`. | Читает `OrchestrationStore`; ноль прямых импортов `EngineRuntime`. |
+| **`FeatureChat`** (`centerMain` + `centerBottom`) | Навигация по точкам промптов, аккордеоны шагов, **`Undo to this point`**, ввод с палитрами `/` и `@` и локальная диктовка `SpeechAnalyzer`. | `PromptComposerStore` изолирован от `ChatSessionStore`: набор текста не перерисовывает ленту чата. |
+| **`FeatureTerminal`** (`centerBottom`, `⌘J`) | Переключение нижней карточки между промптом и login-оболочкой (`$SHELL -l`) с автосинхронизацией worktree и 16-цветной ANSI-темизацией. | Инкапсулирует `SwiftTerm` строго внутри `FeatureTerminal`. |
+| **`FeatureSourceControl`** (`trailingSidebar`) | Дерево изменений Git, модальный мультифайловый **`STTextView` Diff Viewer**, откат ханков/файлов, пуш коммитов и открытие в *Xcode, Cursor, VS Code, Windsurf, Zed, Antigravity*. | Инкапсулирует `STTextView` строго внутри `FeatureSourceControl`. |
+| **`FeatureDiagnostics`** (`trailingSidebar`) | Живой поток логов (newest-first) с бейджами акторов, просмотр карантина (`0o600`) и интерактивный экран `[SA-4] Browser`. | Читает `DiagnosticsStore`; без прямых зависимостей от `WebKit` или `EngineSandbox`. |
+| **`FeatureSettings`** (Модальное окно `ModalRouter`) | Настройки профиля, темы/языка, провайдеров LLM (ключи в Keychain) и MCP-коннекторов внутри единого `WorkbenchModalHostModifier`. | Читает `SettingsStore`; маршрутизируется через `PresentationState.ModalRouter`. |
 
 ---
 
-## 🔧 Под капотом
+## 🎨 `DesignSystem` (`90% SwiftUI / 10% AppKit`)
 
-- **Кастомная Split-архитектура**: Собственный бесшовный контейнер `RootSplitView` обходит ограничения системного `NavigationSplitView`, обеспечивая смену стороны сайдбара (`.leading` / `.trailing`) и плавный режим `52pt` Mini-Rail.
-- **KVO-темизация и токены нулевого размера**: Разрешение системной, светлой (**Light `#FAF9F6`**) и тёмной (**Warm Graphite `#191919`**) палитр через KVO на `NSApp.effectiveAppearance` без циклов перерисовки SwiftUI и с `0 байт` накладных расходов на фасады метрик и типографики.
-- **Живая локализация без перезапуска (`RU` / `EN`)**: Реактивное переключение `.lproj`-бандлов меняет язык всех окон и тултипов налету из `Settings → Appearance`.
-- **Честный продакшен-бейзлайн**: Вкладки `Logs`, `Changes` и `Artifacts` стартуют с `0` демо-записей, отображая только реальные события сессии и проверенные файлы карантина.
+- **23-слотовая `ThemePalette` (`LightTheme` и `WarmGraphiteTheme`)**: Разрешает `.system`, светлую (**Light `#FAF9F6`**) и тёмную (**Warm Graphite `#191919`**) палитры через KVO `SystemAppearanceObserver` на `NSApp.effectiveAppearance` без циклов `.preferredColorScheme`.
+- **Политика Zero-Hardcode**: Все отступы, радиусы, обводки, прозрачности, метрики, типографика и анимации вынесены в `DesignSystemScaleTokens` (`DSSpacing`, `DSRadius`, `DSStroke`, `DSOpacity`, `DSControlMetrics`, `DSTypography`, `DSAnimation`), а все `67` SF Symbols — в `AppSymbols` (`AppSymbols.swift` + `AppSymbols+Features.swift`).
+- **Чистые `.plain`-примитивы и `10%` AppKit-капсулы**: Контролы (`DSButton`, `DSChip`, `DSTextField`, `DSDivider`, `TabbedCardContainer`) построены на `.plain`-стилях (ноль `.bordered`/`.borderedProminent`), дополняются точечными AppKit-капсулами (`NSTextView`, `SwiftTerm`, `STTextView`) и живой сменой языка (`EN` / `RU`) без перезапуска.
 
 ---
 

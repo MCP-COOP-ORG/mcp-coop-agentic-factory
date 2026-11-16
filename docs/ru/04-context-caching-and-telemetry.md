@@ -9,7 +9,7 @@
 ---
 
 > [!IMPORTANT]
-> **Проблема → Решение:** Агенты, исследующие проект слепым перебором `grep`, тратят десятки тысяч лишних токенов, теряют архитектурные границы и сбрасывают серверный KV-кэш при любом изменении файлов. **Agentic Factory** объединяет **самовалидируемый in-memory граф знаний `.context/` (`< 15 мс` Swift AST)** с **5-контурной системой кэширования** и **аналитическим `JSONL`-леджером OpenTelemetry GenAI**.
+> **Проблема → Решение:** Агенты, исследующие проект слепым перебором `grep`, тратят десятки тысяч лишних токенов и сбрасывают серверный KV-кэш. **MCP COOP** выносит анализ кода и графа в автономный таргет **`EngineContext`** (`< 15 мс` Swift AST + `Bundle.module` детектор стека), соединяет его с **`EngineRuntime/Caching`** (5 контуров) и **`EngineSandbox/Persistence`** (`JSONLTelemetryStore`), а аналитику выводит во вкладках **`FeatureOrchestration` (`Context` и `Telemetry`)**.
 
 ---
 
@@ -17,13 +17,13 @@
 
 ```mermaid
 flowchart TD
-    subgraph GoT["Граф знаний .context/ (GoT) и AST"]
-        IDX["index.md + узлы mod-* / con-* / dec-*"]
-        AST["Лексический Swift AST сканер без зависимостей (до 15 мс)"]
-        VAL["4-контурный валидатор целостности + мост в Obsidian"]
+    subgraph GoT["Автономный таргет EngineContext (nonisolated)"]
+        IDX["GraphScanner/ — index.md + узлы mod-* / con-* / dec-* и 4-контурный валидатор"]
+        AST["SwiftAST/ — Лексический сканер без зависимостей (до 15 мс, якоря #L)"]
+        STK["TechStack/ (сигнатуры через Bundle.module) + ObsidianBridge/"]
     end
 
-    subgraph Cache["5-контурный движок экономии токенов и KV-кэша"]
+    subgraph Cache["EngineRuntime/Caching — 5-контурный движок KV-кэша"]
         C1["#1 Серверный Prefix KV-пиннинг (окно 5 мин + context_graph_delta)"]
         C2["#2 Изоляция когнитивных веток ([THK] vs [EXC] и Сквад)"]
         C3["#3 Прогрессивное раскрытие (context_graph_index и Lazy MCP)"]
@@ -31,10 +31,10 @@ flowchart TD
         C5["#5 Cache-Aware компактификация старых наблюдений"]
     end
 
-    subgraph Audit["3-уровневая Телеметрия и защита от Rate-Limit"]
-        UI["Workspace → Telemetry ([SUM] → [TURN] → [THK/DEC/EXC])"]
-        OTEL["Двойная запись OTel GenAI JSONL (Сессия + глобальный token-ledger.jsonl)"]
-        RL["3-контурный Rate-Limit Mode (бюджет TPM, пейсинг и ротация при 429)"]
+    subgraph Audit["Телеметрия и защита от Rate-Limit"]
+        UI["FeatureOrchestration → Context и Telemetry ([SUM] → [TURN] → [THK/DEC/EXC])"]
+        OTEL["EngineSandbox/Persistence — JSONLTelemetryStore (Сессия + token-ledger.jsonl)"]
+        RL["EngineRuntime/LLM — 3-контурный Rate-Limit Mode (TPM, пейсинг и ротация 429)"]
     end
 
     GoT --> Cache --> Audit
@@ -42,31 +42,31 @@ flowchart TD
 
 ---
 
-## 🗺️ Самовалидируемый граф знаний `.context/` (`SCHEMA.md` v2)
+## 🗺️ Автономный `EngineContext` и граф `.context/` (`SCHEMA.md` v2)
 
-- **Закрытая архитектурная онтология**: Знания проекта структурированы в вершины `[INDEX]` (`index.md`), `[MOD]` (модули), `[CON]` (SDD-контракты), `[DEC]` (би-темпоральные журналы решений) и `[DOM]` (доменные сущности) с автопоиском корня (`.context`, `.mcp-coop/context`, `.agents/context`, `docs/context`, `context`).
-- **Молниеносный Swift AST сканер (`< 15 мс`)**: Извлекает объявления `struct`, `class`, `actor`, `enum`, `protocol`, `extension` и `func` с точными номерами строк `#L`, отдавая агенту компактные подграфы по запросу `query_context(node_id, depth, include_ast)`.
-- **4 автоматических контура целостности**: На лету проверяет `missingSourceFile`, `brokenRelation`, `untrackedProjectFile` и `indexDrift` после каждой правки или `Undo`, синхронизирует `.context/.obsidian/graph.json` (`Open in Obsidian`) и поддерживает переключатель **`Context Graph Mode` (`Enabled` / `Disabled`)** для честных A/B-замеров.
+- **`EngineContext/GraphScanner`**: Структурирует знания в вершины `[INDEX]` (`index.md`), `[MOD]` (модули), `[CON]` (SDD-контракты), `[DEC]` (журналы решений) и `[DOM]` (доменные сущности) по корням (`.context`, `.mcp-coop/context`, `.agents/context`, `docs/context`, `context`), проверяя `missingSourceFile`, `brokenRelation`, `untrackedProjectFile` и `indexDrift` после каждой правки или `Undo`.
+- **`EngineContext/SwiftAST` (`< 15 мс`)**: Лексическая машина состояний без внешних зависимостей извлекает `struct`, `class`, `actor`, `enum`, `protocol`, `extension` и `func` с точными номерами строк `#L` через `query_context(node_id, depth, include_ast)`.
+- **`EngineContext/TechStack` и `ObsidianBridge`**: Определяет стек проекта по `tech-stack-signatures.json` через `Bundle.module`, синхронизирует `.context/.obsidian/graph.json` (`Open in Obsidian`) и поддерживает переключатель **`Context Graph Mode` (`Enabled` / `Disabled`)** в `FeatureSettings`.
 
 ---
 
-## ⚡ 5-контурная архитектура кэширования агентов
+## ⚡ 5-контурная архитектура кэширования (`EngineRuntime/Caching`)
 
 | Контур | Механизм | Как достигается экономия токенов и задержки |
 | :--- | :--- | :--- |
-| **#1 · Серверный Prefix KV-кэш** | Каноническая сериализация `.sortedKeys` и сортировка инструментов; брейкпоинты `ephemeral` для Anthropic, `prompt_cache_key` для OpenAI, блочный кэш OpenRouter; **5-минутный (`300s`) пиннинг промпта**. | Пока окно горячее, `pinnedSystemPrompt` заморожен побайтово; изменения `.context/` передаются компактным блоком `<context_graph_delta>` в хвосте сообщения без сброса серверного KV-префикса. |
-| **#2 · Изоляция веток памяти** | Независимые окна диалога для `.thinking`, `.execution` и каждого резидентного субагента (`SA-1..4`). | Сырые выводы сборки и длинные трассы поиска не попадают в контекст узла `[THK]`. |
-| **#3 · Прогрессивное раскрытие** | Лёгкая XML-карта `<context_graph_index>` + точечный `query_context` + ленивый мост MCP при `> 20` инструментах. | Исключает загрузку всех `.md`-спецификаций и десятков JSON-схем на первом шаге; плитки `Context` показывают точный вес `Direct .md` против `Graph Slice`. |
-| **#4 · `SHA-256` Read-кэш** | Дедупликация повторных вызовов `read_file`, `query_context` и предзагруженных `@`-упоминаний по хэшу содержимого с автосбросом при записи/откате. | Заменяет неизменившийся повторный вывод однострочной заглушкой `[Cached unchanged (sha256: ...)]`. |
-| **#5 · Cache-Aware компактификация** | Детерминированная маскировка старых объёмных `tool_result` (`>= 1 200` символов) с защитой последних `6` сообщений и `100%` парности `tool_use ↔ tool_result`. | Запускается **только** когда 5-минутный серверный кэш уже остыл либо ветка превысила `96 000` токенов — никогда не ломая горячий кэш преждевременно. |
+| **#1 · Серверный Prefix KV-кэш** | Каноническая сериализация `.sortedKeys` и сортировка инструментов; `ephemeral` для Anthropic, `prompt_cache_key` для OpenAI, блочный кэш OpenRouter; **5-минутный (`300s`) пиннинг промпта**. | Пока окно горячее, `pinnedSystemPrompt` заморожен побайтово; изменения `.context/` передаются компактным `<context_graph_delta>` в хвосте сообщения без сброса серверного KV-префикса. |
+| **#2 · Изоляция веток памяти** | Независимые окна диалога для `.thinking`, `.execution` и каждого субагента (`SA-1..4`). | Сырые выводы сборки и длинные трассы поиска не попадают в контекст узла `[THK]`. |
+| **#3 · Прогрессивное раскрытие** | Лёгкая XML-карта `<context_graph_index>` + точечный `query_context` + ленивый мост MCP при `> 20` инструментах. | Исключает загрузку всех `.md` и JSON-схем на первом шаге; плитки `FeatureOrchestration → Context` показывают вес `Direct .md` против `Graph Slice`. |
+| **#4 · `SHA-256` Read-кэш** | Дедупликация повторных вызовов `read_file`, `query_context` и предзагруженных `@`-упоминаний по хэшу с автосбросом при записи/откате. | Заменяет неизменившийся повторный вывод однострочной заглушкой `[Cached unchanged (sha256: ...)]`. |
+| **#5 · Cache-Aware компактификация** | Детерминированная маскировка старых `tool_result` (`>= 1 200` символов) с защитой последних `6` сообщений и `100%` парности `tool_use ↔ tool_result`. | Запускается **только** когда 5-минутный серверный кэш остыл либо ветка превысила `96 000` токенов — не ломая горячий кэш преждевременно. |
 
 ---
 
-## 📊 Сквозная телеметрия и 3-контурный `Rate-Limit Mode`
+## 📊 Сквозная телеметрия (`JSONLTelemetryStore`) и `Rate-Limit Mode`
 
-- **3-уровневое дерево `Workspace → Telemetry`**: Строит иерархию `[SUM]` (Итог сессии) → `[TURN]` (Ход промпта) → `[THK]` / `[DEC]` / `[EXC]` (Шаги LLM) с 4 чипами (`In`, `Cached %`, `Out`, `Время / Модель · Tools`) и подробным аналитическим паспортом `i` (`TTFT`, `tok/s`, `Reasoning Tokens` и `Локально сэкономлено (Контуры #2–#5)`).
-- **Двойная запись OpenTelemetry GenAI `JSONL`**: Нормализует метрики всех провайдеров в `snake_case`-записи и синхронно пишет их в сессионный `telemetry-<agentCode>.jsonl` (с поддержкой отката `Undo`) и глобальный леджер `~/.mcp-coop/telemetry/token-ledger.jsonl` для анализа в `DuckDB`, `Polars` или `Pandas`.
-- **Единый режим `Rate-Limited` в `Settings → Models`**: Активирует узкий бюджет компактификации (`8 000` токенов для жестких лимитов TPM), скользящее 60-секундное окно пейсинга `RPM`/`TPM` и умную ротацию цепочки моделей с автоматическим ожиданием кулдауна при `429`.
+- **Дерево `FeatureOrchestration → Telemetry`**: Строит иерархию `[SUM]` (Итог сессии) → `[TURN]` (Ход промпта) → `[THK]` / `[DEC]` / `[EXC]` (Шаги LLM) с 4 чипами (`In`, `Cached %`, `Out`, `Время / Модель · Tools`) и паспортом `i` (`TTFT`, `tok/s`, `Reasoning Tokens`, `Локально сэкономлено (Контуры #2–#5)`).
+- **Двойная запись OTel GenAI `JSONL` (`EngineSandbox/Persistence`)**: `JSONLTelemetryStore` нормализует метрики провайдеров в `snake_case`-записи и пишет их в сессионный `telemetry-<agentCode>.jsonl` (с откатом по `Undo`) и глобальный `~/.mcp-coop/telemetry/token-ledger.jsonl` для анализа в `DuckDB`, `Polars` или `Pandas`.
+- **Единый режим `Rate-Limited`**: Переключение в `Settings → Models` активирует бюджет компактификации `8 000` токенов, 60-секундное скользящее окно пейсинга `RPM`/`TPM` и ротацию цепочки моделей с ожиданием кулдауна при `429`.
 
 ---
 

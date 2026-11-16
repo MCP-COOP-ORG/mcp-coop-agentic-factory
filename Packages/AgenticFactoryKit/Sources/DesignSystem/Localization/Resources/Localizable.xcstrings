@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
     "atMention.badge.artifact" : {
       "comment" : "Localized badge label for ART @-mention",
       "extractionState" : "manual",

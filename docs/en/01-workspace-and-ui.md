@@ -1,4 +1,4 @@
-# 01 · Workspace & Native macOS UI
+# 01 · Modular Workbench Shell, DesignSystem & Native UI
 
 <p align="left">
   <strong>🇺🇸 English</strong> · <a href="../ru/01-workspace-and-ui.md">🇷🇺 Русский</a>
@@ -9,56 +9,53 @@
 ---
 
 > [!IMPORTANT]
-> **Problem → Solution:** Single-pane chat windows hide what autonomous agents are actually doing — forcing developers to juggle terminals, Git clients, and log files across windows. **MCP Coop: Agentic Factory** delivers a purpose-built **three-column native macOS cockpit** where multi-agent orchestration, interactive code diffs, a live PTY shell, and quarantined artifacts stay synchronized in real time.
+> **Problem → Solution:** Single-pane chat windows hide what autonomous agents are doing, while monolithic split views lock panels into rigid screen positions. **MCP COOP** replaces legacy `Sidebar / Workspace / Inspector` coupling with a **4-slot `WorkbenchShell`**, an isolated **`DesignSystem` (`90% SwiftUI / 10% AppKit`)**, **`7` independent `Feature*` widgets**, and a centralized **`ModalRouter` (`WorkbenchModalHostModifier`)**.
 
 ---
 
-## 🖥️ Three-Column Cockpit Topology
+## 🖥️ Modular 4-Slot `WorkbenchShell` & `TabbedCardContainer`
 
 ```mermaid
 flowchart LR
-    subgraph Col1["1 · Adaptive Sidebar"]
-        S1["Expanded 300pt ↔ 52pt Mini-Rail"]
-        S2["2-Level Projects Tree & ⌘F Search"]
-        S3["0o700 Scratch ↔ Project Promotion"]
+    subgraph Leading["Slot 1 · leadingSidebar"]
+        FP["FeatureProjects — 2-Level Tree, ⌘F Search & 0o700 Scratch Promotion"]
     end
 
-    subgraph Col2["2 · Central Workspace (70%)"]
-        W1["Top Deck — Agents · Pipeline · Harness · Context · Telemetry"]
-        W2["Timeline — Event-Sourced Turns, Tool Accordions & Atomic Undo"]
-        W3["Bottom Slot — Native Prompt + Voice ↔ SwiftTerm PTY (⌘J)"]
+    subgraph Center["Slots 2 & 3 · centerMain + centerBottom"]
+        FO["FeatureOrchestration (TabbedCardContainer) — Agents · Pipeline · Harness · Context · Telemetry"]
+        FC["FeatureChat — Event-Sourced Timeline, Atomic Undo & Isolated PromptComposerStore"]
+        FT["FeatureTerminal — Pooled SwiftTerm PTY ($SHELL -l, ⌘J) in centerBottom"]
     end
 
-    subgraph Col3["3 · Real-Time Inspector (30%)"]
-        I1["Logs — Newest-First Stream & Actor Badges"]
-        I2["Changes — Compact Tree, STTextView Diff & IDE Launch"]
-        I3["Artifacts — Quarantined Plans, Walkthroughs & Files"]
+    subgraph Trailing["Slot 4 · trailingSidebar (TabbedCardContainer)"]
+        FD["FeatureDiagnostics — Logs Stream, Quarantined Artifacts & Subagent Browser"]
+        FSC["FeatureSourceControl — Git Changes, Worktrees & STTextView Diff Viewer"]
     end
 
-    Col1 --> Col2 --> Col3
+    Leading --> Center --> Trailing
 ```
 
 ---
 
-## ✨ Key User-Facing Capabilities
+## ✨ Key User-Facing Capabilities & `7` Feature Widgets
 
-| Surface | What You Can Do | Why It Matters |
+| Module / Slot | What You Can Do | Architectural Isolation |
 | :--- | :--- | :--- |
-| **Adaptive Sidebar & `Scratch` Sessions** | Collapse to a `52pt` icon-only **Mini-Rail** (on either leading or trailing edge), filter via `⌘F`, pin/archive chats, or promote any isolated `Scratch` chat into a bound `Project` in one click. | Start prototyping immediately in a zero-trust sandbox without creating throwaway folders on disk. |
-| **Multi-Agent Top Deck** | Switch between `[MA] Orchestrator` and resident subagents (`[SA-1..4]`), reorder/pin tiles, assign `[THK]/[DEC]/[EXC]` fallback model chains, and inspect live rotating activity rings. | Full transparency over which cognitive organ, skill, hook, or MCP server is active at any second. |
-| **Interactive Timeline & Atomic `Undo`** | Navigate long sessions via the leading **prompt anchor dot-rail**, expand `26pt` tool step accordions with `+N / -M` stats, and click **`Undo to this point`** on any user message. | Atomically truncates chat history, all cognitive memory branches, telemetry ledgers, and optionally reverts modified workspace files. |
-| **Native Composer & On-Device Dictation** | Auto-growing AppKit `NSTextView` (`100pt ↔ 220pt`) with upward-floating `/` and `@` autocomplete palettes, `+` file/connector chips, and live on-device Apple `SpeechAnalyzer` dictation. | Keyboard-first speed paired with zero-cloud-latency voice prompting. |
-| **Integrated `SwiftTerm` Terminal (`⌘J`)** | Toggle the bottom card between **Prompt** and a full login PTY shell (`$SHELL -l`) pooled per conversation with automatic checkout directory sync and live 16-color ANSI theme adaptation. | Run builds or inspect Git state without leaving the conversation; terminal commands automatically refresh `Inspector → Changes`. |
-| **TextKit 2 Diff Viewer & External IDEs** | Open a centered multi-file **`STTextView` Diff Viewer** from `Inspector → Changes`, expand collapsed context lines, selectively revert hunks/files, push unpushed commits, or open directly in *Xcode, Cursor, VS Code, Windsurf, Zed, or Antigravity*. | Code-review agent mutations with native macOS text performance before committing. |
+| **`FeatureProjects`** (`leadingSidebar`) | Collapse to a `52pt` **Mini-Rail**, filter via `⌘F`, pin/archive chats, or promote any isolated `Scratch` session into a bound `Project` in one click. | Reads `ProjectsStore`; dispatches actions via `Domain` `ProjectActionPort`. |
+| **`FeatureOrchestration`** (`centerMain` / deck) | Switch between `[MA] Orchestrator` and resident subagents (`[SA-1..4]`), reorder/pin tiles, assign `[THK]/[DEC]/[EXC]` model chains, and inspect `Harness`, `Context`, and `Telemetry`. | Reads `OrchestrationStore`; zero direct coupling to `EngineRuntime`. |
+| **`FeatureChat`** (`centerMain` + `centerBottom`) | Navigate long sessions via the prompt anchor rail, expand tool accordions, trigger **`Undo to this point`**, compose with `/` & `@` palettes, and dictate via on-device `SpeechAnalyzer`. | `PromptComposerStore` is isolated from `ChatSessionStore` so keystrokes never re-render the chat timeline. |
+| **`FeatureTerminal`** (`centerBottom` toggle, `⌘J`) | Toggle the bottom card between **Prompt** and a pooled login PTY shell (`$SHELL -l`) synced to the active checkout/worktree with 16-color ANSI theme adaptation. | Encapsulates `SwiftTerm` exclusively inside `FeatureTerminal`. |
+| **`FeatureSourceControl`** (`trailingSidebar`) | Review Git changes, open the centered multi-file **`STTextView` Diff Viewer**, expand context lines, revert hunks/files, push commits, or launch *Xcode, Cursor, VS Code, Windsurf, Zed, or Antigravity*. | Encapsulates `STTextView` exclusively inside `FeatureSourceControl`. |
+| **`FeatureDiagnostics`** (`trailingSidebar`) | Inspect newest-first live logs with actor badges, preview quarantined artifacts (`0o600`), and monitor/take over the `[SA-4] Browser` session. | Reads `DiagnosticsStore`; zero direct `WebKit` or `EngineSandbox` imports. |
+| **`FeatureSettings`** (Modal via `ModalRouter`) | Configure profile/appearance/language, LLM providers (Keychain-backed), and MCP connectors inside a unified modal host (`WorkbenchModalHostModifier`). | Reads `SettingsStore`; presented via `PresentationState.ModalRouter`. |
 
 ---
 
-## 🔧 Under the Hood
+## 🎨 `DesignSystem` (`90% SwiftUI / 10% AppKit`)
 
-- **Custom Split Architecture**: Replaces rigid `NavigationSplitView` limitations with a zero-spacing custom split container supporting live `.leading` / `.trailing` sidebar placement and smooth `52pt` Mini-Rail collapse.
-- **KVO Appearance & Zero-Byte Tokens**: Resolves `.system`, **Light (`#FAF9F6`)**, and **Warm Graphite (`#191919`)** palettes via KVO on `NSApp.effectiveAppearance` without SwiftUI `.preferredColorScheme` loops, backed by zero-memory-overhead layout and typography facades.
-- **Instant Live Localization (`EN` / `RU`)**: Switches the entire macOS window hierarchy between System, English, and Russian on the fly via reactive `.lproj` bundle resolution — zero restart required.
-- **Honest Production Baseline**: `Logs`, `Changes`, and `Artifacts` initialize with `0` mock items in production, streaming strictly verified session events and quarantined files.
+- **23-Slot `ThemePalette` (`LightTheme` & `WarmGraphiteTheme`)**: Resolves `.system`, **Light (`#FAF9F6`)**, and **Warm Graphite (`#191919`)** via `SystemAppearanceObserver` KVO on `NSApp.effectiveAppearance` without SwiftUI `.preferredColorScheme` loops.
+- **Zero-Hardcode Tokens**: All spacing, radii, strokes, opacities, control metrics, typography, and animations live in `DesignSystemScaleTokens` (`DSSpacing`, `DSRadius`, `DSStroke`, `DSOpacity`, `DSControlMetrics`, `DSTypography`, `DSAnimation`), while all `67` SF Symbols are centralized in `AppSymbols` (`AppSymbols.swift` + `AppSymbols+Features.swift`).
+- **Pure `.plain` Primitives & `10%` AppKit Capsules**: Controls (`DSButton`, `DSChip`, `DSTextField`, `DSDivider`, `TabbedCardContainer`) are built on `.plain` SwiftUI styles (zero `.bordered` / `.borderedProminent`), paired with focused `AppKit` capsules (`NSTextView`, `SwiftTerm`, `STTextView`) and instant live `.lproj` localization (`EN` / `RU`).
 
 ---
 
