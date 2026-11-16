@@ -1,14 +1,14 @@
 // ABOUTME: AppComposition/BootstrapSmokeDiagnosticsView.swift
-// ROLE: Компактный диагностический Smoke-экран Фазы 3A для живой верификации сторов, локали и адаптеров.
-// BOUNDARIES: Запрещена финальная вёрстка экранов редизайна Фазы 3B/4B и утечка package-типов в public API.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// ROLE: Базовый экран главного окна MCP COOP с четырёхслотовым WorkbenchShell, SVG-фоном и диагностикой.
+// BOUNDARIES: Запрещена финальная вёрстка экранов редизайна Фазы 4 и утечка package-типов в public API.
+// CONTEXT: Базовый диагностический экран оконной сцены поверх WorkbenchShell и AppEnvironmentContainer.
 
 import DesignSystem
 import Domain
 import PresentationState
 public import SwiftUI
 
-/// Компактная техническая панель проверки реактивной связки `AppEnvironmentContainer` до старта визуального редизайна.
+/// Корневое представление окна `MCP COOP` поверх `WorkbenchShell` с реактивным SVG-фоном и вставкой статуса-заглушки.
 public struct BootstrapSmokeDiagnosticsView: View {
     private enum LayoutTokens {
         static let outerPadding: CGFloat = 24
@@ -28,10 +28,12 @@ public struct BootstrapSmokeDiagnosticsView: View {
         static let readySymbol = "checkmark.circle.fill"
         static let sessionSymbol = "terminal"
         static let selectedSessionSymbol = "checkmark.circle"
-        static let strokeOpacity: Double = 0.14
         static let selectedBackgroundOpacity: Double = 0.12
         static let rowBackgroundOpacity: Double = 0.05
     }
+
+    @State private var appearanceObserver = SystemAppearanceObserver()
+    @State private var layoutState = WorkbenchLayoutState()
 
     private let container: AppEnvironmentContainer
 
@@ -42,100 +44,145 @@ public struct BootstrapSmokeDiagnosticsView: View {
     public var body: some View {
         let manager = container.languageManager
         let workbench = container.workbench
+        let activePalette = appearanceObserver.resolvedPalette(for: workbench.settings.themeMode)
         let metricsSummaryText = [
             AppStrings.Smoke.modelsCount(workbench.settings.models.count, manager: manager),
             AppStrings.Smoke.projectsCount(workbench.projects.projects.count, manager: manager),
             AppStrings.Smoke.sessionsCount(workbench.projects.sessions.count, manager: manager)
         ].joined(separator: LayoutTokens.metricSeparator)
 
-        VStack(alignment: .leading, spacing: LayoutTokens.sectionSpacing) {
-            SmokeHeaderSectionView(
-                title: AppStrings.Smoke.title(manager: manager),
-                subtitle: AppStrings.Smoke.subtitle(manager: manager),
-                statusBadge: AppStrings.Smoke.statusReady(manager: manager),
-                isBootstrapped: container.isBootstrapped
-            )
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
-                Text(metricsSummaryText)
-                    .font(.callout.monospacedDigit())
-                    .accessibilityIdentifier(AppAccessibilityIDs.Smoke.metricsSummaryLabel)
-
-                Text(AppStrings.Smoke.activeLocale(manager.resolvedLanguageCode, manager: manager))
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AppAccessibilityIDs.Smoke.activeLocaleLabel)
-            }
-
-            HStack(spacing: LayoutTokens.itemSpacing) {
-                Button(AppStrings.Smoke.switchEnglish(manager: manager)) {
-                    Task {
-                        await workbench.settings.setLanguageCode(.english)
-                    }
+        WorkbenchShell(
+            layout: layoutState,
+            leadingSidebar: {
+                TabbedCardContainer(
+                    items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
+                    initialSelection: .projects
+                ) { activeTab in
+                    Text(AppStrings.sidebarTabTitle(activeTab, manager: manager))
+                        .font(.callout)
+                        .foregroundStyle(activePalette.textSecondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentEnglish)
+            },
+            centerMain: {
+                VStack(alignment: .leading, spacing: LayoutTokens.sectionSpacing) {
+                    SmokeHeaderSectionView(
+                        title: AppStrings.Smoke.title(manager: manager),
+                        subtitle: AppStrings.Smoke.subtitle(manager: manager),
+                        statusBadge: AppStrings.Smoke.statusReady(manager: manager),
+                        isBootstrapped: container.isBootstrapped,
+                        palette: activePalette
+                    )
 
-                Button(AppStrings.Smoke.switchRussian(manager: manager)) {
-                    Task {
-                        await workbench.settings.setLanguageCode(.russian)
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
+                        Text(metricsSummaryText)
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(activePalette.textPrimary)
+                            .accessibilityIdentifier(AppAccessibilityIDs.Smoke.metricsSummaryLabel)
+
+                        Text(AppStrings.Smoke.activeLocale(manager.resolvedLanguageCode, manager: manager))
+                            .font(.caption.monospaced())
+                            .foregroundStyle(activePalette.textSecondary)
+                            .accessibilityIdentifier(AppAccessibilityIDs.Smoke.activeLocaleLabel)
                     }
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentRussian)
 
-                Button(AppStrings.languageTitle(.system, manager: manager)) {
-                    Task {
-                        await workbench.settings.setLanguageCode(.system)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentSystem)
-
-                Spacer()
-
-                Button(AppStrings.Smoke.createScratchSession(manager: manager)) {
-                    Task {
-                        _ = await workbench.projects.createScratchSession()
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier(AppAccessibilityIDs.Smoke.createScratchButton)
-            }
-
-            if !workbench.projects.sessions.isEmpty {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
-                        ForEach(workbench.projects.sessions, id: \.sessionID) { session in
-                            SmokeSessionRowView(
-                                title: session.title,
-                                sessionIDString: session.sessionID.uuidString,
-                                isSelected: workbench.projects.selectedSessionID == session.sessionID,
-                                onSelect: {
-                                    workbench.projects.selectSession(session.sessionID)
+                    HStack(spacing: LayoutTokens.itemSpacing) {
+                        ForEach(AppThemeMode.allCases, id: \.self) { mode in
+                            Button(AppStrings.themeTitle(mode, manager: manager)) {
+                                Task {
+                                    await workbench.settings.setThemeMode(mode)
                                 }
-                            )
+                            }
+                            .buttonStyle(.bordered)
                         }
+
+                        Spacer()
+                    }
+
+                    HStack(spacing: LayoutTokens.itemSpacing) {
+                        Button(AppStrings.Smoke.switchEnglish(manager: manager)) {
+                            Task {
+                                await workbench.settings.setLanguageCode(.english)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentEnglish)
+
+                        Button(AppStrings.Smoke.switchRussian(manager: manager)) {
+                            Task {
+                                await workbench.settings.setLanguageCode(.russian)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentRussian)
+
+                        Button(AppStrings.languageTitle(.system, manager: manager)) {
+                            Task {
+                                await workbench.settings.setLanguageCode(.system)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AppAccessibilityIDs.Smoke.languageSegmentSystem)
+
+                        Spacer()
+
+                        Button(AppStrings.Smoke.createScratchSession(manager: manager)) {
+                            Task {
+                                _ = await workbench.projects.createScratchSession()
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier(AppAccessibilityIDs.Smoke.createScratchButton)
+                    }
+
+                    if !workbench.projects.sessions.isEmpty {
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
+                                ForEach(workbench.projects.sessions, id: \.sessionID) { session in
+                                    SmokeSessionRowView(
+                                        title: session.title,
+                                        sessionIDString: session.sessionID.uuidString,
+                                        isSelected: workbench.projects.selectedSessionID == session.sessionID,
+                                        palette: activePalette,
+                                        onSelect: {
+                                            workbench.projects.selectSession(session.sessionID)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        .frame(maxHeight: LayoutTokens.sessionsListMaxHeight)
                     }
                 }
-                .frame(maxHeight: LayoutTokens.sessionsListMaxHeight)
+                .padding(LayoutTokens.cardPadding)
+                .background(
+                    activePalette.surfaceContent,
+                    in: .rect(cornerRadius: LayoutTokens.cardCornerRadius)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: LayoutTokens.cardCornerRadius)
+                        .strokeBorder(activePalette.borderSubtle)
+                )
+                .frame(maxWidth: LayoutTokens.cardMaxWidth)
+                .padding(LayoutTokens.outerPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            },
+            centerBottom: { Color.clear },
+            trailingSidebar: {
+                TabbedCardContainer(
+                    items: WorkbenchTrailingSidebarTab.cardItems(manager: manager),
+                    initialSelection: .logs
+                ) { activeTab in
+                    Text(AppStrings.sidebarTabTitle(activeTab, manager: manager))
+                        .font(.callout)
+                        .foregroundStyle(activePalette.textSecondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                }
             }
-        }
-        .padding(LayoutTokens.cardPadding)
-        .background(
-            .regularMaterial,
-            in: .rect(cornerRadius: LayoutTokens.cardCornerRadius)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: LayoutTokens.cardCornerRadius)
-                .strokeBorder(.primary.opacity(LayoutTokens.strokeOpacity))
-        )
-        .frame(maxWidth: LayoutTokens.cardMaxWidth)
-        .padding(LayoutTokens.outerPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .environment(\.locale, manager.activeLocale)
+        .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
         .accessibilityIdentifier(AppAccessibilityIDs.Smoke.rootContainer)
     }
 
@@ -144,22 +191,24 @@ public struct BootstrapSmokeDiagnosticsView: View {
         let subtitle: String
         let statusBadge: String
         let isBootstrapped: Bool
+        let palette: ThemePalette
 
         var body: some View {
             HStack(alignment: .top, spacing: LayoutTokens.itemSpacing) {
                 VStack(alignment: .leading, spacing: LayoutTokens.compactSpacing) {
                     Text(title)
                         .font(.title3.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary)
                     Text(subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
 
                 Spacer()
 
                 Label(statusBadge, systemImage: LayoutTokens.readySymbol)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(isBootstrapped ? .green : .secondary)
+                    .foregroundStyle(isBootstrapped ? .green : palette.textSecondary)
                     .padding(.horizontal, LayoutTokens.badgeHorizontalPadding)
                     .padding(.vertical, LayoutTokens.badgeVerticalPadding)
                     .background(.quaternary, in: .capsule)
@@ -171,20 +220,22 @@ public struct BootstrapSmokeDiagnosticsView: View {
         let title: String
         let sessionIDString: String
         let isSelected: Bool
+        let palette: ThemePalette
         let onSelect: () -> Void
 
         var body: some View {
             Button(action: onSelect) {
                 HStack(spacing: LayoutTokens.itemSpacing) {
                     Image(systemName: isSelected ? LayoutTokens.selectedSessionSymbol : LayoutTokens.sessionSymbol)
-                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                        .foregroundStyle(isSelected ? Color.accentColor : palette.textSecondary)
                     Text(title)
                         .font(.callout)
+                        .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
                     Spacer()
                     Text(sessionIDString)
                         .font(.caption2.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
                 .padding(.horizontal, LayoutTokens.rowHorizontalPadding)
                 .padding(.vertical, LayoutTokens.rowVerticalPadding)

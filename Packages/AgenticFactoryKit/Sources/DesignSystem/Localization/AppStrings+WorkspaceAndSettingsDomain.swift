@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+WorkspaceAndSettingsDomain.swift
 // ROLE: Локализация базовых доменных перечислений темы, изоляции Git, режимов ввода, вложений, артефактов, логов и внешних IDE.
 // BOUNDARIES: Запрещены экранные лейблы старой вёрстки и зависимости от слоёв Engine, PlatformServices или PresentationState.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Типизированные ключи локализации для доменных перечислений и вкладок сайдбаров DesignSystem.
 
 package import Domain
 import Foundation
@@ -72,6 +72,17 @@ package extension AppStrings {
         static let ideAntigravityDefault = "Antigravity"
         static let ideCustomAppKey = "domain.ide.customApp.label"
         static let ideCustomAppDefault = "Custom Application…"
+
+        static let sidebarConversationsKey = "sidebar.section.conversations.title"
+        static let sidebarConversationsDefault = "Conversations"
+        static let sidebarProjectsKey = "sidebar.section.projects.title"
+        static let sidebarProjectsDefault = "Projects"
+        static let sidebarLogsKey = "inspector.logs.title"
+        static let sidebarLogsDefault = "Logs"
+        static let sidebarChangesKey = "inspector.changes.title"
+        static let sidebarChangesDefault = "Changes"
+        static let sidebarArtifactsKey = "inspector.artifacts.title"
+        static let sidebarArtifactsDefault = "Artifacts"
     }
 
     // MARK: - AppThemeMode
@@ -187,5 +198,27 @@ package extension AppStrings {
 
     static func customExternalIDELabel(manager: LanguageManager? = nil) -> String {
         tr(WorkspaceSettingsDomainTokens.ideCustomAppKey, default: WorkspaceSettingsDomainTokens.ideCustomAppDefault, manager: manager)
+    }
+
+    // MARK: - Sidebar Tabs
+
+    static func sidebarTabTitle(_ tab: WorkbenchLeadingSidebarTab, manager: LanguageManager? = nil) -> String {
+        switch tab {
+        case .conversations:
+            return tr(WorkspaceSettingsDomainTokens.sidebarConversationsKey, default: WorkspaceSettingsDomainTokens.sidebarConversationsDefault, manager: manager)
+        case .projects:
+            return tr(WorkspaceSettingsDomainTokens.sidebarProjectsKey, default: WorkspaceSettingsDomainTokens.sidebarProjectsDefault, manager: manager)
+        }
+    }
+
+    static func sidebarTabTitle(_ tab: WorkbenchTrailingSidebarTab, manager: LanguageManager? = nil) -> String {
+        switch tab {
+        case .logs:
+            return tr(WorkspaceSettingsDomainTokens.sidebarLogsKey, default: WorkspaceSettingsDomainTokens.sidebarLogsDefault, manager: manager)
+        case .changes:
+            return tr(WorkspaceSettingsDomainTokens.sidebarChangesKey, default: WorkspaceSettingsDomainTokens.sidebarChangesDefault, manager: manager)
+        case .artifacts:
+            return tr(WorkspaceSettingsDomainTokens.sidebarArtifactsKey, default: WorkspaceSettingsDomainTokens.sidebarArtifactsDefault, manager: manager)
+        }
     }
 }
