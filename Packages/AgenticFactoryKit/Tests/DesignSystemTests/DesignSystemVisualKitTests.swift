@@ -117,9 +117,7 @@ struct DesignSystemVisualKitTests {
         #expect(ruQueue.contains("2"))
         #expect(enQueue != ruQueue)
 
-        #expect(AppStrings.DesignSystem.modeSmoke(manager: enManager) != AppStrings.DesignSystem.modeSmoke(manager: ruManager))
         #expect(AppStrings.Modal.escalationAllowOnce(manager: enManager) != AppStrings.Modal.escalationAllowOnce(manager: ruManager))
-        #expect(AppStrings.Modal.placeholderSettingsTitle(manager: enManager) != AppStrings.Modal.placeholderSettingsTitle(manager: ruManager))
 
         #expect(AppAccessibilityIDs.DesignSystem.modeSwitcher == "af.ds.modeSwitcher")
         #expect(AppAccessibilityIDs.DesignSystem.galleryRoot == "af.ds.galleryRoot")

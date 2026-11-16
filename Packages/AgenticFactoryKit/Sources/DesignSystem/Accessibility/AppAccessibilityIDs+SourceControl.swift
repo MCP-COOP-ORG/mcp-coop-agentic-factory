@@ -1,0 +1,63 @@
+// ABOUTME: Accessibility identifiers for source control changes, checkout selector, diff viewer, and shadow dry-run modals.
+// ROLE: Centralizes UI test selectors for FeatureSourceControl inside DesignSystem.
+// BOUNDARIES: Pure static string constants and factory helpers via AppAccessibilityIDs.scopedID.
+// CONTEXT: Attached to SourceControlChangesWidget, WorkspaceCheckoutSelectorWidget, and diff modals.
+
+package extension AppAccessibilityIDs {
+    enum SourceControl {
+        package static let changesRoot = AppAccessibilityIDs.scopedID("sourceControl", "changesRoot")
+        package static let filterAll = AppAccessibilityIDs.scopedID("sourceControl", "filterAll")
+        package static let refreshButton = AppAccessibilityIDs.scopedID("sourceControl", "refreshButton")
+        package static let revertAllButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllButton")
+        package static let emptyState = AppAccessibilityIDs.scopedID("sourceControl", "emptyState")
+
+        package static let checkoutSelectorButton = AppAccessibilityIDs.scopedID("sourceControl", "checkoutSelector")
+        package static let checkoutPopover = AppAccessibilityIDs.scopedID("sourceControl", "checkoutPopover")
+
+        package static let shadowBanner = AppAccessibilityIDs.scopedID("sourceControl", "shadowBanner")
+        package static let shadowInspectButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowInspectButton")
+
+        package static let unpushedCommitsSection = AppAccessibilityIDs.scopedID("sourceControl", "unpushedCommits")
+        package static let pushButton = AppAccessibilityIDs.scopedID("sourceControl", "pushButton")
+
+        package static let diffViewerModal = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerModal")
+        package static let diffViewerCloseButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerClose")
+        package static let diffViewerTextView = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerTextView")
+        package static let diffViewerRevertFileButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerRevertFile")
+        package static let diffViewerRevertAllButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerRevertAll")
+        package static let diffViewerOpenIDEButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerOpenIDE")
+
+        package static let shadowReviewModal = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewModal")
+        package static let shadowReviewCloseButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewClose")
+        package static let shadowReviewApplyButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewApply")
+        package static let shadowReviewDiscardButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewDiscard")
+
+        package static func filterKind(_ kind: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "filterKind", item: kind)
+        }
+
+        package static func checkoutOption(_ mode: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "checkoutOption", item: mode)
+        }
+
+        package static func directoryNode(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "directoryNode", item: path)
+        }
+
+        package static func fileRow(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "fileRow", item: path)
+        }
+
+        package static func revertFileButton(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "revertFile", item: path)
+        }
+
+        package static func diffViewerFileRow(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "diffViewerFile", item: path)
+        }
+
+        package static func diffViewerExpandRangeButton(_ id: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "diffViewerExpandRange", item: id)
+        }
+    }
+}

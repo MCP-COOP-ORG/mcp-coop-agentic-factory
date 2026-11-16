@@ -1,0 +1,71 @@
+// ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Settings.swift
+// ROLE: Deterministic accessibility identifiers for settings, model editor, and MCP connector modals.
+// BOUNDARIES: Pure identifier constants and helpers scoped under AppAccessibilityIDs.Settings.
+// CONTEXT: spec/swift6-modular-architecture-sdd.md
+
+package import Foundation
+
+package extension AppAccessibilityIDs {
+    enum Settings {
+        package static let modal = scopedID("settings", "modal")
+        package static let closeButton = scopedID("settings", "closeButton")
+        package static let sectionControl = scopedID("settings", "sectionControl")
+        package static let generalTab = scopedID("settings", "tabGeneral")
+        package static let runtimeTab = scopedID("settings", "tabRuntime")
+        package static let modelsTab = scopedID("settings", "tabModels")
+        package static let errorBanner = scopedID("settings", "errorBanner")
+
+        package static let themeControl = scopedID("settings", "themeControl")
+        package static let languageControl = scopedID("settings", "languageControl")
+        package static let refreshIDEsButton = scopedID("settings", "refreshIDEsButton")
+        package static let chooseCustomIDEButton = scopedID("settings", "chooseCustomIDEButton")
+        package static let clearIDEButton = scopedID("settings", "clearIDEButton")
+        package static let autoCleanScratchToggle = scopedID("settings", "autoCleanScratchToggle")
+
+        package static let engineeringModeControl = scopedID("settings", "engineeringModeControl")
+        package static let contextGraphModeControl = scopedID("settings", "contextGraphModeControl")
+        package static let rateLimitModeControl = scopedID("settings", "rateLimitModeControl")
+        package static let sandboxRoutingPolicyControl = scopedID("settings", "sandboxRoutingPolicyControl")
+
+        package static let addModelButton = scopedID("settings", "addModelButton")
+        package static let modelEditorModal = scopedID("settings", "modelEditorModal")
+        package static let modelTitleField = scopedID("settings", "modelTitleField")
+        package static let modelProviderField = scopedID("settings", "modelProviderField")
+        package static let modelIdentifierField = scopedID("settings", "modelIdentifierField")
+        package static let modelTagControl = scopedID("settings", "modelTagControl")
+        package static let modelDefaultToggle = scopedID("settings", "modelDefaultToggle")
+        package static let modelAPIKeyField = scopedID("settings", "modelAPIKeyField")
+        package static let modelSaveButton = scopedID("settings", "modelSaveButton")
+        package static let modelDeleteKeyButton = scopedID("settings", "modelDeleteKeyButton")
+
+        package static let mcpEditorModal = scopedID("settings", "mcpEditorModal")
+        package static let mcpServerKeyField = scopedID("settings", "mcpServerKeyField")
+        package static let mcpScopeControl = scopedID("settings", "mcpScopeControl")
+        package static let mcpTransportControl = scopedID("settings", "mcpTransportControl")
+        package static let mcpEndpointField = scopedID("settings", "mcpEndpointField")
+        package static let mcpArgsField = scopedID("settings", "mcpArgsField")
+        package static let mcpEnvKeyField = scopedID("settings", "mcpEnvKeyField")
+        package static let mcpSecretField = scopedID("settings", "mcpSecretField")
+        package static let mcpSaveButton = scopedID("settings", "mcpSaveButton")
+
+        package static func ideOption(_ id: String) -> String {
+            scopedID("settings", "ideOption", item: id)
+        }
+
+        package static func modelRow(_ id: UUID) -> String {
+            scopedID("settings", "modelRow", item: id.uuidString)
+        }
+
+        package static func editModelButton(_ id: UUID) -> String {
+            scopedID("settings", "editModelButton", item: id.uuidString)
+        }
+
+        package static func setDefaultModelButton(_ id: UUID) -> String {
+            scopedID("settings", "setDefaultModelButton", item: id.uuidString)
+        }
+
+        package static func deleteModelButton(_ id: UUID) -> String {
+            scopedID("settings", "deleteModelButton", item: id.uuidString)
+        }
+    }
+}

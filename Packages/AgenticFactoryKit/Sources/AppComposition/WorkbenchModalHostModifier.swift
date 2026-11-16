@@ -5,6 +5,9 @@
 
 package import DesignSystem
 import Domain
+import FeatureDiagnostics
+import FeatureSettings
+import FeatureSourceControl
 package import PresentationState
 package import SwiftUI
 
@@ -12,7 +15,6 @@ private enum ModalHostTokens {
     static let bannerMaxWidth: CGFloat = 620
     static let bannerTopPadding: CGFloat = 52
     static let escalationModalWidth: CGFloat = 540
-    static let sheetModalWidth: CGFloat = 520
     static let detailMaxLines: Int = 4
 }
 
@@ -21,6 +23,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
 
     let router: ModalRouter
     let manager: LanguageManager
+    let onOpenInExternalIDE: ((URL) -> Void)?
 
     func body(content: Content) -> some View {
         content
@@ -169,30 +172,25 @@ private struct WorkbenchModalHostModifier: ViewModifier {
         }
     }
 
+    @ViewBuilder
     private func sheetModal(_ destination: WorkbenchModalDestination) -> some View {
-        DSModalFrame(
-            title: sheetTitle(for: destination),
-            systemImage: sheetSymbol(for: destination),
-            tone: .accent,
-            width: ModalHostTokens.sheetModalWidth,
-            closeTooltip: AppStrings.Modal.closeTooltip(manager: manager),
-            accessibilityID: AppAccessibilityIDs.Modal.sheetContainer,
-            closeAccessibilityID: AppAccessibilityIDs.Modal.sheetCloseButton,
-            onClose: { router.dismissSheet() }
-        ) {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                DSBadge(text: destination.id, tone: .info, isMonospaced: true)
-                Text(AppStrings.Modal.placeholderBody(manager: manager))
-                    .font(DSTypography.body)
-                    .foregroundStyle(theme.textSecondary)
-            }
-        } footer: {
-            DSButton(
-                title: AppStrings.Modal.closeButton(manager: manager),
-                variant: .primary
-            ) {
-                router.dismissSheet()
-            }
+        switch destination {
+        case .settings:
+            SettingsModalWidget()
+        case let .modelEditor(existingModel):
+            ModelEditorModalWidget(existingModel: existingModel)
+        case let .mcpConnectorEditor(existingServer):
+            MCPConnectorEditorModalWidget(existingServer: existingServer)
+        case let .diffViewer(sessionID, initialFilePath):
+            MultiFileDiffViewerModalWidget(
+                sessionID: sessionID,
+                initialFilePath: initialFilePath,
+                onOpenInExternalIDE: onOpenInExternalIDE
+            )
+        case let .shadowDryRunReview(sessionID):
+            ShadowDryRunReviewModalWidget(sessionID: sessionID)
+        case let .browserTakeover(sessionID):
+            BrowserTakeoverModalWidget(sessionID: sessionID)
         }
     }
 
@@ -218,39 +216,21 @@ private struct WorkbenchModalHostModifier: ViewModifier {
             "\(domain):\(port)"
         }
     }
-
-    private func sheetTitle(for destination: WorkbenchModalDestination) -> String {
-        switch destination {
-        case .settings:
-            AppStrings.Modal.placeholderSettingsTitle(manager: manager)
-        case .diffViewer:
-            AppStrings.Modal.placeholderDiffTitle(manager: manager)
-        case .mcpConnectorEditor:
-            AppStrings.Modal.placeholderMCPEditorTitle(manager: manager)
-        case .modelEditor:
-            AppStrings.Modal.placeholderModelEditorTitle(manager: manager)
-        case .browserTakeover:
-            AppStrings.Modal.placeholderBrowserTitle(manager: manager)
-        case .shadowDryRunReview:
-            AppStrings.Modal.placeholderShadowTitle(manager: manager)
-        }
-    }
-
-    private func sheetSymbol(for destination: WorkbenchModalDestination) -> String {
-        switch destination {
-        case .settings: AppSymbols.settings
-        case .diffViewer: AppSymbols.gitBranch
-        case .mcpConnectorEditor: AppSymbols.serverRack
-        case .modelEditor: AppSymbols.cpu
-        case .browserTakeover: AppSymbols.link
-        case .shadowDryRunReview: AppSymbols.securityShield
-        }
-    }
 }
 
 package extension View {
     /// Подключает единый хост баннеров, эскалаций безопасности и модальных листов поверх `ModalRouter`.
-    func workbenchModalHost(router: ModalRouter, manager: LanguageManager) -> some View {
-        modifier(WorkbenchModalHostModifier(router: router, manager: manager))
+    func workbenchModalHost(
+        router: ModalRouter,
+        manager: LanguageManager,
+        onOpenInExternalIDE: ((URL) -> Void)? = nil
+    ) -> some View {
+        modifier(
+            WorkbenchModalHostModifier(
+                router: router,
+                manager: manager,
+                onOpenInExternalIDE: onOpenInExternalIDE
+            )
+        )
     }
 }

@@ -253,7 +253,14 @@ let package = Package(
                 "EngineContext",
                 "EngineRuntime",
                 "PresentationState",
-                "DesignSystem"
+                "DesignSystem",
+                "FeatureProjects",
+                "FeatureOrchestration",
+                "FeatureChat",
+                "FeatureTerminal",
+                "FeatureSourceControl",
+                "FeatureDiagnostics",
+                "FeatureSettings"
             ],
             exclude: ["README.md"],
             swiftSettings: uiSwiftSettings
@@ -342,7 +349,10 @@ let package = Package(
                 "FeatureSourceControl",
                 "FeatureDiagnostics",
                 "FeatureSettings",
-                "AppComposition"
+                "AppComposition",
+                "Domain",
+                "PresentationState",
+                "DesignSystem"
             ],
             exclude: ["README.md"],
             swiftSettings: uiSwiftSettings

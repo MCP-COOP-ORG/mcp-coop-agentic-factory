@@ -10,6 +10,7 @@ package extension AppAccessibilityIDs {
     enum Shell {
         private enum Tokens {
             static let scope = "shell"
+            static let workbenchRoot = "workbenchRoot"
             static let toggleLeftSidebar = "toggleLeftSidebar"
             static let swapSidebarsLeading = "swapSidebarsLeading"
             static let search = "search"
@@ -23,6 +24,7 @@ package extension AppAccessibilityIDs {
             static let centerBottomTab = "centerBottom.tab"
         }
 
+        package static let workbenchRoot = scopedID(Tokens.scope, Tokens.workbenchRoot)
         static let toggleLeftSidebar = scopedID(Tokens.scope, Tokens.toggleLeftSidebar)
         static let swapSidebarsLeading = scopedID(Tokens.scope, Tokens.swapSidebarsLeading)
         static let search = scopedID(Tokens.scope, Tokens.search)

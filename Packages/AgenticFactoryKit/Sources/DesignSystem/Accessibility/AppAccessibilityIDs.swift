@@ -12,15 +12,6 @@ package enum AppAccessibilityIDs {
         static let dotSeparator = "."
         static let slugHyphen: Character = "-"
         static let fallbackComponent = "item"
-        static let smokeScope = "smoke"
-        static let rootContainerComponent = "rootContainer"
-        static let languageSegmentEnglishComponent = "languageSegment.en"
-        static let languageSegmentRussianComponent = "languageSegment.ru"
-        static let languageSegmentSystemComponent = "languageSegment.system"
-        static let createScratchButtonComponent = "createScratchButton"
-        static let metricsSummaryLabelComponent = "metricsSummaryLabel"
-        static let activeLocaleLabelComponent = "activeLocaleLabel"
-        static let sessionRowComponent = "sessionRow"
     }
 
     /// Преобразует произвольную строку в детерминированный ASCII-слаг (`a-z0-9-`) для параметризованных идентификаторов.
@@ -53,20 +44,5 @@ package enum AppAccessibilityIDs {
         let base = [Tokens.rootPrefix, scope, component].joined(separator: Tokens.dotSeparator)
         guard let item else { return base }
         return base + Tokens.dotSeparator + sanitizedComponent(item)
-    }
-
-    /// Стабильные идентификаторы технического Smoke-экрана Фазы 3A.
-    package enum Smoke {
-        package static let rootContainer = scopedID(Tokens.smokeScope, Tokens.rootContainerComponent)
-        package static let languageSegmentEnglish = scopedID(Tokens.smokeScope, Tokens.languageSegmentEnglishComponent)
-        package static let languageSegmentRussian = scopedID(Tokens.smokeScope, Tokens.languageSegmentRussianComponent)
-        package static let languageSegmentSystem = scopedID(Tokens.smokeScope, Tokens.languageSegmentSystemComponent)
-        package static let createScratchButton = scopedID(Tokens.smokeScope, Tokens.createScratchButtonComponent)
-        package static let metricsSummaryLabel = scopedID(Tokens.smokeScope, Tokens.metricsSummaryLabelComponent)
-        package static let activeLocaleLabel = scopedID(Tokens.smokeScope, Tokens.activeLocaleLabelComponent)
-
-        package static func sessionRow(_ sessionID: String) -> String {
-            scopedID(Tokens.smokeScope, Tokens.sessionRowComponent, item: sessionID)
-        }
     }
 }

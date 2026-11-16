@@ -1,7 +1,7 @@
 // ABOUTME: App/Entry/AppRootView.swift
 // ROLE: Корневое представление окна MCP COOP с базовыми и минимальными габаритами окна (1200x760 pt).
 // BOUNDARIES: Запрещены бизнес-логика, хранение сервисов и вёрстка фич вне композиционного экрана пакета.
-// CONTEXT: Оконная обёртка таргета App вокруг BootstrapSmokeDiagnosticsView и AppBootstrapper.
+// CONTEXT: Оконная обёртка таргета App вокруг WorkbenchRootView и AppBootstrapper.
 
 internal import AppComposition
 internal import SwiftUI
@@ -16,7 +16,7 @@ struct AppRootView: View {
     let bootstrapper: AppBootstrapper
 
     var body: some View {
-        BootstrapSmokeDiagnosticsView(container: bootstrapper.environment)
+        WorkbenchRootView(container: bootstrapper.environment)
             .frame(
                 minWidth: WindowMetrics.defaultWidth,
                 maxWidth: .infinity,

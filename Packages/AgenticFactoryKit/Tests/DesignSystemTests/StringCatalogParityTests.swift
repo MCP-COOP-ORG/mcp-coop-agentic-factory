@@ -88,24 +88,17 @@ struct StringCatalogParityTests {
             #expect(ruTitle.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
         }
 
-        let smokePairs: [(String, String)] = [
-            (AppStrings.Smoke.title(manager: en), AppStrings.Smoke.title(manager: ru)),
-            (AppStrings.Smoke.subtitle(manager: en), AppStrings.Smoke.subtitle(manager: ru)),
-            (AppStrings.Smoke.modelsCountFormat(manager: en), AppStrings.Smoke.modelsCountFormat(manager: ru)),
-            (AppStrings.Smoke.projectsCountFormat(manager: en), AppStrings.Smoke.projectsCountFormat(manager: ru)),
-            (AppStrings.Smoke.sessionsCountFormat(manager: en), AppStrings.Smoke.sessionsCountFormat(manager: ru)),
-            (AppStrings.Smoke.activeLocaleFormat(manager: en), AppStrings.Smoke.activeLocaleFormat(manager: ru)),
-            (AppStrings.Smoke.modelsCount(3, manager: en), AppStrings.Smoke.modelsCount(3, manager: ru)),
-            (AppStrings.Smoke.projectsCount(2, manager: en), AppStrings.Smoke.projectsCount(2, manager: ru)),
-            (AppStrings.Smoke.sessionsCount(5, manager: en), AppStrings.Smoke.sessionsCount(5, manager: ru)),
-            (AppStrings.Smoke.activeLocale("ru", manager: en), AppStrings.Smoke.activeLocale("ru", manager: ru)),
-            (AppStrings.Smoke.switchEnglish(manager: en), AppStrings.Smoke.switchEnglish(manager: ru)),
-            (AppStrings.Smoke.switchRussian(manager: en), AppStrings.Smoke.switchRussian(manager: ru)),
-            (AppStrings.Smoke.createScratchSession(manager: en), AppStrings.Smoke.createScratchSession(manager: ru)),
-            (AppStrings.Smoke.statusReady(manager: en), AppStrings.Smoke.statusReady(manager: ru))
+        let shellAndDesignSystemPairs: [(String, String)] = [
+            (AppStrings.DesignSystem.title(manager: en), AppStrings.DesignSystem.title(manager: ru)),
+            (AppStrings.DesignSystem.subtitle(manager: en), AppStrings.DesignSystem.subtitle(manager: ru)),
+            (AppStrings.Modal.escalationTitle(manager: en), AppStrings.Modal.escalationTitle(manager: ru)),
+            (AppStrings.Modal.closeButton(manager: en), AppStrings.Modal.closeButton(manager: ru)),
+            (AppStrings.centerMainTabTitle(.chat, manager: en), AppStrings.centerMainTabTitle(.chat, manager: ru)),
+            (AppStrings.sidebarTabTitle(.projects, manager: en), AppStrings.sidebarTabTitle(.projects, manager: ru)),
+            (AppStrings.sidebarTabTitle(.logs, manager: en), AppStrings.sidebarTabTitle(.logs, manager: ru))
         ]
 
-        for (enText, ruText) in smokePairs {
+        for (enText, ruText) in shellAndDesignSystemPairs {
             #expect(!enText.isEmpty)
             #expect(!ruText.isEmpty)
             #expect(enText != ruText)
@@ -116,16 +109,13 @@ struct StringCatalogParityTests {
 
     @Test("AppAccessibilityIDs, AppShortcuts, and FocusedValues responder contracts remain deterministic")
     func accessibilityAndFocusContracts() {
-        #expect(AppAccessibilityIDs.Smoke.rootContainer == "af.smoke.rootContainer")
-        #expect(AppAccessibilityIDs.Smoke.languageSegmentEnglish == "af.smoke.languageSegment.en")
-        #expect(AppAccessibilityIDs.Smoke.languageSegmentRussian == "af.smoke.languageSegment.ru")
-        #expect(AppAccessibilityIDs.Smoke.createScratchButton == "af.smoke.createScratchButton")
-        #expect(AppAccessibilityIDs.Smoke.metricsSummaryLabel == "af.smoke.metricsSummaryLabel")
-        #expect(AppAccessibilityIDs.Smoke.activeLocaleLabel == "af.smoke.activeLocaleLabel")
+        #expect(AppAccessibilityIDs.Shell.workbenchRoot == "af.shell.workbenchRoot")
+        #expect(AppAccessibilityIDs.Shell.search == "af.shell.search")
+        #expect(AppAccessibilityIDs.Shell.settings == "af.shell.settings")
 
         #expect(AppAccessibilityIDs.sanitizedComponent("  Claude 4.5 / Sonnet! ") == "claude-4-5-sonnet")
         #expect(AppAccessibilityIDs.sanitizedComponent("___") == "item")
-        #expect(AppAccessibilityIDs.Smoke.sessionRow("Session #42") == "af.smoke.sessionRow.session-42")
+        #expect(AppAccessibilityIDs.Shell.centerMainTab("Session #42") == "af.shell.centerMain.tab.session-42")
 
         #expect(AppShortcuts.newSessionKey == KeyEquivalent("n"))
         #expect(AppShortcuts.searchKey == KeyEquivalent("f"))

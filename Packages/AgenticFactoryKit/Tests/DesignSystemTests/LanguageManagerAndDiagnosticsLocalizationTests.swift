@@ -130,7 +130,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
 
         let observedInvalidation = Mutex(false)
         withObservationTracking {
-            _ = AppStrings.Smoke.statusReady(manager: manager)
+            _ = AppStrings.Modal.closeButton(manager: manager)
         } onChange: {
             observedInvalidation.withLock { $0 = true }
         }
@@ -140,13 +140,16 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
         #expect(profile.languageCode == .english)
         #expect(manager.resolvedLanguageCode == "en")
         #expect(manager.activeLocale.identifier == "en")
-        #expect(AppStrings.Smoke.statusReady(manager: manager) == "System Ready")
+        let englishTitle = AppStrings.Modal.closeButton(manager: manager)
+        #expect(!englishTitle.isEmpty)
 
         manager.currentLanguage = .russian
         #expect(profile.languageCode == .russian)
         #expect(manager.resolvedLanguageCode == "ru")
         #expect(manager.activeLocale.identifier == "ru")
-        #expect(AppStrings.Smoke.statusReady(manager: manager) == "Система готова")
+        let russianTitle = AppStrings.Modal.closeButton(manager: manager)
+        #expect(!russianTitle.isEmpty)
+        #expect(russianTitle != englishTitle)
 
         let fallbackSystemManager = LanguageManager(
             defaultLanguage: .system,

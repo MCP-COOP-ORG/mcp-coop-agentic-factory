@@ -268,7 +268,7 @@ package enum LiveChatAndComposerPorts {
             actorTag: submission.actorTag,
             engineeringMode: services.profileStore.engineeringMode,
             rateLimitMode: services.profileStore.apiRateLimitMode,
-            localPermissionMode: .defaultValue,
+            localPermissionMode: coordinator.workbench?.promptComposer.localPermissionMode ?? manifest.workspaceSnapshot?.localPermissionMode ?? .defaultValue,
             contextGraphMode: services.profileStore.contextGraphMode,
             contextGraph: contextGraph,
             agentCatalog: agentCatalog,

@@ -1,0 +1,331 @@
+// ABOUTME: In-memory pool of live SwiftTerm PTY sessions keyed by session ID with theme synchronization.
+// ROLE: Isolates SwiftTerm and AppKit behind an idempotent NSViewRepresentable bridge for FeatureTerminal.
+// BOUNDARIES: Uses internal import SwiftTerm and AppKit; never exposes SDK/NSView types outside FeatureTerminal.
+// CONTEXT: Owned by WorkspaceTerminalWidget to preserve shell buffers across tab and session switches.
+
+internal import AppKit
+import DesignSystem
+import Foundation
+internal import SwiftTerm
+import SwiftUI
+
+private enum TerminalRuntimeTokens {
+    static let envKeyShell = "SHELL"
+    static let envKeyPath = "PATH"
+    static let envKeyPreviews = "XCODE_RUNNING_FOR_PREVIEWS"
+    static let envKeyXCTest = "XCTestConfigurationFilePath"
+    static let previewFlagValue = "1"
+    static let xctestBundleSuffix = ".xctest"
+    static let fallbackShellPath = "/bin/zsh"
+    static let loginShellArgument = "-l"
+    static let terminalNameValue = "xterm-256color"
+    static let defaultSafePath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    static let envSeparator: Character = "="
+    static let singleQuote = "'"
+    static let escapedSingleQuote = "'\\''"
+    static let changeDirectoryPrefix = "cd '"
+    static let changeDirectorySuffix = "' && clear\n"
+    static let clearScreenCommand = "clear\n"
+    static let fontSize: CGFloat = 12
+    static let colorChannelScale: CGFloat = 65535.0
+    static let minChannel: CGFloat = 0.0
+    static let maxChannel: CGFloat = 1.0
+
+    static var isNonInteractiveHostProcess: Bool {
+        let env = ProcessInfo.processInfo.environment
+        return env[envKeyPreviews] == previewFlagValue
+            || env[envKeyXCTest] != nil
+            || Bundle.allBundles.contains { $0.bundlePath.hasSuffix(xctestBundleSuffix) }
+    }
+}
+
+@Observable
+final class TerminalSessionController: NSObject, Identifiable, LocalProcessTerminalViewDelegate {
+    let sessionID: UUID
+    private(set) var workingDirectoryPath: String
+    private(set) var isShellRunning: Bool = false
+    private(set) var isTerminatedIntentionally: Bool = false
+    var isFocused: Bool = false
+    var onCommandSubmitted: (() -> Void)?
+
+    let terminalView: LocalProcessTerminalView
+    var id: UUID { sessionID }
+
+    private let autoStartProcess: Bool
+
+    init(
+        sessionID: UUID,
+        workingDirectoryPath: String,
+        autoStartProcess: Bool,
+        onCommandSubmitted: (() -> Void)? = nil
+    ) {
+        self.sessionID = sessionID
+        self.workingDirectoryPath = Self.normalizedPath(workingDirectoryPath)
+        self.autoStartProcess = autoStartProcess
+        self.onCommandSubmitted = onCommandSubmitted
+        self.terminalView = LocalProcessTerminalView(frame: .zero)
+        super.init()
+        terminalView.processDelegate = self
+        if autoStartProcess {
+            startShellIfNeeded()
+        }
+    }
+
+    func startShellIfNeeded() {
+        guard autoStartProcess, !isTerminatedIntentionally, !isShellRunning else { return }
+        isShellRunning = true
+        terminalView.startProcess(
+            executable: Self.resolvedShellPath(),
+            args: [TerminalRuntimeTokens.loginShellArgument],
+            environment: Self.resolvedEnvironment(),
+            execName: nil,
+            currentDirectory: Self.resolvedWorkingDirectory(for: workingDirectoryPath)
+        )
+    }
+
+    func synchronizeWorkingDirectory(_ newPath: String) {
+        let normalized = Self.normalizedPath(newPath)
+        guard !normalized.isEmpty, normalized != workingDirectoryPath else { return }
+        workingDirectoryPath = normalized
+        if isShellRunning {
+            let escaped = normalized.replacingOccurrences(
+                of: TerminalRuntimeTokens.singleQuote,
+                with: TerminalRuntimeTokens.escapedSingleQuote
+            )
+            terminalView.send(
+                txt: "\(TerminalRuntimeTokens.changeDirectoryPrefix)\(escaped)\(TerminalRuntimeTokens.changeDirectorySuffix)"
+            )
+        } else if autoStartProcess && !isTerminatedIntentionally {
+            startShellIfNeeded()
+        }
+    }
+
+    func clearBuffer() {
+        guard isShellRunning else { return }
+        terminalView.send(txt: TerminalRuntimeTokens.clearScreenCommand)
+    }
+
+    func restartShell() {
+        isTerminatedIntentionally = false
+        if isShellRunning {
+            terminalView.process?.terminate()
+            isShellRunning = false
+        }
+        startShellIfNeeded()
+    }
+
+    func focus() {
+        isFocused = true
+        if let window = terminalView.window, window.firstResponder !== terminalView {
+            window.makeFirstResponder(terminalView)
+        }
+    }
+
+    func terminateSession() {
+        isTerminatedIntentionally = true
+        isShellRunning = false
+        terminalView.process?.terminate()
+    }
+
+    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+
+    func processTerminated(source: TerminalView, exitCode: Int32?) {
+        isShellRunning = false
+        guard !isTerminatedIntentionally, autoStartProcess else { return }
+        startShellIfNeeded()
+    }
+
+    private static func normalizedPath(_ rawPath: String) -> String {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "" : URL(fileURLWithPath: trimmed).standardizedFileURL.path
+    }
+
+    private static func resolvedShellPath() -> String {
+        if let shell = ProcessInfo.processInfo.environment[TerminalRuntimeTokens.envKeyShell],
+           !shell.isEmpty,
+           FileManager.default.isExecutableFile(atPath: shell) {
+            return shell
+        }
+        return TerminalRuntimeTokens.fallbackShellPath
+    }
+
+    private static func resolvedWorkingDirectory(for candidatePath: String) -> String {
+        var isDirectory: ObjCBool = false
+        if !candidatePath.isEmpty,
+           FileManager.default.fileExists(atPath: candidatePath, isDirectory: &isDirectory),
+           isDirectory.boolValue {
+            return candidatePath
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.path
+    }
+
+    private static func resolvedEnvironment() -> [String] {
+        var env = ProcessInfo.processInfo.environment
+        for entry in Terminal.getEnvironmentVariables(termName: TerminalRuntimeTokens.terminalNameValue, trueColor: true) {
+            let parts = entry.split(separator: TerminalRuntimeTokens.envSeparator, maxSplits: 1, omittingEmptySubsequences: false)
+            if parts.count == 2 {
+                env[String(parts[0])] = String(parts[1])
+            }
+        }
+        if env[TerminalRuntimeTokens.envKeyPath]?.isEmpty ?? true {
+            env[TerminalRuntimeTokens.envKeyPath] = TerminalRuntimeTokens.defaultSafePath
+        }
+        return env.map { "\($0.key)=\($0.value)" }
+    }
+}
+
+@Observable
+final class TerminalSessionPool {
+    private(set) var activeSessionIDs: Set<UUID> = []
+    private let autoStartProcesses: Bool
+    @ObservationIgnored private var controllersBySessionID: [UUID: TerminalSessionController] = [:]
+
+    init(autoStartProcesses: Bool = !TerminalRuntimeTokens.isNonInteractiveHostProcess) {
+        self.autoStartProcesses = autoStartProcesses
+    }
+
+    func controller(for sessionID: UUID, workingDirectoryPath: String) -> TerminalSessionController {
+        if let existing = controllersBySessionID[sessionID] {
+            existing.synchronizeWorkingDirectory(workingDirectoryPath)
+            return existing
+        }
+        let created = TerminalSessionController(
+            sessionID: sessionID,
+            workingDirectoryPath: workingDirectoryPath,
+            autoStartProcess: autoStartProcesses
+        )
+        controllersBySessionID[sessionID] = created
+        activeSessionIDs.insert(sessionID)
+        return created
+    }
+
+    func removeSession(for sessionID: UUID) {
+        guard let removed = controllersBySessionID.removeValue(forKey: sessionID) else { return }
+        activeSessionIDs.remove(sessionID)
+        removed.terminateSession()
+    }
+
+    func removeAllSessions() {
+        let allControllers = Array(controllersBySessionID.values)
+        controllersBySessionID.removeAll()
+        activeSessionIDs.removeAll()
+        for controller in allControllers {
+            controller.terminateSession()
+        }
+    }
+}
+
+enum TerminalThemeAdapter {
+    static func apply(theme: ThemePalette, to terminalView: LocalProcessTerminalView) {
+        terminalView.font = NSFont.monospacedSystemFont(ofSize: TerminalRuntimeTokens.fontSize, weight: .regular)
+        let background = resolvedSRGBColor(theme.surfaceContent)
+        let foreground = resolvedSRGBColor(theme.textPrimary)
+        terminalView.nativeBackgroundColor = background
+        terminalView.nativeForegroundColor = foreground
+        terminalView.caretColor = foreground
+        terminalView.installColors(makeANSIColors(for: theme))
+        terminalView.needsDisplay = true
+    }
+
+    private static func makeANSIColors(for theme: ThemePalette) -> [SwiftTerm.Color] {
+        let chromatic: [SwiftTerm.Color] = [
+            makeSwiftTermColor(from: theme.statusError),
+            makeSwiftTermColor(from: theme.statusSuccess),
+            makeSwiftTermColor(from: theme.statusWarning),
+            makeSwiftTermColor(from: theme.statusInfo),
+            makeSwiftTermColor(from: theme.accentViolet),
+            makeSwiftTermColor(from: theme.accentTeal)
+        ]
+        let normal = [makeSwiftTermColor(from: theme.surfaceWindow)]
+            + chromatic
+            + [makeSwiftTermColor(from: theme.textSecondary)]
+        let bright = [makeSwiftTermColor(from: theme.textMuted)]
+            + chromatic
+            + [makeSwiftTermColor(from: theme.textPrimary)]
+        return normal + bright
+    }
+
+    private static func makeSwiftTermColor(from color: SwiftUI.Color) -> SwiftTerm.Color {
+        let srgb = resolvedSRGBColor(color)
+        var red: CGFloat = TerminalRuntimeTokens.minChannel
+        var green: CGFloat = TerminalRuntimeTokens.minChannel
+        var blue: CGFloat = TerminalRuntimeTokens.minChannel
+        var alpha: CGFloat = TerminalRuntimeTokens.maxChannel
+        srgb.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return SwiftTerm.Color(
+            red: scaledChannel(red),
+            green: scaledChannel(green),
+            blue: scaledChannel(blue)
+        )
+    }
+
+    private static func resolvedSRGBColor(_ color: SwiftUI.Color) -> NSColor {
+        let nsColor = NSColor(color)
+        return nsColor.usingColorSpace(.sRGB) ?? nsColor
+    }
+
+    private static func scaledChannel(_ component: CGFloat) -> UInt16 {
+        let clamped = min(TerminalRuntimeTokens.maxChannel, max(TerminalRuntimeTokens.minChannel, component))
+        return UInt16((clamped * TerminalRuntimeTokens.colorChannelScale).rounded())
+    }
+}
+
+struct TerminalSurfaceRepresentable: NSViewRepresentable {
+    let controller: TerminalSessionController
+    let theme: ThemePalette
+
+    func makeNSView(context: Context) -> TerminalHostNSView {
+        let hostView = TerminalHostNSView()
+        hostView.attachIfNeeded(controller: controller, theme: theme)
+        return hostView
+    }
+
+    func updateNSView(_ nsView: TerminalHostNSView, context: Context) {
+        nsView.attachIfNeeded(controller: controller, theme: theme)
+    }
+}
+
+final class TerminalHostNSView: NSView {
+    private weak var hostedTerminalView: LocalProcessTerminalView?
+    private var lastAppliedThemeID: String?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    func attachIfNeeded(controller: TerminalSessionController, theme: ThemePalette) {
+        let terminalView = controller.terminalView
+        if terminalView.accessibilityIdentifier() != AppAccessibilityIDs.Terminal.surface {
+            terminalView.setAccessibilityIdentifier(AppAccessibilityIDs.Terminal.surface)
+        }
+
+        if lastAppliedThemeID != theme.id {
+            lastAppliedThemeID = theme.id
+            TerminalThemeAdapter.apply(theme: theme, to: terminalView)
+        }
+
+        if hostedTerminalView !== terminalView || terminalView.superview !== self {
+            subviews.forEach { $0.removeFromSuperview() }
+            terminalView.removeFromSuperview()
+            terminalView.frame = bounds
+            terminalView.autoresizingMask = [.width, .height]
+            addSubview(terminalView)
+            hostedTerminalView = terminalView
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        if let hostedTerminalView, hostedTerminalView.frame != bounds {
+            hostedTerminalView.frame = bounds
+        }
+    }
+}

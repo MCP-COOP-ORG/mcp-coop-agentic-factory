@@ -1,0 +1,127 @@
+// ABOUTME: AppComposition/WorkbenchRootView.swift
+// ROLE: Корневое представление рабочего пространства MCP COOP, собирающее все 7 функциональных виджетов внутри WorkbenchShell.
+// BOUNDARIES: Узкая public-граница без утечки package-типов; все сторы и локаль инжектируются через @Environment после хоста модалок.
+// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, AppComposition)
+
+import DesignSystem
+import Domain
+import FeatureChat
+import FeatureDiagnostics
+import FeatureOrchestration
+import FeatureProjects
+import FeatureSettings
+import FeatureSourceControl
+import FeatureTerminal
+import PlatformServices
+import PresentationState
+public import SwiftUI
+
+/// Корневое представление главного окна `MCP COOP` поверх `WorkbenchShell` и `AppEnvironmentContainer`.
+public struct WorkbenchRootView: View {
+    @State private var appearanceObserver = SystemAppearanceObserver()
+    @State private var layoutState = WorkbenchLayoutState()
+
+    private let container: AppEnvironmentContainer
+
+    public init(container: AppEnvironmentContainer) {
+        self.container = container
+    }
+
+    public var body: some View {
+        let manager = container.languageManager
+        let workbench = container.workbench
+        let activePalette = appearanceObserver.resolvedPalette(for: workbench.settings.themeMode)
+
+        let bottomSlotSelection = Binding<WorkbenchCenterBottomTab>(
+            get: { workbench.promptComposer.bottomInputMode == .terminal ? .terminal : .prompt },
+            set: { newTab in
+                workbench.promptComposer.bottomInputMode = (newTab == .terminal) ? .terminal : .prompt
+            }
+        )
+
+        WorkbenchShell(
+            layout: layoutState,
+            onSettings: {
+                workbench.modalRouter.present(.settings)
+            },
+            leadingSidebar: {
+                TabbedCardContainer(
+                    items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
+                    initialSelection: .projects,
+                    tabPlacement: .topLeading
+                ) { activeTab in
+                    ProjectsCatalogWidget(activeTab: activeTab)
+                }
+            },
+            centerMain: {
+                TabbedCardContainer(
+                    items: WorkbenchCenterMainTab.cardItems(manager: manager),
+                    initialSelection: .chat,
+                    tabPlacement: .bottomLeading
+                ) { activeTab in
+                    if activeTab == .chat {
+                        ChatTimelineWidget()
+                    } else {
+                        OrchestrationDeckWidget(activeTab: activeTab)
+                    }
+                }
+            },
+            centerBottom: {
+                TabbedCardContainer(
+                    items: WorkbenchCenterBottomTab.cardItems(),
+                    selection: bottomSlotSelection,
+                    tabPlacement: .topTrailing
+                ) { activeTab in
+                    switch activeTab {
+                    case .prompt:
+                        PromptComposerWidget(
+                            onPermissionModeSelected: { mode in
+                                workbench.promptComposer.localPermissionMode = mode
+                            }
+                        ) {
+                            WorkspaceCheckoutSelectorWidget()
+                        }
+                    case .terminal:
+                        WorkspaceTerminalWidget()
+                    }
+                }
+            },
+            trailingSidebar: {
+                TabbedCardContainer(
+                    items: WorkbenchTrailingSidebarTab.cardItems(manager: manager),
+                    initialSelection: .logs,
+                    tabPlacement: .topLeading
+                ) { activeTab in
+                    switch activeTab {
+                    case .logs:
+                        DiagnosticsLogsWidget()
+                    case .changes:
+                        SourceControlChangesWidget()
+                    case .artifacts:
+                        DiagnosticsArtifactsWidget()
+                    }
+                }
+            }
+        )
+        .workbenchModalHost(
+            router: workbench.modalRouter,
+            manager: manager,
+            onOpenInExternalIDE: { targetURL in
+                if let ide = workbench.settings.externalIDE {
+                    _ = container.services.workspaceSystem.openInExternalIDE(targetURL: targetURL, ide: ide)
+                }
+            }
+        )
+        .environment(workbench.modalRouter)
+        .environment(workbench.settings)
+        .environment(workbench.projects)
+        .environment(workbench.chatSession)
+        .environment(workbench.promptComposer)
+        .environment(workbench.orchestration)
+        .environment(workbench.sourceControl)
+        .environment(workbench.diagnostics)
+        .environment(manager)
+        .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
+        .accessibilityIdentifier(AppAccessibilityIDs.Shell.workbenchRoot)
+    }
+}

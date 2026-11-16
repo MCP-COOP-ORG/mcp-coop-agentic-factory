@@ -106,6 +106,7 @@ package final class PromptComposerStore {
     package private(set) var attachments: [ComposerAttachmentDraft]
     package private(set) var voiceState: VoiceRecordingState = .idle
     package var bottomInputMode: WorkspaceBottomInputMode = .prompt
+    package var localPermissionMode: AgentLocalPermissionMode = .defaultValue
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: PromptComposerActionPort

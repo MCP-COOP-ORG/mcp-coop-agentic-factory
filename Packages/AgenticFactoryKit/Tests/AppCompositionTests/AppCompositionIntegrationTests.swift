@@ -239,12 +239,12 @@ struct AppCompositionIntegrationTests {
         await container.workbench.settings.setLanguageCode(.english)
         #expect(container.languageManager.currentLanguage == .english)
         #expect(container.languageManager.resolvedLanguageCode == AppLanguageCode.english.rawValue)
-        let englishTitle = AppStrings.Smoke.title(manager: container.languageManager)
+        let englishTitle = AppStrings.centerMainTabTitle(.chat, manager: container.languageManager)
 
         await container.workbench.settings.setLanguageCode(.russian)
         #expect(container.languageManager.currentLanguage == .russian)
         #expect(container.languageManager.resolvedLanguageCode == AppLanguageCode.russian.rawValue)
-        let russianTitle = AppStrings.Smoke.title(manager: container.languageManager)
+        let russianTitle = AppStrings.centerMainTabTitle(.chat, manager: container.languageManager)
         #expect(russianTitle != englishTitle)
 
         let customModel = LLMModelDescriptor(

@@ -5,11 +5,6 @@
 
 package extension AppStrings {
     private enum DesignSystemKeys {
-        static let modeSmokeKey = "ds.mode.smoke"
-        static let modeSmokeDefault = "Smoke Diagnostics"
-        static let modeShowcaseKey = "ds.mode.showcase"
-        static let modeShowcaseDefault = "DesignSystem Showcase"
-
         static let galleryTitleKey = "ds.gallery.title"
         static let galleryTitleDefault = "DesignSystem Component Gallery"
         static let gallerySubtitleKey = "ds.gallery.subtitle"
@@ -53,34 +48,12 @@ package extension AppStrings {
         static let escalationAllowSessionDefault = "Allow for Session"
         static let escalationDenyKey = "ds.modal.escalation.deny"
         static let escalationDenyDefault = "Deny"
-        static let placeholderSettingsTitleKey = "ds.modal.placeholder.settingsTitle"
-        static let placeholderSettingsTitleDefault = "Settings"
-        static let placeholderDiffTitleKey = "ds.modal.placeholder.diffTitle"
-        static let placeholderDiffTitleDefault = "Diff Viewer"
-        static let placeholderMCPEditorTitleKey = "ds.modal.placeholder.mcpEditorTitle"
-        static let placeholderMCPEditorTitleDefault = "MCP Connector Editor"
-        static let placeholderModelEditorTitleKey = "ds.modal.placeholder.modelEditorTitle"
-        static let placeholderModelEditorTitleDefault = "Model Editor"
-        static let placeholderBrowserTitleKey = "ds.modal.placeholder.browserTitle"
-        static let placeholderBrowserTitleDefault = "Subagent Browser"
-        static let placeholderShadowTitleKey = "ds.modal.placeholder.shadowTitle"
-        static let placeholderShadowTitleDefault = "Shadow Dry-Run Review"
-        static let placeholderBodyKey = "ds.modal.placeholder.body"
-        static let placeholderBodyDefault = "Modal frame wired to ModalRouter. Dedicated feature view plugs into this route."
         static let bannerDismissTooltipKey = "ds.banner.dismissTooltip"
         static let bannerDismissTooltipDefault = "Dismiss banner"
     }
 
     /// Локализованные строки для стенда `DesignSystemGalleryView` и переключателя режимов.
     enum DesignSystem {
-        package static func modeSmoke(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.modeSmokeKey, default: DesignSystemKeys.modeSmokeDefault, manager: manager)
-        }
-
-        package static func modeShowcase(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.modeShowcaseKey, default: DesignSystemKeys.modeShowcaseDefault, manager: manager)
-        }
-
         package static func title(manager: LanguageManager? = nil) -> String {
             tr(DesignSystemKeys.galleryTitleKey, default: DesignSystemKeys.galleryTitleDefault, manager: manager)
         }
@@ -167,34 +140,6 @@ package extension AppStrings {
 
         package static func escalationDeny(manager: LanguageManager? = nil) -> String {
             tr(ModalKeys.escalationDenyKey, default: ModalKeys.escalationDenyDefault, manager: manager)
-        }
-
-        package static func placeholderSettingsTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderSettingsTitleKey, default: ModalKeys.placeholderSettingsTitleDefault, manager: manager)
-        }
-
-        package static func placeholderDiffTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderDiffTitleKey, default: ModalKeys.placeholderDiffTitleDefault, manager: manager)
-        }
-
-        package static func placeholderMCPEditorTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderMCPEditorTitleKey, default: ModalKeys.placeholderMCPEditorTitleDefault, manager: manager)
-        }
-
-        package static func placeholderModelEditorTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderModelEditorTitleKey, default: ModalKeys.placeholderModelEditorTitleDefault, manager: manager)
-        }
-
-        package static func placeholderBrowserTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderBrowserTitleKey, default: ModalKeys.placeholderBrowserTitleDefault, manager: manager)
-        }
-
-        package static func placeholderShadowTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderShadowTitleKey, default: ModalKeys.placeholderShadowTitleDefault, manager: manager)
-        }
-
-        package static func placeholderBody(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.placeholderBodyKey, default: ModalKeys.placeholderBodyDefault, manager: manager)
         }
 
         package static func bannerDismissTooltip(manager: LanguageManager? = nil) -> String {

@@ -1,0 +1,88 @@
+// ABOUTME: FeatureOrchestration/OrchestrationDeckWidget.swift
+// ROLE: Tab router widget for the orchestration center slot (.pipeline, .harness, .context, .telemetry).
+// BOUNDARIES: Pure SwiftUI view routing to autonomous child widgets; zero subagent chat switching and zero Engine* imports.
+// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureOrchestration)
+
+package import DesignSystem
+import PresentationState
+package import SwiftUI
+
+/// Routes the active orchestration tab to its independent widget and surfaces store-level errors.
+package struct OrchestrationDeckWidget: View {
+    private let activeTab: WorkbenchCenterMainTab
+
+    @Environment(OrchestrationStore.self) private var orchestrationStore
+    @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+    @Environment(\.theme) private var theme
+
+    package init(activeTab: WorkbenchCenterMainTab) {
+        self.activeTab = activeTab
+    }
+
+    private var languageManager: LanguageManager {
+        injectedLanguageManager ?? .shared
+    }
+
+    package var body: some View {
+        VStack(spacing: 0) {
+            if let errorMessage = orchestrationStore.lastErrorMessage {
+                DSBanner(
+                    tone: .danger,
+                    leadingSymbol: AppSymbols.statusError,
+                    title: AppStrings.Orchestration.errorTitle(manager: languageManager),
+                    message: errorMessage,
+                    accessibilityID: AppAccessibilityIDs.Orchestration.errorBanner,
+                    onDismiss: {
+                        orchestrationStore.dismissError()
+                    }
+                )
+                .padding(.horizontal, DSSpacing.lg)
+                .padding(.top, DSSpacing.md)
+            }
+
+            tabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(theme.surfaceContent)
+        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.deckRoot)
+    }
+
+    @ViewBuilder
+    private var tabContent: some View {
+        switch activeTab {
+        case .chat:
+            EmptyView()
+        case .pipeline:
+            PipelineStageWidget()
+        case .harness:
+            HarnessAndMCPWidget()
+        case .context:
+            ContextGraphWidget()
+        case .telemetry:
+            TelemetryDashboardWidget()
+        }
+    }
+}
+
+#Preview("Orchestration Tabs") {
+    let orchestrationStore = OrchestrationStore.previewMock()
+    let settingsStore = SettingsStore.previewMock()
+    let modalRouter = ModalRouter.previewMock()
+
+    TabView {
+        OrchestrationDeckWidget(activeTab: .pipeline)
+            .tabItem { Text("Pipeline") }
+        OrchestrationDeckWidget(activeTab: .harness)
+            .tabItem { Text("Harness") }
+        OrchestrationDeckWidget(activeTab: .context)
+            .tabItem { Text("Context") }
+        OrchestrationDeckWidget(activeTab: .telemetry)
+            .tabItem { Text("Telemetry") }
+    }
+    .frame(width: 780, height: 560)
+    .environment(orchestrationStore)
+    .environment(settingsStore)
+    .environment(modalRouter)
+    .environment(LanguageManager.shared)
+    .appAppearanceEnvironment(palette: .light, locale: .current)
+}
