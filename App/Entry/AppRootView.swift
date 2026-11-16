@@ -24,7 +24,7 @@ struct AppRootView: View {
                 maxHeight: .infinity
             )
             .task {
-                await bootstrapper.environment.bootstrap()
+                await bootstrapper.environment.bootstrap(awaitSessionHydration: false)
             }
     }
 }

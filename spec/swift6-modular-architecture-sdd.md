@@ -3,7 +3,7 @@
 > **Документ:** Architecture & Refactoring Specification (SDD)
 > **Продукт и бренд:** **`MCP COOP`** (`MCP COOP.app`, Bundle ID `org.mcp-coop-1.mcp-coop`; технические имена схемы/пакета `AgenticFactoryApp` и `AgenticFactoryKit` неизменны)
 > **Целевой стек:** macOS 26+, Xcode 27.1+, Swift 6.2–6.4 (`SwiftLanguageMode.v6`), Swift Package Manager (Single Multi-Target Package: `17` модулей + `10` тест-таргетов)
-> **Статус:** `Active — Фазы 0–4 и Principal-рефакторинг завершены (275/275 тестов, 0 audit issues); впереди UI-редизайн/стабилизация и финальная Фаза 5 (Cutover)`
+> **Статус:** `Active — Фазы 0–4, Principal-рефакторинг и двухфазный неблокирующий Bootstrap завершены (276/276 тестов, 0 audit issues); впереди UI-редизайн/стабилизация и финальная Фаза 5 (Cutover)`
 > **Дата:** `2026-11-12` (обновлено `2026-11-16`)
 
 ---
@@ -517,7 +517,8 @@ struct AppRootView: View {
 | **Синтезированные `init` у `struct` становятся `internal`** | В Swift даже у `package struct User` автоматический почленный `init` по умолчанию имеет уровень `internal` и не виден из соседнего таргета. | Для межмодульных структур в `Domain` и `PresentationState` всегда явно объявлять `package init(...)`. |
 | **Утечка сторонних SDK через публичные сигнатуры (`InternalImportsByDefault`)** | Включение флага SE-0409 делает обычный `import MCP` или `import SwiftTerm` приватным для модуля (что отлично для инкапсуляции). | Использовать `internal import MCP` / `internal import SwiftTerm` / `internal import STTextView` внутри обёрток, а наружу в соседние модули выставлять только собственные типы/вьюхи (`package struct TerminalWidget: View`). |
 | **`WKWebView` внутри `nonisolated` таргета `EngineSandbox`** | В `EngineSandbox` дефолтная изоляция — `nonisolated`, но класс `WKWebView` из WebKit строго требует главного потока. | Пометить конкретно `HardenedWebViewSessionController` и его делегаты явным атрибутом `@MainActor` на уровне объявления типа — остальной `EngineSandbox` останется фоновым. |
-| **Проброс `@Environment` в модальные `.sheet` и `.popover` на macOS** | На macOS новое окно `.sheet` или `NSPanel` иногда создаёт отдельную ветку окружения и может потерять кастомную тему или локаль, если модификатор навешен ниже корня. | Централизовать показ всех модальных окон в единственном `AppModalHostModifier` на корневом уровне и прокидывать единый модификатор `.appEnvironment(appState)` внутрь контейнера модалки. |
+| **Проброс `@Environment` в модальные `.sheet` и `.popover` на macOS** | На macOS новое окно `.sheet` или `NSPanel` иногда создаёт отдельную ветку окружения и может потерять кастомную тему или локаль, если модификатор навешен ниже корня. | Централизовать показ всех модальных окон в единственном `WorkbenchModalHostModifier` на корневом уровне и прокидывать единое окружение темы и локали внутрь контейнера модалки. |
+| **Стартовый фриз окна (Beachball) из-за `SE-0461 NonisolatedNonsendingByDefault` в `AppComposition`** | В Swift 6.2 при вызове из `@MainActor`-замыканий `Live*Ports` любые синхронные и `nonisolated async` функции обычных структур/классов (`scanHarness`, `scanContextGraph` AST, `buildAtMentionCatalog`, `changesScanner` Git, `Keychain`) выполняются прямо на главном потоке UI, если явно не помечены `@concurrent`. | 1) Выносить тяжёлый I/O, Git, Keychain и AST-сканеры в `@concurrent` хелперы (`LivePorts+BackgroundExecution.swift`); 2) Использовать **двухфазный старт**: `Frame 0` pre-seed темы/языка из `UserDefaults`, параллельный подъём каталога проектов и настроек, и фоновая гидратация прошлой сессии (`bootstrap(awaitSessionHydration: false)`) с переиспользованием уже отсканированных `harnessCatalog`/`contextGraph` в `PromptComposer`. |
 
 ---
 

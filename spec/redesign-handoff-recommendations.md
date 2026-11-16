@@ -11,10 +11,11 @@
 ## 1. Актуальное состояние репозитория (`Фазы 0–4 + Principal Hardening завершены`)
 
 Вся целевая модульная архитектура (`App/` + `Packages/AgenticFactoryKit/`, `17` модульных таргетов + `10` тест-таргетов = `27` таргетов, `Swift 6.2`, `macOS 26`) полностью собрана, очищена от дублей и проходит все гейты с нулём замечаний:
-- **`kit-dev-tools.py audit` (все 27 таргетов, 391 файл):** `0 issues`;
+- **`kit-dev-tools.py audit` / `make audit` (`395` файлов в `App/` + `27` таргетах):** `0 issues`;
 - **`Homebrew PMD CPD`:** все реальные `DRY`-клоны в `Domain`, `Engine*`, `Feature*` и `Tests/` устранены;
-- **`swift test --package-path Packages/AgenticFactoryKit`:** `275` unit-тестов в `74` сьютах (`10` тест-таргетов) — `100% PASSED`, `0 warnings`;
-- **`xcodebuild -scheme AgenticFactoryApp`:** `BUILD SUCCEEDED` (собирает `MCP COOP.app`, параллельный запуск `make run-new` рядом со старым `make run`);
+- **`swift test --package-path Packages/AgenticFactoryKit`:** `276` unit-тестов в `74` сьютах (`10` тест-таргетов) — `100% PASSED`, `0 warnings`;
+- **Мгновенный двухфазный старт (`0 ms` фриза `@MainActor`):** `Frame 0` сразу рендерит `WorkbenchShell` с сохранённой темой и языком из `UserDefaults`, параллельно в `@concurrent` пуле подхватывает каталог проектов/настроек и выделяет прошлый чат, а тяжёлые `AST`/`.context/`/Git/`JSONL` доезжают в фоне без блокировки UI (`LivePorts+BackgroundExecution.swift`);
+- **`xcodebuild -scheme AgenticFactoryApp` / `make install-new`:** `BUILD SUCCEEDED` (собирает Release `/Applications/MCP COOP.app`, параллельный запуск `make run-new` рядом со старым `make run`);
 - **Легаси-контуры (`agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/`, `.context/`):** `0` модификаций — остаются замороженным `read-only` референсом вплоть до **Фазы 5 (`Cutover`)**.
 
 ---
@@ -59,4 +60,5 @@
 - **Никакого обхода `DesignSystem`:** запрещены локальные `enum Symbols`, сырые строки SF Symbols, `.bordered`/`.borderedProminent`, сырые `Color.black` / hex-цвета, `AnyView` и `ObservableObject`.
 - **Потолок файлов `< 500` строк (`AC-6`):** все файлы в `App/`, `Sources/` и `Tests/` обязаны оставаться связными и строго короче `500` строк.
 - **Вневременные комментарии и чистая локализация:** в `.swift` файлах запрещены упоминания `Phase / Фаза / Slice / Слайс / spec/phase-*`; в [Localizable.xcstrings](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/Resources/Localizable.xcstrings) (`650` ключей) запрещены временные заглушки и всегда поддерживается 100% EN/RU паритет.
-- **Обязательный гейт перед коммитом:** `python3 scripts/kit-dev-tools.py audit` по всем 27 таргетам (`0 issues`) + `swift test --package-path Packages/AgenticFactoryKit` + `xcodebuild -scheme AgenticFactoryApp build`.
+- **Запрет блокировки `@MainActor` (`SE-0461`):** в `AppComposition` (`uiSwiftSettings`) любые новые вызовы дискового I/O, Git-процессов, Keychain или AST-сканеров обязаны оборачиваться в `@concurrent` функции в [LivePorts+BackgroundExecution.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+BackgroundExecution.swift), чтобы никогда не блокировать главный поток UI.
+- **Автоматизированные гейты (`Makefile`):** `make prep MODULE=<Target>` перед стартом задачи, `make audit` для мгновенной проверки инвариантов + `PMD CPD` и **`make verify`** как единый финальный паспорт (`audit` + `swift test` + `xcodebuild`).

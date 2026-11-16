@@ -60,16 +60,12 @@ package enum LiveProjectsAndSettingsPorts {
                 services.languageManager.currentLanguage = profile.languageCode
 
                 let installedIDEs = services.workspaceSystem.detectInstalledIDEs()
-                let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
-                    ?? LLMModelCatalogConfiguration()
-
-                var configuredIDs: Set<UUID> = []
-                for model in modelCatalog.models {
-                    if let key = try? services.llmKeychainStore.loadAPIKey(forModelID: model.id),
-                       !key.isEmpty {
-                        configuredIDs.insert(model.id)
-                    }
-                }
+                let modelCatalogStore = services.modelCatalogStore
+                let llmKeychainStore = services.llmKeychainStore
+                let payload = await loadSettingsPayloadOffMainActor(
+                    modelCatalogStore: modelCatalogStore,
+                    llmKeychainStore: llmKeychainStore
+                )
 
                 return SettingsSnapshot(
                     themeMode: profile.themeMode,
@@ -81,8 +77,8 @@ package enum LiveProjectsAndSettingsPorts {
                     autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
                     externalIDE: profile.externalIDE,
                     installedIDEs: installedIDEs,
-                    modelCatalog: modelCatalog,
-                    configuredAPIKeyModelIDs: configuredIDs
+                    modelCatalog: payload.modelCatalog,
+                    configuredAPIKeyModelIDs: payload.configuredIDs
                 )
             },
             saveThemeMode: { mode in
@@ -143,9 +139,9 @@ package enum LiveProjectsAndSettingsPorts {
     ) -> ProjectsActionPort {
         ProjectsActionPort(
             loadCatalog: {
-                let projects = try services.catalogService.loadAllProjects()
-                let sessions = try await services.catalogService.loadAllSessionManifests()
-                return ProjectsCatalogSnapshot(projects: projects, sessions: sessions)
+                let catalogService = services.catalogService
+                let loaded = try await loadProjectsCatalogOffMainActor(catalogService: catalogService)
+                return ProjectsCatalogSnapshot(projects: loaded.projects, sessions: loaded.sessions)
             },
             pickAndAddProject: {
                 guard let selectedURL = services.workspaceSystem.pickProjectDirectory() else {
@@ -266,5 +262,35 @@ package enum LiveProjectsAndSettingsPorts {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
         return updated
+    }
+
+    @concurrent
+    private static func loadSettingsPayloadOffMainActor(
+        modelCatalogStore: ModelCatalogStore,
+        llmKeychainStore: any LLMKeychainStoring
+    ) async -> (
+        modelCatalog: LLMModelCatalogConfiguration,
+        configuredIDs: Set<UUID>
+    ) {
+        let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+
+        var configuredIDs: Set<UUID> = []
+        for model in modelCatalog.models {
+            if let key = try? llmKeychainStore.loadAPIKey(forModelID: model.id),
+               !key.isEmpty {
+                configuredIDs.insert(model.id)
+            }
+        }
+        return (modelCatalog, configuredIDs)
+    }
+
+    @concurrent
+    private static func loadProjectsCatalogOffMainActor(
+        catalogService: SessionCatalogService
+    ) async throws -> (projects: [ProjectResourceConfig], sessions: [AgentSessionManifest]) {
+        let projects = try catalogService.loadAllProjects()
+        let sessions = try await catalogService.loadAllSessionManifests()
+        return (projects, sessions)
     }
 }

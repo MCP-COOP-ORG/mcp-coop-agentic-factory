@@ -307,6 +307,37 @@ struct AppCompositionIntegrationTests {
         await container.shutdown()
     }
 
+    @Test("Progressive non-blocking bootstrap immediately restores sidebar selection and hydrates session in background")
+    func progressiveNonBlockingBootstrapPreseedsProfileAndHydratesInBackground() async throws {
+        let harness = try IsolatedCompositionHarness()
+        defer { harness.tearDown() }
+
+        let firstContainer = harness.makeContainer()
+        await firstContainer.bootstrap()
+        await firstContainer.workbench.settings.setThemeMode(.dark)
+        await firstContainer.workbench.settings.setLanguageCode(.russian)
+        await firstContainer.workbench.settings.setAutoCleanScratch(false)
+        let savedSession = try #require(await firstContainer.workbench.projects.createScratchSession())
+        await firstContainer.eventBinder.waitForPendingSessionReload()
+        await firstContainer.shutdown()
+
+        let relaunched = harness.makeContainer()
+        #expect(relaunched.workbench.settings.themeMode == .dark)
+        #expect(relaunched.workbench.settings.languageCode == .russian)
+
+        await relaunched.bootstrap(awaitSessionHydration: false)
+        #expect(relaunched.isBootstrapped)
+        #expect(relaunched.workbench.projects.selectedSessionID == savedSession.sessionID)
+
+        await relaunched.waitForPendingSessionHydration()
+        #expect(relaunched.workbench.chatSession.activeManifest?.sessionID == savedSession.sessionID)
+        #expect(relaunched.workbench.orchestration.activeSessionID == savedSession.sessionID)
+        #expect(relaunched.workbench.diagnostics.activeSessionID == savedSession.sessionID)
+        #expect(!relaunched.workbench.promptComposer.slashCatalog.isEmpty)
+
+        await relaunched.shutdown()
+    }
+
     private func waitUntil(condition: () -> Bool) async -> Bool {
         for _ in 0..<TestTokens.maxPollAttempts {
             if condition() {

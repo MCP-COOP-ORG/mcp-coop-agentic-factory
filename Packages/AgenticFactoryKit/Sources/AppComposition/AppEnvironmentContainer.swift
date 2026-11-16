@@ -50,6 +50,7 @@ public final class AppEnvironmentContainer {
         let workbench = WorkbenchStateContainer(
             modalRouter: ModalRouter(),
             settings: SettingsStore(
+                initialSnapshot: Self.makeInitialSettingsSnapshot(from: services),
                 port: LiveProjectsAndSettingsPorts.makeSettingsPort(
                     services: services,
                     coordinator: coordinator
@@ -103,26 +104,33 @@ public final class AppEnvironmentContainer {
         )
     }
 
-    /// Выполняет первичный запуск боевых адаптеров, загрузку настроек, каталога и восстановление активной сессии.
-    public func bootstrap() async {
+    /// Выполняет двухфазный запуск: быстрый подъём каталога проектов и настроек профиля, затем фоновая догрузка прошлой сессии без блокировки UI.
+    public func bootstrap(awaitSessionHydration: Bool = true) async {
         guard !isBootstrapped else { return }
 
         eventBinder.start()
-        await workbench.settings.load()
-        languageManager.currentLanguage = workbench.settings.languageCode
-        await workbench.projects.loadCatalog()
 
-        let candidateSessionID = resolveInitialSessionID()
-        if let candidateSessionID {
+        async let settingsLoad: Void = workbench.settings.load()
+        async let projectsLoad: Void = workbench.projects.loadCatalog()
+        _ = await (settingsLoad, projectsLoad)
+        languageManager.currentLanguage = workbench.settings.languageCode
+
+        if let candidateSessionID = resolveInitialSessionID() {
             workbench.projects.selectSession(candidateSessionID)
-            await eventBinder.reloadSessionNow(candidateSessionID)
         } else {
-            async let orchestrationInit: Void = workbench.orchestration.loadOrchestration(for: nil)
-            async let composerInit: Void = workbench.promptComposer.loadAutocompleteCatalogs(for: nil)
-            _ = await (orchestrationInit, composerInit)
+            eventBinder.scheduleIdleCatalogHydration()
         }
 
         isBootstrapped = true
+
+        if awaitSessionHydration {
+            await eventBinder.waitForPendingSessionReload()
+        }
+    }
+
+    /// Ожидает завершения текущей фоновой догрузки выбранной сессии (используется в интеграционных тестах).
+    public func waitForPendingSessionHydration() async {
+        await eventBinder.waitForPendingSessionReload()
     }
 
     /// Корректно останавливает фоновые потоки событий, MCP-пул, прокси и `AgentKernel`.
@@ -139,6 +147,20 @@ public final class AppEnvironmentContainer {
         )
         services.activeKernelSessionID = nil
         isBootstrapped = false
+    }
+
+    private static func makeInitialSettingsSnapshot(from services: RuntimeServiceGraph) -> SettingsSnapshot {
+        let profile = services.profileStore
+        return SettingsSnapshot(
+            themeMode: profile.themeMode,
+            languageCode: profile.languageCode,
+            engineeringMode: profile.engineeringMode,
+            contextGraphMode: profile.contextGraphMode,
+            apiRateLimitMode: profile.apiRateLimitMode,
+            sandboxRoutingPolicy: profile.sandboxRoutingPolicy,
+            autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
+            externalIDE: profile.externalIDE
+        )
     }
 
     private func resolveInitialSessionID() -> UUID? {

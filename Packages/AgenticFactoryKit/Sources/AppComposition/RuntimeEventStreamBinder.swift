@@ -113,7 +113,23 @@ package final class RuntimeEventStreamBinder {
         }
     }
 
-    /// Детерминированно загружает все сторы рабочей среды для указанной сессии.
+    /// Запускает фоновую предзагрузку глобальной оркестрации и автодополнения при отсутствии активных сессий.
+    package func scheduleIdleCatalogHydration() {
+        sessionReloadTask?.cancel()
+        sessionReloadTask = Task { [weak self] in
+            guard let self else { return }
+            await self.workbench.orchestration.loadOrchestration(for: nil)
+            guard !Task.isCancelled else { return }
+            await self.workbench.promptComposer.loadAutocompleteCatalogs(for: nil)
+        }
+    }
+
+    /// Дожидается завершения текущей фоновой задачи гидратации сессии.
+    package func waitForPendingSessionReload() async {
+        await sessionReloadTask?.value
+    }
+
+    /// Детерминированно загружает сторы рабочей среды без повторного сканирования графа и Харнесса.
     package func reloadSessionNow(_ sessionID: UUID) async {
         if let manifest = await services.resolveManifest(
             for: sessionID,
@@ -124,12 +140,14 @@ package final class RuntimeEventStreamBinder {
         guard !Task.isCancelled else { return }
 
         async let timelineLoad: Void = workbench.chatSession.loadTimeline(sessionID: sessionID)
-        async let composerLoad: Void = workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
-        async let orchestrationLoad: Void = workbench.orchestration.loadOrchestration(for: sessionID)
-        async let sourceControlLoad: Void = workbench.sourceControl.scanChanges(sessionID: sessionID)
         async let diagnosticsLoad: Void = workbench.diagnostics.loadDiagnostics(sessionID: sessionID)
+        async let sourceControlLoad: Void = workbench.sourceControl.scanChanges(sessionID: sessionID)
+        async let orchestrationLoad: Void = workbench.orchestration.loadOrchestration(for: sessionID)
 
-        _ = await (timelineLoad, composerLoad, orchestrationLoad, sourceControlLoad, diagnosticsLoad)
+        _ = await (timelineLoad, diagnosticsLoad, sourceControlLoad, orchestrationLoad)
+        guard !Task.isCancelled else { return }
+
+        await workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
     }
 
     // MARK: - Маршрутизация доменных событий шины

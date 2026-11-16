@@ -121,35 +121,39 @@ package enum LiveChatAndComposerPorts {
         PromptComposerActionPort(
             loadAutocompleteCatalogs: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-                let harnessCatalog = services.harnessScanner.scanHarness(
-                    workspaceAuthority: authority,
-                    homeDirectoryURL: services.homeDirectoryURL
-                )
+                let orchestrationMatchesSession = coordinator.workbench?.orchestration.activeSessionID == sessionID
+                let cachedHarness = orchestrationMatchesSession
+                    ? coordinator.workbench?.orchestration.harnessCatalog
+                    : nil
+                let cachedContextGraph = orchestrationMatchesSession
+                    ? coordinator.workbench?.orchestration.contextGraph
+                    : nil
                 let disabledIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
-                let slashCommands = services.slashAndMentionService.availableSlashCommands(
-                    harnessCatalog: harnessCatalog,
-                    disabledHarnessIDs: disabledIDs
-                )
-                let contextGraph = coordinator.workbench?.orchestration.contextGraph
-                    ?? services.contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
                 let mcpResources = (coordinator.workbench?.orchestration.mcpSnapshotsByServerID ?? [:])
                     .values
                     .flatMap(\.discoveredResources)
+                let changedFiles = coordinator.workbench?.sourceControl.changedFiles ?? []
+                let unpushedCommits = coordinator.workbench?.sourceControl.unpushedCommits ?? []
+                let sessionArtifacts = coordinator.workbench?.diagnostics.artifacts ?? []
 
-                let catalogInput = AtMentionCatalogInput(
-                    workspaceAuthority: authority,
+                let built = await buildAutocompleteOffMainActor(
+                    authority: authority,
+                    homeDirectoryURL: services.homeDirectoryURL,
+                    cachedHarness: cachedHarness,
+                    cachedContextGraph: cachedContextGraph,
+                    disabledIDs: disabledIDs,
                     contextGraphMode: services.profileStore.contextGraphMode,
-                    contextGraphSnapshot: contextGraph,
-                    changedFiles: coordinator.workbench?.sourceControl.changedFiles ?? [],
-                    unpushedCommits: coordinator.workbench?.sourceControl.unpushedCommits ?? [],
-                    sessionArtifacts: coordinator.workbench?.diagnostics.artifacts ?? [],
+                    changedFiles: changedFiles,
+                    unpushedCommits: unpushedCommits,
+                    sessionArtifacts: sessionArtifacts,
                     mcpResources: mcpResources,
-                    squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
+                    harnessScanner: services.harnessScanner,
+                    contextGraphScanner: services.contextGraphScanner,
+                    slashAndMentionService: services.slashAndMentionService
                 )
-                let mentionSnapshot = services.slashAndMentionService.buildAtMentionCatalog(input: catalogInput)
                 return PromptAutocompleteCatalogs(
-                    slashCommands: slashCommands,
-                    atMentions: mentionSnapshot.allCandidates
+                    slashCommands: built.slashCommands,
+                    atMentions: built.atMentions
                 )
             },
             pickAttachmentFiles: { mode in
@@ -195,18 +199,18 @@ package enum LiveChatAndComposerPorts {
         if let manifest {
             await services.activateSessionInKernel(manifest)
         }
-        let histories = try await services.catalogService.loadConversationHistory(
+        let payload = try await loadTimelinePayloadOffMainActor(
             sessionID: sessionID,
-            agents: [actorTag]
+            actorTag: actorTag,
+            catalogService: services.catalogService,
+            sessionEventStore: services.sessionEventStore,
+            slashAndMentionService: services.slashAndMentionService
         )
-        let messages = histories[actorTag] ?? []
-        let events = try await services.sessionEventStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
-        let stickyMode = services.slashAndMentionService.recomputeStickyMode(from: messages)
         return ChatTimelineSnapshot(
             manifest: manifest,
-            messages: messages,
-            events: events,
-            activeStickyMode: stickyMode
+            messages: payload.messages,
+            events: payload.events,
+            activeStickyMode: payload.stickyMode
         )
     }
 

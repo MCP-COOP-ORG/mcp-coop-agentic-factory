@@ -14,7 +14,7 @@ import SystemHarness
 
 /// Фабрики боевых адаптеров оркестрации агентов, контроля версий Git и диагностического инспектора.
 package enum LiveOrchestrationAndInspectorPorts {
-    private enum ShellTokens {
+    nonisolated enum ShellTokens {
         static let zshExecutablePath = "/bin/zsh"
         static let commandFlag = "-lc"
         static let artifactDedupeSeparator = ":"
@@ -27,69 +27,33 @@ package enum LiveOrchestrationAndInspectorPorts {
         OrchestrationActionPort(
             loadOrchestration: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-                let harnessProvider = DefaultSystemHarnessProvider.shared
-                var agentCatalog = (try? services.agentCatalogStore.loadCatalogConfiguration())
-                    ?? .defaultSquadConfiguration()
-                agentCatalog.synchronizeSystemHarnessDefaults()
-
-                let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
-                    ?? LLMModelCatalogConfiguration()
-                let modelChains = mapModelChains(
-                    from: modelCatalog,
-                    declaredAgents: harnessProvider.declaredSquadAgents
-                )
-
-                let harnessCatalog = services.harnessScanner.scanHarness(
-                    workspaceAuthority: authority,
-                    homeDirectoryURL: services.homeDirectoryURL
-                )
-                let mainManifest = agentCatalog.manifest(for: .mainAgent)
-                    ?? AgentManifestDescriptor.defaultManifest(for: .mainAgent)
-                let disabledHarnessIDs = Set(mainManifest.disabledHarnessIDs)
-                services.turnOrchestrator.syncSquadHarnessBindings(
-                    from: harnessCatalog,
-                    disabledOverridesByAgentCode: [
-                        AgentActorTag.mainAgent.code: mainManifest.disabledHarnessIDs
-                    ],
-                    in: &agentCatalog
-                )
-
-                let contextGraph = services.contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
-                let mcpSnapshots = await services.mcpSessionPool.currentSnapshots()
-
-                var lifecycleStates: [AgentActorTag: SubagentLifecycleState] = [:]
-                var workingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [:]
-                var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
-
-                if let sessionID {
-                    let squad = await services.turnOrchestrator.reconstructSquadState(
-                        sessionID: sessionID,
-                        workspaceRootURL: authority?.rootDirectoryURL,
-                        contextGraph: contextGraph
-                    )
-                    lifecycleStates = squad.lifecycleStates
-                    workingContexts = squad.workingContexts
-                    telemetryByAgent = squad.telemetryByAgent.isEmpty
-                        ? await services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
-                        : squad.telemetryByAgent
-                }
-
                 let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .mainAgent
-                let activeManifest = agentCatalog.manifest(for: selectedAgent)
-                    ?? AgentManifestDescriptor.defaultManifest(for: selectedAgent)
+                let payload = await loadOrchestrationPayloadOffMainActor(
+                    sessionID: sessionID,
+                    authority: authority,
+                    selectedAgent: selectedAgent,
+                    homeDirectoryURL: services.homeDirectoryURL,
+                    agentCatalogStore: services.agentCatalogStore,
+                    modelCatalogStore: services.modelCatalogStore,
+                    harnessScanner: services.harnessScanner,
+                    contextGraphScanner: services.contextGraphScanner,
+                    turnOrchestrator: services.turnOrchestrator,
+                    mcpSessionPool: services.mcpSessionPool,
+                    kernel: services.kernel
+                )
 
                 return OrchestrationSnapshot(
-                    activeAgentManifest: activeManifest,
-                    agentCatalog: agentCatalog,
-                    modelChainsByAgent: modelChains,
-                    subagentLifecycleStates: lifecycleStates,
-                    subagentWorkingContexts: workingContexts,
-                    harnessCatalog: harnessCatalog,
-                    disabledHarnessIDs: disabledHarnessIDs,
-                    contextGraph: contextGraph,
-                    mcpSnapshotsByServerID: mcpSnapshots,
-                    sessionTelemetry: telemetryByAgent[selectedAgent],
-                    telemetryByAgent: telemetryByAgent
+                    activeAgentManifest: payload.activeManifest,
+                    agentCatalog: payload.agentCatalog,
+                    modelChainsByAgent: payload.modelChains,
+                    subagentLifecycleStates: payload.lifecycleStates,
+                    subagentWorkingContexts: payload.workingContexts,
+                    harnessCatalog: payload.harnessCatalog,
+                    disabledHarnessIDs: payload.disabledHarnessIDs,
+                    contextGraph: payload.contextGraph,
+                    mcpSnapshotsByServerID: payload.mcpSnapshots,
+                    sessionTelemetry: payload.telemetryByAgent[selectedAgent],
+                    telemetryByAgent: payload.telemetryByAgent
                 )
             },
             assignModelToSlot: { _, actorTag, slot, modelID in
@@ -134,7 +98,8 @@ package enum LiveOrchestrationAndInspectorPorts {
             },
             refreshContextGraph: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-                return services.contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
+                let scanner = services.contextGraphScanner
+                return await scanContextGraphOffMainActor(scanner: scanner, authority: authority)
             },
             syncMCPServers: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
@@ -205,7 +170,12 @@ package enum LiveOrchestrationAndInspectorPorts {
             },
             loadFileDiff: { sessionID, fileItem in
                 let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
-                return services.diffProvider.buildDiffDocument(for: fileItem, authority: authority)
+                let diffProvider = services.diffProvider
+                return await buildDiffOffMainActor(
+                    diffProvider: diffProvider,
+                    fileItem: fileItem,
+                    authority: authority
+                )
             },
             revertFile: { sessionID, fileItem in
                 let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
@@ -292,25 +262,17 @@ package enum LiveOrchestrationAndInspectorPorts {
         DiagnosticsActionPort(
             loadDiagnostics: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-                let logs = (try? await services.catalogService.loadSessionLogRecords(sessionID: sessionID)) ?? []
-                let recordedArtifacts = (try? await services.catalogService.loadSessionArtifacts(sessionID: sessionID)) ?? []
-                let scannedArtifacts = services.artifactStore.scanSessionArtifacts(
+                let catalogService = services.catalogService
+                let artifactStore = services.artifactStore
+                let loaded = await loadDiagnosticsOffMainActor(
                     sessionID: sessionID,
-                    workspaceAuthority: authority
-                ).acceptedArtifacts
-
-                var seenKeys: Set<String> = []
-                var mergedArtifacts: [AgentArtifactItem] = []
-                for item in recordedArtifacts + scannedArtifacts {
-                    let key = item.artifactFilePath
-                        ?? (item.kind.rawValue + ShellTokens.artifactDedupeSeparator + item.fileName)
-                    if seenKeys.insert(key).inserted {
-                        mergedArtifacts.append(item)
-                    }
-                }
+                    authority: authority,
+                    catalogService: catalogService,
+                    artifactStore: artifactStore
+                )
                 return DiagnosticsSnapshot(
-                    logs: logs,
-                    artifacts: mergedArtifacts,
+                    logs: loaded.logs,
+                    artifacts: loaded.artifacts,
                     browserHostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
                 )
             },
@@ -346,7 +308,7 @@ package enum LiveOrchestrationAndInspectorPorts {
 
     // MARK: - Вспомогательные функции маппинга
 
-    private static func mapModelChains(
+    nonisolated static func mapModelChains(
         from catalog: LLMModelCatalogConfiguration,
         declaredAgents: [AgentActorTag]
     ) -> [AgentActorTag: [AgentModelModuleKind: [UUID]]] {
@@ -396,7 +358,8 @@ package enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         authority: WorkspaceAuthority
     ) async -> SourceControlSnapshot {
-        let scan = await services.changesScanner.scanChanges(for: authority)
+        let changesScanner = services.changesScanner
+        let scan = await scanWorkspaceChangesOffMainActor(scanner: changesScanner, authority: authority)
         return SourceControlSnapshot(
             changedFiles: scan.changedFiles,
             unpushedCommits: scan.unpushedCommits,
