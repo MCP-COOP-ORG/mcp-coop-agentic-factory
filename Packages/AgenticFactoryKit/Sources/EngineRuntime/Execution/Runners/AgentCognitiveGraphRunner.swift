@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/AgentCognitiveGraphRunner.swift
 // ROLE: Координатор когнитивного графа состояний [THK] ⇄ [DEC] → [EXC] с изоляцией веток памяти, Short-Circuit эскалацией и гейтом Foreman.
 // BOUNDARIES: Запрещено смешивать диалоговые ветки [THK]/[EXC]/[DEC], дублировать failover моделей и привязывать колбэки к @MainActor или AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineContext

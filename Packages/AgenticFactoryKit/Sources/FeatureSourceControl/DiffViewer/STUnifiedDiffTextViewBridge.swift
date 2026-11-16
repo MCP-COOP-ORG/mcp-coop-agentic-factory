@@ -12,8 +12,8 @@ import SwiftUI
 
 private enum DiffMetrics {
     static let lineNumberDigitsWidth = 4
-    static let codeFontSize: CGFloat = 12
-    static let codeLineHeight: CGFloat = 20
+    static let codeFontSize: CGFloat = DSTypography.codeFontSize
+    static let codeLineHeight: CGFloat = DSControlMetrics.codeLineHeight
     static let verticalCenterRatio: CGFloat = 0.5
     static let minViewportHeight: CGFloat = 44
     static let lineFillOpacity: Double = 0.14
@@ -22,9 +22,6 @@ private enum DiffMetrics {
     static let prefixTrailingSeparator = "  "
 }
 
-private enum DiffSymbols {
-    static let expandLines = "chevron.up.chevron.down"
-}
 
 struct STUnifiedDiffTextViewBridge: View {
     let document: AgentFileDiffDocument
@@ -60,7 +57,7 @@ struct STUnifiedDiffTextViewBridge: View {
                             range.hiddenLineCount,
                             manager: languageManager
                         ),
-                        leadingSymbol: DiffSymbols.expandLines,
+                        leadingSymbol: AppSymbols.expandLines,
                         variant: .ghost,
                         size: .compact,
                         accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerExpandRangeButton(range.id.uuidString)

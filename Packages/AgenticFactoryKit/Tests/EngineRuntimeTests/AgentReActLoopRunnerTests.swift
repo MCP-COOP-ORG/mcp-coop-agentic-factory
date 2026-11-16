@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AgentReActLoopRunnerTests.swift
 // ROLE: Модульные тесты линейного цикла AgentReActLoopRunner ([THK] -> [EXC], масштабирование /goal, Sticky Read-Only гейт, failover и Foreman).
 // BOUNDARIES: Изолированные in-memory моки и временные директории без внешних сетевых запросов, диалогов UI и системного Keychain.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain
@@ -12,25 +12,7 @@ import Testing
 
 @Suite("AgentReActLoopRunner Multi-Step Routing, Gates, Failover & Foreman")
 struct AgentReActLoopRunnerTests {
-    private final class InMemoryKeychainStore: LLMKeychainStoring, Sendable {
-        private let keys: MutexBox<[UUID: String]>
-
-        init(_ initial: [UUID: String] = [:]) {
-            self.keys = MutexBox(initial)
-        }
-
-        func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {
-            keys.withLock { $0[modelID] = apiKey }
-        }
-
-        func loadAPIKey(forModelID modelID: UUID) throws -> String? {
-            keys.withLock { $0[modelID] }
-        }
-
-        func deleteAPIKey(forModelID modelID: UUID) throws {
-            keys.withLock { _ = $0.removeValue(forKey: modelID) }
-        }
-    }
+    private typealias InMemoryKeychainStore = InMemoryTestKeychainStore
 
     private final class ScriptedStreamingClient: LLMStreamingClientProtocol, Sendable {
         enum StepBehavior: Sendable {

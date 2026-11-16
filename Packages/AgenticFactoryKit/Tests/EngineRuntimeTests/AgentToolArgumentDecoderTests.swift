@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AgentToolArgumentDecoderTests.swift
 // ROLE: Модульные тесты декодера JSON-аргументов тулов, алиасов ключей, Smart Subpath Resolution и защиты границ песочницы.
 // BOUNDARIES: Запрещены сетевые обращения, глобальное состояние и модификация файлов за пределами временных папок теста.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.4)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import Domain
 import EngineRuntime

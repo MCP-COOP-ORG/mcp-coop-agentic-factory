@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/SessionCatalogServiceTests.swift
 // ROLE: Модульные тесты `SessionCatalogService` и `+Promotion`: проекты, `Scratch`-сессии, промоушен `Scratch -> Project` и Replay `JSONL`.
 // BOUNDARIES: Изолированные временные каталоги на диске без изменения `~/.mcp-coop/` пользователя.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (§3.1 п.7, §4 Слайс 2.6b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import Domain
 import EngineRuntime

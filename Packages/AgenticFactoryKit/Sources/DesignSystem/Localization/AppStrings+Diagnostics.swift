@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Diagnostics.swift
 // ROLE: Typed localization strings for FeatureDiagnostics widgets (Logs, Artifacts, Browser Takeover Modal).
 // BOUNDARIES: Pure DesignSystem localization layer using AppStrings.tr/trFormat; no Domain business logic or WebKit imports.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 6, DesignSystem/Localization)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift
 // ROLE: Детерминированные демо-данные для превью OrchestrationStore, SourceControlStore и DiagnosticsStore.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, файловый ввод-вывод и случайные идентификаторы.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

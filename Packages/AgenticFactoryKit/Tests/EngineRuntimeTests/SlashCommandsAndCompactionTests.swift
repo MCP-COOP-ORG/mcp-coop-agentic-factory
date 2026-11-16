@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/SlashCommandsAndCompactionTests.swift
 // ROLE: Модульные тесты каталога `/`-команд, парсера, Read-Only гейта, экстрактора `/grill-me`/`/learn` и сжатия `/compact`.
 // BOUNDARIES: Изолированные in-memory и temp-dir фикстуры без сетевых вызовов и без системного Keychain.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

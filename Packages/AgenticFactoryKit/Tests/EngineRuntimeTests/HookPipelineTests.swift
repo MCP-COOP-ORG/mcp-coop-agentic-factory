@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/HookPipelineTests.swift
 // ROLE: Модульные тесты BuiltInSessionStartHook, ExternalScriptHookRunner (SHA-256) и fail-closed диспетчера HookPipelineDispatcher.
 // BOUNDARIES: Запрещены обращения к AppStrings, запуск неконтролируемых внешних процессов хоста и UI-зависимости.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.4)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

@@ -306,7 +306,11 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
             return .failure(warning)
         }
 
-        try? SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
+        do {
+            try SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
+        } catch {
+            return .failure(.invalidFileType(path: rawPath))
+        }
         let data = (try? Data(contentsOf: fileURL)) ?? Data()
         let digest = SHA256Digest.hex(for: data)
         let timestamp = Date(timeIntervalSince1970: TimeInterval(statBuf.st_mtimespec.tv_sec))

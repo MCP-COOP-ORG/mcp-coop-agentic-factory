@@ -187,22 +187,24 @@ package struct DSChip: View {
     }
 }
 
-/// Тонкий разделитель в стиле `ThemePalette.divider`.
+/// Разделитель в стиле `ThemePalette.divider` (или `borderSubtle`) с настраиваемой толщиной.
 package struct DSDivider: View {
     @Environment(\.theme) private var theme
 
     private let axis: Axis
+    private let thickness: CGFloat
 
-    package init(axis: Axis = .horizontal) {
+    package init(axis: Axis = .horizontal, thickness: CGFloat = DSStroke.subtle) {
         self.axis = axis
+        self.thickness = thickness
     }
 
     package var body: some View {
         Rectangle()
-            .fill(theme.divider)
+            .fill(thickness >= DSStroke.strong ? theme.borderSubtle : theme.divider)
             .frame(
-                width: axis == .vertical ? DSStroke.subtle : nil,
-                height: axis == .horizontal ? DSStroke.subtle : nil
+                width: axis == .vertical ? thickness : nil,
+                height: axis == .horizontal ? thickness : nil
             )
     }
 }

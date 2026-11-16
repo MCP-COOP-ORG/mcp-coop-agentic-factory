@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings.swift
 // ROLE: Тонкая точка входа каталога локализации с базовыми резолверами, названиями языков и строками Smoke-стенда.
 // BOUNDARIES: Запрещено сваливать сюда доменные переводы — они выносятся в тематические расширения AppStrings+<Contour>.swift.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

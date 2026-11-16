@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserTakeoverModalWidget.swift
 // ROLE: Modal widget for inspecting [SA-4] hardened browser host facts, human handoff banners, and interactive takeover.
 // BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore and ModalRouter inside DSModalFrame; zero WebKit imports.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureDiagnostics)
+// CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -9,9 +9,6 @@ package import Foundation
 import PresentationState
 package import SwiftUI
 
-private enum Symbols {
-    static let globe = "globe"
-}
 
 /// Modal view for the `.browserTakeover` destination displaying Split-Horizon facts and takeover toggle.
 package struct BrowserTakeoverModalWidget: View {
@@ -33,7 +30,7 @@ package struct BrowserTakeoverModalWidget: View {
     package var body: some View {
         DSModalFrame(
             title: AppStrings.Diagnostics.browserModalTitle(manager: languageManager),
-            systemImage: Symbols.globe,
+            systemImage: AppSymbols.globe,
             tone: diagnosticsStore.isBrowserTakeoverActive ? .warning : .info,
             closeTooltip: AppStrings.Diagnostics.browserCloseTooltip(manager: languageManager),
             accessibilityID: AppAccessibilityIDs.Diagnostics.browserModal,
@@ -57,7 +54,7 @@ package struct BrowserTakeoverModalWidget: View {
                     }
                 } else {
                     DSEmptyState(
-                        systemImage: Symbols.globe,
+                        systemImage: AppSymbols.globe,
                         title: AppStrings.Diagnostics.browserEmptyTitle(manager: languageManager),
                         subtitle: AppStrings.Diagnostics.browserEmptySubtitle(manager: languageManager)
                     )

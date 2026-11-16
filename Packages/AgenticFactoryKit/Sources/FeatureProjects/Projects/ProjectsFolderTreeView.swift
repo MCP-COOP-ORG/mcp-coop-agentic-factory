@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Projects/ProjectsFolderTreeView.swift
 // ROLE: Two-level project folder tree with local search filtering and recent-first sorting.
 // BOUNDARIES: Pure SwiftUI view delegating mutations to ProjectsStore via @Environment.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureProjects (Projects) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -9,12 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct ProjectsFolderTreeView: View {
-    private enum Symbols {
-        static let archive = "archivebox"
-        static let ellipsis = "ellipsis"
-        static let trash = "trash"
-        static let trustToggle = "checkmark.shield"
-    }
 
     let searchQuery: String
 
@@ -28,46 +22,8 @@ struct ProjectsFolderTreeView: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var trimmedNeedle: String? {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
     private var sortedFilteredProjects: [ProjectResourceConfig] {
-        let latestSessionDateByProject = Dictionary(
-            grouping: projectsStore.sessions.compactMap { session -> (UUID, Date)? in
-                guard let projectID = session.projectID else { return nil }
-                return (projectID, session.updatedAt)
-            },
-            by: \.0
-        ).compactMapValues { pairs in
-            pairs.map(\.1).max()
-        }
-
-        let matching = projectsStore.projects.filter { project in
-            guard let needle = trimmedNeedle else { return true }
-            if project.name.localizedStandardContains(needle)
-                || project.rootDirectoryPath.localizedStandardContains(needle)
-            {
-                return true
-            }
-            return projectsStore.sessions.contains { session in
-                session.projectID == project.id && session.title.localizedStandardContains(needle)
-            }
-        }
-
-        return matching.sorted { lhs, rhs in
-            let lhsDate = latestSessionDateByProject[lhs.id] ?? lhs.updatedAt
-            let rhsDate = latestSessionDateByProject[rhs.id] ?? rhs.updatedAt
-            if lhsDate != rhsDate {
-                return lhsDate > rhsDate
-            }
-            let nameOrder = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
-            if nameOrder != .orderedSame {
-                return nameOrder == .orderedAscending
-            }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
+        projectsStore.sortedProjects(matching: searchQuery)
     }
 
     var body: some View {
@@ -147,7 +103,7 @@ struct ProjectsFolderTreeView: View {
                         } label: {
                             Label(
                                 AppStrings.Projects.projectTrustToggle(manager: languageManager),
-                                systemImage: Symbols.trustToggle
+                                systemImage: AppSymbols.trustToggle
                             )
                         }
 
@@ -158,11 +114,11 @@ struct ProjectsFolderTreeView: View {
                         } label: {
                             Label(
                                 AppStrings.Projects.projectDelete(manager: languageManager),
-                                systemImage: Symbols.trash
+                                systemImage: AppSymbols.trash
                             )
                         }
                     } label: {
-                        Image(systemName: Symbols.ellipsis)
+                        Image(systemName: AppSymbols.gripDots)
                             .font(DSTypography.caption)
                             .foregroundStyle(theme.textSecondary)
                             .frame(width: DSControlMetrics.iconSlot, height: DSControlMetrics.iconSlot)
@@ -205,7 +161,7 @@ struct ProjectsFolderTreeView: View {
         let isArchivedExpanded = expandedArchivedProjectIDs.contains(projectID)
         DSTreeRow(
             title: AppStrings.Projects.archivedFolderTitle(manager: languageManager),
-            systemImage: Symbols.archive,
+            systemImage: AppSymbols.archive,
             indentLevel: 1,
             isExpandable: true,
             isExpanded: isArchivedExpanded,
@@ -240,19 +196,6 @@ struct ProjectsFolderTreeView: View {
     }
 
     private func filteredSessions(for projectID: UUID, isArchived: Bool) -> [AgentSessionManifest] {
-        projectsStore.sessions
-            .filter { session in
-                guard session.projectID == projectID, session.isArchived == isArchived else {
-                    return false
-                }
-                guard let needle = trimmedNeedle else { return true }
-                return session.title.localizedStandardContains(needle)
-            }
-            .sorted { lhs, rhs in
-                if lhs.updatedAt != rhs.updatedAt {
-                    return lhs.updatedAt > rhs.updatedAt
-                }
-                return lhs.sessionID.uuidString < rhs.sessionID.uuidString
-            }
+        projectsStore.sortedProjectSessions(for: projectID, isArchived: isArchived, matching: searchQuery)
     }
 }

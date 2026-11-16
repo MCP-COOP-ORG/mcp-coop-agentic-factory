@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPConnectorPresetCatalog.swift
 // ROLE: Каталог преднастроенных MCP-коннекторов и генератор детерминированных HarnessEntityDescriptor.
 // BOUNDARIES: Чистые данные без UI/SwiftUI/AppSymbols; имена SF Symbols заданы типизированными константами.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox

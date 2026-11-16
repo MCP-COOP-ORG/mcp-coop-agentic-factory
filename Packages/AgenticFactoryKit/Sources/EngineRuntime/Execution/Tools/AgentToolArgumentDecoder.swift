@@ -147,6 +147,23 @@ package enum AgentToolArgumentDecoder: Sendable {
 
     // MARK: - Канонический резолвинг путей и проверка границ песочницы
 
+    /// Извлекает обязательный параметр `path` и канонически проверяет его в границах `WorkspaceAuthority`.
+    package static func resolveValidatedPathParameter(
+        in args: [String: Any],
+        intent: WorkspaceAccessIntent,
+        context: AgentToolExecutionContext,
+        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()
+    ) throws(AgentToolValidationError) -> (rawPath: String, canonicalURL: URL, relativeWorkspacePath: String?) {
+        let rawPath = try requireString(AgentToolTokens.pathParam, in: args)
+        let resolved = try resolveValidatedURL(
+            rawPath: rawPath,
+            intent: intent,
+            context: context,
+            boundaryValidator: boundaryValidator
+        )
+        return (rawPath, resolved.canonicalURL, resolved.relativeWorkspacePath)
+    }
+
     /// Разрешает относительный или абсолютный путь внутри `WorkspaceAuthority` через `WorkspaceBoundaryValidating`.
     /// Для `intent == .read` также разрешает чтение файлов внутри `context.allowedReadOnlySkillDirectoryPaths`.
     package static func resolveValidatedURL(

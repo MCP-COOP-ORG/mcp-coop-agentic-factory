@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveExecutionNodeRunner.swift
 // ROLE: Автономный кодинг-субграф [EXC] с контролем регрессионных петель CognitiveLoopForemanEvaluator и возвратом отчёта в [THK].
 // BOUNDARIES: Запрещено эскалировать вопросы напрямую в пользовательский чат в обход [THK] или добавлять UI-зависимости (@MainActor, AppStrings).
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain

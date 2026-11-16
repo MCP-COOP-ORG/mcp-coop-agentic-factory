@@ -1,0 +1,68 @@
+// ABOUTME: DesignSystem/Tokens/AppSymbols+Features.swift
+// ROLE: Расширение централизованного каталога AppSymbols иконками функциональных модулей и полным реестром для валидации.
+// BOUNDARIES: Pure nonisolated строковые константы SF Symbols без UI-зависимостей.
+// CONTEXT: Единый источник имён системных иконок для всех модулей Feature* и тестов DesignSystemTests.
+
+import Foundation
+
+nonisolated package extension AppSymbols {
+    // Вложения, директивы и действия чата
+    static let paperclip = "paperclip"
+    static let photo = "photo"
+    static let globe = "globe"
+    static let wrench = "wrench.and.screwdriver"
+    static let wandAndStars = "wand.and.stars"
+    static let copy = "doc.on.doc"
+
+    // Проекты и сессии
+    static let archive = "archivebox"
+    static let unarchive = "tray.and.arrow.up"
+    static let pencil = "pencil"
+    static let trash = "trash"
+    static let promote = "folder.badge.plus"
+    static let markRead = "envelope.open"
+    static let markUnread = "envelope.badge"
+    static let trustToggle = "checkmark.shield"
+
+    // Оркестрация, граф контекста и телеметрия
+    static let refresh = "arrow.clockwise"
+    static let contextGraph = "point.3.connected.trianglepath.dotted"
+    static let hook = "bolt.horizontal"
+    static let telemetryChart = "chart.bar.xaxis"
+    static let telemetryGauge = "gauge.with.dots.needle.67percent"
+
+    // Диагностика и браузер
+    static let artifactsEmpty = "tray"
+    static let actorFilter = "line.3.horizontal.decrease.circle"
+    static let logsEmpty = "text.alignleft"
+
+    // Настройки и модели
+    static let key = "key.fill"
+    static let externalAppPlaceholder = "app.dashed"
+    static let sliders = "slider.horizontal.3"
+    static let shieldHalf = "shield.lefthalf.filled"
+
+    // Контроль версий и диффы
+    static let push = "arrow.up.circle"
+    static let binaryDocument = "doc.zipper"
+    static let expandLines = "chevron.up.chevron.down"
+    static let approveCircle = "checkmark.circle"
+    static let discardCircle = "xmark.circle"
+
+    /// Полный список всех зарегистрированных SF Symbols для автоматической проверки в `DesignSystemTests`.
+    static let allRegisteredSymbols: [String] = [
+        search, clearText, close, settings, chevronRight, chevronDown, checkmark, plus,
+        themeSystem, themeLight, themeDark,
+        statusSuccess, statusInfo, statusWarning, statusError, securityShield,
+        pin, pinFilled, infoOutline, cpu, serverRack, link, bolt, gripDots,
+        folder, document,
+        send, microphone, stop, terminal, chatBubble, sparkles,
+        gitBranch, undo, openExternalApp,
+        paperclip, photo, globe, wrench, wandAndStars, copy,
+        archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
+        refresh, contextGraph, hook, telemetryChart, telemetryGauge,
+        artifactsEmpty, actorFilter, logsEmpty,
+        key, externalAppPlaceholder, sliders, shieldHalf,
+        push, binaryDocument, expandLines, approveCircle, discardCircle
+    ]
+}

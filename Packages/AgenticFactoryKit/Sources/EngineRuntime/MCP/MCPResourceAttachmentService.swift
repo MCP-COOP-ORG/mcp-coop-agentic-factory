@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPResourceAttachmentService.swift
 // ROLE: Сервис чтения ресурсов MCP-серверов и их карантинного сохранения в SessionArtifactStoring.
 // BOUNDARIES: Зависит только от протоколов MCPSessionPooling и SessionArtifactStoring без прямого импорта SDK MCP.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

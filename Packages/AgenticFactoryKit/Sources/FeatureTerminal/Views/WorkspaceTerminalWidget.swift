@@ -8,10 +8,6 @@ import Domain
 import PresentationState
 package import SwiftUI
 
-private enum Symbols {
-    static let clearBuffer = "trash"
-    static let restartShell = "arrow.clockwise"
-}
 
 package struct WorkspaceTerminalWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
@@ -101,7 +97,7 @@ package struct WorkspaceTerminalWidget: View {
             Spacer(minLength: 0)
 
             DSIconButton(
-                systemImage: Symbols.clearBuffer,
+                systemImage: AppSymbols.trash,
                 tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager),
                 variant: .ghost,
                 size: .compact,
@@ -111,7 +107,7 @@ package struct WorkspaceTerminalWidget: View {
             }
 
             DSIconButton(
-                systemImage: Symbols.restartShell,
+                systemImage: AppSymbols.refresh,
                 tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager),
                 variant: .ghost,
                 size: .compact,

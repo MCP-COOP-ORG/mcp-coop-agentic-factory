@@ -1,22 +1,12 @@
 // ABOUTME: FeatureDiagnostics/Logs/DiagnosticsLogsWidget.swift
 // ROLE: Position-independent runtime logs widget with level/actor filters, 2pt header divider, and newest-first log feed.
 // BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore; zero Engine* or persistence imports.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureDiagnostics)
+// CONTEXT: Модуль FeatureDiagnostics (Logs) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
-
-private enum LayoutTokens {
-    static let headerDividerThickness: CGFloat = 2
-}
-
-private enum Symbols {
-    static let clearLogs = "trash"
-    static let actorFilter = "line.3.horizontal.decrease.circle"
-    static let logsEmpty = "text.alignleft"
-}
 
 /// Displays filterable runtime logs in the unified sidebar rhythm.
 package struct DiagnosticsLogsWidget: View {
@@ -33,47 +23,27 @@ package struct DiagnosticsLogsWidget: View {
     }
 
     package var body: some View {
-        VStack(spacing: 0) {
-            filterHeaderRow
-            Rectangle()
-                .fill(theme.borderSubtle)
-                .frame(height: LayoutTokens.headerDividerThickness)
-
-            if let errorMessage = diagnosticsStore.lastErrorMessage {
-                DSBanner(
-                    tone: .danger,
-                    leadingSymbol: AppSymbols.statusError,
-                    title: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
-                    message: errorMessage,
-                    accessibilityID: AppAccessibilityIDs.Diagnostics.logsErrorBanner,
-                    onDismiss: {
-                        diagnosticsStore.dismissError()
-                    }
-                )
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.top, DSSpacing.sm)
-            }
-
-            if diagnosticsStore.filteredLogs.isEmpty {
-                DSEmptyState(
-                    systemImage: Symbols.logsEmpty,
-                    title: AppStrings.Diagnostics.logsEmptyTitle(manager: languageManager),
-                    subtitle: AppStrings.Diagnostics.logsEmptySubtitle(manager: languageManager)
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: DSSpacing.xs) {
-                        ForEach(diagnosticsStore.filteredLogs) { entry in
-                            logRow(entry)
-                        }
-                    }
-                    .padding(DSSpacing.md)
+        DiagnosticsSidebarScaffold(
+            rootAccessibilityID: AppAccessibilityIDs.Diagnostics.logsRoot,
+            errorBannerTitle: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
+            errorMessage: diagnosticsStore.lastErrorMessage,
+            errorBannerAccessibilityID: AppAccessibilityIDs.Diagnostics.logsErrorBanner,
+            onDismissError: {
+                diagnosticsStore.dismissError()
+            },
+            isEmpty: diagnosticsStore.filteredLogs.isEmpty,
+            emptySymbol: AppSymbols.logsEmpty,
+            emptyTitle: AppStrings.Diagnostics.logsEmptyTitle(manager: languageManager),
+            emptySubtitle: AppStrings.Diagnostics.logsEmptySubtitle(manager: languageManager),
+            header: {
+                filterHeaderRow
+            },
+            content: {
+                ForEach(diagnosticsStore.filteredLogs) { entry in
+                    logRow(entry)
                 }
             }
-        }
-        .background(theme.surfaceContent)
-        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsRoot)
+        )
     }
 
     private var filterHeaderRow: some View {
@@ -105,7 +75,7 @@ package struct DiagnosticsLogsWidget: View {
             }
 
             DSIconButton(
-                systemImage: Symbols.actorFilter,
+                systemImage: AppSymbols.actorFilter,
                 tooltip: diagnosticsStore.selectedActorFilter.map(AppStrings.actorBadge)
                     ?? AppStrings.Diagnostics.allTitle(manager: languageManager),
                 variant: .ghost,
@@ -120,7 +90,7 @@ package struct DiagnosticsLogsWidget: View {
             }
 
             DSIconButton(
-                systemImage: Symbols.clearLogs,
+                systemImage: AppSymbols.trash,
                 tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
                 variant: .ghost,
                 size: .compact,

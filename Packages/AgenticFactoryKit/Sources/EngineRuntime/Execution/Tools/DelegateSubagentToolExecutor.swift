@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/DelegateSubagentToolExecutor.swift
 // ROLE: Исполнитель инструмента delegate_subagent и протокол оркестрации резидентных субагентов SubagentOrchestrating.
 // BOUNDARIES: Блокирует рекурсивный вызов из субагентов; не зависит от конкретной реализации AgentKernel.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

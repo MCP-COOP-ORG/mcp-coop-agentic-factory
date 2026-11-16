@@ -1,19 +1,12 @@
 // ABOUTME: FeatureChat/Timeline/ChatToolAndDirectiveCardsView.swift
 // ROLE: Компактный аккордеон шагов инструментов/хуков и интерактивные карточки /grill-me и /learn в ленте чата.
 // BOUNDARIES: Чистые SwiftUI-вьюхи поверх DesignSystem без бизнес-логики и прямых обращений к рантайму.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeatureChat)
+// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import SwiftUI
 
-private enum CardSymbols {
-    static let terminal = "terminal"
-    static let globe = "globe"
-    static let wrench = "wrench.and.screwdriver"
-    static let sparkle = "wand.and.stars"
-    static let copy = "doc.on.doc"
-}
 
 struct ChatStepsAccordionView: View {
     let hookSteps: [ConversationAgentStepItem]
@@ -187,20 +180,20 @@ struct ChatStepsAccordionView: View {
             case .searchCodebase, .queryContext:
                 return AppSymbols.search
             case .runCommand:
-                return CardSymbols.terminal
+                return AppSymbols.terminal
             case .delegateSubagent:
                 return AppSymbols.cpu
             case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
-                return CardSymbols.globe
+                return AppSymbols.globe
             }
         case .externalHook:
-            return CardSymbols.wrench
+            return AppSymbols.wrench
         case .subagentSpawn:
             return AppSymbols.cpu
         case .cognitiveNode:
             return AppSymbols.bolt
         case .custom:
-            return CardSymbols.sparkle
+            return AppSymbols.wandAndStars
         }
     }
 

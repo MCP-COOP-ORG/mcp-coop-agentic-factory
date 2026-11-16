@@ -14,10 +14,6 @@ private enum Metrics {
     static let outputMaxHeight: CGFloat = 140
 }
 
-private enum Symbols {
-    static let apply = "checkmark.circle"
-    static let discard = "xmark.circle"
-}
 
 package struct ShadowDryRunReviewModalWidget: View {
     private let sessionID: UUID
@@ -184,7 +180,7 @@ package struct ShadowDryRunReviewModalWidget: View {
             HStack(spacing: DSSpacing.sm) {
                 DSButton(
                     title: AppStrings.SourceControl.shadowDiscardButton(manager: languageManager),
-                    leadingSymbol: Symbols.discard,
+                    leadingSymbol: AppSymbols.discardCircle,
                     variant: .destructive,
                     size: .regular,
                     isLoading: sourceControlStore.isBusy,
@@ -200,7 +196,7 @@ package struct ShadowDryRunReviewModalWidget: View {
 
                 DSButton(
                     title: AppStrings.SourceControl.shadowApplyButton(manager: languageManager),
-                    leadingSymbol: Symbols.apply,
+                    leadingSymbol: AppSymbols.approveCircle,
                     variant: .primary,
                     size: .regular,
                     isLoading: sourceControlStore.isBusy,

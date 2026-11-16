@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Composer/PromptAutocompletePaletteView.swift
 // ROLE: Плавающая палитра автодополнения / слэш-команд и @-упоминаний поверх DSPopoverContainer.
 // BOUNDARIES: Читает только PromptComposerStore и DesignSystem без бизнес-логики и собственных кешей.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeatureChat)
+// CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain

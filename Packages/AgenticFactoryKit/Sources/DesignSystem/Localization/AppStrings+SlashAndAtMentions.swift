@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+SlashAndAtMentions.swift
 // ROLE: Локализация категорий, режимов исполнения и бейджей слэш-команд `/` и 7 контуров `@`-меншенов.
 // BOUNDARIES: Запрещены парсеры автодополнения и UI-компоненты палитры ввода.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

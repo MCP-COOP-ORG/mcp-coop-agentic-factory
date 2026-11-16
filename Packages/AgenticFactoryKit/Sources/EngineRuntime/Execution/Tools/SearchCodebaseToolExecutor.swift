@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/SearchCodebaseToolExecutor.swift
 // ROLE: Исполнитель инструмента search_codebase (режимы grep и glob) поверх безопасного обхода WorkspaceSafeFileWalker.
 // BOUNDARIES: Только чтение внутри WorkspaceAuthority без вызова внешних процессов оболочки.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox

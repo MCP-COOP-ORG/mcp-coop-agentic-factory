@@ -1,9 +1,10 @@
 // ABOUTME: EngineRuntime/Execution/Tools/QueryContextToolExecutor.swift
 // ROLE: Исполнитель нативного инструмента query_context для выборки срезов графа .context/, AST-символов и TechStack.
 // BOUNDARIES: Работает исключительно по in-memory снимку ContextGraphSnapshot без дискового I/O.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
+import EngineContext
 import Foundation
 import SystemHarness
 
@@ -18,40 +19,23 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         static let scopedRootID = "scoped"
         static let scopedEmptyNotice = "  <scoped_notice>No target_context_nodes were scoped for this subagent turn.</scoped_notice>"
         static let rootAttr = " root=\""
-        static let depthAttr = "\" depth=\""
         static let closeQuote = "\">"
         static let defaultIndexRoot = ContextGraphTokens.indexNodeDefaultID
-        static let targetSourceFilesOpen = "  <target_source_files>"
-        static let targetSourceFilesClose = "  </target_source_files>"
-        static let astSymbolsOpen = "  <ast_symbols>"
-        static let astSymbolsClose = "  </ast_symbols>"
         static let untrackedOpen = "  <untracked_files>"
         static let untrackedClose = "  </untracked_files>"
         static let unindexedOpen = "  <unindexed_nodes>"
         static let unindexedClose = "  </unindexed_nodes>"
-        static let issuesOpen = "    <validation_issues>"
-        static let issuesClose = "    </validation_issues>"
-        static let contextNodeClose = "  </context_node>"
-        static let indentFourSpaces = "    "
         static let fileItemPrefix = "    <file path=\""
         static let itemSelfClose = "\" />"
         static let unindexedNodePrefix = "    <node id=\""
         static let indexNodePrefix = "  <node id=\""
         static let kindAttr = "\" kind=\""
-        static let typeAttr = "\" type=\""
         static let layerAttr = "\" layer=\""
         static let titleAttr = "\" title=\""
         static let categoryAttr = "\" category=\""
-        static let neighborNodePrefix = "  <neighbor_node id=\""
-        static let summaryAttr = "\" summary=\""
-        static let filesAttr = "\" files=\""
-        static let contextNodePrefix = "  <context_node id=\""
-        static let issueOpenPrefix = "      <issue severity=\""
-        static let issueClose = "</issue>"
         static let defaultTOCInstruction = "Use query_context(node_id, depth) to inspect architectural modules, contracts, decisions, and Swift AST signatures on demand."
         static let minScopedDepth = 0
         static let firstHopIndex = 1
-        static let maxPropagatedASTSymbols = 60
     }
 
     package let kind: AgentToolKind = .queryContext
@@ -236,69 +220,13 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         includeAST: Bool = true,
         allowedNeighborIDs: Set<String>? = nil
     ) -> String {
-        let nodes = collectNodes(root: targetNode, depth: depth, snapshot: snapshot)
-        let neighborNodes = nodes.dropFirst().filter { neighbor in
-            guard let allowedNeighborIDs else { return true }
-            return allowedNeighborIDs.contains(neighbor.id)
-        }
-        let directModuleNeighbors = collectDirectModuleNeighbors(for: targetNode, snapshot: snapshot)
-
-        var effectiveSourceFiles = targetNode.sourceFiles
-        var effectiveASTSymbols = targetNode.astSymbols
-        if effectiveSourceFiles.isEmpty || effectiveASTSymbols.isEmpty {
-            for mod in directModuleNeighbors {
-                for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
-                    effectiveSourceFiles.append(file)
-                }
-                for sym in mod.astSymbols where effectiveASTSymbols.count < Tokens.maxPropagatedASTSymbols {
-                    effectiveASTSymbols.append(sym)
-                }
-            }
-        }
-
-        let escapedTargetID = HarnessTokens.escapeXML(targetNode.id)
-        var lines: [String] = [
-            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(escapedTargetID)\(Tokens.depthAttr)\(depth)\(Tokens.closeQuote)"
-        ]
-        if !effectiveSourceFiles.isEmpty {
-            lines.append(Tokens.targetSourceFilesOpen)
-            for file in effectiveSourceFiles {
-                let suffix = targetNode.missingSourceFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
-                lines.append("\(Tokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(Tokens.itemSelfClose)")
-            }
-            lines.append(Tokens.targetSourceFilesClose)
-        }
-        if includeAST && !effectiveASTSymbols.isEmpty {
-            lines.append(Tokens.astSymbolsOpen)
-            for symbol in effectiveASTSymbols {
-                lines.append("\(Tokens.indentFourSpaces)\(symbol.formattedSignature)")
-            }
-            lines.append(Tokens.astSymbolsClose)
-        }
-
-        lines.append(
-            "\(Tokens.contextNodePrefix)\(escapedTargetID)\(Tokens.typeAttr)\(targetNode.kind.rawValue)\(Tokens.layerAttr)\(targetNode.layer.rawValue)\(Tokens.closeQuote)"
+        ContextGraphTokenEstimator.formatSliceXML(
+            target: targetNode,
+            snapshot: snapshot,
+            depth: depth,
+            includeAST: includeAST,
+            allowedNeighborIDs: allowedNeighborIDs
         )
-        lines.append(targetNode.markdownBody)
-        if !targetNode.validationIssues.isEmpty {
-            lines.append(Tokens.issuesOpen)
-            for issue in targetNode.validationIssues {
-                lines.append(
-                    "\(Tokens.issueOpenPrefix)\(issue.severity.rawValue)\(Tokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(Tokens.issueClose)"
-                )
-            }
-            lines.append(Tokens.issuesClose)
-        }
-        lines.append(Tokens.contextNodeClose)
-
-        for neighbor in neighborNodes {
-            lines.append(
-                "\(Tokens.neighborNodePrefix)\(HarnessTokens.escapeXML(neighbor.id))\(Tokens.typeAttr)\(neighbor.kind.rawValue)\(Tokens.layerAttr)\(neighbor.layer.rawValue)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(neighbor.title))\(Tokens.summaryAttr)\(HarnessTokens.escapeXML(neighbor.summaryText))\(Tokens.filesAttr)\(neighbor.sourceFiles.count)\(Tokens.itemSelfClose)"
-            )
-        }
-
-        lines.append(AgentToolTokens.projectContextSliceCloseTag)
-        return lines.joined(separator: AgentToolTokens.newlineString)
     }
 
     /// Формирует компактную XML-шапку `<context_graph_index>` для включения в системный промпт.
@@ -311,28 +239,6 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
 
     package static func escapeXML(_ text: String) -> String {
         HarnessTokens.escapeXML(text)
-    }
-
-    private static func collectDirectModuleNeighbors(
-        for root: ContextGraphNodeDescriptor,
-        snapshot: ContextGraphSnapshot
-    ) -> [ContextGraphNodeDescriptor] {
-        var modules: [ContextGraphNodeDescriptor] = []
-        var seen: Set<String> = []
-        for edge in root.relations {
-            guard let targetID = edge.resolvedNodeID,
-                  let targetNode = snapshot.nodesByID[targetID],
-                  targetNode.kind == .module,
-                  seen.insert(targetNode.id).inserted else { continue }
-            modules.append(targetNode)
-        }
-        for candidate in snapshot.orderedNodes where candidate.kind == .module && !seen.contains(candidate.id) {
-            if candidate.relations.contains(where: { $0.resolvedNodeID == root.id }) {
-                seen.insert(candidate.id)
-                modules.append(candidate)
-            }
-        }
-        return modules
     }
 
     private static func resolveScopedBoundary(
@@ -393,31 +299,5 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
             frontier = nextFrontier
         }
         return (seedNodes, allowedIDs)
-    }
-
-    private static func collectNodes(
-        root: ContextGraphNodeDescriptor,
-        depth: Int,
-        snapshot: ContextGraphSnapshot
-    ) -> [ContextGraphNodeDescriptor] {
-        guard depth > Tokens.minScopedDepth else { return [root] }
-        var result = [root]
-        var visited: Set<String> = [root.id]
-        var currentLevel = [root]
-        for _ in Tokens.firstHopIndex...depth {
-            var nextLevel: [ContextGraphNodeDescriptor] = []
-            for node in currentLevel {
-                for edge in node.relations {
-                    guard let targetID = edge.resolvedNodeID,
-                          !visited.contains(targetID),
-                          let targetNode = snapshot.nodesByID[targetID] else { continue }
-                    visited.insert(targetID)
-                    result.append(targetNode)
-                    nextLevel.append(targetNode)
-                }
-            }
-            currentLevel = nextLevel
-        }
-        return result
     }
 }

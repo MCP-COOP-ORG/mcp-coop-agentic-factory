@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Settings.swift
 // ROLE: Deterministic accessibility identifiers for settings, model editor, and MCP connector modals.
 // BOUNDARIES: Pure identifier constants and helpers scoped under AppAccessibilityIDs.Settings.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
 
 package import Foundation
 

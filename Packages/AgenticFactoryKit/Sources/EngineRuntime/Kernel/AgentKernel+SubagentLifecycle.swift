@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/AgentKernel+SubagentLifecycle.swift
 // ROLE: Конкурентное управление активными ходами саб-агентов, изоляция SubagentContextSlice, сброс кэшей и каскадный откат JSONL.
 // BOUNDARIES: Запрещены @MainActor, SwiftUI, @Observable и AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ModalRouter.swift
 // ROLE: Маршрутизатор модальных окон, FIFO-очереди эскалаций безопасности и неблокирующих баннеров.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямое выполнение платформенных операций.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

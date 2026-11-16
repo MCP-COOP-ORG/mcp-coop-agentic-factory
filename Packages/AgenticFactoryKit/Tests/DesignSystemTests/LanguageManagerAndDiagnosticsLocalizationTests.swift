@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystemTests/LanguageManagerAndDiagnosticsLocalizationTests.swift
 // ROLE: Проверка реактивности LanguageManager, записи в AppProfileStoring и двуязычной локализации всех доменных контуров.
 // BOUNDARIES: Использует чистый in-memory стаб на Synchronization.Mutex без обращения к UserDefaults или сети.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Тестовый сьют DesignSystemTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

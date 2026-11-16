@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AtMentionsCatalogAndResolverTests.swift
 // ROLE: Модульные тесты `AtMentionCatalogService` (7 контуров), `AtMentionPassportBuilders` и Zero-Trust `AtMentionContextResolver`.
 // BOUNDARIES: Локальные временные директории без внешних сетевых вызовов и без UI.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchShell.swift
 // ROLE: Четырёхслотовый контейнер компоновки верстака (левый сайдбар, центр, диалоговая область, правый сайдбар).
 // BOUNDARIES: Запрещены кастомные переопределения системных кнопок окна и прямая привязка к бизнес-сторам.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Shell)
+// CONTEXT: Модуль DesignSystem (Shell) пакета AgenticFactoryKit.
 
 package import SwiftUI
 

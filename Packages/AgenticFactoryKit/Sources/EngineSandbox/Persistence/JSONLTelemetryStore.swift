@@ -124,7 +124,7 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
             data.append(line)
         }
         try data.write(to: fileURL, options: .atomic)
-        try? SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
+        try SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
     }
 
     private func truncateGlobalLedger(
@@ -153,6 +153,6 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
         }
 
         try retainedData.write(to: ledgerFileURL, options: .atomic)
-        try? SandboxTokens.ensureOwnerOnlyFilePermissions(at: ledgerFileURL)
+        try SandboxTokens.ensureOwnerOnlyFilePermissions(at: ledgerFileURL)
     }
 }

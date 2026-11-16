@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandboxTests/NetworkAndShellInspectionTests.swift
 // ROLE: Модульные тесты Swift Testing для SandboxTokens, анти-SSRF фильтра PrivateIPRangeGuard, прокси SandboxEgressProxyService и инспекции shell.
 // BOUNDARIES: Запрещены внешние сетевые вызовы в интернет и модификация боевого профиля ~/.mcp-coop.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.2a)
+// CONTEXT: Тестовый сьют EngineSandboxTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Darwin

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/URLSessionLLMStreamingClient.swift
 // ROLE: Потоковый сетевой клиент на базе URLSession.bytes для SSE-протоколов OpenAI-compatible и Anthropic Messages.
 // BOUNDARIES: Запрещены логика ретраев/фолбэка моделей, хранение истории чата и зависимость от UI/AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.5)
+// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

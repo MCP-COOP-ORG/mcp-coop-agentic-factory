@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/OrchestrationStore+Ports.swift
 // ROLE: Снимок состояния оркестрации и Struct Witness порт действий OrchestrationActionPort.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и хранение мутабельного UI-состояния.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

@@ -1,18 +1,13 @@
 // ABOUTME: FeatureOrchestration/Context/ContextGraphWidget.swift
 // ROLE: Autonomous widget for inspecting the 3-level .context/ architectural graph, relations, and validation status.
 // BOUNDARIES: Pure SwiftUI view reading OrchestrationStore; zero direct file I/O or AST scanning.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureOrchestration)
+// CONTEXT: Модуль FeatureOrchestration (Context) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-private enum Symbols {
-    static let refresh = "arrow.clockwise"
-    static let graph = "point.3.connected.trianglepath.dotted"
-    static let node = "doc.text"
-}
 
 /// Displays the 3-level `.context/` graph tree, validator warnings, token budget, and node detail inspector.
 package struct ContextGraphWidget: View {
@@ -65,7 +60,7 @@ package struct ContextGraphWidget: View {
                     }
                 } else {
                     DSEmptyState(
-                        systemImage: Symbols.graph,
+                        systemImage: AppSymbols.contextGraph,
                         title: AppStrings.Orchestration.contextEmptyTitle(manager: languageManager),
                         subtitle: AppStrings.Orchestration.contextEmptySubtitle(manager: languageManager),
                         actionTitle: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
@@ -102,7 +97,7 @@ package struct ContextGraphWidget: View {
 
             DSButton(
                 title: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
-                leadingSymbol: Symbols.refresh,
+                leadingSymbol: AppSymbols.refresh,
                 variant: .secondary,
                 size: .compact,
                 isLoading: orchestrationStore.isLoading,
@@ -131,7 +126,7 @@ package struct ContextGraphWidget: View {
         return DSTreeRow(
             title: node.title,
             subtitle: AppStrings.Orchestration.contextTokens(node.markdownTokens, manager: languageManager),
-            systemImage: Symbols.node,
+            systemImage: AppSymbols.document,
             indentLevel: indentLevel,
             isSelected: selectedNode?.id == node.id,
             badgeText: node.kind.codeBadge,

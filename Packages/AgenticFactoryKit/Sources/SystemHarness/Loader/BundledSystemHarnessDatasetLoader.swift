@@ -108,7 +108,10 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
     }
 
     /// Загружает дефолтный снимок харнеса из `Bundle.module` с поддержкой инъекции бандла для тестов.
-    package static func loadDefaultSnapshot(from bundle: Bundle = .module) -> SystemHarnessDatasetSnapshot {
+    package static func loadDefaultSnapshot(
+        from bundle: Bundle = .module,
+        allowSourceFallback: Bool? = nil
+    ) throws(SystemHarnessDatasetLoaderError) -> SystemHarnessDatasetSnapshot {
         var candidateURLs: [URL] = []
         if let catalogURL = bundle.url(forResource: SystemHarnessTokens.catalogJSONResourceName, withExtension: SystemHarnessTokens.jsonExtension) {
             candidateURLs.append(catalogURL.deletingLastPathComponent())
@@ -121,20 +124,26 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
             candidateURLs.append(resourceURL)
         }
 
-        let sourceFallback = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Resources", isDirectory: true)
-            .appendingPathComponent(SystemHarnessTokens.datasetSubdirectoryName, isDirectory: true)
-        candidateURLs.append(sourceFallback)
+        let shouldUseSourceFallback = allowSourceFallback ?? (bundle == .module)
+        if shouldUseSourceFallback {
+            let sourceFallback = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Resources", isDirectory: true)
+                .appendingPathComponent(SystemHarnessTokens.datasetSubdirectoryName, isDirectory: true)
+            candidateURLs.append(sourceFallback)
+        }
 
+        var lastError: SystemHarnessDatasetLoaderError?
         for directoryURL in candidateURLs {
-            if let snapshot = try? loadSnapshot(fromDirectory: directoryURL) {
-                return snapshot
+            do {
+                return try loadSnapshot(fromDirectory: directoryURL)
+            } catch {
+                lastError = error
             }
         }
 
-        fatalError("\(SystemHarnessTokens.fatalBundleLoadPrefix)\(candidateURLs.map(\.path))")
+        throw lastError ?? .missingResource(SystemHarnessTokens.datasetSubdirectoryName)
     }
 
     /// Декодирует декларативный массив `agentSquad` и загружает промпт каждой роли.

@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/PresentationPreviewSeeds.swift
 // ROLE: Детерминированные демонстрационные данные для фабрик .previewMock реактивных сторов.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, файловый ввод-вывод и случайные UUID в константах.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

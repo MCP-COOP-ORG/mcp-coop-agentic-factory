@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SlashCommandCatalogService.swift
 // ROLE: Сборка детерминированного каталога `/`-команд из встроенных `[SYS]` команд и активных навыков `SKILL.md`.
 // BOUNDARIES: Без зависимостей от UI/AppSymbols/AppStrings и без файлового I/O.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

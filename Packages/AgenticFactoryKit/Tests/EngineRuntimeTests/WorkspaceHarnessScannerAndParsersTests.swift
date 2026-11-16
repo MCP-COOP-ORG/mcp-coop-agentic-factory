@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/WorkspaceHarnessScannerAndParsersTests.swift
 // ROLE: Модульные тесты сканера харнеса, сборщика каталога, парсеров Rules/Skills/Hooks/MCP и атомарного писателя MCP-конфигов.
 // BOUNDARIES: Запрещены обращения к боевому профилю ~/.mcp-coop пользователя, запуск реальных процессов и UI-зависимости.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.4)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import Domain
 import EngineRuntime

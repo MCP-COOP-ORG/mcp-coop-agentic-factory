@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/OrchestrationStore.swift
 // ROLE: Реактивный @Observable стор оркестрации агентов, слотов моделей, Harness, Context Graph, MCP и телеметрии.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямые вызовы файловой системы или акторов ядра.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation
@@ -292,6 +292,20 @@ package final class OrchestrationStore {
 
     package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
         mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+    }
+
+    // MARK: - Детерминированные проекции для UI-слоя
+
+    /// Снимки подключённых MCP-серверов, отсортированные по отображаемому имени без учёта регистра.
+    package var sortedMCPSnapshots: [MCPServerSessionSnapshot] {
+        mcpSnapshotsByServerID.values.sorted {
+            $0.serverTitle.localizedCaseInsensitiveCompare($1.serverTitle) == .orderedAscending
+        }
+    }
+
+    /// Теги агентов с телеметрией, отсортированные по коду актора (`[MA]`, `[SA-1]`, ...).
+    package var sortedTelemetryAgents: [AgentActorTag] {
+        telemetryByAgent.keys.sorted { $0.code < $1.code }
     }
 
     // MARK: - Фабрика превью

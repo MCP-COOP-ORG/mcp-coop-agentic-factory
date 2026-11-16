@@ -12,7 +12,27 @@ import SystemHarness
 
 @Suite("BundledSystemHarnessDatasetLoader & Resources")
 struct BundledSystemHarnessDatasetLoaderTests {
-    private let snapshot = BundledSystemHarnessDatasetLoader.loadDefaultSnapshot()
+    private let snapshot: SystemHarnessDatasetSnapshot
+
+    init() throws {
+        self.snapshot = try BundledSystemHarnessDatasetLoader.loadDefaultSnapshot()
+    }
+
+    @Test("Выбрасывает SystemHarnessDatasetLoaderError при пустом или повреждённом бандле")
+    func throwsTypedErrorForEmptyBundle() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("af-empty-bundle-\(UUID().uuidString).bundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let emptyBundle = try #require(Bundle(url: tempDir))
+        #expect(throws: SystemHarnessDatasetLoaderError.self) {
+            _ = try BundledSystemHarnessDatasetLoader.loadDefaultSnapshot(
+                from: emptyBundle,
+                allowSourceFallback: false
+            )
+        }
+    }
 
     @Test("Загружает встроенный снимок с валидными базовыми промптами и инструкциями")
     func loadsValidSnapshotPrompts() {

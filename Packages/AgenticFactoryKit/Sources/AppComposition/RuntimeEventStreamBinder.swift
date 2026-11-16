@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/RuntimeEventStreamBinder.swift
 // ROLE: Реактивный транслятор событий AgentEventBus и переключений активной сессии в сторы WorkbenchStateContainer.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и утечки неконтролируемых фоновых Task.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
 import Domain
 import EngineRuntime

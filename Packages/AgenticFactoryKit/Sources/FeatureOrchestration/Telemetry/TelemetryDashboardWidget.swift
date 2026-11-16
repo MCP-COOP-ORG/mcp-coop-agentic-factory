@@ -1,17 +1,13 @@
 // ABOUTME: FeatureOrchestration/Telemetry/TelemetryDashboardWidget.swift
 // ROLE: Autonomous widget for 3-level LLM token usage and 5-contour KV-cache analytics.
 // BOUNDARIES: Pure SwiftUI view reading OrchestrationStore telemetry snapshots; zero Engine* or persistence imports.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureOrchestration)
+// CONTEXT: Модуль FeatureOrchestration (Telemetry) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-private enum Symbols {
-    static let chart = "chart.bar.xaxis"
-    static let gauge = "gauge.with.dots.needle.67percent"
-}
 
 /// Displays session-wide and per-agent LLM token consumption alongside 5-contour KV-cache savings.
 package struct TelemetryDashboardWidget: View {
@@ -26,7 +22,7 @@ package struct TelemetryDashboardWidget: View {
     }
 
     private var sortedAgents: [AgentActorTag] {
-        orchestrationStore.telemetryByAgent.keys.sorted { $0.code < $1.code }
+        orchestrationStore.sortedTelemetryAgents
     }
 
     package var body: some View {
@@ -45,7 +41,7 @@ package struct TelemetryDashboardWidget: View {
                     }
                 } else {
                     DSEmptyState(
-                        systemImage: Symbols.chart,
+                        systemImage: AppSymbols.telemetryChart,
                         title: AppStrings.Orchestration.telemetryEmptyTitle(manager: languageManager),
                         subtitle: AppStrings.Orchestration.telemetryEmptySubtitle(manager: languageManager)
                     )
@@ -60,7 +56,7 @@ package struct TelemetryDashboardWidget: View {
         return DSSurfaceCard {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
                 HStack(spacing: DSSpacing.sm) {
-                    Image(systemName: Symbols.gauge)
+                    Image(systemName: AppSymbols.telemetryGauge)
                         .foregroundStyle(theme.accentPrimary)
                     Text(AppStrings.actorBadge(snapshot.agentActor))
                         .font(DSTypography.monoCaption)

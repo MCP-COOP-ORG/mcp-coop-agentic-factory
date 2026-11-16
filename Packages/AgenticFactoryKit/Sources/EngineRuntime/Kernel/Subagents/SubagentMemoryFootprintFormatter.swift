@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentMemoryFootprintFormatter.swift
 // ROLE: Детерминированный форматер 3-строчного XML-блока <subagent_memory_footprint> для сохранения горячего KV-cache саб-агентов.
 // BOUNDARIES: Чистая функция форматирования без I/O, сетевых вызовов LLM, UI или локализованных строк.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

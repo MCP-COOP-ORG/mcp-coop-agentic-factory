@@ -1,7 +1,7 @@
 // ABOUTME: PresentationStateTests/ProjectsStoreTests.swift
 // ROLE: Модульные тесты группировки сессий, регистронезависимого поиска и жизненного цикла ProjectsStore.
 // BOUNDARIES: Запрещены обращения к файловой системе, NSOpenPanel и живым сервисам EngineRuntime.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Тестовый сьют PresentationStateTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation
@@ -110,5 +110,75 @@ struct ProjectsStoreTests {
         await store.deleteSession(id: scratchID)
         #expect(store.selectedSessionID == PresentationPreviewSeeds.projectSessionID)
         #expect(selectedHistory == [scratchID, PresentationPreviewSeeds.projectSessionID])
+    }
+
+    @Test("ProjectsStore sortedProjects, sortedProjectSessions, and sortedSessions order recent-first and filter accurately")
+    func sortedProjectionsOrderRecentFirstAndFilter() {
+        let olderProjectID = UUID(uuidString: "00000000-0000-0000-0000-000000000101") ?? UUID()
+        let newerProjectID = UUID(uuidString: "00000000-0000-0000-0000-000000000102") ?? UUID()
+        let t1 = Date(timeIntervalSince1970: 1_000)
+        let t2 = Date(timeIntervalSince1970: 2_000)
+        let t3 = Date(timeIntervalSince1970: 3_000)
+
+        let alphaURL = URL(fileURLWithPath: "/tmp/alpha", isDirectory: true)
+        let betaURL = URL(fileURLWithPath: "/tmp/beta", isDirectory: true)
+        let olderProject = ProjectResourceConfig(
+            id: olderProjectID,
+            name: "Alpha Project",
+            rootDirectoryURL: alphaURL,
+            updatedAt: t1
+        )
+        let newerProject = ProjectResourceConfig(
+            id: newerProjectID,
+            name: "Beta Project",
+            rootDirectoryURL: betaURL,
+            updatedAt: t1
+        )
+        let olderSessionID = UUID(uuidString: "00000000-0000-0000-0000-000000000201") ?? UUID()
+        let newerSessionID = UUID(uuidString: "00000000-0000-0000-0000-000000000202") ?? UUID()
+        let midSessionID = UUID(uuidString: "00000000-0000-0000-0000-000000000203") ?? UUID()
+        let olderSession = AgentSessionManifest(
+            sessionID: olderSessionID,
+            title: "Older Alpha Run",
+            createdAt: t1,
+            updatedAt: t1,
+            authority: WorkspaceAuthority(sessionID: olderSessionID, mode: .scratch(sessionID: olderSessionID), rootDirectoryURL: alphaURL),
+            projectID: olderProjectID
+        )
+        let newerSession = AgentSessionManifest(
+            sessionID: newerSessionID,
+            title: "Fresh Beta Run",
+            createdAt: t3,
+            updatedAt: t3,
+            authority: WorkspaceAuthority(sessionID: newerSessionID, mode: .scratch(sessionID: newerSessionID), rootDirectoryURL: betaURL),
+            projectID: newerProjectID
+        )
+        let midSession = AgentSessionManifest(
+            sessionID: midSessionID,
+            title: "Mid Beta Run",
+            createdAt: t2,
+            updatedAt: t2,
+            authority: WorkspaceAuthority(sessionID: midSessionID, mode: .scratch(sessionID: midSessionID), rootDirectoryURL: betaURL),
+            projectID: newerProjectID
+        )
+
+        let store = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(
+                projects: [olderProject, newerProject],
+                sessions: [olderSession, midSession, newerSession]
+            ),
+            port: .noop
+        )
+
+        #expect(store.sortedProjects(matching: "").map(\.id) == [newerProjectID, olderProjectID])
+        #expect(store.sortedProjects(matching: "alpha").map(\.id) == [olderProjectID])
+        #expect(
+            store.sortedProjectSessions(for: newerProjectID, isArchived: false, matching: "").map(\.sessionID)
+                == [newerSession.sessionID, midSession.sessionID]
+        )
+        #expect(
+            store.sortedSessions(matching: "Run").map(\.sessionID)
+                == [newerSession.sessionID, midSession.sessionID, olderSession.sessionID]
+        )
     }
 }

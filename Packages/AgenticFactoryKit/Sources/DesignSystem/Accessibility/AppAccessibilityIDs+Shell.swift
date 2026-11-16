@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Shell.swift
 // ROLE: Канонические accessibility-идентификаторы кнопок шапки и вкладок всех четырёх слотов WorkbenchShell.
 // BOUNDARIES: Запрещены ручные строковые конкатенации в обход AppAccessibilityIDs.scopedID.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Accessibility и Shell)
+// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
 
 import Foundation
 

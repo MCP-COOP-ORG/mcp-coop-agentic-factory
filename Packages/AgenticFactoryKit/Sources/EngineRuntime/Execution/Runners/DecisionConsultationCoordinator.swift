@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/DecisionConsultationCoordinator.swift
 // ROLE: Единый Sendable-координатор consult_decision для Loop и Graph с переключением активного модуля [DEC] и Short-Circuit эскалацией пользователю.
 // BOUNDARIES: Запрещено дублировать логику калибровки вероятностей [DEC] или привязывать колбэки к @MainActor и AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain

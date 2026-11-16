@@ -48,12 +48,13 @@ package struct ThemePalette: Sendable, Equatable {
     package let textMuted: Color
     package let textOnAccent: Color
 
-    // Контуры и тень (5)
+    // Контуры и тень (6)
     package let borderStrong: Color
     package let borderSubtle: Color
     package let borderHover: Color
     package let divider: Color
     package let cardShadowColor: Color
+    package let modalBackdrop: Color
 
     // Акценты и статусы (7)
     package let accentPrimary: Color
@@ -83,6 +84,7 @@ package struct ThemePalette: Sendable, Equatable {
         borderHover: Color,
         divider: Color,
         cardShadowColor: Color = Color(hex: DefaultTokens.shadowHex),
+        modalBackdrop: Color = Color(hex: DefaultTokens.shadowHex, opacity: DSOpacity.modalBackdrop),
         accentPrimary: Color,
         accentViolet: Color,
         accentTeal: Color,
@@ -109,6 +111,7 @@ package struct ThemePalette: Sendable, Equatable {
         self.borderHover = borderHover
         self.divider = divider
         self.cardShadowColor = cardShadowColor
+        self.modalBackdrop = modalBackdrop
         self.accentPrimary = accentPrimary
         self.accentViolet = accentViolet
         self.accentTeal = accentTeal

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/LLMRateLimitAndFailoverChainTests.swift
 // ROLE: Модульные тесты троттлинга RPM/TPM, ротации цепочки моделей, 429-кулдауна и фолбэка с виртуальными часами (0мс реального сна).
 // BOUNDARIES: Запрещены реальные вызовы Task.sleep и сетевые обращения; все задержки перехватываются инжектируемыми замыканиями.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Slice 2.5 — Rate Limit Coordinator & DRY Failover Runner)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

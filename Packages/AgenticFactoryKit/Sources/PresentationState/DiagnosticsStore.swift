@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/DiagnosticsStore.swift
 // ROLE: Реактивный @Observable стор логов времени выполнения, карантинных артефактов и фактов песочницы браузера.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/WebKit/Engine* и прямые операции Finder или WKWebView.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

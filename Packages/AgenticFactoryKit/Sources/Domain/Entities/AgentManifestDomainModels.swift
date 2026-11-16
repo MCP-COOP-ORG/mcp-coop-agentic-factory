@@ -281,4 +281,74 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
             agents.append(manifest)
         }
     }
+
+    /// Возвращает манифест агента из каталога либо синтезирует дефолтный из `SystemHarnessProviding`.
+    package func manifest(
+        for actorTag: AgentActorTag,
+        using harnessProvider: any SystemHarnessProviding
+    ) -> AgentManifestDescriptor {
+        agents.first(where: { $0.actorTag == actorTag })
+            ?? AgentManifestDescriptor.defaultManifest(for: actorTag, using: harnessProvider)
+    }
+
+    /// Досеивает недостающих агентов отряда и обновляет некастомизированные манифесты из `SystemHarnessProviding`.
+    package mutating func synchronizeSystemHarnessDefaults(
+        using harnessProvider: any SystemHarnessProviding
+    ) {
+        for spec in harnessProvider.declaredSquadSpecs where !agents.contains(where: { $0.actorTag == spec.actorTag }) {
+            agents.append(AgentManifestDescriptor.defaultManifest(for: spec.actorTag, using: harnessProvider))
+        }
+
+        for index in agents.indices where !agents[index].isCustomSystemPrompt {
+            let tag = agents[index].actorTag
+            let spec = harnessProvider.roleSpec(for: tag)
+            agents[index].applySystemHarnessDefaults(
+                name: spec.displayName,
+                description: harnessProvider.defaultRoleDescription(for: tag),
+                systemPrompt: harnessProvider.defaultSystemPrompt(for: tag),
+                capabilities: spec.capabilityFlags,
+                harnessCommands: spec.makeCommandDescriptors(using: harnessProvider)
+            )
+        }
+    }
+
+    /// Декларативная конфигурация полного резидентного отряда агентов из `SystemHarnessProviding`.
+    package static func defaultSquadConfiguration(
+        using harnessProvider: any SystemHarnessProviding
+    ) -> AgentCatalogConfiguration {
+        AgentCatalogConfiguration(
+            schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
+            agents: harnessProvider.declaredSquadAgents.map {
+                AgentManifestDescriptor.defaultManifest(for: $0, using: harnessProvider)
+            }
+        )
+    }
+}
+
+package extension AgentManifestDescriptor {
+    /// Синтезирует дефолтный декларативный манифест агента из провайдера системного харнеса.
+    static func defaultManifest(
+        for actorTag: AgentActorTag,
+        using harnessProvider: any SystemHarnessProviding,
+        updatedAt: Date = Date(timeIntervalSince1970: 0)
+    ) -> AgentManifestDescriptor {
+        let spec = harnessProvider.roleSpec(for: actorTag)
+        return AgentManifestDescriptor(
+            id: actorTag.id,
+            actorTag: actorTag,
+            name: spec.displayName,
+            version: defaultSchemaVersion,
+            description: harnessProvider.defaultRoleDescription(for: actorTag),
+            systemPrompt: harnessProvider.defaultSystemPrompt(for: actorTag),
+            isCustomSystemPrompt: false,
+            capabilities: spec.capabilityFlags,
+            boundSkills: [],
+            boundRules: [],
+            boundMCPServers: [],
+            boundHooks: [],
+            disabledHarnessIDs: [],
+            harnessCommands: spec.makeCommandDescriptors(using: harnessProvider),
+            updatedAt: updatedAt
+        )
+    }
 }

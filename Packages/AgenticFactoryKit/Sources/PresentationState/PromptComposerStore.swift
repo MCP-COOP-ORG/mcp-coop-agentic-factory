@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/PromptComposerStore.swift
 // ROLE: Изолированный реактивный стор ввода промпта, автодополнения / и @, вложений и голосовой диктовки.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и любые мутации ChatSessionStore при печати текста.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

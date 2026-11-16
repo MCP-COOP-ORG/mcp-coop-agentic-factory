@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/FileAndSearchToolExecutorsTests.swift
 // ROLE: Модульные тесты файловых и поисковых исполнителей (read_file, write_file, edit_file, search_codebase) и Read-Cache.
 // BOUNDARIES: Работает исключительно во временной изолированной директории без внешних процессов и UI.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import Domain
 @testable import EngineRuntime

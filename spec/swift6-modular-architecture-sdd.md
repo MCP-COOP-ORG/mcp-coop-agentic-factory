@@ -1,10 +1,10 @@
 # SDD Спецификация: Модульная архитектура Swift 6, декомпозиция ядра и слотовый UI-каркас (`AgenticFactoryKit`)
 
 > **Документ:** Architecture & Refactoring Specification (SDD)
-> **Проект:** `MCP Coop: Agentic Factory - AI Workflows & Harness Wizard`
-> **Целевой стек:** macOS 26/27+, Xcode 27.1+, Swift 6.2–6.4 (`SwiftLanguageMode.v6`), Swift Package Manager (Single Multi-Target Package)
-> **Статус:** `Active — Фазы 0, 1 и 2 завершены, готовность к Фазе 3`
-> **Дата:** `2026-11-12` (обновлено `2026-11-15`)
+> **Продукт и бренд:** **`MCP COOP`** (`MCP COOP.app`, Bundle ID `org.mcp-coop-1.mcp-coop`; технические имена схемы/пакета `AgenticFactoryApp` и `AgenticFactoryKit` неизменны)
+> **Целевой стек:** macOS 26+, Xcode 27.1+, Swift 6.2–6.4 (`SwiftLanguageMode.v6`), Swift Package Manager (Single Multi-Target Package: `17` модулей + `10` тест-таргетов)
+> **Статус:** `Active — Фазы 0–4 и Principal-рефакторинг завершены (275/275 тестов, 0 audit issues); впереди UI-редизайн/стабилизация и финальная Фаза 5 (Cutover)`
+> **Дата:** `2026-11-12` (обновлено `2026-11-16`)
 
 ---
 
@@ -59,7 +59,7 @@
 
 ```mermaid
 flowchart TD
-    App["App (Thin macOS Shell & DI Bootstrapper)"]
+    App["App (Thin macOS Entry: ~67 строк на весь таргет)"] --> AC["AppComposition (DI Graph, Live Ports, WorkbenchRootView, ModalHost)"]
 
     subgraph Features["4. Виджеты-фичи (@MainActor, SwiftUI + точечный AppKit)"]
         FProj["FeatureProjects"]
@@ -72,14 +72,14 @@ flowchart TD
     end
 
     subgraph SharedUI["3. Общий UI и Стейт (@MainActor)"]
-        DS["DesignSystem (Tokens, Primitives, WorkbenchShell, Localization)"]
-        PS["PresentationState (@Observable Stores & ModalRouter)"]
+        DS["DesignSystem (Tokens, Primitives, Patterns, WorkbenchShell, Localization)"]
+        PS["PresentationState (8 @Observable Stores & ModalRouter)"]
     end
 
     subgraph Engine["2. Фоновое ядро / Headless Engine (nonisolated, 0% SwiftUI)"]
         ERun["EngineRuntime (+ MCP SDK)"]
         ECtx["EngineContext (AST & Graph Scanner)"]
-        ESbx["EngineSandbox (Seatbelt, Micro-VM, Git, JSONL)"]
+        ESbx["EngineSandbox (Seatbelt, Micro-VM, Browser, Git, JSONL)"]
         Plat["PlatformServices (Speech, Finder/IDE, Keychain)"]
         SHar["SystemHarness (Bundled Prompts & Topologies)"]
     end
@@ -89,9 +89,9 @@ flowchart TD
         CFnd["CommonFoundation (Mutex, Crypto, Extensions, Formatters)"]
     end
 
-    App --> Features
-    App --> SharedUI
-    App --> Engine
+    AC --> Features
+    AC --> SharedUI
+    AC --> Engine
 
     FProj & FOrch & FChat & FTerm & FSC & FDiag & FSet --> DS
     FProj & FOrch & FChat & FTerm & FSC & FDiag & FSet --> PS
@@ -118,16 +118,15 @@ flowchart TD
 ```text
 agentic-factory.xcodeproj                        # Проект Xcode 27+ (macOS-only, Swift 6.0, Buildable Folders)
 │
-├── App/                                         # [Target: App] Ультра-тонкая оболочка (@MainActor, ~150 строк на весь таргет)
+├── App/                                         # [Target: AgenticFactoryApp] Ультра-тонкая оболочка (~67 строк кода, собирает MCP COOP.app)
 │   ├── Entry/
-│   │   ├── AgenticFactoryApp.swift              # @main, WindowGroup, Settings scene, Menu Bar Commands
-│   │   ├── AppRootView.swift                    # Чистая сборка WorkbenchShell из виджетов (~35 строк, 0 колбэков)
-│   │   └── AppModalHostModifier.swift           # Единая точка показа модалок через ModalRouter (.sheet(item:))
+│   │   ├── AgenticFactoryApp.swift              # @main, WindowGroup (1200×760), точка входа приложения
+│   │   └── AppRootView.swift                    # Монтирование WorkbenchRootView из AppComposition (30 строк, 0 колбэков)
 │   ├── Composition/
-│   │   └── AppBootstrapper.swift                # DI Composition Root: связывает живой EngineRuntime с PresentationState
+│   │   └── AppBootstrapper.swift                # Тонкий делегат инициализации AppEnvironmentContainer (13 строк)
 │   └── Resources/
 │       ├── Assets.xcassets                      # AppIcon и системный AccentColor
-│       ├── Info.plist                           # Метаданные бандла macOS
+│       ├── Info.plist                           # Метаданные бандла MCP COOP (org.mcp-coop-1.mcp-coop)
 │       └── agentic-factory.entitlements         # Hardened Runtime, Virtualization, Audio Input
 │
 ├── Packages/
@@ -183,42 +182,47 @@ agentic-factory.xcodeproj                        # Проект Xcode 27+ (macOS
 │       │   │   └── Harness/                     # Сканер локальных/глобальных правил и скиллов, хуки, `/` и `@` движки
 │       │   │
 │       │   │  ══ 3. МОСТ СОСТОЯНИЯ И ЕДИНАЯ ДИЗАЙН-СИСТЕМА (Swift 6, @MainActor) ══
-│       │   ├── PresentationState/               # [Target] @Observable сторы для @Environment (зависит только от Domain)
-│       │   │   ├── ProjectsStore.swift          # Состояние проектов, списка чатов, пинов, архивов и поиска
-│       │   │   ├── ChatSessionStore.swift       # Активный диалог, стриминг, чекпоинты Undo, ввод, `/` и `@` стейт
-│       │   │   ├── OrchestrationStore.swift     # Состояние пайплайна, субагентов, моделей, харнесса, графа и телеметрии
-│       │   │   ├── SourceControlStore.swift     # Дерево изменённых файлов, ветка/worktree, коммиты и Shadow Delta
+│       │   ├── PresentationState/               # [Target] 8 @Observable сторов для @Environment (зависит только от Domain)
+│       │   │   ├── ProjectsStore.swift          # Проекты, чаты, пины, архивы, поиск и отсортированные проекции
+│       │   │   ├── ChatSessionStore.swift       # Активный диалог, стриминг, чекпоинты Undo, карточки /grill-me и /learn
+│       │   │   ├── PromptComposerStore.swift    # Изолированный ввод промпта (нажатия клавиш не перерисовывают ленту чата!)
+│       │   │   ├── OrchestrationStore.swift     # Пайплайн, субагентов, моделей, харнесса, граф .context/ и телеметрия
+│       │   │   ├── SourceControlStore.swift     # Изменённые файлы Git, ветка/Worktree, коммиты и Shadow Delta
 │       │   │   ├── DiagnosticsStore.swift       # Поток логов, карантинные артефакты и сессия браузера субагента
-│       │   │   ├── SettingsStore.swift          # Настройки профиля, каталог моделей и коннекторов
-│       │   │   └── ModalRouter.swift            # Единый стейт-роутер модальных окон и глобальных алертов
+│       │   │   ├── SettingsStore.swift          # Настройки профиля, каталог моделей и MCP-коннекторов
+│       │   │   ├── ModalRouter.swift            # Единый роутер модальных окон, баннеров и FIFO-очереди эскалаций
+│       │   │   └── WorkbenchStateContainer.swift # Агрегатор всех сторов и моков .previewMock()
 │       │   │
 │       │   ├── DesignSystem/                    # [Target] UI-конструктор (90% SwiftUI + 10% AppKit капсулы)
-│       │   │   ├── Tokens/                      # Палитры тем, типографика, сетка отступов/радиусов, анимации, иконки
-│       │   │   ├── Localization/                # Resources/Localizable.xcstrings (Bundle.module), AppStrings, LanguageManager
-│       │   │   ├── Accessibility/               # AppAccessibilityIDs, AppShortcuts и ключи FocusedValues
-│       │   │   ├── Primitives/                  # 12–15 атомов на .plain-стилях (DSButton, DSChip, DSInput, DSCard...)
-│       │   │   ├── Patterns/                    # Составные молекулы (DSTreeRow, DSInfoTile, DSBanner, DSPopover, DSTabs)
-│       │   │   ├── Shell/                       # Каркасы раскладки окна: WorkbenchShell, SplitSlot, WindowTrafficLights
-│       │   │   ├── AppKitBridges/               # Капсулы NSViewRepresentable (курсоры/ховер, богатый NSTextView инпута)
-│       │   │   └── Gallery/                     # DesignSystemGalleryPreview.swift (#Preview-стенд всех компонентов)
+│       │   │   ├── Tokens/                      # ThemePalette (23 слота), Light/WarmGraphite, ScaleTokens, AppSymbols (+Features)
+│       │   │   ├── Localization/                # Resources/Localizable.xcstrings (Bundle.module, 650 ключей), AppStrings+*, LanguageManager
+│       │   │   ├── Accessibility/               # AppAccessibilityIDs+*, AppShortcuts и ключи FocusedValues
+│       │   │   ├── Primitives/                  # Чистые атомы на .plain-стилях (DSButton, DSChip, DSTextField, DSDivider...)
+│       │   │   ├── Patterns/                    # Молекулы (TabbedCardContainer, DSTreeRow, DSInfoTile, DSBanner, DSPopover, DSModalFrame)
+│       │   │   ├── Shell/                       # Каркас раскладки окна: WorkbenchShell (4 слота), WorkbenchHeaderBar, WorkbenchSidebarTabs
+│       │   │   ├── AppKitBridges/               # Капсулы NSViewRepresentable (курсор/ховер PointerHoverBridge)
+│       │   │   └── Gallery/                     # DesignSystemGalleryView.swift (#Preview-витрина всех компонентов в 2 темах)
 │       │   │
-│       │   │  ══ 4. НЕЗАВИСИМЫЕ ВИДЖЕТЫ-ФИЧИ (Swift 6, @MainActor, сборка из DesignSystem) ══
-│       │   ├── FeatureProjects/                 # [Target] Каталог проектов и чатов (экс-Sidebar, вставляется в любой слот)
-│       │   ├── FeatureOrchestration/            # [Target] Виджеты пайплайна, моделей, субагентов, харнесса и телеметрии
-│       │   ├── FeatureChat/                     # [Target] Лента диалога, тул-аккордеоны, промпт-инпут, палитры `/` и `@`
+│       │   │  ══ 4. НЕЗАВИСИМЫЕ ВИДЖЕТЫ-ФИЧИ И СБОРКА ГРАФА (Swift 6, @MainActor) ══
+│       │   ├── FeatureProjects/                 # [Target] Вкладки проектов и чатов (вставляются в любой слот)
+│       │   ├── FeatureOrchestration/            # [Target] Автономные вкладки Pipeline, Harness, Context, Telemetry
+│       │   ├── FeatureChat/                     # [Target] Лента диалога, тул-аккордеоны, композер промпта, палитры `/` и `@`
 │       │   ├── FeatureTerminal/                 # [Target] Встроенный PTY-терминал (единственный таргет со SwiftTerm)
 │       │   ├── FeatureSourceControl/            # [Target] Изменения Git, Worktree и Diff Viewer (единственный с STTextView)
-│       │   ├── FeatureDiagnostics/              # [Target] Панели логов, артефактов и окно браузера субагента
-│       │   └── FeatureSettings/                 # [Target] Модальное окно настроек приложения и проектов
+│       │   ├── FeatureDiagnostics/              # [Target] Панели логов, артефактов и окно браузера субагента [SA-4]
+│       │   ├── FeatureSettings/                 # [Target] Модалка настроек и редакторы моделей/MCP-коннекторов
+│       │   └── AppComposition/                  # [Target] Единственная узкая public-граница: DI граф, Live*Ports, WorkbenchRootView, ModalHost
 │       │
-│       └── Tests/                               # Моментальные юнит-тесты (Swift Testing, без запуска host .app)
+│       └── Tests/                               # 10 изолированных тест-таргетов (275 тестов Swift Testing, 0 TEST_HOST)
 │           ├── CommonFoundationTests/
 │           ├── DomainTests/
+│           ├── PlatformServicesTests/
 │           ├── EngineSandboxTests/
 │           ├── EngineContextTests/
 │           ├── EngineRuntimeTests/
 │           ├── PresentationStateTests/
 │           ├── DesignSystemTests/
+│           ├── AppCompositionTests/
 │           └── FeaturesTests/
 │
 └── UITests/                                     # [Target: XCUITest] Сквозные UI-тесты поверх собранного .app
@@ -282,7 +286,8 @@ let package = Package(
                 "SystemHarness", "PlatformServices", "EngineSandbox", "EngineContext", "EngineRuntime",
                 "PresentationState", "DesignSystem",
                 "FeatureProjects", "FeatureOrchestration", "FeatureChat",
-                "FeatureTerminal", "FeatureSourceControl", "FeatureDiagnostics", "FeatureSettings"
+                "FeatureTerminal", "FeatureSourceControl", "FeatureDiagnostics", "FeatureSettings",
+                "AppComposition"
             ]
         )
     ],
@@ -351,14 +356,29 @@ let package = Package(
         ),
         .target(name: "FeatureDiagnostics", dependencies: ["Domain", "PresentationState", "DesignSystem"], swiftSettings: uiSwiftSettings),
         .target(name: "FeatureSettings", dependencies: ["Domain", "PresentationState", "DesignSystem"], swiftSettings: uiSwiftSettings),
+        .target(
+            name: "AppComposition",
+            dependencies: [
+                "Domain", "CommonFoundation", "SystemHarness", "PlatformServices",
+                "EngineSandbox", "EngineContext", "EngineRuntime",
+                "PresentationState", "DesignSystem",
+                "FeatureProjects", "FeatureOrchestration", "FeatureChat",
+                "FeatureTerminal", "FeatureSourceControl", "FeatureDiagnostics", "FeatureSettings"
+            ],
+            swiftSettings: uiSwiftSettings
+        ),
 
-        // ── 5. БЫСТРЫЕ МОДУЛЬНЫЕ ТЕСТЫ (Swift Testing, без запуска .app) ──
-        .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: headlessSwiftSettings),
+        // ── 5. БЫСТРЫЕ МОДУЛЬНЫЕ ТЕСТЫ (10 тест-таргетов Swift Testing, без запуска .app) ──
+        .testTarget(name: "CommonFoundationTests", dependencies: ["CommonFoundation"], swiftSettings: headlessSwiftSettings),
+        .testTarget(name: "DomainTests", dependencies: ["Domain", "SystemHarness"], swiftSettings: headlessSwiftSettings),
+        .testTarget(name: "PlatformServicesTests", dependencies: ["PlatformServices", "Domain"], swiftSettings: headlessSwiftSettings),
         .testTarget(name: "EngineSandboxTests", dependencies: ["EngineSandbox"], swiftSettings: headlessSwiftSettings),
         .testTarget(name: "EngineContextTests", dependencies: ["EngineContext"], swiftSettings: headlessSwiftSettings),
-        .testTarget(name: "EngineRuntimeTests", dependencies: ["EngineRuntime"], swiftSettings: headlessSwiftSettings),
-        .testTarget(name: "PresentationStateTests", dependencies: ["PresentationState"], swiftSettings: uiSwiftSettings),
-        .testTarget(name: "FeaturesTests", dependencies: ["FeatureProjects", "FeatureOrchestration", "FeatureChat", "FeatureSourceControl", "FeatureDiagnostics", "FeatureSettings"], swiftSettings: uiSwiftSettings)
+        .testTarget(name: "EngineRuntimeTests", dependencies: ["EngineRuntime", "Domain", "EngineSandbox", "EngineContext", "SystemHarness", "CommonFoundation"], swiftSettings: headlessSwiftSettings),
+        .testTarget(name: "PresentationStateTests", dependencies: ["PresentationState", "Domain"], swiftSettings: uiSwiftSettings),
+        .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem", "Domain"], swiftSettings: uiSwiftSettings),
+        .testTarget(name: "AppCompositionTests", dependencies: ["AppComposition", "PresentationState", "DesignSystem", "Domain", "EngineRuntime", "EngineSandbox", "PlatformServices", "EngineContext", "SystemHarness"], swiftSettings: uiSwiftSettings),
+        .testTarget(name: "FeaturesTests", dependencies: ["FeatureProjects", "FeatureOrchestration", "FeatureChat", "FeatureTerminal", "FeatureSourceControl", "FeatureDiagnostics", "FeatureSettings", "AppComposition", "Domain", "PresentationState", "DesignSystem"], swiftSettings: uiSwiftSettings)
     ],
     swiftLanguageModes: [.v6]
 )
@@ -463,24 +483,27 @@ struct AppRootView: View {
   2. В `PresentationState` собраны `8` независимых `@Observable`-сторов (`ModalRouter`, `SettingsStore`, `ProjectsStore`, `ChatSessionStore`, изолированный `PromptComposerStore`, `OrchestrationStore`, `SourceControlStore`, `DiagnosticsStore`) на `Struct Witnesses` (`*ActionPort`) с готовыми `.previewMock` и реестром `WorkbenchStateContainer`.
   3. В новом таргете `AppComposition` внутри `AgenticFactoryKit` сшиты боевые гексагональные адаптеры ко всем фасадам Фазы 2 и `AgentEventBus` (`0` перекрасок `package -> public` в ядре), а параллельная схема `AgenticFactoryApp` выводит живой диагностический `BootstrapSmokeDiagnosticsView` (`248/248` тестов пакета зелёные, `0 warnings`).
 
-### ✅ Фаза 3B. Создание визуальной `DesignSystem`, `WorkbenchShell`, хоста `ModalRouter` и `#Preview` Storybook *(Выполнено, детальная спека: [phase-3b-design-system-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3b-design-system-sdd.md))*
+### ✅ Фаза 3B. Создание визуальной `DesignSystem`, `WorkbenchShell`, хоста `ModalRouter` и `#Preview` Storybook *(Выполнено — `86e19fb`, детальная спека: [phase-3b-design-system-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3b-design-system-sdd.md))*
 - **Что сделано:**
-  1. В `DesignSystem/Tokens/` заложена трёхуровневая система токенов без старого `any ThemePalette` и Бог-файла `ThemeDimensions`: 22-слотовая value-структура `ThemePalette` + `DSTone` и мапперы `Domain`, пресеты `LightTheme` и `WarmGraphiteTheme`, `SystemAppearanceObserver`, единые шкалы `DesignSystemScaleTokens` (`DSSpacing`, `DSRadius`, `DSStroke`, `DSOpacity`, `DSControlMetrics`, `DSTypography`, `DSAnimation`) и реестр `AppSymbols` + `AppSystemDefaults`.
+  1. В `DesignSystem/Tokens/` заложена трёхуровневая система токенов без старого `any ThemePalette` и Бог-файла `ThemeDimensions`: 23-слотовая value-структура `ThemePalette` (включая `modalBackdrop`) + `DSTone` и мапперы `Domain`, пресеты `LightTheme` и `WarmGraphiteTheme`, `SystemAppearanceObserver`, единые шкалы `DesignSystemScaleTokens` (`DSSpacing`, `DSRadius`, `DSStroke`, `DSOpacity`, `DSControlMetrics`, `DSTypography`, `DSAnimation`) и централизованный реестр иконок `AppSymbols` + `AppSymbols+Features` + `AppSystemDefaults`.
   2. Собраны чистые атомы `Primitives/` поверх `.buttonStyle(.plain)` и `.pointingHandCursor()` (`DSButtonPrimitives`, `DSInputAndSelectionPrimitives`, `DSSurfaceAndBadgePrimitives`), составные молекулы `Patterns/` (`TabbedCardContainer`, `DSInfoTile`, `DSTreeRowAndBanner`, `DSPopoverAndModal`) и четырёхслотовый каркас окна `Shell/` (`WorkbenchShell`, `WorkbenchHeaderBar`, `WorkbenchLayoutState`, `WorkbenchSidebarTabs`, `AppBackgroundPatternView`).
   3. Добавлена интерактивная витрина `Gallery/DesignSystemGalleryView.swift` (`#Preview` Light/Warm Graphite + живой режим Showcase) и реактивный модификатор `WorkbenchModalHostModifier` в `AppComposition` поверх `ModalRouter` (`activeBanner`, FIFO `pendingEscalation`, `activeSheet`), все модульные тесты пакета и сборка `MCP COOP.app` проходят с `0 warnings`.
 
-### ⏳ Фаза 4. Сборка новых виджетов `Feature*` в параллельном `App` поверх готовых сторов, адаптеров и `DesignSystem` *(Следующий этап)*
-- **Что делаем:**
-  1. Поверх готовых сторов `PresentationState` (`.previewMock`), боевых адаптеров `AppComposition` и кирпичиков `DesignSystem` собираем `7` независимых смысловых модулей (`FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal` с `SwiftTerm`, `FeatureSourceControl` с `STTextView`, `FeatureDiagnostics`, `FeatureSettings`).
-  2. Подключаем готовые модули `Feature*` в ячейки `WorkbenchShell` и маршруты `WorkbenchModalHostModifier` внутри `AppComposition`, заменяя временный `BootstrapSmokeDiagnosticsView` на боевой корневой экран (и вообще **не трогая** старый 764-строчный `ContentView.swift`).
-- **Критерий готовности фазы:** таргет `AgenticFactoryApp` (`MCP COOP.app`) работает как полнофункциональное приложение на новой модульной архитектуре — старую и новую версии можно открыть на Mac одновременно бок о бок и сверить все рабочие сценарии (после чего визуальный стиль `DesignSystem` может свободно дорабатываться в изолированных файлах `Tokens / Primitives / Patterns`).
+### ✅ Фаза 4 + Principal Audit & Hardening. Сборка всех `7` модулей `Feature*`, `WorkbenchRootView` и чистовая полировка архитектуры *(Выполнено — `6c497d6` + рефакторинг аудита, спеки: [phase-4-features-and-workbench-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-4-features-and-workbench-sdd.md), [architecture-principal-audit-report.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/architecture-principal-audit-report.md))*
+- **Что сделано:**
+  1. Поверх готовых сторов `PresentationState`, боевых адаптеров `AppComposition` и кирпичиков `DesignSystem` собраны все `7` независимых смысловых модулей (`31` файл в `FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal` с изолированным `SwiftTerm`, `FeatureSourceControl` с изолированным `STTextView`, `FeatureDiagnostics`, `FeatureSettings`), а также `16` доменных расширений `AppStrings+*` / `AppAccessibilityIDs+*` (`650` боевых ключей в `Localizable.xcstrings` со 100% EN/RU паритетом).
+  2. Все слоты `WorkbenchShell` подключены в боевом [WorkbenchRootView.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchRootView.swift), все `6` модальных маршрутов подключены в [WorkbenchModalHostModifier.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchModalHostModifier.swift), временный `BootstrapSmokeDiagnosticsView` и заглушечные ключи полностью удалены.
+  3. Проведён сквозной Principal-аудит (`kit-dev-tools.py audit` + `Homebrew PMD CPD`) и полный рефакторинг всех `11` найденных замечаний (`P0`–`P2`): убран `fatalError` из `BundledSystemHarnessDatasetLoader`, ликвидированы кросс-модульные `DRY`-клоны в `Domain` / `EngineContext` / `EngineRuntime` / `EngineSandbox`, все `20` локальных `enum Symbols` из фич консолидированы в единый `AppSymbols` (со 100% проверкой существования иконок через `NSImage(systemSymbolName:)`), сортировки вынесены из `View` в `PresentationState`, очищены все `// CONTEXT:` заголовки.
+- **Фактический статус готовности:** `STATIC AUDIT PASSED: 0 issues` (`27` таргетов, `391` файл), `0` файлов `>= 500` строк, **`275 / 275` unit-тестов зелёные** (`10` тест-таргетов), `xcodebuild -scheme AgenticFactoryApp` — **`BUILD SUCCEEDED`**. Старое (`make run`) и новое (`make run-new`) приложения запускаются параллельно.
 
-### Фаза 5. Атомарное переключение точки входа (`Cutover`) и удаление старого монолита
+### ⏳ Фаза 5. Атомарное переключение точки входа (`Cutover`) и удаление старого монолита *(Единственная оставшаяся фаза миграции)*
+- **Когда запускать:**
+  - **Рекомендуемый порядок:** сначала выполнить запланированный визуальный **UI-редизайн `DesignSystem` / экранов и вычистку живых продуктовых багов** в `MCP COOP.app` (пока старый `agentic-factory` ещё лежит рядом и при необходимости запускается через `make run` для быстрой сверки поведения), и сразу после этого провести финальный `Cutover`. *(Либо запустить Фазу 5 раньше, если запуск старого монолита для сверки больше не требуется.)*
 - **Что делаем:**
-  1. Переключаем основную схему проекта и релизный скрипт `./scripts/install-release.sh` на новый таргет из папки `App/`, а сквозные UI-тесты — на папку `UITests/`.
-  2. Одним чистым коммитом удаляем устаревшие монолитные директории `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и старые таргеты/зависимости из `.xcodeproj`.
-  3. Обновляем пути сканера и узлы архитектурного графа `.context/` под финальную модульную структуру `App/` + `Packages/AgenticFactoryKit/`.
-- **Критерий готовности фазы:** чистая Release-сборка (`make install`), модульные `swift test` и сквозные `UITests` проходят на 100%, в репозитории остаётся только новая модульная архитектура с нулём мёртвого кода.
+  1. Снимаем отладочный флаг `MCP_COOP_DISABLE_KEYCHAIN=1` в схеме Xcode (или оставляем отдельный dev-профиль), переключаем основную схему проекта, `Makefile` (`make run` / `make install`) и релизный скрипт `./scripts/install-release.sh` на новый таргет `MCP COOP` из папки `App/`, а сквозные UI-тесты — на папку `UITests/`.
+  2. Одним чистым коммитом удаляем устаревшие монолитные директории `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и старые таргеты/схемы из `.xcodeproj`.
+  3. Пересобираем узлы архитектурного графа `.context/` под финальную модульную структуру `App/` + `Packages/AgenticFactoryKit/`.
+- **Критерий готовности фазы:** чистая Release-сборка (`make install`), модульные `swift test` (`AgenticFactoryKit`) и сквозные `UITests` проходят на 100%, в репозитории остаётся только новая модульная архитектура с нулём мёртвого легаси-кода.
 
 ---
 

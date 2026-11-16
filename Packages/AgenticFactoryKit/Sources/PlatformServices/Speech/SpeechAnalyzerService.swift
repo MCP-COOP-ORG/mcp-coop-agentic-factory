@@ -1,7 +1,7 @@
 // ABOUTME: PlatformServices/Speech/SpeechAnalyzerService.swift
 // ROLE: Локальный сервис потокового распознавания речи поверх SpeechAnalyzer и DictationTranscriber macOS 26+.
 // BOUNDARIES: Запрещены импорты SwiftUI, обращения к AppStrings и UI-моделям представления.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Модуль PlatformServices (Speech) пакета AgenticFactoryKit.
 
 internal import AppKit
 import AVFoundation

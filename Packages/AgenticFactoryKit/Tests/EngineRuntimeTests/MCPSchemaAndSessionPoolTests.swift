@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/MCPSchemaAndSessionPoolTests.swift
 // ROLE: Модульные тесты каталога пресетов, трансляции схем, Progressive Disclosure, Keychain OAuth, пула сессий и вложений MCP.
 // BOUNDARIES: Изолированные in-memory моки и временные папки без сетевых подключений и без импорта SDK MCP.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

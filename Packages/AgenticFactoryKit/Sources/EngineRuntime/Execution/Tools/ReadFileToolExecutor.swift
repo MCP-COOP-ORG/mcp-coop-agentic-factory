@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/ReadFileToolExecutor.swift
 // ROLE: Исполнитель инструмента read_file с пагинацией строк, защитой границ и ETag-дедупликацией чтения.
 // BOUNDARIES: Без UI/SwiftUI и запуска процессов; чтение ограничено разрешёнными путями WorkspaceAuthority и SKILL.md.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain
@@ -40,9 +40,8 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
         await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let rawPath = try AgentToolArgumentDecoder.requireString(AgentToolTokens.pathParam, in: args)
-            let resolved = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: rawPath,
+            let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
+                in: args,
                 intent: .read,
                 context: context,
                 boundaryValidator: boundaryValidator
@@ -53,7 +52,7 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
                     callID: callID,
                     content: AgentToolArgumentDecoder.formatMissingPathError(
                         prefix: Tokens.fileNotFoundPrefix,
-                        rawPath: rawPath,
+                        rawPath: resolved.rawPath,
                         in: context.workspaceAuthority.rootDirectoryURL
                     )
                 )

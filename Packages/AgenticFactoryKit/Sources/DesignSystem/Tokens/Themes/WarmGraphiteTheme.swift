@@ -55,6 +55,7 @@ package extension ThemePalette {
         borderHover: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.borderHoverOpacity),
         divider: Color(hex: WarmGraphiteTokens.dividerHex),
         cardShadowColor: Color(hex: WarmGraphiteTokens.cardShadowHex),
+        modalBackdrop: Color(hex: WarmGraphiteTokens.cardShadowHex, opacity: DSOpacity.modalBackdrop),
         accentPrimary: Color(hex: WarmGraphiteTokens.accentPrimaryHex),
         accentViolet: Color(hex: WarmGraphiteTokens.accentVioletHex),
         accentTeal: Color(hex: WarmGraphiteTokens.accentTealHex),

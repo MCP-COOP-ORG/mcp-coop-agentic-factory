@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/WriteFileToolExecutor.swift
 // ROLE: Исполнитель инструмента write_file с атомарной записью, защитой канонических путей и инвалидацией Read-Cache.
 // BOUNDARIES: Запрещена мутация защищённых подпутей (.git/hooks, .env, .agents) и выход за пределы WorkspaceAuthority.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox
@@ -37,7 +37,6 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
         await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let rawPath = try AgentToolArgumentDecoder.requireString(AgentToolTokens.pathParam, in: args)
             let content = try AgentToolArgumentDecoder.requireString(
                 AgentToolTokens.contentParam,
                 in: args,
@@ -48,9 +47,8 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
                 in: args,
                 default: true
             )
-
-            let resolved = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: rawPath,
+            let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
+                in: args,
                 intent: .write,
                 context: context,
                 boundaryValidator: boundaryValidator
@@ -58,7 +56,7 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
 
             let fileManager = FileManager.default
             if !overwrite && fileManager.fileExists(atPath: resolved.canonicalURL.path) {
-                return errorResult(callID: callID, content: "\(Tokens.fileAlreadyExistsPrefix)\(rawPath)")
+                return errorResult(callID: callID, content: "\(Tokens.fileAlreadyExistsPrefix)\(resolved.rawPath)")
             }
 
             let parentDirectoryURL = resolved.canonicalURL.deletingLastPathComponent()
@@ -72,7 +70,7 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
                 if let relativePath = resolved.relativeWorkspacePath {
                     readCacheStore?.invalidateFile(sessionID: context.sessionID, relativePath: relativePath)
                 }
-                let displayPath = resolved.relativeWorkspacePath ?? rawPath
+                let displayPath = resolved.relativeWorkspacePath ?? resolved.rawPath
                 let modifiedPaths = resolved.relativeWorkspacePath.map { [$0] } ?? []
 
                 return successResult(
@@ -83,7 +81,7 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
             } catch {
                 return errorResult(
                     callID: callID,
-                    content: "\(Tokens.writeFailedPrefix)\(rawPath)\(Tokens.writeFailedReasonOpen)\(error.localizedDescription)\(Tokens.writeFailedSuffix)"
+                    content: "\(Tokens.writeFailedPrefix)\(resolved.rawPath)\(Tokens.writeFailedReasonOpen)\(error.localizedDescription)\(Tokens.writeFailedSuffix)"
                 )
             }
         }

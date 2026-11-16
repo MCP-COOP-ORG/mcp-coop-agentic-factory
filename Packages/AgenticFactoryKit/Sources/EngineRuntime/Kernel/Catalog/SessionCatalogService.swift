@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Catalog/SessionCatalogService.swift
 // ROLE: Каталог манифестов сессий и детерминированная event-sourced реконструкция (`Replay`) истории из `JSONL`.
 // BOUNDARIES: Без UI/AppStrings, без акторной блокировки активного хода `AgentKernel` и без операций промоушена `Scratch -> Project`.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§3.1 п.7, §4 Слайс 2.6b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox

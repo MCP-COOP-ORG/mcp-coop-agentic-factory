@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor.swift
 // ROLE: Единый исполнитель потокового шага LLM (поверх LLMModelFailoverChainRunner) и атомарного шага инструмента рабочей области с кэшированием Контуров #1–#5.
 // BOUNDARIES: Запрещено дублировать стейт-машину ротации/429-кулдауна LLMModelFailoverChainRunner и добавлять UI-зависимости (@MainActor, AppStrings).
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain

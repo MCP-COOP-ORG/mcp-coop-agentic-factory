@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+WorkspaceAndSettingsDomain.swift
 // ROLE: Локализация базовых доменных перечислений темы, изоляции Git, режимов ввода, вложений, артефактов, логов и внешних IDE.
 // BOUNDARIES: Запрещены экранные лейблы вёрстки и зависимости от слоёв Engine, PlatformServices или PresentationState.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

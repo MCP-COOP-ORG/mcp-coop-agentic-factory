@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandboxTests/MicroVMPoolAndBackendTests.swift
 // ROLE: Модульные тесты MicroVMImageStore, MicroVMGuestFrameCodec, MicroVMStandbyPool и MicroVMSandboxBackend на изолированных моках.
 // BOUNDARIES: Запрещены импорты AppKit/CryptoKit, внешние сетевые вызовы и запуск реальной VZVirtualMachine.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.3)
+// CONTEXT: Тестовый сьют EngineSandboxTests пакета AgenticFactoryKit.
 
 import Darwin
 import Domain
@@ -322,16 +322,11 @@ struct MicroVMPoolAndBackendTests {
     }
 
     private func makeTempDir() throws -> URL {
-        let rawURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(Fixtures.tempPrefix)\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: rawURL, withIntermediateDirectories: true)
-        return rawURL.resolvingSymlinksInPath()
+        try SandboxTestHelpers.makeTempDir(prefix: Fixtures.tempPrefix)
     }
 
     private func posixMode(of url: URL) throws -> Int {
-        let permissionMask = 0o777
-        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
-        return ((attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0) & permissionMask
+        try SandboxTestHelpers.posixMode(of: url)
     }
 
     private func makeSyntheticInstalledImage(in rootURL: URL) throws -> MicroVMInstalledImage {

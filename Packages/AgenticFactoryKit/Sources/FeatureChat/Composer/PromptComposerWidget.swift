@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerWidget.swift
 // ROLE: Корневой виджет композера промпта фиксированной высоты со скроллящимся инпутом, чипами и оверлей-палитрами.
 // BOUNDARIES: Потребляет PromptComposerStore и ChatSessionStore; инжектирует LeadingControlAccessory без связи с FeatureSourceControl.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeatureChat)
+// CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
 import DesignSystem
 package import Domain

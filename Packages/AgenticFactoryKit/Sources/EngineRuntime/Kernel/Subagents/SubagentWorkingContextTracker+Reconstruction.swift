@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentWorkingContextTracker+Reconstruction.swift
 // ROLE: Детерминированная реконструкция жизненного цикла и контекста резидентных саб-агентов из JSONL-журналов сессии.
 // BOUNDARIES: Запрещены зависимости от UI, @MainActor, мутации диска и сетевых вызовов.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget.swift
 // ROLE: Корневой виджет единого общего чата с оркестратором, стримингом, баннерами и рельсой якорей.
 // BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem без бизнес-логики и табов субагентов.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeatureChat)
+// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -259,7 +259,7 @@ package struct ChatTimelineWidget: View {
                             .fill(theme.borderStrong)
                             .frame(width: 6, height: 14)
                             .padding(.horizontal, DSSpacing.xs)
-                            .padding(.vertical, 2)
+                            .padding(.vertical, DSSpacing.xxs)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)

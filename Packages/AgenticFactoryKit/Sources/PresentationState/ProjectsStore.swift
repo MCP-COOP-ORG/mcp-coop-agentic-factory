@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ProjectsStore.swift
 // ROLE: Реактивный каталог зарегистрированных проектов и сессий агента с поиском и группировкой.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, геометрические состояния сплита и файловый I/O.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation
@@ -276,7 +276,83 @@ package final class ProjectsStore {
         }
     }
 
+    // MARK: - Детерминированные проекции для UI-слоя
+
+    /// Возвращает проекты, отфильтрованные по запросу и отсортированные по свежести последней сессии (recent-first).
+    package func sortedProjects(matching query: String) -> [ProjectResourceConfig] {
+        let needle = query.trimmedNonEmpty
+        let latestSessionDateByProject = Dictionary(
+            grouping: sessions.compactMap { session -> (UUID, Date)? in
+                guard let projectID = session.projectID else { return nil }
+                return (projectID, session.updatedAt)
+            },
+            by: \.0
+        ).compactMapValues { pairs in
+            pairs.map(\.1).max()
+        }
+
+        let matching = projects.filter { project in
+            guard let needle else { return true }
+            if project.name.localizedStandardContains(needle)
+                || project.rootDirectoryPath.localizedStandardContains(needle) {
+                return true
+            }
+            return sessions.contains { session in
+                session.projectID == project.id && session.title.localizedStandardContains(needle)
+            }
+        }
+
+        return matching.sorted { lhs, rhs in
+            let lhsDate = latestSessionDateByProject[lhs.id] ?? lhs.updatedAt
+            let rhsDate = latestSessionDateByProject[rhs.id] ?? rhs.updatedAt
+            if lhsDate != rhsDate {
+                return lhsDate > rhsDate
+            }
+            let nameOrder = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+            if nameOrder != .orderedSame {
+                return nameOrder == .orderedAscending
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+
+    /// Возвращает сессии проекта в указанном архивном статусе, отсортированные по убыванию даты обновления.
+    package func sortedProjectSessions(
+        for projectID: UUID,
+        isArchived: Bool,
+        matching query: String
+    ) -> [AgentSessionManifest] {
+        let needle = query.trimmedNonEmpty
+        return sessions
+            .filter { session in
+                guard session.projectID == projectID, session.isArchived == isArchived else {
+                    return false
+                }
+                guard let needle else { return true }
+                return session.title.localizedStandardContains(needle)
+            }
+            .sorted(by: Self.sortUpdatedDescending)
+    }
+
+    /// Возвращает все сессии, отфильтрованные по заголовку и отсортированные по убыванию даты обновления.
+    package func sortedSessions(matching query: String) -> [AgentSessionManifest] {
+        let needle = query.trimmedNonEmpty
+        return sessions
+            .filter { session in
+                guard let needle else { return true }
+                return session.title.localizedStandardContains(needle)
+            }
+            .sorted(by: Self.sortUpdatedDescending)
+    }
+
     // MARK: - Внутренние хелперы фильтрации и сортировки
+
+    private static func sortUpdatedDescending(_ lhs: AgentSessionManifest, _ rhs: AgentSessionManifest) -> Bool {
+        if lhs.updatedAt != rhs.updatedAt {
+            return lhs.updatedAt > rhs.updatedAt
+        }
+        return lhs.sessionID.uuidString < rhs.sessionID.uuidString
+    }
 
     private func upsertProject(_ project: ProjectResourceConfig) {
         if let index = projects.firstIndex(where: { $0.id == project.id }) {

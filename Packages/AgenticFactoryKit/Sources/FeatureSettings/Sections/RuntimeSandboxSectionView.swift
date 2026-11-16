@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Sections/RuntimeSandboxSectionView.swift
 // ROLE: Agent engineering mode, context graph, rate limit, and sandbox routing settings section.
 // BOUNDARIES: Pure SwiftUI view delegating updates to SettingsStore via @Environment.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain

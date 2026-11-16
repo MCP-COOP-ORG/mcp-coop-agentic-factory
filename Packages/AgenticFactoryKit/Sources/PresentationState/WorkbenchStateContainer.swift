@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/WorkbenchStateContainer.swift
 // ROLE: Корневой @Observable реестр всех восьми независимых реактивных сторов рабочего пространства.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и хранение бизнес-состояния в обход дочерних сторов.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 import Observation
 

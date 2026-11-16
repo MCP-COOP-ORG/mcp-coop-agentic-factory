@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandboxTests/HardenedBrowserSandboxTests.swift
 // ROLE: Модульные тесты HardenedWebViewSessionController, BrowserSplitHorizonPolicy, IsolatedDOMSnapshotBridge, QuarantinedWebDownloadHandler и BrowserSessionRegistry.
 // BOUNDARIES: Запрещены внешние сетевые вызовы, модальные окна и модификация боевого профиля ~/.mcp-coop.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.3)
+// CONTEXT: Тестовый сьют EngineSandboxTests пакета AgenticFactoryKit.
 
 import Domain
 @testable import EngineSandbox
@@ -330,16 +330,11 @@ struct HardenedBrowserSandboxTests {
     // MARK: - Helpers
 
     private func makeTempDir() throws -> URL {
-        let rawURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(Fixtures.tempPrefix)\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: rawURL, withIntermediateDirectories: true)
-        return rawURL.resolvingSymlinksInPath()
+        try SandboxTestHelpers.makeTempDir(prefix: Fixtures.tempPrefix)
     }
 
     private func posixMode(of url: URL) throws -> Int {
-        let permissionMask = 0o777
-        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
-        return ((attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0) & permissionMask
+        try SandboxTestHelpers.posixMode(of: url)
     }
 }
 

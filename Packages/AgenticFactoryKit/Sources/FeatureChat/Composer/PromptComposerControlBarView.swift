@@ -1,17 +1,13 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerControlBarView.swift
 // ROLE: Нижняя панель управления композера промпта (вложения, слот ветки/worktree, права, диктовка и Send/Stop).
 // BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem; не импортирует FeatureSourceControl или SourceControlStore.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeatureChat)
+// CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 import SwiftUI
 
-private enum ControlBarSymbols {
-    static let paperclip = "paperclip"
-    static let photo = "photo"
-}
 
 struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
     let languageManager: LanguageManager
@@ -44,7 +40,7 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
 
     private var attachmentButton: some View {
         DSIconButton(
-            systemImage: ControlBarSymbols.paperclip,
+            systemImage: AppSymbols.paperclip,
             tooltip: AppStrings.PromptComposer.addContextTooltip(manager: languageManager),
             variant: .ghost,
             size: .compact,
@@ -69,7 +65,7 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
 
                     DSPopoverOptionRow(
                         title: AppStrings.PromptComposer.addContextImages(manager: languageManager),
-                        systemImage: ControlBarSymbols.photo,
+                        systemImage: AppSymbols.photo,
                         accessibilityID: AppAccessibilityIDs.PromptComposer.addContextImages
                     ) {
                         showAttachmentPopover = false

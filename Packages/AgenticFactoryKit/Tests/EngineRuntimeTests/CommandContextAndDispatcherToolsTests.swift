@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/CommandContextAndDispatcherToolsTests.swift
 // ROLE: Модульные тесты run_command, query_context, delegate_subagent, браузерных исполнителей и AgentToolDispatcher.
 // BOUNDARIES: Без реальных WKWebView, внешних процессов или UI-диалогов; все системные контуры замокированы.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

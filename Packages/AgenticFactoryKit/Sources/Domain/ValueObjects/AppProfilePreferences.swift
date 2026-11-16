@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AppProfilePreferences.swift
 // ROLE: Доменные перечисления визуальной темы (AppThemeMode) и языка интерфейса (AppLanguageCode) профиля пользователя.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit, локализованные заголовки AppStrings и обращения к UserDefaults.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
 
 private enum AppProfilePreferenceTokens {
     static let systemRawValue = "system"

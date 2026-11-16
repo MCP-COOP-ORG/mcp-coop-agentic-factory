@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/KernelRuntimeTestSupport.swift
 // ROLE: Переиспользуемые изолированные фикстуры и потокобезопасные in-memory моки для тестов ядра, саб-агентов и фасадов оркестрации.
 // BOUNDARIES: Без сетевых запросов и без GUI; временные папки гарантированно изолированы от пользовательского окружения.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

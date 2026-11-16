@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentOrchestrationService.swift
 // ROLE: Фоновый сервис автономного исполнения резидентных саб-агентов (Loop Pipeline, фильтрация прав, область видимости .context/ и гранулярный Stop).
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI и AppStrings; взаимодействие с UI строго через асинхронный SubagentRuntimeUIBridge.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 package import EngineSandbox

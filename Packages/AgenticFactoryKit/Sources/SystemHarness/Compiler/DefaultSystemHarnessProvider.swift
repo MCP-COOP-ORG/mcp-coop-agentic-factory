@@ -15,10 +15,14 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
     private let customGraphsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol]
 
     package init(
-        snapshot: SystemHarnessDatasetSnapshot = BundledSystemHarnessDatasetLoader.loadDefaultSnapshot(),
+        snapshot: SystemHarnessDatasetSnapshot? = nil,
         customBlueprintsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol] = [:]
     ) {
-        self.snapshot = snapshot
+        if let snapshot {
+            self.snapshot = snapshot
+        } else {
+            self.snapshot = (try? BundledSystemHarnessDatasetLoader.loadDefaultSnapshot()) ?? .emptyFallback
+        }
         self.customGraphsByActor = customBlueprintsByActor
     }
 

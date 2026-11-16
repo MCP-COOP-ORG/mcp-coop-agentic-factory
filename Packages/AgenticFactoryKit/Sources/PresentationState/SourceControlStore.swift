@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/SourceControlStore.swift
 // ROLE: Реактивный @Observable стор изменений рабочего дерева Git, мультифайловых диффов и Shadow dry-run.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и выполнение команд оболочки вне SourceControlActionPort.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

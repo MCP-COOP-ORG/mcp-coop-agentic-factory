@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/DecisionsWireResponseCodec.swift
 // ROLE: Детерминированное декодирование калиброванных ответов noul/choice/score и метрик Decisions API (outputTokens == 0).
 // BOUNDARIES: Запрещены формирование запросов, сетевой I/O и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.5)
+// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Permissions/StatelessCommandSafetyClassifier.swift
 // ROLE: Безконтекстный классификатор безопасности shell-команд через негенеративный Decisions API [DEC] (защита от OWASP ASI01).
 // BOUNDARIES: Запрещена передача истории чата и выводов прошлых тулов; запрещены MainActor и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.5)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

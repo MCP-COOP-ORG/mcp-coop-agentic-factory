@@ -1,7 +1,7 @@
 // ABOUTME: PlatformServicesTests/DomainBridgeAndKeychainTests.swift
 // ROLE: Модульные тесты мостовой дельты Domain (AppThemeMode, AppLanguageCode, RuntimeDiagnosticCode, AppProfileStoring) и MacOSKeychainService.
 // BOUNDARIES: Запрещены обращения к реальным пользовательским ключам в системном Keychain и модальные диалоги macOS.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Тестовый сьют PlatformServicesTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

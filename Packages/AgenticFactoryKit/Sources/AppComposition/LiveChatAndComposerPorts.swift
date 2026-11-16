@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveChatAndComposerPorts.swift
 // ROLE: Боевые адаптеры ChatSessionActionPort и PromptComposerActionPort поверх AgentKernel и RuntimeTurnOrchestrator.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые мутации состояния вне @MainActor.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain

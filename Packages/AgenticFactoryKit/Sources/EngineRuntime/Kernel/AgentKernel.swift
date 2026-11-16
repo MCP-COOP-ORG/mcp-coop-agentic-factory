@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/AgentKernel.swift
 // ROLE: Центральный актор headless-ядра рантайма: конечный автомат состояний, активация сессий, контур хуков и реестр манифестов.
 // BOUNDARIES: Запрещены @MainActor, SwiftUI, AppKit, @Observable и AppStrings; диагностика строго через RuntimeDiagnosticCode.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 package import EngineSandbox

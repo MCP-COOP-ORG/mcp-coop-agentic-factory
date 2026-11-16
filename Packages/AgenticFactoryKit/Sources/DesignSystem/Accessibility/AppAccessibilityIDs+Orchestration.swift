@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Orchestration.swift
 // ROLE: Canonical accessibility identifiers for FeatureOrchestration widgets.
 // BOUNDARIES: Uses AppAccessibilityIDs.scopedID exclusively; no manual string concatenation outside scopedID.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 6, DesignSystem/Accessibility)
+// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
 
 import Foundation
 

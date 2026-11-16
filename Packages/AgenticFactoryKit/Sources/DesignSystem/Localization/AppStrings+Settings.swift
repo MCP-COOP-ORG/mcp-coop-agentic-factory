@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Settings.swift
 // ROLE: Typed localization wrappers for settings modal, model editor, and MCP connector editor.
 // BOUNDARIES: Wraps catalog keys via AppStrings.tr without business logic or store dependencies.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package extension AppStrings {
     enum Settings {

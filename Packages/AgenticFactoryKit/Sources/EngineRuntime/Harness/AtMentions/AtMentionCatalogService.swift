@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/AtMentions/AtMentionCatalogService.swift
 // ROLE: Сборка живого каталога `@`-меншенов по 7 контурам фабрики с честной адаптацией `Scratch` и A/B режимов графа.
 // BOUNDARIES: Без UI-компонентов и без чтения содержимого файлов (только метаданные обхода и входных снимков).
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox

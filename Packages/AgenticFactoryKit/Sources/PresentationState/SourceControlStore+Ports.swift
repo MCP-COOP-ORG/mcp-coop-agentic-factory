@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/SourceControlStore+Ports.swift
 // ROLE: Снимок рабочего дерева Git и Struct Witness порт действий SourceControlActionPort.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и вызовы системного git напрямую.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

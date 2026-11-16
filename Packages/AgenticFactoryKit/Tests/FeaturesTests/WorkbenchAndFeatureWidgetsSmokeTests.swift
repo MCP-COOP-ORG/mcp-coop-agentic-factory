@@ -1,7 +1,7 @@
 // ABOUTME: FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift
 // ROLE: Дымовые тесты сборки всех 7 виджетов-фич, 6 модальных окон и корневого WorkbenchRootView.
 // BOUNDARIES: Проверяет инициализацию и композицию UI-слоя поверх previewMock и изолированного AppEnvironmentContainer.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeaturesTests)
+// CONTEXT: Тестовый сьют FeaturesTests пакета AgenticFactoryKit.
 
 @testable import AppComposition
 import AppKit
@@ -109,6 +109,22 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
 
         #expect(!container.isBootstrapped)
         #expect(AppAccessibilityIDs.Shell.workbenchRoot == "af.shell.workbenchRoot")
+    }
+
+    @Test("Reactive store projections for FeatureProjects, FeatureOrchestration, and FeatureDiagnostics remain consistent")
+    func reactiveStoreProjectionsForWidgets() {
+        let state = WorkbenchStateContainer.previewMock()
+
+        let sortedProjects = state.projects.sortedProjects(matching: "")
+        #expect(!sortedProjects.isEmpty)
+
+        let sortedMCP = state.orchestration.sortedMCPSnapshots
+        let titles = sortedMCP.map(\.serverTitle)
+        let expectedTitles = titles.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        #expect(titles == expectedTitles)
+
+        state.diagnostics.selectedLevelFilter = .error
+        #expect(state.diagnostics.filteredLogs.allSatisfy { $0.level == .error })
     }
 
     private func renderInHost(_ view: some View, state: WorkbenchStateContainer) {

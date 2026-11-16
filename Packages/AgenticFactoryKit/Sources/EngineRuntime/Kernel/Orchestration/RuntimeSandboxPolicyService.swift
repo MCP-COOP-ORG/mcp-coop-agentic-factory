@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Orchestration/RuntimeSandboxPolicyService.swift
 // ROLE: Чистый nonisolated фасад политик песочницы, сетевого прокси, правил разрешений, Shadow CoW, Micro-VM, Browser и Git/Revert.
 // BOUNDARIES: Запрещены @MainActor на типе, @Observable, SwiftUI и AppStrings; диагностика строго через RuntimeDiagnosticCode.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain

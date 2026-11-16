@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SlashCommandExecutionGate.swift
 // ROLE: Рантайм-перехватчик мутирующих инструментов в режиме `Sticky Read-Only` и масштабирование бюджета итераций `/goal`.
 // BOUNDARIES: Без мутации списка `tools` в запросе к LLM (сохранение серверного префиксного KV-кэша) и без UI.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
 package import Domain
 import SystemHarness

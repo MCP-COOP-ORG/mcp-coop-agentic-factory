@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/AgentToolDispatcher.swift
 // ROLE: Реестр и диспетчер инструментов кодинг-агента с гейтами PreToolUse/PostToolUse и диагностическим логированием.
 // BOUNDARIES: Не содержит прямого I/O и UI-логики; маршрутизирует вызовы в AgentToolExecuting и MCPToolCallExecutor.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 package import EngineSandbox

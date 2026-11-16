@@ -57,10 +57,12 @@ nonisolated package enum DSControlMetrics {
     package static let modalDefaultWidth: CGFloat = 560
     package static let modalMinHeight: CGFloat = 220
     package static let popoverDefaultWidth: CGFloat = 260
+    package static let codeLineHeight: CGFloat = 20
 }
 
 /// Семантические стили типографики дизайн-системы.
 package enum DSTypography {
+    package static let codeFontSize: CGFloat = 12
     package static let pageTitle: Font = .title3.weight(.semibold)
     package static let sectionTitle: Font = .headline
     package static let cardTitle: Font = .subheadline.weight(.semibold)

@@ -254,4 +254,17 @@ package struct SystemHarnessDatasetSnapshot: Sendable, Equatable {
         self.builtInSlashCommands = builtInSlashCommands
         self.slashCommandTemplatesByKind = slashCommandTemplatesByKind
     }
+
+    /// Безопасный пустой снимок для fallback-инициализации при недоступности ресурсов бандла.
+    package static let emptyFallback = SystemHarnessDatasetSnapshot(
+        orchestratorSystemPrompt: SystemHarnessTokens.emptyString,
+        subagentPromptTemplate: SystemHarnessTokens.emptyString,
+        orchestratorDescription: SystemHarnessTokens.emptyString,
+        subagentDescription: SystemHarnessTokens.emptyString,
+        toolUseGuidelines: SystemHarnessTokens.emptyString,
+        skillsIntroInstruction: SystemHarnessTokens.emptyString,
+        maxReActIterationsReachedNotice: SystemHarnessTokens.emptyString,
+        toolDefinitionsByKind: [:],
+        commandSummariesByKind: [:]
+    )
 }

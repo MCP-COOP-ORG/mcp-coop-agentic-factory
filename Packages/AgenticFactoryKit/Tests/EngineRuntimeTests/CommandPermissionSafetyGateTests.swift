@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/CommandPermissionSafetyGateTests.swift
 // ROLE: Модульные тесты StatelessCommandSafetyClassifier и CommandPermissionExecutionGate во всех режимах безопасности и инъекциях.
 // BOUNDARIES: Запрещены запуск реальных подпроцессов, системные диалоги и сетевые обращения.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Slice 2.5 — Stateless Command Safety Classifier & Execution Gate)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

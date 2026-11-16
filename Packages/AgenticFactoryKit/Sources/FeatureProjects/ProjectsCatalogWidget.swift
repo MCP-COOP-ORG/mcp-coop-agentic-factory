@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/ProjectsCatalogWidget.swift
 // ROLE: Position-independent workbench widget hosting the Projects and Conversations tabs.
 // BOUNDARIES: Pure SwiftUI view reading ProjectsStore via @Environment; zero business logic or I/O.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureProjects пакета AgenticFactoryKit.
 
 package import DesignSystem
 package import SwiftUI

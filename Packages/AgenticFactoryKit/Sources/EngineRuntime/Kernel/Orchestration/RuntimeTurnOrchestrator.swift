@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Orchestration/RuntimeTurnOrchestrator.swift
 // ROLE: Чистый nonisolated фасад сборки и исполнения полного конвейера хода вокруг AgentKernel, кэшей, прав, решений и отряда саб-агентов.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI, AppStrings и UI-колбэки вида onXDidChange.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 package import EngineSandbox

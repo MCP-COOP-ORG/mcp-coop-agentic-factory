@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveLoopForemanEvaluator.swift
 // ROLE: Единый Sendable-гейт прерывания регрессионных циклов ошибок (Foreman) поверх Decisions API для Graph [EXC] и Loop.
 // BOUNDARIES: Запрещено добавлять генеративные текстовые запросы, прямое изменение истории чата или UI-зависимости (@MainActor, AppStrings).
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

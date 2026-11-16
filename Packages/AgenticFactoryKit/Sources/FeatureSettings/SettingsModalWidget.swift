@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/SettingsModalWidget.swift
 // ROLE: Root modal widget for application preferences, runtime/sandbox policies, and LLM models.
 // BOUNDARIES: Pure SwiftUI view reading SettingsStore and ModalRouter via @Environment.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureSettings пакета AgenticFactoryKit.
 
 package import SwiftUI
 import DesignSystem
@@ -13,11 +13,6 @@ package struct SettingsModalWidget: View {
         static let contentMaxHeight: CGFloat = 480
     }
 
-    private enum Symbols {
-        static let sliders = "slider.horizontal.3"
-        static let shield = "shield.lefthalf.filled"
-        static let cpu = "cpu"
-    }
 
     private enum SectionTab: String, CaseIterable, Identifiable, Sendable {
         case general
@@ -44,19 +39,19 @@ package struct SettingsModalWidget: View {
             DSSegmentItem(
                 id: .general,
                 title: AppStrings.Settings.generalTabTitle(manager: languageManager),
-                systemImage: Symbols.sliders,
+                systemImage: AppSymbols.sliders,
                 accessibilityID: AppAccessibilityIDs.Settings.generalTab
             ),
             DSSegmentItem(
                 id: .runtime,
                 title: AppStrings.Settings.runtimeTabTitle(manager: languageManager),
-                systemImage: Symbols.shield,
+                systemImage: AppSymbols.shieldHalf,
                 accessibilityID: AppAccessibilityIDs.Settings.runtimeTab
             ),
             DSSegmentItem(
                 id: .models,
                 title: AppStrings.Settings.modelsTabTitle(manager: languageManager),
-                systemImage: Symbols.cpu,
+                systemImage: AppSymbols.cpu,
                 accessibilityID: AppAccessibilityIDs.Settings.modelsTab
             )
         ]

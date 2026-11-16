@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts.swift
 // ROLE: Боевые адаптеры OrchestrationActionPort, SourceControlActionPort и DiagnosticsActionPort поверх сервисов Фаз 1–2.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые вызовы UI вне реактивных сторов.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
 import Domain
 import EngineContext

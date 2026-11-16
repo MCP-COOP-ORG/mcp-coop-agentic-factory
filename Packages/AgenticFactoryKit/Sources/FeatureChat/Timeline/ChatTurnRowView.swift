@@ -1,16 +1,13 @@
 // ABOUTME: FeatureChat/Timeline/ChatTurnRowView.swift
 // ROLE: Изолированная строка хода пользователя или оркестратора с блоками кода, чекпоинтом Undo и компакцией.
 // BOUNDARIES: Equatable-вьюха без бизнес-логики; точечный internal import AppKit только для NSPasteboard.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeatureChat)
+// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
 internal import AppKit
 import DesignSystem
 import Domain
 import SwiftUI
 
-private enum TurnRowSymbols {
-    static let copy = "doc.on.doc"
-}
 
 struct ChatTurnRowView: View, Equatable {
     let message: ConversationMessage
@@ -204,7 +201,7 @@ struct ChatTurnRowView: View, Equatable {
                     .foregroundStyle(theme.textMuted)
                 Spacer()
                 DSIconButton(
-                    systemImage: isCopied ? AppSymbols.checkmark : TurnRowSymbols.copy,
+                    systemImage: isCopied ? AppSymbols.checkmark : AppSymbols.copy,
                     tooltip: isCopied
                         ? AppStrings.Chat.copiedTooltip(manager: languageManager)
                         : AppStrings.Chat.copyCodeTooltip(manager: languageManager),
@@ -250,7 +247,7 @@ struct ChatTurnRowView: View, Equatable {
             }
 
             DSIconButton(
-                systemImage: copiedMessage ? AppSymbols.checkmark : TurnRowSymbols.copy,
+                systemImage: copiedMessage ? AppSymbols.checkmark : AppSymbols.copy,
                 tooltip: copiedMessage
                     ? AppStrings.Chat.copiedTooltip(manager: languageManager)
                     : AppStrings.Chat.copyTooltip(manager: languageManager),

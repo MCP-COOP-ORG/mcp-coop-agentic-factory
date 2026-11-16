@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/LLMToolAndDecisionsWireCodecsTests.swift
 // ROLE: Модульные тесты сериализации/парсинга кодеков OpenAI, Anthropic, Decisions API, кэш-политик и HTTP-ошибок LLM.
 // BOUNDARIES: Запрещены реальные сетевые запросы и обращения к внешним API; тестируются детерминированные байтовые контракты.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Slice 2.5 — LLM Wire Codecs & Error Mapping)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

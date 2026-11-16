@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Editors/ModelAndMCPEditorModals.swift
 // ROLE: Modal editor widgets for LLMModelDescriptor and HarnessMCPServerDescriptor routes.
 // BOUNDARIES: Pure SwiftUI forms inside DSModalFrame; delegates persistence to SettingsStore and OrchestrationStore.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureSettings (Editors) пакета AgenticFactoryKit.
 
 package import Domain
 package import SwiftUI
@@ -138,7 +138,14 @@ package struct ModelEditorModalWidget: View {
                 }
             },
             footer: {
-                HStack(spacing: DSSpacing.sm) {
+                EditorModalFooter(
+                    cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
+                    saveTitle: AppStrings.Settings.modelsSaveButton(manager: languageManager),
+                    saveAccessibilityID: AppAccessibilityIDs.Settings.modelSaveButton,
+                    isSaveDisabled: !canSave,
+                    onCancel: { modalRouter.dismissSheet() },
+                    onSave: { saveModel() }
+                ) {
                     if let existingModel, hasConfiguredKey {
                         DSButton(
                             title: AppStrings.Settings.removeAPIKeyButton(manager: languageManager),
@@ -149,38 +156,13 @@ package struct ModelEditorModalWidget: View {
                             Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
                         }
                     }
-
-                    Spacer()
-
-                    DSButton(
-                        title: AppStrings.Settings.cancelButton(manager: languageManager),
-                        variant: .ghost,
-                        size: .regular
-                    ) {
-                        modalRouter.dismissSheet()
-                    }
-
-                    DSButton(
-                        title: AppStrings.Settings.modelsSaveButton(manager: languageManager),
-                        variant: .primary,
-                        size: .regular,
-                        isDisabled: !canSave,
-                        accessibilityID: AppAccessibilityIDs.Settings.modelSaveButton
-                    ) {
-                        saveModel()
-                    }
                 }
             }
         )
     }
 
     private func fieldRow<Field: View>(label: String, @ViewBuilder field: () -> Field) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            Text(label)
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-            field()
-        }
+        EditorFieldRow(label: label, content: field())
     }
 
     private func saveModel() {
@@ -358,38 +340,22 @@ package struct MCPConnectorEditorModalWidget: View {
                 }
             },
             footer: {
-                HStack(spacing: DSSpacing.sm) {
-                    Spacer()
-
-                    DSButton(
-                        title: AppStrings.Settings.cancelButton(manager: languageManager),
-                        variant: .ghost,
-                        size: .regular
-                    ) {
-                        modalRouter.dismissSheet()
-                    }
-
-                    DSButton(
-                        title: AppStrings.Settings.connectorSaveButton(manager: languageManager),
-                        variant: .primary,
-                        size: .regular,
-                        isDisabled: !canSave,
-                        accessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton
-                    ) {
-                        saveConnector()
-                    }
+                EditorModalFooter(
+                    cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
+                    saveTitle: AppStrings.Settings.connectorSaveButton(manager: languageManager),
+                    saveAccessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton,
+                    isSaveDisabled: !canSave,
+                    onCancel: { modalRouter.dismissSheet() },
+                    onSave: { saveConnector() }
+                ) {
+                    EmptyView()
                 }
             }
         )
     }
 
     private func fieldRow<Field: View>(label: String, @ViewBuilder field: () -> Field) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            Text(label)
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-            field()
-        }
+        EditorFieldRow(label: label, content: field())
     }
 
     private func saveConnector() {
@@ -441,4 +407,50 @@ package struct MCPConnectorEditorModalWidget: View {
         .environment(ModalRouter.previewMock())
         .environment(LanguageManager.shared)
         .padding()
+}
+
+private struct EditorFieldRow<Field: View>: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    let content: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            Text(label)
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+            content
+        }
+    }
+}
+
+private struct EditorModalFooter<LeadingAccessory: View>: View {
+    let cancelTitle: String
+    let saveTitle: String
+    let saveAccessibilityID: String
+    let isSaveDisabled: Bool
+    let onCancel: () -> Void
+    let onSave: () -> Void
+    @ViewBuilder let leadingAccessory: () -> LeadingAccessory
+
+    var body: some View {
+        HStack(spacing: DSSpacing.sm) {
+            leadingAccessory()
+            Spacer()
+            DSButton(
+                title: cancelTitle,
+                variant: .ghost,
+                size: .regular,
+                action: onCancel
+            )
+            DSButton(
+                title: saveTitle,
+                variant: .primary,
+                size: .regular,
+                isDisabled: isSaveDisabled,
+                accessibilityID: saveAccessibilityID,
+                action: onSave
+            )
+        }
+    }
 }

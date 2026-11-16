@@ -1,7 +1,7 @@
 // ABOUTME: PresentationStateTests/ModalAndSettingsStoresTests.swift
 // ROLE: Модульные тесты FIFO-очереди эскалаций ModalRouter и реактивных мутаций SettingsStore.
 // BOUNDARIES: Запрещены обращения к диску, Keychain, UserDefaults и сетевым сокетам.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Тестовый сьют PresentationStateTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

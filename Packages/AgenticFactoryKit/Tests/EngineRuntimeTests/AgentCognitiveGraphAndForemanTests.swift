@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AgentCognitiveGraphAndForemanTests.swift
 // ROLE: Модульные тесты когнитивного графа [THK] ⇄ [DEC] → [EXC], изоляции веток памяти, Short-Circuit эскалации, Foreman и SubagentFanOut.
 // BOUNDARIES: Детерминированные in-memory клиенты без внешних HTTP-запросов, GUI-окон и модификации хост-окружения.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain
@@ -12,25 +12,7 @@ import Testing
 
 @Suite("AgentCognitiveGraphRunner, BranchContextStore, Short-Circuit [DEC] & SubagentFanOut")
 struct AgentCognitiveGraphAndForemanTests {
-    private final class InMemoryKeychainStore: LLMKeychainStoring, Sendable {
-        private let keys: MutexBox<[UUID: String]>
-
-        init(_ initial: [UUID: String] = [:]) {
-            self.keys = MutexBox(initial)
-        }
-
-        func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {
-            keys.withLock { $0[modelID] = apiKey }
-        }
-
-        func loadAPIKey(forModelID modelID: UUID) throws -> String? {
-            keys.withLock { $0[modelID] }
-        }
-
-        func deleteAPIKey(forModelID modelID: UUID) throws {
-            keys.withLock { _ = $0.removeValue(forKey: modelID) }
-        }
-    }
+    private typealias InMemoryKeychainStore = InMemoryTestKeychainStore
 
     private final class ModuleRoutingStreamingClient: LLMStreamingClientProtocol, Sendable {
         private let thinkingSteps: MutexBox<[[LLMStreamEvent]]>

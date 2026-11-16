@@ -70,7 +70,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
         @ViewBuilder content: () -> ModalContent
     ) -> some View {
         ZStack {
-            Color.black.opacity(DSOpacity.modalBackdrop)
+            theme.modalBackdrop
                 .ignoresSafeArea()
                 .onTapGesture {
                     onTapOutside?()

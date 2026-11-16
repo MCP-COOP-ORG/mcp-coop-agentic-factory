@@ -1,7 +1,7 @@
 // ABOUTME: PlatformServices/Keychain/MacOSKeychainService.swift
 // ROLE: Потокобезопасное хранилище API-ключей LLM и секретов MCP в macOS Keychain с изолированным InMemory-фолбэком.
 // BOUNDARIES: Запрещены зависимости от EngineSandbox/SandboxTokens, UI-фреймворков и AppStrings.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Модуль PlatformServices (Keychain) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

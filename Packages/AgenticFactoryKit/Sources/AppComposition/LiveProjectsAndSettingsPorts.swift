@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveProjectsAndSettingsPorts.swift
 // ROLE: Боевые адаптеры SettingsActionPort и ProjectsActionPort поверх AppProfileStore, Keychain и SessionCatalogService.
 // BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и прямое хранение состояния вне сервисов.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain

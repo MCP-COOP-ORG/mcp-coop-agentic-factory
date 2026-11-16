@@ -1,18 +1,13 @@
 // ABOUTME: FeatureOrchestration/Harness/HarnessAndMCPWidget.swift
 // ROLE: Autonomous widget for Harness capabilities (Rules, Skills, Hooks) and MCP Connector sessions.
 // BOUNDARIES: Pure SwiftUI view reading OrchestrationStore and ModalRouter; zero direct filesystem or MCP SDK calls.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureOrchestration)
+// CONTEXT: Модуль FeatureOrchestration (Harness) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-private enum Symbols {
-    static let refresh = "arrow.clockwise"
-    static let trash = "trash"
-    static let hook = "bolt.horizontal"
-}
 
 /// Displays toggleable workspace/global Harness items and live MCP connector sessions.
 package struct HarnessAndMCPWidget: View {
@@ -28,9 +23,7 @@ package struct HarnessAndMCPWidget: View {
     }
 
     private var sortedMCPSnapshots: [MCPServerSessionSnapshot] {
-        orchestrationStore.mcpSnapshotsByServerID.values.sorted {
-            $0.serverTitle.localizedCaseInsensitiveCompare($1.serverTitle) == .orderedAscending
-        }
+        orchestrationStore.sortedMCPSnapshots
     }
 
     package var body: some View {
@@ -71,7 +64,7 @@ package struct HarnessAndMCPWidget: View {
                         harnessGroup(
                             title: AppStrings.Orchestration.harnessHooksGroup(manager: languageManager),
                             items: catalog.hooks,
-                            symbol: Symbols.hook
+                            symbol: AppSymbols.hook
                         )
                     }
                 }
@@ -139,7 +132,7 @@ package struct HarnessAndMCPWidget: View {
 
                 DSButton(
                     title: AppStrings.Orchestration.mcpSyncButton(manager: languageManager),
-                    leadingSymbol: Symbols.refresh,
+                    leadingSymbol: AppSymbols.refresh,
                     variant: .secondary,
                     size: .compact,
                     isLoading: orchestrationStore.isLoading,
@@ -210,7 +203,7 @@ package struct HarnessAndMCPWidget: View {
                 Spacer()
 
                 DSIconButton(
-                    systemImage: Symbols.trash,
+                    systemImage: AppSymbols.trash,
                     tooltip: AppStrings.Orchestration.mcpDeleteConnectorButton(manager: languageManager),
                     variant: .ghost,
                     size: .compact,

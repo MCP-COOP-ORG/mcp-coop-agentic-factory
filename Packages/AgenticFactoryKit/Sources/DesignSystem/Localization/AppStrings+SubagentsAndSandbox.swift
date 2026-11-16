@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+SubagentsAndSandbox.swift
 // ROLE: Локализация ролей и состояний субагентов, тиров и политик песочницы, локальных прав и браузерного Split-Horizon.
 // BOUNDARIES: Запрещены старые экранные лейблы Sidebar/Inspector и зависимости от рантайма.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveBranchContextStore.swift
 // ROLE: Изолированное хранилище диалоговых веток ([THK], [EXC]), гарантия 100% безконтекстности [DEC] и форматирование пакетов межузлового обмена.
 // BOUNDARIES: Запрещено добавлять сетевые вызовы, файловый I/O, UI-зависимости (@MainActor, AppStrings) или хранение истории чата для узла .decision.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Pipeline/PipelineStageWidget.swift
 // ROLE: Autonomous widget for cognitive model slots ([THK]/[DEC]/[EXC]) and subagent lifecycle observability.
 // BOUNDARIES: Pure SwiftUI view reading OrchestrationStore, SettingsStore, and ModalRouter; zero subagent chat switching.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureOrchestration)
+// CONTEXT: Модуль FeatureOrchestration (Pipeline) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Models/ModelsCatalogSectionView.swift
 // ROLE: LLM models catalog section displaying configured models, Keychain status, and actions.
 // BOUNDARIES: Pure SwiftUI view delegating CRUD to SettingsStore and editor routing to ModalRouter.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureSettings (Models) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -9,10 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct ModelsCatalogSectionView: View {
-    private enum Symbols {
-        static let key = "key.fill"
-        static let trash = "trash"
-    }
 
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(ModalRouter.self) private var modalRouter
@@ -98,7 +94,7 @@ struct ModelsCatalogSectionView: View {
                             text: hasKey
                                 ? AppStrings.Settings.keychainConfiguredBadge(manager: languageManager)
                                 : AppStrings.Settings.keychainMissingBadge(manager: languageManager),
-                            systemImage: Symbols.key,
+                            systemImage: AppSymbols.key,
                             tone: hasKey ? .success : .warning
                         )
                     }
@@ -137,7 +133,7 @@ struct ModelsCatalogSectionView: View {
                     }
 
                     DSIconButton(
-                        systemImage: Symbols.trash,
+                        systemImage: AppSymbols.trash,
                         tooltip: AppStrings.Settings.modelsDeleteTooltip(manager: languageManager),
                         variant: .ghost,
                         size: .compact,

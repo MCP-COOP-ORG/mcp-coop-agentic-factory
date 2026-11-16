@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AgentKernelLifecycleAndUndoTests.swift
 // ROLE: Юнит-тесты AgentKernel: жизненный цикл сессий, хуки, онлайн-ходы Loop/Graph, изоляция чекаута и откат Undo с чекпоинтами.
 // BOUNDARIES: Без сетевых запросов и без GUI; тестирует чистую акторную машину состояний и JSONL-персистентность на временных папках.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

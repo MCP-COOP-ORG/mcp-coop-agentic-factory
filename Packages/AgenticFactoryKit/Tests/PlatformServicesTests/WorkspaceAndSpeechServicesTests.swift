@@ -1,7 +1,7 @@
 // ABOUTME: PlatformServicesTests/WorkspaceAndSpeechServicesTests.swift
 // ROLE: Детерминированные модульные тесты WorkspaceSystemService и каскада локалей SpeechAnalyzerService без модальных окон и TCC-запросов.
 // BOUNDARIES: Запрещены вызовы NSOpenPanel.runModal(), запись в NSPasteboard.general и захват микрофона.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Тестовый сьют PlatformServicesTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

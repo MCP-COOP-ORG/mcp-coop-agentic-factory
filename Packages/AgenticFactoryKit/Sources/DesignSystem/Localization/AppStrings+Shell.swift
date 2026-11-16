@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Shell.swift
 // ROLE: Типизированная локализация вкладок четырёх слотов оконного каркаса WorkbenchShell.
 // BOUNDARIES: Содержит только заголовки навигационных вкладок каркаса без смешивания с доменными моделями Domain.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Localization и Shell)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 import Foundation
 

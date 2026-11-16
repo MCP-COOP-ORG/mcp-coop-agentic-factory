@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/LanguageManager.swift
 // ROLE: Реактивный @Observable менеджер локализации на базе Bundle.module и AppProfileStoring.
 // BOUNDARIES: Запрещены обращения к Bundle.main, визуальным компонентам и слоям Engine/PresentationState.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package import Domain
 package import Foundation

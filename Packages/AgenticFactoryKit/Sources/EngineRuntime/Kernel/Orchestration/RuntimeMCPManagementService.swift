@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Orchestration/RuntimeMCPManagementService.swift
 // ROLE: Чистый nonisolated фасад управления жизненным циклом MCP-серверов, секретами Keychain, Progressive Disclosure и ресурсами mcp://.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI, AppStrings и сторонний импорт MCP вне EngineRuntime/MCP/.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox

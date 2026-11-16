@@ -1,7 +1,7 @@
 // ABOUTME: PresentationStateTests/DiagnosticsAndWorkbenchContainerTests.swift
 // ROLE: Модульные тесты DiagnosticsStore и сквозной консистентности WorkbenchStateContainer.
 // BOUNDARIES: Запрещены обращения к Finder, WKWebView, файловой системе и таргетам Engine*.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Тестовый сьют PresentationStateTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/SubagentOrchestrationRuntimeTests.swift
 // ROLE: Юнит-тесты отряда резидентных саб-агентов: реестра отмен, форматтера памяти, трекера контекста и SubagentOrchestrationService.
 // BOUNDARIES: Без сетевых запросов и без GUI; использует временные директории на диске и потокобезопасные in-memory моки.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AgentCachingAndCompactorTests.swift
 // ROLE: Модульные тесты 5-контурного кэша агента (BranchPromptCacheCoordinator, ToolOutputReadCacheStore, CacheAwareContextCompactor).
 // BOUNDARIES: Запрещены файловый и сетевой I/O; тестируются детерминизм префикса, изоляция веток и маскирование паспортов.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Slice 2.5 — 5-Contour Agent Caching & Context Compactor)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

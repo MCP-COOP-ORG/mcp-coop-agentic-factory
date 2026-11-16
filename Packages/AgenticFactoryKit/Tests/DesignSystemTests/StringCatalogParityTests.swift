@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystemTests/StringCatalogParityTests.swift
 // ROLE: Проверка компиляции en/ru .lproj-бандлов в Bundle.module, паритета ключей каталога и контрактов доступности/фокуса.
 // BOUNDARIES: Запрещены обращения к Bundle.main и сетевым/файловым сайд-эффектам вне Bundle.module.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Тестовый сьют DesignSystemTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

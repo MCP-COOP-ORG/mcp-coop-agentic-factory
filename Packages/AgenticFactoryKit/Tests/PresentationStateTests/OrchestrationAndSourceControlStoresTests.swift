@@ -1,7 +1,7 @@
 // ABOUTME: PresentationStateTests/OrchestrationAndSourceControlStoresTests.swift
 // ROLE: Модульные тесты реактивных сторов OrchestrationStore и SourceControlStore на Struct Witness портах.
 // BOUNDARIES: Запрещены реальный git, файловый ввод-вывод, сетевые вызовы и зависимость от Engine*.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2b)
+// CONTEXT: Тестовый сьют PresentationStateTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation
@@ -371,5 +371,41 @@ struct OrchestrationAndSourceControlStoresTests {
         await store.revertFile(targetFile)
         #expect(store.changedFiles.isEmpty)
         #expect(store.activeDiffDocument == nil)
+    }
+
+    @Test("OrchestrationStore детерминированно сортирует MCP-снимки и теги агентов телеметрии")
+    func orchestrationStoreSortedProjections() {
+        let store = OrchestrationStore.previewMock()
+        let zeta = MCPServerSessionSnapshot(
+            serverID: "zeta",
+            serverTitle: "zeta-server",
+            scope: .local,
+            transport: .stdio(command: "echo", args: []),
+            status: .connected(toolsCount: 1, resourcesCount: 0, promptsCount: 0)
+        )
+        let alpha = MCPServerSessionSnapshot(
+            serverID: "alpha",
+            serverTitle: "Alpha-Server",
+            scope: .local,
+            transport: .stdio(command: "echo", args: []),
+            status: .connected(toolsCount: 2, resourcesCount: 0, promptsCount: 0)
+        )
+        store.applyMCPSnapshot(zeta)
+        store.applyMCPSnapshot(alpha)
+        let sortedIDs = store.sortedMCPSnapshots.map(\.serverID)
+        if let alphaIndex = sortedIDs.firstIndex(of: "alpha"),
+           let zetaIndex = sortedIDs.firstIndex(of: "zeta") {
+            #expect(alphaIndex < zetaIndex)
+        }
+
+        let sa2 = AgentSessionTelemetrySnapshot(sessionID: TestTokens.sessionID, agentActor: .subAgent(index: 2))
+        let ma = AgentSessionTelemetrySnapshot(sessionID: TestTokens.sessionID, agentActor: .mainAgent)
+        store.applyTelemetry(sa2)
+        store.applyTelemetry(ma)
+        let sortedCodes = store.sortedTelemetryAgents.map(\.code)
+        if let maIndex = sortedCodes.firstIndex(of: AgentActorTag.mainAgent.code),
+           let sa2Index = sortedCodes.firstIndex(of: AgentActorTag.subAgent(index: 2).code) {
+            #expect(maIndex < sa2Index)
+        }
     }
 }

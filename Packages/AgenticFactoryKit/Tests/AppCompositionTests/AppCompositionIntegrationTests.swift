@@ -1,7 +1,7 @@
 // ABOUTME: AppCompositionTests/AppCompositionIntegrationTests.swift
 // ROLE: Интеграционные тесты боевых гексагональных адаптеров AppComposition во временной песочнице без ~/.mcp-coop.
 // BOUNDARIES: Запрещены обращения к реальному домашнему каталогу пользователя, системному Keychain и сетевым API.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 3 — Слайс 3A.3)
+// CONTEXT: Тестовый сьют AppCompositionTests пакета AgenticFactoryKit.
 
 @testable import AppComposition
 import DesignSystem

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Shared/SessionTreeRowView.swift
 // ROLE: Reusable session row with inline rename, pin, archive, read state, and project promotion.
 // BOUNDARIES: Pure SwiftUI row over DSTreeRow; delegates all mutations to ProjectsStore.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureProjects (Shared) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -9,15 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct SessionTreeRowView: View {
-    private enum Symbols {
-        static let archive = "archivebox"
-        static let unarchive = "tray.and.arrow.up"
-        static let pencil = "pencil"
-        static let trash = "trash"
-        static let promote = "folder.badge.plus"
-        static let markRead = "envelope.open"
-        static let markUnread = "envelope.badge"
-    }
 
     private enum Constants {
         static let justNowThresholdSeconds: TimeInterval = 60
@@ -113,7 +104,7 @@ struct SessionTreeRowView: View {
 
                 if showPromoteAction && !projectsStore.projects.isEmpty {
                     DSIconButton(
-                        systemImage: Symbols.promote,
+                        systemImage: AppSymbols.promote,
                         tooltip: AppStrings.Projects.conversationMoveToProject(manager: languageManager),
                         variant: .ghost,
                         size: .compact,
@@ -168,7 +159,7 @@ struct SessionTreeRowView: View {
         } label: {
             Label(
                 AppStrings.Projects.conversationRename(manager: languageManager),
-                systemImage: Symbols.pencil
+                systemImage: AppSymbols.pencil
             )
         }
 
@@ -200,7 +191,7 @@ struct SessionTreeRowView: View {
                 manifest.isUnread
                     ? AppStrings.Projects.conversationMarkRead(manager: languageManager)
                     : AppStrings.Projects.conversationMarkUnread(manager: languageManager),
-                systemImage: manifest.isUnread ? Symbols.markRead : Symbols.markUnread
+                systemImage: manifest.isUnread ? AppSymbols.markRead : AppSymbols.markUnread
             )
         }
 
@@ -216,7 +207,7 @@ struct SessionTreeRowView: View {
                 manifest.isArchived
                     ? AppStrings.Projects.conversationUnarchive(manager: languageManager)
                     : AppStrings.Projects.conversationArchive(manager: languageManager),
-                systemImage: manifest.isArchived ? Symbols.unarchive : Symbols.archive
+                systemImage: manifest.isArchived ? AppSymbols.unarchive : AppSymbols.archive
             )
         }
 
@@ -227,7 +218,7 @@ struct SessionTreeRowView: View {
         } label: {
             Label(
                 AppStrings.Projects.conversationDelete(manager: languageManager),
-                systemImage: Symbols.trash
+                systemImage: AppSymbols.trash
             )
         }
     }

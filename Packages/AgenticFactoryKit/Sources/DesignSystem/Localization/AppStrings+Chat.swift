@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Chat.swift
 // ROLE: Типизированная локализация единого таймлайна чата, аккордеонов шагов, Undo и карточек /grill-me, /learn, /plan и /compact.
 // BOUNDARIES: Содержит только ключи и форматтеры локализации чата без бизнес-логики и состояния.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, DesignSystem/Localization)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

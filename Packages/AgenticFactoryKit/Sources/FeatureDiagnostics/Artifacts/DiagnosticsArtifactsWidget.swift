@@ -1,22 +1,12 @@
 // ABOUTME: FeatureDiagnostics/Artifacts/DiagnosticsArtifactsWidget.swift
 // ROLE: Position-independent quarantined artifacts widget with category filters, 2pt header divider, and Finder/Delete actions.
 // BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore; zero direct FileManager or NSWorkspace calls.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 4, FeatureDiagnostics)
+// CONTEXT: Модуль FeatureDiagnostics (Artifacts) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
-
-private enum LayoutTokens {
-    static let headerDividerThickness: CGFloat = 2
-}
-
-private enum Symbols {
-    static let artifactsEmpty = "tray"
-    static let revealFinder = "folder"
-    static let deleteArtifact = "trash"
-}
 
 /// Displays grouped quarantined artifacts with category filtering and Finder/delete actions.
 package struct DiagnosticsArtifactsWidget: View {
@@ -33,46 +23,27 @@ package struct DiagnosticsArtifactsWidget: View {
     }
 
     package var body: some View {
-        VStack(spacing: 0) {
-            filterHeaderRow
-            Rectangle()
-                .fill(theme.borderSubtle)
-                .frame(height: LayoutTokens.headerDividerThickness)
-
-            if let errorMessage = diagnosticsStore.lastErrorMessage {
-                DSBanner(
-                    tone: .danger,
-                    leadingSymbol: AppSymbols.statusError,
-                    title: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
-                    message: errorMessage,
-                    onDismiss: {
-                        diagnosticsStore.dismissError()
-                    }
-                )
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.top, DSSpacing.sm)
-            }
-
-            if diagnosticsStore.artifactCategoryGroups.isEmpty {
-                DSEmptyState(
-                    systemImage: Symbols.artifactsEmpty,
-                    title: AppStrings.Diagnostics.artifactsEmptyTitle(manager: languageManager),
-                    subtitle: AppStrings.Diagnostics.artifactsEmptySubtitle(manager: languageManager)
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: DSSpacing.xs) {
-                        ForEach(diagnosticsStore.artifactCategoryGroups) { group in
-                            artifactGroupSection(group)
-                        }
-                    }
-                    .padding(DSSpacing.md)
+        DiagnosticsSidebarScaffold(
+            rootAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRoot,
+            errorBannerTitle: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
+            errorMessage: diagnosticsStore.lastErrorMessage,
+            errorBannerAccessibilityID: nil,
+            onDismissError: {
+                diagnosticsStore.dismissError()
+            },
+            isEmpty: diagnosticsStore.artifactCategoryGroups.isEmpty,
+            emptySymbol: AppSymbols.artifactsEmpty,
+            emptyTitle: AppStrings.Diagnostics.artifactsEmptyTitle(manager: languageManager),
+            emptySubtitle: AppStrings.Diagnostics.artifactsEmptySubtitle(manager: languageManager),
+            header: {
+                filterHeaderRow
+            },
+            content: {
+                ForEach(diagnosticsStore.artifactCategoryGroups) { group in
+                    artifactGroupSection(group)
                 }
             }
-        }
-        .background(theme.surfaceContent)
-        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.artifactsRoot)
+        )
     }
 
     private var filterHeaderRow: some View {
@@ -164,7 +135,7 @@ package struct DiagnosticsArtifactsWidget: View {
         ) {
             HStack(spacing: DSSpacing.xxs) {
                 DSIconButton(
-                    systemImage: Symbols.revealFinder,
+                    systemImage: AppSymbols.folder,
                     tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager),
                     variant: .ghost,
                     size: .compact,
@@ -176,7 +147,7 @@ package struct DiagnosticsArtifactsWidget: View {
                 }
 
                 DSIconButton(
-                    systemImage: Symbols.deleteArtifact,
+                    systemImage: AppSymbols.trash,
                     tooltip: AppStrings.Diagnostics.artifactsDeleteTooltip(manager: languageManager),
                     variant: .ghost,
                     size: .compact,

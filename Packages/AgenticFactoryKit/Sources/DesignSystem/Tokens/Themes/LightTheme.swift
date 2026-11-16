@@ -56,6 +56,7 @@ package extension ThemePalette {
         borderHover: Color(hex: LightTokens.borderStrongHex, opacity: LightTokens.borderHoverOpacity),
         divider: Color(hex: LightTokens.borderStrongHex, opacity: LightTokens.dividerOpacity),
         cardShadowColor: Color(hex: LightTokens.cardShadowHex),
+        modalBackdrop: Color(hex: LightTokens.cardShadowHex, opacity: DSOpacity.modalBackdrop),
         accentPrimary: Color(hex: LightTokens.accentPrimaryHex),
         accentViolet: Color(hex: LightTokens.accentVioletHex),
         accentTeal: Color(hex: LightTokens.accentTealHex),

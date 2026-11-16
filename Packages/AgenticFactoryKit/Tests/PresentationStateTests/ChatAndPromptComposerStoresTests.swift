@@ -1,7 +1,7 @@
 // ABOUTME: PresentationStateTests/ChatAndPromptComposerStoresTests.swift
 // ROLE: Модульные тесты автодополнения / и @ в PromptComposerStore, изоляции ввода и стриминга/отката в ChatSessionStore.
 // BOUNDARIES: Запрещены обращения к файловой системе, аудиоустройствам и сетевым провайдерам LLM.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Веха 2 — Слайс 3A.2a)
+// CONTEXT: Тестовый сьют PresentationStateTests пакета AgenticFactoryKit.
 
 import Domain
 import Foundation

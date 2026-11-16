@@ -1,7 +1,7 @@
 // ABOUTME: FeaturesTests/FeatureLocalizationAndAccessibilityTests.swift
 // ROLE: Проверка EN/RU локализации и детерминированных accessibility-идентификаторов по всем 8 контурам фич.
 // BOUNDARIES: Тестирует только DesignSystem-расширения AppStrings и AppAccessibilityIDs и отсутствие удалённых smoke-ключей.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Раздел 6, FeaturesTests)
+// CONTEXT: Тестовый сьют FeaturesTests пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain

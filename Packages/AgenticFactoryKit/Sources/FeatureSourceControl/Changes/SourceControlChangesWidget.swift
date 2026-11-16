@@ -12,11 +12,6 @@ private enum Metrics {
     static let headerDividerThickness: CGFloat = 2
 }
 
-private enum Symbols {
-    static let refresh = "arrow.clockwise"
-    static let commit = "point.3.connected.trianglepath.dotted"
-    static let push = "arrow.up.circle"
-}
 
 package struct SourceControlChangesWidget: View {
     @Environment(SourceControlStore.self) private var sourceControlStore
@@ -77,7 +72,7 @@ package struct SourceControlChangesWidget: View {
             WorkspaceCheckoutSelectorWidget()
 
             DSIconButton(
-                systemImage: Symbols.refresh,
+                systemImage: AppSymbols.refresh,
                 tooltip: AppStrings.SourceControl.refreshTooltip(manager: languageManager),
                 variant: .ghost,
                 size: .compact,
@@ -208,7 +203,7 @@ package struct SourceControlChangesWidget: View {
 
                 DSButton(
                     title: AppStrings.SourceControl.pushButtonTitle(manager: languageManager),
-                    leadingSymbol: Symbols.push,
+                    leadingSymbol: AppSymbols.push,
                     variant: .primary,
                     size: .compact,
                     isLoading: sourceControlStore.isBusy,
@@ -223,7 +218,7 @@ package struct SourceControlChangesWidget: View {
 
             ForEach(commits) { commit in
                 HStack(spacing: DSSpacing.xs) {
-                    Image(systemName: Symbols.commit)
+                    Image(systemName: AppSymbols.contextGraph)
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textMuted)
                     DSBadge(text: commit.shortHash, tone: .neutral, isMonospaced: true)

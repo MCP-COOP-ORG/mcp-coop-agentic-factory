@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Projects.swift
 // ROLE: Typed localization wrappers for project catalog and conversation list UI strings.
 // BOUNDARIES: Wraps catalog keys via AppStrings.tr without business logic or layout assumptions.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 package extension AppStrings {
     enum Projects {

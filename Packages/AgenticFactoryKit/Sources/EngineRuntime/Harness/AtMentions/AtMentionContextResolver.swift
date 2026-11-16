@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/AtMentions/AtMentionContextResolver.swift
 // ROLE: Zero-Trust резолвер `@`-меншенов с прогрессивным раскрытием контекста и прогревом `SHA-256` Read-Cache.
 // BOUNDARIES: Без UI-диалогов и без мутации файловой системы рабочей области.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
 import CommonFoundation
 package import Domain

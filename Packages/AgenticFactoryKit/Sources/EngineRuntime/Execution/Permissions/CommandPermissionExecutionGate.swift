@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Permissions/CommandPermissionExecutionGate.swift
 // ROLE: Единый локальный гейт разрешений shell-команд (Sticky Read-Only, AST-анализ, 4 режима разрешений, [DEC] и эскалация).
 // BOUNDARIES: Запрещены мутации определений инструментов (100% инвариантность серверного KV-кеша), исполнение процессов и UI.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.5)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 package import EngineSandbox

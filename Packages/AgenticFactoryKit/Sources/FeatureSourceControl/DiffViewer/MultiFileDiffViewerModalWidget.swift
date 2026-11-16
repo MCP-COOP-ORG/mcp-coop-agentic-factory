@@ -14,9 +14,6 @@ private enum Metrics {
     static let bodyHeight: CGFloat = 520
 }
 
-private enum Symbols {
-    static let binary = "doc.zipper"
-}
 
 package struct MultiFileDiffViewerModalWidget: View {
     private let sessionID: UUID
@@ -143,7 +140,7 @@ package struct MultiFileDiffViewerModalWidget: View {
             if let document = sourceControlStore.activeDiffDocument {
                 if document.isBinary {
                     DSEmptyState(
-                        systemImage: Symbols.binary,
+                        systemImage: AppSymbols.binaryDocument,
                         title: AppStrings.SourceControl.diffBinaryPlaceholder(manager: languageManager)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

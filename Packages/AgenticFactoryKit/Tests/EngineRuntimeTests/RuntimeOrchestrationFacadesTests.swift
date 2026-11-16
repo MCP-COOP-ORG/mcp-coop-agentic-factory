@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/RuntimeOrchestrationFacadesTests.swift
 // ROLE: Юнит-тесты 4 чистых nonisolated фасадов оркестрации: TurnOrchestrator, MCPManagement, SlashAndMention и SandboxPolicy.
 // BOUNDARIES: Без сетевых запросов и без GUI; верифицирует склейку конвейеров EngineRuntime и строгие Sendable-исходы.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7b)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Domain

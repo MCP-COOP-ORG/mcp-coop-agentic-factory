@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/EditFileToolExecutor.swift
 // ROLE: Исполнитель инструмента edit_file для точечной атомарной замены фрагментов кода и инвалидации Read-Cache.
 // BOUNDARIES: Разрешено редактирование только канонически проверенных путей внутри WorkspaceAuthority.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineSandbox
@@ -38,29 +38,27 @@ package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
         await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let rawPath = try AgentToolArgumentDecoder.requireString(AgentToolTokens.pathParam, in: args)
             let target = try AgentToolArgumentDecoder.requireString(AgentToolTokens.targetParam, in: args)
             let replacement = try AgentToolArgumentDecoder.requireString(
                 AgentToolTokens.replacementParam,
                 in: args,
                 allowEmpty: true
             )
-
-            let resolved = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: rawPath,
+            let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
+                in: args,
                 intent: .write,
                 context: context,
                 boundaryValidator: boundaryValidator
             )
 
             guard let existingContent = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
-                return errorResult(callID: callID, content: "\(Tokens.fileNotFoundPrefix)\(rawPath)")
+                return errorResult(callID: callID, content: "\(Tokens.fileNotFoundPrefix)\(resolved.rawPath)")
             }
 
             guard existingContent.contains(target) else {
                 return errorResult(
                     callID: callID,
-                    content: "\(Tokens.targetNotFoundPrefix)\(rawPath)\(Tokens.targetNotFoundHint)"
+                    content: "\(Tokens.targetNotFoundPrefix)\(resolved.rawPath)\(Tokens.targetNotFoundHint)"
                 )
             }
 
@@ -70,7 +68,7 @@ package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
                 if let relativePath = resolved.relativeWorkspacePath {
                     readCacheStore?.invalidateFile(sessionID: context.sessionID, relativePath: relativePath)
                 }
-                let displayPath = resolved.relativeWorkspacePath ?? rawPath
+                let displayPath = resolved.relativeWorkspacePath ?? resolved.rawPath
                 let modifiedPaths = resolved.relativeWorkspacePath.map { [$0] } ?? []
 
                 return successResult(
@@ -81,7 +79,7 @@ package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
             } catch {
                 return errorResult(
                     callID: callID,
-                    content: "\(Tokens.editFailedPrefix)\(rawPath)\(Tokens.editFailedReasonOpen)\(error.localizedDescription)\(Tokens.editFailedSuffix)"
+                    content: "\(Tokens.editFailedPrefix)\(resolved.rawPath)\(Tokens.editFailedReasonOpen)\(error.localizedDescription)\(Tokens.editFailedSuffix)"
                 )
             }
         }

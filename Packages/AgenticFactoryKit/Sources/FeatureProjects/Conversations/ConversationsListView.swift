@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Conversations/ConversationsListView.swift
 // ROLE: Standalone conversations list with Pinned, Scratch, and collapsible Archived sections.
 // BOUNDARIES: Pure SwiftUI view with local search filtering; delegates all mutations to ProjectsStore.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureProjects (Conversations) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -9,9 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct ConversationsListView: View {
-    private enum Symbols {
-        static let archive = "archivebox"
-    }
 
     let searchQuery: String
 
@@ -25,23 +22,8 @@ struct ConversationsListView: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var trimmedNeedle: String? {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
     private var matchingSessions: [AgentSessionManifest] {
-        projectsStore.sessions
-            .filter { session in
-                guard let needle = trimmedNeedle else { return true }
-                return session.title.localizedStandardContains(needle)
-            }
-            .sorted { lhs, rhs in
-                if lhs.updatedAt != rhs.updatedAt {
-                    return lhs.updatedAt > rhs.updatedAt
-                }
-                return lhs.sessionID.uuidString < rhs.sessionID.uuidString
-            }
+        projectsStore.sortedSessions(matching: searchQuery)
     }
 
     private var pinnedSessions: [AgentSessionManifest] {
@@ -129,7 +111,7 @@ struct ConversationsListView: View {
     private func archivedSection(sessions: [AgentSessionManifest]) -> some View {
         DSTreeRow(
             title: AppStrings.Projects.archivedFolderTitle(manager: languageManager),
-            systemImage: Symbols.archive,
+            systemImage: AppSymbols.archive,
             indentLevel: 0,
             isExpandable: true,
             isExpanded: isArchivedExpanded,

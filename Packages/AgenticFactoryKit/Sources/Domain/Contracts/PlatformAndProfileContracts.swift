@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/PlatformAndProfileContracts.swift
 // ROLE: Протокольные контракты хранилища профиля пользователя, системной интеграции macOS и сканера графа контекста.
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI, обращения к AppStrings и привязка AppProfileStoring к @MainActor.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Модуль Domain (Contracts) пакета AgenticFactoryKit.
 
 package import Foundation
 

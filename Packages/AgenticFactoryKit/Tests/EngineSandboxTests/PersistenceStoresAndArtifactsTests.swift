@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandboxTests/PersistenceStoresAndArtifactsTests.swift
 // ROLE: Модульные тесты Swift Testing для AppProfileStore, каталогов JSON, AgentEventBus, JSONL-журналов, блобов и карантина SessionArtifactStore.
 // BOUNDARIES: Запрещены привязка к @MainActor, диалоги AppKit и запись в реальный пользовательский профиль ~/.mcp-coop.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.2a)
+// CONTEXT: Тестовый сьют EngineSandboxTests пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Darwin

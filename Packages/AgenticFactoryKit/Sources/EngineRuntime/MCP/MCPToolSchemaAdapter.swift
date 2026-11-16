@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPToolSchemaAdapter.swift
 // ROLE: Транслятор схем MCP-инструментов и аннотаций AAIF в формат AgentToolDefinition.
 // BOUNDARIES: Строгий internal import MCP; метод конвертации из MCP.Tool имеет только internal-видимость.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

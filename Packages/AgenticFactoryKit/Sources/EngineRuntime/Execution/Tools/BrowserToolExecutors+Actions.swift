@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/BrowserToolExecutors+Actions.swift
 // ROLE: Исполнители интерактивных действий и карантинных скриншотов браузера (browser_act, browser_screenshot).
 // BOUNDARIES: Без прямого импорта WebKit/AppKit; мутации DOM и сохранение PNG делегируются контроллеру сессии.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md, spec/phase-2-headless-engine-sdd.md (§4 Slice 2.6a).
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 package import EngineSandbox
@@ -40,7 +40,12 @@ package struct BrowserActToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        do {
+        await BrowserToolExecutionHelper.executeBrowserOperation(
+            toolKind: kind,
+            callID: callID,
+            registry: registry,
+            context: context
+        ) { session in
             let args = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
             let rawAction = try AgentToolArgumentDecoder.requireString(AgentToolTokens.actionParam, in: args)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,16 +73,8 @@ package struct BrowserActToolExecutor: AgentToolExecuting, Sendable {
                 )
             }
 
-            let session = try await registry.prepareSession(sessionID: context.sessionID, actorTag: context.actorTag)
             if let handoff = session.hostFacts.pendingHandoff, !session.isInteractiveTakeoverEnabled {
-                registry.notifyHandoffTriggered(sessionID: context.sessionID, state: handoff, session: session)
-                return successResult(
-                    callID: callID,
-                    content: BrowserToolExecutionHelper.formatHandoffMessage(
-                        state: handoff,
-                        hostFacts: session.hostFacts
-                    )
-                )
+                throw BrowserSandboxError.humanHandoffRequired(handoff)
             }
 
             let request = BrowserActionRequest(
@@ -87,41 +84,12 @@ package struct BrowserActToolExecutor: AgentToolExecuting, Sendable {
                 scrollDeltaY: scrollDeltaY
             )
             let outcome = try await session.performAction(request)
-            registry.notifyHostFactsChanged(sessionID: context.sessionID, session: session)
-
-            if let handoff = session.hostFacts.pendingHandoff, !session.isInteractiveTakeoverEnabled {
-                registry.notifyHandoffTriggered(sessionID: context.sessionID, state: handoff, session: session)
-                return successResult(
-                    callID: callID,
-                    content: BrowserToolExecutionHelper.formatHandoffMessage(
-                        state: handoff,
-                        hostFacts: session.hostFacts
-                    )
-                )
-            }
-
             let targetLocation = outcome.resultingURL
                 ?? session.hostFacts.currentURL
                 ?? BrowserEnvelopeSyntaxTokens.noneLiteral
-            let summary = "\(BrowserToolTokens.actionExecutedPrefix)\(outcome.action.rawValue)"
+            return "\(BrowserToolTokens.actionExecutedPrefix)\(outcome.action.rawValue)"
                 + "\(BrowserToolTokens.actionExecutedAtInfix)\(targetLocation)"
                 + "\(BrowserToolTokens.periodSpace)\(outcome.appliedSummary)"
-            return successResult(
-                callID: callID,
-                content: BrowserToolExecutionHelper.appendHostFacts(summary, hostFacts: session.hostFacts)
-            )
-        } catch let validationError as AgentToolValidationError {
-            let facts = registry.hostFacts(for: context.sessionID) ?? BrowserHostFactsSnapshot()
-            return errorResult(
-                callID: callID,
-                content: BrowserToolExecutionHelper.appendHostFacts(validationError.message, hostFacts: facts)
-            )
-        } catch {
-            let facts = registry.hostFacts(for: context.sessionID) ?? BrowserHostFactsSnapshot()
-            return errorResult(
-                callID: callID,
-                content: BrowserToolExecutionHelper.formatErrorMessage(error, hostFacts: facts)
-            )
         }
     }
 }
@@ -158,9 +126,14 @@ package struct BrowserScreenshotToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        do {
+        await BrowserToolExecutionHelper.executeBrowserOperation(
+            toolKind: kind,
+            callID: callID,
+            registry: registry,
+            context: context,
+            checksPendingHandoff: false
+        ) { session in
             _ = try AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)
-            let session = try await registry.prepareSession(sessionID: context.sessionID, actorTag: context.actorTag)
             let artifact = try await session.captureScreenshotToArtifacts(sessionID: context.sessionID)
             if !(session is HardenedWebViewSessionController) {
                 registry.notifyArtifactCaptured(
@@ -169,27 +142,10 @@ package struct BrowserScreenshotToolExecutor: AgentToolExecuting, Sendable {
                     actorTag: context.actorTag
                 )
             }
-            registry.notifyHostFactsChanged(sessionID: context.sessionID, session: session)
             let artifactPath = artifact.artifactFilePath ?? BrowserEnvelopeSyntaxTokens.noneLiteral
-            let summary = "\(BrowserToolTokens.screenshotCapturedPrefix)\(artifact.fileName)"
+            return "\(BrowserToolTokens.screenshotCapturedPrefix)\(artifact.fileName)"
                 + "\(BrowserToolTokens.screenshotBytesOpen)\(artifact.byteCount)"
                 + "\(BrowserToolTokens.screenshotPathInfix)\(artifactPath)\(BrowserToolTokens.screenshotClose)"
-            return successResult(
-                callID: callID,
-                content: BrowserToolExecutionHelper.appendHostFacts(summary, hostFacts: session.hostFacts)
-            )
-        } catch let validationError as AgentToolValidationError {
-            let facts = registry.hostFacts(for: context.sessionID) ?? BrowserHostFactsSnapshot()
-            return errorResult(
-                callID: callID,
-                content: BrowserToolExecutionHelper.appendHostFacts(validationError.message, hostFacts: facts)
-            )
-        } catch {
-            let facts = registry.hostFacts(for: context.sessionID) ?? BrowserHostFactsSnapshot()
-            return errorResult(
-                callID: callID,
-                content: BrowserToolExecutionHelper.formatErrorMessage(error, hostFacts: facts)
-            )
         }
     }
 }

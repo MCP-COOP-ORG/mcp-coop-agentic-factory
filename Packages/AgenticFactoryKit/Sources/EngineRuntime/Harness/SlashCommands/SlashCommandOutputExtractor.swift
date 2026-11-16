@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SlashCommandOutputExtractor.swift
 // ROLE: Извлечение структурированных XML/JSON-блоков `/grill-me`, `/learn` и флага готовности плана `/plan` из ответа модели.
 // BOUNDARIES: Чистая десериализация текста без UI-представлений и без файлового I/O.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (§4 Слайс 2.6b)
+// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation

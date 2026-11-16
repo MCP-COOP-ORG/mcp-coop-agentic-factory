@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Sections/GeneralAppearanceSectionView.swift
 // ROLE: Appearance, language, external IDE, and scratch conversation retention settings section.
 // BOUNDARIES: Pure SwiftUI view over SettingsStore; zero direct persistence or AppKit panels.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md
+// CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
@@ -9,10 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct GeneralAppearanceSectionView: View {
-    private enum Symbols {
-        static let refresh = "arrow.clockwise"
-        static let app = "app.dashed"
-    }
 
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -133,7 +129,7 @@ struct GeneralAppearanceSectionView: View {
                         .foregroundStyle(theme.textPrimary)
                     Spacer()
                     DSIconButton(
-                        systemImage: Symbols.refresh,
+                        systemImage: AppSymbols.refresh,
                         tooltip: AppStrings.Settings.refreshIDEsButton(manager: languageManager),
                         variant: .ghost,
                         size: .compact,
@@ -165,7 +161,7 @@ struct GeneralAppearanceSectionView: View {
                         DSPopoverOptionRow(
                             title: ide.displayName,
                             subtitle: ide.applicationPath,
-                            systemImage: Symbols.app,
+                            systemImage: AppSymbols.externalAppPlaceholder,
                             isSelected: settingsStore.externalIDE?.id == ide.id,
                             accessibilityID: AppAccessibilityIDs.Settings.ideOption(ide.id)
                         ) {

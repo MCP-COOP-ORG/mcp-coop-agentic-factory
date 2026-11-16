@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Orchestration.swift
 // ROLE: Typed localization strings for FeatureOrchestration widgets (Pipeline, Harness & MCP, Context Graph, Telemetry).
 // BOUNDARIES: Pure DesignSystem localization layer using AppStrings.tr/trFormat; no Domain business logic or Engine imports.
-// CONTEXT: spec/swift6-modular-architecture-sdd.md (Section 6, DesignSystem/Localization)
+// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
 import Foundation
 

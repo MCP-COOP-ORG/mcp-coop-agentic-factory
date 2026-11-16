@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor+SubagentFanOut.swift
 // ROLE: Параллельное fan-out исполнение пакетов delegate_subagent и координация кэша чтения/инвалидации Контура #4 для инструментов рабочей области.
 // BOUNDARIES: Запрещено добавлять неструктурированный параллелизм (Task.detached), UI-колбэки на @MainActor или дублирующий модификатор package внутри package extension.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md; spec/phase-2-headless-engine-sdd.md (Slice 2.7a)
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
 import EngineContext

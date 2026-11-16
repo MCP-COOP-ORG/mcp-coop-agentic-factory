@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/HarnessLearningAndPromptBuilderTests.swift
 // ROLE: Модульные тесты атомарной записи /learn (HarnessLearningWriter) и фасада системного промпта (HarnessSystemPromptBuilder).
 // BOUNDARIES: Запрещены сетевые вызовы LLM, модификация реального домашнего каталога и UI-зависимости.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.4)
+// CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
 import Domain
 import EngineRuntime

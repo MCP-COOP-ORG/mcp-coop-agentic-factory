@@ -3,6 +3,7 @@
 // BOUNDARIES: Тестирует исключительно публичные и package-контракты модулей DesignSystem и Domain без UI-хоста.
 // CONTEXT: Верификация полноты токенов, мапперов, двуязычных строк и моделей плиток DesignSystem.
 
+import AppKit
 import DesignSystem
 import Domain
 import Foundation
@@ -146,5 +147,18 @@ struct DesignSystemVisualKitTests {
 
         let gallery = DesignSystemGalleryView()
         _ = gallery.body
+    }
+
+    @Test("All registered AppSymbols resolve to valid SF Symbols via NSImage")
+    func allRegisteredAppSymbolsAreValidSystemIcons() {
+        #expect(!AppSymbols.allRegisteredSymbols.isEmpty)
+        for symbolName in AppSymbols.allRegisteredSymbols {
+            #expect(
+                NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) != nil,
+                "Invalid SF Symbol name in AppSymbols: \(symbolName)"
+            )
+        }
+        #expect(ThemePalette.light.modalBackdrop != .clear)
+        #expect(ThemePalette.warmGraphite.modalBackdrop != .clear)
     }
 }

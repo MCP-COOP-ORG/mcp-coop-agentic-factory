@@ -1,7 +1,7 @@
 // ABOUTME: PlatformServices/WorkspaceSystem/WorkspaceSystemService.swift
 // ROLE: Адаптер системной интеграции macOS (NSOpenPanel, NSWorkspace, NSPasteboard, внешние IDE и Obsidian Deep Links).
 // BOUNDARIES: Запрещены импорты SwiftUI, обращения к AppStrings и утечка типов AppKit в package-сигнатуры.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.1)
+// CONTEXT: Модуль PlatformServices (WorkspaceSystem) пакета AgenticFactoryKit.
 
 internal import AppKit
 package import Domain

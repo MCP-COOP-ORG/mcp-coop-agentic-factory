@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppShortcutsAndFocus.swift
 // ROLE: Клавиатурные токены AppShortcuts, сброс firstResponder окна и layout-агностичные протоколы FocusedValues.
 // BOUNDARIES: Единственный файл в DesignSystem с internal import AppKit; запрещено экспортировать типы AppKit наружу.
-// CONTEXT: spec/phase-3a-state-and-adapters-sdd.md (Раздел 4, Слайс 3A.1)
+// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
 
 package import SwiftUI
 #if os(macOS)

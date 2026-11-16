@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandboxTests/SeatbeltAndProcessRunnerTests.swift
 // ROLE: Модульные и интеграционные тесты CleanEnvironmentBuilder, SeatbeltProfileBuilder, SandboxTierRouter, SandboxProcessRunner и SandboxStreamingProcessChannel.
 // BOUNDARIES: Запрещены внешние сетевые вызовы, запуск реальных MicroVM-образов и модификация домашнего каталога хоста.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.3)
+// CONTEXT: Тестовый сьют EngineSandboxTests пакета AgenticFactoryKit.
 
 import Darwin
 import Domain

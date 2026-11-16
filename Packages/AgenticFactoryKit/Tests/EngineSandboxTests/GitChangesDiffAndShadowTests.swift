@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandboxTests/GitChangesDiffAndShadowTests.swift
 // ROLE: Модульные тесты Swift Testing для SafeGitCommandRunner, GitStatusOutputParser, WorkspaceChangesScanner, Diff/Revert и ShadowWorkspaceDryRunService.
 // BOUNDARIES: Запрещены внешние сетевые вызовы, запуск GUI-диалогов и модификация боевого профиля ~/.mcp-coop.
-// CONTEXT: spec/phase-2-headless-engine-sdd.md (Раздел 4, Слайс 2.2b)
+// CONTEXT: Тестовый сьют EngineSandboxTests пакета AgenticFactoryKit.
 
 import Domain
 import EngineSandbox
