@@ -1,0 +1,52 @@
+---
+id: "dec:2026-11-17.ui-state-design-system"
+entityType: "DecisionLog"
+title: "DesignSystem, Reactive Stores & Workbench UI Decisions"
+summary: "Presentation and feature decisions governing zero-magic tokens, .plain controls, four-slot WorkbenchShell, PromptComposerStore isolation, and bilingual localization."
+layer: "Presentation"
+status: "active"
+superseded_by: null
+updated_at: "2026-11-17"
+tags: ["design-tokens", "plain-controls", "observable-stores", "workbench-shell"]
+decisions:
+  - id: "DEC-2026-11-17-13"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-17-14"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-17-15"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-17-16"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-17-17"
+    status: "active"
+    superseded_by: null
+relations: []
+---
+
+# DesignSystem, Reactive Stores & Workbench UI Decisions
+
+Active presentation, state-management, and widget composition decisions owned by `sys-presentation`.
+
+## `DEC-2026-11-17-13`: Zero-Magic Tokens, Validated `AppSymbols` & `23`-Slot `ThemePalette`
+- **Why:** Scattered hex literals, raw font/spacing numbers, and local icon enums cause visual drift and break Light/WarmGraphite theme parity.
+- **Decision:** Centralize `ThemePalette` (`23` semantic slots + `DSTone` mappers), numeric `DSSpacing`/`DSRadius`/`DSStroke`/`DSTypography` scales, KVO-based `SystemAppearanceObserver`, and the single `AppSymbols` registry inside `mod-design-system-tokens`.
+
+## `DEC-2026-11-17-14`: Borderless `.plain` Primitives & `90%` Declarative UI / `10%` Isolated SDK Bridges
+- **Why:** Default bordered Aqua controls break custom IDE chrome, while exposing `SwiftTerm` or `STTextView` globally slows incremental UI builds.
+- **Decision:** Build all interactive atoms (`DSButton`, `DSTextField`, `DSTreeRow`, `TabbedCardContainer`) over `.buttonStyle(.plain)` + `.pointingHandCursor()`, and confine AppKit/SDK bridges strictly to leaf modules (`SwiftTerm` in `mod-feature-terminal`, `STTextView` in `mod-feature-source-control`).
+
+## `DEC-2026-11-17-15`: Four-Slot `WorkbenchShell` & `@ViewBuilder` Cross-Feature Slot Inversion
+- **Why:** Naming features after screen positions (`Sidebar`, `Inspector`) or importing sibling features horizontally (`FeatureChat -> FeatureSourceControl`) prevents layout redesigns.
+- **Decision:** Mount position-independent semantic `Feature*` widgets into `WorkbenchShell`'s four slots via `WorkbenchRootView`, and inject cross-feature accessories (such as `WorkspaceCheckoutSelectorWidget` inside `PromptComposerWidget`) via `@ViewBuilder` slots in `mod-app-composition`.
+
+## `DEC-2026-11-17-16`: `PromptComposerStore` Keystroke Isolation & Instant `.previewMock` Stores
+- **Why:** Storing per-character prompt drafts inside `ChatSessionStore` invalidates the entire chat timeline `AttributeGraph` on every keystroke, and live actors slow down UI previews.
+- **Decision:** Isolate input drafts, `/` and `@` autocomplete, and attachments inside `PromptComposerStore` separate from `ChatSessionStore`, and provide deterministic `.previewMock` seeds across all `8` `@Observable` stores in `mod-presentation-state`.
+
+## `DEC-2026-11-17-17`: Live `Bundle.module` Bilingual Localization & `AppAccessibilityIDs` Determinism
+- **Why:** Process restarts on language switches hurt UX, and localized labels make `XCUITest` selectors brittle across English and Russian locales.
+- **Decision:** Resolve `System`, `English`, and `Russian` `.lproj` bundles live from `Bundle.module` via `LanguageManager` (`100%` EN/RU parity in `Localizable.xcstrings`) and anchor every interactive control on `AppAccessibilityIDs.scopedID`.

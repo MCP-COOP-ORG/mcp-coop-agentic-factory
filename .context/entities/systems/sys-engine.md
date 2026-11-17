@@ -18,6 +18,8 @@ relations:
     target: "[[mod-platform-services]]"
   - type: "CONTAINS"
     target: "[[mod-system-harness]]"
+  - type: "CONTAINS"
+    target: "[[dec-2026-11-17-runtime-sandbox-security]]"
   - type: "USES"
     target: "[[sys-foundation]]"
 ---

@@ -12,6 +12,8 @@ relations:
     target: "[[mod-design-system]]"
   - type: "CONTAINS"
     target: "[[mod-presentation-state]]"
+  - type: "CONTAINS"
+    target: "[[dec-2026-11-17-ui-state-design-system]]"
   - type: "USES"
     target: "[[sys-foundation]]"
 ---

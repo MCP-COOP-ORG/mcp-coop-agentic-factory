@@ -1,13 +1,13 @@
 ---
 id: "dec:2026-11-17.modular-kit-architecture"
 entityType: "DecisionLog"
-title: "Modular Kit Architecture Decisions"
-summary: "Repository-wide architectural decisions governing the 17-target hexagonal kit and Context Graph v3.0 ontology."
+title: "Modular Kit, Compiler & Bootstrap Decisions"
+summary: "Cross-cutting architectural decisions governing the 17-target hexagonal package, strict compiler isolation, Context Graph v3.0, two-phase bootstrap, and dev/test ergonomics."
 layer: "CrossCutting"
 status: "active"
 superseded_by: null
 updated_at: "2026-11-17"
-tags: ["hexagonal-ports", "context-graph-v3"]
+tags: ["hexagonal-ports", "compiler-isolation", "cold-bootstrap", "context-graph-v3"]
 decisions:
   - id: "DEC-2026-11-17-01"
     status: "active"
@@ -15,14 +15,38 @@ decisions:
   - id: "DEC-2026-11-17-02"
     status: "active"
     superseded_by: null
+  - id: "DEC-2026-11-17-03"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-17-04"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-17-05"
+    status: "active"
+    superseded_by: null
 relations: []
 ---
-# Modular Kit Architecture Decisions
 
-## `DEC-2026-11-17-01`: Multi-Target Hexagonal Package & Struct-Witness Ports
-- **Context:** Monolithic app targets couple UI views directly to background runtime actors, slow incremental builds, and leak third-party SDKs.
-- **Decision:** Isolate all production logic inside `AgenticFactoryKit` (`17` source targets + `10` test targets) under `package` visibility, decoupling `Feature*` and `PresentationState` from `Engine*` via `Sendable` struct-witness `*ActionPort` contracts wired solely in `mod-app-composition`.
+# Modular Kit, Compiler & Bootstrap Decisions
 
-## `DEC-2026-11-17-02`: Spanning-Tree Context Graph v3.0 & 3-Stage Progressive Retrieval
-- **Context:** Flat context graphs with prose wikilinks tangle visual topology into a hairball and burn prompt tokens by dumping every leaf node at session start.
-- **Decision:** Enforce `SCHEMA.md v3.0` across `.context/`: `CONTAINS` forms a strict `in-degree == 1` spanning tree, all YAML `relations[].target` use `"[[stem]]"` for full Obsidian visualization, prose wikilinks are banned, Turn-0 `<context_graph_index>` emits only `treeDepth <= 2` hubs, and `query_context` applies the Parent-Hub Traversal Guard by `relations[].type`.
+Cross-cutting foundation decisions across `MCP COOP` (`AgenticFactoryKit`).
+
+## `DEC-2026-11-17-01`: Single Multi-Target Hexagonal Package, Hostless Tests & Struct-Witness Ports
+- **Why:** Monolithic app targets couple UI views directly to background runtime actors, leak third-party SDKs (`MCP`, `SwiftTerm`, `STTextView`) globally, and force slow `TEST_HOST` application launches for unit tests.
+- **Decision:** House all production logic inside one local package (`17` `package`-scoped source targets + `10` hostless `Swift Testing` targets, `0` `public` symbols outside `mod-app-composition`), decoupling `Feature*` and `PresentationState` from `Engine*` via `Sendable` `*ActionPort` struct witnesses.
+
+## `DEC-2026-11-17-02`: Split Default Actor Isolation & Strict Access Control (`SE-0409` / `SE-0461` / `SE-0466`)
+- **Why:** App-wide main-actor defaults cause `MainActor` creep across background parsers and codecs, while transitive imports leak internal module boundaries.
+- **Decision:** Compile Foundation/Engine targets as `nonisolated` by default and UI/State targets with `.defaultIsolation(MainActor.self)` (marking `Shape.path(in:)` and pure token enums `nonisolated`), enforce `ExistentialAny` and `InternalImportsByDefault` (`package import` only when re-exported in `package` signatures), and require explicit `package init` on cross-target structs.
+
+## `DEC-2026-11-17-03`: Spanning-Tree Context Graph v3.0 & 3-Stage Progressive Retrieval
+- **Why:** Flat context graphs with prose wikilinks turn visual topology into a hairball and waste prompt tokens by dumping leaf modules at Turn 0.
+- **Decision:** Enforce `SCHEMA.md v3.0` (`CONTAINS` `in-degree == 1` spanning tree, `"[[stem]]"` on all YAML `relations[].target` for full Obsidian graph rendering, zero prose wikilinks, Turn-0 `<context_graph_index>` restricted to `treeDepth <= 2` hubs, and `query_context` Parent-Hub Traversal Guard).
+
+## `DEC-2026-11-17-04`: Two-Phase `0 ms` Non-Blocking Cold Bootstrap & `@concurrent` Port Execution
+- **Why:** Synchronous disk, Git, Keychain, or AST scanning during app startup freezes `@MainActor` before the first window frame appears.
+- **Decision:** Render `Frame 0` of `WorkbenchShell` immediately using cached theme/locale preferences from `UserDefaults`, load lightweight project/settings catalogs in parallel `@concurrent` tasks, and stream heavy AST/`.context/`/Git/`JSONL` hydration asynchronously via `LivePorts+BackgroundExecution`.
+
+## `DEC-2026-11-17-05`: Development Rebuild Keychain Bypass & Headless PTY Test Guard
+- **Why:** Ad-hoc unsigned debug rebuilds repeatedly trigger system Keychain password modals, while spawning live login PTY shells inside unit/preview runners hangs CI processes.
+- **Decision:** Support `MCP_COOP_DISABLE_KEYCHAIN=1` (`InMemoryKeychainStore` fallback in debug schemes) and guard `TerminalSessionPool` so live login shells never spawn under `.xctest` or preview hosts.
