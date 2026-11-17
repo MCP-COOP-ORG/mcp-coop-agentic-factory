@@ -27,6 +27,7 @@ Authoritative operational instructions for AI coding agents working in `MCP COOP
    python3 scripts/kit-dev-tools.py prepare --module Domain --module EngineRuntime
    ```
 3. **Never Guess APIs or Line Numbers:** Inspect the owning `mod-*.md`, `con-*.md`, or `flow-*.md` node and verify unfamiliar signatures via `make prep` or targeted `read_file` slices.
+4. **Stop-on-Sufficiency & Minimum Scope:** Stop reading files and context nodes immediately once sufficient facts are found to answer or act; never scan neighboring modules "just in case". Execute strictly the minimum requested by the user — zero unrequested audits, refactoring, or extra suggestions unless explicitly asked.
 
 ---
 
@@ -66,16 +67,16 @@ Automated sync updates file lists and structural edges, **not** architectural me
 
 ## 5. Non-Negotiable Swift 6.2 & Architecture Standards
 
-- **File Ceiling & Header:** Every `.swift` file in `Sources/` and `Tests/` MUST stay **`< 500` lines** (extend coordinators via `+Feature.swift` files) and begin with the exact 4-line timeless header:
+- **File Ceiling & Header:** Every `.swift` file in `Sources/` and `Tests/` MUST stay **`< 500` lines** (extend coordinators via `+Feature.swift` files) and begin with the exact 4-line timeless semantic header written in the user's language (never put raw `.context/...` file paths or boilerplate stubs in `CONTEXT:`):
   ```swift
   // ABOUTME: <Target>/<Subfolder>/<File>.swift
-  // ROLE: <Concise single-line responsibility>
+  // ROLE: <Concise single-line responsibility of this file>
   // BOUNDARIES: <Explicit forbidden dependencies or side effects>
-  // CONTEXT: .context/entities/modules/mod-<module-slug>.md
+  // CONTEXT: <Meaningful architectural role and interaction context within the module/system>
   ```
   *(Never write temporal migration labels such as `Phase`, `Slice`, or `spec/phase-*` in code comments.)*
 - **Strict Engine / UI Decoupling:** `Feature*`, `DesignSystem`, and `PresentationState` NEVER import `Engine*` or `PlatformServices`, and `Feature*` targets NEVER import each other horizontally. Cross-layer calls traverse `Sendable` struct-witness `*ActionPort` contracts wired exclusively in `AppComposition`.
 - **Main-Thread Safety (`SE-0461`):** Engine targets compile as `nonisolated` by default; UI targets compile as `@MainActor` by default. Every disk, Git, Keychain, or context/AST call invoked from `AppComposition` MUST execute off `@MainActor` inside `@concurrent` background helpers.
 - **Narrow Visibility & SDK Isolation:** `0` `public` declarations outside `AppComposition`. Use `package` only for cross-target symbols (`package import` only when re-exported in `package` signatures; never repeat `package` on members inside `package extension`). Third-party SDKs remain encapsulated via `internal import` (`MCP` in `EngineRuntime`, `SwiftTerm` in `FeatureTerminal`, `STTextView` in `FeatureSourceControl`).
 - **DesignSystem & Localization Discipline:** `100%` of colors (`ThemePalette`), spacing/typography (`DS*`), SF Symbols (`AppSymbols`), and EN/RU strings (`AppStrings` + `Localizable.xcstrings`) live in `DesignSystem`. Forbidden in production sources: `Color.black`/`Color.white` in UI, `.buttonStyle(.bordered)`/`.borderedProminent`, `ObservableObject`/`@Published`/`@StateObject`/`AnyView`, `Bundle.main`, `print`/`NSLog`/`fatalError`, and `TODO`/`FIXME`/`HACK` markers.
-- **Language & Operational Safety:** Write all code, identifiers, and `.context/` nodes in **English**; mirror the **user's language** in chat responses and architectural comments when appropriate. Never run destructive shell/Git commands (`rm -rf`, `git reset --hard`, force-push) without explicit user approval. In multi-agent workflows, subagents edit files only — **only the Coordinator** runs project builds and test suites.
+- **Language, Brevity & Operational Safety:** Write all code, identifiers, and `.context/` nodes in **English**; write all Swift headers (`ROLE`/`BOUNDARIES`/`CONTEXT`), `MARK:` sections, docstrings, architectural comments, and chat responses in the **user's language** (never overwrite existing comments into English). Default to ultra-concise responses strictly on point (1–5 lines, no filler intros or restatements), expanding details only when explicitly asked. Never run destructive shell/Git commands (`rm -rf`, `git reset --hard`, force-push) without explicit user approval. In multi-agent workflows, subagents edit files only — **only the Coordinator** runs project builds and test suites.

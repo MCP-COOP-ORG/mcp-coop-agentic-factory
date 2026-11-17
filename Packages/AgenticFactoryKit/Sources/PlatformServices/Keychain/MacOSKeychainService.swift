@@ -1,19 +1,19 @@
 // ABOUTME: PlatformServices/Keychain/MacOSKeychainService.swift
-// ROLE: Потокобезопасное хранилище API-ключей LLM и секретов MCP в macOS Keychain с изолированным InMemory-фолбэком.
-// BOUNDARIES: Запрещены зависимости от EngineSandbox/SandboxTokens, UI-фреймворков и AppStrings.
-// CONTEXT: Модуль PlatformServices (Keychain) пакета AgenticFactoryKit.
+// ROLE: Потокобезопасный единый JSON-сейф API-ключей LLM и секретов MCP в macOS Keychain с RAM-кэшем и InMemory-фолбэком для тестов.
+// BOUNDARIES: Запрещены зависимости от EngineSandbox/SandboxTokens, UI-фреймворков и AppStrings, а также запись секретов на диск открытым текстом.
+// CONTEXT: Адаптер безопасного хранения секретов PlatformServices, изолирующий EngineRuntime и сторы настроек от прямых вызовов Security.framework.
 
 package import Domain
 package import Foundation
 import Security
 import Synchronization
 
-// MARK: - Канонические константы сервиса связки ключей
+// MARK: - Канонические константы единого сейфа связки ключей
 
-/// Типизированные идентификаторы сервисов Keychain и маркеров тестового окружения.
+/// Типизированные идентификаторы единой записи Keychain и маркеров изолированного тестового окружения.
 package enum KeychainServiceTokens: Sendable {
-    package static let llmServiceName = "com.mcp-coop.agentic-factory.llm-keys"
-    package static let mcpServiceName = "com.mcp-coop.agentic-factory.mcp-secrets"
+    package static let vaultServiceName = "com.mcp-coop.agentic-factory.vault"
+    package static let vaultAccountName = "secrets-vault-v1"
     package static let mcpAccountSeparator = "::"
     package static let cacheKeySeparator = ":"
 
@@ -23,14 +23,15 @@ package enum KeychainServiceTokens: Sendable {
     private static let swiftPMTestingHelperMarker = "swiftpm-testing-helper"
     private static let xctestExecutableMarker = "xctest"
 
-    fileprivate static let saveErrorPrefix = "Failed to save secret to macOS Keychain"
-    fileprivate static let updateErrorPrefix = "Failed to update secret in macOS Keychain"
-    fileprivate static let loadErrorPrefix = "Failed to load secret from macOS Keychain"
-    fileprivate static let deleteErrorPrefix = "Failed to delete secret from macOS Keychain"
-    fileprivate static let unexpectedDataFormatMessage = "Unexpected data format returned from Keychain."
+    fileprivate static let saveErrorPrefix = "Failed to save secrets vault to macOS Keychain"
+    fileprivate static let updateErrorPrefix = "Failed to update secrets vault in macOS Keychain"
+    fileprivate static let loadErrorPrefix = "Failed to load secrets vault from macOS Keychain"
+    fileprivate static let deleteErrorPrefix = "Failed to delete secrets vault from macOS Keychain"
+    fileprivate static let existsErrorPrefix = "Failed to query secrets vault metadata in macOS Keychain"
+    fileprivate static let unexpectedDataFormatMessage = "Unexpected data format returned from Keychain vault."
     fileprivate static let fallbackStatusPrefix = "OSStatus "
 
-    /// Определяет запуск внутри изолированного процесса модульных или UI-тестов, чтобы не мутировать ключи пользователя.
+    /// Определяет запуск внутри изолированного процесса модульных или UI-тестов, чтобы не трогать реальные ключи пользователя.
     package static var isRunningInIsolatedTestEnvironment: Bool {
         let env = ProcessInfo.processInfo.environment
         if let overridePath = env[envKeyProfileRootOverride], !overridePath.isEmpty {
@@ -50,7 +51,7 @@ package enum KeychainServiceTokens: Sendable {
 
 // MARK: - Ошибки Keychain
 
-/// Типизированные ошибки низкоуровневых операций `Security.framework`.
+/// Типизированные ошибки низкоуровневых операций `Security.framework` над сейфом секретов.
 package enum KeychainError: Error, LocalizedError, Sendable, Equatable {
     case osStatusError(OSStatus, message: String)
     case unexpectedDataFormat
@@ -67,21 +68,47 @@ package enum KeychainError: Error, LocalizedError, Sendable, Equatable {
     }
 }
 
+// MARK: - Модель данных единого JSON-сейфа
+
+/// Единая сериализуемая таблица всех API-ключей моделей и секретов MCP-серверов внутри одной записи Keychain.
+package struct KeychainSecretsVaultPayload: Codable, Sendable, Equatable {
+    package var version: Int
+    package var llmAPIKeys: [String: String]
+    package var mcpServerSecrets: [String: String]
+
+    package init(
+        version: Int = 1,
+        llmAPIKeys: [String: String] = [:],
+        mcpServerSecrets: [String: String] = [:]
+    ) {
+        self.version = version
+        self.llmAPIKeys = llmAPIKeys
+        self.mcpServerSecrets = mcpServerSecrets
+    }
+
+    package var isEmpty: Bool {
+        llmAPIKeys.isEmpty && mcpServerSecrets.isEmpty
+    }
+}
+
 // MARK: - Инъектируемый бэкенд SecItem (Struct Witness)
 
 /// Абстракция системных вызовов `SecItem*` для детерминированного модульного тестирования веток ошибок без диалогов macOS.
 package struct KeychainSecItemBackend: Sendable {
+    package var exists: @Sendable (_ query: [String: String]) -> OSStatus
     package var update: @Sendable (_ query: [String: String], _ attributesData: Data) -> OSStatus
     package var add: @Sendable (_ query: [String: String], _ valueData: Data) -> OSStatus
     package var copyMatching: @Sendable (_ query: [String: String]) -> (status: OSStatus, data: Data?)
     package var delete: @Sendable (_ query: [String: String]) -> OSStatus
 
     package init(
+        exists: @escaping @Sendable (_ query: [String: String]) -> OSStatus,
         update: @escaping @Sendable (_ query: [String: String], _ attributesData: Data) -> OSStatus,
         add: @escaping @Sendable (_ query: [String: String], _ valueData: Data) -> OSStatus,
         copyMatching: @escaping @Sendable (_ query: [String: String]) -> (status: OSStatus, data: Data?),
         delete: @escaping @Sendable (_ query: [String: String]) -> OSStatus
     ) {
+        self.exists = exists
         self.update = update
         self.add = add
         self.copyMatching = copyMatching
@@ -89,6 +116,15 @@ package struct KeychainSecItemBackend: Sendable {
     }
 
     package static let live = Self(
+        exists: { baseQuery in
+            var query: [String: Any] = baseQuery
+            query[kSecClass as String] = kSecClassGenericPassword
+            query[kSecReturnAttributes as String] = true
+            query[kSecReturnData as String] = false
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: AnyObject?
+            return SecItemCopyMatching(query as CFDictionary, &result)
+        },
         update: { baseQuery, data in
             var cfQuery: [String: Any] = baseQuery
             cfQuery[kSecClass as String] = kSecClassGenericPassword
@@ -167,27 +203,29 @@ package final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStorin
     }
 }
 
-// MARK: - Продакшн-адаптер macOS Keychain
+// MARK: - Продакшн-адаптер единого сейфа macOS Keychain
 
-/// Хранилище API-ключей моделей и секретов MCP-серверов в связке ключей macOS с локальным read-through кэшем.
+/// Хранилище всех API-ключей моделей и секретов MCP-серверов в единой JSON-записи связки ключей macOS с локальным read-through кэшем.
 package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sendable {
-    private static let runtimeCache = Mutex<[String: String]>([:])
+    private static let coordinatorLock = NSLock()
+    private static let unlockedVaultCache = Mutex<[String: KeychainSecretsVaultPayload]>([:])
 
     package let serviceName: String
-    package let mcpServiceName: String
+    package let accountName: String
     private let fallbackInMemoryStore: InMemoryKeychainStore?
     private let backend: KeychainSecItemBackend
 
     package init(
-        serviceName: String = KeychainServiceTokens.llmServiceName,
-        mcpServiceName: String = KeychainServiceTokens.mcpServiceName,
+        serviceName: String = KeychainServiceTokens.vaultServiceName,
+        accountName: String = KeychainServiceTokens.vaultAccountName,
         useInMemoryWhenProfileOverridden: Bool = true,
         customInMemoryStore: InMemoryKeychainStore? = nil,
         backend: KeychainSecItemBackend = .live
     ) {
         self.serviceName = serviceName
-        self.mcpServiceName = mcpServiceName
+        self.accountName = accountName
         self.backend = backend
+
         if let customInMemoryStore {
             self.fallbackInMemoryStore = customInMemoryStore
         } else if useInMemoryWhenProfileOverridden, KeychainServiceTokens.isRunningInIsolatedTestEnvironment {
@@ -203,21 +241,25 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
         if let fallbackInMemoryStore {
             return try fallbackInMemoryStore.saveAPIKey(apiKey, forModelID: modelID)
         }
-        try saveValue(apiKey, service: serviceName, account: modelID.uuidString)
+        try mutateVault { vault in
+            vault.llmAPIKeys[modelID.uuidString] = apiKey
+        }
     }
 
     package func loadAPIKey(forModelID modelID: UUID) throws -> String? {
         if let fallbackInMemoryStore {
             return try fallbackInMemoryStore.loadAPIKey(forModelID: modelID)
         }
-        return try loadValue(service: serviceName, account: modelID.uuidString)
+        return try readVault().llmAPIKeys[modelID.uuidString]
     }
 
     package func deleteAPIKey(forModelID modelID: UUID) throws {
         if let fallbackInMemoryStore {
             return try fallbackInMemoryStore.deleteAPIKey(forModelID: modelID)
         }
-        try deleteValue(service: serviceName, account: modelID.uuidString)
+        try mutateVault { vault in
+            _ = vault.llmAPIKeys.removeValue(forKey: modelID.uuidString)
+        }
     }
 
     // MARK: MCPKeychainStoring
@@ -227,7 +269,9 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
             return try fallbackInMemoryStore.saveServerSecret(secretValue, serverID: serverID, keyName: keyName)
         }
         let account = InMemoryKeychainStore.makeMCPAccount(serverID: serverID, keyName: keyName)
-        try saveValue(secretValue, service: mcpServiceName, account: account)
+        try mutateVault { vault in
+            vault.mcpServerSecrets[account] = secretValue
+        }
     }
 
     package func loadServerSecret(serverID: String, keyName: String) throws -> String? {
@@ -235,7 +279,7 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
             return try fallbackInMemoryStore.loadServerSecret(serverID: serverID, keyName: keyName)
         }
         let account = InMemoryKeychainStore.makeMCPAccount(serverID: serverID, keyName: keyName)
-        return try loadValue(service: mcpServiceName, account: account)
+        return try readVault().mcpServerSecrets[account]
     }
 
     package func deleteServerSecret(serverID: String, keyName: String) throws {
@@ -243,72 +287,106 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
             return try fallbackInMemoryStore.deleteServerSecret(serverID: serverID, keyName: keyName)
         }
         let account = InMemoryKeychainStore.makeMCPAccount(serverID: serverID, keyName: keyName)
-        try deleteValue(service: mcpServiceName, account: account)
+        try mutateVault { vault in
+            _ = vault.mcpServerSecrets.removeValue(forKey: account)
+        }
     }
 
     package static func clearRuntimeCache() {
-        runtimeCache.withLock { $0.removeAll() }
-    }
-
-    // MARK: Внутренние операции поверх KeychainSecItemBackend
-
-    private func saveValue(_ value: String, service: String, account: String) throws {
-        let data = Data(value.utf8)
-        let query = baseQuery(service: service, account: account)
-        let status = backend.update(query, data)
-
-        if status == errSecItemNotFound {
-            let addStatus = backend.add(query, data)
-            guard addStatus == errSecSuccess else {
-                throw KeychainError.osStatusError(addStatus, message: KeychainServiceTokens.saveErrorPrefix)
-            }
-        } else if status != errSecSuccess {
-            throw KeychainError.osStatusError(status, message: KeychainServiceTokens.updateErrorPrefix)
+        coordinatorLock.withLock {
+            unlockedVaultCache.withLock { $0.removeAll() }
         }
-
-        let key = cacheKey(service: service, account: account)
-        Self.runtimeCache.withLock { $0[key] = value }
     }
 
-    private func loadValue(service: String, account: String) throws -> String? {
-        let key = cacheKey(service: service, account: account)
-        if let cached = Self.runtimeCache.withLock({ $0[key] }) {
+    // MARK: Внутренние синхронизированные операции над JSON-сейфом
+
+    private func readVault() throws -> KeychainSecretsVaultPayload {
+        try Self.coordinatorLock.withLock {
+            try loadVaultLocked()
+        }
+    }
+
+    private func mutateVault(_ transform: (inout KeychainSecretsVaultPayload) -> Void) throws {
+        try Self.coordinatorLock.withLock {
+            var vault = try loadVaultLocked()
+            transform(&vault)
+            try persistVaultLocked(vault)
+        }
+    }
+
+    private func loadVaultLocked() throws -> KeychainSecretsVaultPayload {
+        let key = vaultCacheKey
+        if let cached = Self.unlockedVaultCache.withLock({ $0[key] }) {
             return cached
         }
 
-        let (status, rawData) = backend.copyMatching(baseQuery(service: service, account: account))
+        let query = vaultQuery
+        let existsStatus = backend.exists(query)
+        if existsStatus == errSecItemNotFound {
+            let emptyVault = KeychainSecretsVaultPayload()
+            Self.unlockedVaultCache.withLock { $0[key] = emptyVault }
+            return emptyVault
+        }
+        guard existsStatus == errSecSuccess else {
+            throw KeychainError.osStatusError(existsStatus, message: KeychainServiceTokens.existsErrorPrefix)
+        }
+
+        let (status, rawData) = backend.copyMatching(query)
         if status == errSecItemNotFound {
-            return nil
+            let emptyVault = KeychainSecretsVaultPayload()
+            Self.unlockedVaultCache.withLock { $0[key] = emptyVault }
+            return emptyVault
         }
         guard status == errSecSuccess else {
             throw KeychainError.osStatusError(status, message: KeychainServiceTokens.loadErrorPrefix)
         }
-        guard let rawData, let value = String(data: rawData, encoding: .utf8) else {
+        guard let rawData,
+              let decoded = try? JSONDecoder().decode(KeychainSecretsVaultPayload.self, from: rawData) else {
             throw KeychainError.unexpectedDataFormat
         }
 
-        Self.runtimeCache.withLock { $0[key] = value }
-        return value
+        Self.unlockedVaultCache.withLock { $0[key] = decoded }
+        return decoded
     }
 
-    private func deleteValue(service: String, account: String) throws {
-        let key = cacheKey(service: service, account: account)
-        Self.runtimeCache.withLock { _ = $0.removeValue(forKey: key) }
+    private func persistVaultLocked(_ vault: KeychainSecretsVaultPayload) throws {
+        let key = vaultCacheKey
+        let query = vaultQuery
 
-        let status = backend.delete(baseQuery(service: service, account: account))
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainError.osStatusError(status, message: KeychainServiceTokens.deleteErrorPrefix)
+        if vault.isEmpty {
+            let deleteStatus = backend.delete(query)
+            guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+                throw KeychainError.osStatusError(deleteStatus, message: KeychainServiceTokens.deleteErrorPrefix)
+            }
+            Self.unlockedVaultCache.withLock { $0[key] = vault }
+            return
         }
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(vault)
+
+        let updateStatus = backend.update(query, data)
+        if updateStatus == errSecItemNotFound {
+            let addStatus = backend.add(query, data)
+            guard addStatus == errSecSuccess else {
+                throw KeychainError.osStatusError(addStatus, message: KeychainServiceTokens.saveErrorPrefix)
+            }
+        } else if updateStatus != errSecSuccess {
+            throw KeychainError.osStatusError(updateStatus, message: KeychainServiceTokens.updateErrorPrefix)
+        }
+
+        Self.unlockedVaultCache.withLock { $0[key] = vault }
     }
 
-    private func baseQuery(service: String, account: String) -> [String: String] {
+    private var vaultQuery: [String: String] {
         [
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrService as String: serviceName,
+            kSecAttrAccount as String: accountName
         ]
     }
 
-    private func cacheKey(service: String, account: String) -> String {
-        "\(service)\(KeychainServiceTokens.cacheKeySeparator)\(account)"
+    private var vaultCacheKey: String {
+        "\(serviceName)\(KeychainServiceTokens.cacheKeySeparator)\(accountName)"
     }
 }

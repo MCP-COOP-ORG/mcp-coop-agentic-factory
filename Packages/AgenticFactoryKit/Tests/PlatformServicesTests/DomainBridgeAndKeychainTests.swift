@@ -16,8 +16,7 @@ struct DomainBridgeAndKeychainTests {
         static let legacyDarkRaw = "warmGraphite"
         static let canonicalDarkRaw = "dark"
         static let invalidThemeJSON = "\"neonCyberpunk\""
-        static let ephemeralLLMService = "com.mcp-coop.tests.ephemeral.llm"
-        static let ephemeralMCPService = "com.mcp-coop.tests.ephemeral.mcp"
+        static let ephemeralLLMService = "com.mcp-coop.tests.ephemeral.vault"
         static let sampleAPIKey = "sk-test-secret-12345"
         static let updatedAPIKey = "sk-test-updated-67890"
         static let sampleServerID = "github-mcp"
@@ -198,8 +197,8 @@ struct DomainBridgeAndKeychainTests {
         #expect(try store.loadServerSecret(serverID: TestTokens.sampleServerID, keyName: TestTokens.sampleEnvKey) == nil)
     }
 
-    @Test("MacOSKeychainService корректно обрабатывает insert/update/cache/delete и ошибки OSStatus через KeychainSecItemBackend")
-    func macOSKeychainServiceBackendAndErrorHandling() throws {
+    @Test("MacOSKeychainService хранит все секреты в едином JSON-сейфе с RAM-кэшем и обработкой ошибок OSStatus")
+    func macOSKeychainServiceUnifiedVaultAndErrorHandling() throws {
         MacOSKeychainService.clearRuntimeCache()
         defer { MacOSKeychainService.clearRuntimeCache() }
 
@@ -207,6 +206,10 @@ struct DomainBridgeAndKeychainTests {
         let copyCalls = Mutex<Int>(0)
 
         let mockBackend = KeychainSecItemBackend(
+            exists: { query in
+                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+                return backingDict.withLock { $0[key] != nil ? errSecSuccess : errSecItemNotFound }
+            },
             update: { query, data in
                 let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
                 return backingDict.withLock { dict in
@@ -239,51 +242,48 @@ struct DomainBridgeAndKeychainTests {
 
         let service = MacOSKeychainService(
             serviceName: "\(TestTokens.ephemeralLLMService).\(UUID().uuidString)",
-            mcpServiceName: "\(TestTokens.ephemeralMCPService).\(UUID().uuidString)",
             useInMemoryWhenProfileOverridden: false,
             backend: mockBackend
         )
 
-        let modelID = UUID()
-        #expect(try service.loadAPIKey(forModelID: modelID) == nil)
+        let firstModelID = UUID()
+        let secondModelID = UUID()
 
-        try service.saveAPIKey(TestTokens.sampleAPIKey, forModelID: modelID)
-        let callsBeforeCachedRead = copyCalls.withLock { $0 }
-        #expect(try service.loadAPIKey(forModelID: modelID) == TestTokens.sampleAPIKey)
-        #expect(copyCalls.withLock { $0 } == callsBeforeCachedRead)
+        // 1. Пустой сейф: 0 чтений тела секрета
+        #expect(try service.loadAPIKey(forModelID: firstModelID) == nil)
+        #expect(copyCalls.withLock { $0 } == 0)
 
-        MacOSKeychainService.clearRuntimeCache()
-        #expect(try service.loadAPIKey(forModelID: modelID) == TestTokens.sampleAPIKey)
-        #expect(copyCalls.withLock { $0 } == callsBeforeCachedRead + 1)
-
-        try service.saveAPIKey(TestTokens.updatedAPIKey, forModelID: modelID)
-        MacOSKeychainService.clearRuntimeCache()
-        #expect(try service.loadAPIKey(forModelID: modelID) == TestTokens.updatedAPIKey)
-
-        try service.deleteAPIKey(forModelID: modelID)
-        #expect(try service.loadAPIKey(forModelID: modelID) == nil)
-
+        // 2. Несколько ключей моделей и MCP-секрет ложатся в ровно 1 запись Keychain
+        try service.saveAPIKey(TestTokens.sampleAPIKey, forModelID: firstModelID)
+        try service.saveAPIKey(TestTokens.updatedAPIKey, forModelID: secondModelID)
         try service.saveServerSecret(
             TestTokens.sampleEnvSecret,
             serverID: TestTokens.sampleServerID,
             keyName: TestTokens.sampleEnvKey
         )
+        #expect(backingDict.withLock { $0.count } == 1)
+
+        // 3. Холодный перезапуск загружает все ключи моделей и MCP за ровно 1 чтение сейфа
         MacOSKeychainService.clearRuntimeCache()
+        #expect(try service.loadAPIKey(forModelID: firstModelID) == TestTokens.sampleAPIKey)
+        #expect(try service.loadAPIKey(forModelID: secondModelID) == TestTokens.updatedAPIKey)
         #expect(
             try service.loadServerSecret(
                 serverID: TestTokens.sampleServerID,
                 keyName: TestTokens.sampleEnvKey
             ) == TestTokens.sampleEnvSecret
         )
-        try service.deleteServerSecret(serverID: TestTokens.sampleServerID, keyName: TestTokens.sampleEnvKey)
-        #expect(
-            try service.loadServerSecret(
-                serverID: TestTokens.sampleServerID,
-                keyName: TestTokens.sampleEnvKey
-            ) == nil
-        )
+        #expect(copyCalls.withLock { $0 } == 1)
 
-        let invalidUTF8Backend = KeychainSecItemBackend(
+        // 4. Полное удаление секретов удаляет запись сейфа из Keychain
+        try service.deleteAPIKey(forModelID: firstModelID)
+        try service.deleteAPIKey(forModelID: secondModelID)
+        try service.deleteServerSecret(serverID: TestTokens.sampleServerID, keyName: TestTokens.sampleEnvKey)
+        #expect(backingDict.withLock { $0.isEmpty })
+
+        // 5. Некорректный JSON и ошибки OSStatus обрабатываются детерминированно
+        let invalidPayloadBackend = KeychainSecItemBackend(
+            exists: { _ in errSecSuccess },
             update: { _, _ in errSecAuthFailed },
             add: { _, _ in errSecAuthFailed },
             copyMatching: { _ in (errSecSuccess, Data([0xFF, 0xFE])) },
@@ -292,7 +292,7 @@ struct DomainBridgeAndKeychainTests {
         let failingService = MacOSKeychainService(
             serviceName: "\(TestTokens.ephemeralLLMService).fail",
             useInMemoryWhenProfileOverridden: false,
-            backend: invalidUTF8Backend
+            backend: invalidPayloadBackend
         )
 
         #expect(throws: KeychainError.unexpectedDataFormat) {
@@ -300,9 +300,6 @@ struct DomainBridgeAndKeychainTests {
         }
         #expect(throws: KeychainError.self) {
             try failingService.saveAPIKey(TestTokens.sampleAPIKey, forModelID: UUID())
-        }
-        #expect(throws: KeychainError.self) {
-            try failingService.deleteAPIKey(forModelID: UUID())
         }
     }
 }

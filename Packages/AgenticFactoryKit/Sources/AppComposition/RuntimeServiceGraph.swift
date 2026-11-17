@@ -144,12 +144,13 @@ package final class RuntimeServiceGraph {
         let sharedIsolatedKeychain = (resolvedPaths.isIsolatedOverride || isKeychainDisabled)
             ? InMemoryKeychainStore()
             : nil
+        let sharedLiveKeychain = MacOSKeychainService()
         let resolvedLLMKeychain: any LLMKeychainStoring = llmKeychainStore
             ?? sharedIsolatedKeychain
-            ?? MacOSKeychainService()
+            ?? sharedLiveKeychain
         let resolvedMCPKeychain: any MCPKeychainStoring = mcpKeychainStore
             ?? sharedIsolatedKeychain
-            ?? MacOSKeychainService()
+            ?? sharedLiveKeychain
         self.llmKeychainStore = resolvedLLMKeychain
         self.mcpKeychainStore = resolvedMCPKeychain
 

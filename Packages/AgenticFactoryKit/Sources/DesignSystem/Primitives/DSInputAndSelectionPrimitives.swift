@@ -19,6 +19,7 @@ package struct DSTextField: View {
     @Binding private var text: String
     private let leadingSymbol: String?
     private let isSearch: Bool
+    private let isSecure: Bool
     private let clearTooltip: String
     private let accessibilityID: String?
     private let onSubmit: (() -> Void)?
@@ -28,6 +29,7 @@ package struct DSTextField: View {
         text: Binding<String>,
         leadingSymbol: String? = nil,
         isSearch: Bool = false,
+        isSecure: Bool = false,
         clearTooltip: String = "",
         accessibilityID: String? = nil,
         onSubmit: (() -> Void)? = nil
@@ -36,6 +38,7 @@ package struct DSTextField: View {
         self._text = text
         self.leadingSymbol = leadingSymbol
         self.isSearch = isSearch
+        self.isSecure = isSecure
         self.clearTooltip = clearTooltip
         self.accessibilityID = accessibilityID
         self.onSubmit = onSubmit
@@ -53,11 +56,21 @@ package struct DSTextField: View {
                     .foregroundStyle(isFocused ? theme.accentPrimary : theme.textMuted)
             }
 
-            TextField(
-                String(),
-                text: $text,
-                prompt: Text(verbatim: placeholder).foregroundStyle(theme.textMuted)
-            )
+            Group {
+                if isSecure {
+                    SecureField(
+                        String(),
+                        text: $text,
+                        prompt: Text(verbatim: placeholder).foregroundStyle(theme.textMuted)
+                    )
+                } else {
+                    TextField(
+                        String(),
+                        text: $text,
+                        prompt: Text(verbatim: placeholder).foregroundStyle(theme.textMuted)
+                    )
+                }
+            }
             .textFieldStyle(.plain)
             .font(DSTypography.callout)
             .foregroundStyle(theme.textPrimary)

@@ -28,11 +28,11 @@ relations:
 Thin OS adapter module wrapping Security Keychain storage, on-device SpeechAnalyzer dictation, and desktop workspace/IDE integration behind Domain contracts.
 
 ## 1. Architectural Role
-- Implements MacOSKeychainService (with deterministic InMemory fallback for tests), streaming SpeechAnalyzerService voice transcription, and WorkspaceSystemService (folder picker, Finder reveal, clipboard, external IDEs, Obsidian deep links).
+- Implements MacOSKeychainService as a unified single-item JSON secrets vault trusted across launches via code signing (with InMemoryKeychainStore for tests), streaming SpeechAnalyzerService voice transcription, and WorkspaceSystemService.
 - Shields EngineRuntime and UI stores from direct Security, Speech, and desktop utility framework coupling.
 
 ## 2. Hard Invariants & Boundaries
 - Never persists secrets to UserDefaults or plaintext files, never imports SwiftUI or AppStrings, and never leaks AppKit types into package signatures.
 
 ## 3. State & Data Rules
-- Manages scoped Keychain items and active audio/transcription stream lifecycles behind Sendable protocols.
+- Consolidates all LLM API keys and MCP server secrets into one Keychain vault item with single-flight session caching and manages active audio/transcription stream lifecycles behind Sendable protocols.

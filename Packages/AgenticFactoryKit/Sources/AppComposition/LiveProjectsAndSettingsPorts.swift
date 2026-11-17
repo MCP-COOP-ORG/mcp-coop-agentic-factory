@@ -119,16 +119,16 @@ package enum LiveProjectsAndSettingsPorts {
                 }
             },
             saveAPIKey: { modelID, apiKey in
-                try services.llmKeychainStore.saveAPIKey(apiKey, forModelID: modelID)
+                let store = services.llmKeychainStore
+                try await saveAPIKeyOffMainActor(store: store, modelID: modelID, apiKey: apiKey)
             },
             deleteAPIKey: { modelID in
-                try services.llmKeychainStore.deleteAPIKey(forModelID: modelID)
+                let store = services.llmKeychainStore
+                try await deleteAPIKeyOffMainActor(store: store, modelID: modelID)
             },
             hasAPIKey: { modelID in
-                guard let stored = try? services.llmKeychainStore.loadAPIKey(forModelID: modelID) else {
-                    return false
-                }
-                return !stored.isEmpty
+                let store = services.llmKeychainStore
+                return await hasAPIKeyOffMainActor(store: store, modelID: modelID)
             }
         )
     }
@@ -283,6 +283,34 @@ package enum LiveProjectsAndSettingsPorts {
             }
         }
         return (modelCatalog, configuredIDs)
+    }
+
+    @concurrent
+    private static func saveAPIKeyOffMainActor(
+        store: any LLMKeychainStoring,
+        modelID: UUID,
+        apiKey: String
+    ) async throws {
+        try store.saveAPIKey(apiKey, forModelID: modelID)
+    }
+
+    @concurrent
+    private static func deleteAPIKeyOffMainActor(
+        store: any LLMKeychainStoring,
+        modelID: UUID
+    ) async throws {
+        try store.deleteAPIKey(forModelID: modelID)
+    }
+
+    @concurrent
+    private static func hasAPIKeyOffMainActor(
+        store: any LLMKeychainStoring,
+        modelID: UUID
+    ) async -> Bool {
+        guard let stored = try? store.loadAPIKey(forModelID: modelID) else {
+            return false
+        }
+        return !stored.isEmpty
     }
 
     @concurrent

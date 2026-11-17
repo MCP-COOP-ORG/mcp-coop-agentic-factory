@@ -126,6 +126,7 @@ package struct ModelEditorModalWidget: View {
                         DSTextField(
                             placeholder: AppStrings.Settings.modelFieldAPIKeyPlaceholder(manager: languageManager),
                             text: $apiKey,
+                            isSecure: true,
                             accessibilityID: AppAccessibilityIDs.Settings.modelAPIKeyField
                         )
                     }
@@ -334,6 +335,7 @@ package struct MCPConnectorEditorModalWidget: View {
                         DSTextField(
                             placeholder: AppStrings.Settings.connectorFieldSecretPlaceholder(manager: languageManager),
                             text: $secretValue,
+                            isSecure: true,
                             accessibilityID: AppAccessibilityIDs.Settings.mcpSecretField
                         )
                     }
