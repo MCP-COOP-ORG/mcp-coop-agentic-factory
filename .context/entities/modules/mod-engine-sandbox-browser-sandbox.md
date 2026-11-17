@@ -21,7 +21,9 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/HardenedBrowserSandboxTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/SandboxTestHelpers.swift"
-relations: []
+relations:
+  - type: "CONTAINS"
+    target: "[[con-hardened-browser-split-horizon]]"
 ---
 # EngineSandbox — Browser Sandbox
 

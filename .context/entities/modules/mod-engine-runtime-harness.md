@@ -42,12 +42,16 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SlashCommandsAndCompactionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/WorkspaceHarnessScannerAndParsersTests.swift"
 relations:
+  - type: "CONTAINS"
+    target: "[[con-slash-commands-and-at-mentions]]"
   - type: "USES"
     target: "[[mod-engine-context]]"
   - type: "USES"
     target: "[[mod-engine-sandbox]]"
   - type: "USES"
     target: "[[mod-system-harness]]"
+  - type: "USES"
+    target: "[[con-system-harness-and-subagent-squad]]"
 ---
 # EngineRuntime — Harness
 

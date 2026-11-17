@@ -16,7 +16,11 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/PrivateIPRangeGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService.swift"
 test_files: []
-relations: []
+relations:
+  - type: "IMPLEMENTS"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "USES"
+    target: "[[con-hardened-browser-split-horizon]]"
 ---
 # EngineSandbox — Network Guard
 

@@ -25,6 +25,12 @@ relations:
     target: "[[mod-design-system]]"
   - type: "USES"
     target: "[[mod-presentation-state]]"
+  - type: "USES"
+    target: "[[con-five-contour-kv-caching-and-telemetry]]"
+  - type: "USES"
+    target: "[[con-mcp-connectors-and-progressive-disclosure]]"
+  - type: "USES"
+    target: "[[con-system-harness-and-subagent-squad]]"
 ---
 # Feature Orchestration
 

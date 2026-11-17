@@ -52,6 +52,18 @@ relations:
     target: "[[mod-system-harness]]"
   - type: "USES"
     target: "[[con-context-graph-v3]]"
+  - type: "USES"
+    target: "[[con-llm-streaming-and-decisions-wire]]"
+  - type: "USES"
+    target: "[[con-five-contour-kv-caching-and-telemetry]]"
+  - type: "USES"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "USES"
+    target: "[[con-hardened-browser-split-horizon]]"
+  - type: "USES"
+    target: "[[con-mcp-connectors-and-progressive-disclosure]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-system-harness-and-subagent-squad]]"
 ---
 # EngineRuntime — Execution
 

@@ -16,7 +16,8 @@
 - **`swift test --package-path Packages/AgenticFactoryKit`:** `276` unit-тестов в `74` сьютах (`10` тест-таргетов) — `100% PASSED`, `0 warnings`;
 - **Мгновенный двухфазный старт (`0 ms` фриза `@MainActor`):** `Frame 0` сразу рендерит `WorkbenchShell` с сохранённой темой и языком из `UserDefaults`, параллельно в `@concurrent` пуле подхватывает каталог проектов/настроек и выделяет прошлый чат, а тяжёлые `AST`/`.context/`/Git/`JSONL` доезжают в фоне без блокировки UI (`LivePorts+BackgroundExecution.swift`);
 - **`xcodebuild -scheme AgenticFactoryApp` / `make install-new`:** `BUILD SUCCEEDED` (собирает Release `/Applications/MCP COOP.app`, параллельный запуск `make run-new` рядом со старым `make run`);
-- **Легаси-контуры (`agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/`, `.context/`):** `0` модификаций — остаются замороженным `read-only` референсом вплоть до **Фазы 5 (`Cutover`)**.
+- **Граф контекста `.context/` (`SCHEMA.md v3.0`):** полностью переведён на `v3.0` (`66` узлов: `1` `GraphIndex`, `5` `System`, `43` `Module`, `9` `Contract`, `5` `Workflow`, `3` `DecisionLog`; `03-context-check.py --strict`: `errors=0 | warnings=0`), папочные `README.md` поглощены и удалены;
+- **Легаси-контуры (`agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и архив `con-old/`):** остаются замороженным `read-only` референсом вплоть до **Фазы 5 (`Cutover`)**.
 
 ---
 
@@ -50,8 +51,8 @@
 2. **Чеклист Фазы 5 (`Cutover`):**
    - переключить основную схему Xcode, `Makefile` (`make run` / `make install`) и `./scripts/install-release.sh` на новый модульный таргет `MCP COOP` (`App/`), убрать временный dev-флаг `MCP_COOP_DISABLE_KEYCHAIN=1` из релизного/основного контура;
    - перенести и актуализировать сквозные `XCUITest`-сценарии в `UITests/` поверх `AppAccessibilityIDs`;
-   - одним чистым коммитом удалить легаси-директории `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и старые таргеты из `.xcodeproj`;
-   - пересобрать архитектурный граф `.context/` под финальную структуру `App/` + `Packages/AgenticFactoryKit/`.
+   - одним чистым коммитом удалить легаси-директории `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/`, архив `con-old/` и старые таргеты из `.xcodeproj`;
+   - убрать `agentic-factory*` из `index.md -> workspace.ignored_dirs` и прогнать синхронизацию уже переведённого графа `.context/` (`01-context-scan.py -> 02-context-sync.py -> 03-context-check.py --strict`) с учётом перенесённых `UITests/`.
 
 ---
 

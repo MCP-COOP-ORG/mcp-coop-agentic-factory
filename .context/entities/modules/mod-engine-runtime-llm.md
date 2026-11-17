@@ -27,7 +27,11 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/LLMRateLimitAndFailoverChainTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/LLMToolAndDecisionsWireCodecsTests.swift"
-relations: []
+relations:
+  - type: "CONTAINS"
+    target: "[[con-llm-streaming-and-decisions-wire]]"
+  - type: "USES"
+    target: "[[con-five-contour-kv-caching-and-telemetry]]"
 ---
 # EngineRuntime — LLM
 

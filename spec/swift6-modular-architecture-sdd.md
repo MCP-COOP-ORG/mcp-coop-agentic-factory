@@ -3,8 +3,8 @@
 > **Документ:** Architecture & Refactoring Specification (SDD)
 > **Продукт и бренд:** **`MCP COOP`** (`MCP COOP.app`, Bundle ID `org.mcp-coop-1.mcp-coop`; технические имена схемы/пакета `AgenticFactoryApp` и `AgenticFactoryKit` неизменны)
 > **Целевой стек:** macOS 26+, Xcode 27.1+, Swift 6.2–6.4 (`SwiftLanguageMode.v6`), Swift Package Manager (Single Multi-Target Package: `17` модулей + `10` тест-таргетов)
-> **Статус:** `Active — Фазы 0–4, Principal-рефакторинг и двухфазный неблокирующий Bootstrap завершены (276/276 тестов, 0 audit issues); впереди UI-редизайн/стабилизация и финальная Фаза 5 (Cutover)`
-> **Дата:** `2026-11-12` (обновлено `2026-11-16`)
+> **Статус:** `Active — Фазы 0–4, Principal-рефакторинг, двухфазный Bootstrap и миграция .context/ v3.0 завершены (276/276 тестов, 66 узлов графа, 0 audit/context issues); впереди UI-редизайн/стабилизация и финальная Фаза 5 (Cutover)`
+> **Дата:** `2026-11-12` (обновлено `2026-11-17`)
 
 ---
 
@@ -501,8 +501,8 @@ struct AppRootView: View {
   - **Рекомендуемый порядок:** сначала выполнить запланированный визуальный **UI-редизайн `DesignSystem` / экранов и вычистку живых продуктовых багов** в `MCP COOP.app` (пока старый `agentic-factory` ещё лежит рядом и при необходимости запускается через `make run` для быстрой сверки поведения), и сразу после этого провести финальный `Cutover`. *(Либо запустить Фазу 5 раньше, если запуск старого монолита для сверки больше не требуется.)*
 - **Что делаем:**
   1. Снимаем отладочный флаг `MCP_COOP_DISABLE_KEYCHAIN=1` в схеме Xcode (или оставляем отдельный dev-профиль), переключаем основную схему проекта, `Makefile` (`make run` / `make install`) и релизный скрипт `./scripts/install-release.sh` на новый таргет `MCP COOP` из папки `App/`, а сквозные UI-тесты — на папку `UITests/`.
-  2. Одним чистым коммитом удаляем устаревшие монолитные директории `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и старые таргеты/схемы из `.xcodeproj`.
-  3. Пересобираем узлы архитектурного графа `.context/` под финальную модульную структуру `App/` + `Packages/AgenticFactoryKit/`.
+  2. Одним чистым коммитом удаляем устаревшие монолитные директории `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/`, архив `con-old/` и старые таргеты/схемы из `.xcodeproj`.
+  3. *(Основная миграция `.context/` на `SCHEMA.md v3.0` уже выполнена: `66` узлов)* — убираем `agentic-factory*` из `index.md -> workspace.ignored_dirs` и запускаем `01-context-scan.py -> 02-context-sync.py -> 03-context-check.py --strict` для привязки перенесённых `UITests/`.
 - **Критерий готовности фазы:** чистая Release-сборка (`make install`), модульные `swift test` (`AgenticFactoryKit`) и сквозные `UITests` проходят на 100%, в репозитории остаётся только новая модульная архитектура с нулём мёртвого легаси-кода.
 
 ---

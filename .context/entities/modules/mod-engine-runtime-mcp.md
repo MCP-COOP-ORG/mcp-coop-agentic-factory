@@ -23,6 +23,8 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/MCPSchemaAndSessionPoolTests.swift"
 relations:
+  - type: "CONTAINS"
+    target: "[[con-mcp-connectors-and-progressive-disclosure]]"
   - type: "USES"
     target: "[[mod-engine-sandbox]]"
 ---

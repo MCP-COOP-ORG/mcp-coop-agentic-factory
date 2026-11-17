@@ -24,7 +24,9 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Contracts/SpeechTranscribing.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Contracts/SystemHarnessContracts.swift"
 test_files: []
-relations: []
+relations:
+  - type: "USES"
+    target: "[[con-llm-streaming-and-decisions-wire]]"
 ---
 # Domain — Contracts
 

@@ -22,7 +22,11 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Loader/SystemHarnessTemplateRenderer.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Loader/SystemHarnessTokens.swift"
 test_files: []
-relations: []
+relations:
+  - type: "CONTAINS"
+    target: "[[con-system-harness-and-subagent-squad]]"
+  - type: "USES"
+    target: "[[con-slash-commands-and-at-mentions]]"
 ---
 # System Harness
 

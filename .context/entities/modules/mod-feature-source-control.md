@@ -24,6 +24,10 @@ relations:
     target: "[[mod-design-system]]"
   - type: "USES"
     target: "[[mod-presentation-state]]"
+  - type: "USES"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "USES"
+    target: "[[con-session-ledger-and-quarantine-storage]]"
 ---
 # Feature Source Control
 

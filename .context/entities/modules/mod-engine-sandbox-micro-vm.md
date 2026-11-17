@@ -19,7 +19,9 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMStandbyPool.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/MicroVMPoolAndBackendTests.swift"
-relations: []
+relations:
+  - type: "IMPLEMENTS"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
 ---
 # EngineSandbox — Micro VM
 

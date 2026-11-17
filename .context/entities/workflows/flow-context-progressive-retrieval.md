@@ -2,7 +2,7 @@
 id: "flow:app.context-progressive-retrieval"
 entityType: "Workflow"
 title: "Context Graph Scan, Progressive Retrieval & UI Projection"
-summary: "End-to-end pipeline from background .context/ v3.0 scanning to Stage-0/1/2 agent retrieval and fractal UI inspection."
+summary: "End-to-end pipeline from @concurrent .context/ v3.0 scanning to Stage-0/1/2 agent retrieval, KV delta updates, and fractal UI inspection."
 layer: "Composition"
 status: "active"
 updated_at: "2026-11-17"
@@ -10,6 +10,8 @@ tags: ["context-pipeline", "progressive-zoom", "background-io"]
 relations:
   - type: "ROUTES_TO"
     target: "[[mod-engine-context]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-engine-runtime-caching]]"
   - type: "ROUTES_TO"
     target: "[[mod-engine-runtime-execution]]"
   - type: "ROUTES_TO"
@@ -21,17 +23,18 @@ relations:
   - type: "USES"
     target: "[[con-context-graph-v3]]"
 ---
+
 # Context Graph Scan, Progressive Retrieval & UI Projection
 
-Coordinates non-blocking workspace graph hydration and three-stage progressive disclosure across engine and UI layers.
+End-to-end pipeline from `@concurrent` `.context/` v3.0 scanning to Stage-0/1/2 agent retrieval, KV delta updates, and fractal UI inspection.
 
-## 1. Execution Sequence (`ROUTES_TO`)
-1. **`mod-engine-context`:** Resolves `.context/index.md`, parses YAML `v3.0` headers and `workspace` manifest, extracts live `#L` symbol anchors from `source_files`, validates all `7` integrity contours, orders nodes via `CONTAINS` DFS, and computes token estimates.
-2. **`mod-engine-runtime-execution`:** Injects the compact `treeDepth <= 2` map at session start and serves on-demand `query_context(node_id, depth, include_ast)` slices (module boundary passport, source/test file lists, and `#L` symbol declarations) guarded against parent-hub supernode expansion.
-3. **`mod-app-composition`:** Dispatches graph refreshes inside `@concurrent` background helpers via `LiveOrchestrationPort` without blocking the main thread.
-4. **`mod-presentation-state`:** Publishes the immutable `ContextGraphSnapshot` inside `OrchestrationStore` for reactive observers.
-5. **`mod-feature-orchestration`:** Renders the fractal `CONTAINS` tree indented by `treeDepth`, untracked-file banners, validation badges, and module boundary chips in `ContextGraphWidget`.
+## 1. Execution Pipeline
+- **Step 1 (Background Scan & Validation):** `LiveOrchestrationPort` triggers `WorkspaceContextGraphScanner` inside `@concurrent` helpers to parse YAML `v3.0` nodes, extract `#L` symbol anchors + `tech-stack-signatures.json` badges, validate all `7` integrity contours, order nodes via `CONTAINS` DFS, and compute token budgets.
+- **Step 2 (Stage-0 Prompt Pinning & Hot Delta):** At session start (or cold `5m` KV window), `SystemHarnessPromptCompiler` injects the `treeDepth <= 2` `<context_graph_index>` map; if `.context/` changes while the `5m` prefix window is warm, `BranchPromptCacheCoordinator` appends a compact `<context_graph_delta>` to the turn tail instead of mutating `pinnedSystemPrompt`.
+- **Step 3 (Stage-1 / Stage-2 On-Demand Zoom):** When the agent invokes `query_context(node_id, depth, include_ast)`, `QueryContextToolExecutor` returns `<project_context_slice>` with `<module_boundary>`, `<target_source_files>`, `<target_test_files>`, optional `#L` symbol skeletons (propagated from linked modules for `Contract`/`Workflow`), and Parent-Hub-guarded neighbors.
+- **Step 4 (Reactive Store & Fractal UI Projection):** `OrchestrationStore` publishes the immutable `ContextGraphSnapshot` on `@MainActor`, and `ContextGraphWidget` renders the `CONTAINS` tree indented by `treeDepth` with boundary chips, token-weight badges, validation indicators, and `Open in Obsidian` deep links.
+- **Step 5 (Automatic Mutation Re-Sync):** Session switches, `Scratch -> Project` promotions, agent file writes/edits, file reverts, `Undo` rollbacks, and debounced PTY terminal activity automatically re-scan `.context/` in the background.
 
-## 2. Hard Invariants & Failure Handling
-- Scratch sessions or missing/invalid `index.md` frontmatter deterministically produce `ContextGraphSnapshot.empty` without throwing or synthesizing placeholder nodes.
-- Subagent turns with `scopedContextNodeIDs` restrict `query_context` visibility to the seed nodes plus Parent-Hub-guarded reachable neighbors within `maxScopedContextDepth`.
+## 2. Behavioral & Failure Guarantees
+- **G1 (Honest Empty Fallback):** Ephemeral `Scratch` sessions or missing/malformed `index.md` frontmatter deterministically yield `ContextGraphSnapshot.empty` without throwing errors or synthesizing mock nodes.
+- **G2 (Role-Scoped Subagent Isolation):** Subagents run with `includesContextGraphIndex == false` and enforce `scopedContextNodeIDs` inside `QueryContextToolExecutor`, restricting root dumps and neighbor traversal to `target_context_nodes` within `maxScopedContextDepth`.

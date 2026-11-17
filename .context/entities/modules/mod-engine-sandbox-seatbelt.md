@@ -20,7 +20,11 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SeatbeltProfileBuilder.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/SeatbeltAndProcessRunnerTests.swift"
-relations: []
+relations:
+  - type: "IMPLEMENTS"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "USES"
+    target: "[[con-mcp-connectors-and-progressive-disclosure]]"
 ---
 # EngineSandbox — Seatbelt
 

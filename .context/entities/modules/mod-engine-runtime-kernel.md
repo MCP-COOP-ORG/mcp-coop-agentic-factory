@@ -42,6 +42,12 @@ relations:
     target: "[[mod-engine-sandbox]]"
   - type: "USES"
     target: "[[mod-system-harness]]"
+  - type: "USES"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-system-harness-and-subagent-squad]]"
+  - type: "USES"
+    target: "[[con-session-ledger-and-quarantine-storage]]"
 ---
 # EngineRuntime — Kernel
 

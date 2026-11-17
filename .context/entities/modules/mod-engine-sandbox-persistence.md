@@ -25,7 +25,13 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/SessionBlobStore.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/PersistenceStoresAndArtifactsTests.swift"
-relations: []
+relations:
+  - type: "CONTAINS"
+    target: "[[con-session-ledger-and-quarantine-storage]]"
+  - type: "USES"
+    target: "[[con-five-contour-kv-caching-and-telemetry]]"
+  - type: "USES"
+    target: "[[con-system-harness-and-subagent-squad]]"
 ---
 # EngineSandbox — Persistence
 

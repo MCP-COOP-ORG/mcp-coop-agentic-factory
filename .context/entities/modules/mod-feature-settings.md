@@ -24,6 +24,12 @@ relations:
     target: "[[mod-design-system]]"
   - type: "USES"
     target: "[[mod-presentation-state]]"
+  - type: "USES"
+    target: "[[con-llm-streaming-and-decisions-wire]]"
+  - type: "USES"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "USES"
+    target: "[[con-mcp-connectors-and-progressive-disclosure]]"
 ---
 # Feature Settings
 

@@ -19,7 +19,11 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentCachingAndCompactorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EngineRuntimeTestHelpers.swift"
-relations: []
+relations:
+  - type: "CONTAINS"
+    target: "[[con-five-contour-kv-caching-and-telemetry]]"
+  - type: "USES"
+    target: "[[con-slash-commands-and-at-mentions]]"
 ---
 # EngineRuntime — Caching
 

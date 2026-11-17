@@ -19,7 +19,9 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/PlatformServicesTests/DomainBridgeAndKeychainTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PlatformServicesTests/WorkspaceAndSpeechServicesTests.swift"
-relations: []
+relations:
+  - type: "USES"
+    target: "[[con-mcp-connectors-and-progressive-disclosure]]"
 ---
 # Platform Services
 

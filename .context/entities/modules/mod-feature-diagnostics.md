@@ -23,6 +23,10 @@ relations:
     target: "[[mod-design-system]]"
   - type: "USES"
     target: "[[mod-presentation-state]]"
+  - type: "USES"
+    target: "[[con-hardened-browser-split-horizon]]"
+  - type: "USES"
+    target: "[[con-session-ledger-and-quarantine-storage]]"
 ---
 # Feature Diagnostics
 

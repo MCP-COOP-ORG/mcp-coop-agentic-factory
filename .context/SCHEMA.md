@@ -227,6 +227,13 @@ relations:
 ---
 ```
 
+### 3.6. Canonical Markdown Body Authoring Standard (`<= 50` Non-Empty Lines)
+Every node body MUST stay `<= 50` non-empty lines, contain `0` prose `[[wikilinks]]`, and **never** duplicate class/method signature lists (which `query_context(include_ast: true)` extracts live from code). Use these exact high-signal structures:
+- **`System` / `Module` (`sys-*.md`, `mod-*.md`):** `## 1. Architectural Role`, `## 2. Hard Invariants & Boundaries`, and `## 3. State & Data Rules`.
+- **`Contract` (`con-*.md`):** `## 1. Scope & Boundary` (producers/consumers) followed by `## 2. Contract Guarantees` using numbered semantic rules (`- **C1 (<Invariant Name>):** ...`) specifying concrete wire formats, XML envelopes, numeric thresholds/limits, and security boundaries.
+- **`Workflow` (`flow-*.md`):** `## 1. Execution Pipeline` (`- **Step 1..N (<Stage Name>):** ...` matching `ROUTES_TO` hops) followed by `## 2. Behavioral & Failure Guarantees` (`- **G1..Gn (<Guarantee Name>):** ...` covering rollback, cancellation, fallback, and isolation invariants).
+- **`DecisionLog` (`dec-*.md`):** `## DEC-YYYY-MM-DD-NN: <Decision Title>` entries with `- **Why:**` (problem/trade-off) and `- **Decision:**` (architectural rule).
+
 ---
 
 ## 4. 3-Stage Progressive AI Retrieval Protocol (`query_context`)

@@ -30,7 +30,11 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/BoundaryAndCanonicalizerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitChangesDiffAndShadowTests.swift"
-relations: []
+relations:
+  - type: "CONTAINS"
+    target: "[[con-zero-trust-sandbox-and-egress-guard]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-session-ledger-and-quarantine-storage]]"
 ---
 # EngineSandbox — Boundary
 

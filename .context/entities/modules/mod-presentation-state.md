@@ -33,7 +33,11 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ModalAndSettingsStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationAndSourceControlStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
-relations: []
+relations:
+  - type: "USES"
+    target: "[[con-slash-commands-and-at-mentions]]"
+  - type: "USES"
+    target: "[[con-session-ledger-and-quarantine-storage]]"
 ---
 # Presentation State
 

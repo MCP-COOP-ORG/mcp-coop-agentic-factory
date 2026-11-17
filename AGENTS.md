@@ -46,10 +46,10 @@ python3 scripts/03-context-check.py --strict
 
 ### Step B — Curate Semantic Architecture Knowledge (`SCHEMA.md v3.0`)
 Automated sync updates file lists and structural edges, **not** architectural meaning. Whenever behavior or boundaries change:
-- **`Module` (`entities/modules/mod-*.md`):** Update `summary`, `tags` (`1–4` domain tags; never `workspace.forbidden_tags`), and concise English Markdown invariants (`<= 50` non-empty lines; `0` prose `[[wikilinks]]`; `0` AST/method signature lists; leaf ceiling `<= 64` `source_files`).
-- **`Contract` (`entities/contracts/con-*.md`):** When introducing or changing a cross-module port, protocol, or wire schema, create/update `con-<name>.md`, attach it via `CONTAINS: "[[con-<name>]]"` to its single owning `Module`/`System` (`in-degree == 1`), and wire `IMPLEMENTS` / `USES` (`"[[con-<name>]]"`).
-- **`Workflow` (`entities/workflows/flow-*.md`):** When adding or changing a multi-module execution or event pipeline, attach `flow-<name>.md` via `CONTAINS` to its Lowest Common Ancestor (`mod-*`, `sys-*`, or `sys-app`) and list ordered `ROUTES_TO: "[[mod-...]]"` hops.
-- **`DecisionLog` (`entities/decisions/dec-*.md`):** Record major architectural trade-offs; never delete superseded ADRs — mark old entries `status: "superseded"` with `superseded_by: "DEC-..."`.
+- **`Module` (`entities/modules/mod-*.md`):** Update `summary`, `tags` (`1–4` domain tags; never `workspace.forbidden_tags`), and concise English Markdown sections (`Architectural Role`, `Hard Invariants & Boundaries`, `State & Data Rules`; `<= 50` non-empty lines; `0` prose `[[wikilinks]]`; `0` AST/method signature lists; leaf ceiling `<= 64` `source_files`).
+- **`Contract` (`entities/contracts/con-*.md`):** When introducing or changing a cross-module port, protocol, or wire schema, create/update `con-<name>.md` (`relations: []`), attach via `CONTAINS: "[[con-<name>]]"` to its single owning `Module`/`System` (`in-degree == 1`), wire `IMPLEMENTS` / `USES` (`"[[con-<name>]]"`), and write `Scope & Boundary` + numbered `Contract Guarantees` (`C1..Cn` with concrete wire rules, thresholds, and limits — never raw AST dumps).
+- **`Workflow` (`entities/workflows/flow-*.md`):** When adding or changing a multi-module execution or event pipeline, attach `flow-<name>.md` via `CONTAINS` to its Lowest Common Ancestor (`mod-*`, `sys-*`, or `sys-app`), list ordered `ROUTES_TO: "[[mod-...]]"` hops, and write `Execution Pipeline` (`Step 1..N`) + `Behavioral & Failure Guarantees` (`G1..Gn`).
+- **`DecisionLog` (`entities/decisions/dec-*.md`):** Record major architectural trade-offs using `- **Why:**` + `- **Decision:**` entries; never delete superseded ADRs — mark old entries `status: "superseded"` with `superseded_by: "DEC-..."`.
 - Re-run `python3 scripts/03-context-check.py --strict` after any manual `.context/` edit.
 
 ---

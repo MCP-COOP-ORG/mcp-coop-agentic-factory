@@ -1,0 +1,28 @@
+---
+id: "con:engine-runtime.llm-decisions-wire"
+entityType: "Contract"
+title: "LLM SSE Streaming, Decisions API & Quota Failover Contract"
+summary: "Dual-dialect SSE and stateless Decisions API wire protocols, OTel token normalization, [DEC] slot isolation, and 3-contour rate-limit failover."
+layer: "Infrastructure"
+status: "active"
+updated_at: "2026-11-17"
+tags: ["sse-streaming", "decisions-api", "rate-limit-failover", "otel-usage"]
+relations: []
+---
+
+# LLM SSE Streaming, Decisions API & Quota Failover Contract
+
+Dual-dialect SSE and stateless Decisions API wire protocols, OTel token normalization, [DEC] slot isolation, and 3-contour rate-limit failover.
+
+## 1. Scope & Boundary
+- Governs outbound HTTP/SSE streaming codecs (OpenAI-compatible and Anthropic Messages), non-generative System One Decisions API calls, and module chain failover across `[THK]`, `[DEC]`, and `[EXC]`.
+- Separates non-secret model/chain definitions (`~/.mcp-coop/config/models.json`) from API credentials stored exclusively via Keychain contracts.
+
+## 2. Contract Guarantees
+- **C1 (Dual SSE Tool Codecs & Thought Signatures):** Fragmented `tool_calls` and `input_json_delta` SSE chunks are accumulated deterministically while preserving provider `thought_signature` fields across multi-step turns.
+- **C2 (OTel Token Usage Normalization):** OpenAI requests inject `stream_options.include_usage = true` (parsed even on empty `choices: []`), Anthropic normalizes `inputTokens = uncached + cacheRead + cacheCreation`, and silent custom endpoints fall back to `UTF-8 bytes / 4`.
+- **C3 (Dual-Dialect Stateless Decisions API):** Google routes to `POST /v1beta/decisions` (`x-goog-api-key`, `"input"`), OpenRouter/System One routes to `POST /api/alpha/decisions` (`Bearer`, `"state"`), supporting `noul`, `choice`, and `score` (`[A-Za-z0-9_-]{1,64}` keys) with `outputTokens == 0` and zero chat fallback.
+- **C4 (Strict `[DEC]` Slot Isolation):** `[THK]` and `[EXC]` may fall back to the global `Default` model when untagged, whereas `[DEC]` activates strictly `.decision`-tagged models (`Models (0)` when none exist) and stores zero multi-turn chat history.
+- **C5 (Calibrated `[DEC]` Gate Thresholds):** Auto-injects `can_resolve_without_user` (`noul`): triggers `Short-Circuit` user escalation when `can_resolve < 0.50` or `choiceConfidence < 0.65` (with non-empty `escalation_question`); command safety blocks at `hazard >= 0.50` and auto-allows only at `confidence >= 0.85`; `Foreman` aborts after `>= 2` consecutive errors when `progress < 0.30` or `abort >= 0.60`.
+- **C6 (Honest Empty Chain Override):** An unset module override (`nil`) resolves profile/default chains, whereas toggling all models off (`[]`) persists an explicit `Not Connected` (`Models (0)`) state without hidden fallback.
+- **C7 (Three-Contour Rate-Limit Mode):** When `Rate-Limited` mode is active, compaction lowers its trigger to `8,000` tokens (protecting the last `2` messages), 60-second sliding `RPM`/`TPM` windows pace requests per model, and `429` responses rotate ready fallback models or wait out `Retry-After` cooldowns.
