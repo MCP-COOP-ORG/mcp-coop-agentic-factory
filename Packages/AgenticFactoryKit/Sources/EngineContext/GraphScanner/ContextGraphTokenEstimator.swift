@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/GraphScanner/ContextGraphTokenEstimator.swift
-// ROLE: Автономный расчёт веса токенов и форматирование XML-срезов графа контекста (.context/) для Progressive Disclosure.
+// ROLE: Расчёт веса токенов, XML-срезы v3.0 (module_boundary, target_test_files) и обход графа с Parent-Hub Traversal Guard.
 // BOUNDARIES: Запрещены импорты EngineRuntime, обращения к QueryContextToolExecutor/HarnessRuleParser и UI-слою.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// CONTEXT: .context/entities/modules/mod-engine-context.md
 
 package import Domain
 import Foundation
@@ -15,29 +15,29 @@ package enum ContextGraphScannerTokens: Sendable {
     package static let maxPropagatedASTSymbols: Int = 60
 
     package static let contextIndexTOCInstruction =
-        "  <!-- TABLE OF CONTENTS ONLY: This index lists node IDs and titles only. It does NOT contain relations, contracts, source file paths, or AST line numbers (#L). You MUST call the query_context(node_id, depth, include_ast) tool to inspect any node's contracts, source_files, or AST symbol signatures (#L). NEVER guess or hallucinate #L line numbers. -->"
+        "  <!-- STAGE-0 ARCHITECTURE MAP (treeDepth <= 2): Lists GraphIndex, Systems, and top-level Module hubs only. Submodules, Contracts, Workflows, DecisionLogs, file paths, and AST line anchors (#L) are omitted at Turn 0. Call query_context(node_id, depth, include_ast) to zoom into any branch or leaf node. NEVER guess #L line numbers. -->"
 
     package static let rootAttr = " root=\""
     package static let depthAttr = "\" depth=\""
     package static let closeQuote = "\">"
+    package static let moduleBoundaryPrefix = "  <module_boundary unit=\""
+    package static let executionAttr = "\" execution=\""
+    package static let visibilityAttr = "\" visibility=\""
+    package static let constraintsAttr = "\" constraints=\""
+    package static let allowedDepsAttr = "\" allowed_deps=\""
     package static let targetSourceFilesOpen = "  <target_source_files>"
     package static let targetSourceFilesClose = "  </target_source_files>"
+    package static let targetTestFilesOpen = "  <target_test_files>"
+    package static let targetTestFilesClose = "  </target_test_files>"
     package static let astSymbolsOpen = "  <ast_symbols>"
     package static let astSymbolsClose = "  </ast_symbols>"
-    package static let untrackedOpen = "  <untracked_files>"
-    package static let untrackedClose = "  </untracked_files>"
-    package static let unindexedOpen = "  <unindexed_nodes>"
-    package static let unindexedClose = "  </unindexed_nodes>"
     package static let issuesOpen = "    <validation_issues>"
     package static let issuesClose = "    </validation_issues>"
     package static let contextNodePrefix = "  <context_node id=\""
     package static let contextNodeClose = "  </context_node>"
     package static let indentFourSpaces = "    "
     package static let fileItemPrefix = "    <file path=\""
-    package static let unindexedNodePrefix = "    <node id=\""
-    package static let indexNodePrefix = "  <node id=\""
     package static let neighborNodePrefix = "  <neighbor_node id=\""
-    package static let kindAttr = "\" kind=\""
     package static let typeAttr = "\" type=\""
     package static let layerAttr = "\" layer=\""
     package static let titleAttr = "\" title=\""
@@ -62,7 +62,7 @@ package enum ContextGraphScannerTokens: Sendable {
     }
 }
 
-/// Утилита детерминированного обогащения графа контекста метриками веса токенов и сборки XML-срезов.
+/// Утилита детерминированного обогащения графа контекста метриками веса токенов и сборки XML-срезов (`SCHEMA.md v3.0`).
 package enum ContextGraphTokenEstimator: Sendable {
     /// Обогащает узлы и сводный слепок `ContextGraphSnapshot` оценками веса токенов.
     package static func enrich(
@@ -78,7 +78,7 @@ package enum ContextGraphTokenEstimator: Sendable {
             enrichNode($0, snapshot: snapshot, rawBytesByNodeID: rawBytesByNodeID)
         }
 
-        var enrichedNodesByID = Dictionary(uniqueKeysWithValues: enrichedOrderedNodes.map { ($0.id, $0) })
+        var enrichedNodesByID = Dictionary(enrichedOrderedNodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if let root = enrichedRootNode, enrichedNodesByID[root.id] == nil {
             enrichedNodesByID[root.id] = root
         }
@@ -104,11 +104,65 @@ package enum ContextGraphTokenEstimator: Sendable {
         )
     }
 
-    /// Строит компактный XML-индекс `<context_graph_index>` для системного промпта.
+    /// Строит компактную карту Хода 0 `<context_graph_index>` (`Stage 0`, `treeDepth <= 2`) для системного промпта.
     package static func buildSystemPromptIndexBlock(from snapshot: ContextGraphSnapshot) -> String {
         snapshot.systemPromptIndexXMLBlock(
             tocInstruction: ContextGraphScannerTokens.contextIndexTOCInstruction
         )
+    }
+
+    /// Единый обход графа с защитой `Parent-Hub Traversal Guard`: вниз по `CONTAINS` и латерально по `Tier B`, без подъёма в родительские `System`/`GraphIndex`/`Module`-хабы.
+    package static func collectReachableNodes(
+        seeds: [ContextGraphNodeDescriptor],
+        maxDepth: Int,
+        snapshot: ContextGraphSnapshot
+    ) -> [ContextGraphNodeDescriptor] {
+        guard !seeds.isEmpty else { return [] }
+        var result: [ContextGraphNodeDescriptor] = []
+        var visited = Set<String>()
+        for seed in seeds where visited.insert(seed.id).inserted {
+            result.append(seed)
+        }
+        guard maxDepth > 0 else { return result }
+
+        var frontier = result
+        for _ in 1...maxDepth {
+            var nextFrontier: [ContextGraphNodeDescriptor] = []
+            for current in frontier {
+                // 1. Вниз по CONTAINS и вперёд по Tier-B рёбрам (IMPLEMENTS, USES, ROUTES_TO, SUPERSEDES)
+                for edge in current.relations where !edge.isBroken {
+                    guard let targetID = edge.resolvedNodeID,
+                          !visited.contains(targetID),
+                          let targetNode = snapshot.nodesByID[targetID] else {
+                        continue
+                    }
+                    visited.insert(targetID)
+                    result.append(targetNode)
+                    nextFrontier.append(targetNode)
+                }
+
+                // 2. Входящие Tier-B рёбра (обратные IMPLEMENTS/USES/ROUTES_TO/SUPERSEDES) + владелец контракта (Module -> CONTAINS -> Contract)
+                for candidate in snapshot.orderedNodes where !visited.contains(candidate.id) {
+                    let hasValidIncoming = candidate.relations.contains { edge in
+                        guard !edge.isBroken, edge.resolvedNodeID == current.id else { return false }
+                        if !edge.kind.isTierASpanningTree {
+                            return true
+                        }
+                        // Parent-Hub Guard: никогда не поднимаемся по CONTAINS в System, GraphIndex или родительский Module-хаб;
+                        // разрешаем только переход от Contract к его каноническому владельцу-Module.
+                        return current.kind == .contract && candidate.kind == .module
+                    }
+                    if hasValidIncoming {
+                        visited.insert(candidate.id)
+                        result.append(candidate)
+                        nextFrontier.append(candidate)
+                    }
+                }
+            }
+            if nextFrontier.isEmpty { break }
+            frontier = nextFrontier
+        }
+        return result
     }
 
     /// Формирует структурированный XML-ответ среза графа контекста для целевого узла (единый SSOT для оценки токенов и `query_context`).
@@ -119,17 +173,17 @@ package enum ContextGraphTokenEstimator: Sendable {
         includeAST: Bool = true,
         allowedNeighborIDs: Set<String>? = nil
     ) -> String {
-        let nodes = collectNodes(root: targetNode, depth: depth, snapshot: snapshot)
-        let neighborNodes = nodes.dropFirst().filter { neighbor in
+        let reachableNodes = collectReachableNodes(seeds: [targetNode], maxDepth: depth, snapshot: snapshot)
+        let neighborNodes = reachableNodes.dropFirst().filter { neighbor in
             guard let allowedNeighborIDs else { return true }
             return allowedNeighborIDs.contains(neighbor.id)
         }
-        let directModuleNeighbors = collectDirectModuleNeighbors(for: targetNode, snapshot: snapshot)
 
         var effectiveSourceFiles = targetNode.sourceFiles
         var effectiveASTSymbols = targetNode.astSymbols
-        if effectiveSourceFiles.isEmpty || effectiveASTSymbols.isEmpty {
-            for mod in directModuleNeighbors {
+        if (targetNode.kind == .contract || targetNode.kind == .workflow) &&
+            (effectiveSourceFiles.isEmpty || effectiveASTSymbols.isEmpty) {
+            for mod in collectConnectedModulesForContractOrWorkflow(targetNode, snapshot: snapshot) {
                 for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
                     effectiveSourceFiles.append(file)
                 }
@@ -143,6 +197,15 @@ package enum ContextGraphTokenEstimator: Sendable {
         var lines: [String] = [
             "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphScannerTokens.rootAttr)\(escapedTargetID)\(ContextGraphScannerTokens.depthAttr)\(depth)\(ContextGraphScannerTokens.closeQuote)"
         ]
+
+        if let boundary = targetNode.boundary, !boundary.isEmpty {
+            let constraintsJoined = boundary.constraints.joined(separator: HarnessTokens.commaSeparator)
+            let depsJoined = boundary.allowedDeps.joined(separator: HarnessTokens.commaSeparator)
+            lines.append(
+                "\(ContextGraphScannerTokens.moduleBoundaryPrefix)\(HarnessTokens.escapeXML(boundary.unit))\(ContextGraphScannerTokens.executionAttr)\(HarnessTokens.escapeXML(boundary.execution))\(ContextGraphScannerTokens.visibilityAttr)\(HarnessTokens.escapeXML(boundary.visibility))\(ContextGraphScannerTokens.constraintsAttr)\(HarnessTokens.escapeXML(constraintsJoined))\(ContextGraphScannerTokens.allowedDepsAttr)\(HarnessTokens.escapeXML(depsJoined))\(ContextGraphScannerTokens.itemSelfClose)"
+            )
+        }
+
         if !effectiveSourceFiles.isEmpty {
             lines.append(ContextGraphScannerTokens.targetSourceFilesOpen)
             for file in effectiveSourceFiles {
@@ -151,6 +214,16 @@ package enum ContextGraphTokenEstimator: Sendable {
             }
             lines.append(ContextGraphScannerTokens.targetSourceFilesClose)
         }
+
+        if !targetNode.testFiles.isEmpty {
+            lines.append(ContextGraphScannerTokens.targetTestFilesOpen)
+            for testFile in targetNode.testFiles {
+                let suffix = targetNode.missingTestFiles.contains(testFile) ? ContextGraphTokens.missingFileSuffix : ""
+                lines.append("\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(testFile + suffix))\(ContextGraphScannerTokens.itemSelfClose)")
+            }
+            lines.append(ContextGraphScannerTokens.targetTestFilesClose)
+        }
+
         if includeAST && !effectiveASTSymbols.isEmpty {
             lines.append(ContextGraphScannerTokens.astSymbolsOpen)
             for symbol in effectiveASTSymbols {
@@ -180,7 +253,7 @@ package enum ContextGraphTokenEstimator: Sendable {
         return lines.joined(separator: AgentToolTokens.newlineString)
     }
 
-    // MARK: - Приватные алгоритмы обхода и расчёта веса
+    // MARK: - Приватные алгоритмы расчёта веса и проброса AST
 
     private static func enrichNode(
         _ node: ContextGraphNodeDescriptor,
@@ -199,9 +272,11 @@ package enum ContextGraphTokenEstimator: Sendable {
 
         let querySliceTokens: Int
         if node.kind == .index {
-            let summariesWeight = snapshot.orderedNodes.reduce(0) { sum, candidate in
-                sum + ContextGraphScannerTokens.estimateTokens(for: candidate.summaryText)
-            }
+            let summariesWeight = snapshot.orderedNodes
+                .filter { $0.treeDepth <= ContextGraphTokens.maxTurnZeroTreeDepth && $0.kind.isTurnZeroIndexEligible }
+                .reduce(0) { sum, candidate in
+                    sum + ContextGraphScannerTokens.estimateTokens(for: candidate.summaryText)
+                }
             querySliceTokens = markdownTokens + summariesWeight
         } else {
             let sliceText = formatSliceXML(
@@ -221,13 +296,13 @@ package enum ContextGraphTokenEstimator: Sendable {
         )
     }
 
-    private static func collectDirectModuleNeighbors(
-        for root: ContextGraphNodeDescriptor,
+    private static func collectConnectedModulesForContractOrWorkflow(
+        _ root: ContextGraphNodeDescriptor,
         snapshot: ContextGraphSnapshot
     ) -> [ContextGraphNodeDescriptor] {
         var modules: [ContextGraphNodeDescriptor] = []
-        var seen: Set<String> = []
-        for edge in root.relations {
+        var seen = Set<String>()
+        for edge in root.relations where !edge.isBroken {
             guard let targetID = edge.resolvedNodeID,
                   let targetNode = snapshot.nodesByID[targetID],
                   targetNode.kind == .module,
@@ -237,40 +312,14 @@ package enum ContextGraphTokenEstimator: Sendable {
             modules.append(targetNode)
         }
         for candidate in snapshot.orderedNodes where candidate.kind == .module && !seen.contains(candidate.id) {
-            if candidate.relations.contains(where: { $0.resolvedNodeID == root.id }) {
+            let connectsToRoot = candidate.relations.contains { edge in
+                !edge.isBroken && edge.resolvedNodeID == root.id
+            }
+            if connectsToRoot {
                 seen.insert(candidate.id)
                 modules.append(candidate)
             }
         }
         return modules
-    }
-
-    private static func collectNodes(
-        root: ContextGraphNodeDescriptor,
-        depth: Int,
-        snapshot: ContextGraphSnapshot
-    ) -> [ContextGraphNodeDescriptor] {
-        guard depth > 0 else { return [root] }
-        var result = [root]
-        var visited: Set<String> = [root.id]
-        var currentLevel = [root]
-
-        for _ in 1...depth {
-            var nextLevel: [ContextGraphNodeDescriptor] = []
-            for node in currentLevel {
-                for edge in node.relations {
-                    guard let targetID = edge.resolvedNodeID,
-                          !visited.contains(targetID),
-                          let targetNode = snapshot.nodesByID[targetID] else {
-                        continue
-                    }
-                    visited.insert(targetID)
-                    result.append(targetNode)
-                    nextLevel.append(targetNode)
-                }
-            }
-            currentLevel = nextLevel
-        }
-        return result
     }
 }

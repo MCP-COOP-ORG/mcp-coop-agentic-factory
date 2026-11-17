@@ -1,32 +1,62 @@
 // ABOUTME: EngineContext/ObsidianBridge/ObsidianGraphBridgeService.swift
-// ROLE: Синхронизация конфигурации визуализатора Obsidian (.obsidian/graph.json) и генерация Deep Links.
-// BOUNDARIES: Запрещены импорты AppKit/NSWorkspace, обращения к UI-слою и AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// ROLE: Опциональная синхронизация конфигурации визуализатора Obsidian (.obsidian/graph.json) по SCHEMA.md v3.0 и Deep Links.
+// BOUNDARIES: Запрещены импорты AppKit/NSWorkspace, создание папки .obsidian с нуля и обращения к UI-слою.
+// CONTEXT: .context/entities/modules/mod-engine-context.md
 
 import Domain
 package import Foundation
 
-private enum ObsidianGraphTokens: Sendable {
-    static let showArrowKey = "showArrow"
-    static let colorGroupsKey = "colorGroups"
-    static let queryKey = "query"
-    static let colorKey = "color"
-    static let alphaKey = "a"
-    static let rgbKey = "rgb"
+/// Канонические константы схемы `.obsidian/graph.json` (`SCHEMA.md v3.0`, разделяется между мостом и валидатором).
+package enum ObsidianGraphConfigSpec: Sendable {
+    package static let showArrowKey = "showArrow"
+    package static let showTagsKey = "showTags"
+    package static let showOrphansKey = "showOrphans"
+    package static let colorGroupsKey = "colorGroups"
+    package static let queryKey = "query"
+    package static let colorKey = "color"
+    package static let alphaKey = "a"
+    package static let rgbKey = "rgb"
+    package static let repelStrengthKey = "repelStrength"
+    package static let linkDistanceKey = "linkDistance"
+    package static let linkStrengthKey = "linkStrength"
+    package static let centerStrengthKey = "centerStrength"
+    package static let textFadeMultiplierKey = "textFadeMultiplier"
+    package static let defaultAlpha = 1
+    package static let defaultRepelStrength = 10
+    package static let defaultLinkDistance = 250
+    package static let defaultLinkStrength = 1
+    package static let defaultCenterStrength = 0.52
+    package static let defaultTextFadeMultiplier = -2
 
-    static let queryIndex = "path:index.md"
-    static let queryModules = "path:entities/modules"
-    static let queryContracts = "path:entities/contracts"
-    static let queryDecisions = "path:entities/decisions"
+    package static let expectedColorGroups: [(query: String, rgb: Int)] = [
+        ("path:index.md", 16_726_832),
+        ("path:entities/systems", 10_181_046),
+        ("path:entities/modules", 5_814_783),
+        ("path:entities/contracts", 4_057_802),
+        ("path:entities/workflows", 2_201_331),
+        ("path:entities/decisions", 16_753_920)
+    ]
 
-    static let rgbIndex = 14_716_730
-    static let rgbModules = 5_814_783
-    static let rgbContracts = 4_057_802
-    static let rgbDecisions = 16_753_920
-    static let defaultAlpha = 1
+    /// Проверяет соответствие существующего `graph.json` инвариантам `SCHEMA.md v3.0`.
+    package static func isCompliantGraphConfig(at configFileURL: URL, fileManager: FileManager) -> Bool {
+        guard fileManager.fileExists(atPath: configFileURL.path),
+              let data = try? Data(contentsOf: configFileURL),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return false
+        }
+        guard json[showArrowKey] as? Bool == true,
+              json[showTagsKey] as? Bool == false,
+              json[showOrphansKey] as? Bool == false,
+              let groups = json[colorGroupsKey] as? [[String: Any]] else {
+            return false
+        }
+        let actualQueries = groups.compactMap { $0[queryKey] as? String }
+        let expectedQueries = expectedColorGroups.map(\.query)
+        return actualQueries == expectedQueries
+    }
 }
 
-/// Сервис синхронизации настроек графа и формирования Deep Link для приложения Obsidian.
+/// Опциональный сервис синхронизации настроек графа и формирования Deep Link для приложения Obsidian.
 package struct ObsidianGraphBridgeService: Sendable {
     package init() {}
 
@@ -35,7 +65,7 @@ package struct ObsidianGraphBridgeService: Sendable {
         ContextGraphTokens.obsidianOpenURL(forCanonicalFilePath: path)
     }
 
-    /// При наличии директории `.obsidian/` обновляет `graph.json` цветовыми группами слоёв онтологии.
+    /// Только если директория `.obsidian/` уже существует, синхронизирует `graph.json` с правилами `SCHEMA.md v3.0`.
     package func synchronizeObsidianGraphConfigIfNeeded(
         in contextDirectoryURL: URL,
         fileManager: FileManager = .default
@@ -44,7 +74,11 @@ package struct ObsidianGraphBridgeService: Sendable {
             ContextGraphTokens.obsidianFolderName,
             isDirectory: true
         )
-        guard fileManager.fileExists(atPath: obsidianDirURL.path) else { return }
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: obsidianDirURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return
+        }
 
         let configFileURL = obsidianDirURL.appendingPathComponent(ContextGraphTokens.obsidianGraphConfigFileName)
         var config: [String: Any] = [:]
@@ -53,8 +87,25 @@ package struct ObsidianGraphBridgeService: Sendable {
             config = existing
         }
 
-        config[ObsidianGraphTokens.showArrowKey] = true
-        config[ObsidianGraphTokens.colorGroupsKey] = makeDefaultColorGroups()
+        config[ObsidianGraphConfigSpec.showArrowKey] = true
+        config[ObsidianGraphConfigSpec.showTagsKey] = false
+        config[ObsidianGraphConfigSpec.showOrphansKey] = false
+        config[ObsidianGraphConfigSpec.colorGroupsKey] = makeDefaultColorGroups()
+        if config[ObsidianGraphConfigSpec.repelStrengthKey] == nil {
+            config[ObsidianGraphConfigSpec.repelStrengthKey] = ObsidianGraphConfigSpec.defaultRepelStrength
+        }
+        if config[ObsidianGraphConfigSpec.linkDistanceKey] == nil {
+            config[ObsidianGraphConfigSpec.linkDistanceKey] = ObsidianGraphConfigSpec.defaultLinkDistance
+        }
+        if config[ObsidianGraphConfigSpec.linkStrengthKey] == nil {
+            config[ObsidianGraphConfigSpec.linkStrengthKey] = ObsidianGraphConfigSpec.defaultLinkStrength
+        }
+        if config[ObsidianGraphConfigSpec.centerStrengthKey] == nil {
+            config[ObsidianGraphConfigSpec.centerStrengthKey] = ObsidianGraphConfigSpec.defaultCenterStrength
+        }
+        if config[ObsidianGraphConfigSpec.textFadeMultiplierKey] == nil {
+            config[ObsidianGraphConfigSpec.textFadeMultiplierKey] = ObsidianGraphConfigSpec.defaultTextFadeMultiplier
+        }
 
         guard let outputData = try? JSONSerialization.data(
             withJSONObject: config,
@@ -66,21 +117,14 @@ package struct ObsidianGraphBridgeService: Sendable {
     }
 
     private func makeDefaultColorGroups() -> [[String: Any]] {
-        [
-            makeGroup(query: ObsidianGraphTokens.queryIndex, rgb: ObsidianGraphTokens.rgbIndex),
-            makeGroup(query: ObsidianGraphTokens.queryModules, rgb: ObsidianGraphTokens.rgbModules),
-            makeGroup(query: ObsidianGraphTokens.queryContracts, rgb: ObsidianGraphTokens.rgbContracts),
-            makeGroup(query: ObsidianGraphTokens.queryDecisions, rgb: ObsidianGraphTokens.rgbDecisions)
-        ]
-    }
-
-    private func makeGroup(query: String, rgb: Int) -> [String: Any] {
-        [
-            ObsidianGraphTokens.queryKey: query,
-            ObsidianGraphTokens.colorKey: [
-                ObsidianGraphTokens.alphaKey: ObsidianGraphTokens.defaultAlpha,
-                ObsidianGraphTokens.rgbKey: rgb
+        ObsidianGraphConfigSpec.expectedColorGroups.map { entry in
+            [
+                ObsidianGraphConfigSpec.queryKey: entry.query,
+                ObsidianGraphConfigSpec.colorKey: [
+                    ObsidianGraphConfigSpec.alphaKey: ObsidianGraphConfigSpec.defaultAlpha,
+                    ObsidianGraphConfigSpec.rgbKey: entry.rgb
+                ]
             ]
-        ]
+        }
     }
 }

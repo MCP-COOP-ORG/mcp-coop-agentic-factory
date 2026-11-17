@@ -1,0 +1,70 @@
+---
+id: "mod:domain.entities"
+entityType: "Module"
+title: "Domain — Entities"
+summary: "Pure Sendable domain entities, closed Context Graph v3.0 ontology, session/manifest models, and security policies."
+layer: "Domain"
+status: "active"
+updated_at: "2026-11-17"
+unit: "Domain"
+execution: "nonisolated"
+visibility: "package"
+constraints: ["zero-swiftui-imports", "package-visibility-only"]
+allowed_deps: []
+tags: ["domain-ontology", "value-entities", "session-models"]
+source_files:
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentArtifactModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentChangeDirectoryTree.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentChangeItem.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentFileDiffDocument.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentHookModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentLogModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentManifestDomainModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionEvent.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionManifest.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AtMentionDomainModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/BrowserSandboxEntities.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ContextGraphDomainModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ContextGraphSnapshot.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ConversationMessage.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ExternalIDEModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessCatalogSnapshot.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessEntityDescriptor.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessTokensAndScope.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/InfoTileEntities.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/InspectorDomainModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/InspectorSampleCatalogs.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/LLMChatEntities.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/LLMDecisionsEntities.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/LLMModelCatalogConfiguration.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/LLMProviderModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/MCPConnectorDomainModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ProjectResourceConfig.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ProtectedPathPolicy.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SlashCommandDescriptor.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SlashCommandPayloads.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SubagentContextSlice.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SubagentOrchestrationModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/WorkspaceAuthority.swift"
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/CatalogsAndRoutingTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/DiffAndChangeTreeTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/ParsersAndTriggersTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/SecurityAndAuthorityTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/SessionAndToolContractsTests.swift"
+relations: []
+---
+# Domain — Entities
+
+Owns pure `Sendable` value entities shared across all headless engines, reactive stores, and feature modules.
+
+## 1. Architectural Role
+- Defines session, conversation, LLM provider, MCP connector, harness catalog, `@`-mention, slash-command, and workspace authority models.
+- Declares the closed Context Graph `v3.0` ontology (`ContextEntityKind`, `ContextArchitectureLayer`, `ContextRelationKind` edge matrix, `ContextWorkspaceManifest`, `ContextModuleBoundaryPassport`, and `ContextGraphSnapshot`).
+
+## 2. Hard Invariants & Boundaries
+- Zero imports from `Infrastructure`, `Presentation`, `Features`, or external SDKs (`Foundation` and `CommonFoundation` only).
+- All cross-module entities are immutable `package` value types (`struct` / `enum`) conforming to `Sendable` and `Equatable`.
+
+## 3. State & Data Rules
+- `ContextGraphSnapshot.systemPromptIndexXMLBlock` enforces Stage-0 token discipline by projecting only `treeDepth <= 2` index, system, and top-level module nodes.

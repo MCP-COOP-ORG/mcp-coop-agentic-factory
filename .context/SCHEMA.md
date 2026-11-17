@@ -1,163 +1,275 @@
 ---
 id: "schema:context-graph"
 entityType: "GraphSpecification"
-version: "2.0.0"
-updated_at: "2026-11-07"
+version: "3.0.0"
+updated_at: "2026-11-17"
 ---
 
-# Universal Context Graph Specification & Agent Mutation Protocol (`SCHEMA.md`)
+# Universal Context Graph Specification v3.0 (`SCHEMA.md`)
 
-This document defines the portable, language-agnostic schema, validation invariants, and mutation protocol for the project's **Graph-of-Thought (GoT)** knowledge and code context graph. Every AI coding agent, runtime parser, and developer MUST follow this specification so the graph remains 100% compatible with:
-1. **In-Memory Runtime Context Graph & AST Symbol Indexing** (deterministic parsing, lexical/AST declaration extraction, and 4-contour integrity validation),
-2. **Progressive ReAct Context Retrieval** (`<context_graph_index>` XML system prompt map + on-demand `query_context(node_id, depth, include_ast)` tool),
-3. **Obsidian Graph View** (`[[wikilink]]` resolution, `.obsidian/graph.json` color groups, and `obsidian://open?path=` deep links),
-4. **Property Graph / GraphRAG Ingestion** (`Neo4j`, `FalkorDB`, `Graphiti`, `GQL` / `Cypher`).
+Language- and framework-agnostic ontology, spanning-tree topology, token-budget rules, and validation invariants for software architecture knowledge graphs. Designed simultaneously for:
+1. **Obsidian Graph View (Optional Viewer)** — complete visual architecture graph showing every `CONTAINS`, `IMPLEMENTS`, `USES`, `ROUTES_TO`, and `SUPERSEDES` link with wide force-directed spacing, zero prose-link noise, and zero tag-node clutter.
+2. **AI Coding Agents** — 3-stage progressive disclosure (`~300` tokens at Turn 0), strict `CONTAINS` spanning-tree hierarchy (`in-degree == 1`), Parent-Hub guarded port/flow traversal, machine-readable module boundaries, and live AST `#L` symbol anchors.
+
+> **Portability Rule:** This `SCHEMA.md` file is a constant universal standard and MUST NOT be modified with repository-specific paths, languages, or module names. All repository-specific paths, file extensions, and top-level branches are declared exclusively inside `index.md`.
 
 ---
 
-## 1. Multi-Root Discovery & Directory Topology
+## 1. Directory Topology & Granularity Rules
 
-### 1.1. Canonical Context Root Resolution Order
-When opening any repository, the runtime scanner resolves the active context directory by checking the following industry-standard relative paths in strict priority order, selecting the first directory that contains a valid `index.md`:
-1. `.context` *(Primary Context-Graph standard)*
-2. `.mcp-coop/context` *(Colocated inside `.mcp-coop` harness root)*
-3. `.agents/context` *(Colocated inside AAIF `.agents` root)*
-4. `docs/context` *(Documentation-first repositories & Obsidian vaults)*
-5. `context` *(Visible top-level context folder)*
+### 1.1. Canonical Context Root Resolution
+The runtime scanner resolves the active context directory in strict priority order (selecting the first directory containing `index.md`):
+1. `.context` *(Primary standard)*
+2. `.mcp-coop/context`
+3. `.agents/context`
+4. `docs/context`
+5. `context`
 
-### 1.2. Directory Structure
+### 1.2. Directory Layout
 ```text
 <context-root>/
-├── index.md                         # Root GraphIndex vertex (MUST have valid YAML frontmatter)
-├── SCHEMA.md                        # This universal specification & mutation protocol
+├── index.md                         # Level 0: Root GraphIndex & workspace manifest
+├── SCHEMA.md                        # This universal v3.0 specification (immutable across repos)
 ├── .obsidian/
-│   └── graph.json                   # Auto-synchronized Obsidian Graph View config (showArrow, colorGroups)
+│   └── graph.json                   # Enforced radial graph config (showArrow: true, showTags: false, showOrphans: false)
 └── entities/
-    ├── modules/                     # Architectural module nodes (mod-<layer>-<name>.md)
-    ├── contracts/                   # Protocol, API & SDD contract nodes (con-<domain>-<name>.md)
-    └── decisions/                   # Consolidated domain/date decision logs (dec-<YYYY-MM-DD>-<topic>.md)
+    ├── systems/                     # Level 1: Top-level architectural branches (sys-*.md)
+    ├── modules/                     # Level 2–3: Build-unit hubs & focused submodules (mod-*.md)
+    ├── contracts/                   # Leaf static interfaces, ports & data schemas (con-*.md)
+    ├── workflows/                   # Cross-module execution & event pipelines (flow-*.md)
+    └── decisions/                   # Scoped Architecture Decision Logs (dec-*.md)
 ```
 
-### 1.3. Anti-Bloat Rules (Zero File Explosion)
-1. **No Micro-File Fragmentation:** Group cohesive source files belonging to the same architectural module into a single `Module` node (`mod-*.md`). Never create one context node per source file.
-2. **Consolidated Decision Logs:** Do **NOT** create dozens of tiny numbered ADR files. Group architectural decisions by **Date + Architectural Scope** (`dec-YYYY-MM-DD-<scope>.md`), storing individual decision records as structured sub-entries.
+### 1.3. Fractal Granularity & Token-Budget Rules
+1. **3–7 Branching Rule:** Every container node (`GraphIndex`, `System`, parent `Module`) SHOULD branch into `3–7` direct `CONTAINS` children (hard ceiling: `10`).
+2. **Build-Unit Hub vs. Submodule Decomposition (`<= 64` Source Files):**
+   - **Small Build Unit (`<= 15` source files):** Modeled as a single leaf `Module` owning its `source_files`, `test_files`, and leaf `con-*`/`dec-*`/`flow-*` nodes directly.
+   - **Large Build Unit (`> 15` source files):** Modeled as a **Parent `Module` Hub** (`source_files: []`, `test_files: []`, defines unit-level boundary constraints) that branches via `CONTAINS` into focused **Submodule `Module`s** (hard ceiling `64` files per leaf node).
+3. **Exclusive File Ownership & Inline Tests:**
+   - Every tracked production file under `workspace.source_roots` MUST belong to `source_files` of **exactly one** leaf `Module`.
+   - Every tracked test file under `workspace.test_roots` MUST belong to `test_files` of the `Module` it verifies. Separate `mod-tests-*` graph nodes are **forbidden**.
+4. **50-Line Markdown Body Budget:**
+   - A node's Markdown body MUST NOT exceed **`50` non-empty lines** (`<= 400` BPE tokens).
+   - Body bullets MUST describe only **Architectural Role**, **Hard Invariants / Boundaries**, and **State / Data Rules**.
+   - **Never list class, type, or function signatures in Markdown prose** — the runtime AST scanner extracts declarations and `#L` line anchors automatically from `source_files`.
 
 ---
 
-## 2. Strict YAML Frontmatter Schema (Zero-Fallback Property Graph Standard)
+## 2. Closed Ontology (`entityType`, `layer`, and Edge Rules)
 
-Every graph node — **including the root `index.md` AND every file inside `entities/**/*.md`** — MUST start with a closed YAML frontmatter block (`--- ... ---`). Nodes missing required frontmatter fields (`id`, `entityType`, `title`, `layer`) are **strictly rejected** by the parser (zero silent fallbacks).
+### 2.1. `entityType` (6 Closed Kinds)
 
-### 2.1. Root `index.md` Frontmatter Template (`GraphIndex`)
+| `entityType` | Badge | ID Format | File Path & Prefix | Role in Hierarchy |
+| :--- | :---: | :--- | :--- | :--- |
+| `GraphIndex` | `[INDEX]` | `graph:index` | `index.md` | Single Level-0 center and project manifest. Branches only into top-level `System` hubs and global `DecisionLog`s. |
+| `System` | `[SYS]` | `sys:<name>` | `entities/systems/sys-<name>.md` | Level-1 architectural contour grouping cohesive build units of one layer or bounded subsystem. |
+| `Module` | `[MOD]` | `mod:<scope>.<name>` | `entities/modules/mod-<name>.md` | Level-2 package/target/service hub or Level-3 submodule owning `source_files`, `test_files`, and boundary rules. |
+| `Contract` | `[CON]` | `con:<scope>.<name>` | `entities/contracts/con-<name>.md` | Static boundary specification: interface/protocol, hexagonal port, API/wire schema, or security policy. |
+| `Workflow` | `[FLOW]` | `flow:<scope>.<name>` | `entities/workflows/flow-<name>.md` | Dynamic multi-step runtime call or event pipeline traversing multiple modules. |
+| `DecisionLog` | `[DEC]` | `dec:<YYYY-MM-DD>.<topic>` | `entities/decisions/dec-<YYYY-MM-DD>-<topic>.md` | Consolidated ADR log attached to the Lowest Common Ancestor (`Module`, `System`, or `GraphIndex`) of its scope. |
+
+### 2.2. Universal Architectural Layers (`layer`)
+
+| `layer` Value | `sortOrder` | Universal Clean / Hexagonal Meaning |
+| :--- | :---: | :--- |
+| `Domain` | `0` | Pure business entities, value objects, domain errors, ports, and foundational utilities (`0%` UI/ORM/transport coupling). |
+| `Infrastructure` | `1` | Headless runtime engines, background workers/actors, sandboxes, storage/network adapters, parsers, and external SDK clients. |
+| `Presentation` | `2` | Shared reactive state stores, design system tokens/primitives, localization, and layout shells (`0%` direct `Infrastructure` coupling). |
+| `Features` | `3` | User-facing vertical feature modules, views/controllers, or inbound API/CLI slices consuming `Presentation` / `Domain` ports. |
+| `Composition` | `4` | Process entry point, bootstrap lifecycle, dependency injection root, live port adapters, and cross-layer event binders. |
+| `CrossCutting` | `5` | Root `index.md` and repository-wide `DecisionLog`s. |
+
+### 2.3. Two-Tier Directed Edge System (Spanning Tree vs. Cross-Branch Graph)
+
+Every edge in YAML `relations` uses `"[[<file-stem>]]"` wikilink brackets so optional Obsidian Graph View renders the complete architectural graph, while AI traversal distinguishes **Tier A (Ownership Spanning Tree)** from **Tier B (Logical Cross-Edges)** strictly by `relations[].type`:
+
+| Tier | `relations[].type` | Allowed `Source -> Target` | Mandatory `target` Syntax | Drawn in Obsidian? | Traversable by AI `query_context`? | Exact Semantics |
+| :---: | :--- | :--- | :--- | :---: | :---: | :--- |
+| **A** | `CONTAINS` | `GraphIndex -> System \| DecisionLog`<br>`System -> Module \| Workflow \| DecisionLog`<br>`Module -> Module \| Contract \| Workflow \| DecisionLog` | `"[[<file-stem>]]"` | **YES** *(Tree Spine)* | **YES** *(Parent $\rightarrow$ Child)* | Strict ownership tree. Every node except `index.md` MUST have **exact `CONTAINS` in-degree = `1`** (Lowest Common Ancestor rule). A `Module` containing a `Contract` is its canonical owner/definer. |
+| **B** | `IMPLEMENTS` | `Module -> Contract` | `"[[<file-stem>]]"` | **YES** | **YES** *(Bidirectional)* | Concrete adapter/service implements an interface or port owned by another module. |
+| **B** | `USES` | `System -> System`<br>`Module -> Module \| Contract`<br>`Workflow -> Module \| Contract` | `"[[<file-stem>]]"` | **YES** | **YES** *(Bidirectional)* | Direct compile-time or port dependency across sibling/layer boundaries. |
+| **B** | `ROUTES_TO` | `Workflow -> Module \| Contract` | `"[[<file-stem>]]"` | **YES** | **YES** *(Ordered steps)* | Ordered runtime execution or event hop sequence from entry trigger to final sink. |
+| **B** | `SUPERSEDES` | `DecisionLog -> DecisionLog` | `"[[<file-stem>]]"` | **YES** | **YES** *(Lineage)* | Marks a newer `DecisionLog` as replacing an older `DecisionLog`. |
+
+### 2.4. Five Hard Anti-Spaghetti Rules
+1. **Lowest Common Ancestor (LCA) Placement:**
+   - Module-specific `con-*`, `flow-*`, and `dec-*` hang via `CONTAINS` on that `mod-*`.
+   - Layer-shared contracts/flows/decisions hang via `CONTAINS` on their `sys-*`.
+   - End-to-end application flows bridging multiple layers hang via `CONTAINS` on the `Composition` system branch (or `index.md` if no `Composition` system exists).
+2. **Zero `[[wikilinks]]` in Markdown Prose:** Writing `[[...]]` anywhere outside YAML `relations[].target` is **strictly forbidden**. Reference other nodes in prose using inline code spans (e.g., `` `mod-runtime-kernel` ``).
+3. **Zero Supernode Spam to `Domain` or Global ADRs:** Leaf `Module`s MUST NOT declare repetitive `USES` edges to foundational `Domain` value types or root `DecisionLog`s. Layer-level DAG rules (`sys-features -> sys-presentation`, `sys-infrastructure -> sys-domain`) are declared **once** on `System` nodes.
+4. **Zero Transitive Redundancy:** Do not add `A -> USES -> C` if `A` only reaches `C` indirectly through `B`, and never add `USES` between a parent node and its own `CONTAINS` child.
+5. **Clean Obsidian Graph Config (`.obsidian/graph.json`):** `showArrow: true`, `showTags: false`, `showOrphans: false`, with `6` `colorGroups` mapped by folder (`index.md`, `systems`, `modules`, `contracts`, `workflows`, `decisions`).
+
+---
+
+## 3. Strict YAML Frontmatter Schemas
+
+Every `.md` node (except `SCHEMA.md`) MUST start with a closed `---` YAML frontmatter block. Missing required keys or unknown enum values fail parsing immediately (zero silent fallbacks).
+
+### 3.1. `GraphIndex` (`index.md`) — With Project `workspace` Manifest
 ```yaml
 ---
-id: "graph:index"                        # Canonical Root Primary Key URI
-entityType: "GraphIndex"                 # Root index vertex type
-title: "index.md"                        # Root display title
-layer: "CrossCutting"                    # Root architectural layer
-status: "active"                         # active | deprecated | superseded
-valid_from: "2026-10-01"
-updated_at: "2026-11-07"
-superseded_by: null
-tags: ["architecture-map", "entry-point"]
-source_files: []
+id: "graph:index"
+entityType: "GraphIndex"
+title: "<Project Name> — Architecture Context Index"
+summary: "One-line architectural identity of the repository."
+layer: "CrossCutting"
+status: "active"
+updated_at: "2026-11-17"
+tags: ["architecture-map"]
+workspace:                               # Project-specific scanner & validator manifest (0 prompt tokens)
+  source_roots: ["src", "packages"]
+  test_roots: ["tests", "e2e"]
+  code_extensions: [".ts", ".py", ".rs", ".go", ".swift"]
+  ignored_dirs: ["dist", "build", "vendor"]
+  forbidden_tags: ["typescript", "python"]
 relations:
-  - type: "GOVERNED_BY"
-    target: "[[dec-2026-10-01-foundation-architecture]]"
+  - type: "CONTAINS"
+    target: "[[sys-domain]]"
+  - type: "CONTAINS"
+    target: "[[dec-2026-11-17-core-architecture]]"
 ---
 ```
 
-### 2.2. Entity Node Frontmatter Template (`entities/{modules,contracts,decisions}/*.md`)
+### 3.2. `System` (`entities/systems/sys-*.md`)
 ```yaml
 ---
-id: "module:core.sandbox"                # Primary Key URI: <type>:<namespace>.<name>
-entityType: "Module"                     # Allowed: GraphIndex | Module | Contract | DecisionLog | DomainEntity
-title: "Process & Filesystem Sandbox"    # Human/AI readable node name
-layer: "Core"                            # Allowed: AppShell | Core | Domain | Features | Tests | CrossCutting
-status: "active"                         # Bi-temporal status: active | deprecated | superseded
-valid_from: "2026-10-01"                 # ISO-8601 date when this node/state became valid
-updated_at: "2026-11-07"                 # ISO-8601 date of last modification
-superseded_by: null                      # URI of replacing node if status == "superseded"
-tags: ["seatbelt", "worktree", "sha256"] # High-selectivity capability/domain tags ONLY
-source_files:                            # Repository-relative source file paths owned by this node
-  - "src/core/sandbox/path_canonicalizer.ext"
-  - "src/core/sandbox/process_runner.ext"
-relations:                               # Directed typed edges (URI or [[wikilink]])
-  - type: "IMPLEMENTS"
-    target: "contract:runtime.sandbox-boundary"
-  - type: "GOVERNED_BY"
-    target: "decision:2026-10-01.security-model"
+id: "sys:infrastructure"
+entityType: "System"
+title: "Headless Runtime & Storage Infrastructure"
+summary: "Background execution engine, sandbox boundaries, storage adapters, and external protocol clients."
+layer: "Infrastructure"
+status: "active"
+updated_at: "2026-11-17"
+tags: ["background-runtime", "zero-trust"]
+relations:
+  - type: "CONTAINS"
+    target: "[[mod-runtime-engine]]"
+  - type: "USES"
+    target: "[[sys-domain]]"
 ---
 ```
 
-### 2.3. Tag Hygiene Rule (High-Selectivity Only)
-* **`tags` MUST describe specific capabilities, protocols, or domain concepts** that distinguish this node from others (e.g., `["oauth2", "keychain", "rate-limit"]` or `["worktree", "diff-hunk", "revert"]`).
-* **NEVER use repository-wide technology stack labels** (such as `"swift"`, `"typescript"`, `"python"`, `"rust"`, `"macos"`, `"linux"`, `"web"`) that apply to the entire project—global stack tags have zero filtering selectivity and pollute graph search and Obsidian tag groups.
+### 3.3. `Module` (`entities/modules/mod-*.md`) — With Universal Boundary Passport
+```yaml
+---
+id: "mod:runtime.mcp"
+entityType: "Module"
+title: "MCP Client Pool & OAuth 2.1"
+summary: "Manages external MCP client sessions, transports, and PKCE authorization."
+layer: "Infrastructure"
+status: "active"
+updated_at: "2026-11-17"
+unit: "runtime-engine"                   # Build target, package, crate, or service name
+execution: "background-actor"            # Concurrency/execution model (e.g., nonisolated, main-thread, async-worker, pure)
+visibility: "package"                    # Export scope (e.g., private, internal, package, public)
+constraints: ["zero-ui-imports"]         # Hard architectural guardrails enforced in this module
+allowed_deps: ["mcp-sdk"]                # Permitted external third-party SDKs/drivers ([] if none)
+tags: ["mcp-client", "oauth2-pkce"]      # 1–4 high-selectivity domain tags (never workspace.forbidden_tags)
+source_files:                            # Empty [] ONLY on parent module hubs; 1–64 paths on leaf modules
+  - "packages/runtime-engine/mcp/session_pool.ext"
+test_files:                              # Automated test files verifying this module
+  - "tests/runtime-engine/mcp/session_pool_test.ext"
+relations:
+  - type: "CONTAINS"
+    target: "[[con-mcp-transport]]"
+  - type: "USES"
+    target: "[[mod-keychain-store]]"
+---
+```
+
+### 3.4. `Contract` (`con-*.md`) & `Workflow` (`flow-*.md`)
+```yaml
+---
+id: "flow:composition.prompt-turn"       # "con:<scope>.<name>" | "flow:<scope>.<name>"
+entityType: "Workflow"                   # Contract | Workflow
+title: "End-to-End Prompt Execution Pipeline"
+summary: "Routes user input from feature UI through state port and live adapter to background runtime stream."
+layer: "Composition"
+status: "active"
+updated_at: "2026-11-17"
+tags: ["turn-lifecycle", "event-stream"]
+relations:
+  - type: "ROUTES_TO"                    # Ordered execution hops (for Workflow); USES / IMPLEMENTS if needed
+    target: "[[mod-feature-chat]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-chat-state]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-composition-adapters]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-runtime-kernel]]"
+---
+```
+
+### 3.5. `DecisionLog` (`entities/decisions/dec-*.md`) — With Granular ADR Status
+```yaml
+---
+id: "dec:2026-11-17.core-architecture"
+entityType: "DecisionLog"
+title: "Core Hexagonal & Module Boundary Decisions"
+summary: "Governs layer isolation, port contracts, and dependency direction across build units."
+layer: "CrossCutting"
+status: "active"                         # File-level: active | deprecated | superseded
+superseded_by: null
+updated_at: "2026-11-17"
+tags: ["hexagonal-ports", "module-dag"]
+decisions:                               # Granular per-ADR lifecycle tracking
+  - id: "DEC-2026-11-17-01"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-10-01-02"
+    status: "superseded"
+    superseded_by: "DEC-2026-11-17-01"
+relations:
+  - type: "SUPERSEDES"
+    target: "[[dec-2026-10-01-legacy-architecture]]"
+---
+```
 
 ---
 
-## 3. Closed Ontology (Allowed Enumerations)
+## 4. 3-Stage Progressive AI Retrieval Protocol (`query_context`)
 
-To guarantee deterministic runtime validation, 3-level UI hierarchy rendering (`[INDEX]` $\rightarrow$ `[MOD]` $\rightarrow$ `[CON]`), and Cypher / GQL / MCP compatibility, agents MUST ONLY use the following identifiers:
+To minimize prompt token burn and prevent attention dilution, the runtime exposes the graph in **three progressive zoom stages**:
 
-### 3.1. `entityType` Values
-| `entityType`   | UI Badge  | URI Prefix  | File Stem / Prefix | Description                                                                                                       |
-| :------------- | :-------- | :---------- | :----------------- | :---------------------------------------------------------------------------------------------------------------- |
-| `GraphIndex`   | `[INDEX]` | `graph:`    | `index`            | Root entry-point node (`index.md`) anchoring the entire context graph at Level `0`.                               |
-| `Module`       | `[MOD]`   | `module:`   | `mod-`             | Cohesive group of source files forming an architectural module or test suite at Level `1`.                        |
-| `Contract`     | `[CON]`   | `contract:` | `con-`             | SDD specification, interface/protocol, or cross-module boundary at Level `2` (under parent `[MOD]`) or Level `1`. |
-| `DecisionLog`  | `[DEC]`   | `decision:` | `dec-`             | Consolidated architectural decisions (ADRs) grouped by date and domain scope at Level `1`.                        |
-| `DomainEntity` | `[DOM]`   | `domain:`   | `dom-`             | Pure business domain models and invariants inside the Domain layer at Level `1`.                                  |
-
-### 3.2. `layer` Values (with Deterministic Sort Order)
-1. `AppShell` (`sortOrder = 0`) — Application entry point, process bootstrap, window/server lifecycle, root composition.
-2. `Core` (`sortOrder = 1`) — Shared infrastructure: persistence, networking, security sandbox, runtime engine, reusable primitives.
-3. `Domain` (`sortOrder = 2`) — Pure business entities, value objects, domain contracts, and core invariants (zero framework coupling).
-4. `Features` (`sortOrder = 3`) — User-facing feature modules, workflows, view-models/controllers, and presentation slices.
-5. `Tests` (`sortOrder = 4`) — Automated unit, integration, and end-to-end verification suites.
-6. `CrossCutting` (`sortOrder = 5`) — Root graph index, architecture-wide decision logs, and global specifications.
-
-### 3.3. Directed Edge Types (`relations[].type`) & Dual Addressing
-* `DEPENDS_ON` — Source node imports or invokes target node (`Module -> Module` or `Module -> Contract`).
-* `EXPOSES` — Source module defines and publishes target contract (`Module -> Contract`).
-* `IMPLEMENTS` — Source module provides concrete implementation of target contract (`Module -> Contract`).
-* `GOVERNED_BY` — Source module or contract obeys architectural rules in target decision log (`Module/Contract -> DecisionLog`).
-* `TESTED_BY` — Source module is verified by target test module (`Module -> Module`).
-* `SUPERSEDES` — New decision or node replaces an older one (`DecisionLog -> DecisionLog`).
-
-> **Dual Addressing & Obsidian Interoperability:**
-> `relations[].target` accepts either a canonical URI (`"contract:runtime.sandbox-boundary"`) or an Obsidian file-stem wikilink (`"[[con-runtime-sandbox-boundary]]"`). In addition, any `[[mod-...]]`, `[[con-...]]`, `[[dec-...]]`, or `[[dom-...]]` wikilinks in the Markdown body are automatically indexed into the runtime edge graph so Obsidian Graph View renders directed arrows (`showArrow: true`) across all linked entities.
+1. **Stage 0 — Turn-0 System Prompt Map (`<context_graph_index>`, `~250–350` tokens):**
+   - Injected at session start when context graph mode is enabled; `workspace` YAML config is stripped (`0` prompt tokens).
+   - Lists **ONLY Level 0 (`GraphIndex`), Level 1 (`System`s), and Level 2 (top-level `Module` hubs)** with `id`, `layer`, `execution`, and 1-line `summary`.
+   - Submodules, `Contract`s, `Workflow`s, `DecisionLog`s, file paths, and AST symbols are **omitted** at Turn 0.
+2. **Stage 1 — Branch / Hub Zoom (`query_context(node_id: "<sys-or-parent-mod>", depth: 1, include_ast: false)`):**
+   - Returns the node's boundary passport (`unit`, `execution`, `visibility`, `constraints`, `allowed_deps`), Markdown invariants, direct `CONTAINS` children with `summary`, and direct Tier-B edges (`USES`, `IMPLEMENTS`).
+3. **Stage 2 — Leaf Implementation Zoom (`query_context(node_id: "<leaf-mod-or-flow-or-con>", depth: 1, include_ast: true)`):**
+   - Returns the node's Markdown body, exact `source_files` + `test_files`, live AST declarations with `#L<line>` anchors (for `Contract`/`Workflow`, propagates AST from connected `Module`s up to `60` symbols), and 1-hop typed neighbors.
+   - **Parent-Hub Traversal Guard:** Neighbor expansion moves **downward** (`CONTAINS` children) and **laterally** (incoming/outgoing `IMPLEMENTS`, `USES`, `ROUTES_TO`, `SUPERSEDES`), **never climbing up `CONTAINS` into parent `System`/`GraphIndex` hubs** to pull unrelated sibling modules.
 
 ---
 
-## 4. Runtime AST Indexing & 4-Contour Integrity Validation
+## 5. 7-Contour Deterministic Integrity Validation
 
-Whenever the workspace loads or source files change, the runtime context engine validates the graph across four automated contours:
+The context validator enforces zero drift across seven automated checks configured by `index.md -> workspace`:
 
-1. **`missingSourceFile` (`ERROR` on node):** A relative path listed in `source_files` does not exist on disk (`<path> [MISSING]`).
-2. **`brokenRelation` (`ERROR` on node):** A target URI or `[[wikilink]]` in `relations` or Markdown body does not resolve to any existing node in the graph (`<target> [BROKEN]`).
-3. **`untrackedProjectFile` (`WARNING` on `[INDEX]`):** A production source file in the repository is not registered in the `source_files` array of any `Module` (`[UNTRACKED] <path>`).
-4. **`indexDrift` (`WARNING` on `[INDEX]`):** A valid entity node in `entities/` is not referenced in `index.md` (`[UNINDEXED] <node-id>`).
-
-For every existing source file listed in `source_files`, the runtime AST scanner extracts top-level and member declarations (types, interfaces/protocols, actors/classes, functions) with inheritance/conformances and 1-based `#L` line anchors (`<kind> <Name>: <Conformances> (#L<line>)`).
+1. **`missingFile` (`ERROR`):** Any path in `source_files` or `test_files` does not exist on disk.
+2. **`brokenRelation` (`ERROR`):** Any `relations[].target` fails to resolve to a valid node in the snapshot.
+3. **`spanningTreeViolation` (`ERROR`):**
+   - Any node other than `index.md` has `CONTAINS` in-degree `!= 1` (`0` = orphan, `> 1` = multi-parent diamond);
+   - A cycle exists in `CONTAINS`;
+   - Any `relations[].target` omits `"[[stem]]"` wikilink brackets.
+4. **`forbiddenBodySyntaxOrBloat` (`ERROR` / `WARNING`):**
+   - `ERROR` if Markdown body contains any `[[...]]` wikilink or `tags` include any entry from `workspace.forbidden_tags`;
+   - `WARNING` if Markdown body exceeds `50` non-empty lines.
+5. **`fileOwnershipViolation` (`ERROR` / `WARNING`):**
+   - `ERROR` if a `source_files` path is claimed by `> 1` `Module`, or a parent `Module` with `CONTAINS -> Module` children has non-empty `source_files`;
+   - `WARNING` if a leaf `Module` exceeds `64` `source_files`.
+6. **`untrackedProjectFile` (`WARNING` on `[INDEX]`):** Any file matching `workspace.code_extensions` inside `workspace.source_roots` or `workspace.test_roots` (excluding `workspace.ignored_dirs`) is absent from all `Module` `source_files` and `test_files`.
+7. **`obsidianConfigDrift` (`WARNING` on `[INDEX]`):** `.obsidian/graph.json` diverges from `showArrow: true`, `showTags: false`, `showOrphans: false`, or the 6 folder `colorGroups`.
 
 ---
 
-## 5. Bi-Temporal Mutation & Agent Retrieval Protocol
+## 6. Agent Mutation Checklist
 
-### 5.1. How Agents Consume the Graph (`Progressive Disclosure`)
-1. **System Prompt Map (`<context_graph_index>`):** At the start of a turn, the agent reads the compact `<context_graph_index>` XML block injected into the system prompt (listing each node's `id`, `kind`, `layer`, `title`, `files` count, and validation `status`).
-2. **On-Demand Subgraph & AST Slice (`query_context`):** Instead of running broad file searches or reading dozens of files, the agent calls `query_context(node_id: "<id-or-stem>", depth: 1, include_ast: true)` to retrieve the target node's Markdown specification, its 1st/2nd-degree neighbors, its validated `source_files`, and its AST symbol signatures with `#L` line numbers.
-
-### 5.2. How Agents Mutate the Graph
-Whenever an AI agent modifies project structure, adds/removes files, introduces a contract, or makes an architectural trade-off:
-1. **Adding/Removing/Moving a Source File:**
-   * Update the `source_files` array and `updated_at` field in the corresponding `entities/modules/mod-*.md` node so `untrackedProjectFile` and `missingSourceFile` remain at `0`.
-2. **Creating a New Module or Feature:**
-   * Create `entities/modules/mod-<layer>-<name>.md` with a complete Section 2.2 YAML frontmatter block and Obsidian `[[wikilinks]]` in the body.
-   * Register the `[[mod-<layer>-<name>]]` link in `index.md` so `indexDrift` remains at `0`.
-3. **Creating or Changing a Cross-Module Contract:**
-   * Create or update `entities/contracts/con-<domain>-<name>.md`, wire `EXPOSES` / `IMPLEMENTS` edges to the parent `Module`, and link it in `index.md`.
-4. **Recording or Updating Architectural Decisions (Bi-Temporal Rule):**
-   * Add new decisions to `dec-YYYY-MM-DD-<scope>.md`.
-   * **Never silently delete a past architectural rule that was reversed.** Mark the superseded decision entry as `status: "superseded"` with `superseded_by: "<new-decision-id>"` so agents always retain historical context.
+Whenever code or architecture changes:
+1. **Added / Moved / Deleted File:** Update `source_files` or `test_files` (and `updated_at`) in the owning leaf `mod-*.md`. Split any leaf module exceeding `64` source files into focused submodules under a parent `Module` hub.
+2. **New Interface / Port / Schema:** Create `entities/contracts/con-<name>.md`, attach it via `CONTAINS: "[[con-<name>]]"` to its single owning `Module` (or `System`), and link consumers/implementers via `USES: "[[con-<name>]]"` / `IMPLEMENTS: "[[con-<name>]]"`.
+3. **New Cross-Module Flow:** Create `entities/workflows/flow-<name>.md`, attach it via `CONTAINS` to its LCA (`mod-*`, `sys-*`, or `Composition` system), and list ordered `ROUTES_TO: "[[mod-...]]"` hops.
+4. **Architectural Decision Change:** Record new ADR entry in the scoped `dec-*.md`. Never delete reversed decisions — mark them `status: "superseded"` with `superseded_by: "DEC-..."`.

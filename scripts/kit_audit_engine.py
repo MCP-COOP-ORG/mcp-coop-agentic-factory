@@ -71,7 +71,6 @@ PROTECTED_PREFIXES = (
     "agentic-factory/",
     "agentic-factoryTests/",
     "agentic-factoryUITests/",
-    ".context/",
 )
 
 CONTEXT_NOISE_RE = re.compile(

@@ -1,11 +1,11 @@
 // ABOUTME: Domain/Entities/ContextGraphDomainModels.swift
-// ROLE: Доменные сущности и онтология графа контекста (.context/), валидация и слепок графа в памяти.
+// ROLE: Закрытая онтология графа контекста (.context/ SCHEMA.md v3.0), перечисления слоёв/связей, паспорта границ и модели валидации.
 // BOUNDARIES: Запрещены файловое сканирование WorkspaceContextGraphScanner, AST-парсеры и UI-модели.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: .context/entities/modules/mod-domain-entities.md
 
 import Foundation
 
-/// Токены графа контекста и интеграции с Obsidian.
+/// Токены графа контекста (.context/ v3.0) и опциональной интеграции с Obsidian.
 package enum ContextGraphTokens: Sendable {
     package static let contextDirectoryName = ".context"
     package static let candidateContextRelativePaths: [String] = [
@@ -18,97 +18,157 @@ package enum ContextGraphTokens: Sendable {
     package static let indexFileName = "index.md"
     package static let schemaFileName = "SCHEMA.md"
     package static let entitiesFolderName = "entities"
+    package static let systemsFolderName = "systems"
     package static let modulesFolderName = "modules"
     package static let contractsFolderName = "contracts"
+    package static let workflowsFolderName = "workflows"
     package static let decisionsFolderName = "decisions"
+    package static let entitySubfolders: [String] = [
+        systemsFolderName,
+        modulesFolderName,
+        contractsFolderName,
+        workflowsFolderName,
+        decisionsFolderName
+    ]
     package static let obsidianFolderName = ".obsidian"
     package static let obsidianGraphConfigFileName = "graph.json"
     package static let obsidianOpenURLPrefix = "obsidian://open?path="
 
     package static let indexNodeDefaultID = "graph:index"
     package static let indexFileStem = "index"
+    package static let systemFilePrefix = "sys-"
     package static let moduleFilePrefix = "mod-"
     package static let contractFilePrefix = "con-"
+    package static let workflowFilePrefix = "flow-"
     package static let decisionFilePrefix = "dec-"
-    package static let domainFilePrefix = "dom-"
 
     package static let badgeIndex = "INDEX"
+    package static let badgeSystem = "SYS"
     package static let badgeModule = "MOD"
     package static let badgeContract = "CON"
+    package static let badgeWorkflow = "FLOW"
     package static let badgeDecision = "DEC"
-    package static let badgeDomain = "DOM"
 
     package static let missingFileSuffix = " [MISSING]"
     package static let brokenRelationSuffix = " [BROKEN]"
     package static let untrackedFilePrefix = "[UNTRACKED] "
     package static let relationArrow = " → "
+
     package static let defaultQueryDepth: Int = 1
     package static let minQueryDepth: Int = 1
     package static let maxQueryDepth: Int = 2
+    package static let maxContainsChildren: Int = 10
+    package static let maxLeafSourceFiles: Int = 64
+    package static let maxBodyNonEmptyLines: Int = 50
+    package static let maxTurnZeroTreeDepth: Int = 2
 }
 
-/// Канонические перечисления онтологии .context/ по спецификации SCHEMA.md.
+/// Закрытая онтология типов узлов графа контекста по спецификации `SCHEMA.md v3.0`.
 package enum ContextEntityKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
     case index = "GraphIndex"
+    case system = "System"
     case module = "Module"
     case contract = "Contract"
+    case workflow = "Workflow"
     case decision = "DecisionLog"
-    case domainEntity = "DomainEntity"
 
     package var codeBadge: String {
         switch self {
         case .index: ContextGraphTokens.badgeIndex
+        case .system: ContextGraphTokens.badgeSystem
         case .module: ContextGraphTokens.badgeModule
         case .contract: ContextGraphTokens.badgeContract
+        case .workflow: ContextGraphTokens.badgeWorkflow
         case .decision: ContextGraphTokens.badgeDecision
-        case .domainEntity: ContextGraphTokens.badgeDomain
+        }
+    }
+
+    package var isTurnZeroIndexEligible: Bool {
+        switch self {
+        case .index, .system, .module: true
+        case .contract, .workflow, .decision: false
         }
     }
 }
 
-/// Архитектурный слой узла контекста.
+/// Универсальный архитектурный слой узла контекста (`SCHEMA.md v3.0`).
 package enum ContextArchitectureLayer: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
-    case appShell = "AppShell"
-    case core = "Core"
     case domain = "Domain"
+    case infrastructure = "Infrastructure"
+    case presentation = "Presentation"
     case features = "Features"
-    case tests = "Tests"
+    case composition = "Composition"
     case crossCutting = "CrossCutting"
 
     package var sortOrder: Int {
         switch self {
-        case .appShell: 0
-        case .core: 1
-        case .domain: 2
+        case .domain: 0
+        case .infrastructure: 1
+        case .presentation: 2
         case .features: 3
-        case .tests: 4
+        case .composition: 4
         case .crossCutting: 5
         }
     }
 }
 
-/// Тип связи между узлами графа контекста.
+/// Двухуровневая система направленных связей графа контекста (`Tier A` дерево `CONTAINS` и `Tier B` логические рёбра).
 package enum ContextRelationKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
-    case dependsOn = "DEPENDS_ON"
-    case exposes = "EXPOSES"
+    case contains = "CONTAINS"
     case implements = "IMPLEMENTS"
-    case governedBy = "GOVERNED_BY"
-    case testedBy = "TESTED_BY"
+    case uses = "USES"
+    case routesTo = "ROUTES_TO"
     case supersedes = "SUPERSEDES"
+
+    package var isTierASpanningTree: Bool {
+        self == .contains
+    }
+
+    /// Проверяет допустимость направленного ребра `sourceKind -> targetKind` по матрице `SCHEMA.md v3.0`.
+    package func allowsEdge(from sourceKind: ContextEntityKind, to targetKind: ContextEntityKind) -> Bool {
+        switch (sourceKind, self) {
+        case (.index, .contains):
+            targetKind == .system || targetKind == .decision
+        case (.system, .contains):
+            targetKind == .module || targetKind == .workflow || targetKind == .decision
+        case (.system, .uses):
+            targetKind == .system
+        case (.module, .contains):
+            targetKind == .module || targetKind == .contract || targetKind == .workflow || targetKind == .decision
+        case (.module, .implements):
+            targetKind == .contract
+        case (.module, .uses):
+            targetKind == .module || targetKind == .contract
+        case (.workflow, .routesTo), (.workflow, .uses):
+            targetKind == .module || targetKind == .contract
+        case (.decision, .supersedes):
+            targetKind == .decision
+        default:
+            false
+        }
+    }
 }
 
-/// Направленное ребро связи графа контекста.
+/// Направленное ребро связи графа контекста с признаком синтаксиса скобок `[[...]]`.
 package struct ContextRelationEdge: Codable, Sendable, Equatable, Hashable {
     package let kind: ContextRelationKind
     package let rawTarget: String
     package let resolvedNodeID: String?
     package let isBroken: Bool
+    package let hasWikilinkBrackets: Bool
 
-    package init(kind: ContextRelationKind, rawTarget: String, resolvedNodeID: String?, isBroken: Bool) {
+    package init(
+        kind: ContextRelationKind,
+        rawTarget: String,
+        resolvedNodeID: String?,
+        isBroken: Bool,
+        hasWikilinkBrackets: Bool = false
+    ) {
         self.kind = kind
         self.rawTarget = rawTarget
         self.resolvedNodeID = resolvedNodeID
         self.isBroken = isBroken
+        self.hasWikilinkBrackets = hasWikilinkBrackets
     }
 
     package var formattedTooltipLine: String {
@@ -117,12 +177,65 @@ package struct ContextRelationEdge: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// Категория проблемы валидации графа контекста.
+/// Проектный манифест `workspace` из `index.md` (`0` токенов в системном промпте).
+package struct ContextWorkspaceManifest: Codable, Sendable, Equatable, Hashable {
+    package let sourceRoots: [String]
+    package let testRoots: [String]
+    package let codeExtensions: [String]
+    package let ignoredDirs: [String]
+    package let forbiddenTags: [String]
+
+    package init(
+        sourceRoots: [String] = [],
+        testRoots: [String] = [],
+        codeExtensions: [String] = [],
+        ignoredDirs: [String] = [],
+        forbiddenTags: [String] = []
+    ) {
+        self.sourceRoots = sourceRoots
+        self.testRoots = testRoots
+        self.codeExtensions = codeExtensions
+        self.ignoredDirs = ignoredDirs
+        self.forbiddenTags = forbiddenTags
+    }
+}
+
+/// Универсальный паспорт границ сборочной единицы (`Module` в `SCHEMA.md v3.0`).
+package struct ContextModuleBoundaryPassport: Codable, Sendable, Equatable, Hashable {
+    package let unit: String
+    package let execution: String
+    package let visibility: String
+    package let constraints: [String]
+    package let allowedDeps: [String]
+
+    package init(
+        unit: String = "",
+        execution: String = "",
+        visibility: String = "",
+        constraints: [String] = [],
+        allowedDeps: [String] = []
+    ) {
+        self.unit = unit
+        self.execution = execution
+        self.visibility = visibility
+        self.constraints = constraints
+        self.allowedDeps = allowedDeps
+    }
+
+    package var isEmpty: Bool {
+        unit.isEmpty && execution.isEmpty && visibility.isEmpty && constraints.isEmpty && allowedDeps.isEmpty
+    }
+}
+
+/// Категория проблемы 7-контурной валидации целостности графа контекста (`SCHEMA.md v3.0`).
 package enum ContextValidationIssueKind: String, Codable, Sendable, Equatable, Hashable {
-    case missingSourceFile
+    case missingFile
     case brokenRelation
+    case spanningTreeViolation
+    case forbiddenBodySyntaxOrBloat
+    case fileOwnershipViolation
     case untrackedProjectFile
-    case indexDrift
+    case obsidianConfigDrift
 }
 
 /// Запись проблемы валидации графа контекста.
@@ -138,198 +251,11 @@ package struct ContextValidationIssue: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// Дескриптор узла графа контекста в оперативной памяти.
-package struct ContextGraphNodeDescriptor: Codable, Sendable, Equatable, Hashable, Identifiable {
-    package let id: String
-    package let fileStem: String
-    package let kind: ContextEntityKind
-    package let layer: ContextArchitectureLayer
-    package let title: String
-    package let summaryText: String
-    package let markdownBody: String
-    package let updatedAt: String
-    package let tags: [String]
-    package let sourceFiles: [String]
-    package let missingSourceFiles: [String]
-    package let relations: [ContextRelationEdge]
-    package let astSymbols: [SwiftASTSymbolDescriptor]
-    package let validationIssues: [ContextValidationIssue]
-    package let canonicalFilePath: String
-    package let relativeDisplayPath: String
-    package let markdownTokens: Int
-    package let querySliceTokens: Int
-
-    package init(
-        id: String,
-        fileStem: String,
-        kind: ContextEntityKind,
-        layer: ContextArchitectureLayer,
-        title: String,
-        summaryText: String,
-        markdownBody: String,
-        updatedAt: String,
-        tags: [String],
-        sourceFiles: [String],
-        missingSourceFiles: [String],
-        relations: [ContextRelationEdge],
-        astSymbols: [SwiftASTSymbolDescriptor],
-        validationIssues: [ContextValidationIssue],
-        canonicalFilePath: String,
-        relativeDisplayPath: String,
-        markdownTokens: Int = 0,
-        querySliceTokens: Int = 0
-    ) {
-        self.id = id
-        self.fileStem = fileStem
-        self.kind = kind
-        self.layer = layer
-        self.title = title
-        self.summaryText = summaryText
-        self.markdownBody = markdownBody
-        self.updatedAt = updatedAt
-        self.tags = tags
-        self.sourceFiles = sourceFiles
-        self.missingSourceFiles = missingSourceFiles
-        self.relations = relations
-        self.astSymbols = astSymbols
-        self.validationIssues = validationIssues
-        self.canonicalFilePath = canonicalFilePath
-        self.relativeDisplayPath = relativeDisplayPath
-        self.markdownTokens = max(0, markdownTokens)
-        self.querySliceTokens = max(0, querySliceTokens)
-    }
-
-    package func withTokenEstimates(markdownTokens: Int, querySliceTokens: Int) -> ContextGraphNodeDescriptor {
-        ContextGraphNodeDescriptor(
-            id: id,
-            fileStem: fileStem,
-            kind: kind,
-            layer: layer,
-            title: title,
-            summaryText: summaryText,
-            markdownBody: markdownBody,
-            updatedAt: updatedAt,
-            tags: tags,
-            sourceFiles: sourceFiles,
-            missingSourceFiles: missingSourceFiles,
-            relations: relations,
-            astSymbols: astSymbols,
-            validationIssues: validationIssues,
-            canonicalFilePath: canonicalFilePath,
-            relativeDisplayPath: relativeDisplayPath,
-            markdownTokens: markdownTokens,
-            querySliceTokens: querySliceTokens
-        )
-    }
-
-    package var worstValidationStatus: InfoTileStatus? {
-        if validationIssues.contains(where: { $0.severity == .error }) { return .error }
-        if validationIssues.contains(where: { $0.severity == .warning }) { return .warning }
-        return nil
-    }
-}
-
-/// Иммутабельный слепок графа контекста в оперативной памяти.
-package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
-    package static let empty = ContextGraphSnapshot()
-
-    package let rootIndexNode: ContextGraphNodeDescriptor?
-    package let nodesByID: [String: ContextGraphNodeDescriptor]
-    package let orderedNodes: [ContextGraphNodeDescriptor]
-    package let untrackedSwiftRelativePaths: [String]
-    package let unindexedNodeIDs: [String]
-    package let techStack: [TechStackItemDescriptor]
-    package let systemPromptIndexTokens: Int
-    package let indexMarkdownTokens: Int
-    package let totalMarkdownTokens: Int
-
-    package init(
-        rootIndexNode: ContextGraphNodeDescriptor? = nil,
-        nodesByID: [String: ContextGraphNodeDescriptor] = [:],
-        orderedNodes: [ContextGraphNodeDescriptor] = [],
-        untrackedSwiftRelativePaths: [String] = [],
-        unindexedNodeIDs: [String] = [],
-        techStack: [TechStackItemDescriptor] = [],
-        systemPromptIndexTokens: Int = 0,
-        indexMarkdownTokens: Int = 0,
-        totalMarkdownTokens: Int = 0
-    ) {
-        self.rootIndexNode = rootIndexNode
-        self.nodesByID = nodesByID
-        self.orderedNodes = orderedNodes
-        self.untrackedSwiftRelativePaths = untrackedSwiftRelativePaths
-        self.unindexedNodeIDs = unindexedNodeIDs
-        self.techStack = techStack
-        self.systemPromptIndexTokens = max(0, systemPromptIndexTokens)
-        self.indexMarkdownTokens = max(0, indexMarkdownTokens)
-        self.totalMarkdownTokens = max(0, totalMarkdownTokens)
-    }
-
-    package var isEmpty: Bool { rootIndexNode == nil && orderedNodes.isEmpty }
-    package var totalASTSymbolCount: Int { orderedNodes.reduce(0) { $0 + $1.astSymbols.count } }
-
-    package func resolveNode(matching query: String) -> ContextGraphNodeDescriptor? {
-        let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { return rootIndexNode }
-        if let direct = nodesByID[cleaned] { return direct }
-        if let root = rootIndexNode, root.id == cleaned || root.fileStem == cleaned { return root }
-        return orderedNodes.first {
-            $0.fileStem.caseInsensitiveCompare(cleaned) == .orderedSame ||
-            $0.id.caseInsensitiveCompare(cleaned) == .orderedSame
-        }
-    }
-
-    private enum IndexXMLTokens {
-        static let statusError = "ERROR"
-        static let statusWarn = "WARN"
-        static let statusOK = "OK"
-        static let nodePrefix = "  <node id=\""
-        static let kindAttr = "\" kind=\""
-        static let layerAttr = "\" layer=\""
-        static let titleAttr = "\" title=\""
-        static let filesAttr = "\" files=\""
-        static let statusAttr = "\" status=\""
-        static let selfClosingSuffix = "\" />"
-    }
-
-    /// Строит компактный XML-индекс для инъекции в системный промпт.
-    package func systemPromptIndexXMLBlock(tocInstruction: String) -> String {
-        guard !isEmpty else { return "" }
-        var lines: [String] = [
-            AgentToolTokens.contextGraphIndexOpenTag,
-            tocInstruction
-        ]
-        if !techStack.isEmpty {
-            let names = techStack
-                .map { HarnessTokens.escapeXML($0.name) }
-                .joined(separator: TechStackTokens.commaSeparator)
-            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
-        }
-        for node in orderedNodes {
-            let status: String = switch node.worstValidationStatus {
-            case .error: IndexXMLTokens.statusError
-            case .warning: IndexXMLTokens.statusWarn
-            case .none: IndexXMLTokens.statusOK
-            }
-            let escapedID = HarnessTokens.escapeXML(node.id)
-            let escapedTitle = HarnessTokens.escapeXML(node.title)
-            lines.append(
-                "\(IndexXMLTokens.nodePrefix)\(escapedID)\(IndexXMLTokens.kindAttr)\(node.kind.rawValue)\(IndexXMLTokens.layerAttr)\(node.layer.rawValue)\(IndexXMLTokens.titleAttr)\(escapedTitle)\(IndexXMLTokens.filesAttr)\(node.sourceFiles.count)\(IndexXMLTokens.statusAttr)\(status)\(IndexXMLTokens.selfClosingSuffix)"
-            )
-        }
-        lines.append(AgentToolTokens.contextGraphIndexCloseTag)
-        return lines.joined(separator: AgentToolTokens.newlineString)
-    }
-}
-
 /// Режим использования графа контекста когнитивным пайплайном агента.
 package enum AgentContextGraphMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
     case enabled = "enabled"
     case disabled = "disabled"
 
     package var id: String { rawValue }
-
-    package var isEnabled: Bool {
-        self == .enabled
-    }
+    package var isEnabled: Bool { self == .enabled }
 }

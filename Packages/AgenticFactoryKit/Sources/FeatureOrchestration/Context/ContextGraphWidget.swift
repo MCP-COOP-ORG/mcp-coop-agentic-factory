@@ -1,15 +1,14 @@
 // ABOUTME: FeatureOrchestration/Context/ContextGraphWidget.swift
-// ROLE: Autonomous widget for inspecting the 3-level .context/ architectural graph, relations, and validation status.
+// ROLE: Autonomous widget for inspecting the fractal .context/ v3.0 architectural spanning tree, module boundaries, relations, and validation status.
 // BOUNDARIES: Pure SwiftUI view reading OrchestrationStore; zero direct file I/O or AST scanning.
-// CONTEXT: Модуль FeatureOrchestration (Context) пакета AgenticFactoryKit.
+// CONTEXT: .context/entities/modules/mod-feature-orchestration.md
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-
-/// Displays the 3-level `.context/` graph tree, validator warnings, token budget, and node detail inspector.
+/// Displays the `.context/` v3.0 spanning tree, validator warnings, token budget, and node detail inspector.
 package struct ContextGraphWidget: View {
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -111,12 +110,6 @@ package struct ContextGraphWidget: View {
     }
 
     private func nodeRow(_ node: ContextGraphNodeDescriptor) -> some View {
-        let indentLevel: Int = switch node.kind {
-        case .index: 0
-        case .module: 1
-        case .contract, .decision, .domainEntity: 2
-        }
-
         let tone: DSTone = switch node.worstValidationStatus {
         case .error: .danger
         case .warning: .warning
@@ -127,7 +120,7 @@ package struct ContextGraphWidget: View {
             title: node.title,
             subtitle: AppStrings.Orchestration.contextTokens(node.markdownTokens, manager: languageManager),
             systemImage: AppSymbols.document,
-            indentLevel: indentLevel,
+            indentLevel: node.treeDepth,
             isSelected: selectedNode?.id == node.id,
             badgeText: node.kind.codeBadge,
             tone: tone,
@@ -136,6 +129,11 @@ package struct ContextGraphWidget: View {
                 selectedNodeID = node.id
             }
         )
+    }
+
+    private func boundaryChips(for boundary: ContextModuleBoundaryPassport) -> [String] {
+        [boundary.unit, boundary.execution, boundary.visibility]
+            .filter { !$0.isEmpty } + boundary.constraints
     }
 
     private func nodeDetailCard(_ node: ContextGraphNodeDescriptor) -> some View {
@@ -161,6 +159,19 @@ package struct ContextGraphWidget: View {
                 Text(node.relativeDisplayPath)
                     .font(DSTypography.monoCaption)
                     .foregroundStyle(theme.textMuted)
+
+                if let boundary = node.boundary, !boundary.isEmpty {
+                    let chips = boundaryChips(for: boundary)
+                    if !chips.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: DSSpacing.xs) {
+                                ForEach(chips, id: \.self) { chip in
+                                    DSChip(text: chip, tone: .accent)
+                                }
+                            }
+                        }
+                    }
+                }
 
                 if !node.summaryText.isEmpty {
                     Text(node.summaryText)

@@ -1,0 +1,51 @@
+{
+  "centerStrength" : 0.51871324897031201,
+  "close" : true,
+  "collapse-color-groups" : true,
+  "collapse-display" : false,
+  "collapse-filter" : false,
+  "collapse-forces" : false,
+  "colorGroups" : [
+    {
+      "color" : {
+        "a" : 1,
+        "rgb" : 14716730
+      },
+      "query" : "path:index.md"
+    },
+    {
+      "color" : {
+        "a" : 1,
+        "rgb" : 5814783
+      },
+      "query" : "path:entities\/modules"
+    },
+    {
+      "color" : {
+        "a" : 1,
+        "rgb" : 4057802
+      },
+      "query" : "path:entities\/contracts"
+    },
+    {
+      "color" : {
+        "a" : 1,
+        "rgb" : 16753920
+      },
+      "query" : "path:entities\/decisions"
+    }
+  ],
+  "hideUnresolved" : true,
+  "lineSizeMultiplier" : 1,
+  "linkDistance" : 250,
+  "linkStrength" : 1,
+  "nodeSizeMultiplier" : 1.2223693029490601,
+  "repelStrength" : 10,
+  "scale" : 0.51884508702955356,
+  "search" : "",
+  "showArrow" : true,
+  "showAttachments" : true,
+  "showOrphans" : false,
+  "showTags" : true,
+  "textFadeMultiplier" : 0
+}

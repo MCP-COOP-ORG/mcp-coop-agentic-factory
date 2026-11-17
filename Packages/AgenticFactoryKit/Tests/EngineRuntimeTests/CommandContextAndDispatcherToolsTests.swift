@@ -222,7 +222,7 @@ struct CommandContextAndDispatcherToolsTests {
         #expect(succeeded.content.contains("clean tree"))
     }
 
-    @Test("QueryContextToolExecutor formats AST slice and enforces subagent scoped node boundaries")
+    @Test("QueryContextToolExecutor formats v3.0 AST slice and enforces Parent-Hub Guard & subagent boundaries")
     func queryContextSliceAndScopedSubagentBoundary() async {
         let tempRoot = FileManager.default.temporaryDirectory
         let symbol = SwiftASTSymbolDescriptor(
@@ -232,67 +232,59 @@ struct CommandContextAndDispatcherToolsTests {
             relativeFilePath: "Sources/Tools/AgentToolDispatcher.swift",
             lineNumber: 12
         )
-        let runtimeNode = ContextGraphNodeDescriptor(
-            id: "module:runtime",
-            fileStem: "mod-core-runtime",
-            kind: .module,
-            layer: .core,
-            title: "Core Runtime",
-            summaryText: "Runtime dispatcher and executors",
-            markdownBody: "## Runtime Architecture",
-            updatedAt: "2026-11-14",
-            tags: ["runtime"],
-            sourceFiles: ["Sources/Tools/AgentToolDispatcher.swift"],
-            missingSourceFiles: [],
-            relations: [ContextRelationEdge(kind: .dependsOn, rawTarget: "mod-domain", resolvedNodeID: "module:domain", isBroken: false)],
-            astSymbols: [symbol],
-            validationIssues: [],
-            canonicalFilePath: "/tmp/.context/mod-core-runtime.md",
-            relativeDisplayPath: ".context/mod-core-runtime.md"
+        func makeTestNode(
+            id: String,
+            stem: String,
+            kind: ContextEntityKind,
+            layer: ContextArchitectureLayer,
+            title: String,
+            depth: Int,
+            parentID: String? = nil,
+            sources: [String] = [],
+            tests: [String] = [],
+            boundary: ContextModuleBoundaryPassport? = nil,
+            relations: [ContextRelationEdge] = [],
+            symbols: [SwiftASTSymbolDescriptor] = []
+        ) -> ContextGraphNodeDescriptor {
+            ContextGraphNodeDescriptor(
+                id: id, fileStem: stem, kind: kind, layer: layer, title: title,
+                summaryText: title, markdownBody: "## \(title)", updatedAt: "2026-11-17",
+                tags: [], sourceFiles: sources, missingSourceFiles: [], testFiles: tests,
+                boundary: boundary, treeDepth: depth, parentNodeID: parentID,
+                relations: relations, astSymbols: symbols, validationIssues: [],
+                canonicalFilePath: "/tmp/.context/\(stem).md", relativeDisplayPath: ".context/\(stem).md"
+            )
+        }
+
+        let systemHub = makeTestNode(
+            id: "sys:engine", stem: "sys-engine", kind: .system, layer: .infrastructure, title: "Engine System", depth: 1,
+            relations: [
+                ContextRelationEdge(kind: .contains, rawTarget: "[[mod-core-runtime]]", resolvedNodeID: "module:runtime", isBroken: false, hasWikilinkBrackets: true),
+                ContextRelationEdge(kind: .contains, rawTarget: "[[mod-sibling]]", resolvedNodeID: "module:sibling", isBroken: false, hasWikilinkBrackets: true)
+            ]
         )
-        let domainNode = ContextGraphNodeDescriptor(
-            id: "module:domain",
-            fileStem: "mod-domain",
-            kind: .module,
-            layer: .domain,
-            title: "Domain Layer",
-            summaryText: "Pure entities",
-            markdownBody: "## Domain",
-            updatedAt: "2026-11-14",
-            tags: ["domain"],
-            sourceFiles: [],
-            missingSourceFiles: [],
-            relations: [],
-            astSymbols: [],
-            validationIssues: [],
-            canonicalFilePath: "/tmp/.context/mod-domain.md",
-            relativeDisplayPath: ".context/mod-domain.md"
+        let runtimeNode = makeTestNode(
+            id: "module:runtime", stem: "mod-core-runtime", kind: .module, layer: .infrastructure, title: "Core Runtime",
+            depth: 2, parentID: "sys:engine",
+            sources: ["Sources/Tools/AgentToolDispatcher.swift"], tests: ["Tests/Tools/AgentToolDispatcherTests.swift"],
+            boundary: ContextModuleBoundaryPassport(unit: "EngineRuntime", execution: "nonisolated", visibility: "package"),
+            relations: [ContextRelationEdge(kind: .uses, rawTarget: "mod-domain", resolvedNodeID: "module:domain", isBroken: false)],
+            symbols: [symbol]
         )
-        let secretNode = ContextGraphNodeDescriptor(
-            id: "contract:isolated",
-            fileStem: "con-isolated",
-            kind: .contract,
-            layer: .features,
-            title: "Unrelated Feature",
-            summaryText: "Out of subagent scope",
-            markdownBody: "## Feature",
-            updatedAt: "2026-11-14",
-            tags: [],
-            sourceFiles: [],
-            missingSourceFiles: [],
-            relations: [],
-            astSymbols: [],
-            validationIssues: [],
-            canonicalFilePath: "/tmp/.context/con-isolated.md",
-            relativeDisplayPath: ".context/con-isolated.md"
+        let siblingNode = makeTestNode(
+            id: "module:sibling", stem: "mod-sibling", kind: .module, layer: .infrastructure,
+            title: "Unrelated Sibling", depth: 2, parentID: "sys:engine"
         )
+        let domainNode = makeTestNode(
+            id: "module:domain", stem: "mod-domain", kind: .module, layer: .domain, title: "Domain Layer", depth: 2
+        )
+        let secretNode = makeTestNode(
+            id: "contract:isolated", stem: "con-isolated", kind: .contract, layer: .features, title: "Isolated Contract", depth: 3
+        )
+        let allNodes = [systemHub, runtimeNode, siblingNode, domainNode, secretNode]
         let snapshot = ContextGraphSnapshot(
-            nodesByID: [
-                runtimeNode.id: runtimeNode,
-                domainNode.id: domainNode,
-                secretNode.id: secretNode
-            ],
-            orderedNodes: [runtimeNode, domainNode, secretNode],
+            nodesByID: Dictionary(uniqueKeysWithValues: allNodes.map { ($0.id, $0) }),
+            orderedNodes: allNodes,
             techStack: [TechStackItemDescriptor(id: "swift", name: "Swift 6", category: .language, evidenceSummary: "Package.swift")]
         )
 
@@ -306,20 +298,31 @@ struct CommandContextAndDispatcherToolsTests {
 
         let sliceRes = await executor.execute(
             callID: "q-node",
-            argumentsJSON: #"{"node_id":"mod-core-runtime","depth":1,"include_ast":true}"#,
+            argumentsJSON: #"{"node_id":"mod-core-runtime","depth":2,"include_ast":true}"#,
             context: baseContext
         )
         #expect(!sliceRes.isError)
         #expect(sliceRes.content.contains("AgentToolDispatcher"))
+        #expect(sliceRes.content.contains("<module_boundary unit=\"EngineRuntime\""))
+        #expect(sliceRes.content.contains("<target_test_files>"))
         #expect(sliceRes.content.contains("neighbor_node id=\"module:domain\""))
+        #expect(!sliceRes.content.contains("sys:engine"))
+        #expect(!sliceRes.content.contains("module:sibling"))
 
-        let scopedContext = baseContext.withSubagentContextScope(nodeIDs: ["mod-core-runtime"], maxDepth: 1)
+        let scopedContext = baseContext.withSubagentContextScope(nodeIDs: ["mod-core-runtime"], maxDepth: 2)
         let outOfScope = await executor.execute(
             callID: "q-blocked",
             argumentsJSON: #"{"node_id":"con-isolated"}"#,
             context: scopedContext
         )
         #expect(outOfScope.isError)
+
+        let siblingBlockedByParentHubGuard = await executor.execute(
+            callID: "q-sibling-blocked",
+            argumentsJSON: #"{"node_id":"mod-sibling"}"#,
+            context: scopedContext
+        )
+        #expect(siblingBlockedByParentHubGuard.isError)
     }
 
     @Test("DelegateSubagentToolExecutor blocks recursive subagent calls and parses delimited arguments")

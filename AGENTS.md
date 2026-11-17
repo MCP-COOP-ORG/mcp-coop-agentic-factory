@@ -1,0 +1,81 @@
+# AGENTS.md — Repository Engineering & Context Graph Playbook
+
+Authoritative operational instructions for AI coding agents working in `MCP COOP` (`AgenticFactoryKit`, macOS 26+, Swift 6.2). Keep this playbook in sync with [index.md](.context/index.md) and [SCHEMA.md](.context/SCHEMA.md).
+
+---
+
+## 1. Workspace Topology & Frozen Boundaries
+
+- **Active Production & Test Roots:**
+  - `App/` — Thin `@main` Xcode entry shell (`MCP COOP.app`, scheme `AgenticFactoryApp`, `AppRootView <= 60` lines).
+  - `Packages/AgenticFactoryKit/Sources/` — `17` modular Swift 6.2 targets (`CommonFoundation`, `Domain`, `SystemHarness`, `PlatformServices`, `EngineContext`, `EngineSandbox`, `EngineRuntime`, `DesignSystem`, `PresentationState`, `7` `Feature*` slices, `AppComposition`).
+  - `Packages/AgenticFactoryKit/Tests/` (`10` `Swift Testing` targets) & `UITests/`.
+  - `.context/` — Living `SCHEMA.md v3.0` architectural knowledge graph.
+- **Strictly Read-Only Legacy Archives (NEVER edit, format, or import):**
+  - `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/`, and `con-old/`.
+
+---
+
+## 2. Context-First Navigation & Token Hygiene
+
+1. **Start at the Graph Root:** Read `.context/index.md` (or use `query_context`) to orient across the `5` `System` branches (`sys-foundation`, `sys-engine`, `sys-presentation`, `sys-features`, `sys-app`) before running broad searches.
+2. **Generate Compact API Headers Before Coding (`make prep`):**
+   Instead of reading entire untouched Swift modules into your context window, extract compact `package`/`public` signatures and a line-indexed TOC:
+   ```bash
+   make prep MODULE=EngineContext
+   # Multiple targets:
+   python3 scripts/kit-dev-tools.py prepare --module Domain --module EngineRuntime
+   ```
+3. **Never Guess APIs or Line Numbers:** Inspect the owning `mod-*.md`, `con-*.md`, or `flow-*.md` node and verify unfamiliar signatures via `make prep` or targeted `read_file` slices.
+
+---
+
+## 3. Mandatory Post-Task `.context/` Synchronization (`01 -> 02 -> 03`)
+
+**Every task that adds, moves, renames, deletes, or restructures files, ports, workflows, or architectural rules MUST update `.context/` before finishing.**
+
+### Step A — Run the Deterministic Sync Pipeline (in order)
+```bash
+python3 scripts/01-context-scan.py
+python3 scripts/02-context-sync.py            # add --prune when removing an obsolete module
+python3 scripts/03-context-check.py --strict
+```
+- `01-context-scan.py` scans `index.md -> workspace`, `Package.swift`, `source_files`, `test_files`, and target imports into `.context/.obsidian/scan-snapshot.json`.
+- `02-context-sync.py` idempotently updates YAML headers, file lists, `"[[stem]]"` edges, and optional `.obsidian/graph.json` **without** overwriting human Markdown, contracts, workflows, or decisions.
+- `03-context-check.py --strict` enforces all `7` integrity contours of `.context/SCHEMA.md` and MUST exit with **`errors=0 | warnings=0`**.
+
+### Step B — Curate Semantic Architecture Knowledge (`SCHEMA.md v3.0`)
+Automated sync updates file lists and structural edges, **not** architectural meaning. Whenever behavior or boundaries change:
+- **`Module` (`entities/modules/mod-*.md`):** Update `summary`, `tags` (`1–4` domain tags; never `workspace.forbidden_tags`), and concise English Markdown invariants (`<= 50` non-empty lines; `0` prose `[[wikilinks]]`; `0` AST/method signature lists; leaf ceiling `<= 64` `source_files`).
+- **`Contract` (`entities/contracts/con-*.md`):** When introducing or changing a cross-module port, protocol, or wire schema, create/update `con-<name>.md`, attach it via `CONTAINS: "[[con-<name>]]"` to its single owning `Module`/`System` (`in-degree == 1`), and wire `IMPLEMENTS` / `USES` (`"[[con-<name>]]"`).
+- **`Workflow` (`entities/workflows/flow-*.md`):** When adding or changing a multi-module execution or event pipeline, attach `flow-<name>.md` via `CONTAINS` to its Lowest Common Ancestor (`mod-*`, `sys-*`, or `sys-app`) and list ordered `ROUTES_TO: "[[mod-...]]"` hops.
+- **`DecisionLog` (`entities/decisions/dec-*.md`):** Record major architectural trade-offs; never delete superseded ADRs — mark old entries `status: "superseded"` with `superseded_by: "DEC-..."`.
+- Re-run `python3 scripts/03-context-check.py --strict` after any manual `.context/` edit.
+
+---
+
+## 4. Development & Verification Gates (`Makefile` / `scripts/`)
+
+| Command | Script Equivalent | Purpose & When to Run |
+| :--- | :--- | :--- |
+| `make prep MODULE=<Target>` | `python3 scripts/kit-dev-tools.py prepare --module <Target>` | Before coding: generate compact API stubs, TOC, and DesignSystem token card. |
+| `make audit` | `python3 scripts/kit-dev-tools.py audit [Target...]` | Fast check (~2s): `< 500` lines, `ABOUTME` headers, DAG imports, `xcstrings` EN/RU parity, PMD CPD clones. |
+| `make verify` | `python3 scripts/kit-dev-tools.py verify` | **Mandatory final gate:** `audit` + `swift test` (`10` test targets) + `xcodebuild -scheme AgenticFactoryApp`. |
+
+---
+
+## 5. Non-Negotiable Swift 6.2 & Architecture Standards
+
+- **File Ceiling & Header:** Every `.swift` file in `Sources/` and `Tests/` MUST stay **`< 500` lines** (extend coordinators via `+Feature.swift` files) and begin with the exact 4-line timeless header:
+  ```swift
+  // ABOUTME: <Target>/<Subfolder>/<File>.swift
+  // ROLE: <Concise single-line responsibility>
+  // BOUNDARIES: <Explicit forbidden dependencies or side effects>
+  // CONTEXT: .context/entities/modules/mod-<module-slug>.md
+  ```
+  *(Never write temporal migration labels such as `Phase`, `Slice`, or `spec/phase-*` in code comments.)*
+- **Strict Engine / UI Decoupling:** `Feature*`, `DesignSystem`, and `PresentationState` NEVER import `Engine*` or `PlatformServices`, and `Feature*` targets NEVER import each other horizontally. Cross-layer calls traverse `Sendable` struct-witness `*ActionPort` contracts wired exclusively in `AppComposition`.
+- **Main-Thread Safety (`SE-0461`):** Engine targets compile as `nonisolated` by default; UI targets compile as `@MainActor` by default. Every disk, Git, Keychain, or context/AST call invoked from `AppComposition` MUST execute off `@MainActor` inside `@concurrent` background helpers.
+- **Narrow Visibility & SDK Isolation:** `0` `public` declarations outside `AppComposition`. Use `package` only for cross-target symbols (`package import` only when re-exported in `package` signatures; never repeat `package` on members inside `package extension`). Third-party SDKs remain encapsulated via `internal import` (`MCP` in `EngineRuntime`, `SwiftTerm` in `FeatureTerminal`, `STTextView` in `FeatureSourceControl`).
+- **DesignSystem & Localization Discipline:** `100%` of colors (`ThemePalette`), spacing/typography (`DS*`), SF Symbols (`AppSymbols`), and EN/RU strings (`AppStrings` + `Localizable.xcstrings`) live in `DesignSystem`. Forbidden in production sources: `Color.black`/`Color.white` in UI, `.buttonStyle(.bordered)`/`.borderedProminent`, `ObservableObject`/`@Published`/`@StateObject`/`AnyView`, `Bundle.main`, `print`/`NSLog`/`fatalError`, and `TODO`/`FIXME`/`HACK` markers.
+- **Language & Operational Safety:** Write all code, identifiers, and `.context/` nodes in **English**; mirror the **user's language** in chat responses and architectural comments when appropriate. Never run destructive shell/Git commands (`rm -rf`, `git reset --hard`, force-push) without explicit user approval. In multi-agent workflows, subagents edit files only — **only the Coordinator** runs project builds and test suites.

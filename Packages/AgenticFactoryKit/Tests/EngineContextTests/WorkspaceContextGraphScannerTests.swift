@@ -1,120 +1,74 @@
 // ABOUTME: EngineContextTests/WorkspaceContextGraphScannerTests.swift
-// ROLE: Модульные тесты WorkspaceContextGraphScanner, 4-контурного валидатора, оценки токенов, XML-срезов и Obsidian-моста.
-// BOUNDARIES: Запрещена модификация замороженного графа .context/ в корне репозитория (строго read-only аудит).
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// ROLE: Модульные и интеграционные тесты сканера графа контекста SCHEMA.md v3.0, 7-контурного валидатора, Stage-0/1/2 срезов и Obsidian-моста.
+// BOUNDARIES: Живой граф .context/ репозитория проверяется строго в режиме чтения без мутаций на диске.
+// CONTEXT: .context/entities/modules/mod-engine-context.md
 
 import Domain
 import EngineContext
 import Foundation
 import Testing
 
-@Suite("WorkspaceContextGraphScanner, 4-Contour Validator & Token Estimator Tests")
+@Suite("WorkspaceContextGraphScanner, 7-Contour Validator & Progressive Slice Tests (v3.0)")
 struct WorkspaceContextGraphScannerTests {
     private enum TestTokens {
-        static let tempPrefix = "afkit-graph-tests-"
-        static let sampleSwiftFile = "agentic-factory/Sample.swift"
-        static let ghostSwiftFile = "agentic-factory/Ghost.swift"
-        static let untrackedSwiftFile = "agentic-factory/Untracked.swift"
-        static let sampleModuleStem = "mod-sample"
-        static let sampleContractStem = "con-sample"
-        static let unindexedDecisionStem = "dec-unindexed"
+        static let tempPrefix = "afkit-graph-v3-tests-"
+        static let sampleSourceFile = "Sources/Core/Sample.swift"
+        static let ghostSourceFile = "Sources/Core/Ghost.swift"
+        static let untrackedSourceFile = "Sources/Core/Untracked.swift"
+        static let missingTestFile = "Tests/CoreTests/MissingTests.swift"
         static let alternateContextRelativeDir = "docs/context"
 
         static let invalidIndexMarkdown = """
         # Context Index Without YAML Frontmatter
-        - [[mod-sample]]
+        Plain prose without closed frontmatter.
         """
 
-        static let indexMarkdown = """
+        static let minimalValidIndexMarkdown = """
         ---
         id: "graph:index"
         entityType: "GraphIndex"
-        title: "Context Index"
+        title: "Synthetic Context Index"
+        summary: "Minimal v3.0 index for multi-root discovery."
         layer: "CrossCutting"
-        updated_at: "2026-11-14"
-        tags: ["index"]
-        ---
-        # Context Index
-        > Root entry point for synthetic test graph.
-        - [[mod-sample]]
-        - [[con-sample]]
-        """
-
-        static let moduleMarkdown = """
-        ---
-        id: "module:sample"
-        entityType: "Module"
-        title: "Sample Module"
-        layer: "Core"
-        updated_at: "2026-11-14"
-        tags: ["sample"]
-        source_files:
-          - "agentic-factory/Sample.swift"
-          - "agentic-factory/Ghost.swift"
-        relations:
-          - type: "EXPOSES"
-            target: "[[con-sample]]"
-          - type: "DEPENDS_ON"
-            target: "[[con-missing]]"
-        ---
-        # Module Sample
-        > Implements sample core runtime flow and references [[dec-unindexed]].
-        """
-
-        static let contractMarkdown = """
-        ---
-        id: "contract:sample"
-        entityType: "Contract"
-        title: "Sample Contract"
-        layer: "Domain"
-        updated_at: "2026-11-14"
-        tags: ["sample"]
-        source_files: []
+        status: "active"
+        updated_at: "2026-11-17"
+        tags: ["architecture-map"]
+        workspace:
+          source_roots: ["Sources"]
+          test_roots: ["Tests"]
+          code_extensions: [".swift"]
+          ignored_dirs: [".build"]
+          forbidden_tags: ["swift"]
         relations: []
         ---
-        # Contract Sample
-        > Defines pure contract invariants.
-        """
-
-        static let unindexedDecisionMarkdown = """
-        ---
-        id: "decision:unindexed"
-        entityType: "DecisionLog"
-        title: "Unindexed Decision"
-        layer: "CrossCutting"
-        updated_at: "2026-11-14"
-        tags: ["adr"]
-        source_files: []
-        relations: []
-        ---
-        # Decision
-        > Architectural decision omitted from index.md.
+        # Synthetic Context Index
         """
     }
 
-    @Test("Honest Runtime: возвращает пустой слепок для Scratch-сессии и невалидного frontmatter, поддерживает multi-root")
-    func honestRuntimeAndMultiRootDiscovery() throws {
+    @Test("Honest Runtime: возвращает .empty для Scratch и невалидного frontmatter, поддерживает multi-root и не создаёт .obsidian с нуля")
+    func honestRuntimeMultiRootAndOptionalObsidian() throws {
         let scanner = WorkspaceContextGraphScanner()
+        let fm = FileManager.default
 
         let scratchAuthority = WorkspaceAuthority(
             sessionID: UUID(),
             mode: .scratch(sessionID: UUID()),
-            rootDirectoryURL: FileManager.default.temporaryDirectory,
+            rootDirectoryURL: fm.temporaryDirectory,
             capabilities: .defaultScratchCapabilities
         )
         #expect(scanner.scanContextGraph(workspaceAuthority: scratchAuthority) == .empty)
 
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(
+        let tempDir = fm.temporaryDirectory.appendingPathComponent(
             "\(TestTokens.tempPrefix)\(UUID().uuidString)",
             isDirectory: true
         )
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempDir) }
 
         #expect(scanner.scanContextGraph(projectRootURL: tempDir).isEmpty)
 
         let invalidContextDir = tempDir.appendingPathComponent(ContextGraphTokens.contextDirectoryName, isDirectory: true)
-        try FileManager.default.createDirectory(at: invalidContextDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: invalidContextDir, withIntermediateDirectories: true)
         try TestTokens.invalidIndexMarkdown.write(
             to: invalidContextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
             atomically: true,
@@ -122,10 +76,10 @@ struct WorkspaceContextGraphScannerTests {
         )
         #expect(scanner.scanContextGraph(projectRootURL: tempDir).isEmpty)
 
-        try FileManager.default.removeItem(at: invalidContextDir)
+        try fm.removeItem(at: invalidContextDir)
         let altContextDir = tempDir.appendingPathComponent(TestTokens.alternateContextRelativeDir, isDirectory: true)
-        try FileManager.default.createDirectory(at: altContextDir, withIntermediateDirectories: true)
-        try TestTokens.indexMarkdown.write(
+        try fm.createDirectory(at: altContextDir, withIntermediateDirectories: true)
+        try TestTokens.minimalValidIndexMarkdown.write(
             to: altContextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
             atomically: true,
             encoding: .utf8
@@ -134,13 +88,15 @@ struct WorkspaceContextGraphScannerTests {
         let altSnapshot = scanner.scanContextGraph(projectRootURL: tempDir)
         #expect(!altSnapshot.isEmpty)
         #expect(altSnapshot.rootIndexNode?.id == ContextGraphTokens.indexNodeDefaultID)
+        // Obsidian строго опционален: папка .obsidian не должна создаваться автоматически
+        #expect(!fm.fileExists(atPath: altContextDir.appendingPathComponent(ContextGraphTokens.obsidianFolderName).path))
     }
 
-    @Test("Проверяет все 4 контура валидации целостности, оценку токенов, XML-срезы и синхронизацию Obsidian graph.json")
-    func fourContourValidationTokenEstimatorAndObsidianBridge() throws {
+    @Test("Проверяет все 7 контуров валидации SCHEMA.md v3.0, скобки Tier A/B, запрет prose wikilinks и синхронизацию существующего .obsidian")
+    func sevenContourValidationAndOptionalObsidianSync() throws {
         let fm = FileManager.default
         let rootURL = fm.temporaryDirectory.appendingPathComponent(
-            "\(TestTokens.tempPrefix)\(UUID().uuidString)",
+            "\(TestTokens.tempPrefix)dirty-\(UUID().uuidString)",
             isDirectory: true
         )
         defer { try? fm.removeItem(at: rootURL) }
@@ -148,42 +104,147 @@ struct WorkspaceContextGraphScannerTests {
         let contextDir = rootURL.appendingPathComponent(ContextGraphTokens.contextDirectoryName, isDirectory: true)
         let obsidianDir = contextDir.appendingPathComponent(ContextGraphTokens.obsidianFolderName, isDirectory: true)
         let entitiesDir = contextDir.appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
+        let systemsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.systemsFolderName, isDirectory: true)
         let modulesDir = entitiesDir.appendingPathComponent(ContextGraphTokens.modulesFolderName, isDirectory: true)
         let contractsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.contractsFolderName, isDirectory: true)
         let decisionsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.decisionsFolderName, isDirectory: true)
-        let codeDir = rootURL.appendingPathComponent("agentic-factory", isDirectory: true)
+        let codeDir = rootURL.appendingPathComponent("Sources/Core", isDirectory: true)
 
-        for dir in [obsidianDir, modulesDir, contractsDir, decisionsDir, codeDir] {
+        for dir in [obsidianDir, systemsDir, modulesDir, contractsDir, decisionsDir, codeDir] {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }
 
-        try TestTokens.indexMarkdown.write(
-            to: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
-            atomically: true,
-            encoding: .utf8
-        )
-        try TestTokens.moduleMarkdown.write(
-            to: modulesDir.appendingPathComponent("\(TestTokens.sampleModuleStem).md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try TestTokens.contractMarkdown.write(
-            to: contractsDir.appendingPathComponent("\(TestTokens.sampleContractStem).md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try TestTokens.unindexedDecisionMarkdown.write(
-            to: decisionsDir.appendingPathComponent("\(TestTokens.unindexedDecisionStem).md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try "public struct SampleEntity: Sendable {}".write(
-            to: rootURL.appendingPathComponent(TestTokens.sampleSwiftFile),
+        let indexMD = """
+        ---
+        id: "graph:index"
+        entityType: "GraphIndex"
+        title: "Dirty Test Index"
+        summary: "Root index with workspace manifest."
+        layer: "CrossCutting"
+        status: "active"
+        updated_at: "2026-11-17"
+        tags: ["index"]
+        workspace:
+          source_roots: ["Sources"]
+          test_roots: ["Tests"]
+          code_extensions: [".swift"]
+          ignored_dirs: [".build"]
+          forbidden_tags: ["swift"]
+        relations:
+          - type: "CONTAINS"
+            target: "[[sys-core]]"
+        ---
+        # Dirty Test Index
+        """
+        let sysMD = """
+        ---
+        id: "sys:core"
+        entityType: "System"
+        title: "Core System"
+        summary: "Core infrastructure branch."
+        layer: "Infrastructure"
+        status: "active"
+        updated_at: "2026-11-17"
+        tags: ["core-system"]
+        relations:
+          - type: "CONTAINS"
+            target: "mod-parent"
+        ---
+        # Core System
+        """
+        let parentHubWithFilesMD = """
+        ---
+        id: "mod:parent"
+        entityType: "Module"
+        title: "Parent Hub With Illegal Files"
+        summary: "Violates parent hub empty file rule and prose wikilinks."
+        layer: "Infrastructure"
+        status: "active"
+        updated_at: "2026-11-17"
+        unit: "Core"
+        execution: "nonisolated"
+        visibility: "package"
+        tags: ["swift"]
+        source_files:
+          - "Sources/Core/Sample.swift"
+        relations:
+          - type: "CONTAINS"
+            target: "[[mod-leaf]]"
+        ---
+        # Parent Hub
+        Forbidden prose link [[dec-orphan]] inside body.
+        """
+        let leafModMD = """
+        ---
+        id: "mod:leaf"
+        entityType: "Module"
+        title: "Leaf Module"
+        summary: "Has missing files, bracket violation on Tier B, and broken edge."
+        layer: "Infrastructure"
+        status: "active"
+        updated_at: "2026-11-17"
+        unit: "Core"
+        execution: "nonisolated"
+        visibility: "package"
+        tags: ["leaf"]
+        source_files:
+          - "Sources/Core/Sample.swift"
+          - "Sources/Core/Ghost.swift"
+        test_files:
+          - "Tests/CoreTests/MissingTests.swift"
+        relations:
+          - type: "CONTAINS"
+            target: "[[con-sample]]"
+          - type: "IMPLEMENTS"
+            target: "[[con-sample]]"
+          - type: "USES"
+            target: "con-nonexistent"
+        ---
+        # Leaf Module
+        """
+        let contractMD = """
+        ---
+        id: "con:sample"
+        entityType: "Contract"
+        title: "Sample Contract"
+        summary: "Contract leaf node."
+        layer: "Domain"
+        status: "active"
+        updated_at: "2026-11-17"
+        tags: ["contract"]
+        relations: []
+        ---
+        # Sample Contract
+        """
+        let orphanDecMD = """
+        ---
+        id: "dec:2026-11-17.orphan"
+        entityType: "DecisionLog"
+        title: "Orphan Decision"
+        summary: "Not attached via CONTAINS."
+        layer: "CrossCutting"
+        status: "active"
+        updated_at: "2026-11-17"
+        tags: ["adr"]
+        relations: []
+        ---
+        # Orphan Decision
+        """
+
+        try indexMD.write(to: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName), atomically: true, encoding: .utf8)
+        try sysMD.write(to: systemsDir.appendingPathComponent("sys-core.md"), atomically: true, encoding: .utf8)
+        try parentHubWithFilesMD.write(to: modulesDir.appendingPathComponent("mod-parent.md"), atomically: true, encoding: .utf8)
+        try leafModMD.write(to: modulesDir.appendingPathComponent("mod-leaf.md"), atomically: true, encoding: .utf8)
+        try contractMD.write(to: contractsDir.appendingPathComponent("con-sample.md"), atomically: true, encoding: .utf8)
+        try orphanDecMD.write(to: decisionsDir.appendingPathComponent("dec-orphan.md"), atomically: true, encoding: .utf8)
+
+        try "package struct SampleEntity: Sendable {}".write(
+            to: rootURL.appendingPathComponent(TestTokens.sampleSourceFile),
             atomically: true,
             encoding: .utf8
         )
         try "struct UntrackedEntity {}".write(
-            to: rootURL.appendingPathComponent(TestTokens.untrackedSwiftFile),
+            to: rootURL.appendingPathComponent(TestTokens.untrackedSourceFile),
             atomically: true,
             encoding: .utf8
         )
@@ -191,130 +252,104 @@ struct WorkspaceContextGraphScannerTests {
         let scanner = WorkspaceContextGraphScanner()
         let snapshot = scanner.scanContextGraph(projectRootURL: rootURL)
 
-        #expect(snapshot.orderedNodes.count == 4)
-        #expect(snapshot.systemPromptIndexTokens > 0)
-        #expect(snapshot.indexMarkdownTokens > 0)
-        #expect(snapshot.totalMarkdownTokens > snapshot.indexMarkdownTokens)
+        #expect(snapshot.orderedNodes.count == 6)
+        #expect(snapshot.unindexedNodeIDs == ["dec:2026-11-17.orphan"])
+        #expect(snapshot.untrackedSwiftRelativePaths == [TestTokens.untrackedSourceFile])
 
-        // Контур 1 (missingSourceFile) + Контур 2 (brokenRelation) + wikilink резолвинг
-        let modNode = try #require(snapshot.resolveNode(matching: TestTokens.sampleModuleStem))
-        #expect(modNode.markdownTokens > 0)
-        #expect(modNode.querySliceTokens >= modNode.markdownTokens)
-        #expect(modNode.astSymbols.contains { $0.name == "SampleEntity" })
-        #expect(modNode.missingSourceFiles == [TestTokens.ghostSwiftFile])
-        #expect(modNode.validationIssues.contains { $0.kind == .missingSourceFile && $0.severity == .error })
-        #expect(modNode.validationIssues.contains { $0.kind == .brokenRelation && $0.severity == .error })
-        #expect(modNode.relations.contains { $0.resolvedNodeID == "decision:unindexed" && !$0.isBroken })
+        let sysNode = try #require(snapshot.resolveNode(matching: "sys-core"))
+        // CONTAINS без [[скобок]] на sys-core -> spanningTreeViolation
+        #expect(sysNode.validationIssues.contains { $0.kind == .spanningTreeViolation && $0.severity == .error })
 
-        // Контур 3 (indexDrift) + Контур 4 (untrackedProjectFile)
-        let indexNode = try #require(snapshot.rootIndexNode)
-        #expect(snapshot.unindexedNodeIDs == ["decision:unindexed"])
-        #expect(snapshot.untrackedSwiftRelativePaths == [TestTokens.untrackedSwiftFile])
-        #expect(indexNode.validationIssues.contains { $0.kind == .indexDrift && $0.severity == .warning })
-        #expect(indexNode.validationIssues.contains { $0.kind == .untrackedProjectFile && $0.severity == .warning })
+        let parentNode = try #require(snapshot.resolveNode(matching: "mod-parent"))
+        // Prose [[wikilink]], запрещённый тег "swift", непустой родительский хаб и дубликат владения Sample.swift
+        #expect(parentNode.validationIssues.contains { $0.kind == .forbiddenBodySyntaxOrBloat && $0.severity == .error })
+        #expect(parentNode.validationIssues.contains { $0.kind == .fileOwnershipViolation && $0.severity == .error })
 
-        // Проверка генерации XML-среза и проброса AST от соседнего модуля к контракту
-        let contractNode = try #require(snapshot.resolveNode(matching: TestTokens.sampleContractStem))
-        let sliceXML = ContextGraphTokenEstimator.formatSliceXML(target: contractNode, snapshot: snapshot)
-        #expect(sliceXML.contains("<project_context_slice root=\"contract:sample\" depth=\"1\">"))
-        #expect(sliceXML.contains("struct SampleEntity: Sendable (#L1)"))
+        let leafNode = try #require(snapshot.resolveNode(matching: "mod-leaf"))
+        #expect(leafNode.missingSourceFiles == [TestTokens.ghostSourceFile])
+        #expect(leafNode.missingTestFiles == [TestTokens.missingTestFile])
+        #expect(leafNode.validationIssues.contains { $0.kind == .missingFile && $0.severity == .error })
+        #expect(leafNode.validationIssues.contains { $0.kind == .brokenRelation && $0.severity == .error })
+        #expect(leafNode.validationIssues.contains { $0.kind == .spanningTreeViolation && $0.severity == .error })
 
-        // Проверка синхронизации .obsidian/graph.json
+        // Контур 7: отдельно проверим детекцию дрейфа при испорченном .obsidian/graph.json напрямую на валидаторе
         let obsidianConfigURL = obsidianDir.appendingPathComponent(ContextGraphTokens.obsidianGraphConfigFileName)
-        let obsidianData = try Data(contentsOf: obsidianConfigURL)
-        let obsidianJSON = try #require(try JSONSerialization.jsonObject(with: obsidianData) as? [String: Any])
-        #expect(obsidianJSON["showArrow"] as? Bool == true)
-        #expect((obsidianJSON["colorGroups"] as? [Any])?.count == 4)
+        let syncedData = try Data(contentsOf: obsidianConfigURL)
+        let syncedJSON = try #require(try JSONSerialization.jsonObject(with: syncedData) as? [String: Any])
+        #expect(syncedJSON["showArrow"] as? Bool == true)
+        #expect(syncedJSON["showTags"] as? Bool == false)
+        #expect(syncedJSON["showOrphans"] as? Bool == false)
+        #expect((syncedJSON["colorGroups"] as? [Any])?.count == 6)
+
+        try #"{"showArrow":false}"#.write(to: obsidianConfigURL, atomically: true, encoding: .utf8)
+        let parser = ContextGraphNodeParser()
+        let parsedIndex = try #require(
+            parser.parseNodeFile(
+                at: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
+                relativeDisplayPath: ".context/index.md"
+            )
+        )
+        let driftCheck = ContextGraphIntegrityValidator().validate(
+            parsedNodes: [parsedIndex],
+            symbolsByPath: [:],
+            projectRootURL: rootURL,
+            contextDirectoryURL: contextDir,
+            fileManager: fm
+        )
+        #expect(driftCheck.validatedNodes.first?.validationIssues.contains { $0.kind == .obsidianConfigDrift } == true)
     }
 
-    @Test("Hermetic Clean Graph & Scoped Depth-2 Slice: валидный граф даёт 0 ошибок/предупреждений и строит многошаговый XML-срез")
-    func cleanGraphZeroIssuesAndDepthTwoScopedSlice() throws {
-        let fm = FileManager.default
-        let rootURL = fm.temporaryDirectory.appendingPathComponent(
-            "\(TestTokens.tempPrefix)clean-\(UUID().uuidString)",
-            isDirectory: true
-        )
-        defer { try? fm.removeItem(at: rootURL) }
+    @Test("Интеграционная read-only проверка живого графа .context/ репозитория: 6 типов сущностей, 0 проблем, Stage-0 фильтр и эталонный срез")
+    func liveRepositoryContextGraphZeroIssuesAndReferenceVertical() throws {
+        // Packages/AgenticFactoryKit/Tests/EngineContextTests/WorkspaceContextGraphScannerTests.swift -> корень репозитория (5 уровней вверх)
+        let repoRootURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
 
-        let contextDir = rootURL.appendingPathComponent(ContextGraphTokens.contextDirectoryName, isDirectory: true)
-        let modulesDir = contextDir
-            .appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
-            .appendingPathComponent(ContextGraphTokens.modulesFolderName, isDirectory: true)
-        let contractsDir = contextDir
-            .appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
-            .appendingPathComponent(ContextGraphTokens.contractsFolderName, isDirectory: true)
-        let codeDir = rootURL.appendingPathComponent("agentic-factory", isDirectory: true)
-
-        for dir in [modulesDir, contractsDir, codeDir] {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-
-        try TestTokens.indexMarkdown.write(
-            to: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
-            atomically: true,
-            encoding: .utf8
-        )
-        let cleanModuleMarkdown = """
-        ---
-        id: "module:sample"
-        entityType: "Module"
-        title: "Sample Module"
-        layer: "Core"
-        updated_at: "2026-11-14"
-        tags: ["sample"]
-        source_files:
-          - "agentic-factory/Sample.swift"
-        relations:
-          - type: "EXPOSES"
-            target: "[[con-sample]]"
-        ---
-        # Module Sample
-        > Clean module without broken edges or missing files.
-        """
-        try cleanModuleMarkdown.write(
-            to: modulesDir.appendingPathComponent("\(TestTokens.sampleModuleStem).md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try TestTokens.contractMarkdown.write(
-            to: contractsDir.appendingPathComponent("\(TestTokens.sampleContractStem).md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try "import Foundation\npublic struct SampleEntity: Sendable {}".write(
-            to: rootURL.appendingPathComponent(TestTokens.sampleSwiftFile),
-            atomically: true,
-            encoding: .utf8
-        )
-
-        let projectAuthority = WorkspaceAuthority(
-            sessionID: UUID(),
-            mode: .projectFolder(bookmarkData: nil, displayPath: rootURL.path),
-            rootDirectoryURL: rootURL,
-            capabilities: .defaultProjectCapabilities
-        )
-        let snapshot = WorkspaceContextGraphScanner().scanContextGraph(workspaceAuthority: projectAuthority)
-
+        let snapshot = WorkspaceContextGraphScanner().scanContextGraph(projectRootURL: repoRootURL)
         #expect(!snapshot.isEmpty)
-        #expect(snapshot.orderedNodes.count == 3)
         #expect(snapshot.untrackedSwiftRelativePaths.isEmpty)
         #expect(snapshot.unindexedNodeIDs.isEmpty)
         #expect(snapshot.orderedNodes.allSatisfy { $0.validationIssues.isEmpty })
-        #expect(snapshot.orderedNodes.allSatisfy { $0.worstValidationStatus == nil })
 
-        let indexXML = ContextGraphTokenEstimator.buildSystemPromptIndexBlock(from: snapshot)
-        #expect(indexXML.contains("status=\"OK\""))
-        #expect(indexXML.contains("<context_graph_index>"))
+        // Все 6 типов сущностей закрытой онтологии v3.0 представлены в живом .context/
+        let kindsPresent = Set(snapshot.orderedNodes.map(\.kind))
+        #expect(kindsPresent == Set(ContextEntityKind.allCases))
 
-        let modNode = try #require(snapshot.resolveNode(matching: "module:sample"))
-        let restrictedSlice = ContextGraphTokenEstimator.formatSliceXML(
-            target: modNode,
-            snapshot: snapshot,
-            depth: 2,
-            includeAST: false,
-            allowedNeighborIDs: []
-        )
-        #expect(!restrictedSlice.contains("<ast_symbols>"))
-        #expect(!restrictedSlice.contains("<neighbor_node"))
+        // Stage-0 (<context_graph_index>) содержит только treeDepth <= 2 (Index + Systems + верхние Module)
+        let stageZeroXML = ContextGraphTokenEstimator.buildSystemPromptIndexBlock(from: snapshot)
+        #expect(stageZeroXML.contains("id=\"graph:index\""))
+        #expect(stageZeroXML.contains("id=\"sys:engine\""))
+        #expect(stageZeroXML.contains("id=\"mod:engine-context\""))
+        #expect(!stageZeroXML.contains("id=\"mod:domain.entities\""))
+        #expect(!stageZeroXML.contains("id=\"con:engine-context.graph-v3\""))
+        #expect(!stageZeroXML.contains("id=\"flow:app.context-progressive-retrieval\""))
+        #expect(!stageZeroXML.contains("id=\"dec:2026-11-17.modular-kit-architecture\""))
+
+        // Эталонная вертикаль: модуль mod-engine-context + контракт con-context-graph-v3 + воркфлоу flow-context-progressive-retrieval
+        let engineContextNode = try #require(snapshot.resolveNode(matching: "mod-engine-context"))
+        #expect(engineContextNode.treeDepth == 2)
+        #expect(engineContextNode.boundary?.unit == "EngineContext")
+        let modSlice = ContextGraphTokenEstimator.formatSliceXML(target: engineContextNode, snapshot: snapshot, depth: 1, includeAST: true)
+        #expect(modSlice.contains("<module_boundary unit=\"EngineContext\" execution=\"nonisolated\" visibility=\"package\""))
+        #expect(modSlice.contains("<target_test_files>"))
+        #expect(modSlice.contains("neighbor_node id=\"con:engine-context.graph-v3\""))
+        // Parent-Hub Guard: sys:engine не попадает в соседи модуля
+        #expect(!modSlice.contains("neighbor_node id=\"sys:engine\""))
+
+        let contractNode = try #require(snapshot.resolveNode(matching: "con-context-graph-v3"))
+        #expect(contractNode.treeDepth == 3)
+        let conSlice = ContextGraphTokenEstimator.formatSliceXML(target: contractNode, snapshot: snapshot, depth: 1, includeAST: true)
+        #expect(conSlice.contains("WorkspaceContextGraphScanner"))
+
+        let flowNode = try #require(snapshot.resolveNode(matching: "flow-context-progressive-retrieval"))
+        #expect(flowNode.treeDepth == 2)
+        let flowSlice = ContextGraphTokenEstimator.formatSliceXML(target: flowNode, snapshot: snapshot, depth: 1, includeAST: false)
+        #expect(flowSlice.contains("neighbor_node id=\"mod:engine-context\""))
+        #expect(flowSlice.contains("neighbor_node id=\"mod:feature-orchestration\""))
+        #expect(!flowSlice.contains(ContextGraphScannerTokens.astSymbolsOpen))
     }
 }

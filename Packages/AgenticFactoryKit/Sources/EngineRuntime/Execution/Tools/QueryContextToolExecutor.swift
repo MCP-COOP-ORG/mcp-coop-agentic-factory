@@ -1,14 +1,14 @@
 // ABOUTME: EngineRuntime/Execution/Tools/QueryContextToolExecutor.swift
-// ROLE: Исполнитель нативного инструмента query_context для выборки срезов графа .context/, AST-символов и TechStack.
+// ROLE: Исполнитель нативного инструмента query_context (3-ступенчатый прогрессивный зум SCHEMA.md v3.0 и изоляция субагентов).
 // BOUNDARIES: Работает исключительно по in-memory снимку ContextGraphSnapshot без дискового I/O.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// CONTEXT: .context/entities/modules/mod-engine-runtime-execution.md
 
 package import Domain
 import EngineContext
 import Foundation
 import SystemHarness
 
-/// Исполнитель запросов к графу контекста в оперативной памяти (`query_context`).
+/// Исполнитель запросов к графу контекста в оперативной памяти (`query_context`, `SCHEMA.md v3.0`).
 package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
     private enum Tokens: Sendable {
         static let noContextMessage = "No in-memory .context/ graph found in workspace."
@@ -31,11 +31,11 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         static let indexNodePrefix = "  <node id=\""
         static let kindAttr = "\" kind=\""
         static let layerAttr = "\" layer=\""
+        static let depthAttr = "\" tree_depth=\""
         static let titleAttr = "\" title=\""
         static let categoryAttr = "\" category=\""
-        static let defaultTOCInstruction = "Use query_context(node_id, depth) to inspect architectural modules, contracts, decisions, and Swift AST signatures on demand."
+        static let defaultTOCInstruction = ContextGraphScannerTokens.contextIndexTOCInstruction
         static let minScopedDepth = 0
-        static let firstHopIndex = 1
     }
 
     package let kind: AgentToolKind = .queryContext
@@ -118,7 +118,7 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         } else {
             for node in seedNodes {
                 lines.append(
-                    "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
+                    "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
                 )
             }
         }
@@ -172,7 +172,7 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         }
         for node in snapshot.orderedNodes {
             lines.append(
-                "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
+                "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
             )
         }
         if !snapshot.untrackedSwiftRelativePaths.isEmpty {
@@ -229,7 +229,7 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         )
     }
 
-    /// Формирует компактную XML-шапку `<context_graph_index>` для включения в системный промпт.
+    /// Формирует компактную XML-шапку `<context_graph_index>` (`Stage 0`, `treeDepth <= 2`) для системного промпта.
     package static func buildSystemPromptIndexBlock(
         from snapshot: ContextGraphSnapshot,
         tocInstruction: String? = nil
@@ -270,34 +270,11 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         guard !seedNodes.isEmpty else {
             return ([], [])
         }
-        var allowedIDs = Set(seedNodes.map(\.id))
-        guard maxDepth > Tokens.minScopedDepth else {
-            return (seedNodes, allowedIDs)
-        }
-
-        var frontier = seedNodes
-        for _ in Tokens.firstHopIndex...maxDepth {
-            var nextFrontier: [ContextGraphNodeDescriptor] = []
-            for current in frontier {
-                for edge in current.relations {
-                    guard let targetID = edge.resolvedNodeID,
-                          !allowedIDs.contains(targetID),
-                          let neighbor = snapshot.nodesByID[targetID] else { continue }
-                    allowedIDs.insert(targetID)
-                    nextFrontier.append(neighbor)
-                }
-                for candidate in snapshot.orderedNodes where !allowedIDs.contains(candidate.id) {
-                    if candidate.relations.contains(where: { $0.resolvedNodeID == current.id }) {
-                        allowedIDs.insert(candidate.id)
-                        nextFrontier.append(candidate)
-                    }
-                }
-            }
-            if nextFrontier.isEmpty {
-                break
-            }
-            frontier = nextFrontier
-        }
-        return (seedNodes, allowedIDs)
+        let reachable = ContextGraphTokenEstimator.collectReachableNodes(
+            seeds: seedNodes,
+            maxDepth: maxDepth,
+            snapshot: snapshot
+        )
+        return (seedNodes, Set(reachable.map(\.id)))
     }
 }

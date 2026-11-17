@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/GraphScanner/WorkspaceContextGraphScanner.swift
-// ROLE: Главный координатор сборки слепка графа контекста (.context/), AST-анализа, детекции TechStack и 4-контурной валидации.
+// ROLE: Главный координатор сборки слепка графа контекста (.context/ v3.0), обхода DFS по CONTAINS, AST-анализа и 7-контурной валидации.
 // BOUNDARIES: Запрещены nonisolated(unsafe) свойства, обращения к EngineRuntime/SandboxTokens и UI-фреймворкам.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// CONTEXT: .context/entities/modules/mod-engine-context.md
 
 package import Domain
 package import Foundation
@@ -64,16 +64,18 @@ package struct WorkspaceContextGraphScanner: WorkspaceContextGraphScanning, Send
             parsedNodes: parsedNodes,
             symbolsByPath: symbolsByPath,
             projectRootURL: projectRootURL,
+            contextDirectoryURL: contextDirURL,
             fileManager: fileManager
         )
         guard let rootNode = validationResult.validatedNodes.first(where: { $0.kind == .index }) else {
             return .empty
         }
 
-        let ordered = validationResult.validatedNodes.sorted {
-            ($0.layer.sortOrder, $0.title) < ($1.layer.sortOrder, $1.title)
-        }
-        let nodesByID = Dictionary(uniqueKeysWithValues: ordered.map { ($0.id, $0) })
+        let ordered = buildSpanningTreeOrderedNodes(
+            rootNode: rootNode,
+            validatedNodes: validationResult.validatedNodes
+        )
+        let nodesByID = Dictionary(ordered.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let detectedStack = techStackScanner.scanTechStack(
             projectRootURL: projectRootURL,
             importCountsByModule: importCountsByModule,
@@ -132,18 +134,16 @@ package struct WorkspaceContextGraphScanner: WorkspaceContextGraphScanning, Send
         }
 
         let entitiesURL = contextDirURL.appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
-        let subfolders = [
-            ContextGraphTokens.modulesFolderName,
-            ContextGraphTokens.contractsFolderName,
-            ContextGraphTokens.decisionsFolderName
-        ]
-
-        for folder in subfolders {
+        for folder in ContextGraphTokens.entitySubfolders {
             let folderURL = entitiesURL.appendingPathComponent(folder, isDirectory: true)
             guard let files = try? fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil) else {
                 continue
             }
-            for file in files where file.pathExtension == ContextGraphScannerTokens.markdownFileExtension {
+            let sortedFiles = files
+                .filter { $0.pathExtension == ContextGraphScannerTokens.markdownFileExtension }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+
+            for file in sortedFiles {
                 if let node = nodeParser.parseNodeFile(
                     at: file,
                     relativeDisplayPath: relativePath(for: file, from: projectRootURL)
@@ -156,6 +156,34 @@ package struct WorkspaceContextGraphScanner: WorkspaceContextGraphScanning, Send
             }
         }
         return (results, rawBytesByNodeID)
+    }
+
+    /// Формирует канонический порядок узлов детерминированным DFS-обходом дерева `CONTAINS` от `index.md`.
+    private func buildSpanningTreeOrderedNodes(
+        rootNode: ContextGraphNodeDescriptor,
+        validatedNodes: [ContextGraphNodeDescriptor]
+    ) -> [ContextGraphNodeDescriptor] {
+        let byID = Dictionary(validatedNodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var ordered: [ContextGraphNodeDescriptor] = []
+        var visited = Set<String>()
+
+        func visit(_ node: ContextGraphNodeDescriptor) {
+            guard visited.insert(node.id).inserted else { return }
+            ordered.append(node)
+            for edge in node.relations where edge.kind == .contains {
+                if let childID = edge.resolvedNodeID, let child = byID[childID] {
+                    visit(child)
+                }
+            }
+        }
+
+        visit(rootNode)
+
+        let orphans = validatedNodes
+            .filter { !visited.contains($0.id) }
+            .sorted { ($0.layer.sortOrder, $0.title, $0.id) < ($1.layer.sortOrder, $1.title, $1.id) }
+        ordered.append(contentsOf: orphans)
+        return ordered
     }
 
     private func scanASTAndImports(
@@ -178,9 +206,11 @@ package struct WorkspaceContextGraphScanner: WorkspaceContextGraphScanning, Send
     }
 
     private func relativePath(for url: URL, from root: URL) -> String {
-        let prefix = root.path.hasSuffix(ContextGraphScannerTokens.pathSeparator)
-            ? root.path
-            : root.path + ContextGraphScannerTokens.pathSeparator
-        return url.path.replacingOccurrences(of: prefix, with: "")
+        let stdRoot = root.standardizedFileURL.path
+        let stdFile = url.standardizedFileURL.path
+        let prefix = stdRoot.hasSuffix(ContextGraphScannerTokens.pathSeparator)
+            ? stdRoot
+            : stdRoot + ContextGraphScannerTokens.pathSeparator
+        return stdFile.replacingOccurrences(of: prefix, with: "")
     }
 }

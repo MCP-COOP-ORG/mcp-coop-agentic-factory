@@ -1,23 +1,27 @@
 // ABOUTME: EngineContext/GraphScanner/ContextGraphNodeParser.swift
-// ROLE: Построчный синтаксический анализатор Markdown-узлов графа контекста (.context/): YAML frontmatter, wikilinks и summary.
-// BOUNDARIES: Запрещены обходы директорий проекта, валидация целостности и обращения к UI-слою.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// ROLE: Компактный парсер YAML frontmatter v3.0 узлов графа контекста (.context/) без чтения prose-ссылок.
+// BOUNDARIES: Запрещены обходы директорий проекта, валидация целостности, извлечение body-wikilinks и обращения к UI-слою.
+// CONTEXT: .context/entities/modules/mod-engine-context.md
 
 package import Domain
 package import Foundation
 
-/// Промежуточная направленная связь из YAML frontmatter или Markdown wikilink до разрешения целевого узла.
+/// Промежуточная направленная связь из YAML `relations` до разрешения целевого узла и валидации матрицы типов.
 package struct RawRelationItem: Sendable, Equatable {
-    package let kind: ContextRelationKind
+    package let rawType: String
+    package let kind: ContextRelationKind?
     package let target: String
+    package let hasWikilinkBrackets: Bool
 
-    package init(kind: ContextRelationKind, target: String) {
+    package init(rawType: String, kind: ContextRelationKind?, target: String, hasWikilinkBrackets: Bool) {
+        self.rawType = rawType
         self.kind = kind
         self.target = target
+        self.hasWikilinkBrackets = hasWikilinkBrackets
     }
 }
 
-/// Сырой распарсенный узел графа контекста до 4-контурной валидации связей и исходных файлов.
+/// Сырой распарсенный узел графа контекста до 7-контурной валидации связей и исходных файлов.
 package struct ParsedRawContextNode: Sendable, Equatable {
     package let id: String
     package let fileStem: String
@@ -29,6 +33,9 @@ package struct ParsedRawContextNode: Sendable, Equatable {
     package let updatedAt: String
     package let tags: [String]
     package let sourceFiles: [String]
+    package let testFiles: [String]
+    package let boundary: ContextModuleBoundaryPassport?
+    package let workspaceManifest: ContextWorkspaceManifest?
     package let rawRelations: [RawRelationItem]
     package let canonicalFilePath: String
     package let relativeDisplayPath: String
@@ -44,6 +51,9 @@ package struct ParsedRawContextNode: Sendable, Equatable {
         updatedAt: String,
         tags: [String],
         sourceFiles: [String],
+        testFiles: [String] = [],
+        boundary: ContextModuleBoundaryPassport? = nil,
+        workspaceManifest: ContextWorkspaceManifest? = nil,
         rawRelations: [RawRelationItem],
         canonicalFilePath: String,
         relativeDisplayPath: String
@@ -58,47 +68,51 @@ package struct ParsedRawContextNode: Sendable, Equatable {
         self.updatedAt = updatedAt
         self.tags = tags
         self.sourceFiles = sourceFiles
+        self.testFiles = testFiles
+        self.boundary = boundary
+        self.workspaceManifest = workspaceManifest
         self.rawRelations = rawRelations
         self.canonicalFilePath = canonicalFilePath
         self.relativeDisplayPath = relativeDisplayPath
     }
 }
 
-/// Синтаксический парсер узлов онтологии `.context/` по строгой схеме YAML frontmatter (`SCHEMA.md`).
+/// Синтаксический парсер узлов онтологии `.context/` по строгой схеме YAML frontmatter (`SCHEMA.md v3.0`).
 package struct ContextGraphNodeParser: Sendable {
-    private enum Tokens {
-        static let frontmatterDelimiter = "---"
-        static let newline = "\n"
-        static let idPrefix = "id:"
-        static let entityTypePrefix = "entityType:"
-        static let layerPrefix = "layer:"
-        static let titlePrefix = "title:"
-        static let updatedAtPrefix = "updated_at:"
-        static let tagsPrefix = "tags:"
-        static let sourceFilesPrefix = "source_files:"
-        static let relationsPrefix = "relations:"
-        static let listItemPrefix = "-"
-        static let relationTypePrefix = "- type:"
-        static let relationTargetPrefix = "target:"
-        static let headingPrefix = "#"
-        static let blockquotePrefix = ">"
-        static let wikilinkPattern = "\\[\\[([a-zA-Z0-9_\\-\\.]+)\\]\\]"
+    private enum Keys {
+        static let delimiter = "---"
+        static let id = "id"
+        static let entityType = "entityType"
+        static let layer = "layer"
+        static let title = "title"
+        static let summary = "summary"
+        static let status = "status"
+        static let updatedAt = "updated_at"
+        static let unit = "unit"
+        static let execution = "execution"
+        static let visibility = "visibility"
+        static let tags = "tags"
+        static let constraints = "constraints"
+        static let allowedDeps = "allowed_deps"
+        static let sourceFiles = "source_files"
+        static let testFiles = "test_files"
+        static let workspace = "workspace"
+        static let relations = "relations"
+        static let sourceRoots = "source_roots"
+        static let testRoots = "test_roots"
+        static let codeExtensions = "code_extensions"
+        static let ignoredDirs = "ignored_dirs"
+        static let forbiddenTags = "forbidden_tags"
+        static let allowedStatuses: Set<String> = ["active", "deprecated", "superseded"]
+        static let topLevelListKeys: Set<String> = [tags, constraints, allowedDeps, sourceFiles, testFiles]
+        static let workspaceListKeys: Set<String> = [sourceRoots, testRoots, codeExtensions, ignoredDirs, forbiddenTags]
         static let quoteTrimSet = CharacterSet(charactersIn: " \"'")
-        static let tagSeparators = CharacterSet(charactersIn: ",[]\"'")
-    }
-
-    private enum ParseListMode {
-        case none
-        case sourceFiles
-        case relations
     }
 
     package init() {}
 
     package func parseNodeFile(at fileURL: URL, relativeDisplayPath: String) -> ParsedRawContextNode? {
-        guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else {
-            return nil
-        }
+        guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else { return nil }
         return parseNodeContent(
             content,
             fileStem: fileURL.deletingPathExtension().lastPathComponent,
@@ -113,38 +127,108 @@ package struct ContextGraphNodeParser: Sendable {
         canonicalFilePath: String,
         relativeDisplayPath: String
     ) -> ParsedRawContextNode? {
-        let (frontmatter, markdownBody) = splitFrontmatter(from: content)
-        guard !frontmatter.isEmpty else { return nil }
+        guard let (fmLines, markdownBody) = splitFrontmatter(from: content) else { return nil }
 
-        var rawID: String?
-        var rawKind: ContextEntityKind?
-        var rawLayer: ContextArchitectureLayer?
-        var rawTitle: String?
-        var updatedAt = ""
-        var tags: [String] = []
-        var sourceFiles: [String] = []
+        var scalars: [String: String] = [:]
+        var lists: [String: [String]] = [:]
+        var wsLists: [String: [String]] = [:]
         var relations: [RawRelationItem] = []
+        var hasWorkspace = false
+        var activeSection: String?
+        var activeListKey: String?
+        var pendingRelType: String?
 
-        parseFrontmatter(
-            frontmatter,
-            id: &rawID,
-            kind: &rawKind,
-            layer: &rawLayer,
-            title: &rawTitle,
-            updatedAt: &updatedAt,
-            tags: &tags,
-            sourceFiles: &sourceFiles,
-            relations: &relations
-        )
+        for line in fmLines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            let isTopLevel = line.first != " " && line.first != "\t"
 
-        guard let id = rawID, !id.isEmpty,
-              let kind = rawKind,
-              let layer = rawLayer,
-              let title = rawTitle, !title.isEmpty else {
+            if isTopLevel {
+                pendingRelType = nil
+                activeListKey = nil
+                guard let (key, rawVal) = splitKeyValue(trimmed) else {
+                    activeSection = nil
+                    continue
+                }
+                if key == Keys.workspace {
+                    hasWorkspace = true
+                    activeSection = Keys.workspace
+                } else if key == Keys.relations {
+                    activeSection = rawVal == "[]" ? nil : Keys.relations
+                } else if Keys.topLevelListKeys.contains(key) {
+                    activeSection = nil
+                    if let inline = parseInlineList(rawVal) {
+                        lists[key] = inline
+                    } else {
+                        activeListKey = key
+                    }
+                } else {
+                    activeSection = nil
+                    scalars[key] = unquote(rawVal[...])
+                }
+                continue
+            }
+
+            if activeSection == Keys.relations {
+                if trimmed.hasPrefix("- type:") {
+                    pendingRelType = unquote(trimmed.dropFirst("- type:".count))
+                } else if trimmed.hasPrefix("target:"), let rawType = pendingRelType {
+                    let target = unquote(trimmed.dropFirst("target:".count))
+                    relations.append(
+                        RawRelationItem(
+                            rawType: rawType,
+                            kind: ContextRelationKind(rawValue: rawType),
+                            target: target,
+                            hasWikilinkBrackets: isWikilinkBracketed(target)
+                        )
+                    )
+                    pendingRelType = nil
+                }
+            } else if activeSection == Keys.workspace {
+                if trimmed.hasPrefix("-"), let listKey = activeListKey {
+                    let item = unquote(trimmed.dropFirst())
+                    if !item.isEmpty { wsLists[listKey, default: []].append(item) }
+                } else if let (subKey, rawVal) = splitKeyValue(trimmed), Keys.workspaceListKeys.contains(subKey) {
+                    if let inline = parseInlineList(rawVal) {
+                        wsLists[subKey] = inline
+                        activeListKey = nil
+                    } else {
+                        activeListKey = subKey
+                    }
+                }
+            } else if trimmed.hasPrefix("-"), let listKey = activeListKey {
+                let item = unquote(trimmed.dropFirst())
+                if !item.isEmpty { lists[listKey, default: []].append(item) }
+            }
+        }
+
+        guard let id = scalars[Keys.id], !id.isEmpty,
+              let rawType = scalars[Keys.entityType], let kind = ContextEntityKind(rawValue: rawType),
+              let rawLayer = scalars[Keys.layer], let layer = ContextArchitectureLayer(rawValue: rawLayer),
+              let title = scalars[Keys.title], !title.isEmpty else {
+            return nil
+        }
+        if let status = scalars[Keys.status], !status.isEmpty, !Keys.allowedStatuses.contains(status) {
             return nil
         }
 
-        extractWikilinks(from: markdownBody, into: &relations)
+        let explicitSummary = scalars[Keys.summary] ?? ""
+        let passport = ContextModuleBoundaryPassport(
+            unit: scalars[Keys.unit] ?? "",
+            execution: scalars[Keys.execution] ?? "",
+            visibility: scalars[Keys.visibility] ?? "",
+            constraints: lists[Keys.constraints] ?? [],
+            allowedDeps: lists[Keys.allowedDeps] ?? []
+        )
+        let workspace: ContextWorkspaceManifest? = hasWorkspace
+            ? ContextWorkspaceManifest(
+                sourceRoots: wsLists[Keys.sourceRoots] ?? [],
+                testRoots: wsLists[Keys.testRoots] ?? [],
+                codeExtensions: wsLists[Keys.codeExtensions] ?? [],
+                ignoredDirs: wsLists[Keys.ignoredDirs] ?? [],
+                forbiddenTags: wsLists[Keys.forbiddenTags] ?? []
+            )
+            : nil
 
         return ParsedRawContextNode(
             id: id,
@@ -152,131 +236,68 @@ package struct ContextGraphNodeParser: Sendable {
             kind: kind,
             layer: layer,
             title: title,
-            summaryText: extractSummary(from: markdownBody),
+            summaryText: explicitSummary.isEmpty ? extractFallbackSummary(from: markdownBody) : explicitSummary,
             markdownBody: markdownBody,
-            updatedAt: updatedAt,
-            tags: tags,
-            sourceFiles: sourceFiles,
+            updatedAt: scalars[Keys.updatedAt] ?? "",
+            tags: lists[Keys.tags] ?? [],
+            sourceFiles: lists[Keys.sourceFiles] ?? [],
+            testFiles: lists[Keys.testFiles] ?? [],
+            boundary: (kind == .module && !passport.isEmpty) ? passport : nil,
+            workspaceManifest: workspace,
             rawRelations: relations,
             canonicalFilePath: canonicalFilePath,
             relativeDisplayPath: relativeDisplayPath
         )
     }
 
-    private func splitFrontmatter(from content: String) -> (String, String) {
-        guard content.hasPrefix(Tokens.frontmatterDelimiter) else {
-            return ("", content)
+    private func splitFrontmatter(from content: String) -> ([String], String)? {
+        let allLines = content.components(separatedBy: .newlines)
+        guard let first = allLines.first, first.trimmingCharacters(in: .whitespaces) == Keys.delimiter else {
+            return nil
         }
-        var fmLines: [String] = []
-        var bodyLines: [String] = []
-        var isFm = false
-        var closedFm = false
-
-        for (idx, line) in content.components(separatedBy: .newlines).enumerated() {
-            if idx == 0, line.trimmingCharacters(in: .whitespaces) == Tokens.frontmatterDelimiter {
-                isFm = true
-                continue
-            }
-            if isFm {
-                if line.trimmingCharacters(in: .whitespaces) == Tokens.frontmatterDelimiter {
-                    isFm = false
-                    closedFm = true
-                } else {
-                    fmLines.append(line)
-                }
-            } else {
-                bodyLines.append(line)
-            }
+        for idx in 1..<allLines.count where allLines[idx].trimmingCharacters(in: .whitespaces) == Keys.delimiter {
+            let fm = Array(allLines[1..<idx])
+            let body = allLines[(idx + 1)...].joined(separator: "\n")
+            return (fm, body)
         }
-        guard closedFm else { return ("", content) }
-        return (fmLines.joined(separator: Tokens.newline), bodyLines.joined(separator: Tokens.newline))
+        return nil
     }
 
-    private func parseFrontmatter(
-        _ text: String,
-        id: inout String?,
-        kind: inout ContextEntityKind?,
-        layer: inout ContextArchitectureLayer?,
-        title: inout String?,
-        updatedAt: inout String,
-        tags: inout [String],
-        sourceFiles: inout [String],
-        relations: inout [RawRelationItem]
-    ) {
-        var mode: ParseListMode = .none
-        var currentRelKind: ContextRelationKind?
+    private func splitKeyValue(_ line: String) -> (String, String)? {
+        guard let colon = line.firstIndex(of: ":") else { return nil }
+        let key = line[..<colon].trimmingCharacters(in: .whitespaces)
+        let val = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        return key.isEmpty ? nil : (key, val)
+    }
 
-        for line in text.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix(Tokens.idPrefix) {
-                id = unquote(trimmed.dropFirst(Tokens.idPrefix.count))
-                mode = .none
-            } else if trimmed.hasPrefix(Tokens.entityTypePrefix) {
-                kind = ContextEntityKind(rawValue: unquote(trimmed.dropFirst(Tokens.entityTypePrefix.count)))
-                mode = .none
-            } else if trimmed.hasPrefix(Tokens.layerPrefix) {
-                layer = ContextArchitectureLayer(rawValue: unquote(trimmed.dropFirst(Tokens.layerPrefix.count)))
-                mode = .none
-            } else if trimmed.hasPrefix(Tokens.titlePrefix) {
-                title = unquote(trimmed.dropFirst(Tokens.titlePrefix.count))
-                mode = .none
-            } else if trimmed.hasPrefix(Tokens.updatedAtPrefix) {
-                updatedAt = unquote(trimmed.dropFirst(Tokens.updatedAtPrefix.count))
-                mode = .none
-            } else if trimmed.hasPrefix(Tokens.tagsPrefix) {
-                tags = unquote(trimmed.dropFirst(Tokens.tagsPrefix.count))
-                    .components(separatedBy: Tokens.tagSeparators)
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }
-                mode = .none
-            } else if trimmed.hasPrefix(Tokens.sourceFilesPrefix) {
-                mode = .sourceFiles
-            } else if trimmed.hasPrefix(Tokens.relationsPrefix) {
-                mode = .relations
-            } else if mode == .sourceFiles, trimmed.hasPrefix(Tokens.listItemPrefix) {
-                sourceFiles.append(unquote(trimmed.dropFirst(Tokens.listItemPrefix.count)))
-            } else if mode == .relations, trimmed.hasPrefix(Tokens.relationTypePrefix) {
-                currentRelKind = ContextRelationKind(rawValue: unquote(trimmed.dropFirst(Tokens.relationTypePrefix.count)))
-            } else if mode == .relations, trimmed.hasPrefix(Tokens.relationTargetPrefix) {
-                let target = unquote(trimmed.dropFirst(Tokens.relationTargetPrefix.count))
-                if let relKind = currentRelKind {
-                    relations.append(RawRelationItem(kind: relKind, target: target))
-                    currentRelKind = nil
-                }
-            }
+    private func parseInlineList(_ rawVal: String) -> [String]? {
+        if rawVal.isEmpty { return nil }
+        if rawVal == "[]" { return [] }
+        guard rawVal.hasPrefix("["), rawVal.hasSuffix("]") else {
+            let single = unquote(rawVal[...])
+            return single.isEmpty ? [] : [single]
         }
+        return rawVal.dropFirst().dropLast()
+            .split(separator: ",")
+            .map { unquote($0) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func isWikilinkBracketed(_ target: String) -> Bool {
+        guard target.hasPrefix("[["), target.hasSuffix("]]"), target.count > 4 else { return false }
+        let inner = target.dropFirst(2).dropLast(2)
+        return !inner.contains("[") && !inner.contains("]")
     }
 
     private func unquote(_ raw: Substring) -> String {
-        raw.trimmingCharacters(in: Tokens.quoteTrimSet)
+        raw.trimmingCharacters(in: Keys.quoteTrimSet)
     }
 
-    private func extractWikilinks(from body: String, into relations: inout [RawRelationItem]) {
-        guard let regex = try? NSRegularExpression(pattern: Tokens.wikilinkPattern) else { return }
-        let matches = regex.matches(in: body, range: NSRange(body.startIndex..., in: body))
-        let prefixes = [
-            ContextGraphTokens.moduleFilePrefix,
-            ContextGraphTokens.contractFilePrefix,
-            ContextGraphTokens.decisionFilePrefix,
-            ContextGraphTokens.domainFilePrefix
-        ]
-        for match in matches {
-            guard let range = Range(match.range(at: 1), in: body) else { continue }
-            let link = String(body[range])
-            if prefixes.contains(where: { link.hasPrefix($0) }),
-               !relations.contains(where: { $0.target == link }) {
-                relations.append(RawRelationItem(kind: .dependsOn, target: link))
-            }
-        }
-    }
-
-    private func extractSummary(from body: String) -> String {
+    private func extractFallbackSummary(from body: String) -> String {
         for line in body.components(separatedBy: .newlines) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty, !trimmed.hasPrefix(Tokens.headingPrefix) else { continue }
-            return trimmed.hasPrefix(Tokens.blockquotePrefix)
-                ? trimmed.dropFirst().trimmingCharacters(in: .whitespaces)
-                : trimmed
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
+            return trimmed.hasPrefix(">") ? trimmed.dropFirst().trimmingCharacters(in: .whitespaces) : trimmed
         }
         return ""
     }

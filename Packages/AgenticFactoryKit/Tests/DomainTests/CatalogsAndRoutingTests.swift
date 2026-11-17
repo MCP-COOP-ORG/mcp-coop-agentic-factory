@@ -186,33 +186,44 @@ struct ContextGraphSnapshotTests {
         #expect(snapshot.resolveNode(matching: "nonexistent") == nil)
     }
 
-    @Test("Определяет наихудший статус валидации узла контекста")
-    func computesWorstValidationStatus() {
+    @Test("Определяет наихудший статус валидации узла контекста и фильтрует карту Хода 0 (treeDepth <= 2)")
+    func computesWorstValidationStatusAndFiltersTurnZeroMap() {
         let cleanNode = ContextGraphNodeDescriptor(
-            id: "n1", fileStem: "n1", kind: .module, layer: .core,
-            title: "Clean", summaryText: "", markdownBody: "", updatedAt: "",
-            tags: [], sourceFiles: [], missingSourceFiles: [], relations: [],
+            id: "sys:engine", fileStem: "sys-engine", kind: .system, layer: .infrastructure,
+            title: "Engine", summaryText: "Headless runtime", markdownBody: "", updatedAt: "",
+            tags: [], sourceFiles: [], missingSourceFiles: [], treeDepth: 1, relations: [],
             astSymbols: [], validationIssues: [], canonicalFilePath: "", relativeDisplayPath: ""
         )
         #expect(cleanNode.worstValidationStatus == nil)
 
         let warnIssue = ContextValidationIssue(kind: .untrackedProjectFile, severity: .warning, message: "Untracked")
         let warnNode = ContextGraphNodeDescriptor(
-            id: "n2", fileStem: "n2", kind: .module, layer: .core,
-            title: "Warn", summaryText: "", markdownBody: "", updatedAt: "",
-            tags: [], sourceFiles: [], missingSourceFiles: [], relations: [],
+            id: "mod:engine.sub", fileStem: "mod-engine-sub", kind: .module, layer: .infrastructure,
+            title: "Leaf Submodule", summaryText: "", markdownBody: "", updatedAt: "",
+            tags: [], sourceFiles: [], missingSourceFiles: [], treeDepth: 3, relations: [],
             astSymbols: [], validationIssues: [warnIssue], canonicalFilePath: "", relativeDisplayPath: ""
         )
         #expect(warnNode.worstValidationStatus == .warning)
 
-        let errIssue = ContextValidationIssue(kind: .missingSourceFile, severity: .error, message: "Missing")
+        let errIssue = ContextValidationIssue(kind: .missingFile, severity: .error, message: "Missing")
         let errorNode = ContextGraphNodeDescriptor(
-            id: "n3", fileStem: "n3", kind: .module, layer: .core,
-            title: "Err", summaryText: "", markdownBody: "", updatedAt: "",
-            tags: [], sourceFiles: [], missingSourceFiles: [], relations: [],
+            id: "con:sample", fileStem: "con-sample", kind: .contract, layer: .domain,
+            title: "Contract", summaryText: "", markdownBody: "", updatedAt: "",
+            tags: [], sourceFiles: [], missingSourceFiles: [], treeDepth: 2, relations: [],
             astSymbols: [], validationIssues: [warnIssue, errIssue], canonicalFilePath: "", relativeDisplayPath: ""
         )
         #expect(errorNode.worstValidationStatus == .error)
+
+        let snap = ContextGraphSnapshot(
+            nodesByID: [cleanNode.id: cleanNode, warnNode.id: warnNode, errorNode.id: errorNode],
+            orderedNodes: [cleanNode, warnNode, errorNode]
+        )
+        let xml = snap.systemPromptIndexXMLBlock(tocInstruction: "<!-- TOC -->")
+        #expect(xml.contains("id=\"sys:engine\""))
+        #expect(!xml.contains("id=\"mod:engine.sub\""))
+        #expect(!xml.contains("id=\"con:sample\""))
+        #expect(ContextRelationKind.contains.allowsEdge(from: .module, to: .contract))
+        #expect(!ContextRelationKind.uses.allowsEdge(from: .contract, to: .module))
     }
 }
 
