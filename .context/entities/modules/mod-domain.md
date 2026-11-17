@@ -2,7 +2,7 @@
 id: "mod:domain"
 entityType: "Module"
 title: "Domain Hub"
-summary: "Target hub for Domain grouping 4 cohesive submodules."
+summary: "Clean Architecture hub target grouping pure Sendable entities, immutable value objects, typed domain errors, and cross-layer service contracts."
 layer: "Domain"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["domain-hub"]
+tags: ["domain-hub", "hexagonal-vocabulary"]
 source_files: []
 test_files: []
 relations:
@@ -26,13 +26,15 @@ relations:
 ---
 # Domain Hub
 
-Target hub for Domain grouping 4 cohesive submodules.
+Clean Architecture hub target grouping pure Sendable entities, immutable value objects, typed domain errors, and cross-layer service contracts.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Aggregates the four cohesive Domain slices (Contracts, Entities, Errors, ValueObjects) into a single fast-compiling target.
+- Acts as the sole contract boundary shared between nonisolated Engine backends and main-actor Presentation/Feature layers.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Depends exclusively on Foundation and CommonFoundation with zero UI framework, WebKit, Security, or third-party SDK imports.
+- Contains zero stateful service implementations, disk I/O, or network transports.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- All exported symbols use package visibility and enforce strict Sendable value semantics.

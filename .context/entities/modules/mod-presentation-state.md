@@ -2,7 +2,7 @@
 id: "mod:presentation-state"
 entityType: "Module"
 title: "Presentation State"
-summary: "Presentation State module within build unit PresentationState (14 source files)."
+summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["presentation-state"]
+tags: ["observable-stores", "action-ports", "modal-routing"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore.swift"
@@ -37,13 +37,14 @@ relations: []
 ---
 # Presentation State
 
-Presentation State module within build unit PresentationState (14 source files).
+Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Houses ProjectsStore, ChatSessionStore, PromptComposerStore, OrchestrationStore, SourceControlStore, DiagnosticsStore, SettingsStore, and ModalRouter.
+- Isolates high-frequency typing state in PromptComposerStore away from ChatSessionStore and supplies instant .previewMock factories for hostless previews and tests.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Depends solely on Domain; forbids SwiftUI, AppKit, WebKit, Engine*, or PlatformServices imports and never performs direct disk, Git, or network I/O.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Owns authoritative main-actor UI state snapshots mutated exclusively via runtime event projections and injected *ActionPort closures.

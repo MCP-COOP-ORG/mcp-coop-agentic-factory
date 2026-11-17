@@ -2,7 +2,7 @@
 id: "mod:design-system.app-kit-bridges"
 entityType: "Module"
 title: "DesignSystem — App Kit Bridges"
-summary: "DesignSystem — App Kit Bridges module within build unit DesignSystem (1 source files)."
+summary: "Encapsulated cursor and native desktop interaction modifiers bridging AppKit pointer behavior cleanly into main-actor views."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["app-kit-bridges"]
+tags: ["cursor-bridge", "pointer-interaction", "native-polish"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/PointerHoverBridge.swift"
 test_files: []
@@ -19,13 +19,14 @@ relations: []
 ---
 # DesignSystem — App Kit Bridges
 
-DesignSystem — App Kit Bridges module within build unit DesignSystem (1 source files).
+Encapsulated cursor and native desktop interaction modifiers bridging AppKit pointer behavior cleanly into main-actor views.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Provides the reusable pointingHandCursor() view modifier for interactive controls outside system toolbar items.
+- Isolates low-level native pointer/hover integration away from feature widgets while keeping heavy third-party NSViews inside their dedicated feature targets.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Exposes clean view-modifier APIs only; never leaks raw AppKit views into cross-module domain or state contracts.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Stateless view modifier wrapper delegating directly to native link pointer styles.

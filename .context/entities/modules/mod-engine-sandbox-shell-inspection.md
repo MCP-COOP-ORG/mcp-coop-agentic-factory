@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.shell-inspection"
 entityType: "Module"
 title: "EngineSandbox — Shell Inspection"
-summary: "EngineSandbox — Shell Inspection module within build unit EngineSandbox (3 source files)."
+summary: "Sub-millisecond deterministic O(N) shell command lexer and AST risk analyzer powering the four-tier local permission gate."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["shell-inspection"]
+tags: ["shell-lexer", "risk-analysis", "permission-gate"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandLexer.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+Rules.swift"
@@ -22,13 +22,14 @@ relations: []
 ---
 # EngineSandbox — Shell Inspection
 
-EngineSandbox — Shell Inspection module within build unit EngineSandbox (3 source files).
+Sub-millisecond deterministic O(N) shell command lexer and AST risk analyzer powering the four-tier local permission gate.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Tokenizes quotes, escapes, pipelines, redirections, and subshells in a single regex-free pass and evaluates utility-specific mutation/escape risks (rm, git, chmod, env, xargs, subshells).
+- Classifies commands prior to execution so safe read-only inspections pass without LLM round-trip latency.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Purely lexical/structural static analysis: zero regular expressions, zero subprocess spawning, zero filesystem mutations, and zero network/LLM calls.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Stateless value transformations mapping raw command strings to ShellCommandRiskAssessment verdicts.

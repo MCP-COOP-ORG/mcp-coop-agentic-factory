@@ -41,11 +41,7 @@
 		AF0000000000000000000004 /* Exceptions for "App" folder in "AgenticFactoryApp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				README.md,
-				Composition/README.md,
-				Entry/README.md,
 				Resources/Info.plist,
-				Resources/README.md,
 			);
 			target = AF0000000000000000000006 /* AgenticFactoryApp */;
 		};

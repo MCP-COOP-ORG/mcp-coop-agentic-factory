@@ -2,7 +2,7 @@
 id: "mod:design-system.patterns"
 entityType: "Module"
 title: "DesignSystem — Patterns"
-summary: "DesignSystem — Patterns module within build unit DesignSystem (4 source files)."
+summary: "Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["patterns"]
+tags: ["ui-molecules", "composite-patterns", "modal-and-tree"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSInfoTile.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSPopoverAndModal.swift"
@@ -22,13 +22,14 @@ relations: []
 ---
 # DesignSystem — Patterns
 
-DesignSystem — Patterns module within build unit DesignSystem (4 source files).
+Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, popovers, modal frames, and trapezoidal folder-tab cards.
+- Guarantees uniform interaction rhythm across project trees, context graphs, Git change lists, and modal dialogs.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Accepts pure presentation props and ViewBuilder slots only; forbids direct coupling to PresentationState stores, ModalRouter, or WorkbenchShell.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Stateless or Binding-driven presentation containers.

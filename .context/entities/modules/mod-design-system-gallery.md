@@ -2,7 +2,7 @@
 id: "mod:design-system.gallery"
 entityType: "Module"
 title: "DesignSystem — Gallery"
-summary: "DesignSystem — Gallery module within build unit DesignSystem (1 source files)."
+summary: "Interactive storybook view rendering every ThemePalette token, atomic primitive, molecular pattern, and shell component in Light and Dark themes."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["gallery"]
+tags: ["component-storybook", "visual-regression", "theme-preview"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Gallery/DesignSystemGalleryView.swift"
 test_files: []
@@ -19,13 +19,13 @@ relations: []
 ---
 # DesignSystem — Gallery
 
-DesignSystem — Gallery module within build unit DesignSystem (1 source files).
+Interactive storybook view rendering every ThemePalette token, atomic primitive, molecular pattern, and shell component in Light and Dark themes.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Hosts DesignSystemGalleryView with live search and theme switching for sub-second preview iteration without compiling engine targets.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Depends exclusively on DesignSystem and Domain; demo callbacks remain optional so previews run standalone.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Maintains local transient preview-filter and demo toggle state only.

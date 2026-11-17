@@ -2,7 +2,7 @@
 id: "mod:feature-source-control"
 entityType: "Module"
 title: "Feature Source Control"
-summary: "Feature Source Control module within build unit FeatureSourceControl (5 source files)."
+summary: "Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, checkout/worktree switching, change tree inspection, and shadow dry-run review."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: ["STTextView"]
-tags: ["feature-source-control"]
+tags: ["source-control", "diff-viewer", "worktree-selector"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/SourceControlChangesWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/WorkspaceCheckoutSelectorWidget.swift"
@@ -27,13 +27,14 @@ relations:
 ---
 # Feature Source Control
 
-Feature Source Control module within build unit FeatureSourceControl (5 source files).
+Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, checkout/worktree switching, change tree inspection, and shadow dry-run review.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Provides SourceControlChangesWidget, WorkspaceCheckoutSelectorWidget, MultiFileDiffViewerModalWidget, and ShadowDryRunReviewModalWidget.
+- Encapsulates high-performance TextKit 2 unified diff rendering and hunk/file revert actions behind STUnifiedDiffTextViewBridge.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Sole target permitted to link STTextView via internal import; never leaks STTextView or NSView types into package APIs or spawns git processes directly.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Reads working-tree status, diff documents, and speculative shadow-run deltas from SourceControlStore and ProjectsStore.

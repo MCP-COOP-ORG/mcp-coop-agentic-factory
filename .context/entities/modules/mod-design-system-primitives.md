@@ -2,7 +2,7 @@
 id: "mod:design-system.primitives"
 entityType: "Module"
 title: "DesignSystem — Primitives"
-summary: "DesignSystem — Primitives module within build unit DesignSystem (3 source files)."
+summary: "Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["primitives"]
+tags: ["atomic-controls", "plain-styling", "surface-atoms"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSInputAndSelectionPrimitives.swift"
@@ -21,13 +21,14 @@ relations: []
 ---
 # DesignSystem — Primitives
 
-DesignSystem — Primitives module within build unit DesignSystem (3 source files).
+Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider).
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Implements the core interactive and surface building blocks of the UI kit over ThemePalette, DSTypography, and DesignSystem scale tokens.
+- Resets legacy system Aqua bezels via .buttonStyle(.plain), .textFieldStyle(.plain), .focusEffectDisabled(), rectangular hit targets, and unified pointer hover.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Forbids .bordered/.borderedProminent styles, magic layout numbers, domain entity imports, and store dependencies.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Tracks only local hover/press visual feedback and caller-supplied value bindings.

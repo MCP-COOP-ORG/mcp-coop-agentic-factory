@@ -2,7 +2,7 @@
 id: "mod:engine-runtime.kernel"
 entityType: "Module"
 title: "EngineRuntime — Kernel"
-summary: "EngineRuntime — Kernel module within build unit EngineRuntime (18 source files)."
+summary: "Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecycle orchestrator, turn cancellation registry, and runtime service facades."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["MCP"]
-tags: ["kernel"]
+tags: ["agent-kernel", "session-lifecycle", "subagent-squad"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+CheckoutAndUndo.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+EventAndTelemetryRecording.swift"
@@ -45,13 +45,15 @@ relations:
 ---
 # EngineRuntime — Kernel
 
-EngineRuntime — Kernel module within build unit EngineRuntime (18 source files).
+Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecycle orchestrator, turn cancellation registry, and runtime service facades.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Manages session state machines (Sleep, Working, Standby, Stopped), Scratch-to-Project promotion, Git worktree / APFS CoW checkpoints, and atomic Undo rollbacks.
+- Orchestrates resident subagent squads (Explorer, Implementer, Reviewer, Browser), cascading turn cancellation, and deterministic <subagent_memory_footprint> synthesis.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Strictly nonisolated actor and facade boundary; forbids main-actor isolation, UI frameworks, and localized AppStrings (emits RuntimeDiagnosticCode only).
+- All turn streaming callbacks remain @Sendable async closures decoupled from presentation stores.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Reconstructs deterministic session timelines via event-sourced JSONL replay and coordinates per-session cancellation tokens.

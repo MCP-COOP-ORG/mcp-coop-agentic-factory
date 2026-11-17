@@ -2,7 +2,7 @@
 id: "mod:app-composition"
 entityType: "Module"
 title: "App Composition"
-summary: "App Composition module within build unit AppComposition (9 source files)."
+summary: "Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView."
 layer: "Composition"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "public"
 constraints: []
 allowed_deps: []
-tags: ["app-composition"]
+tags: ["composition-root", "live-ports", "background-wiring"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/AppEnvironmentContainer.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts.swift"
@@ -57,13 +57,15 @@ relations:
 ---
 # App Composition
 
-App Composition module within build unit AppComposition (9 source files).
+Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Instantiates RuntimeServiceGraph, binds AgentEventBus streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters.
+- Composes all seven autonomous Feature* widgets into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting and exposes the sole public boundary for App.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Sole target allowed to declare public symbols (AppEnvironmentContainer, WorkbenchRootView), which must never leak package-internal types.
+- Every disk, Git, Keychain, or AST/context operation triggered by UI ports executes inside @concurrent helpers off @MainActor.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Coordinates the active runtime session lifecycle and bridges asynchronous background outcomes back onto main-actor stores.

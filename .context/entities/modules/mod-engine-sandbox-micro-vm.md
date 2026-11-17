@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.micro-vm"
 entityType: "Module"
 title: "EngineSandbox — Micro VM"
-summary: "EngineSandbox — Micro VM module within build unit EngineSandbox (4 source files)."
+summary: "Hardware-backed Linux Micro-VM execution tier using Virtualization.framework, SHA-256 verified image storage, warm standby pooling, and OverlayFS."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["micro-vm"]
+tags: ["micro-vm", "virtualization-tier", "overlayfs-isolation"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMImageStore.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMInstanceController.swift"
@@ -23,13 +23,14 @@ relations: []
 ---
 # EngineSandbox — Micro VM
 
-EngineSandbox — Micro VM module within build unit EngineSandbox (4 source files).
+Hardware-backed Linux Micro-VM execution tier using Virtualization.framework, SHA-256 verified image storage, warm standby pooling, and OverlayFS.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Downloads and verifies guest Linux kernel/rootfs images, maintains a single warm standby VM instance, and executes untrusted commands over vsock RPC.
+- Mounts workspace roots read-only via VirtioFS paired with ephemeral 0o700 OverlayFS upper directories wiped between runs.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Fail-closed Tier 2 backend: never falls back silently to host Seatbelt when a required Micro-VM image is missing; confines VZVirtualMachine calls to dedicated serial queues.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Manages atomic installed image manifests in MicroVMImageStore and idle-timeout lifecycle transitions in MicroVMStandbyPool.

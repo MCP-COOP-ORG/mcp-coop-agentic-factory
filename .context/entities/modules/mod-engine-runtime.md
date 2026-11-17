@@ -2,7 +2,7 @@
 id: "mod:engine-runtime"
 entityType: "Module"
 title: "Engine Runtime Hub"
-summary: "Target hub for EngineRuntime grouping 6 cohesive submodules."
+summary: "Core headless orchestration target grouping AgentKernel, cognitive/ReAct execution, 5-contour KV caching, harness discovery, LLM streaming, and MCP."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["MCP"]
-tags: ["engine-runtime-hub"]
+tags: ["runtime-hub", "agent-orchestration", "mcp-isolation"]
 source_files: []
 test_files: []
 relations:
@@ -30,13 +30,15 @@ relations:
 ---
 # Engine Runtime Hub
 
-Target hub for EngineRuntime grouping 6 cohesive submodules.
+Core headless orchestration target grouping AgentKernel, cognitive/ReAct execution, 5-contour KV caching, harness discovery, LLM streaming, and MCP.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Coordinates the six cohesive runtime subsystems (Kernel, Execution, Caching, Harness, LLM, MCP) behind Domain contracts.
+- Serves as the sole build target in the workspace authorized to link the external MCP SDK.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Compiles strictly nonisolated with zero UI, DesignSystem, or PresentationState imports.
+- Encapsulates MCP SDK types via internal import so zero external protocol symbols leak into package APIs.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Streams domain session events, telemetry reports, and diagnostic codes upward to AppComposition adapters.

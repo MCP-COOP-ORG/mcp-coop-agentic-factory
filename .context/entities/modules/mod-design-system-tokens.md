@@ -2,7 +2,7 @@
 id: "mod:design-system.tokens"
 entityType: "Module"
 title: "DesignSystem — Tokens"
-summary: "DesignSystem — Tokens module within build unit DesignSystem (7 source files)."
+summary: "Single source of truth for 23-slot ThemePalette presets (Light, WarmGraphite), scale/typography/animation tokens, AppSymbols registry, and appearance KVO."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["tokens"]
+tags: ["theme-palette", "symbol-registry", "scale-tokens"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/AppSymbols+Features.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/AppSymbols.swift"
@@ -26,13 +26,14 @@ relations: []
 ---
 # DesignSystem — Tokens
 
-DesignSystem — Tokens module within build unit DesignSystem (7 source files).
+Single source of truth for 23-slot ThemePalette presets (Light, WarmGraphite), scale/typography/animation tokens, AppSymbols registry, and appearance KVO.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Defines semantic color slots, DSTone mappings, numeric spacing/radius/stroke/opacity scales, DSTypography, DSAnimation, and the validated AppSymbols catalog.
+- Observes NSApp.effectiveAppearance via SystemAppearanceObserver KVO to resolve Light/Dark/System palettes without view-update feedback loops.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Prohibits any ThemePalette existentials, raw hex colors or SF Symbol string literals outside this module, and direct UserDefaults writes.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- SystemAppearanceObserver publishes effective system dark/light changes; all token registries are immutable constants.

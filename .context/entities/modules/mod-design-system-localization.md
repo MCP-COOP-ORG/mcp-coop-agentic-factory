@@ -2,7 +2,7 @@
 id: "mod:design-system.localization"
 entityType: "Module"
 title: "DesignSystem — Localization"
-summary: "DesignSystem — Localization module within build unit DesignSystem (18 source files)."
+summary: "Centralized bilingual EN/RU Localizable.xcstrings catalog, live BCP-47 LanguageManager, and typed AppStrings namespaces including domain error mappers."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["localization"]
+tags: ["bilingual-catalog", "live-localization", "error-mapping"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Chat.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DesignSystem.swift"
@@ -37,13 +37,14 @@ relations: []
 ---
 # DesignSystem — Localization
 
-DesignSystem — Localization module within build unit DesignSystem (18 source files).
+Centralized bilingual EN/RU Localizable.xcstrings catalog, live BCP-47 LanguageManager, and typed AppStrings namespaces including domain error mappers.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Resolves English, Russian, or System locale bundles dynamically from Bundle.module without restarting the application.
+- Provides strongly typed AppStrings wrappers for every UI domain plus exhaustive human-readable translations of Domain/Errors and RuntimeDiagnosticCode.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Enforces 100% EN/RU key parity in Localizable.xcstrings; forbids secondary string catalogs in Feature* targets, Bundle.main calls, or unlocalized error dumps.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- LanguageManager tracks the active locale bundle override on the main actor.

@@ -2,7 +2,7 @@
 id: "mod:feature-diagnostics"
 entityType: "Module"
 title: "Feature Diagnostics"
-summary: "Feature Diagnostics module within build unit FeatureDiagnostics (4 source files)."
+summary: "Position-independent runtime observability widgets for actor/level-filtered session logs, quarantined artifacts, and hardened [SA-4] browser takeover."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["feature-diagnostics"]
+tags: ["runtime-logs", "quarantined-artifacts", "browser-takeover"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Artifacts/DiagnosticsArtifactsWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserTakeoverModalWidget.swift"
@@ -26,13 +26,14 @@ relations:
 ---
 # Feature Diagnostics
 
-Feature Diagnostics module within build unit FeatureDiagnostics (4 source files).
+Position-independent runtime observability widgets for actor/level-filtered session logs, quarantined artifacts, and hardened [SA-4] browser takeover.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Exports DiagnosticsLogsWidget, DiagnosticsArtifactsWidget, and BrowserTakeoverModalWidget built over a shared DiagnosticsSidebarScaffold rhythm.
+- Displays verified <browser_host_facts>, human handoff alerts (login/CAPTCHA), and Finder/delete actions for quarantined session artifacts.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Pure declarative views reading DiagnosticsStore and ModalRouter; zero WebKit, FileManager, NSWorkspace, or Engine* imports.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Holds only local UI filter selections while sourcing log entries, artifact groups, and browser snapshots from DiagnosticsStore.

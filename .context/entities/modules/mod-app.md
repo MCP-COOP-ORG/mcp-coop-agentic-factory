@@ -2,7 +2,7 @@
 id: "mod:app"
 entityType: "Module"
 title: "App"
-summary: "App module within build unit App (3 source files)."
+summary: "Thin executable entry target hosting @main AgenticFactoryApp, window scene sizing, bundle entitlements, and <=60-line AppRootView."
 layer: "Composition"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "internal"
 constraints: ["thin-entry-shell"]
 allowed_deps: []
-tags: ["app"]
+tags: ["app-entry", "window-scene", "bundle-entitlements"]
 source_files:
   - "App/Composition/AppBootstrapper.swift"
   - "App/Entry/AgenticFactoryApp.swift"
@@ -23,13 +23,14 @@ relations:
 ---
 # App
 
-App module within build unit App (3 source files).
+Thin executable entry target hosting @main AgenticFactoryApp, window scene sizing, bundle entitlements, and <=60-line AppRootView.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Declares the macOS application entry point, Hardened Runtime / Virtualization entitlements, AppBootstrapper lifecycle holder, and 1200x760 root window scene.
+- Delegates 100% of domain logic, service wiring, localization, and UI composition to AppComposition inside AgenticFactoryKit.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- AppRootView stays strictly <= 60 lines; forbids importing internal package targets (Engine*, PresentationState, DesignSystem, Feature*) directly.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Holds only the single root AppEnvironmentContainer instance inside AppBootstrapper.

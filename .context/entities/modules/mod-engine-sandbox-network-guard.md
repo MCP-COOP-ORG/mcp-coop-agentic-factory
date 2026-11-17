@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.network-guard"
 entityType: "Module"
 title: "EngineSandbox — Network Guard"
-summary: "EngineSandbox — Network Guard module within build unit EngineSandbox (2 source files)."
+summary: "Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlists and post-DNS PrivateIPRangeGuard anti-SSRF protection."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["network-guard"]
+tags: ["egress-proxy", "anti-ssrf", "domain-allowlist"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/PrivateIPRangeGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService.swift"
@@ -20,13 +20,14 @@ relations: []
 ---
 # EngineSandbox — Network Guard
 
-EngineSandbox — Network Guard module within build unit EngineSandbox (2 source files).
+Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlists and post-DNS PrivateIPRangeGuard anti-SSRF protection.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Terminates outbound HTTP and TLS CONNECT traffic from sandboxed processes and external browser sessions on an authenticated localhost listener.
+- Resolves DNS and blocks connections targeting loopback, RFC1918, CGNAT, link-local, multicast, or cloud metadata IPv4/IPv6 CIDR ranges.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Enforces Proxy-Authorization per session, prevents DNS-rebinding SSRF before socket connect, and runs strictly nonisolated on Network.framework.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Holds actor-isolated listener endpoints, ephemeral proxy credentials, and active project allowlist rules.

@@ -2,7 +2,7 @@
 id: "mod:design-system.accessibility"
 entityType: "Module"
 title: "DesignSystem — Accessibility"
-summary: "DesignSystem — Accessibility module within build unit DesignSystem (12 source files)."
+summary: "Hierarchical AppAccessibilityIDs registry, centralized AppShortcuts keyboard bindings, and responder-chain FocusedValues contracts."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["accessibility"]
+tags: ["accessibility-ids", "keyboard-shortcuts", "focus-routing"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Accessibility/AppAccessibilityIDs+Chat.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Accessibility/AppAccessibilityIDs+DesignSystem.swift"
@@ -32,13 +32,14 @@ relations: []
 ---
 # DesignSystem — Accessibility
 
-DesignSystem — Accessibility module within build unit DesignSystem (12 source files).
+Hierarchical AppAccessibilityIDs registry, centralized AppShortcuts keyboard bindings, and responder-chain FocusedValues contracts.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Provides deterministic scopedID selectors for chat, composer, projects, orchestration, diagnostics, source control, terminal, settings, and WorkbenchShell slots.
+- Defines conflict-free keyboard shortcuts and layout-agnostic FocusedValues protocols shared between menu commands, Feature* views, and XCUITest suites.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- All UI identifiers must be constructed through AppAccessibilityIDs.scopedID; manual string concatenation or raw selector literals inside feature views are forbidden.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Pure constant namespaces and focus-entry value keys with zero business store coupling.

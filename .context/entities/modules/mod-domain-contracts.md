@@ -2,7 +2,7 @@
 id: "mod:domain.contracts"
 entityType: "Module"
 title: "Domain — Contracts"
-summary: "Domain — Contracts module within build unit Domain (10 source files)."
+summary: "Sendable service protocols and struct-witness contracts decoupling runtime, sandbox, MCP, harness, context, speech, and OS adapters."
 layer: "Domain"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["contracts"]
+tags: ["service-contracts", "port-protocols", "dependency-inversion"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Contracts/AgentToolContracts.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Contracts/AtMentionRuntimeContracts.swift"
@@ -28,13 +28,15 @@ relations: []
 ---
 # Domain — Contracts
 
-Domain — Contracts module within build unit Domain (10 source files).
+Sendable service protocols and struct-witness contracts decoupling runtime, sandbox, MCP, harness, context, speech, and OS adapters.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Declares pure async/Sendable interfaces for tool dispatch, @-mention and slash catalogs, hardened browser sessions, MCP pooling/keychain, telemetry ledgers, speech dictation, and workspace OS integration.
+- Enables parallel compilation of Engine* and Feature* targets plus deterministic mock injection in hostless unit tests.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Forbids concrete tool executors, JSON-RPC wire codecs, WebKit/AppKit/Security imports, and main-actor lock-in on background storage protocols.
+- Never references localized UI copy (AppStrings) or persistence file paths.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Transfers only immutable Sendable request/outcome DTOs and async event streams across module boundaries.

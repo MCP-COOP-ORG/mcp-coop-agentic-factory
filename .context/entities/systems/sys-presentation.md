@@ -2,11 +2,11 @@
 id: "sys:presentation"
 entityType: "System"
 title: "Presentation System"
-summary: "PresentationState (8 @Observable stores + ModalRouter) and DesignSystem (23-slot ThemePalette, .plain primitives, WorkbenchShell, EN/RU Bundle.module)."
+summary: "Main-actor reactive presentation state stores and token-driven DesignSystem primitives, molecular patterns, bilingual localization, and WorkbenchShell."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
-tags: ["presentation-contour"]
+tags: ["reactive-stores", "design-tokens", "workbench-shell"]
 relations:
   - type: "CONTAINS"
     target: "[[mod-design-system]]"
@@ -17,13 +17,15 @@ relations:
 ---
 # Presentation System
 
-PresentationState (8 @Observable stores + ModalRouter) and DesignSystem (23-slot ThemePalette, .plain primitives, WorkbenchShell, EN/RU Bundle.module).
+Main-actor reactive presentation state stores and token-driven DesignSystem primitives, molecular patterns, bilingual localization, and WorkbenchShell.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Bridges pure Domain snapshots and struct-witness action ports into observable main-actor stores consumed by autonomous feature widgets.
+- Centralizes semantic ThemePalette tokens, AppSymbols, bilingual EN/RU string catalogs, accessibility selectors, .plain controls, and four-slot window geometry.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- PresentationState and DesignSystem depend solely on Domain and never import Engine*, PlatformServices, or individual Feature* targets.
+- Prohibits raw hex colors, magic spacing numbers, hardcoded SF Symbol literals, bordered system controls, and Bundle.main lookups.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Reactive stores hold projection-ready UI state and support instant in-memory .previewMock bootstrapping without booting runtime actors.

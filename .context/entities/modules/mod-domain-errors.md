@@ -2,7 +2,7 @@
 id: "mod:domain.errors"
 entityType: "Module"
 title: "Domain — Errors"
-summary: "Domain — Errors module within build unit Domain (7 source files)."
+summary: "Exhaustive Sendable domain error enums and diagnostic descriptors for sandbox, tool validation, browser policy, harness dataset, voice, and LLM faults."
 layer: "Domain"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["errors"]
+tags: ["typed-errors", "diagnostic-codes", "fault-taxonomy"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Errors/AgentArtifactSecurityWarning.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Errors/AgentToolValidationError.swift"
@@ -25,13 +25,15 @@ relations: []
 ---
 # Domain — Errors
 
-Domain — Errors module within build unit Domain (7 source files).
+Exhaustive Sendable domain error enums and diagnostic descriptors for sandbox, tool validation, browser policy, harness dataset, voice, and LLM faults.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Models structured failure reasons across quarantined artifacts, ReAct tool decoding, Split-Horizon browser guards, LLM failover classification, Seatbelt/Micro-VM execution, and voice dictation.
+- Provides failover-eligibility flags and machine-readable metadata without coupling headless layers to localized strings.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Zero existential any Error boxing where typed errors apply, and zero AppStrings or UI framework imports.
+- Human-readable EN/RU translation of these error cases happens exclusively inside DesignSystem/Localization.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Pure Equatable and Sendable error value payloads carrying structured context fields.

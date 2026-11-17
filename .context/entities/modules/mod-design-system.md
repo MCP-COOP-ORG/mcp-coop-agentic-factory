@@ -2,7 +2,7 @@
 id: "mod:design-system"
 entityType: "Module"
 title: "Design System Hub"
-summary: "Target hub for DesignSystem grouping 8 cohesive submodules."
+summary: "Unified main-actor UI construction kit grouping tokens, bilingual localization, accessibility IDs, .plain primitives, patterns, shell layout, and gallery."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["design-system-hub"]
+tags: ["design-system-hub", "theming-architecture", "ui-kit"]
 source_files: []
 test_files: []
 relations:
@@ -34,13 +34,14 @@ relations:
 ---
 # Design System Hub
 
-Target hub for DesignSystem grouping 8 cohesive submodules.
+Unified main-actor UI construction kit grouping tokens, bilingual localization, accessibility IDs, .plain primitives, patterns, shell layout, and gallery.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Consolidates all eight visual, localization, accessibility, and window-layout submodules into a single reusable target shared by every Feature* slice.
+- Enables rapid full-app visual or layout redesigns without modifying domain contracts or feature business bindings.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Depends solely on Domain; zero imports of PresentationState, Engine*, PlatformServices, or Feature* modules.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Exposes main-actor visual components, environment theme keys, and live locale resolution via Bundle.module.

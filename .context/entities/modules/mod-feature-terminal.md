@@ -2,7 +2,7 @@
 id: "mod:feature-terminal"
 entityType: "Module"
 title: "Feature Terminal"
-summary: "Feature Terminal module within build unit FeatureTerminal (2 source files)."
+summary: "Integrated PTY login-shell terminal widget isolating SwiftTerm behind an idempotent session pool synchronized with DesignSystem themes."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: ["SwiftTerm"]
-tags: ["feature-terminal"]
+tags: ["integrated-terminal", "pty-pool", "terminal-bridge"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureTerminal/Pool/TerminalSessionPool.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureTerminal/Views/WorkspaceTerminalWidget.swift"
@@ -24,13 +24,14 @@ relations:
 ---
 # Feature Terminal
 
-Feature Terminal module within build unit FeatureTerminal (2 source files).
+Integrated PTY login-shell terminal widget isolating SwiftTerm behind an idempotent session pool synchronized with DesignSystem themes.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Exports WorkspaceTerminalWidget backed by TerminalSessionPool to preserve live per-session PTY shells across tab and layout switches.
+- Synchronizes terminal ANSI foreground/background palettes dynamically with active DesignSystem ThemePalette tokens.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Sole target permitted to link SwiftTerm via internal import; zero SwiftTerm or AppKit types escape package signatures.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Retains pooled terminal view instances keyed by active session ID from ProjectsStore.

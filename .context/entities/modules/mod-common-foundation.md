@@ -2,7 +2,7 @@
 id: "mod:common-foundation"
 entityType: "Module"
 title: "Common Foundation"
-summary: "Common Foundation module within build unit CommonFoundation (4 source files)."
+summary: "Domain-agnostic nonisolated utilities for Mutex concurrency, single-flight coalescing, SHA-256 canonical digests, and pure metric formatters."
 layer: "Domain"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["common-foundation"]
+tags: ["concurrency-primitives", "sha256-digest", "metric-formatters"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/CommonFoundation/Concurrency/CoalescingGate.swift"
   - "Packages/AgenticFactoryKit/Sources/CommonFoundation/Concurrency/MutexBox.swift"
@@ -24,13 +24,15 @@ relations: []
 ---
 # Common Foundation
 
-Common Foundation module within build unit CommonFoundation (4 source files).
+Domain-agnostic nonisolated utilities for Mutex concurrency, single-flight coalescing, SHA-256 canonical digests, and pure metric formatters.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Provides Synchronization.Mutex wrappers (MutexBox, AtomicCounter), CoalescingGate single-flight deduplication, CryptoKit SHA-256 hashing, and locale-explicit byte/token/duration/ISO-8601 formatters.
+- Serves as the lowest-level dependency shared across Domain and headless Engine targets.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Imports only Foundation, Synchronization, and CryptoKit; forbids legacy NSLock, semaphores, @unchecked Sendable workarounds, and detached unstructured tasks.
+- Contains zero business entities, keychain policies, UI localization bundles, or filesystem configuration paths.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Exposes stateless Sendable value helpers and lock-free/mutex-guarded synchronization primitives safe from any execution context.

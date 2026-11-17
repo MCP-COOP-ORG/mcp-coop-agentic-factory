@@ -2,7 +2,7 @@
 id: "mod:design-system.shell"
 entityType: "Module"
 title: "DesignSystem — Shell"
-summary: "DesignSystem — Shell module within build unit DesignSystem (5 source files)."
+summary: "Slot-based four-zone WorkbenchShell window container, header toolbar, typed slot tab enums, resizable split state, and tiled SVG window background."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["shell"]
+tags: ["window-layout", "four-slot-shell", "header-toolbar"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/AppBackgroundPatternView.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchLayoutState.swift"
@@ -24,13 +24,14 @@ relations: []
 ---
 # DesignSystem — Shell
 
-DesignSystem — Shell module within build unit DesignSystem (5 source files).
+Slot-based four-zone WorkbenchShell window container, header toolbar, typed slot tab enums, resizable split state, and tiled SVG window background.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Provides WorkbenchShell (leading sidebar, center main, center bottom, trailing sidebar), WorkbenchHeaderBar, and AppBackgroundPatternView loaded from Bundle.module.
+- Manages collapsible sidebars, center/bottom slot swap, divider geometry, and typed tab metadata without knowing which feature widgets occupy each slot.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Zero imports of Feature* widgets, PresentationState business stores, Engine* targets, or Bundle.main; uses AppAccessibilityIDs.Shell exclusively.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- WorkbenchLayoutState owns purely geometric split ratios, collapsed flags, and active slot tab selections on the main actor.

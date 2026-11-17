@@ -2,11 +2,11 @@
 id: "sys:engine"
 entityType: "System"
 title: "Engine System"
-summary: "AgentKernel, [THK]⇄[DEC]→[EXC], MCP, AST/Context, Seatbelt & Micro-VM (0% SwiftUI)."
+summary: "Headless nonisolated backend layer executing AgentKernel turns, cognitive state graphs, MCP sessions, AST/context indexing, and multi-tier sandboxes."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
-tags: ["engine-contour"]
+tags: ["headless-engine", "agent-runtime", "zero-trust-sandbox"]
 relations:
   - type: "CONTAINS"
     target: "[[mod-engine-context]]"
@@ -23,13 +23,15 @@ relations:
 ---
 # Engine System
 
-AgentKernel, [THK]⇄[DEC]→[EXC], MCP, AST/Context, Seatbelt & Micro-VM (0% SwiftUI).
+Headless nonisolated backend layer executing AgentKernel turns, cognitive state graphs, MCP sessions, AST/context indexing, and multi-tier sandboxes.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Drives autonomous multi-agent execution, 5-contour KV-cache coordination, bundled system harness compilation, .context/ graph scanning, and OS adapter bridges.
+- Enforces zero-trust filesystem confinement, Seatbelt SBPL / Linux Micro-VM process isolation, Split-Horizon browser sandboxing, and anti-SSRF egress filtering.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Zero UI framework or DesignSystem imports across engine modules; only BrowserSandbox isolates main-thread WebKit controllers behind domain contracts.
+- External MCP SDK symbols remain encapsulated via internal import inside EngineRuntime and never leak into package signatures.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Persists append-only JSONL session ledgers, SHA-256 content-addressed blobs, token telemetry, and 0o600 quarantined artifacts under ~/.mcp-coop/.

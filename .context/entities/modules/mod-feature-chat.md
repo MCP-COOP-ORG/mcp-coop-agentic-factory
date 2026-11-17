@@ -2,7 +2,7 @@
 id: "mod:feature-chat"
 entityType: "Module"
 title: "Feature Chat"
-summary: "Feature Chat module within build unit FeatureChat (6 source files)."
+summary: "Autonomous conversational timeline and multi-modal prompt composer widgets supporting streaming turns, tool accordions, Undo, / commands, and @ mentions."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["feature-chat"]
+tags: ["chat-timeline", "prompt-composer", "interactive-cards"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptAutocompletePaletteView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerControlBarView.swift"
@@ -28,13 +28,14 @@ relations:
 ---
 # Feature Chat
 
-Feature Chat module within build unit FeatureChat (6 source files).
+Autonomous conversational timeline and multi-modal prompt composer widgets supporting streaming turns, tool accordions, Undo, / commands, and @ mentions.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Renders the unified orchestrator/user turn feed (ChatTimelineWidget) with collapsible tool/hook accordions, checkpoint Undo, and interactive /grill-me and /learn cards.
+- Provides the fixed-height PromptComposerWidget with / and @ autocomplete popovers, attachment chips, permission picker, voice dictation, and injected LeadingControlAccessory.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Consumes ChatSessionStore and PromptComposerStore over DesignSystem; never imports Engine*, SourceControlStore, or FeatureSourceControl.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Delegates all prompt submissions, cancellations, undo rollbacks, and autocomplete queries through store action ports.

@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.boundary"
 entityType: "Module"
 title: "EngineSandbox — Boundary"
-summary: "EngineSandbox — Boundary module within build unit EngineSandbox (14 source files)."
+summary: "Filesystem confinement boundary enforcing realpath canonicalization, protected path guards, sterile Git execution, APFS CoW shadow runs, and workspace diffs."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["boundary"]
+tags: ["path-confinement", "sterile-git", "shadow-cow"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/GitAndShellTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/GitStatusOutputParser.swift"
@@ -34,13 +34,14 @@ relations: []
 ---
 # EngineSandbox — Boundary
 
-EngineSandbox — Boundary module within build unit EngineSandbox (14 source files).
+Filesystem confinement boundary enforcing realpath canonicalization, protected path guards, sterile Git execution, APFS CoW shadow runs, and workspace diffs.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Validates canonical paths via PathCanonicalizer, blocks symlink escapes and protected path mutations (.git/hooks, .agents, .env*), and executes shell-free /usr/bin/git commands.
+- Manages ephemeral 0o700 Scratch directories, speculative APFS Copy-on-Write shadow dry runs, unified/Myers file diffs, and granular change reverts.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Forbids shell command interpolation, host user git-config leakage during status scans, and any file access outside WorkspaceAuthority roots.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Maintains actor-isolated shadow clone staging directories and produces immutable Git/APFS workspace change snapshots.

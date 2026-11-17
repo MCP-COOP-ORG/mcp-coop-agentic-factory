@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.persistence"
 entityType: "Module"
 title: "EngineSandbox — Persistence"
-summary: "EngineSandbox — Persistence module within build unit EngineSandbox (10 source files)."
+summary: "Crash-safe ~/.mcp-coop/ storage layer for append-only JSONL session/telemetry ledgers, SHA-256 large blobs, 0o600 quarantined artifacts, and JSON catalogs."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["persistence"]
+tags: ["jsonl-ledger", "artifact-quarantine", "local-persistence"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/AgentCatalogStore.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/AgentEventBus.swift"
@@ -29,13 +29,14 @@ relations: []
 ---
 # EngineSandbox — Persistence
 
-EngineSandbox — Persistence module within build unit EngineSandbox (10 source files).
+Crash-safe ~/.mcp-coop/ storage layer for append-only JSONL session/telemetry ledgers, SHA-256 large blobs, 0o600 quarantined artifacts, and JSON catalogs.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Persists per-agent JSONL event histories (offloading payloads > 64 KB into content-addressed blobs), dual session/global token telemetry ledgers, and project/model/agent catalogs.
+- Enforces Zero-Trust artifact quarantine (0o600 permissions, lstat symlink rejection, secret redaction, 10 MB ceiling) and nonisolated AgentEventBus pub-sub.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Uses actor isolation or MutexBox (never NSLock or main-actor locks) and delegates all API keys/tokens to Keychain contracts.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Owns durable on-disk state under ~/.mcp-coop/ and bounded ring-buffer AsyncStream subscriptions in AgentEventBus.

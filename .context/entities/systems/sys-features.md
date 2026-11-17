@@ -2,11 +2,11 @@
 id: "sys:features"
 entityType: "System"
 title: "Features System"
-summary: "7 isolated widgets: FeatureProjects, FeatureOrchestration, FeatureChat, FeatureTerminal, FeatureSourceControl, FeatureDiagnostics, FeatureSettings."
+summary: "Seven isolated main-actor feature widget modules rendering projects, orchestration, chat, terminal, source control, diagnostics, and settings."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-17"
-tags: ["features-contour"]
+tags: ["feature-widgets", "modular-ui", "vertical-slices"]
 relations:
   - type: "CONTAINS"
     target: "[[mod-feature-chat]]"
@@ -27,13 +27,15 @@ relations:
 ---
 # Features System
 
-7 isolated widgets: FeatureProjects, FeatureOrchestration, FeatureChat, FeatureTerminal, FeatureSourceControl, FeatureDiagnostics, FeatureSettings.
+Seven isolated main-actor feature widget modules rendering projects, orchestration, chat, terminal, source control, diagnostics, and settings.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Delivers self-contained, position-independent UI widgets that mount into WorkbenchShell slots, drawers, or modals without layout-specific coupling.
+- Isolates heavy third-party UI toolkits to single leaf targets (SwiftTerm in FeatureTerminal and STTextView in FeatureSourceControl).
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Zero horizontal imports between Feature* targets and zero direct imports of Engine* or PlatformServices.
+- All user-facing copy, icons, colors, and UI test selectors resolve exclusively through DesignSystem.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Widgets read observable stores via environment injection and dispatch user intents strictly through store action ports and ModalRouter.

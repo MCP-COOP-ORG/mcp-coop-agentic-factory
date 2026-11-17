@@ -2,7 +2,7 @@
 id: "mod:engine-runtime.mcp"
 entityType: "Module"
 title: "EngineRuntime — MCP"
-summary: "EngineRuntime — MCP module within build unit EngineRuntime (7 source files)."
+summary: "Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP transports, session pooling, progressive tool disclosure, and resource quarantine."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["MCP"]
-tags: ["mcp"]
+tags: ["mcp-client", "progressive-disclosure", "oauth-keychain"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPConnectorPresetCatalog.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPKeychainTokenStorage.swift"
@@ -28,13 +28,15 @@ relations:
 ---
 # EngineRuntime — MCP
 
-EngineRuntime — MCP module within build unit EngineRuntime (7 source files).
+Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP transports, session pooling, progressive tool disclosure, and resource quarantine.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Manages pooled MCP client sessions over Seatbelt-confined Stdio subprocesses and Streamable HTTP with Keychain-backed OAuth 2.1 tokens.
+- Compiles Progressive Disclosure tool sets (capping eager tools and isolating cognitive [THK]/[DEC] nodes) and quarantines fetched mcp:// resources.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Enforces strict internal import MCP; zero third-party SDK types may cross package boundaries.
+- Stdio child processes always launch through Seatbelt streaming channels with clean environments.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Maintains actor-isolated active session handles in MCPSessionPool and persists OAuth credentials solely via MCPKeychainStoring.

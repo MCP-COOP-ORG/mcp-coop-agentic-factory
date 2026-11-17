@@ -2,7 +2,7 @@
 id: "mod:engine-runtime.harness"
 entityType: "Module"
 title: "EngineRuntime — Harness"
-summary: "EngineRuntime — Harness module within build unit EngineRuntime (22 source files)."
+summary: "Workspace and global harness scanner resolving rules, AAIF skills, SHA-256 hooks, slash commands, 7-contour @-mentions, and /learn persistence."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["MCP"]
-tags: ["harness"]
+tags: ["harness-discovery", "at-mentions", "skills-and-hooks"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/AtMentions/AtMentionCatalogService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/AtMentions/AtMentionContextResolver.swift"
@@ -51,13 +51,15 @@ relations:
 ---
 # EngineRuntime — Harness
 
-EngineRuntime — Harness module within build unit EngineRuntime (22 source files).
+Workspace and global harness scanner resolving rules, AAIF skills, SHA-256 hooks, slash commands, 7-contour @-mentions, and /learn persistence.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Parses global (~/.mcp-coop/, ~/.agents/) and workspace (.agents/, .claude/) rules, SKILL.md frontmatter, hooks.json, and MCP server configs with secret placeholder escaping.
+- Builds live 7-contour @-mention catalogs, resolves progressive XML context passports with Read-Cache warming, and atomically writes /learn skills and rules.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Catalog scanning reads metadata without mutating workspace files; /learn writes enforce slug sanitization and block local writes inside ephemeral Scratch sessions.
+- Zero UI dependencies, raw secret persistence in JSON configs, or unverified external hook script execution.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Produces immutable catalog snapshots, progressive XML mention payloads, and compiled system prompt sections.

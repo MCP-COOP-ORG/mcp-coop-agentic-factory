@@ -2,7 +2,7 @@
 id: "mod:domain.value-objects"
 entityType: "Module"
 title: "Domain — Value Objects"
-summary: "Domain — Value Objects module within build unit Domain (32 source files)."
+summary: "Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry."
 layer: "Domain"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["value-objects"]
+tags: ["value-objects", "cognitive-models", "unified-diff"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AgentActorTag.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AgentCacheAnalyticsModels.swift"
@@ -53,13 +53,14 @@ relations:
 ---
 # Domain — Value Objects
 
-Domain — Value Objects module within build unit Domain (32 source files).
+Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Defines structural types for [THK]/[DEC]/[EXC] routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diff computation, and user profile preferences.
+- Supplies deterministic formatting tokens and structural comparison primitives shared across runtime and inspector stores.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Strictly stateless Equatable/Hashable/Sendable value types; forbids actors, mutable caches, subprocess calls, or TextKit/UI dependencies.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Transforms pure input buffers and step metrics into immutable diff hunks, cache keys, and telemetry snapshots.

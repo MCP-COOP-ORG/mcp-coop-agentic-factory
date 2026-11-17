@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.browser-sandbox"
 entityType: "Module"
 title: "EngineSandbox — Browser Sandbox"
-summary: "EngineSandbox — Browser Sandbox module within build unit EngineSandbox (5 source files)."
+summary: "Hardened ephemeral WKWebView controller enforcing Split-Horizon network isolation, isolated-world DOM sanitization, and 0o600 download quarantine."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["browser-sandbox"]
+tags: ["browser-isolation", "split-horizon", "dom-sanitizer"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/BrowserSandbox/BrowserSessionRegistry.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/BrowserSandbox/BrowserSplitHorizonPolicy.swift"
@@ -25,13 +25,14 @@ relations: []
 ---
 # EngineSandbox — Browser Sandbox
 
-EngineSandbox — Browser Sandbox module within build unit EngineSandbox (5 source files).
+Hardened ephemeral WKWebView controller enforcing Split-Horizon network isolation, isolated-world DOM sanitization, and 0o600 download quarantine.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Operates non-persistent WKWebView sessions separated into External Web (via loopback egress proxy) vs single-port Local Dev Preview horizons, detecting login/CAPTCHA human handoffs.
+- Extracts prompt-injection-sanitized [ref=N] accessibility DOM snapshots in an isolated WKContentWorld and quarantines downloads up to 10 MB.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Marks WebKit session controllers @MainActor for framework affinity without exposing WebKit or NSImage types in package contracts; never writes to ~/Downloads.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Tracks ephemeral per-session web controllers and verified <browser_host_facts> navigation ledgers in BrowserSessionRegistry.

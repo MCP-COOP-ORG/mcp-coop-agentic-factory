@@ -2,7 +2,7 @@
 id: "mod:engine-runtime.llm"
 entityType: "Module"
 title: "EngineRuntime — LLM"
-summary: "EngineRuntime — LLM module within build unit EngineRuntime (11 source files)."
+summary: "URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["MCP"]
-tags: ["llm"]
+tags: ["llm-streaming", "decisions-api", "model-failover"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/AnthropicToolWireCodec.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/DecisionsChainExecutor.swift"
@@ -31,13 +31,15 @@ relations: []
 ---
 # EngineRuntime — LLM
 
-EngineRuntime — LLM module within build unit EngineRuntime (11 source files).
+URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Streams OpenAI-compatible and Anthropic Messages SSE tool/text deltas and executes calibrated 0-output-token Decisions API evaluations.
+- Coordinates per-slot ([THK], [DEC], [EXC]) primary-to-fallback model rotation, 429 Retry-After cooldowns, RPM/TPM pacing, and canonical KV-cache breakpoint serialization.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Wire codecs use deterministic sorted-key JSON serialization to preserve server KV-cache prefixes and remain strictly separated from URLSession I/O.
+- Runs 100% off the main thread with zero UI or localization dependencies.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Tracks rolling-minute RPM/TPM counters and model cooldown windows inside thread-safe LLMRateLimitThrottleCoordinator.

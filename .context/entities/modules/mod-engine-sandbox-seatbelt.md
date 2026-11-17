@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.seatbelt"
 entityType: "Module"
 title: "EngineSandbox — Seatbelt"
-summary: "EngineSandbox — Seatbelt module within build unit EngineSandbox (5 source files)."
+summary: "Deny-default Seatbelt SBPL profile generator, sterile Clean ENV builder, tier router, and streaming/bounded sandboxed subprocess runners."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["seatbelt"]
+tags: ["seatbelt-sbpl", "clean-env", "tier-routing"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/CleanEnvironmentBuilder.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SandboxProcessRunner.swift"
@@ -24,13 +24,14 @@ relations: []
 ---
 # EngineSandbox — Seatbelt
 
-EngineSandbox — Seatbelt module within build unit EngineSandbox (5 source files).
+Deny-default Seatbelt SBPL profile generator, sterile Clean ENV builder, tier router, and streaming/bounded sandboxed subprocess runners.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Generates role-scoped SBPL v1 profiles (read-only for Explorer/Reviewer, workspace-confined read-write for Implementer) while blocking host credential paths.
+- Strips parent ProcessInfo.environment, injects scoped MCP secrets/proxy vars, routes commands between Seatbelt (Tier 1) and Micro-VM (Tier 2), and runs bounded or stdio-streaming child processes.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Direct unsandboxed Process spawning outside this module is forbidden; enforces output byte caps, execution timeouts, and non-blocking pipe I/O.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Stateless profile/environment builders paired with thread-safe streaming process channels.

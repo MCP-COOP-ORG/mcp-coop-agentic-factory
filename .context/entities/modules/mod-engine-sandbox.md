@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox"
 entityType: "Module"
 title: "Engine Sandbox Hub"
-summary: "Target hub for EngineSandbox grouping 7 cohesive submodules."
+summary: "Zero-trust security and persistence hub grouping path confinement, Seatbelt, Linux Micro-VM, Split-Horizon browser, anti-SSRF proxy, shell AST, and JSONL stores."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["engine-sandbox-hub"]
+tags: ["sandbox-hub", "zero-trust", "process-isolation"]
 source_files: []
 test_files: []
 relations:
@@ -32,13 +32,14 @@ relations:
 ---
 # Engine Sandbox Hub
 
-Target hub for EngineSandbox grouping 7 cohesive submodules.
+Zero-trust security and persistence hub grouping path confinement, Seatbelt, Linux Micro-VM, Split-Horizon browser, anti-SSRF proxy, shell AST, and JSONL stores.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Unifies the seven security, isolation, and local storage submodules of EngineSandbox under one nonisolated build unit.
+- Guarantees that every agent file access, Git command, shell process, network socket, and web session passes deterministic policy enforcement.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Zero SwiftUI or presentation dependencies; forbids unsandboxed subprocess execution, symlink escapes, and silent tier downgrades.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Owns isolated ~/.mcp-coop/ storage hierarchies with 0o700 directories and 0o600 sensitive artifact permissions.

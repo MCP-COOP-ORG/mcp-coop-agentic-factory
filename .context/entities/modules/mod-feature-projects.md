@@ -2,7 +2,7 @@
 id: "mod:feature-projects"
 entityType: "Module"
 title: "Feature Projects"
-summary: "Feature Projects module within build unit FeatureProjects (4 source files)."
+summary: "Position-independent project catalog and conversation list widget supporting search, pinning, archiving, inline rename, and Scratch-to-Project promotion."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["feature-projects"]
+tags: ["project-tree", "session-catalog", "scratch-promotion"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureProjects/Conversations/ConversationsListView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureProjects/Projects/ProjectsFolderTreeView.swift"
@@ -26,13 +26,13 @@ relations:
 ---
 # Feature Projects
 
-Feature Projects module within build unit FeatureProjects (4 source files).
+Position-independent project catalog and conversation list widget supporting search, pinning, archiving, inline rename, and Scratch-to-Project promotion.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Exports ProjectsCatalogWidget combining the two-level project folder tree and standalone Scratch/Pinned/Archived conversations list over DSTreeRow.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Reads ProjectsStore via environment injection and builds UI strictly from DesignSystem with zero filesystem I/O or horizontal feature imports.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Maintains local search/expansion UI state and dispatches session lifecycle mutations through ProjectsStore.

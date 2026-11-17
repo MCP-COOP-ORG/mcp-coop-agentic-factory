@@ -2,7 +2,7 @@
 id: "mod:system-harness"
 entityType: "Module"
 title: "System Harness"
-summary: "System Harness module within build unit SystemHarness (8 source files)."
+summary: "Bundled read-only system harness dataset, schema loader, and deterministic prompt/topology compiler for [MA] and resident subagents."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-17"
@@ -11,7 +11,7 @@ execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
-tags: ["system-harness"]
+tags: ["system-prompts", "topology-compiler", "bundled-dataset"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/DeclarativeAgentHarnessGraph.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/DefaultSystemHarnessProvider.swift"
@@ -26,13 +26,14 @@ relations: []
 ---
 # System Harness
 
-System Harness module within build unit SystemHarness (8 source files).
+Bundled read-only system harness dataset, schema loader, and deterministic prompt/topology compiler for [MA] and resident subagents.
 
 ## 1. Architectural Role
-- <!-- Describe primary responsibility within the layer -->
+- Packages default Markdown instructions, AAIF squad manifests (Explorer, Implementer, Reviewer, Browser), and built-in slash command definitions inside Bundle.module.
+- Compiles declarative [THK] <-> [DEC] -> [EXC] harness graphs and role-scoped system prompts with byte-stable ordering for server KV-cache reuse.
 
 ## 2. Hard Invariants & Boundaries
-- <!-- List non-negotiable isolation, dependency, or security rules -->
+- Zero hardcoded prompt prose in source files, zero Bundle.main lookups, zero external workspace scanning, and zero network or UI dependencies.
 
 ## 3. State & Data Rules
-- <!-- Summarize state ownership, inputs, and outputs (do not list AST signatures) -->
+- Loads validated immutable SystemHarnessDatasetSnapshot values and renders pure prompt outputs.
