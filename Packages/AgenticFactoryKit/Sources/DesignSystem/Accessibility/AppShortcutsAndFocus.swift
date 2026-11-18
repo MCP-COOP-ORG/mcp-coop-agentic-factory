@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Accessibility/AppShortcutsAndFocus.swift
-// ROLE: Клавиатурные токены AppShortcuts, сброс firstResponder окна и layout-агностичные протоколы FocusedValues.
+// ROLE: Клавиатурные токены AppShortcuts, сброс firstResponder и политика автофокуса окна (preventWindowAutoFocus), а также протоколы FocusedValues.
 // BOUNDARIES: Единственный файл в DesignSystem с internal import AppKit; запрещено экспортировать типы AppKit наружу.
 // CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
 
@@ -12,10 +12,68 @@ internal import AppKit
 package enum AppWindowFocus {
     package static func resignKeyWindowFirstResponder() {
         #if os(macOS)
-        NSApp?.keyWindow?.makeFirstResponder(nil)
+        guard let window = NSApp?.keyWindow else { return }
+        window.makeFirstResponder(window.initialFirstResponder)
         #endif
     }
 }
+
+package extension View {
+    /// Запрещает AppKit автоматически переводить `firstResponder` окна в первое текстовое поле
+    /// при открытии окна или закрытии всплывающих поповеров (`NSPopover`); фокус в полях — только по явному клику.
+    func preventWindowAutoFocus() -> some View {
+        #if os(macOS)
+        background(WindowFocusAnchorRepresentable().frame(width: .zero, height: .zero))
+        #else
+        self
+        #endif
+    }
+}
+
+#if os(macOS)
+private struct WindowFocusAnchorRepresentable: NSViewRepresentable {
+    func makeNSView(context: Context) -> FocusAnchorNSView {
+        FocusAnchorNSView()
+    }
+
+    func updateNSView(_ nsView: FocusAnchorNSView, context: Context) {}
+}
+
+private final class FocusAnchorNSView: NSView {
+    override var acceptsFirstResponder: Bool { true }
+
+    override var focusRingType: NSFocusRingType {
+        get { .none }
+        set {}
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        guard let window else { return }
+        window.initialFirstResponder = self
+        claimInitialResponderIfNeeded(in: window)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(windowDidBecomeKey(_:)),
+            name: NSWindow.didBecomeKeyNotification,
+            object: window
+        )
+    }
+
+    @objc
+    private func windowDidBecomeKey(_ notification: Notification) {
+        guard let window else { return }
+        claimInitialResponderIfNeeded(in: window)
+    }
+
+    private func claimInitialResponderIfNeeded(in window: NSWindow) {
+        if window.firstResponder === window || window.firstResponder == nil {
+            window.makeFirstResponder(self)
+        }
+    }
+}
+#endif
 
 /// Абстрактный контракт управления фокусом глобального поиска навигации в цепочке респондеров окна.
 package protocol NavigationSearchCommandHandling: AnyObject {

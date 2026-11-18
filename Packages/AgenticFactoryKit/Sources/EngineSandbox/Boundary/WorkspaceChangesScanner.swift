@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/WorkspaceChangesScanner.swift
 // ROLE: Безопасное сканирование изменений рабочей области (Git status/numstat/unpushed commits и APFS/Scratch фоллбэк) с защитой границ.
 // BOUNDARIES: Запрещены низкоуровневый парсинг строк porcelain/log (делегируется в GitStatusOutputParser) и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
 
 package import Domain
 import Foundation
@@ -42,6 +42,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         authority: WorkspaceAuthority
     ) -> WorkspaceChangesScanResult {
         let branchName = gitRunner.detectCurrentBranch(in: rootURL)
+        let availableBranches = gitRunner.listLocalBranches(in: rootURL)
         let unpushedCommits = collectUnpushedCommits(in: rootURL)
         let numstatMap = collectGitNumstat(in: rootURL)
         let statusOutput = gitRunner.runGit(
@@ -59,6 +60,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
                 changedFiles: [],
                 unpushedCommits: unpushedCommits,
                 detectedBranchName: branchName,
+                availableBranches: availableBranches,
                 isGitRepository: true,
                 securityWarnings: []
             )
@@ -131,6 +133,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
             changedFiles: AgentChangedFileItem.sortDeterministically(changedFiles),
             unpushedCommits: unpushedCommits,
             detectedBranchName: branchName,
+            availableBranches: availableBranches,
             isGitRepository: true,
             securityWarnings: securityWarnings
         )

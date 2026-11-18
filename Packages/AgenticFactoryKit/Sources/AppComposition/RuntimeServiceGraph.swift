@@ -19,6 +19,7 @@ package enum LiveCompositionError: Error, LocalizedError, Equatable {
     case shadowDeltaNotFound(UUID)
     case mcpServerSnapshotMissing(String)
     case compactionFailed(String)
+    case gitOperationFailed(String)
 
     private enum MessageTokens {
         static let sessionNotFoundPrefix = "Session manifest not found: "
@@ -38,6 +39,8 @@ package enum LiveCompositionError: Error, LocalizedError, Equatable {
         case let .mcpServerSnapshotMissing(serverKey):
             return MessageTokens.mcpSnapshotMissingPrefix + serverKey
         case let .compactionFailed(reason):
+            return reason
+        case let .gitOperationFailed(reason):
             return reason
         }
     }

@@ -212,6 +212,14 @@ package enum LiveOrchestrationAndInspectorPorts {
                 }
                 return await buildSourceControlSnapshot(services: services, authority: updatedAuthority)
             },
+            switchBranch: { sessionID, branchName in
+                let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
+                let output = await checkoutBranchOffMainActor(branchName: branchName, authority: authority)
+                if !output.isSuccess {
+                    throw LiveCompositionError.gitOperationFailed(output.stderrUTF8)
+                }
+                return await buildSourceControlSnapshot(services: services, authority: authority)
+            },
             pushCurrentBranch: { sessionID in
                 let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
                 _ = await services.sandboxPolicyService.pushUnpushedCommits(authority: authority, kernel: services.kernel)
@@ -364,6 +372,7 @@ package enum LiveOrchestrationAndInspectorPorts {
             changedFiles: scan.changedFiles,
             unpushedCommits: scan.unpushedCommits,
             branchName: scan.detectedBranchName,
+            availableBranches: scan.availableBranches,
             isolationMode: authority.checkoutContext?.isolationMode ?? .directCheckout,
             isGitRepository: scan.isGitRepository
         )

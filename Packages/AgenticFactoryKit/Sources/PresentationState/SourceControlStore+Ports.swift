@@ -11,6 +11,7 @@ package struct SourceControlSnapshot: Equatable {
     package var changedFiles: [AgentChangedFileItem]
     package var unpushedCommits: [AgentUnpushedCommitItem]
     package var branchName: String?
+    package var availableBranches: [String]
     package var isolationMode: WorkspaceIsolationMode
     package var isGitRepository: Bool
 
@@ -18,12 +19,14 @@ package struct SourceControlSnapshot: Equatable {
         changedFiles: [AgentChangedFileItem] = [],
         unpushedCommits: [AgentUnpushedCommitItem] = [],
         branchName: String? = nil,
+        availableBranches: [String] = [],
         isolationMode: WorkspaceIsolationMode = .directCheckout,
         isGitRepository: Bool = false
     ) {
         self.changedFiles = changedFiles
         self.unpushedCommits = unpushedCommits
         self.branchName = branchName
+        self.availableBranches = availableBranches
         self.isolationMode = isolationMode
         self.isGitRepository = isGitRepository
     }
@@ -34,6 +37,11 @@ package struct SourceControlSnapshot: Equatable {
         changedFiles: PresentationPreviewSeeds.sampleChangedFiles,
         unpushedCommits: PresentationPreviewSeeds.sampleUnpushedCommits,
         branchName: PresentationPreviewSeeds.sampleBranchName,
+        availableBranches: [
+            PresentationPreviewSeeds.sampleBranchName,
+            "feature/header-breadcrumbs",
+            "fix/sandbox-policy"
+        ],
         isolationMode: .directCheckout,
         isGitRepository: true
     )
@@ -54,6 +62,10 @@ package struct SourceControlActionPort {
     package var switchIsolationMode: @MainActor (
         _ sessionID: UUID,
         _ mode: WorkspaceIsolationMode
+    ) async throws -> SourceControlSnapshot
+    package var switchBranch: @MainActor (
+        _ sessionID: UUID,
+        _ branchName: String
     ) async throws -> SourceControlSnapshot
     package var pushCurrentBranch: @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot
     package var runShadowDryRun: @MainActor (
@@ -89,6 +101,12 @@ package struct SourceControlActionPort {
         ) async throws -> SourceControlSnapshot = { _, mode in
             SourceControlSnapshot(isolationMode: mode)
         },
+        switchBranch: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ branchName: String
+        ) async throws -> SourceControlSnapshot = { _, branchName in
+            SourceControlSnapshot(branchName: branchName, availableBranches: [branchName], isGitRepository: true)
+        },
         pushCurrentBranch: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
             .empty
         },
@@ -110,6 +128,7 @@ package struct SourceControlActionPort {
         self.revertFile = revertFile
         self.revertAllChanges = revertAllChanges
         self.switchIsolationMode = switchIsolationMode
+        self.switchBranch = switchBranch
         self.pushCurrentBranch = pushCurrentBranch
         self.runShadowDryRun = runShadowDryRun
         self.applyShadowDryRun = applyShadowDryRun
@@ -136,6 +155,11 @@ package struct SourceControlActionPort {
         switchIsolationMode: { _, mode in
             var snapshot = SourceControlSnapshot.previewSample
             snapshot.isolationMode = mode
+            return snapshot
+        },
+        switchBranch: { _, branchName in
+            var snapshot = SourceControlSnapshot.previewSample
+            snapshot.branchName = branchName
             return snapshot
         },
         pushCurrentBranch: { _ in

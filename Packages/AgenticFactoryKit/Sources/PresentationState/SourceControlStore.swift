@@ -15,6 +15,7 @@ package final class SourceControlStore {
     package var selectedChangeKindFilter: AgentChangeKind?
     package private(set) var unpushedCommits: [AgentUnpushedCommitItem]
     package private(set) var branchName: String?
+    package private(set) var availableBranches: [String]
     package private(set) var isolationMode: WorkspaceIsolationMode
     package private(set) var isGitRepository: Bool
     package private(set) var activeDiffDocument: AgentFileDiffDocument?
@@ -35,6 +36,7 @@ package final class SourceControlStore {
         self.changedFiles = AgentChangedFileItem.sortDeterministically(initialSnapshot.changedFiles)
         self.unpushedCommits = initialSnapshot.unpushedCommits
         self.branchName = initialSnapshot.branchName
+        self.availableBranches = initialSnapshot.availableBranches
         self.isolationMode = initialSnapshot.isolationMode
         self.isGitRepository = initialSnapshot.isGitRepository
         self.activeDiffDocument = activeDiffDocument
@@ -69,6 +71,7 @@ package final class SourceControlStore {
         changedFiles = AgentChangedFileItem.sortDeterministically(snapshot.changedFiles)
         unpushedCommits = snapshot.unpushedCommits
         branchName = snapshot.branchName
+        availableBranches = snapshot.availableBranches
         isolationMode = snapshot.isolationMode
         isGitRepository = snapshot.isGitRepository
     }
@@ -173,6 +176,23 @@ package final class SourceControlStore {
 
         do {
             let snapshot = try await port.switchIsolationMode(activeSessionID, mode)
+            applySnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func switchBranch(_ branchName: String) async {
+        guard let activeSessionID else {
+            self.branchName = branchName
+            return
+        }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.switchBranch(activeSessionID, branchName)
             applySnapshot(snapshot)
         } catch {
             lastErrorMessage = error.localizedDescription

@@ -57,6 +57,7 @@ nonisolated package enum DSControlMetrics {
     package static let modalDefaultWidth: CGFloat = 560
     package static let modalMinHeight: CGFloat = 220
     package static let popoverDefaultWidth: CGFloat = 260
+    package static let popoverRowEstimatedHeight: CGFloat = 34
     package static let codeLineHeight: CGFloat = 20
 }
 

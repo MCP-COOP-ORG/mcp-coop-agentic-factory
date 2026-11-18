@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/RuntimeContracts.swift
 // ROLE: Чистые сервисные контракты ядра рантайма, файловой границы, песочницы, хранилища и LLM-клиентов.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, реализация процессов POSIX и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модуль Domain (Contracts) пакета AgenticFactoryKit.
 
 package import Foundation
 
@@ -103,6 +103,7 @@ package struct WorkspaceChangesScanResult: Sendable, Equatable {
     package let changedFiles: [AgentChangedFileItem]
     package let unpushedCommits: [AgentUnpushedCommitItem]
     package let detectedBranchName: String?
+    package let availableBranches: [String]
     package let isGitRepository: Bool
     package let securityWarnings: [WorkspaceChangeSecurityWarning]
 
@@ -110,12 +111,14 @@ package struct WorkspaceChangesScanResult: Sendable, Equatable {
         changedFiles: [AgentChangedFileItem] = [],
         unpushedCommits: [AgentUnpushedCommitItem] = [],
         detectedBranchName: String? = nil,
+        availableBranches: [String] = [],
         isGitRepository: Bool = false,
         securityWarnings: [WorkspaceChangeSecurityWarning] = []
     ) {
         self.changedFiles = changedFiles
         self.unpushedCommits = unpushedCommits
         self.detectedBranchName = detectedBranchName
+        self.availableBranches = availableBranches
         self.isGitRepository = isGitRepository
         self.securityWarnings = securityWarnings
     }

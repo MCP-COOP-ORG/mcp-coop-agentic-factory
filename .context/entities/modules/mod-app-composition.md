@@ -5,7 +5,7 @@ title: "App Composition"
 summary: "Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-18"
 unit: "AppComposition"
 execution: "main-actor"
 visibility: "public"
@@ -20,10 +20,12 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeEventStreamBinder.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchHeaderBreadcrumbsView.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchModalHostModifier.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchRootView.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/AppCompositionIntegrationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/HeaderBreadcrumbsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModalHostAndShowcaseTests.swift"
 relations:
   - type: "USES"
@@ -60,8 +62,8 @@ relations:
 Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView.
 
 ## 1. Architectural Role
-- Instantiates RuntimeServiceGraph, binds AgentEventBus streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters.
-- Composes all seven autonomous Feature* widgets into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting and exposes the sole public boundary for App.
+- Instantiates RuntimeServiceGraph, binds AgentEventBus streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters (including @concurrent Git branch checkout).
+- Composes all seven autonomous Feature* widgets and WorkbenchHeaderBreadcrumbsView (Git branch, project, and chat Liquid Glass menus) into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting and exposes the sole public boundary for App.
 
 ## 2. Hard Invariants & Boundaries
 - Sole target allowed to declare public symbols (AppEnvironmentContainer, WorkbenchRootView), which must never leak package-internal types.

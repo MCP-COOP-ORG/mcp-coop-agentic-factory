@@ -44,6 +44,9 @@ public struct WorkbenchRootView: View {
             onSettings: {
                 workbench.modalRouter.present(.settings)
             },
+            headerCenter: {
+                WorkbenchHeaderBreadcrumbsView()
+            },
             leadingSidebar: {
                 TabbedCardContainer(
                     items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
@@ -78,9 +81,7 @@ public struct WorkbenchRootView: View {
                             onPermissionModeSelected: { mode in
                                 workbench.promptComposer.localPermissionMode = mode
                             }
-                        ) {
-                            WorkspaceCheckoutSelectorWidget()
-                        }
+                        )
                     case .terminal:
                         WorkspaceTerminalWidget()
                     }

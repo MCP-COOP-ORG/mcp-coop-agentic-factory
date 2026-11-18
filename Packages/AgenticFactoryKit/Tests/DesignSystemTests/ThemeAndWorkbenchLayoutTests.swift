@@ -364,4 +364,22 @@ struct WorkbenchLayoutStateTests {
         binding.wrappedValue = .terminal
         #expect(selectedBottomTab == .terminal)
     }
+
+    @Test("Breadcrumb string truncation enforces 10 and 20 character limits")
+    func breadcrumbCharacterTruncation() {
+        let shortBranch = "main".truncatedToCharacterLimit(10)
+        #expect(shortBranch.text == "main")
+        #expect(!shortBranch.isTruncated)
+
+        let longBranch = "feature/very-long-branch".truncatedToCharacterLimit(10)
+        #expect(longBranch.text == "feature/ve…")
+        #expect(longBranch.isTruncated)
+
+        let exactProject = String(repeating: "a", count: 20).truncatedToCharacterLimit(20)
+        #expect(!exactProject.isTruncated)
+
+        let longChat = "123456789012345678901".truncatedToCharacterLimit(20)
+        #expect(longChat.text == "12345678901234567890…")
+        #expect(longChat.isTruncated)
+    }
 }

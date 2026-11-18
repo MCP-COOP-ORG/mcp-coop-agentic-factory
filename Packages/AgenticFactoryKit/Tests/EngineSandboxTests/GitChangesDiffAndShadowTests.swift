@@ -471,4 +471,13 @@ struct GitChangesDiffAndShadowTests {
         let remainingShadowDirs = (try? FileManager.default.contentsOfDirectory(atPath: shadowStoreURL.path)) ?? []
         #expect(remainingShadowDirs.isEmpty)
     }
+
+    @Test("SafeGitCommandRunner.sortBranchesWithMainFirst puts main first and deduplicates")
+    func sortBranchesWithMainFirst() {
+        let sorted = SafeGitCommandRunner.sortBranchesWithMainFirst(["zeta", "alpha", "main", "alpha"])
+        #expect(sorted == ["main", "alpha", "zeta"])
+
+        let withoutMain = SafeGitCommandRunner.sortBranchesWithMainFirst(["feature/b", "develop", "feature/a"])
+        #expect(withoutMain == ["develop", "feature/a", "feature/b"])
+    }
 }

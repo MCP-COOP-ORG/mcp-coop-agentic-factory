@@ -9,12 +9,12 @@ package import SwiftUI
 package typealias WorkbenchToolbarAccessibilityIDs = AppAccessibilityIDs.Shell
 
 private enum WorkbenchToolbarMetrics {
-    static let headerHeight: CGFloat = 32
+    static let headerHeight: CGFloat = 38
     static let trafficLightsLeadingInset: CGFloat = 78
     static let trailingEdgePadding: CGFloat = 16
-    static let buttonSize: CGFloat = 24
-    static let itemSpacing: CGFloat = 6
-    static let bottomBorderHeight: CGFloat = 1
+    static let buttonSize: CGFloat = 28
+    static let iconFontSize: CGFloat = 14
+    static let itemSpacing: CGFloat = 8
 }
 
 /// Иконка-кнопка верхней панели с hover-переходом по палитре активной темы (`textSecondary -> textPrimary`) без подложки.
@@ -39,7 +39,7 @@ package struct WorkbenchToolbarIconButton: View {
     package var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .imageScale(.large)
+                .font(.system(size: WorkbenchToolbarMetrics.iconFontSize, weight: .medium))
                 .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
                 .frame(
                     width: WorkbenchToolbarMetrics.buttonSize,
@@ -56,21 +56,24 @@ package struct WorkbenchToolbarIconButton: View {
 }
 
 /// Верхняя панель окна вровень со стандартными системными кнопками `🔴🟡🟢` (`hiddenTitleBar`) и фоном активной темы.
-package struct WorkbenchHeaderBar: View {
+package struct WorkbenchHeaderBar<CenterContent: View>: View {
     @Environment(\.theme) private var theme
 
     private let layout: WorkbenchLayoutState
     private let onSearch: () -> Void
     private let onSettings: () -> Void
+    private let centerContent: CenterContent
 
     package init(
         layout: WorkbenchLayoutState,
         onSearch: @escaping () -> Void = {},
-        onSettings: @escaping () -> Void = {}
+        onSettings: @escaping () -> Void = {},
+        @ViewBuilder centerContent: () -> CenterContent
     ) {
         self.layout = layout
         self.onSearch = onSearch
         self.onSettings = onSettings
+        self.centerContent = centerContent()
     }
 
     package var body: some View {
@@ -96,7 +99,11 @@ package struct WorkbenchHeaderBar: View {
             }
             .padding(.leading, WorkbenchToolbarMetrics.trafficLightsLeadingInset)
 
-            Spacer(minLength: .zero)
+            Spacer(minLength: WorkbenchToolbarMetrics.itemSpacing)
+
+            centerContent
+
+            Spacer(minLength: WorkbenchToolbarMetrics.itemSpacing)
 
             HStack(spacing: WorkbenchToolbarMetrics.itemSpacing) {
                 WorkbenchToolbarIconButton(
@@ -124,8 +131,23 @@ package struct WorkbenchHeaderBar: View {
         .background(theme.surfaceContent)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(theme.borderSubtle)
-                .frame(height: WorkbenchToolbarMetrics.bottomBorderHeight)
+                .fill(theme.borderStrong)
+                .frame(height: DSStroke.strong)
         }
+    }
+}
+
+package extension WorkbenchHeaderBar where CenterContent == EmptyView {
+    init(
+        layout: WorkbenchLayoutState,
+        onSearch: @escaping () -> Void = {},
+        onSettings: @escaping () -> Void = {}
+    ) {
+        self.init(
+            layout: layout,
+            onSearch: onSearch,
+            onSettings: onSettings,
+            centerContent: { EmptyView() }
+        )
     }
 }

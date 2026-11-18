@@ -408,4 +408,52 @@ struct OrchestrationAndSourceControlStoresTests {
             #expect(maIndex < sa2Index)
         }
     }
+
+    @Test("SourceControlStore switchBranch updates branchName via port")
+    func sourceControlSwitchBranch() async {
+        let store = SourceControlStore.previewMock()
+        #expect(store.availableBranches.first == PresentationPreviewSeeds.sampleBranchName)
+
+        await store.switchBranch("feature/header-breadcrumbs")
+        #expect(store.branchName == "feature/header-breadcrumbs")
+        #expect(store.lastErrorMessage == nil)
+    }
+
+    @Test("SourceControlStore handles switchBranch failure and isolation toggle via mock port")
+    @MainActor
+    func sourceControlSwitchBranchFailureAndIsolation() async {
+        enum MockError: Error { case checkoutBlocked }
+        let sessionID = UUID()
+        let mockPort = SourceControlActionPort(
+            scanChanges: { _ in
+                SourceControlSnapshot(
+                    branchName: "main",
+                    availableBranches: ["main", "develop"],
+                    isolationMode: .directCheckout,
+                    isGitRepository: true
+                )
+            },
+            switchIsolationMode: { _, mode in
+                SourceControlSnapshot(
+                    branchName: "main",
+                    availableBranches: ["main", "develop"],
+                    isolationMode: mode,
+                    isGitRepository: true
+                )
+            },
+            switchBranch: { _, _ in
+                throw MockError.checkoutBlocked
+            }
+        )
+        let store = SourceControlStore(activeSessionID: sessionID, port: mockPort)
+        await store.scanChanges()
+        #expect(store.availableBranches == ["main", "develop"])
+
+        await store.switchIsolationMode(.isolatedSnapshot)
+        #expect(store.isolationMode == .isolatedSnapshot)
+
+        await store.switchBranch("develop")
+        #expect(store.branchName == "main")
+        #expect(store.lastErrorMessage != nil)
+    }
 }

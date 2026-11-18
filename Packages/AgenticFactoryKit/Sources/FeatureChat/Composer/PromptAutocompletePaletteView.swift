@@ -21,7 +21,7 @@ struct PromptAutocompletePaletteView: View {
     @State private var selectedCategory: AtMentionCategoryKind?
 
     var body: some View {
-        DSPopoverContainer(width: PaletteMetrics.paletteWidth) {
+        DSPopoverContainer(width: PaletteMetrics.paletteWidth, surface: .card) {
             if composerStore.activeSlashMatch != nil {
                 slashPaletteContent
                     .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.slashPalette)

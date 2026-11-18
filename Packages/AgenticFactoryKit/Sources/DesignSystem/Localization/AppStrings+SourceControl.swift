@@ -94,7 +94,7 @@ package extension AppStrings {
         package static func checkoutWorktreeSubtitle(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(
                 "workspace.checkout.newWorktree.subtitle",
-                default: "Keeps your checkout untouched",
+                default: "Keeps checkout untouched",
                 manager: manager
             )
         }

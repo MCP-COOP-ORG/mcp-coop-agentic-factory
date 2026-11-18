@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/GitAndShellTokens.swift
 // ROLE: Аргументы стерильного /usr/bin/git, парсер unified diff, правила лексера/рисков shell и wire-константы loopback-прокси.
 // BOUNDARIES: Запрещены запуск процессов git/shell, сетевые сокеты и дублирование модификатора package внутри расширения.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
 
 package import Foundation
 
@@ -73,6 +73,9 @@ package extension SandboxTokens {
     static let gitNumstatColumnsCount: Int = 3
     static let gitSubcommandLog = "log"
     static let gitSubcommandForEachRef = "for-each-ref"
+    static let gitRefsHeadsPrefix = "refs/heads"
+    static let gitFlagShortBranchFormat = "--format=%(refname:short)"
+    static let gitDoubleDotRangeToken = ".."
     static let gitFlagSymbolicFullName = "--symbolic-full-name"
     static let gitFlagVerify = "--verify"
     static let gitFlagNot = "--not"

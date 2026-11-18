@@ -25,8 +25,8 @@ relations: []
 Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer.
 
 ## 1. Architectural Role
-- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, popovers, modal frames, and trapezoidal folder-tab cards.
-- Guarantees uniform interaction rhythm across project trees, context graphs, Git change lists, and modal dialogs.
+- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), modal frames, and trapezoidal folder-tab cards.
+- Guarantees uniform interaction rhythm across project trees, context graphs, Git change lists, header breadcrumb menus, and modal dialogs.
 
 ## 2. Hard Invariants & Boundaries
 - Accepts pure presentation props and ViewBuilder slots only; forbids direct coupling to PresentationState stores, ModalRouter, or WorkbenchShell.

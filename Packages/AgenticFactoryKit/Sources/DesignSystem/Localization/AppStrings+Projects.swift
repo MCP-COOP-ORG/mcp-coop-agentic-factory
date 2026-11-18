@@ -33,10 +33,30 @@ package extension AppStrings {
             static let conversationMoveToProject = "sidebar.conversation.moveToProjectMenu"
             static let conversationDelete = "sidebar.conversation.delete"
             static let timeNow = "sidebar.time.now"
+            static let searchProjectsPlaceholder = "header.projects.searchPlaceholder"
+            static let recentProjectsSection = "header.projects.recentSection"
+            static let newProjectAction = "header.projects.newProject"
+            static let noProjectsFound = "header.projects.empty"
         }
 
         package static func newProjectTooltip(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(Keys.newProjectTooltip, default: "New Project ⌘⇧N", manager: manager)
+        }
+
+        package static func searchProjectsPlaceholder(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.searchProjectsPlaceholder, default: "Search Projects", manager: manager)
+        }
+
+        package static func recentProjectsSection(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.recentProjectsSection, default: "Recent", manager: manager)
+        }
+
+        package static func newProjectAction(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.newProjectAction, default: "New Project", manager: manager)
+        }
+
+        package static func noProjectsFound(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.noProjectsFound, default: "No projects", manager: manager)
         }
 
         package static func newConversationTitle(manager: LanguageManager? = nil) -> String {

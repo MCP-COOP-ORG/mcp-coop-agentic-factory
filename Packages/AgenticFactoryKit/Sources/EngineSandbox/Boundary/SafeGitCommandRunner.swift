@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/SafeGitCommandRunner.swift
 // ROLE: Стерильный исполнитель подпроцессов /usr/bin/git без shell-интерполяции с чистым окружением, защитными флагами и контролем таймаута.
 // BOUNDARIES: Запрещены shell-интерполяция команд, чтение пользовательских git-конфигов хоста при сканировании и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
 
 import CommonFoundation
 import Darwin
@@ -17,6 +17,7 @@ package enum SafeGitCommandTokens: Sendable {
     package static let minimumTimeoutMilliseconds: Int = 50
     package static let terminationGraceMilliseconds: Int = 50
     package static let pipeReaderQueueLabel = "com.mcp-coop.agentic-factory.safe-git-pipe"
+    package static let invalidBranchNameMessage = "Invalid branch name"
 }
 
 /// Единый безопасный исполнитель команд `/usr/bin/git` без shell-интерполяции.
@@ -109,6 +110,76 @@ package struct SafeGitCommandRunner: Sendable {
         }
 
         return SandboxTokens.gitFallbackDefaultBranchName
+    }
+
+    /// Возвращает список локальных веток Git (`main` всегда первая, далее по алфавиту).
+    package func listLocalBranches(in directoryURL: URL) -> [String] {
+        guard isGitRepository(at: directoryURL) else {
+            return []
+        }
+
+        let output = runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandForEachRef,
+                SandboxTokens.gitFlagShortBranchFormat,
+                SandboxTokens.gitRefsHeadsPrefix
+            ],
+            in: directoryURL
+        )
+        guard output.isSuccess else {
+            if let current = detectCurrentBranch(in: directoryURL) {
+                return [current]
+            }
+            return []
+        }
+
+        let parsed = output.stdoutUTF8
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return Self.sortBranchesWithMainFirst(parsed)
+    }
+
+    /// Сортирует список веток так, чтобы `main` всегда была первой, а остальные шли по алфавиту без дубликатов.
+    package static func sortBranchesWithMainFirst(_ branches: [String]) -> [String] {
+        var seen: Set<String> = []
+        let unique = branches.filter { seen.insert($0).inserted }
+        let mainBranch = SandboxTokens.gitFallbackDefaultBranchName
+        let others = unique
+            .filter { $0 != mainBranch }
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        if unique.contains(mainBranch) {
+            return [mainBranch] + others
+        }
+        return others
+    }
+
+    /// Безопасно переключает текущую локальную ветку (`git checkout <branchName>`).
+    package func checkoutBranch(
+        _ branchName: String,
+        in directoryURL: URL
+    ) -> CommandOutput {
+        let trimmed = branchName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isGitRepository(at: directoryURL),
+              !trimmed.isEmpty,
+              !trimmed.hasPrefix(SandboxTokens.gitDisallowedOptionPrefix),
+              !trimmed.contains(SandboxTokens.gitDoubleDotRangeToken),
+              trimmed.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+            return CommandOutput(
+                exitCode: SafeGitCommandTokens.failedLaunchExitCode,
+                stdout: Data(),
+                stderr: Data(SafeGitCommandTokens.invalidBranchNameMessage.utf8),
+                wasTimedOut: false
+            )
+        }
+
+        return runGit(
+            subcommandArguments: [
+                SandboxTokens.gitSubcommandCheckout,
+                trimmed
+            ],
+            in: directoryURL
+        )
     }
 
     /// Выполняет подкоманду `/usr/bin/git` в целевой директории `repositoryDirectoryURL` со стерильным окружением и таймаутом.

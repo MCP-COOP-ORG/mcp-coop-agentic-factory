@@ -13,6 +13,7 @@ private enum WorkbenchShellMetrics {
 
 /// Четырёхслотовый каркас главного верстака `MCP COOP` с верхней панелью `WorkbenchHeaderBar`, адаптивными сайдбарами и нижним слотом диалога.
 package struct WorkbenchShell<
+    HeaderCenter: View,
     LeadingSidebar: View,
     CenterMain: View,
     CenterBottom: View,
@@ -21,6 +22,7 @@ package struct WorkbenchShell<
     private let layout: WorkbenchLayoutState
     private let onSearch: () -> Void
     private let onSettings: () -> Void
+    private let headerCenter: HeaderCenter
     private let leadingSidebar: LeadingSidebar
     private let centerMain: CenterMain
     private let centerBottom: CenterBottom
@@ -30,6 +32,7 @@ package struct WorkbenchShell<
         layout: WorkbenchLayoutState,
         onSearch: @escaping () -> Void = {},
         onSettings: @escaping () -> Void = {},
+        @ViewBuilder headerCenter: () -> HeaderCenter,
         @ViewBuilder leadingSidebar: () -> LeadingSidebar,
         @ViewBuilder centerMain: () -> CenterMain,
         @ViewBuilder centerBottom: () -> CenterBottom,
@@ -38,6 +41,7 @@ package struct WorkbenchShell<
         self.layout = layout
         self.onSearch = onSearch
         self.onSettings = onSettings
+        self.headerCenter = headerCenter()
         self.leadingSidebar = leadingSidebar()
         self.centerMain = centerMain()
         self.centerBottom = centerBottom()
@@ -49,7 +53,8 @@ package struct WorkbenchShell<
             WorkbenchHeaderBar(
                 layout: layout,
                 onSearch: onSearch,
-                onSettings: onSettings
+                onSettings: onSettings,
+                centerContent: { headerCenter }
             )
 
             HStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
@@ -113,6 +118,30 @@ package struct WorkbenchShell<
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .top)
+        .preventWindowAutoFocus()
         .appWindowBackground()
+    }
+}
+
+package extension WorkbenchShell where HeaderCenter == EmptyView {
+    init(
+        layout: WorkbenchLayoutState,
+        onSearch: @escaping () -> Void = {},
+        onSettings: @escaping () -> Void = {},
+        @ViewBuilder leadingSidebar: () -> LeadingSidebar,
+        @ViewBuilder centerMain: () -> CenterMain,
+        @ViewBuilder centerBottom: () -> CenterBottom,
+        @ViewBuilder trailingSidebar: () -> TrailingSidebar
+    ) {
+        self.init(
+            layout: layout,
+            onSearch: onSearch,
+            onSettings: onSettings,
+            headerCenter: { EmptyView() },
+            leadingSidebar: leadingSidebar,
+            centerMain: centerMain,
+            centerBottom: centerBottom,
+            trailingSidebar: trailingSidebar
+        )
     }
 }

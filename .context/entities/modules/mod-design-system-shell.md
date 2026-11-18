@@ -5,7 +5,7 @@ title: "DesignSystem — Shell"
 summary: "Slot-based four-zone WorkbenchShell window container, header toolbar, typed slot tab enums, resizable split state, and tiled SVG window background."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-18"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -14,6 +14,7 @@ allowed_deps: []
 tags: ["window-layout", "four-slot-shell", "header-toolbar"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/AppBackgroundPatternView.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchBreadcrumbButton.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchLayoutState.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchShell.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchSidebarTabs.swift"
@@ -27,7 +28,7 @@ relations: []
 Slot-based four-zone WorkbenchShell window container, header toolbar, typed slot tab enums, resizable split state, and tiled SVG window background.
 
 ## 1. Architectural Role
-- Provides WorkbenchShell (leading sidebar, center main, center bottom, trailing sidebar), WorkbenchHeaderBar, and AppBackgroundPatternView loaded from Bundle.module.
+- Provides WorkbenchShell (leading sidebar, center main, center bottom, trailing sidebar), WorkbenchHeaderBar (with 2px bottom border and injected centerContent slot), WorkbenchBreadcrumbButton (10/20-char truncation and hover-only text/icon highlight), and AppBackgroundPatternView loaded from Bundle.module.
 - Manages collapsible sidebars, center/bottom slot swap, divider geometry, and typed tab metadata without knowing which feature widgets occupy each slot.
 
 ## 2. Hard Invariants & Boundaries

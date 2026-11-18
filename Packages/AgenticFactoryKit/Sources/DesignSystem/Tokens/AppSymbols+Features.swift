@@ -43,6 +43,7 @@ nonisolated package extension AppSymbols {
     static let shieldHalf = "shield.lefthalf.filled"
 
     // Контроль версий и диффы
+    static let gitWorktree = "arrow.triangle.swap"
     static let push = "arrow.up.circle"
     static let binaryDocument = "doc.zipper"
     static let expandLines = "chevron.up.chevron.down"
@@ -57,7 +58,7 @@ nonisolated package extension AppSymbols {
         pin, pinFilled, infoOutline, cpu, serverRack, link, bolt, gripDots,
         folder, document,
         send, microphone, stop, terminal, chatBubble, sparkles,
-        gitBranch, undo, openExternalApp,
+        gitBranch, gitWorktree, undo, openExternalApp,
         paperclip, photo, globe, wrench, wandAndStars, copy,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
         refresh, contextGraph, hook, telemetryChart, telemetryGauge,

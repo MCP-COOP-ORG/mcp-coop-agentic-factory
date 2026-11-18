@@ -5,7 +5,7 @@ title: "EngineSandbox — Boundary"
 summary: "Filesystem confinement boundary enforcing realpath canonicalization, protected path guards, sterile Git execution, APFS CoW shadow runs, and workspace diffs."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-18"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -29,6 +29,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceSnapshotService.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/BoundaryAndCanonicalizerTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitBranchListAndCheckoutTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitChangesDiffAndShadowTests.swift"
 relations:
   - type: "CONTAINS"
@@ -41,7 +42,7 @@ relations:
 Filesystem confinement boundary enforcing realpath canonicalization, protected path guards, sterile Git execution, APFS CoW shadow runs, and workspace diffs.
 
 ## 1. Architectural Role
-- Validates canonical paths via PathCanonicalizer, blocks symlink escapes and protected path mutations (.git/hooks, .agents, .env*), and executes shell-free /usr/bin/git commands.
+- Validates canonical paths via PathCanonicalizer, blocks symlink escapes and protected path mutations (.git/hooks, .agents, .env*), and executes shell-free /usr/bin/git commands (including main-first local branch listing and validated branch checkout).
 - Manages ephemeral 0o700 Scratch directories, speculative APFS Copy-on-Write shadow dry runs, unified/Myers file diffs, and granular change reverts.
 
 ## 2. Hard Invariants & Boundaries
