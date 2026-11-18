@@ -39,8 +39,8 @@ private enum TestLayoutTokens {
 }
 
 private enum TestTabbedCardTokens {
-    static let bodyPadding: CGFloat = 20
-    static let bodyCornerRadius: CGFloat = 12
+    static let bodyPadding: CGFloat = 10
+    static let bodyCornerRadius: CGFloat = 10
     static let tabTopCornerRadius: CGFloat = 8
     static let borderWidth: CGFloat = 2
     static let tabRowEdgeInset: CGFloat = 0
@@ -296,7 +296,7 @@ struct WorkbenchLayoutStateTests {
         #expect(WorkbenchCenterMainTab.context.accessibilityID == TestTabbedCardTokens.contextID)
         #expect(WorkbenchCenterMainTab.telemetry.accessibilityID == TestTabbedCardTokens.telemetryID)
 
-        #expect(WorkbenchCenterBottomTab.allCases == [.prompt, .terminal])
+        #expect(WorkbenchCenterBottomTab.allCases == [.terminal, .prompt])
         #expect(WorkbenchCenterBottomTab.prompt.systemImage == TestTabbedCardTokens.promptSymbol)
         #expect(WorkbenchCenterBottomTab.terminal.systemImage == TestTabbedCardTokens.terminalSymbol)
         #expect(WorkbenchCenterBottomTab.prompt.accessibilityID == TestTabbedCardTokens.promptID)
@@ -304,7 +304,7 @@ struct WorkbenchLayoutStateTests {
 
         let bottomItems = WorkbenchCenterBottomTab.cardItems()
         #expect(bottomItems.count == WorkbenchCenterBottomTab.allCases.count)
-        #expect(bottomItems.map(\.id) == [.prompt, .terminal])
+        #expect(bottomItems.map(\.id) == [.terminal, .prompt])
         #expect(bottomItems.allSatisfy { $0.title == TestTabbedCardTokens.emptyTitle })
 
         let englishManager = LanguageManager(defaultLanguage: .english)

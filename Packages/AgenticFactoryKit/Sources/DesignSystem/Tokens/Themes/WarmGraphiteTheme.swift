@@ -33,6 +33,7 @@ package extension ThemePalette {
         static let statusInfoHex: UInt32 = 0x5EA8F8
         static let statusWarningHex: UInt32 = 0xEEB648
         static let statusErrorHex: UInt32 = 0xF2645C
+        static let tabActiveIconHex: UInt32 = 0x0A84FF
     }
 
     /// Тёмная графитовая тема по умолчанию (`#272822` + `MathBackgroundPatternDark`).
@@ -62,6 +63,7 @@ package extension ThemePalette {
         statusSuccess: Color(hex: WarmGraphiteTokens.statusSuccessHex),
         statusInfo: Color(hex: WarmGraphiteTokens.statusInfoHex),
         statusWarning: Color(hex: WarmGraphiteTokens.statusWarningHex),
-        statusError: Color(hex: WarmGraphiteTokens.statusErrorHex)
+        statusError: Color(hex: WarmGraphiteTokens.statusErrorHex),
+        tabActiveIcon: Color(hex: WarmGraphiteTokens.tabActiveIconHex)
     )
 }

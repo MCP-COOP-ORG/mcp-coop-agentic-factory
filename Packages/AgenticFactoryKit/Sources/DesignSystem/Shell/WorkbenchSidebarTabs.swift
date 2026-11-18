@@ -140,8 +140,8 @@ package enum WorkbenchCenterBottomTab: String, CaseIterable, Identifiable, Senda
         static let iconOnlyEmptyTitle = ""
     }
 
-    case prompt
     case terminal
+    case prompt
 
     package var id: String { rawValue }
 

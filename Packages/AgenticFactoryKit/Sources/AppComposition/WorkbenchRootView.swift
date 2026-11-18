@@ -60,7 +60,8 @@ public struct WorkbenchRootView: View {
                 TabbedCardContainer(
                     items: WorkbenchCenterMainTab.cardItems(manager: manager),
                     initialSelection: .chat,
-                    tabPlacement: .bottomLeading
+                    tabPlacement: .bottomLeading,
+                    surfaceConfig: .sepiaRadial
                 ) { activeTab in
                     if activeTab == .chat {
                         ChatTimelineWidget()
@@ -73,17 +74,30 @@ public struct WorkbenchRootView: View {
                 TabbedCardContainer(
                     items: WorkbenchCenterBottomTab.cardItems(),
                     selection: bottomSlotSelection,
-                    tabPlacement: .topTrailing
+                    tabPlacement: .topTrailing,
+                    bottomBar: { activeTab in
+                        switch activeTab {
+                        case .prompt:
+                            PromptComposerControlBarView(
+                                onPermissionModeSelected: { mode in
+                                    workbench.promptComposer.localPermissionMode = mode
+                                }
+                            )
+                        case .terminal:
+                            WorkspaceTerminalControlBarView()
+                        }
+                    }
                 ) { activeTab in
                     switch activeTab {
                     case .prompt:
                         PromptComposerWidget(
+                            showsControlBar: false,
                             onPermissionModeSelected: { mode in
                                 workbench.promptComposer.localPermissionMode = mode
                             }
                         )
                     case .terminal:
-                        WorkspaceTerminalWidget()
+                        WorkspaceTerminalWidget(showsStatusBar: false)
                     }
                 }
             },

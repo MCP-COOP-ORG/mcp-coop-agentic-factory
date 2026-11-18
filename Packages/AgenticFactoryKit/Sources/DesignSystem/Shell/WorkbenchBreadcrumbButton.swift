@@ -9,7 +9,6 @@ private enum BreadcrumbMetrics {
     static let horizontalPadding: CGFloat = 8
     static let verticalPadding: CGFloat = 5
     static let innerSpacing: CGFloat = 6
-    static let iconSize: CGFloat = 14
     static let chevronSize: CGFloat = 10
     static let ellipsis = "…"
 }
@@ -82,7 +81,7 @@ package struct WorkbenchBreadcrumbButton: View {
     package var body: some View {
         Button(action: action) {
             HStack(spacing: BreadcrumbMetrics.innerSpacing) {
-                DSIconView(source: iconSource, size: BreadcrumbMetrics.iconSize)
+                DSIconView(source: iconSource, size: DSControlMetrics.barIconSize)
                     .foregroundStyle(contentForegroundColor)
 
                 Text(truncated.text)

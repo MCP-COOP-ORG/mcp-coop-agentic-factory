@@ -28,6 +28,7 @@ nonisolated package enum DSTone: String, CaseIterable, Sendable {
 package struct ThemePalette: Sendable, Equatable {
     private enum DefaultTokens {
         static let shadowHex: UInt32 = 0x000000
+        static let tabActiveIconHex: UInt32 = 0x0A84FF
     }
 
     package let id: String
@@ -64,6 +65,7 @@ package struct ThemePalette: Sendable, Equatable {
     package let statusInfo: Color
     package let statusWarning: Color
     package let statusError: Color
+    package let tabActiveIcon: Color
 
     package init(
         id: String,
@@ -91,7 +93,8 @@ package struct ThemePalette: Sendable, Equatable {
         statusSuccess: Color,
         statusInfo: Color,
         statusWarning: Color,
-        statusError: Color
+        statusError: Color,
+        tabActiveIcon: Color = Color(hex: DefaultTokens.tabActiveIconHex)
     ) {
         self.id = id
         self.colorScheme = colorScheme
@@ -119,6 +122,7 @@ package struct ThemePalette: Sendable, Equatable {
         self.statusInfo = statusInfo
         self.statusWarning = statusWarning
         self.statusError = statusError
+        self.tabActiveIcon = tabActiveIcon
     }
 }
 

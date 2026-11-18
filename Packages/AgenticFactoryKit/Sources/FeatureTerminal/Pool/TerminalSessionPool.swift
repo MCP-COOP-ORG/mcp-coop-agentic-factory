@@ -1,7 +1,7 @@
 // ABOUTME: In-memory pool of live SwiftTerm PTY sessions keyed by session ID with theme synchronization.
 // ROLE: Isolates SwiftTerm and AppKit behind an idempotent NSViewRepresentable bridge for FeatureTerminal.
 // BOUNDARIES: Uses internal import SwiftTerm and AppKit; never exposes SDK/NSView types outside FeatureTerminal.
-// CONTEXT: Owned by WorkspaceTerminalWidget to preserve shell buffers across tab and session switches.
+// CONTEXT: Shared in-memory pool used by WorkspaceTerminalWidget and WorkspaceTerminalControlBarView across tab switches.
 
 internal import AppKit
 import DesignSystem
@@ -178,6 +178,8 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
 @Observable
 final class TerminalSessionPool {
+    static let shared = TerminalSessionPool()
+
     private(set) var activeSessionIDs: Set<UUID> = []
     private let autoStartProcesses: Bool
     @ObservationIgnored private var controllersBySessionID: [UUID: TerminalSessionController] = [:]

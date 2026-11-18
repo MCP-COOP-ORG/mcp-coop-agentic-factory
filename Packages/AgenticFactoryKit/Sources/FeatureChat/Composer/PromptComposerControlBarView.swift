@@ -4,33 +4,45 @@
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
 import DesignSystem
-import Domain
+package import Domain
 import PresentationState
-import SwiftUI
+package import SwiftUI
 
-
-struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
-    let languageManager: LanguageManager
-    @Binding var selectedPermissionMode: AgentLocalPermissionMode
-    let onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)?
-    let onSubmit: () -> Void
-    let leadingControlAccessory: LeadingControlAccessory
+package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
+    private let onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)?
+    private let onSubmit: (() -> Void)?
+    private let leadingControlAccessory: LeadingControlAccessory
 
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(LanguageManager.self) private var envLanguageManager: LanguageManager?
 
     @State private var showAttachmentPopover = false
     @State private var showPermissionPopover = false
 
-    var body: some View {
+    package init(
+        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil,
+        onSubmit: (() -> Void)? = nil,
+        @ViewBuilder leadingControlAccessory: () -> LeadingControlAccessory
+    ) {
+        self.onPermissionModeSelected = onPermissionModeSelected
+        self.onSubmit = onSubmit
+        self.leadingControlAccessory = leadingControlAccessory()
+    }
+
+    private var languageManager: LanguageManager {
+        envLanguageManager ?? .shared
+    }
+
+    package var body: some View {
         HStack(spacing: DSSpacing.xs) {
             attachmentButton
 
             leadingControlAccessory
 
-            permissionModeButton
-
             Spacer(minLength: DSSpacing.xs)
+
+            permissionModeButton
 
             voiceButton
 
@@ -44,6 +56,7 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
             tooltip: AppStrings.PromptComposer.addContextTooltip(manager: languageManager),
             variant: .ghost,
             size: .compact,
+            iconSize: DSControlMetrics.barIconSize,
             isActive: showAttachmentPopover,
             accessibilityID: AppAccessibilityIDs.PromptComposer.addContextButton
         ) {
@@ -79,15 +92,14 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
     }
 
     private var permissionModeButton: some View {
-        DSChip(
-            text: AppStrings.permissionModeBadge(selectedPermissionMode, manager: languageManager),
-            systemImage: selectedPermissionMode.symbolName,
-            tone: permissionTone(selectedPermissionMode),
-            accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeChip,
-            onTap: {
-                showPermissionPopover.toggle()
-            }
-        )
+        WorkbenchBreadcrumbButton(
+            title: AppStrings.permissionModeBadge(composerStore.localPermissionMode, manager: languageManager),
+            systemImage: composerStore.localPermissionMode.symbolName,
+            characterLimit: DSControlMetrics.barTitleCharacterLimit,
+            accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeChip
+        ) {
+            showPermissionPopover.toggle()
+        }
         .optionalHelp(AppStrings.PromptComposer.permissionsSelectorTooltip(manager: languageManager))
         .popover(isPresented: $showPermissionPopover, arrowEdge: .top) {
             DSPopoverContainer {
@@ -102,11 +114,11 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
                             title: AppStrings.permissionModeTitle(mode, manager: languageManager),
                             subtitle: AppStrings.permissionModeDescription(mode, manager: languageManager),
                             systemImage: mode.symbolName,
-                            isSelected: mode == selectedPermissionMode,
+                            isSelected: mode == composerStore.localPermissionMode,
                             tone: permissionTone(mode),
                             accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeOption(mode.rawValue)
                         ) {
-                            selectedPermissionMode = mode
+                            composerStore.localPermissionMode = mode
                             showPermissionPopover = false
                             onPermissionModeSelected?(mode)
                         }
@@ -134,6 +146,7 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
             tooltip: tooltip,
             variant: isRecording ? .outlined : .ghost,
             size: .compact,
+            iconSize: DSControlMetrics.barIconSize,
             isActive: isRecording,
             accessibilityID: AppAccessibilityIDs.PromptComposer.voiceButton
         ) {
@@ -156,6 +169,7 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
                 : AppStrings.PromptComposer.sendTooltip(manager: languageManager),
             variant: .outlined,
             size: .compact,
+            iconSize: DSControlMetrics.barIconSize,
             isActive: isInFlight || composerStore.canSubmit,
             accessibilityID: AppAccessibilityIDs.PromptComposer.sendStopButton
         ) {
@@ -163,8 +177,10 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
                 Task {
                     await chatSession.cancelTurn()
                 }
-            } else {
+            } else if let onSubmit {
                 onSubmit()
+            } else {
+                composerStore.submitCurrentDraft(to: chatSession)
             }
         }
         .disabled(!isInFlight && !composerStore.canSubmit)
@@ -180,6 +196,33 @@ struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
             return .info
         case .turbo:
             return .danger
+        }
+    }
+}
+
+package extension PromptComposerControlBarView where LeadingControlAccessory == EmptyView {
+    init(
+        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil,
+        onSubmit: (() -> Void)? = nil
+    ) {
+        self.init(
+            onPermissionModeSelected: onPermissionModeSelected,
+            onSubmit: onSubmit
+        ) {
+            EmptyView()
+        }
+    }
+}
+
+extension PromptComposerStore {
+    /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send).
+    func submitCurrentDraft(to chatSession: ChatSessionStore) {
+        guard !chatSession.isTurnInFlight,
+              let submission = consumeSubmission(actorTag: chatSession.selectedActorTag) else {
+            return
+        }
+        Task {
+            await chatSession.submitTurn(submission)
         }
     }
 }

@@ -5,7 +5,7 @@ title: "DesignSystem — Patterns"
 summary: "Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-18"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -16,7 +16,10 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSInfoTile.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSPopoverAndModal.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTreeRowAndBanner.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardContainer+AccessoryBars.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardContainer.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardShapes.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardSurfaceStyle.swift"
 test_files: []
 relations: []
 ---

@@ -218,6 +218,7 @@ package struct DSIconButton: View {
     private let tooltip: String
     private let variant: DSIconButtonVariant
     private let size: DSControlSize
+    private let customIconSize: CGFloat?
     private let isActive: Bool
     private let rotationDegrees: Double
     private let accessibilityID: String?
@@ -228,6 +229,7 @@ package struct DSIconButton: View {
         tooltip: String = "",
         variant: DSIconButtonVariant = .ghost,
         size: DSControlSize = .regular,
+        iconSize: CGFloat? = nil,
         isActive: Bool = false,
         rotationDegrees: Double = 0,
         accessibilityID: String? = nil,
@@ -237,6 +239,7 @@ package struct DSIconButton: View {
         self.tooltip = tooltip
         self.variant = variant
         self.size = size
+        self.customIconSize = iconSize
         self.isActive = isActive
         self.rotationDegrees = rotationDegrees
         self.accessibilityID = accessibilityID
@@ -246,7 +249,7 @@ package struct DSIconButton: View {
     package var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: size.iconPointSize, weight: .medium))
+                .font(.system(size: customIconSize ?? size.iconPointSize, weight: .medium))
                 .rotationEffect(.degrees(rotationDegrees))
                 .foregroundStyle(foregroundColor)
                 .frame(width: size.iconSlotSize, height: size.iconSlotSize)

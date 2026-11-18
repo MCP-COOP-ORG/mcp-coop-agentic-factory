@@ -59,6 +59,8 @@ nonisolated package enum DSControlMetrics {
     package static let popoverDefaultWidth: CGFloat = 260
     package static let popoverRowEstimatedHeight: CGFloat = 34
     package static let codeLineHeight: CGFloat = 20
+    package static let barIconSize: CGFloat = 14
+    package static let barTitleCharacterLimit: Int = 24
 }
 
 /// Семантические стили типографики дизайн-системы.

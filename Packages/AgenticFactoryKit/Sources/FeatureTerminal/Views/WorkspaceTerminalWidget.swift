@@ -1,5 +1,5 @@
 // ABOUTME: Slot-ready SwiftUI widget hosting the interactive PTY terminal for the active session.
-// ROLE: Connects ProjectsStore.selectedSession to TerminalSessionPool with a compact status bar.
+// ROLE: Connects ProjectsStore.selectedSession to TerminalSessionPool with a decoupled bottom control bar (WorkspaceTerminalControlBarView).
 // BOUNDARIES: Pure SwiftUI entry point; zero SwiftTerm or AppKit types exposed in package signatures.
 // CONTEXT: Mounted in WorkbenchShell's bottom .terminal tab via AppComposition.
 
@@ -8,15 +8,17 @@ import Domain
 import PresentationState
 package import SwiftUI
 
-
 package struct WorkspaceTerminalWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(\.theme) private var theme
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
-    @State private var pool = TerminalSessionPool()
+    private let showsStatusBar: Bool
+    private let pool = TerminalSessionPool.shared
 
-    package init() {}
+    package init(showsStatusBar: Bool = true) {
+        self.showsStatusBar = showsStatusBar
+    }
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -30,36 +32,25 @@ package struct WorkspaceTerminalWidget: View {
                     for: session.id,
                     workingDirectoryPath: workingDirectory.path
                 )
-                VStack(spacing: 0) {
+                VStack(spacing: .zero) {
                     TerminalSurfaceRepresentable(
                         controller: controller,
                         theme: theme
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.horizontal, DSSpacing.sm)
-                    .padding(.top, DSSpacing.xs)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         controller.focus()
                     }
 
-                    DSDivider()
+                    if showsStatusBar {
+                        DSDivider()
 
-                    terminalStatusBar(
-                        directoryName: workingDirectory.lastPathComponent,
-                        fullPath: workingDirectory.path,
-                        controller: controller
-                    )
+                        WorkspaceTerminalControlBarView()
+                            .padding(.horizontal, DSSpacing.sm)
+                            .padding(.vertical, DSSpacing.xs)
+                    }
                 }
-                .background(theme.surfaceContent)
-                .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                        .strokeBorder(
-                            controller.isFocused ? theme.borderStrong : theme.borderSubtle,
-                            lineWidth: DSStroke.subtle
-                        )
-                )
                 .accessibilityIdentifier(AppAccessibilityIDs.Terminal.container)
             } else {
                 DSEmptyState(
@@ -71,55 +62,71 @@ package struct WorkspaceTerminalWidget: View {
             }
         }
     }
+}
 
-    private func terminalStatusBar(
-        directoryName: String,
-        fullPath: String,
-        controller: TerminalSessionController
-    ) -> some View {
-        HStack(spacing: DSSpacing.sm) {
-            DSBadge(
-                text: directoryName.isEmpty ? fullPath : directoryName,
-                systemImage: AppSymbols.folder,
-                tone: .neutral,
-                isMonospaced: true,
-                accessibilityID: AppAccessibilityIDs.Terminal.workingDirectoryBadge
-            )
-            .optionalHelp(fullPath)
+/// Нижняя панель управления терминалом для слота `bottomBar` в `TabbedCardContainer`, консистентная с панелью чата.
+package struct WorkspaceTerminalControlBarView: View {
+    @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
-            if !controller.isShellRunning {
-                DSBadge(
-                    text: AppStrings.Terminal.previewModeBadge(manager: languageManager),
-                    tone: .info
-                )
+    private let pool = TerminalSessionPool.shared
+
+    package init() {}
+
+    private var languageManager: LanguageManager {
+        injectedLanguageManager ?? .shared
+    }
+
+    package var body: some View {
+        if let session = projectsStore.selectedSession {
+            let workingDirectory = session.authority.rootDirectoryURL
+            let directoryName = workingDirectory.lastPathComponent
+            let fullPath = workingDirectory.path
+            let controller = pool.controller(for: session.id, workingDirectoryPath: fullPath)
+
+            HStack(spacing: DSSpacing.xs) {
+                WorkbenchBreadcrumbButton(
+                    title: directoryName.isEmpty ? fullPath : directoryName,
+                    systemImage: AppSymbols.folder,
+                    characterLimit: DSControlMetrics.barTitleCharacterLimit,
+                    isInteractive: false,
+                    accessibilityID: AppAccessibilityIDs.Terminal.workingDirectoryBadge
+                ) {}
+                .optionalHelp(fullPath)
+
+                if !controller.isShellRunning {
+                    DSBadge(
+                        text: AppStrings.Terminal.previewModeBadge(manager: languageManager),
+                        tone: .info
+                    )
+                }
+
+                Spacer(minLength: DSSpacing.xs)
+
+                DSIconButton(
+                    systemImage: AppSymbols.trash,
+                    tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager),
+                    variant: .ghost,
+                    size: .compact,
+                    iconSize: DSControlMetrics.barIconSize,
+                    accessibilityID: AppAccessibilityIDs.Terminal.clearButton
+                ) {
+                    controller.clearBuffer()
+                }
+
+                DSIconButton(
+                    systemImage: AppSymbols.refresh,
+                    tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager),
+                    variant: .outlined,
+                    size: .compact,
+                    iconSize: DSControlMetrics.barIconSize,
+                    accessibilityID: AppAccessibilityIDs.Terminal.restartButton
+                ) {
+                    controller.restartShell()
+                }
             }
-
-            Spacer(minLength: 0)
-
-            DSIconButton(
-                systemImage: AppSymbols.trash,
-                tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Terminal.clearButton
-            ) {
-                controller.clearBuffer()
-            }
-
-            DSIconButton(
-                systemImage: AppSymbols.refresh,
-                tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Terminal.restartButton
-            ) {
-                controller.restartShell()
-            }
+            .accessibilityIdentifier(AppAccessibilityIDs.Terminal.statusBar)
         }
-        .padding(.horizontal, DSSpacing.sm)
-        .padding(.vertical, DSSpacing.xs)
-        .background(theme.surfaceElevated)
-        .accessibilityIdentifier(AppAccessibilityIDs.Terminal.statusBar)
     }
 }
 

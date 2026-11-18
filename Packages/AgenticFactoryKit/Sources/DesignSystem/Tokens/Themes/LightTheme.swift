@@ -34,6 +34,7 @@ package extension ThemePalette {
         static let statusInfoHex: UInt32 = 0x1C74DA
         static let statusWarningHex: UInt32 = 0xCC840E
         static let statusErrorHex: UInt32 = 0xD63630
+        static let tabActiveIconHex: UInt32 = 0x007AFF
     }
 
     /// Светлая тема по умолчанию (`#F5F5F5` + `MathBackgroundPatternLight`).
@@ -63,6 +64,7 @@ package extension ThemePalette {
         statusSuccess: Color(hex: LightTokens.statusSuccessHex),
         statusInfo: Color(hex: LightTokens.statusInfoHex),
         statusWarning: Color(hex: LightTokens.statusWarningHex),
-        statusError: Color(hex: LightTokens.statusErrorHex)
+        statusError: Color(hex: LightTokens.statusErrorHex),
+        tabActiveIcon: Color(hex: LightTokens.tabActiveIconHex)
     )
 }

@@ -1,5 +1,5 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerWidget.swift
-// ROLE: Корневой виджет композера промпта фиксированной высоты со скроллящимся инпутом, чипами и оверлей-палитрами.
+// ROLE: Виджет области ввода промпта с чипами, автокомплитом и опциональной панелью управления.
 // BOUNDARIES: Потребляет PromptComposerStore и ChatSessionStore; инжектирует LeadingControlAccessory без связи с FeatureSourceControl.
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
@@ -9,6 +9,7 @@ import PresentationState
 package import SwiftUI
 
 package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
+    private let showsControlBar: Bool
     private let onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)?
     private let leadingControlAccessory: LeadingControlAccessory
 
@@ -17,12 +18,12 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
-    @State private var selectedPermissionMode: AgentLocalPermissionMode = .defaultValue
-
     package init(
+        showsControlBar: Bool = true,
         onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil,
         @ViewBuilder leadingControlAccessory: () -> LeadingControlAccessory
     ) {
+        self.showsControlBar = showsControlBar
         self.onPermissionModeSelected = onPermissionModeSelected
         self.leadingControlAccessory = leadingControlAccessory()
     }
@@ -43,17 +44,18 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
 
             inputArea
 
-            DSDivider()
+            if showsControlBar {
+                DSDivider()
 
-            PromptComposerControlBarView(
-                languageManager: languageManager,
-                selectedPermissionMode: $selectedPermissionMode,
-                onPermissionModeSelected: onPermissionModeSelected,
-                onSubmit: submitCurrentDraft,
-                leadingControlAccessory: leadingControlAccessory
-            )
+                PromptComposerControlBarView(
+                    onPermissionModeSelected: onPermissionModeSelected,
+                    onSubmit: { composerStore.submitCurrentDraft(to: chatSession) }
+                ) {
+                    leadingControlAccessory
+                }
+            }
         }
-        .padding(DSSpacing.md)
+        .padding(showsControlBar ? DSSpacing.md : .zero)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .topLeading) {
             if hasActivePalette {
@@ -65,12 +67,12 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         }
         .onAppear {
             if let snapshotMode = chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode {
-                selectedPermissionMode = snapshotMode
+                composerStore.localPermissionMode = snapshotMode
             }
         }
         .onChange(of: chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode) { _, newValue in
             if let newValue {
-                selectedPermissionMode = newValue
+                composerStore.localPermissionMode = newValue
             }
         }
     }
@@ -138,27 +140,20 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                 guard !hasActivePalette, composerStore.canSubmit, !chatSession.isTurnInFlight else {
                     return .ignored
                 }
-                submitCurrentDraft()
+                composerStore.submitCurrentDraft(to: chatSession)
                 return .handled
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-
-    private func submitCurrentDraft() {
-        guard !chatSession.isTurnInFlight,
-              let submission = composerStore.consumeSubmission(actorTag: chatSession.selectedActorTag) else {
-            return
-        }
-        Task {
-            await chatSession.submitTurn(submission)
-        }
-    }
 }
 
 package extension PromptComposerWidget where LeadingControlAccessory == EmptyView {
-    init(onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil) {
-        self.init(onPermissionModeSelected: onPermissionModeSelected) {
+    init(
+        showsControlBar: Bool = true,
+        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil
+    ) {
+        self.init(showsControlBar: showsControlBar, onPermissionModeSelected: onPermissionModeSelected) {
             EmptyView()
         }
     }
