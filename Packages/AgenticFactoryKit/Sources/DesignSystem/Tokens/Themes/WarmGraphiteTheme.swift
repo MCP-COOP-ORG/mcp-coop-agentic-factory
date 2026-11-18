@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Tokens/Themes/WarmGraphiteTheme.swift
-// ROLE: Пресет тёмной графитовой палитры оформления окна MCP COOP (#3A6279 + math_dark.svg).
+// ROLE: Пресет тёмной графитовой палитры оформления окна MCP COOP (#272822 + math_dark.svg).
 // BOUNDARIES: Содержит исключительно цветовые константы тёмной темы без логики отображения.
 // CONTEXT: Тёмный пресет ThemePalette.warmGraphite для SystemAppearanceObserver и компонентов DesignSystem.
 
@@ -9,7 +9,7 @@ package extension ThemePalette {
     private enum WarmGraphiteTokens {
         static let id = "warmGraphite"
 
-        static let surfaceWindowHex: UInt32 = 0x3A6279
+        static let surfaceWindowHex: UInt32 = 0x272822
         static let surfaceContentHex: UInt32 = 0x272824
         static let surfaceElevatedHex: UInt32 = 0x30322C
         static let surfaceInputHex: UInt32 = 0x1E1F1C
@@ -35,7 +35,7 @@ package extension ThemePalette {
         static let statusErrorHex: UInt32 = 0xF2645C
     }
 
-    /// Тёмная графитовая тема по умолчанию (`#3A6279` + `MathBackgroundPatternDark`).
+    /// Тёмная графитовая тема по умолчанию (`#272822` + `MathBackgroundPatternDark`).
     static let warmGraphite = ThemePalette(
         id: WarmGraphiteTokens.id,
         colorScheme: .dark,

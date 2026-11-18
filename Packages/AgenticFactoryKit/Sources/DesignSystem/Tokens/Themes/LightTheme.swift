@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Tokens/Themes/LightTheme.swift
-// ROLE: Пресет светлой палитры оформления окна MCP COOP (#F3EEE7 + math_light.svg).
+// ROLE: Пресет светлой палитры оформления окна MCP COOP (#F5F5F5 + math_light.svg).
 // BOUNDARIES: Содержит исключительно цветовые константы светлой темы без логики отображения.
 // CONTEXT: Светлый пресет ThemePalette.light для SystemAppearanceObserver и компонентов DesignSystem.
 
@@ -9,7 +9,7 @@ package extension ThemePalette {
     private enum LightTokens {
         static let id = "light"
 
-        static let surfaceWindowHex: UInt32 = 0xF3EEE7
+        static let surfaceWindowHex: UInt32 = 0xF5F5F5
         static let surfaceContentHex: UInt32 = 0xFFFFFF
         static let surfaceElevatedHex: UInt32 = 0xF8F5F0
         static let surfaceInputHex: UInt32 = 0xF3EFE8
@@ -36,7 +36,7 @@ package extension ThemePalette {
         static let statusErrorHex: UInt32 = 0xD63630
     }
 
-    /// Светлая тема по умолчанию (`#F3EEE7` + `MathBackgroundPatternLight`).
+    /// Светлая тема по умолчанию (`#F5F5F5` + `MathBackgroundPatternLight`).
     static let light = ThemePalette(
         id: LightTokens.id,
         colorScheme: .light,
