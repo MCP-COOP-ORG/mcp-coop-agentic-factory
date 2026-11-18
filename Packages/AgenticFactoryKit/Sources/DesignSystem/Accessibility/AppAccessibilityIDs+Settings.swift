@@ -48,6 +48,15 @@ package extension AppAccessibilityIDs {
         package static let mcpSecretField = scopedID("settings", "mcpSecretField")
         package static let mcpSaveButton = scopedID("settings", "mcpSaveButton")
 
+        package static let projectSettingsModal = scopedID("settings", "projectSettingsModal")
+        package static let projectTrustToggle = scopedID("settings", "projectTrustToggle")
+        package static let projectAllowedDomainField = scopedID("settings", "projectAllowedDomainField")
+        package static let projectAddAllowedDomainButton = scopedID("settings", "projectAddAllowedDomainButton")
+
+        package static func projectRemoveAllowedDomainButton(_ domain: String) -> String {
+            scopedID("settings", "projectRemoveAllowedDomain", item: domain)
+        }
+
         package static func ideOption(_ id: String) -> String {
             scopedID("settings", "ideOption", item: id)
         }

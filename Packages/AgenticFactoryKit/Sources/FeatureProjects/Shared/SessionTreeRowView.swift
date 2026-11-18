@@ -1,257 +1,312 @@
 // ABOUTME: FeatureProjects/Shared/SessionTreeRowView.swift
-// ROLE: Reusable session row with inline rename, pin, archive, read state, and project promotion.
-// BOUNDARIES: Pure SwiftUI row over DSTreeRow; delegates all mutations to ProjectsStore.
+// ROLE: Компактная однострочная строка разговора без leading-иконки, с белым активным выделением и контекстным меню.
+// BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без импортов AppKit, Engine* или DSTreeRow.
 // CONTEXT: Модуль FeatureProjects (Shared) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
-import PresentationState
+package import PresentationState
 import SwiftUI
 
+/// Компактная строка сессии: вложенное выравнивание без иконки, точка непрочитанного, белое выделение активного чата.
 struct SessionTreeRowView: View {
-
-    private enum Constants {
-        static let justNowThresholdSeconds: TimeInterval = 60
-    }
-
-    let manifest: AgentSessionManifest
-    let indentLevel: Int
-    let showPromoteAction: Bool
-
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
+    let session: AgentSessionManifest
+    let projectName: String?
+    let leadingIndent: CGFloat
+    let showsLeadingIcon: Bool
+
+    @State private var isHovered = false
     @State private var isRenaming = false
     @State private var draftTitle = ""
-    @State private var isPromotePopoverPresented = false
+    @FocusState private var isRenameFieldFocused: Bool
+
+    init(
+        session: AgentSessionManifest,
+        projectName: String? = nil,
+        leadingIndent: CGFloat = SidebarRowMetrics.nestedIndent,
+        showsLeadingIcon: Bool = false
+    ) {
+        self.session = session
+        self.projectName = projectName
+        self.leadingIndent = leadingIndent
+        self.showsLeadingIcon = showsLeadingIcon
+    }
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
     }
 
     private var isSelected: Bool {
-        projectsStore.selectedSessionID == manifest.sessionID
+        projectsStore.selectedSessionID == session.sessionID
     }
 
     var body: some View {
-        if isRenaming {
-            renameRow
-        } else {
-            displayRow
-        }
-    }
-
-    private var renameRow: some View {
         HStack(spacing: DSSpacing.xs) {
-            DSTextField(
-                placeholder: AppStrings.Projects.conversationRename(manager: languageManager),
-                text: $draftTitle,
-                accessibilityID: AppAccessibilityIDs.Projects.sessionRenameField(manifest.sessionID),
-                onSubmit: {
-                    commitRename()
-                }
-            )
-            DSIconButton(
-                systemImage: AppSymbols.close,
-                tooltip: AppStrings.Projects.searchClearTooltip(manager: languageManager),
-                variant: .ghost,
-                size: .compact
-            ) {
-                isRenaming = false
+            if isRenaming {
+                renameField
+            } else {
+                selectionButton
+                trailingAccessory
+                    .animation(DSAnimation.hover, value: isHovered)
             }
         }
-        .padding(.leading, CGFloat(indentLevel) * DSControlMetrics.treeIndentStep + DSSpacing.sm)
+        .padding(.leading, leadingIndent)
         .padding(.trailing, DSSpacing.xs)
-        .padding(.vertical, DSSpacing.xxs)
-    }
-
-    private var displayRow: some View {
-        DSTreeRow(
-            title: manifest.title,
-            subtitle: formattedTimestamp(manifest.updatedAt),
-            systemImage: manifest.isPinned ? AppSymbols.pinFilled : AppSymbols.chatBubble,
-            indentLevel: indentLevel,
-            isSelected: isSelected,
-            badgeText: manifest.isUnread ? AppStrings.Projects.unreadBadge(manager: languageManager) : nil,
-            tone: manifest.isUnread ? .accent : .neutral,
-            accessibilityID: AppAccessibilityIDs.Projects.sessionRow(manifest.sessionID),
-            onSelect: {
-                projectsStore.selectSession(manifest.sessionID)
-                if manifest.isUnread {
-                    Task { await projectsStore.markSessionRead(id: manifest.sessionID, isUnread: false) }
-                }
-            }
-        ) {
-            HStack(spacing: DSSpacing.xxs) {
-                DSIconButton(
-                    systemImage: manifest.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
-                    tooltip: manifest.isPinned
-                        ? AppStrings.Projects.conversationUnpin(manager: languageManager)
-                        : AppStrings.Projects.conversationPin(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    isActive: manifest.isPinned,
-                    accessibilityID: AppAccessibilityIDs.Projects.sessionPinButton(manifest.sessionID)
-                ) {
-                    Task {
-                        await projectsStore.setSessionPinned(
-                            id: manifest.sessionID,
-                            isPinned: !manifest.isPinned
-                        )
-                    }
-                }
-
-                if showPromoteAction && !projectsStore.projects.isEmpty {
-                    DSIconButton(
-                        systemImage: AppSymbols.promote,
-                        tooltip: AppStrings.Projects.conversationMoveToProject(manager: languageManager),
-                        variant: .ghost,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.Projects.sessionMoveToProjectButton(manifest.sessionID)
-                    ) {
-                        isPromotePopoverPresented = true
-                    }
-                    .popover(isPresented: $isPromotePopoverPresented, arrowEdge: .trailing) {
-                        promotePopoverContent
-                    }
-                }
+        .frame(height: DSControlMetrics.compactHeight)
+        .contentShape(.rect(cornerRadius: DSRadius.sm))
+        .onHover { hovering in
+            withAnimation(DSAnimation.hover) {
+                isHovered = hovering
             }
         }
         .contextMenu {
-            sessionContextMenu
+            contextMenuItems
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AppAccessibilityIDs.Projects.sessionRow(session.sessionID))
     }
 
-    private var promotePopoverContent: some View {
-        DSPopoverContainer {
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                Text(AppStrings.Projects.conversationMoveToProject(manager: languageManager))
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textSecondary)
-                    .padding(.horizontal, DSSpacing.xs)
-
-                ForEach(projectsStore.projects) { project in
-                    DSPopoverOptionRow(
-                        title: project.name,
-                        subtitle: project.rootDirectoryPath,
-                        systemImage: AppSymbols.folder,
-                        accessibilityID: AppAccessibilityIDs.Projects.promoteProjectOption(project.id)
-                    ) {
-                        isPromotePopoverPresented = false
-                        Task {
-                            await projectsStore.promoteScratchToProject(
-                                sessionID: manifest.sessionID,
-                                projectID: project.id
-                            )
-                        }
-                    }
+    private var selectionButton: some View {
+        Button {
+            projectsStore.selectSession(session.sessionID)
+            if session.isUnread {
+                Task { await projectsStore.markSessionReadIfNeeded(id: session.sessionID) }
+            }
+        } label: {
+            HStack(spacing: DSSpacing.sm) {
+                if showsLeadingIcon {
+                    Image(systemName: AppSymbols.chatBubble)
+                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                        .foregroundStyle(isSelected ? theme.tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
                 }
+
+                if session.isUnread {
+                    Circle()
+                        .fill(theme.statusInfo)
+                        .frame(width: SidebarRowMetrics.unreadDotSize, height: SidebarRowMetrics.unreadDotSize)
+                }
+
+                Text(session.title)
+                    .font(isSelected ? DSTypography.bodyMedium : DSTypography.body)
+                    .foregroundStyle(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help(session.title)
+    }
+
+    private var renameField: some View {
+        TextField("", text: $draftTitle)
+            .textFieldStyle(.plain)
+            .font(DSTypography.callout)
+            .foregroundStyle(theme.textPrimary)
+            .focused($isRenameFieldFocused)
+            .padding(.horizontal, DSSpacing.xs)
+            .padding(.vertical, DSSpacing.xxs)
+            .background(
+                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                    .fill(theme.surfaceInput)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                    .stroke(theme.accentPrimary, lineWidth: DSStroke.subtle)
+            )
+            .onAppear {
+                isRenameFieldFocused = true
+            }
+            .onSubmit {
+                commitRename()
+            }
+            .onExitCommand {
+                cancelRename()
+            }
+            .accessibilityIdentifier(AppAccessibilityIDs.Projects.sessionRenameField(session.sessionID))
+    }
+
+    @ViewBuilder
+    private var trailingAccessory: some View {
+        if isHovered {
+            HStack(spacing: DSSpacing.xxs) {
+                DSIconMenuButton(
+                    systemImage: AppSymbols.gripDots,
+                    tooltip: AppStrings.Projects.conversationMoreActionsTooltip(manager: languageManager),
+                    variant: .chromeless,
+                    iconSize: DSControlMetrics.barIconSize
+                ) {
+                    contextMenuItems
+                }
+
+                DSIconButton(
+                    systemImage: session.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
+                    tooltip: session.isPinned
+                        ? AppStrings.Projects.conversationUnpin(manager: languageManager)
+                        : AppStrings.Projects.conversationPin(manager: languageManager),
+                    variant: .chromeless,
+                    iconSize: DSControlMetrics.barIconSize,
+                    isActive: session.isPinned,
+                    accessibilityID: AppAccessibilityIDs.Projects.sessionPinButton(session.sessionID)
+                ) {
+                    Task { await projectsStore.setSessionPinned(id: session.sessionID, isPinned: !session.isPinned) }
+                }
+
+                DSIconButton(
+                    systemImage: session.isArchived ? AppSymbols.unarchive : AppSymbols.archive,
+                    tooltip: session.isArchived
+                        ? AppStrings.Projects.conversationUnarchive(manager: languageManager)
+                        : AppStrings.Projects.conversationArchive(manager: languageManager),
+                    variant: .chromeless,
+                    iconSize: DSControlMetrics.barIconSize,
+                    accessibilityID: AppAccessibilityIDs.Projects.sessionArchiveButton(session.sessionID)
+                ) {
+                    Task { await projectsStore.setSessionArchived(id: session.sessionID, isArchived: !session.isArchived) }
+                }
+            }
+        } else {
+            HStack(spacing: DSSpacing.xs) {
+                if session.isPinned {
+                    Image(systemName: AppSymbols.pinFilled)
+                        .font(DSTypography.microBadge)
+                        .foregroundStyle(theme.textMuted)
+                        .rotationEffect(.degrees(SidebarRowMetrics.pinBadgeAngle))
+                }
+                Text(relativeTimestampLabel(for: session.updatedAt))
+                    .font(DSTypography.monoMicro)
+                    .foregroundStyle(theme.textMuted)
             }
         }
     }
 
     @ViewBuilder
-    private var sessionContextMenu: some View {
+    private var contextMenuItems: some View {
         Button {
-            draftTitle = manifest.title
-            isRenaming = true
+            beginRename()
         } label: {
-            Label(
-                AppStrings.Projects.conversationRename(manager: languageManager),
-                systemImage: AppSymbols.pencil
-            )
+            Label(AppStrings.Projects.conversationRename(manager: languageManager), systemImage: AppSymbols.pencil)
         }
 
         Button {
-            Task {
-                await projectsStore.setSessionPinned(
-                    id: manifest.sessionID,
-                    isPinned: !manifest.isPinned
-                )
-            }
+            Task { await projectsStore.setSessionPinned(id: session.sessionID, isPinned: !session.isPinned) }
         } label: {
             Label(
-                manifest.isPinned
+                session.isPinned
                     ? AppStrings.Projects.conversationUnpin(manager: languageManager)
                     : AppStrings.Projects.conversationPin(manager: languageManager),
-                systemImage: manifest.isPinned ? AppSymbols.pinFilled : AppSymbols.pin
+                systemImage: session.isPinned ? AppSymbols.pinFilled : AppSymbols.pin
             )
         }
 
         Button {
-            Task {
-                await projectsStore.markSessionRead(
-                    id: manifest.sessionID,
-                    isUnread: !manifest.isUnread
-                )
-            }
+            Task { await projectsStore.markSessionRead(id: session.sessionID, isUnread: !session.isUnread) }
         } label: {
             Label(
-                manifest.isUnread
+                session.isUnread
                     ? AppStrings.Projects.conversationMarkRead(manager: languageManager)
                     : AppStrings.Projects.conversationMarkUnread(manager: languageManager),
-                systemImage: manifest.isUnread ? AppSymbols.markRead : AppSymbols.markUnread
+                systemImage: session.isUnread ? AppSymbols.markRead : AppSymbols.markUnread
             )
         }
 
-        Button {
-            Task {
-                await projectsStore.setSessionArchived(
-                    id: manifest.sessionID,
-                    isArchived: !manifest.isArchived
-                )
+        Menu {
+            Button {
+                projectsStore.copyToPasteboard(session.title)
+            } label: {
+                Text(AppStrings.Projects.conversationCopyName(manager: languageManager))
+            }
+
+            Button {
+                projectsStore.copyToPasteboard(session.sessionID.uuidString)
+            } label: {
+                Text(AppStrings.Projects.conversationCopyID(manager: languageManager))
+            }
+
+            if let projectName {
+                Button {
+                    projectsStore.copyToPasteboard(projectName)
+                } label: {
+                    Text(AppStrings.Projects.conversationCopyProjectName(manager: languageManager))
+                }
             }
         } label: {
-            Label(
-                manifest.isArchived
-                    ? AppStrings.Projects.conversationUnarchive(manager: languageManager)
-                    : AppStrings.Projects.conversationArchive(manager: languageManager),
-                systemImage: manifest.isArchived ? AppSymbols.unarchive : AppSymbols.archive
-            )
+            Label(AppStrings.Projects.conversationCopyMenu(manager: languageManager), systemImage: AppSymbols.copy)
+        }
+
+        if session.projectID == nil && !projectsStore.projects.isEmpty {
+            Menu {
+                ForEach(projectsStore.projects) { project in
+                    Button(project.name) {
+                        Task {
+                            await projectsStore.promoteScratchToProject(
+                                sessionID: session.sessionID,
+                                projectID: project.id
+                            )
+                        }
+                    }
+                    .accessibilityIdentifier(AppAccessibilityIDs.Projects.promoteProjectOption(project.id))
+                }
+            } label: {
+                Label(AppStrings.Projects.conversationMoveToProject(manager: languageManager), systemImage: AppSymbols.promote)
+            }
+            .accessibilityIdentifier(AppAccessibilityIDs.Projects.sessionMoveToProjectButton(session.sessionID))
         }
 
         Divider()
 
-        Button(role: .destructive) {
-            Task { await projectsStore.deleteSession(id: manifest.sessionID) }
+        Button {
+            Task { await projectsStore.setSessionArchived(id: session.sessionID, isArchived: !session.isArchived) }
         } label: {
             Label(
-                AppStrings.Projects.conversationDelete(manager: languageManager),
-                systemImage: AppSymbols.trash
+                session.isArchived
+                    ? AppStrings.Projects.conversationUnarchive(manager: languageManager)
+                    : AppStrings.Projects.conversationArchive(manager: languageManager),
+                systemImage: session.isArchived ? AppSymbols.unarchive : AppSymbols.archive
             )
         }
+
+        Button(role: .destructive) {
+            Task { await projectsStore.deleteSession(id: session.sessionID) }
+        } label: {
+            Label(AppStrings.Projects.conversationDelete(manager: languageManager), systemImage: AppSymbols.trash)
+        }
+        .accessibilityIdentifier(AppAccessibilityIDs.Projects.sessionDeleteButton(session.sessionID))
+    }
+
+    private func beginRename() {
+        draftTitle = session.title
+        isRenaming = true
     }
 
     private func commitRename() {
-        let trimmed = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = draftTitle
         isRenaming = false
-        guard !trimmed.isEmpty, trimmed != manifest.title else { return }
-        Task {
-            await projectsStore.renameSession(id: manifest.sessionID, newTitle: trimmed)
-        }
+        Task { await projectsStore.renameSession(id: session.sessionID, newTitle: candidate) }
     }
 
-    private func formattedTimestamp(_ date: Date) -> String {
-        if abs(Date().timeIntervalSince(date)) < Constants.justNowThresholdSeconds {
+    private func cancelRename() {
+        isRenaming = false
+        draftTitle = session.title
+    }
+
+    private func relativeTimestampLabel(for date: Date) -> String {
+        let elapsed = max(0, Int(Date().timeIntervalSince(date)))
+        if elapsed < 60 {
             return AppStrings.Projects.timeNow(manager: languageManager)
         }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        formatter.locale = languageManager.activeLocale
-        return formatter.localizedString(for: date, relativeTo: Date())
-    }
-}
-
-#Preview("Session Row") {
-    let store = ProjectsStore.previewMock()
-    VStack(spacing: DSSpacing.xs) {
-        if let first = store.sessions.first {
-            SessionTreeRowView(manifest: first, indentLevel: 0, showPromoteAction: true)
+        if elapsed < 3_600 {
+            return "\(elapsed / 60)m"
         }
+        if elapsed < 86_400 {
+            return "\(elapsed / 3_600)h"
+        }
+        return "\(elapsed / 86_400)d"
     }
-    .environment(store)
-    .environment(LanguageManager.shared)
-    .padding()
-    .frame(width: 280)
 }

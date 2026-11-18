@@ -21,7 +21,14 @@ package extension AppStrings {
             static let projectDelete = "sidebar.project.delete"
             static let projectCopyName = "sidebar.project.copyName"
             static let projectCopyPath = "sidebar.project.copyPath"
+            static let projectSettings = "sidebar.project.settings"
+            static let projectRevealInFinder = "sidebar.project.revealInFinder"
             static let projectTrustToggle = "settings.project.trustToggleTitle"
+            static let filterTooltip = "sidebar.filter.tooltip"
+            static let filterSortRecent = "sidebar.filter.sortRecent"
+            static let filterSortName = "sidebar.filter.sortName"
+            static let filterHideArchived = "sidebar.filter.hideArchived"
+            static let filterShowArchived = "sidebar.filter.showArchived"
             static let conversationMoreActionsTooltip = "sidebar.conversation.moreActionsTooltip"
             static let conversationRename = "sidebar.conversation.rename"
             static let conversationPin = "sidebar.conversation.pin"
@@ -30,6 +37,10 @@ package extension AppStrings {
             static let conversationUnarchive = "sidebar.conversation.unarchive"
             static let conversationMarkRead = "sidebar.conversation.markRead"
             static let conversationMarkUnread = "sidebar.conversation.markUnread"
+            static let conversationCopyMenu = "sidebar.conversation.copyMenu"
+            static let conversationCopyName = "sidebar.conversation.copyName"
+            static let conversationCopyID = "sidebar.conversation.copyID"
+            static let conversationCopyProjectName = "sidebar.conversation.copyProjectName"
             static let conversationMoveToProject = "sidebar.conversation.moveToProjectMenu"
             static let conversationDelete = "sidebar.conversation.delete"
             static let timeNow = "sidebar.time.now"
@@ -193,6 +204,50 @@ package extension AppStrings {
 
         package static func errorBannerTitle(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("sidebar.error.title", default: "Catalog Error", manager: manager)
+        }
+
+        package static func filterTooltip(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.filterTooltip, default: "Sort & Filter", manager: manager)
+        }
+
+        package static func filterSortRecent(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.filterSortRecent, default: "Sort: Recent", manager: manager)
+        }
+
+        package static func filterSortName(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.filterSortName, default: "Sort: Name", manager: manager)
+        }
+
+        package static func filterHideArchived(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.filterHideArchived, default: "Hide Archived", manager: manager)
+        }
+
+        package static func filterShowArchived(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.filterShowArchived, default: "Show Archived", manager: manager)
+        }
+
+        package static func projectSettings(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettings, default: "Project Settings…", manager: manager)
+        }
+
+        package static func projectRevealInFinder(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectRevealInFinder, default: "Reveal in Finder", manager: manager)
+        }
+
+        package static func conversationCopyMenu(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.conversationCopyMenu, default: "Copy", manager: manager)
+        }
+
+        package static func conversationCopyName(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.conversationCopyName, default: "Copy Name", manager: manager)
+        }
+
+        package static func conversationCopyID(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.conversationCopyID, default: "Copy ID", manager: manager)
+        }
+
+        package static func conversationCopyProjectName(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.conversationCopyProjectName, default: "Copy Project Name", manager: manager)
         }
     }
 }

@@ -56,6 +56,8 @@ relations:
     target: "[[mod-presentation-state]]"
   - type: "USES"
     target: "[[mod-system-harness]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-sidebar-projects-and-conversations]]"
 ---
 # App Composition
 

@@ -1,201 +1,104 @@
 // ABOUTME: FeatureProjects/Projects/ProjectsFolderTreeView.swift
-// ROLE: Two-level project folder tree with local search filtering and recent-first sorting.
-// BOUNDARIES: Pure SwiftUI view delegating mutations to ProjectsStore via @Environment.
+// ROLE: Компактное дерево проектов с однопроектным аккордеоном и авто-раскрытием при поиске.
+// BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без боковых отступов и импортов Engine*.
 // CONTEXT: Модуль FeatureProjects (Projects) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
-import PresentationState
+package import PresentationState
 import SwiftUI
 
+/// Компактный список проектов с вложенными разговорами и сохраняемыми архивами.
 struct ProjectsFolderTreeView: View {
-
-    let searchQuery: String
-
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
-
-    @State private var expandedArchivedProjectIDs: Set<UUID> = []
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
     }
 
-    private var sortedFilteredProjects: [ProjectResourceConfig] {
-        projectsStore.sortedProjects(matching: searchQuery)
-    }
-
     var body: some View {
-        let projects = sortedFilteredProjects
+        let projects = projectsStore.filteredProjects
+
         if projects.isEmpty {
-            emptyStateView
+            DSEmptyState(
+                systemImage: AppSymbols.folder,
+                title: AppStrings.Projects.emptyProjectsTitle(manager: languageManager),
+                subtitle: AppStrings.Projects.emptyProjectsSubtitle(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Projects.emptyState
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.top, DSSpacing.xl)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    ForEach(projects) { project in
-                        projectSection(for: project)
-                    }
+            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                ForEach(projects) { project in
+                    projectSection(project)
                 }
-                .padding(.horizontal, DSSpacing.xs)
-                .padding(.vertical, DSSpacing.sm)
             }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .animation(DSAnimation.listReorder, value: projects.map(\.id))
+            .animation(DSAnimation.panelSpring, value: projectsStore.activeProjectID)
+            .animation(DSAnimation.panelSpring, value: projectsStore.expandedProjectID)
+            .animation(DSAnimation.panelSpring, value: projectsStore.expandedArchivedProjectIDs)
         }
     }
 
-    private var emptyStateView: some View {
-        DSEmptyState(
-            systemImage: AppSymbols.folder,
-            title: AppStrings.Projects.emptyProjectsTitle(manager: languageManager),
-            subtitle: AppStrings.Projects.emptyProjectsSubtitle(manager: languageManager),
-            actionTitle: AppStrings.Projects.newProjectTooltip(manager: languageManager),
-            onAction: {
-                Task { await projectsStore.pickAndAddProject() }
-            },
-            accessibilityID: AppAccessibilityIDs.Projects.emptyState
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
+    private func projectSection(_ project: ProjectResourceConfig) -> some View {
+        let isExpanded = projectsStore.isProjectExpanded(project.id)
+        let isActiveProject = projectsStore.activeProjectID == project.id
+        let activeSessions = projectsStore.activeSessions(forProjectID: project.id)
+        let archivedSessions = projectsStore.archivedSessions(forProjectID: project.id)
+        let showsArchivedGroup = !archivedSessions.isEmpty
+            && (projectsStore.showArchived || projectsStore.isSearchActive)
 
-    @ViewBuilder
-    private func projectSection(for project: ProjectResourceConfig) -> some View {
-        let isExpanded = projectsStore.expandedProjectIDs.contains(project.id)
-        let activeSessions = filteredSessions(for: project.id, isArchived: false)
-        let archivedSessions = filteredSessions(for: project.id, isArchived: true)
-
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            DSTreeRow(
-                title: project.name,
-                subtitle: project.rootDirectoryPath,
-                systemImage: AppSymbols.folder,
-                indentLevel: 0,
-                isExpandable: true,
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            CompactProjectRowView(
+                project: project,
                 isExpanded: isExpanded,
-                badgeText: project.isTrusted ? nil : AppStrings.Projects.untrustedBadge(manager: languageManager),
-                tone: project.isTrusted ? .neutral : .warning,
-                accessibilityID: AppAccessibilityIDs.Projects.projectRow(project.id),
-                onToggleExpand: {
-                    projectsStore.toggleProjectExpansion(project.id)
-                },
-                onSelect: {
-                    projectsStore.toggleProjectExpansion(project.id)
-                }
-            ) {
-                HStack(spacing: DSSpacing.xxs) {
-                    DSIconButton(
-                        systemImage: AppSymbols.plus,
-                        tooltip: AppStrings.Projects.projectNewConversationTooltip(manager: languageManager),
-                        variant: .ghost,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.Projects.projectAddSessionButton(project.id)
-                    ) {
-                        Task { _ = await projectsStore.createProjectSession(projectID: project.id) }
-                    }
-
-                    Menu {
-                        Button {
-                            Task {
-                                await projectsStore.setProjectTrusted(
-                                    id: project.id,
-                                    isTrusted: !project.isTrusted
-                                )
-                            }
-                        } label: {
-                            Label(
-                                AppStrings.Projects.projectTrustToggle(manager: languageManager),
-                                systemImage: AppSymbols.trustToggle
-                            )
-                        }
-
-                        Divider()
-
-                        Button(role: .destructive) {
-                            Task { await projectsStore.removeProject(id: project.id) }
-                        } label: {
-                            Label(
-                                AppStrings.Projects.projectDelete(manager: languageManager),
-                                systemImage: AppSymbols.trash
-                            )
-                        }
-                    } label: {
-                        Image(systemName: AppSymbols.gripDots)
-                            .font(DSTypography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                            .frame(width: DSControlMetrics.iconSlot, height: DSControlMetrics.iconSlot)
-                            .contentShape(.rect)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .optionalHelp(AppStrings.Projects.projectMoreActionsTooltip(manager: languageManager))
-                    .optionalAccessibilityIdentifier(AppAccessibilityIDs.Projects.projectActionsButton(project.id))
-                }
-            }
+                isActiveProject: isActiveProject
+            )
 
             if isExpanded {
-                if activeSessions.isEmpty && archivedSessions.isEmpty {
-                    Text(AppStrings.Projects.emptyConversations(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
-                        .padding(.leading, DSSpacing.xxxl)
-                        .padding(.vertical, DSSpacing.xs)
-                } else {
-                    ForEach(activeSessions) { session in
-                        SessionTreeRowView(
-                            manifest: session,
-                            indentLevel: 1,
-                            showPromoteAction: false
-                        )
-                    }
+                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                    if activeSessions.isEmpty && !showsArchivedGroup {
+                        Text(AppStrings.Projects.emptyConversations(manager: languageManager))
+                            .font(DSTypography.caption)
+                            .foregroundStyle(theme.textMuted)
+                            .padding(.leading, SidebarRowMetrics.emptyNestedIndent)
+                            .padding(.vertical, DSSpacing.xxs)
+                    } else {
+                        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                            ForEach(activeSessions) { session in
+                                SessionTreeRowView(
+                                    session: session,
+                                    projectName: project.name,
+                                    leadingIndent: SidebarRowMetrics.nestedIndent
+                                )
+                            }
+                        }
+                        .animation(DSAnimation.listReorder, value: activeSessions.map(\.sessionID))
 
-                    if !archivedSessions.isEmpty {
-                        archivedProjectGroup(projectID: project.id, sessions: archivedSessions)
+                        if showsArchivedGroup {
+                            ArchivedSessionsDisclosureSection(
+                                sessions: archivedSessions,
+                                projectName: project.name,
+                                isExpanded: projectsStore.isProjectArchivedExpanded(project.id),
+                                headerLeadingPadding: SidebarRowMetrics.nestedIndent,
+                                rowLeadingIndent: SidebarRowMetrics.archivedRowIndent,
+                                showsLeadingIcon: false,
+                                toggleAccessibilityID: AppAccessibilityIDs.Projects.projectArchivedToggle(project.id)
+                            ) {
+                                withAnimation(DSAnimation.panelSpring) {
+                                    projectsStore.toggleProjectArchivedExpansion(project.id)
+                                }
+                            }
+                        }
                     }
                 }
+                .clipped()
+                .transition(.opacity.combined(with: .scale(scale: SidebarRowMetrics.collapseScale, anchor: .top)))
             }
         }
-    }
-
-    @ViewBuilder
-    private func archivedProjectGroup(projectID: UUID, sessions: [AgentSessionManifest]) -> some View {
-        let isArchivedExpanded = expandedArchivedProjectIDs.contains(projectID)
-        DSTreeRow(
-            title: AppStrings.Projects.archivedFolderTitle(manager: languageManager),
-            systemImage: AppSymbols.archive,
-            indentLevel: 1,
-            isExpandable: true,
-            isExpanded: isArchivedExpanded,
-            badgeText: "\(sessions.count)",
-            tone: .neutral,
-            accessibilityID: AppAccessibilityIDs.Projects.projectArchivedToggle(projectID),
-            onToggleExpand: {
-                toggleArchivedGroup(projectID)
-            },
-            onSelect: {
-                toggleArchivedGroup(projectID)
-            }
-        )
-
-        if isArchivedExpanded {
-            ForEach(sessions) { session in
-                SessionTreeRowView(
-                    manifest: session,
-                    indentLevel: 2,
-                    showPromoteAction: false
-                )
-            }
-        }
-    }
-
-    private func toggleArchivedGroup(_ projectID: UUID) {
-        if expandedArchivedProjectIDs.contains(projectID) {
-            expandedArchivedProjectIDs.remove(projectID)
-        } else {
-            expandedArchivedProjectIDs.insert(projectID)
-        }
-    }
-
-    private func filteredSessions(for projectID: UUID, isArchived: Bool) -> [AgentSessionManifest] {
-        projectsStore.sortedProjectSessions(for: projectID, isArchived: isArchived, matching: searchQuery)
     }
 }

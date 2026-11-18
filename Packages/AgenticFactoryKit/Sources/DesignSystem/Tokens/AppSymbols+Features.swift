@@ -15,6 +15,9 @@ nonisolated package extension AppSymbols {
     static let copy = "doc.on.doc"
 
     // Проекты и сессии
+    static let newConversation = "plus.bubble"
+    static let newFolder = "folder.badge.plus"
+    static let revealInFinder = "arrow.up.forward.square"
     static let archive = "archivebox"
     static let unarchive = "tray.and.arrow.up"
     static let pencil = "pencil"
@@ -60,6 +63,7 @@ nonisolated package extension AppSymbols {
         send, microphone, stop, terminal, chatBubble, sparkles,
         gitBranch, gitWorktree, undo, openExternalApp,
         paperclip, photo, globe, wrench, wandAndStars, copy,
+        newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
         refresh, contextGraph, hook, telemetryChart, telemetryGauge,
         artifactsEmpty, actorFilter, logsEmpty,

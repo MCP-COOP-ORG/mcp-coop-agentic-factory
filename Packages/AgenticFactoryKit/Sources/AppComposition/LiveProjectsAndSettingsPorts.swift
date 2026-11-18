@@ -172,13 +172,19 @@ package enum LiveProjectsAndSettingsPorts {
                     throw LiveCompositionError.projectNotFound(projectID)
                 }
                 let manifest = try await services.catalogService.createProjectSession(for: project)
-                await services.activateSessionInKernel(manifest)
+                await services.activateSessionInKernel(
+                    manifest,
+                    autoCleanPreviousEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions
+                )
                 services.profileStore.lastActiveSessionID = manifest.sessionID
                 return manifest
             },
             createScratchSession: {
                 let manifest = try await services.catalogService.createScratchSession()
-                await services.activateSessionInKernel(manifest)
+                await services.activateSessionInKernel(
+                    manifest,
+                    autoCleanPreviousEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions
+                )
                 services.profileStore.lastActiveSessionID = manifest.sessionID
                 return manifest
             },
@@ -192,7 +198,6 @@ package enum LiveProjectsAndSettingsPorts {
             setSessionPinned: { sessionID, isPinned in
                 try await mutateManifest(services: services, sessionID: sessionID) { manifest in
                     manifest.isPinned = isPinned
-                    manifest.updatedAt = Date()
                 }
             },
             setSessionArchived: { sessionID, isArchived in
@@ -237,6 +242,34 @@ package enum LiveProjectsAndSettingsPorts {
                     throw LiveCompositionError.sessionNotFound(sessionID)
                 }
                 return promoted
+            },
+            revealProjectInFinder: { rootDirectoryPath in
+                services.workspaceSystem.revealInFinder(
+                    url: URL(fileURLWithPath: rootDirectoryPath, isDirectory: true)
+                )
+            },
+            copyToPasteboard: { text in
+                services.workspaceSystem.copyToPasteboard(text)
+            },
+            addProjectAllowedDomain: { projectID, domain in
+                guard let updated = try await addAllowedDomainOffMainActor(
+                    catalogService: services.catalogService,
+                    projectID: projectID,
+                    domain: domain
+                ) else {
+                    throw LiveCompositionError.projectNotFound(projectID)
+                }
+                return updated
+            },
+            removeProjectAllowedDomain: { projectID, domain in
+                guard let updated = try await removeAllowedDomainOffMainActor(
+                    catalogService: services.catalogService,
+                    projectID: projectID,
+                    domain: domain
+                ) else {
+                    throw LiveCompositionError.projectNotFound(projectID)
+                }
+                return updated
             }
         )
     }
@@ -320,5 +353,23 @@ package enum LiveProjectsAndSettingsPorts {
         let projects = try catalogService.loadAllProjects()
         let sessions = try await catalogService.loadAllSessionManifests()
         return (projects, sessions)
+    }
+
+    @concurrent
+    private static func addAllowedDomainOffMainActor(
+        catalogService: SessionCatalogService,
+        projectID: UUID,
+        domain: String
+    ) async throws -> ProjectResourceConfig? {
+        try catalogService.addAllowedNetworkDomain(domain, projectID: projectID)
+    }
+
+    @concurrent
+    private static func removeAllowedDomainOffMainActor(
+        catalogService: SessionCatalogService,
+        projectID: UUID,
+        domain: String
+    ) async throws -> ProjectResourceConfig? {
+        try catalogService.removeAllowedNetworkDomain(domain, projectID: projectID)
     }
 }

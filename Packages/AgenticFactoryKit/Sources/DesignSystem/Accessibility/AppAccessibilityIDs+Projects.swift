@@ -10,6 +10,7 @@ package extension AppAccessibilityIDs {
         package static let root = scopedID("projects", "root")
         package static let addProjectButton = scopedID("projects", "addProjectButton")
         package static let newConversationButton = scopedID("projects", "newConversationButton")
+        package static let filterMenuButton = scopedID("projects", "filterMenuButton")
         package static let projectsSearchField = scopedID("projects", "projectsSearchField")
         package static let conversationsSearchField = scopedID("projects", "conversationsSearchField")
         package static let headerDivider = scopedID("projects", "headerDivider")
@@ -29,6 +30,14 @@ package extension AppAccessibilityIDs {
 
         package static func projectActionsButton(_ id: UUID) -> String {
             scopedID("projects", "projectActions", item: id.uuidString)
+        }
+
+        package static func projectSettingsButton(_ id: UUID) -> String {
+            scopedID("projects", "projectSettings", item: id.uuidString)
+        }
+
+        package static func projectRevealInFinderButton(_ id: UUID) -> String {
+            scopedID("projects", "projectRevealInFinder", item: id.uuidString)
         }
 
         package static func projectArchivedToggle(_ id: UUID) -> String {

@@ -42,6 +42,8 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
         initialSelection: ID,
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
+        innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
+        innerVerticalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
         @ViewBuilder content: @escaping (ID) -> Content
     ) {
         self.init(
@@ -50,6 +52,8 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
             barVisibility: .automatic,
+            innerHorizontalPadding: innerHorizontalPadding,
+            innerVerticalPadding: innerVerticalPadding,
             topBar: { _ in EmptyView() },
             bottomBar: { _ in EmptyView() },
             content: content
@@ -62,6 +66,8 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
         selection: Binding<ID>,
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
+        innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
+        innerVerticalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
         @ViewBuilder content: @escaping (ID) -> Content
     ) {
         self.init(
@@ -70,6 +76,8 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
             barVisibility: .automatic,
+            innerHorizontalPadding: innerHorizontalPadding,
+            innerVerticalPadding: innerVerticalPadding,
             topBar: { _ in EmptyView() },
             bottomBar: { _ in EmptyView() },
             content: content

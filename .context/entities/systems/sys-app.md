@@ -18,6 +18,8 @@ relations:
     target: "[[flow-hexagonal-bootstrap-and-event-projection]]"
   - type: "CONTAINS"
     target: "[[flow-context-progressive-retrieval]]"
+  - type: "CONTAINS"
+    target: "[[flow-sidebar-catalog-and-project-settings]]"
   - type: "USES"
     target: "[[sys-engine]]"
   - type: "USES"

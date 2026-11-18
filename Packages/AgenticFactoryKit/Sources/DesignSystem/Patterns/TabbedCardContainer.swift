@@ -96,6 +96,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
     private let tabPlacement: TabbedCardTabPlacement
     private let surfaceConfig: TabbedCardSurfaceConfig
     private let barVisibility: TabbedCardBarVisibility<ID>
+    private let innerHorizontalPadding: CGFloat
+    private let innerVerticalPadding: CGFloat
     private let topBar: (ID) -> TopBar
     private let bottomBar: (ID) -> BottomBar
     private let content: (ID) -> Content
@@ -111,6 +113,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         tabPlacement: TabbedCardTabPlacement,
         surfaceConfig: TabbedCardSurfaceConfig,
         barVisibility: TabbedCardBarVisibility<ID>,
+        innerHorizontalPadding: CGFloat,
+        innerVerticalPadding: CGFloat,
         topBar: @escaping (ID) -> TopBar,
         bottomBar: @escaping (ID) -> BottomBar,
         content: @escaping (ID) -> Content
@@ -121,6 +125,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         self.tabPlacement = tabPlacement
         self.surfaceConfig = surfaceConfig
         self.barVisibility = barVisibility
+        self.innerHorizontalPadding = innerHorizontalPadding
+        self.innerVerticalPadding = innerVerticalPadding
         self.topBar = topBar
         self.bottomBar = bottomBar
         self.content = content
@@ -133,6 +139,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
         barVisibility: TabbedCardBarVisibility<ID> = .automatic,
+        innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
+        innerVerticalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
         @ViewBuilder topBar: @escaping (ID) -> TopBar,
         @ViewBuilder bottomBar: @escaping (ID) -> BottomBar,
         @ViewBuilder content: @escaping (ID) -> Content
@@ -144,6 +152,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
             barVisibility: barVisibility,
+            innerHorizontalPadding: innerHorizontalPadding,
+            innerVerticalPadding: innerVerticalPadding,
             topBar: topBar,
             bottomBar: bottomBar,
             content: content
@@ -157,6 +167,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
         barVisibility: TabbedCardBarVisibility<ID> = .automatic,
+        innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
+        innerVerticalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
         @ViewBuilder topBar: @escaping (ID) -> TopBar,
         @ViewBuilder bottomBar: @escaping (ID) -> BottomBar,
         @ViewBuilder content: @escaping (ID) -> Content
@@ -168,6 +180,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
             barVisibility: barVisibility,
+            innerHorizontalPadding: innerHorizontalPadding,
+            innerVerticalPadding: innerVerticalPadding,
             topBar: topBar,
             bottomBar: bottomBar,
             content: content
@@ -188,7 +202,8 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
                 }
 
                 content(currentTab)
-                    .padding(TabbedCardMetrics.innerContentPadding)
+                    .padding(.horizontal, innerHorizontalPadding)
+                    .padding(.vertical, innerVerticalPadding)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(
                         TabbedCardInnerSurface(

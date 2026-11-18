@@ -250,7 +250,9 @@ struct MicroVMPoolAndBackendTests {
         #expect(firstController.startCount == 1)
 
         // Wait for automatic idle reclamation
-        try await Task.sleep(for: .milliseconds(240))
+        for _ in 0..<40 where await pool.warmInstanceCount() > 0 {
+            try await Task.sleep(for: .milliseconds(25))
+        }
         #expect(await pool.warmInstanceCount() == 0)
 
         // Re-warm and verify NotificationCenter termination signal shuts down immediately

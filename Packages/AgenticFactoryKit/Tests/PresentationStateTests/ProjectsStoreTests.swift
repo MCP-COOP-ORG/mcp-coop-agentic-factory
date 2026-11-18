@@ -24,7 +24,8 @@ struct ProjectsStoreTests {
         let store = ProjectsStore.previewMock()
 
         #expect(store.projects.count == 2)
-        #expect(store.pinnedSessions.map(\.sessionID) == [PresentationPreviewSeeds.projectSessionID])
+        // Во вкладке Conversations (pinnedSessions) отображаются только автономные Scratch-пины, а проектные пины остаются внутри своего проекта.
+        #expect(store.pinnedSessions.isEmpty)
         #expect(store.standaloneActiveSessions.map(\.sessionID) == [PresentationPreviewSeeds.scratchSessionID])
         #expect(store.archivedSessions.map(\.sessionID) == [PresentationPreviewSeeds.archivedSessionID])
         #expect(
@@ -33,11 +34,15 @@ struct ProjectsStoreTests {
         )
         #expect(store.activeSessions(forProjectID: PresentationPreviewSeeds.secondaryProjectID).isEmpty)
 
-        // Регистронезависимый поиск по имени проекта находит привязанные к нему сессии.
+        // Регистронезависимый поиск по имени проекта находит проект и его привязанные сессии.
         store.searchQuery = ProjectsTestTokens.caseInsensitiveProjectQuery
-        #expect(store.pinnedSessions.count == 1)
+        #expect(store.pinnedSessions.isEmpty)
         #expect(store.standaloneActiveSessions.isEmpty)
         #expect(store.filteredProjects.map(\.id) == [PresentationPreviewSeeds.primaryProjectID])
+        #expect(
+            store.activeSessions(forProjectID: PresentationPreviewSeeds.primaryProjectID).map(\.sessionID)
+                == [PresentationPreviewSeeds.projectSessionID]
+        )
 
         // Регистронезависимый поиск по заголовку автономной Scratch-сессии.
         store.searchQuery = ProjectsTestTokens.caseInsensitiveScratchQuery
@@ -99,10 +104,10 @@ struct ProjectsStoreTests {
         #expect(store.selectedSession?.title == ProjectsTestTokens.expectedTrimmedTitle)
 
         // Сворачиваем целевой проект заранее, чтобы убедиться, что промоушен раскрывает его автоматически.
-        store.expandedProjectIDs.remove(targetProject.id)
+        store.expandedProjectID = nil
         await store.promoteScratchToProject(sessionID: scratchID, projectID: targetProject.id)
 
-        #expect(store.expandedProjectIDs.contains(targetProject.id))
+        #expect(store.expandedProjectID == targetProject.id)
         #expect(!store.standaloneActiveSessions.contains(where: { $0.sessionID == scratchID }))
         #expect(store.activeSessions(forProjectID: targetProject.id).map(\.sessionID) == [scratchID])
 
@@ -180,5 +185,156 @@ struct ProjectsStoreTests {
             store.sortedSessions(matching: "Run").map(\.sessionID)
                 == [newerSession.sessionID, midSession.sessionID, olderSession.sessionID]
         )
+    }
+
+    @Test("Single-project accordion, 3-char search threshold, pinning inside project, and archive auto-switch")
+    func accordionSearchThresholdPinningAndArchiveSwitch() async {
+        let projectAID = UUID(uuidString: "00000000-0000-0000-0000-000000000301") ?? UUID()
+        let projectBID = UUID(uuidString: "00000000-0000-0000-0000-000000000302") ?? UUID()
+        let urlA = URL(fileURLWithPath: "/tmp/proj-a", isDirectory: true)
+        let urlB = URL(fileURLWithPath: "/tmp/proj-b", isDirectory: true)
+        let t1 = Date(timeIntervalSince1970: 1_000)
+        let t2 = Date(timeIntervalSince1970: 2_000)
+        let t3 = Date(timeIntervalSince1970: 3_000)
+
+        let projectA = ProjectResourceConfig(id: projectAID, name: "Zulu App", rootDirectoryURL: urlA, updatedAt: t1)
+        let projectB = ProjectResourceConfig(id: projectBID, name: "Alpha Engine", rootDirectoryURL: urlB, updatedAt: t1)
+
+        let sessionA1ID = UUID(uuidString: "00000000-0000-0000-0000-000000000401") ?? UUID()
+        let sessionA2ID = UUID(uuidString: "00000000-0000-0000-0000-000000000402") ?? UUID()
+        let sessionB1ID = UUID(uuidString: "00000000-0000-0000-0000-000000000403") ?? UUID()
+        let archivedB2ID = UUID(uuidString: "00000000-0000-0000-0000-000000000404") ?? UUID()
+        let scratchPinnedID = UUID(uuidString: "00000000-0000-0000-0000-000000000405") ?? UUID()
+
+        let sessionA1 = AgentSessionManifest(
+            sessionID: sessionA1ID,
+            title: "Pinned Older",
+            createdAt: t1,
+            updatedAt: t1,
+            authority: WorkspaceAuthority(sessionID: sessionA1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path), rootDirectoryURL: urlA),
+            projectID: projectAID,
+            isPinned: true
+        )
+        let sessionA2 = AgentSessionManifest(
+            sessionID: sessionA2ID,
+            title: "Latest Unpinned",
+            createdAt: t3,
+            updatedAt: t3,
+            authority: WorkspaceAuthority(sessionID: sessionA2ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path), rootDirectoryURL: urlA),
+            projectID: projectAID
+        )
+        // Не-Scratch сессия с projectID == nil для проверки fallback-матчинга по пути.
+        let sessionB1 = AgentSessionManifest(
+            sessionID: sessionB1ID,
+            title: "Fallback Matched",
+            createdAt: t2,
+            updatedAt: t2,
+            authority: WorkspaceAuthority(sessionID: sessionB1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path), rootDirectoryURL: urlB),
+            projectID: nil
+        )
+        let archivedB2 = AgentSessionManifest(
+            sessionID: archivedB2ID,
+            title: "Hidden Archive Match",
+            createdAt: t1,
+            updatedAt: t1,
+            authority: WorkspaceAuthority(sessionID: archivedB2ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path), rootDirectoryURL: urlB),
+            projectID: projectBID,
+            isArchived: true
+        )
+        let scratchPinned = AgentSessionManifest(
+            sessionID: scratchPinnedID,
+            title: "Scratch Pinned",
+            createdAt: t2,
+            updatedAt: t2,
+            authority: WorkspaceAuthority(sessionID: scratchPinnedID, mode: .scratch(sessionID: scratchPinnedID), rootDirectoryURL: urlA),
+            projectID: nil,
+            isPinned: true
+        )
+
+        var port = ProjectsActionPort.noop
+        port.setSessionArchived = { id, isArchived in
+            if id == sessionA2ID {
+                return AgentSessionManifest(
+                    sessionID: sessionA2ID,
+                    title: "Latest Unpinned",
+                    createdAt: t3,
+                    updatedAt: t3,
+                    authority: sessionA2.authority,
+                    projectID: projectAID,
+                    isArchived: isArchived
+                )
+            }
+            return sessionA1
+        }
+        port.addProjectAllowedDomain = { id, domain in
+            ProjectResourceConfig(
+                id: id,
+                name: projectA.name,
+                rootDirectoryURL: urlA,
+                allowedNetworkDomains: [domain]
+            )
+        }
+
+        let store = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(
+                projects: [projectA, projectB],
+                sessions: [sessionA1, sessionA2, sessionB1, archivedB2, scratchPinned]
+            ),
+            selectedSessionID: sessionA2ID,
+            port: port
+        )
+
+        // 1. Аккордеон: при старте раскрыт только проект активной сессии; активный проект не схлопывается при хождении по другим.
+        #expect(store.expandedProjectID == projectAID)
+        #expect(store.activeProjectID == projectAID)
+        #expect(store.isProjectExpanded(projectAID))
+        #expect(!store.isProjectExpanded(projectBID))
+
+        store.toggleProjectExpansion(projectAID)
+        #expect(store.isProjectExpanded(projectAID))
+
+        store.toggleProjectExpansion(projectBID)
+        #expect(store.expandedProjectID == projectBID)
+        #expect(store.isProjectExpanded(projectAID))
+        #expect(store.isProjectExpanded(projectBID))
+
+        store.toggleProjectExpansion(projectBID)
+        #expect(store.expandedProjectID == nil)
+        #expect(store.isProjectExpanded(projectAID))
+        #expect(!store.isProjectExpanded(projectBID))
+
+        // 2. Порог поиска < 3 не фильтрует и не раскрывает проекты.
+        store.searchQuery = "Al"
+        #expect(!store.isSearchActive)
+        #expect(store.filteredProjects.count == 2)
+        #expect(!store.isProjectExpanded(projectBID))
+
+        // 3. Поиск >= 3 фильтрует и автоматически раскрывает все совпавшие проекты и архивы.
+        store.searchQuery = "Hidden"
+        #expect(store.isSearchActive)
+        #expect(store.filteredProjects.map(\.id) == [projectBID])
+        #expect(store.isProjectExpanded(projectBID))
+        #expect(store.isProjectArchivedExpanded(projectBID))
+        store.searchQuery = ""
+
+        // 4. Пины внутри проекта идут первыми, а проектные пины не попадают во вкладку Conversations.
+        #expect(store.activeSessions(forProjectID: projectAID).map(\.sessionID) == [sessionA1ID, sessionA2ID])
+        #expect(store.pinnedSessions.map(\.sessionID) == [scratchPinnedID])
+
+        // 5. Fallback-матчинг по пути для не-Scratch сессий.
+        #expect(store.activeSessions(forProjectID: projectBID).map(\.sessionID) == [sessionB1ID])
+
+        // 6. Сортировка Name vs Recent.
+        #expect(store.filteredProjects.map(\.id) == [projectAID, projectBID])
+        store.sortOrder = .name
+        #expect(store.filteredProjects.map(\.id) == [projectBID, projectAID])
+
+        // 7. Архивация активной сессии автоматически переключает выбор на оставшуюся сессию в том же проекте.
+        await store.setSessionArchived(id: sessionA2ID, isArchived: true)
+        #expect(store.selectedSessionID == sessionA1ID)
+
+        // 8. Добавление домена проекта обновляет модель.
+        await store.addAllowedNetworkDomain("api.openai.com", projectID: projectAID)
+        #expect(store.projects.first(where: { $0.id == projectAID })?.allowedNetworkDomains == ["api.openai.com"])
     }
 }

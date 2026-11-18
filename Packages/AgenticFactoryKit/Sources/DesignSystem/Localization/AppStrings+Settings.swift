@@ -59,6 +59,14 @@ package extension AppStrings {
             static let connectorFieldEnvKeysPlaceholder = "settings.connectors.field.envKeys.placeholder"
             static let connectorFieldSecretValue = "settings.connectors.field.secretValue.label"
             static let connectorFieldSecretPlaceholder = "settings.connectors.field.secretValue.placeholder"
+            static let projectSettingsTitle = "settings.project.modalTitle"
+            static let projectSettingsTrustSectionTitle = "settings.project.trustSectionTitle"
+            static let projectSettingsTrustSubtitle = "settings.project.trustSubtitle"
+            static let projectSettingsNetworkSectionTitle = "settings.project.networkSectionTitle"
+            static let projectSettingsNetworkSubtitle = "settings.project.networkSubtitle"
+            static let projectSettingsDomainPlaceholder = "settings.project.domainPlaceholder"
+            static let projectSettingsAddDomain = "settings.project.addDomain"
+            static let projectSettingsNoDomains = "settings.project.noDomains"
         }
 
         package static func modalTitle(manager: LanguageManager? = nil) -> String {
@@ -319,6 +327,38 @@ package extension AppStrings {
 
         package static func errorBannerTitle(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("settings.error.title", default: "Settings Error", manager: manager)
+        }
+
+        package static func projectSettingsTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsTitle, default: "Project Settings", manager: manager)
+        }
+
+        package static func projectSettingsTrustSectionTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsTrustSectionTitle, default: "Security & Trust", manager: manager)
+        }
+
+        package static func projectSettingsTrustSubtitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsTrustSubtitle, default: "Allow project tool execution without extra confirmation prompts.", manager: manager)
+        }
+
+        package static func projectSettingsNetworkSectionTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsNetworkSectionTitle, default: "Allowed Network Domains", manager: manager)
+        }
+
+        package static func projectSettingsNetworkSubtitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsNetworkSubtitle, default: "Domains whitelisted for outbound requests in this project sandbox.", manager: manager)
+        }
+
+        package static func projectSettingsDomainPlaceholder(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsDomainPlaceholder, default: "api.example.com", manager: manager)
+        }
+
+        package static func projectSettingsAddDomain(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsAddDomain, default: "Add", manager: manager)
+        }
+
+        package static func projectSettingsNoDomains(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsNoDomains, default: "No custom domains whitelisted", manager: manager)
         }
     }
 }

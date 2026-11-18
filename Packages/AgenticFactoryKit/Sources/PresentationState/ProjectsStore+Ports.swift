@@ -49,6 +49,10 @@ package struct ProjectsActionPort {
     package var markSessionRead: @MainActor (_ sessionID: UUID, _ isUnread: Bool) async throws -> AgentSessionManifest
     package var deleteSession: @MainActor (_ sessionID: UUID) async throws -> Void
     package var promoteScratchToProject: @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws -> AgentSessionManifest
+    package var revealProjectInFinder: @MainActor (_ rootDirectoryPath: String) -> Void
+    package var copyToPasteboard: @MainActor (_ text: String) -> Void
+    package var addProjectAllowedDomain: @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig
+    package var removeProjectAllowedDomain: @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig
 
     package init(
         loadCatalog: @escaping @MainActor () async throws -> ProjectsCatalogSnapshot = { .empty },
@@ -79,6 +83,14 @@ package struct ProjectsActionPort {
         deleteSession: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in },
         promoteScratchToProject: @escaping @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws -> AgentSessionManifest = {
             Self.makeStubProjectSession(sessionID: $0, projectID: $1)
+        },
+        revealProjectInFinder: @escaping @MainActor (_ rootDirectoryPath: String) -> Void = { _ in },
+        copyToPasteboard: @escaping @MainActor (_ text: String) -> Void = { _ in },
+        addProjectAllowedDomain: @escaping @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig = {
+            Self.makeStubProject(id: $0, allowedNetworkDomains: [$1])
+        },
+        removeProjectAllowedDomain: @escaping @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig = { projectID, _ in
+            Self.makeStubProject(id: projectID)
         }
     ) {
         self.loadCatalog = loadCatalog
@@ -94,14 +106,23 @@ package struct ProjectsActionPort {
         self.markSessionRead = markSessionRead
         self.deleteSession = deleteSession
         self.promoteScratchToProject = promoteScratchToProject
+        self.revealProjectInFinder = revealProjectInFinder
+        self.copyToPasteboard = copyToPasteboard
+        self.addProjectAllowedDomain = addProjectAllowedDomain
+        self.removeProjectAllowedDomain = removeProjectAllowedDomain
     }
 
-    private static func makeStubProject(id: UUID, isTrusted: Bool = false) -> ProjectResourceConfig {
+    private static func makeStubProject(
+        id: UUID,
+        isTrusted: Bool = false,
+        allowedNetworkDomains: [String] = []
+    ) -> ProjectResourceConfig {
         ProjectResourceConfig(
             id: id,
             name: ProjectsPortTokens.defaultCustomProjectName,
             rootDirectoryURL: URL(fileURLWithPath: ProjectsPortTokens.defaultCustomProjectPath, isDirectory: true),
-            isTrusted: isTrusted
+            isTrusted: isTrusted,
+            allowedNetworkDomains: allowedNetworkDomains
         )
     }
 

@@ -118,7 +118,8 @@ package actor AgentKernel {
         preferredSessionID: UUID?,
         title: String? = nil,
         activeHookTileIDs: [String] = [],
-        customHooks: [AgentHookDescriptor] = []
+        customHooks: [AgentHookDescriptor] = [],
+        autoCleanPreviousEmptyScratch: Bool = true
     ) async throws -> WorkspaceAuthority {
         if let preferredSessionID,
            let savedManifest = try? await sessionStore.loadManifest(sessionID: preferredSessionID) {
@@ -136,7 +137,8 @@ package actor AgentKernel {
                     authority: savedManifest.authority,
                     projectID: savedManifest.projectID,
                     activeHookTileIDs: activeHookTileIDs,
-                    customHooks: customHooks
+                    customHooks: customHooks,
+                    autoCleanPreviousEmptyScratch: autoCleanPreviousEmptyScratch
                 )
             }
         }
@@ -144,7 +146,8 @@ package actor AgentKernel {
             sessionID: preferredSessionID ?? UUID(),
             title: title,
             activeHookTileIDs: activeHookTileIDs,
-            customHooks: customHooks
+            customHooks: customHooks,
+            autoCleanPreviousEmptyScratch: autoCleanPreviousEmptyScratch
         )
     }
 

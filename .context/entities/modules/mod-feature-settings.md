@@ -5,7 +5,7 @@ title: "Feature Settings"
 summary: "Application preferences and modal editor suite covering appearance/locale, external IDEs, runtime/sandbox policies, LLM model chains, and MCP connectors."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-18"
 unit: "FeatureSettings"
 execution: "main-actor"
 visibility: "package"
@@ -16,6 +16,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelAndMCPEditorModals.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Models/ModelsCatalogSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/RuntimeSandboxSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/SettingsModalWidget.swift"
 test_files: []
@@ -30,6 +31,8 @@ relations:
     target: "[[con-zero-trust-sandbox-and-egress-guard]]"
   - type: "USES"
     target: "[[con-mcp-connectors-and-progressive-disclosure]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-sidebar-projects-and-conversations]]"
 ---
 # Feature Settings
 

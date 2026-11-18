@@ -51,7 +51,9 @@ public struct WorkbenchRootView: View {
                 TabbedCardContainer(
                     items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
                     initialSelection: .projects,
-                    tabPlacement: .topLeading
+                    tabPlacement: .topLeading,
+                    innerHorizontalPadding: TabbedCardMetrics.bodyPadding,
+                    innerVerticalPadding: TabbedCardMetrics.bodyPadding
                 ) { activeTab in
                     ProjectsCatalogWidget(activeTab: activeTab)
                 }
@@ -138,5 +140,62 @@ public struct WorkbenchRootView: View {
         .environment(manager)
         .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
         .accessibilityIdentifier(AppAccessibilityIDs.Shell.workbenchRoot)
+    }
+}
+
+/// Команды меню приложения для создания диалогов/проектов, поиска (`⌘F`) и быстрых действий с активной сессией.
+public struct WorkbenchSidebarCommands: Commands {
+    @FocusedValue(\.navigationSearchHandler) private var searchHandler
+    private let container: AppEnvironmentContainer
+
+    public init(container: AppEnvironmentContainer) {
+        self.container = container
+    }
+
+    public var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button(AppStrings.Projects.newConversationTitle()) {
+                Task { await container.workbench.projects.createScratchSession() }
+            }
+            .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: .command)
+
+            Button(AppStrings.Projects.newProjectAction()) {
+                Task { await container.workbench.projects.pickAndAddProject() }
+            }
+            .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: [.command, .shift])
+        }
+
+        CommandGroup(after: .textEditing) {
+            Button(AppStrings.Projects.searchPlaceholder()) {
+                searchHandler?.focusSearch()
+            }
+            .keyboardShortcut(AppShortcuts.searchKey, modifiers: .command)
+
+            Divider()
+
+            Button(AppStrings.Projects.conversationPin()) {
+                guard let session = container.workbench.projects.selectedSession else { return }
+                Task {
+                    await container.workbench.projects.setSessionPinned(
+                        id: session.sessionID,
+                        isPinned: !session.isPinned
+                    )
+                }
+            }
+            .keyboardShortcut(AppShortcuts.pinSessionKey, modifiers: [.command, .option])
+            .disabled(container.workbench.projects.selectedSession == nil)
+
+            Button(AppStrings.Projects.conversationArchive()) {
+                guard let session = container.workbench.projects.selectedSession else { return }
+                Task {
+                    await container.workbench.projects.setSessionArchived(
+                        id: session.sessionID,
+                        isArchived: !session.isArchived
+                    )
+                }
+            }
+            .keyboardShortcut(AppShortcuts.archiveSessionKey, modifiers: [.command, .option])
+            .disabled(container.workbench.projects.selectedSession == nil)
+        }
     }
 }

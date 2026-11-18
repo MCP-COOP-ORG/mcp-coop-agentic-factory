@@ -1,139 +1,103 @@
 // ABOUTME: FeatureProjects/Conversations/ConversationsListView.swift
-// ROLE: Standalone conversations list with Pinned, Scratch, and collapsible Archived sections.
-// BOUNDARIES: Pure SwiftUI view with local search filtering; delegates all mutations to ProjectsStore.
+// ROLE: Компактный список автономных (Scratch) разговоров с группами Pinned, Scratch и Archived.
+// BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без дублирования проектных чатов и боковых отступов.
 // CONTEXT: Модуль FeatureProjects (Conversations) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
-import PresentationState
+package import PresentationState
 import SwiftUI
 
+/// Список автономных разговоров: `Pinned`, `Scratch` и сохраняемый блок `Archived`.
 struct ConversationsListView: View {
-
-    let searchQuery: String
-
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
-
-    @State private var isArchivedExpanded = false
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
     }
 
-    private var matchingSessions: [AgentSessionManifest] {
-        projectsStore.sortedSessions(matching: searchQuery)
-    }
-
-    private var pinnedSessions: [AgentSessionManifest] {
-        matchingSessions.filter { !$0.isArchived && $0.isPinned }
-    }
-
-    private var scratchSessions: [AgentSessionManifest] {
-        matchingSessions.filter { !$0.isArchived && !$0.isPinned && $0.projectID == nil }
-    }
-
-    private var archivedSessions: [AgentSessionManifest] {
-        matchingSessions.filter(\.isArchived)
-    }
-
     var body: some View {
-        let pinned = pinnedSessions
-        let scratch = scratchSessions
-        let archived = archivedSessions
+        let pinned = projectsStore.pinnedSessions
+        let scratch = projectsStore.standaloneUnpinnedSessions
+        let archived = projectsStore.archivedSessions
+        let showsArchived = !archived.isEmpty && (projectsStore.showArchived || projectsStore.isSearchActive)
 
-        if pinned.isEmpty && scratch.isEmpty && archived.isEmpty {
-            emptyStateView
+        if pinned.isEmpty && scratch.isEmpty && !showsArchived {
+            DSEmptyState(
+                systemImage: AppSymbols.chatBubble,
+                title: AppStrings.Projects.emptyConversations(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Projects.emptyState
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.top, DSSpacing.xl)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: DSSpacing.md) {
-                    if !pinned.isEmpty {
-                        sectionHeader(
-                            title: AppStrings.Projects.pinnedSectionTitle(manager: languageManager),
-                            accessibilityID: AppAccessibilityIDs.Projects.pinnedSection
-                        )
-                        ForEach(pinned) { session in
-                            SessionTreeRowView(
-                                manifest: session,
-                                indentLevel: 0,
-                                showPromoteAction: session.projectID == nil
-                            )
-                        }
-                    }
-
-                    if !scratch.isEmpty {
-                        sectionHeader(
-                            title: AppStrings.Projects.scratchSectionTitle(manager: languageManager),
-                            accessibilityID: AppAccessibilityIDs.Projects.scratchSection
-                        )
-                        ForEach(scratch) { session in
-                            SessionTreeRowView(
-                                manifest: session,
-                                indentLevel: 0,
-                                showPromoteAction: true
-                            )
-                        }
-                    }
-
-                    if !archived.isEmpty {
-                        archivedSection(sessions: archived)
-                    }
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                if !pinned.isEmpty {
+                    conversationSection(
+                        title: AppStrings.Projects.pinnedSectionTitle(manager: languageManager),
+                        sessions: pinned,
+                        accessibilityID: AppAccessibilityIDs.Projects.pinnedSection
+                    )
                 }
-                .padding(.horizontal, DSSpacing.xs)
-                .padding(.vertical, DSSpacing.sm)
+
+                if !scratch.isEmpty {
+                    conversationSection(
+                        title: AppStrings.Projects.scratchSectionTitle(manager: languageManager),
+                        sessions: scratch,
+                        accessibilityID: AppAccessibilityIDs.Projects.scratchSection
+                    )
+                }
+
+                if showsArchived {
+                    ArchivedSessionsDisclosureSection(
+                        sessions: archived,
+                        projectName: nil,
+                        isExpanded: projectsStore.isConversationsArchivedExpanded(),
+                        headerLeadingPadding: DSSpacing.xs,
+                        rowLeadingIndent: DSSpacing.md,
+                        showsLeadingIcon: true,
+                        toggleAccessibilityID: nil
+                    ) {
+                        withAnimation(DSAnimation.panelSpring) {
+                            projectsStore.toggleStandaloneArchivedExpansion()
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AppAccessibilityIDs.Projects.archivedSection)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .animation(DSAnimation.listReorder, value: pinned.map(\.sessionID))
+            .animation(DSAnimation.listReorder, value: scratch.map(\.sessionID))
+            .animation(DSAnimation.listReorder, value: archived.map(\.sessionID))
+            .animation(DSAnimation.panelSpring, value: projectsStore.isStandaloneArchivedExpanded)
         }
     }
 
-    private var emptyStateView: some View {
-        DSEmptyState(
-            systemImage: AppSymbols.chatBubble,
-            title: AppStrings.Projects.emptyConversations(manager: languageManager),
-            actionTitle: AppStrings.Projects.newConversationTitle(manager: languageManager),
-            onAction: {
-                Task { _ = await projectsStore.createScratchSession() }
-            },
-            accessibilityID: AppAccessibilityIDs.Projects.emptyState
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
+    private func conversationSection(
+        title: String,
+        sessions: [AgentSessionManifest],
+        accessibilityID: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            Text(title)
+                .font(DSTypography.microBadge)
+                .foregroundStyle(theme.textMuted)
+                .padding(.horizontal, DSSpacing.xs)
+                .padding(.bottom, DSSpacing.xxs)
 
-    private func sectionHeader(title: String, accessibilityID: String) -> some View {
-        Text(title)
-            .font(DSTypography.captionMedium)
-            .foregroundStyle(theme.textMuted)
-            .padding(.horizontal, DSSpacing.sm)
-            .optionalAccessibilityIdentifier(accessibilityID)
-    }
-
-    @ViewBuilder
-    private func archivedSection(sessions: [AgentSessionManifest]) -> some View {
-        DSTreeRow(
-            title: AppStrings.Projects.archivedFolderTitle(manager: languageManager),
-            systemImage: AppSymbols.archive,
-            indentLevel: 0,
-            isExpandable: true,
-            isExpanded: isArchivedExpanded,
-            badgeText: "\(sessions.count)",
-            tone: .neutral,
-            accessibilityID: AppAccessibilityIDs.Projects.archivedSection,
-            onToggleExpand: {
-                isArchivedExpanded.toggle()
-            },
-            onSelect: {
-                isArchivedExpanded.toggle()
-            }
-        )
-
-        if isArchivedExpanded {
             ForEach(sessions) { session in
                 SessionTreeRowView(
-                    manifest: session,
-                    indentLevel: 1,
-                    showPromoteAction: session.projectID == nil
+                    session: session,
+                    projectName: nil,
+                    leadingIndent: DSSpacing.xs,
+                    showsLeadingIcon: true
                 )
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(accessibilityID)
     }
 }

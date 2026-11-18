@@ -177,6 +177,8 @@ private struct WorkbenchModalHostModifier: ViewModifier {
         switch destination {
         case .settings:
             SettingsModalWidget()
+        case let .projectSettings(project):
+            ProjectSettingsModalWidget(project: project)
         case let .modelEditor(existingModel):
             ModelEditorModalWidget(existingModel: existingModel)
         case let .mcpConnectorEditor(existingServer):

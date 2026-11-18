@@ -338,6 +338,41 @@ struct AppCompositionIntegrationTests {
         await relaunched.shutdown()
     }
 
+    @Test("LiveProjectsAndSettingsPorts persists project allowedNetworkDomains and honors autoCleanEmptyScratch")
+    func projectAllowedDomainsAndAutoCleanScratchPorts() async throws {
+        let harness = try IsolatedCompositionHarness()
+        defer { harness.tearDown() }
+
+        let projectDir = harness.rootURL.appendingPathComponent("workspace-proj", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+
+        let container = harness.makeContainer()
+        await container.bootstrap()
+
+        await container.workbench.projects.addProject(at: projectDir)
+        let project = try #require(container.workbench.projects.projects.first)
+
+        await container.workbench.projects.addAllowedNetworkDomain("api.anthropic.com", projectID: project.id)
+        #expect(
+            container.workbench.projects.projects.first(where: { $0.id == project.id })?.allowedNetworkDomains
+                == ["api.anthropic.com"]
+        )
+
+        await container.workbench.projects.removeAllowedNetworkDomain("api.anthropic.com", projectID: project.id)
+        #expect(
+            container.workbench.projects.projects.first(where: { $0.id == project.id })?.allowedNetworkDomains.isEmpty
+                == true
+        )
+
+        await container.workbench.settings.setAutoCleanScratch(true)
+        let firstScratch = try #require(await container.workbench.projects.createScratchSession())
+        let secondScratch = try #require(await container.workbench.projects.createScratchSession())
+        #expect(firstScratch.sessionID != secondScratch.sessionID)
+        #expect(container.workbench.projects.selectedSessionID == secondScratch.sessionID)
+
+        await container.shutdown()
+    }
+
     private func waitUntil(condition: () -> Bool) async -> Bool {
         for _ in 0..<TestTokens.maxPollAttempts {
             if condition() {

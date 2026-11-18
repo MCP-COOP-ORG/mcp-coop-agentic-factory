@@ -344,11 +344,15 @@ package final class RuntimeServiceGraph {
         return try? projectConfigStore.loadProjectConfig(id: projectID)
     }
 
-    package func activateSessionInKernel(_ manifest: AgentSessionManifest) async {
+    package func activateSessionInKernel(
+        _ manifest: AgentSessionManifest,
+        autoCleanPreviousEmptyScratch: Bool = true
+    ) async {
         guard activeKernelSessionID != manifest.sessionID else { return }
         if (try? await kernel.restoreOrBootstrapSession(
             preferredSessionID: manifest.sessionID,
-            title: manifest.title
+            title: manifest.title,
+            autoCleanPreviousEmptyScratch: autoCleanPreviousEmptyScratch
         )) != nil {
             activeKernelSessionID = manifest.sessionID
         }

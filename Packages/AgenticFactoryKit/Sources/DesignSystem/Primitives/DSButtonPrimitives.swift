@@ -64,6 +64,7 @@ nonisolated package enum DSControlSize: String, CaseIterable, Sendable {
 nonisolated package enum DSIconButtonVariant: Sendable, Equatable {
     case ghost
     case outlined
+    case chromeless
 }
 
 /// Универсальная текстовая/иконочная кнопка дизайн-системы с полной защитой от системных бейзелов macOS.
@@ -248,17 +249,16 @@ package struct DSIconButton: View {
 
     package var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: customIconSize ?? size.iconPointSize, weight: .medium))
-                .rotationEffect(.degrees(rotationDegrees))
-                .foregroundStyle(foregroundColor)
-                .frame(width: size.iconSlotSize, height: size.iconSlotSize)
-                .background(
-                    RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                        .fill(backgroundColor)
-                )
-                .overlay(borderOverlay)
-                .contentShape(.rect(cornerRadius: DSRadius.sm))
+            DSIconControlSlot(
+                systemImage: systemImage,
+                size: size,
+                customIconSize: customIconSize,
+                variant: variant,
+                isHovered: isHovered,
+                isActive: isActive,
+                rotationDegrees: rotationDegrees
+            )
+            .contentShape(.rect(cornerRadius: DSRadius.sm))
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
@@ -271,13 +271,111 @@ package struct DSIconButton: View {
         .optionalHelp(tooltip)
         .optionalAccessibilityIdentifier(accessibilityID)
     }
+}
+
+/// Компактная квадратная кнопка-меню с иконкой: `DSIconControlSlot` рендерится отдельно от `Menu`, чтобы SwiftUI-ховер на macOS стабильно обновлял цвет.
+package struct DSIconMenuButton<MenuContent: View>: View {
+    @State private var isHovered = false
+
+    private let systemImage: String
+    private let tooltip: String
+    private let variant: DSIconButtonVariant
+    private let size: DSControlSize
+    private let customIconSize: CGFloat?
+    private let isActive: Bool
+    private let accessibilityID: String?
+    @ViewBuilder private let menuContent: () -> MenuContent
+
+    package init(
+        systemImage: String,
+        tooltip: String = "",
+        variant: DSIconButtonVariant = .chromeless,
+        size: DSControlSize = .regular,
+        iconSize: CGFloat? = nil,
+        isActive: Bool = false,
+        accessibilityID: String? = nil,
+        @ViewBuilder menuContent: @escaping () -> MenuContent
+    ) {
+        self.systemImage = systemImage
+        self.tooltip = tooltip
+        self.variant = variant
+        self.size = size
+        self.customIconSize = iconSize
+        self.isActive = isActive
+        self.accessibilityID = accessibilityID
+        self.menuContent = menuContent
+    }
+
+    package var body: some View {
+        ZStack {
+            DSIconControlSlot(
+                systemImage: systemImage,
+                size: size,
+                customIconSize: customIconSize,
+                variant: variant,
+                isHovered: isHovered,
+                isActive: isActive,
+                rotationDegrees: 0
+            )
+
+            Menu {
+                menuContent()
+            } label: {
+                Color.clear
+                    .frame(width: size.iconSlotSize, height: size.iconSlotSize)
+                    .contentShape(.rect(cornerRadius: DSRadius.sm))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(width: size.iconSlotSize, height: size.iconSlotSize)
+        }
+        .frame(width: size.iconSlotSize, height: size.iconSlotSize)
+        .contentShape(.rect(cornerRadius: DSRadius.sm))
+        .pointingHandCursor()
+        .onHover { hovering in
+            withAnimation(DSAnimation.hover) {
+                isHovered = hovering
+            }
+        }
+        .optionalHelp(tooltip)
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+}
+
+private struct DSIconControlSlot: View {
+    @Environment(\.theme) private var theme
+
+    let systemImage: String
+    let size: DSControlSize
+    let customIconSize: CGFloat?
+    let variant: DSIconButtonVariant
+    let isHovered: Bool
+    let isActive: Bool
+    let rotationDegrees: Double
+
+    var body: some View {
+        DSIconView(source: .symbol(systemImage), size: customIconSize ?? size.iconPointSize)
+            .rotationEffect(.degrees(rotationDegrees))
+            .foregroundStyle(foregroundColor)
+            .frame(width: size.iconSlotSize, height: size.iconSlotSize)
+            .background(
+                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                    .fill(backgroundColor)
+            )
+            .overlay(borderOverlay)
+    }
 
     private var foregroundColor: Color {
+        if variant == .chromeless {
+            if isHovered { return theme.textPrimary }
+            return isActive ? theme.tabActiveIcon : theme.textSecondary
+        }
         if isActive { return theme.accentPrimary }
         return isHovered ? theme.textPrimary : theme.textSecondary
     }
 
     private var backgroundColor: Color {
+        if variant == .chromeless { return .clear }
         if isActive { return theme.surfaceSelected }
         if isHovered { return theme.surfaceHover }
         return variant == .outlined ? theme.surfaceElevated : .clear
@@ -286,7 +384,7 @@ package struct DSIconButton: View {
     @ViewBuilder
     private var borderOverlay: some View {
         let shape = RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-        if variant == .outlined || isActive {
+        if variant != .chromeless && (variant == .outlined || isActive) {
             shape.strokeBorder(
                 isActive ? theme.accentPrimary.opacity(DSOpacity.borderTint) : (isHovered ? theme.borderHover : theme.borderSubtle),
                 lineWidth: DSStroke.subtle

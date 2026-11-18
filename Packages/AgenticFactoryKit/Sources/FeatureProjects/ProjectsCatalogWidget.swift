@@ -1,25 +1,23 @@
 // ABOUTME: FeatureProjects/ProjectsCatalogWidget.swift
-// ROLE: Position-independent workbench widget hosting the Projects and Conversations tabs.
-// BOUNDARIES: Pure SwiftUI view reading ProjectsStore via @Environment; zero business logic or I/O.
+// ROLE: Корневой виджет левого сайдбара с единой компактной шапкой поиска/действий и переключением вкладок.
+// BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без боковых отступов и импортов Engine*.
 // CONTEXT: Модуль FeatureProjects пакета AgenticFactoryKit.
 
 package import DesignSystem
-package import SwiftUI
+import Domain
 import PresentationState
+package import SwiftUI
 
+/// Корневой виджет каталога проектов и разговоров для левой боковой панели `WorkbenchShell`.
 package struct ProjectsCatalogWidget: View {
-    private enum LayoutTokens {
-        static let headerDividerThickness: CGFloat = 2
-    }
-
-    private let activeTab: WorkbenchLeadingSidebarTab
-
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
-    @State private var projectsSearchQuery = ""
-    @State private var conversationsSearchQuery = ""
+    private let activeTab: WorkbenchLeadingSidebarTab
+
+    @FocusState private var isSearchFocused: Bool
+    @State private var searchCommandHandler = SidebarSearchCommandHandler()
 
     package init(activeTab: WorkbenchLeadingSidebarTab) {
         self.activeTab = activeTab
@@ -29,111 +27,150 @@ package struct ProjectsCatalogWidget: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var activeSearchBinding: Binding<String> {
-        switch activeTab {
-        case .projects:
-            return $projectsSearchQuery
-        case .conversations:
-            return $conversationsSearchQuery
-        }
-    }
-
-    private var activeSearchAccessibilityID: String {
-        switch activeTab {
-        case .projects:
-            return AppAccessibilityIDs.Projects.projectsSearchField
-        case .conversations:
-            return AppAccessibilityIDs.Projects.conversationsSearchField
-        }
-    }
-
     package var body: some View {
-        VStack(spacing: 0) {
-            headerControlsRow
-            Rectangle()
-                .fill(theme.borderSubtle)
-                .frame(height: LayoutTokens.headerDividerThickness)
-                .optionalAccessibilityIdentifier(AppAccessibilityIDs.Projects.headerDivider)
+        @Bindable var store = projectsStore
+
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            headerControlsRow(store: $store)
 
             if let errorMessage = projectsStore.lastErrorMessage {
                 DSBanner(
                     tone: .danger,
-                    leadingSymbol: AppSymbols.statusError,
                     title: AppStrings.Projects.errorBannerTitle(manager: languageManager),
                     message: errorMessage,
                     accessibilityID: AppAccessibilityIDs.Projects.errorBanner,
-                    onDismiss: {
-                        projectsStore.dismissError()
-                    }
+                    onDismiss: { projectsStore.dismissError() }
                 )
-                .padding(.horizontal, DSSpacing.sm)
-                .padding(.top, DSSpacing.sm)
             }
 
-            tabContent
-        }
-        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Projects.root)
-    }
-
-    private var headerControlsRow: some View {
-        HStack(spacing: DSSpacing.sm) {
-            addActionButton
-            DSTextField(
-                placeholder: AppStrings.Projects.searchPlaceholder(manager: languageManager),
-                text: activeSearchBinding,
-                isSearch: true,
-                clearTooltip: AppStrings.Projects.searchClearTooltip(manager: languageManager),
-                accessibilityID: activeSearchAccessibilityID
-            )
-        }
-        .padding(.horizontal, DSSpacing.sm)
-        .padding(.vertical, DSSpacing.sm)
-    }
-
-    private var addActionButton: some View {
-        DSIconButton(
-            systemImage: AppSymbols.plus,
-            tooltip: activeTab == .projects
-                ? AppStrings.Projects.newProjectTooltip(manager: languageManager)
-                : AppStrings.Projects.newConversationTooltip(manager: languageManager),
-            variant: .outlined,
-            size: .regular,
-            accessibilityID: activeTab == .projects
-                ? AppAccessibilityIDs.Projects.addProjectButton
-                : AppAccessibilityIDs.Projects.newConversationButton
-        ) {
-            Task {
+            ScrollView(.vertical) {
                 switch activeTab {
                 case .projects:
-                    await projectsStore.pickAndAddProject()
+                    ProjectsFolderTreeView()
                 case .conversations:
-                    _ = await projectsStore.createScratchSession()
+                    ConversationsListView()
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .compositingGroup()
+            .clipShape(Rectangle())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear {
+            searchCommandHandler.onFocus = { isSearchFocused = true }
+            searchCommandHandler.onUnfocus = { isSearchFocused = false }
+        }
+        .focusedSceneValue(\.navigationSearchHandler, searchCommandHandler)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AppAccessibilityIDs.Projects.root)
+    }
+
+    private func headerControlsRow(store: Bindable<ProjectsStore>) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSTextField(
+                placeholder: AppStrings.Projects.searchPlaceholder(manager: languageManager),
+                text: store.searchQuery,
+                isSearch: true,
+                accessibilityID: activeTab == .projects
+                    ? AppAccessibilityIDs.Projects.projectsSearchField
+                    : AppAccessibilityIDs.Projects.conversationsSearchField
+            )
+            .focused($isSearchFocused)
+
+            if activeTab == .conversations {
+                DSIconButton(
+                    systemImage: AppSymbols.newConversation,
+                    tooltip: AppStrings.Projects.newConversationTooltip(manager: languageManager),
+                    variant: .chromeless,
+                    iconSize: DSControlMetrics.barIconSize,
+                    accessibilityID: AppAccessibilityIDs.Projects.newConversationButton
+                ) {
+                    Task { await projectsStore.createScratchSession() }
+                }
+            } else {
+                DSIconButton(
+                    systemImage: AppSymbols.newFolder,
+                    tooltip: AppStrings.Projects.newProjectTooltip(manager: languageManager),
+                    variant: .chromeless,
+                    iconSize: DSControlMetrics.barIconSize,
+                    accessibilityID: AppAccessibilityIDs.Projects.addProjectButton
+                ) {
+                    Task { await projectsStore.pickAndAddProject() }
+                }
+            }
+
+            DSIconMenuButton(
+                systemImage: AppSymbols.actorFilter,
+                tooltip: AppStrings.Projects.filterTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                accessibilityID: AppAccessibilityIDs.Projects.filterMenuButton
+            ) {
+                Button {
+                    projectsStore.sortOrder = .recent
+                } label: {
+                    Label {
+                        Text(AppStrings.Projects.filterSortRecent(manager: languageManager))
+                    } icon: {
+                        if projectsStore.sortOrder == .recent {
+                            Image(systemName: AppSymbols.checkmark)
+                        }
+                    }
+                }
+
+                Button {
+                    projectsStore.sortOrder = .name
+                } label: {
+                    Label {
+                        Text(AppStrings.Projects.filterSortName(manager: languageManager))
+                    } icon: {
+                        if projectsStore.sortOrder == .name {
+                            Image(systemName: AppSymbols.checkmark)
+                        }
+                    }
+                }
+
+                Divider()
+
+                Button {
+                    projectsStore.showArchived.toggle()
+                } label: {
+                    Label(
+                        projectsStore.showArchived
+                            ? AppStrings.Projects.filterHideArchived(manager: languageManager)
+                            : AppStrings.Projects.filterShowArchived(manager: languageManager),
+                        systemImage: AppSymbols.archive
+                    )
                 }
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var tabContent: some View {
-        switch activeTab {
-        case .projects:
-            ProjectsFolderTreeView(searchQuery: projectsSearchQuery)
-        case .conversations:
-            ConversationsListView(searchQuery: conversationsSearchQuery)
-        }
+private final class SidebarSearchCommandHandler: NavigationSearchCommandHandling {
+    var onFocus: (() -> Void)?
+    var onUnfocus: (() -> Void)?
+
+    func focusSearch() {
+        onFocus?()
+    }
+
+    func unfocusSearch() {
+        onUnfocus?()
     }
 }
 
-#Preview("Projects Tab") {
-    ProjectsCatalogWidget(activeTab: .projects)
-        .environment(ProjectsStore.previewMock())
-        .environment(LanguageManager.shared)
-        .frame(width: 280, height: 520)
-}
-
-#Preview("Conversations Tab") {
-    ProjectsCatalogWidget(activeTab: .conversations)
-        .environment(ProjectsStore.previewMock())
-        .environment(LanguageManager.shared)
-        .frame(width: 280, height: 520)
+#Preview("ProjectsCatalogWidget — Projects & Conversations") {
+    HStack(spacing: DSSpacing.md) {
+        ProjectsCatalogWidget(activeTab: .projects)
+            .frame(width: 256, height: 420)
+        ProjectsCatalogWidget(activeTab: .conversations)
+            .frame(width: 256, height: 420)
+    }
+    .padding()
+    .background(ThemePalette.warmGraphite.surfaceContent)
+    .environment(ProjectsStore.previewMock())
+    .environment(ModalRouter.previewMock())
+    .environment(LanguageManager.shared)
+    .environment(\.theme, ThemePalette.warmGraphite)
 }

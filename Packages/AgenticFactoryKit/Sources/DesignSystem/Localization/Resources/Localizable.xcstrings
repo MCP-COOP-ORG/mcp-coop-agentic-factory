@@ -6313,19 +6313,18 @@
       }
     },
     "settings.project.trustSectionTitle": {
-      "comment": "Section header for repository trust controls in Project Settings",
-      "extractionState": "manual",
+      "comment": "Section title for project trust toggle",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repository Trust & Local Harness"
+            "value": "Security & Trust"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Доверие к репозиторию и локальный харнес"
+            "value": "Безопасность и доверие"
           }
         }
       }
@@ -6743,26 +6742,24 @@
       }
     },
     "sidebar.conversation.copyID": {
-      "comment": "Submenu action to copy the conversation UUID",
-      "extractionState": "manual",
+      "comment": "Copy conversation UUID",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conversation ID"
+            "value": "Copy ID"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "ID диалога"
+            "value": "Копировать ID"
           }
         }
       }
     },
     "sidebar.conversation.copyMenu": {
-      "comment": "Submenu title for copying conversation attributes",
-      "extractionState": "manual",
+      "comment": "Submenu for copying conversation attributes",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6773,43 +6770,41 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скопировать"
+            "value": "Копировать"
           }
         }
       }
     },
     "sidebar.conversation.copyName": {
-      "comment": "Submenu action to copy the conversation title",
-      "extractionState": "manual",
+      "comment": "Copy conversation title",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conversation Name"
+            "value": "Copy Name"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Название диалога"
+            "value": "Копировать название"
           }
         }
       }
     },
     "sidebar.conversation.copyProjectName": {
-      "comment": "Submenu action to copy the associated project name",
-      "extractionState": "manual",
+      "comment": "Copy parent project name",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Project Name"
+            "value": "Copy Project Name"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Название проекта"
+            "value": "Копировать название проекта"
           }
         }
       }
@@ -7010,9 +7005,25 @@
         }
       }
     },
+    "sidebar.filter.hideArchived": {
+      "comment": "Toggle visibility to hide archived sessions",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Archived"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть архивные"
+          }
+        }
+      }
+    },
     "sidebar.filter.showArchived": {
-      "comment": "Toggle option in the Projects filter menu to show or hide archived conversations",
-      "extractionState": "manual",
+      "comment": "Toggle visibility of archived sessions",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7191,8 +7202,7 @@
       }
     },
     "sidebar.project.revealInFinder": {
-      "comment": "Context menu action to reveal the project folder in macOS Finder",
-      "extractionState": "manual",
+      "comment": "Reveal project directory in Finder",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7209,19 +7219,18 @@
       }
     },
     "sidebar.project.settings": {
-      "comment": "Context menu action to open Settings for the selected project",
-      "extractionState": "manual",
+      "comment": "Open settings modal for project",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Project Settings"
+            "value": "Project Settings…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Настройки проекта"
+            "value": "Настройки проекта…"
           }
         }
       }
@@ -11687,6 +11696,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проекты не найдены"
+          }
+        }
+      }
+    },
+    "sidebar.filter.tooltip": {
+      "comment": "Tooltip for sidebar sort and filter menu",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort & Filter"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировка и фильтр"
+          }
+        }
+      }
+    },
+    "sidebar.filter.sortRecent": {
+      "comment": "Sort projects by most recent activity",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort: Recent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала недавние"
+          }
+        }
+      }
+    },
+    "sidebar.filter.sortName": {
+      "comment": "Sort projects alphabetically by name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort: Name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По имени"
+          }
+        }
+      }
+    },
+    "settings.project.modalTitle": {
+      "comment": "Modal title for project settings",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project Settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки проекта"
+          }
+        }
+      }
+    },
+    "settings.project.trustSubtitle": {
+      "comment": "Subtitle for project trust toggle",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow project tool execution without extra confirmation prompts."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить выполнение инструментов проекта без дополнительных подтверждений."
+          }
+        }
+      }
+    },
+    "settings.project.networkSectionTitle": {
+      "comment": "Section title for allowed network domains",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed Network Domains"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешённые домены сети"
+          }
+        }
+      }
+    },
+    "settings.project.networkSubtitle": {
+      "comment": "Subtitle for allowed network domains",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domains whitelisted for outbound requests in this project sandbox."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Домены, разрешённые для исходящих запросов в песочнице проекта."
+          }
+        }
+      }
+    },
+    "settings.project.domainPlaceholder": {
+      "comment": "Placeholder for domain input field",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "api.example.com"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "например, api.example.com"
+          }
+        }
+      }
+    },
+    "settings.project.addDomain": {
+      "comment": "Button to add allowed domain",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
+    "settings.project.noDomains": {
+      "comment": "Empty state for allowed network domains",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No custom domains whitelisted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет добавленных доменов"
           }
         }
       }

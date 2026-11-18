@@ -19,12 +19,14 @@ private enum ModalRouterTokens {
     static let modelEditorPrefix = "modal.model."
     static let browserTakeoverPrefix = "modal.browser-takeover."
     static let shadowDryRunPrefix = "modal.shadow-dry-run."
+    static let projectSettingsPrefix = "modal.project-settings."
     static let separator = ":"
 }
 
 /// Декларативный маршрут модального листа верхнего уровня рабочей среды.
 package enum WorkbenchModalDestination: Identifiable, Equatable {
     case settings
+    case projectSettings(ProjectResourceConfig)
     case diffViewer(sessionID: UUID, initialFilePath: String?)
     case mcpConnectorEditor(HarnessMCPServerDescriptor?)
     case modelEditor(LLMModelDescriptor?)
@@ -35,6 +37,8 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
         switch self {
         case .settings:
             return ModalRouterTokens.settingsID
+        case let .projectSettings(project):
+            return ModalRouterTokens.projectSettingsPrefix + project.id.uuidString
         case let .diffViewer(sessionID, initialFilePath):
             let suffix = initialFilePath ?? ""
             return ModalRouterTokens.diffPrefix + sessionID.uuidString + ModalRouterTokens.separator + suffix

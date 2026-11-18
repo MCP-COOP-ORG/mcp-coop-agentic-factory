@@ -53,6 +53,9 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         let artifactsWidget = DiagnosticsArtifactsWidget()
 
         let settingsModal = SettingsModalWidget()
+        let projectSettingsModal = ProjectSettingsModalWidget(
+            project: ProjectsCatalogSnapshot.previewSample.projects[0]
+        )
         let modelEditorModal = ModelEditorModalWidget(existingModel: nil)
         let mcpEditorModal = MCPConnectorEditorModalWidget(existingServer: nil)
         let diffViewerModal = MultiFileDiffViewerModalWidget(sessionID: sessionID, initialFilePath: nil)
@@ -78,6 +81,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         renderInHost(logsWidget, state: state)
         renderInHost(artifactsWidget, state: state)
         renderInHost(settingsModal, state: state)
+        renderInHost(projectSettingsModal, state: state)
         renderInHost(modelEditorModal, state: state)
         renderInHost(mcpEditorModal, state: state)
         renderInHost(diffViewerModal, state: state)

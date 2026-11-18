@@ -1,0 +1,42 @@
+---
+id: "flow:app.sidebar-catalog-and-project-settings"
+entityType: "Workflow"
+title: "Sidebar Catalog Navigation, Session Lifecycle & Project Settings Workflow"
+summary: "End-to-end flow from App menu commands and FeatureProjects/FeatureSettings UI through ProjectsStore/ProjectsActionPort to @concurrent EngineRuntime and PlatformServices."
+layer: "Composition"
+status: "active"
+updated_at: "2026-11-18"
+tags: ["sidebar-navigation", "session-lifecycle", "project-settings", "concurrent-ports"]
+relations:
+  - type: "ROUTES_TO"
+    target: "[[mod-app]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-app-composition]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-feature-projects]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-feature-settings]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-presentation-state]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-engine-runtime-kernel]]"
+  - type: "ROUTES_TO"
+    target: "[[mod-platform-services]]"
+  - type: "USES"
+    target: "[[con-sidebar-projects-and-conversations]]"
+---
+
+# Sidebar Catalog Navigation, Session Lifecycle & Project Settings Workflow
+
+End-to-end flow from App menu commands and FeatureProjects/FeatureSettings UI through ProjectsStore/ProjectsActionPort to @concurrent EngineRuntime and PlatformServices.
+
+## 1. Execution Pipeline
+- **Step 1 (Command & Search Dispatch):** `AgenticFactoryApp` (`WorkbenchSidebarCommands`) and `ProjectsCatalogWidget` route `⌘F` (via `NavigationSearchCommandHandling`), `⌘N`, `⌘⇧N`, `⌥⌘P`, `⌥⌘A`, and `>= 3`-character search queries into `ProjectsStore`.
+- **Step 2 (Accordion & Encapsulated Projections):** `ProjectsStore` computes `activeProjectID`, recent-first project ordering (keeping `activeProjectID` on top while preserving `updatedAt` on pin), project-encapsulated `isPinned` ordering, and standalone `Conversations` slices with `DSAnimation.panelSpring` / `DSAnimation.listReorder`.
+- **Step 3 (Session Lifecycle & Archive Switch):** Selecting a session clears `isUnread` and syncs `AgentKernel` via `onSessionSelected`; archiving `selectedSessionID` auto-selects the next active session (same project preferred); creating sessions passes `autoCleanEmptyScratchSessions`.
+- **Step 4 (Project Actions & Finder/Pasteboard):** `CompactProjectRowView` and `SessionTreeRowView` dispatch `copyToPasteboard` and `revealProjectInFinder` through `ProjectsActionPort` to `WorkspaceSystemService`.
+- **Step 5 (`Project Settings` Modal & `@concurrent` Domains):** Selecting `Project Settings` presents `WorkbenchModalDestination.projectSettings(project)` via `WorkbenchModalHostModifier`, where `ProjectSettingsModalWidget` updates `isTrusted` and `allowedNetworkDomains` via `@concurrent` helpers in `LiveProjectsAndSettingsPorts`.
+
+## 2. Behavioral & Failure Guarantees
+- **G1 (Zero Main-Thread Blocking & Atomic Sync):** Catalog loads, manifest writes, and `allowedNetworkDomains` updates execute off `@MainActor`; errors surface in `ProjectsStore.lastErrorMessage` (`DSBanner`) without corrupting selection state.
+- **G2 (Strict Hexagonal Isolation):** Neither `FeatureProjects`, `FeatureSettings`, nor `PresentationState` imports `AppKit` or `Engine*`; all cross-layer actions traverse `ProjectsActionPort` and `ModalRouter`.
