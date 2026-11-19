@@ -68,11 +68,29 @@ package struct HookPipelineDispatcher: AgentHookDispatching, Sendable {
                 }
 
             case .externalScript:
-                decision = try await externalScriptRunner.execute(
+                let rawDecision = try await externalScriptRunner.execute(
                     descriptor: descriptor,
                     payload: payload,
                     authority: authority
                 )
+                let activityLogger = AgentActivityLogger()
+                if let hookLog = activityLogger.makeExternalHookRecord(
+                    actorTag: payload.actorTag,
+                    descriptor: descriptor,
+                    decision: rawDecision
+                ) {
+                    decision = AgentHookDecision(
+                        hookID: rawDecision.hookID,
+                        eventKind: rawDecision.eventKind,
+                        verdict: rawDecision.verdict,
+                        reason: rawDecision.reason,
+                        contextSummary: rawDecision.contextSummary,
+                        emittedLogs: rawDecision.emittedLogs + [hookLog],
+                        isExternalScript: rawDecision.isExternalScript
+                    )
+                } else {
+                    decision = rawDecision
+                }
             }
 
             decisions.append(decision)

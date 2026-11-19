@@ -28,12 +28,14 @@ package final class OrchestrationStore {
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: OrchestrationActionPort
+    @ObservationIgnored private let formatError: PresentationErrorFormatter
 
     package init(
         activeSessionID: UUID? = nil,
         selectedAgentTag: AgentActorTag = .mainAgent,
         initialSnapshot: OrchestrationSnapshot = .empty,
-        port: OrchestrationActionPort = .noop
+        port: OrchestrationActionPort = .noop,
+        formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeSessionID = activeSessionID
         self.selectedAgentTag = selectedAgentTag
@@ -50,6 +52,7 @@ package final class OrchestrationStore {
         self.sessionTelemetry = initialSnapshot.sessionTelemetry
         self.telemetryByAgent = initialSnapshot.telemetryByAgent
         self.port = port
+        self.formatError = formatError
     }
 
     // MARK: - Вычисляемые проекции и синхронные селекторы
@@ -116,7 +119,7 @@ package final class OrchestrationStore {
             let snapshot = try await port.loadOrchestration(resolvedSessionID)
             applyOrchestrationSnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -136,7 +139,7 @@ package final class OrchestrationStore {
             agentSlots[slot] = chain
             modelChainsByAgent[actorTag] = agentSlots
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -160,7 +163,7 @@ package final class OrchestrationStore {
             }
             modelChainsByAgent[actorTag] = agentSlots
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -175,7 +178,7 @@ package final class OrchestrationStore {
             }
             synchronizeHarnessBindingsIfAvailable()
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -191,7 +194,7 @@ package final class OrchestrationStore {
         do {
             contextGraph = try await port.refreshContextGraph(activeSessionID)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -203,7 +206,7 @@ package final class OrchestrationStore {
         do {
             mcpSnapshotsByServerID = try await port.syncMCPServers(activeSessionID)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -213,7 +216,7 @@ package final class OrchestrationStore {
             let snapshot = try await port.saveMCPServer(activeSessionID, draft)
             mcpSnapshotsByServerID[snapshot.serverID] = snapshot
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -231,7 +234,7 @@ package final class OrchestrationStore {
                 synchronizeHarnessBindingsIfAvailable()
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -243,7 +246,7 @@ package final class OrchestrationStore {
             keys.insert(envKey)
             configuredMCPSecretKeysByServerID[serverID] = keys
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -259,7 +262,7 @@ package final class OrchestrationStore {
                 subagentWorkingContexts.removeValue(forKey: actorTag)
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 

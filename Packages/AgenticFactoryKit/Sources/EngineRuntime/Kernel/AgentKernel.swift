@@ -208,7 +208,8 @@ package actor AgentKernel {
                 isUnread: existingManifest?.isUnread ?? false,
                 isCustomTitle: existingManifest?.isCustomTitle ?? false,
                 workspaceSnapshot: existingManifest?.workspaceSnapshot,
-                inspectorSnapshot: existingManifest?.inspectorSnapshot
+                inspectorSnapshot: existingManifest?.inspectorSnapshot,
+                logsClearedAt: existingManifest?.logsClearedAt
             )
             try await sessionStore.saveManifest(manifest)
             currentManifest = manifest

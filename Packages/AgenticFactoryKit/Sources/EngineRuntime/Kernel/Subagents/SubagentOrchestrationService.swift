@@ -300,11 +300,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
                         await bridge.onStreamingPartialReset(targetAgent)
                     },
                     onLogEmitted: { logRecord in
-                        try? await runtimeKernel.emitRuntimeLog(
-                            level: logRecord.level,
-                            actorTag: logRecord.actorTag,
-                            message: logRecord.message
-                        )
+                        try? await runtimeKernel.emitRuntimeLog(logRecord)
                     },
                     onStepStarted: { step in
                         guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }

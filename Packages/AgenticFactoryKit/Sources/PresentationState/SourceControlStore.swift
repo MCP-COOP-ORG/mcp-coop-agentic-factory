@@ -31,13 +31,15 @@ package final class SourceControlStore {
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: SourceControlActionPort
+    @ObservationIgnored private let formatError: PresentationErrorFormatter
 
     package init(
         activeSessionID: UUID? = nil,
         initialSnapshot: SourceControlSnapshot = .empty,
         activeDiffDocument: AgentFileDiffDocument? = nil,
         shadowDryRunOutcome: ShadowDryRunOutcome? = nil,
-        port: SourceControlActionPort = .noop
+        port: SourceControlActionPort = .noop,
+        formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeSessionID = activeSessionID
         self.changedFiles = AgentChangedFileItem.sortDeterministically(initialSnapshot.changedFiles)
@@ -49,6 +51,7 @@ package final class SourceControlStore {
         self.activeDiffDocument = activeDiffDocument
         self.shadowDryRunOutcome = shadowDryRunOutcome
         self.port = port
+        self.formatError = formatError
     }
 
     // MARK: - Вычисляемые проекции дерева изменений
@@ -172,7 +175,7 @@ package final class SourceControlStore {
             let snapshot = try await port.scanChanges(targetSessionID)
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -185,7 +188,7 @@ package final class SourceControlStore {
         do {
             activeDiffDocument = try await port.loadFileDiff(activeSessionID, fileItem)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -202,7 +205,7 @@ package final class SourceControlStore {
                 activeDiffDocument = nil
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -217,7 +220,7 @@ package final class SourceControlStore {
             applySnapshot(snapshot)
             activeDiffDocument = nil
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -234,7 +237,7 @@ package final class SourceControlStore {
             let snapshot = try await port.switchIsolationMode(activeSessionID, mode)
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -251,7 +254,7 @@ package final class SourceControlStore {
             let snapshot = try await port.switchBranch(activeSessionID, branchName)
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -267,7 +270,7 @@ package final class SourceControlStore {
             applySnapshot(snapshot)
             activeDiffDocument = nil
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -281,7 +284,7 @@ package final class SourceControlStore {
             let snapshot = try await port.pushCurrentBranch(activeSessionID)
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -294,7 +297,7 @@ package final class SourceControlStore {
         do {
             shadowDryRunOutcome = try await port.runShadowDryRun(activeSessionID, commandLine)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -309,7 +312,7 @@ package final class SourceControlStore {
             shadowDryRunOutcome = nil
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -323,7 +326,7 @@ package final class SourceControlStore {
             try await port.discardShadowDryRun(activeSessionID, outcome.delta.id)
             shadowDryRunOutcome = nil
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 

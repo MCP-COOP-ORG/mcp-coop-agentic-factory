@@ -38,9 +38,10 @@ package struct DiagnosticsSnapshot: Equatable {
     )
 }
 
-/// Гексагональный порт загрузки логов/артефактов, действий с карантином и перехвата браузерной сессии.
+/// Гексагональный порт загрузки логов/артефактов, очистки логов, действий с карантином и перехвата браузерной сессии.
 package struct DiagnosticsActionPort {
     package var loadDiagnostics: @MainActor (_ sessionID: UUID) async throws -> DiagnosticsSnapshot
+    package var clearLogs: @MainActor (_ sessionID: UUID) async throws -> Void
     package var revealArtifactInFinder: @MainActor (
         _ sessionID: UUID?,
         _ artifact: AgentArtifactItem
@@ -59,6 +60,7 @@ package struct DiagnosticsActionPort {
         loadDiagnostics: @escaping @MainActor (_ sessionID: UUID) async throws -> DiagnosticsSnapshot = { _ in
             .empty
         },
+        clearLogs: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in },
         revealArtifactInFinder: @escaping @MainActor (
             _ sessionID: UUID?,
             _ artifact: AgentArtifactItem
@@ -74,6 +76,7 @@ package struct DiagnosticsActionPort {
         closeBrowserSession: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in }
     ) {
         self.loadDiagnostics = loadDiagnostics
+        self.clearLogs = clearLogs
         self.revealArtifactInFinder = revealArtifactInFinder
         self.deleteArtifact = deleteArtifact
         self.setBrowserInteractiveTakeover = setBrowserInteractiveTakeover
@@ -113,13 +116,15 @@ package final class DiagnosticsStore {
     package let maxRetainedLogEntries: Int
 
     @ObservationIgnored private let port: DiagnosticsActionPort
+    @ObservationIgnored private let formatError: PresentationErrorFormatter
 
     package init(
         activeSessionID: UUID? = nil,
         initialSnapshot: DiagnosticsSnapshot = .empty,
         isBrowserTakeoverActive: Bool = false,
         maxRetainedLogEntries: Int = DiagnosticsStoreTokens.maxRetainedLogEntries,
-        port: DiagnosticsActionPort = .noop
+        port: DiagnosticsActionPort = .noop,
+        formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeSessionID = activeSessionID
         self.isBrowserTakeoverActive = isBrowserTakeoverActive
@@ -128,6 +133,7 @@ package final class DiagnosticsStore {
             maxRetainedLogEntries
         )
         self.port = port
+        self.formatError = formatError
         applySnapshot(initialSnapshot)
     }
 
@@ -207,6 +213,18 @@ package final class DiagnosticsStore {
         logs.removeAll()
     }
 
+    /// Очищает ленту логов в памяти и персистентно фиксирует отметку очистки в `manifest.json` активной сессии.
+    package func clearLogsPersisting() async {
+        logs.removeAll()
+        guard let activeSessionID else { return }
+        lastErrorMessage = nil
+        do {
+            try await port.clearLogs(activeSessionID)
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
     package func upsertArtifact(_ candidate: AgentArtifactItem) {
         var updated = artifacts
         _ = updated.upsertRuntimeItem(candidate)
@@ -245,7 +263,7 @@ package final class DiagnosticsStore {
             let snapshot = try await port.loadDiagnostics(sessionID)
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -254,7 +272,7 @@ package final class DiagnosticsStore {
         do {
             try await port.revealArtifactInFinder(activeSessionID, artifact)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -264,7 +282,7 @@ package final class DiagnosticsStore {
             try await port.deleteArtifact(activeSessionID, artifact)
             artifacts.removeAll { $0.runtimeIdentityKey == artifact.runtimeIdentityKey }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -281,7 +299,7 @@ package final class DiagnosticsStore {
                 browserHostFacts = updatedFacts
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -297,7 +315,7 @@ package final class DiagnosticsStore {
             isBrowserTakeoverActive = false
             browserHostFacts = nil
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 

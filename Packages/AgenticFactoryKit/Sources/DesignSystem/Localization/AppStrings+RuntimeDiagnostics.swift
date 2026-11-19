@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+RuntimeDiagnostics.swift
-// ROLE: Исчерпывающая локализация всех 19 диагностических кодов RuntimeDiagnosticCode на английский и русский языки.
+// ROLE: Исчерпывающая локализация всех диагностических кодов RuntimeDiagnosticCode на английский и русский языки.
 // BOUNDARIES: Запрещено добавлять визуальную вёрстку логов или зависимости от EngineRuntime.
 // CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
 
@@ -107,6 +107,18 @@ package extension AppStrings {
             return trFormat(DiagnosticTokens.fileRevertedKey, default: DiagnosticTokens.fileRevertedDefault, manager: manager, relativePath)
         case .changesAllFilesReverted(let count):
             return trFormat(DiagnosticTokens.allFilesRevertedKey, default: DiagnosticTokens.allFilesRevertedDefault, manager: manager, Int64(count))
+        case .toolExecuted,
+             .toolFailed,
+             .userHookExecuted,
+             .userHookBlocked,
+             .subagentDelegated,
+             .subagentCompleted,
+             .approvalRequired,
+             .approvalDenied,
+             .browserTakeoverRequired,
+             .turnCompleted,
+             .turnFailed:
+            return activityLogTitle(for: code, manager: manager)
         }
     }
 }

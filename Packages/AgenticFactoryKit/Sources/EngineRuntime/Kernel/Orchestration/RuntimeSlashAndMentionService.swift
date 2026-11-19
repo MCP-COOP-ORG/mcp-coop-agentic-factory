@@ -252,7 +252,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
             let summary = try await compactionService.compactSessionContext(request: request)
             let event = try await kernel.recordContextCompaction(summary, actorTag: actorTag)
             let logMessage = "\(Tokens.compactionCompletedPrefix)\(summary.estimatedTokensBefore)\(Tokens.compactionArrowInfix)\(summary.estimatedTokensAfter)\(Tokens.compactionTokensSuffix)"
-            try? await kernel.emitRuntimeLog(level: .success, actorTag: actorTag, message: logMessage)
+            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMessage)
 
             let message = ConversationMessage(
                 id: event.id,
@@ -290,7 +290,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         )
         if let kernel {
             let logMsg = "\(Tokens.learnSavedPrefix)\(writeResult.slug)\(Tokens.learnSavedInfix)\(writeResult.writtenFileURL.path)"
-            try? await kernel.emitRuntimeLog(level: .success, actorTag: actorTag, message: logMsg)
+            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
         }
         return RuntimeLearnPersistOutcome(
             writeResult: writeResult,

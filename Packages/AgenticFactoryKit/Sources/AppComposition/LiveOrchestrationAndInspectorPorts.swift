@@ -279,11 +279,13 @@ package enum LiveOrchestrationAndInspectorPorts {
             loadDiagnostics: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
                 let catalogService = services.catalogService
+                let sessionEventStore = services.sessionEventStore
                 let artifactStore = services.artifactStore
                 let loaded = await loadDiagnosticsOffMainActor(
                     sessionID: sessionID,
                     authority: authority,
                     catalogService: catalogService,
+                    sessionEventStore: sessionEventStore,
                     artifactStore: artifactStore
                 )
                 return DiagnosticsSnapshot(
@@ -291,6 +293,12 @@ package enum LiveOrchestrationAndInspectorPorts {
                     artifacts: loaded.artifacts,
                     browserHostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
                 )
+            },
+            clearLogs: { sessionID in
+                let clearedAt = Date()
+                _ = try await services.kernel.updateSessionManifest(sessionID: sessionID) { manifest in
+                    manifest.logsClearedAt = clearedAt
+                }
             },
             revealArtifactInFinder: { _, artifact in
                 guard let path = artifact.artifactFilePath, !path.isEmpty else { return }

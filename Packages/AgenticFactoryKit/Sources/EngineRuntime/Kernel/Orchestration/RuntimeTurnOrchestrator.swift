@@ -230,7 +230,10 @@ package final class RuntimeTurnOrchestrator: Sendable {
             decisionChainProvider: { Self.resolveDecisionChain(for: $0, in: input.modelCatalog) },
             stickyReadOnlyChecker: { input.activeStickyModesByAgentCode[$0.code] != nil },
             homeDirectoryURL: homeDirectoryURL,
-            escalationHandler: escalationHandler
+            escalationHandler: escalationHandler,
+            interventionLogger: { [kernel = self.kernel] record in
+                try? await kernel.emitRuntimeLog(record)
+            }
         )
 
         let subagentOrchestrator = SubagentOrchestrationService(

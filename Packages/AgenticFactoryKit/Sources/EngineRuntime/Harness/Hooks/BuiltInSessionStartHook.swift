@@ -33,21 +33,11 @@ package struct BuiltInSessionStartHook: Sendable {
             authority: authority
         )
 
-        let diagnosticCode: RuntimeDiagnosticCode = authority.mode.isScratch
-            ? .sessionStartScratchVerified
-            : .sessionStartProjectVerified
-
-        let logRecord = AgentRuntimeLogRecord(
-            level: .info,
-            actorTag: payload.actorTag,
-            message: diagnosticCode.defaultTechnicalMessage
-        )
-
         return .allow(
             hookID: AgentHookTokens.builtInSessionStartID,
             eventKind: payload.eventKind,
             contextSummary: contextSummary,
-            emittedLogs: [logRecord]
+            emittedLogs: []
         )
     }
 

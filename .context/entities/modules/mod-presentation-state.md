@@ -18,6 +18,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ModalRouter.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationErrorFormatting.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Ports.swift"
@@ -32,6 +33,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsAndWorkbenchContainerTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsClearAndErrorFormatterTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ModalAndSettingsStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationAndSourceControlStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"

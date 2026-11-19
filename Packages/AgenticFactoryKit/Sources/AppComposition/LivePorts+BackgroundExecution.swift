@@ -132,9 +132,14 @@ extension LiveOrchestrationAndInspectorPorts {
         sessionID: UUID,
         authority: WorkspaceAuthority?,
         catalogService: SessionCatalogService,
+        sessionEventStore: JSONLSessionEventStore,
         artifactStore: SessionArtifactStore
     ) async -> (logs: [AgentRuntimeLogRecord], artifacts: [AgentArtifactItem]) {
-        let logs = (try? await catalogService.loadSessionLogRecords(sessionID: sessionID)) ?? []
+        let clearedAfter = (try? await sessionEventStore.loadManifest(sessionID: sessionID))?.logsClearedAt
+        let logs = (try? await catalogService.loadSessionLogRecords(
+            sessionID: sessionID,
+            clearedAfter: clearedAfter
+        )) ?? []
         let recordedArtifacts = (try? await catalogService.loadSessionArtifacts(sessionID: sessionID)) ?? []
         let scannedArtifacts = artifactStore.scanSessionArtifacts(
             sessionID: sessionID,

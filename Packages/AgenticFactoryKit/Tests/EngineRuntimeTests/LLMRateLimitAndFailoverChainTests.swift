@@ -150,9 +150,9 @@ struct LLMRateLimitAndFailoverChainTests {
         }
 
         #expect(recordedSleeps.value == [.seconds(15), .seconds(30)])
-        let warningLogs = recordedLogs.value.filter { $0.level == .warning }
-        #expect(warningLogs.count == 2)
-        #expect(recordedLogs.value.last?.level == .success)
+        let resilienceLogs = recordedLogs.value.filter { $0.level == .info && $0.category == .llmResilience }
+        #expect(resilienceLogs.count == 2)
+        #expect(!recordedLogs.value.contains { $0.level == .success })
     }
 
     @Test("DecisionsChainExecutor rotates throttled model, falls back on failure, and enforces timeout")
@@ -202,7 +202,7 @@ struct LLMRateLimitAndFailoverChainTests {
         #expect(reports.value.count == 1)
         #expect(reports.value.first?.cacheAnalytics.cacheBustReason == .modelFallback)
         #expect(reports.value.first?.cacheAnalytics.windowState == .hot)
-        #expect(logs.value.contains { $0.level == .warning })
+        #expect(logs.value.contains { $0.level == .info && $0.category == .llmResilience })
 
         // Сценарий 2: Таймаут оценки с мгновенным инжектированным таймером (без реального ожидания)
         let slowClient = ScriptedDecisionsClient { _ in

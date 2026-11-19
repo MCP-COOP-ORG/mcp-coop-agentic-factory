@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentLogModels.swift
-// ROLE: Доменные модели потока логов работы ИИ-агента (AgentLogLevel, AgentLogEntry).
+// ROLE: Доменные модели структурированного потока логов работы ИИ-агента (AgentLogLevel, AgentLogCategory, AgentLogEntry).
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI и форматирование дат для UI.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модуль Domain (Entities) пакета AgenticFactoryKit для диагностики активности агентов сессии.
 
 package import Foundation
 
@@ -15,34 +15,69 @@ package enum AgentLogLevel: String, Sendable, Equatable, Hashable, Codable, Case
     package var id: String { rawValue }
 }
 
-/// Доменная модель отдельной записи в потоке логов работы ИИ-агента.
-package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable {
-    package let id: UUID
-    package let level: AgentLogLevel
-    package let actorTag: AgentActorTag
-    package let message: String
+/// Семантическая категория записи в пользовательском потоке активности агентов.
+package enum AgentLogCategory: String, Sendable, Equatable, Hashable, Codable, CaseIterable {
+    case toolExecution
+    case userHook
+    case subagent
+    case llmResilience
+    case userIntervention
+    case turnCompleted
+    case agentError
+    case general
+}
 
-    package var criterion: AgentLogLevel { level }
+/// Доменная модель отдельной записи в потоке логов работы ИИ-агента, разделяющая единую схему с `AgentRuntimeLogRecord`.
+package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable {
+    package let runtimeRecord: AgentRuntimeLogRecord
+
+    package var id: UUID { runtimeRecord.id }
+    package var level: AgentLogLevel { runtimeRecord.level }
+    package var actorTag: AgentActorTag { runtimeRecord.actorTag }
+    package var message: String { runtimeRecord.message }
+    package var timestamp: Date { runtimeRecord.timestamp }
+    package var turnID: UUID? { runtimeRecord.turnID }
+    package var category: AgentLogCategory { runtimeRecord.category }
+    package var diagnosticCode: RuntimeDiagnosticCode? { runtimeRecord.diagnosticCode }
+    package var details: String? { runtimeRecord.details }
+    package var durationMilliseconds: Int? { runtimeRecord.durationMilliseconds }
+
+    package var criterion: AgentLogLevel { runtimeRecord.level }
+
+    /// Признак наличия раскрываемых технических подробностей для Progressive Disclosure.
+    package var hasExpandableDetails: Bool {
+        guard let details else { return false }
+        return !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Создаёт запись лога из сериализуемой записи лога рантайма.
+    package init(runtimeRecord: AgentRuntimeLogRecord) {
+        self.runtimeRecord = runtimeRecord
+    }
 
     package init(
         id: UUID = UUID(),
         level: AgentLogLevel,
         actorTag: AgentActorTag,
-        message: String
+        message: String,
+        timestamp: Date = Date(),
+        turnID: UUID? = nil,
+        category: AgentLogCategory = .general,
+        diagnosticCode: RuntimeDiagnosticCode? = nil,
+        details: String? = nil,
+        durationMilliseconds: Int? = nil
     ) {
-        self.id = id
-        self.level = level
-        self.actorTag = actorTag
-        self.message = message
-    }
-
-    /// Создаёт запись лога из сериализуемой записи лога рантайма.
-    package init(runtimeRecord: AgentRuntimeLogRecord) {
-        self.init(
-            id: runtimeRecord.id,
-            level: runtimeRecord.level,
-            actorTag: runtimeRecord.actorTag,
-            message: runtimeRecord.message
+        self.runtimeRecord = AgentRuntimeLogRecord(
+            id: id,
+            level: level,
+            actorTag: actorTag,
+            message: message,
+            timestamp: timestamp,
+            turnID: turnID,
+            category: category,
+            diagnosticCode: diagnosticCode,
+            details: details,
+            durationMilliseconds: durationMilliseconds
         )
     }
 }

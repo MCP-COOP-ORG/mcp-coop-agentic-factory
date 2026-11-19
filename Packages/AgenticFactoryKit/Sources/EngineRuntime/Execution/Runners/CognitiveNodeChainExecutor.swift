@@ -324,6 +324,18 @@ package struct CognitiveNodeChainExecutor: Sendable {
         )
         await onStepCompleted?(completedStep)
 
+        let activityLogger = AgentActivityLogger()
+        let toolLogDetails: String? = effectiveResult.isError ? effectiveResult.content : targetPath
+        let toolLogRecord = activityLogger.makeToolExecutionRecord(
+            actorTag: toolContext.actorTag,
+            toolName: call.toolName,
+            target: targetPath,
+            isError: effectiveResult.isError,
+            details: toolLogDetails,
+            durationMilliseconds: toolDurationMs
+        )
+        await onLogEmitted(toolLogRecord)
+
         for log in outcome.emittedLogs {
             await onLogEmitted(log)
         }

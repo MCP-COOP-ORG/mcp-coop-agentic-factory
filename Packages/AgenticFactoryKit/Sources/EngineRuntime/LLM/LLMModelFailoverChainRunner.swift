@@ -247,17 +247,6 @@ package struct LLMModelFailoverChainRunner: Sendable {
                     }
                 }
 
-                await Self.emitLog(
-                    level: .info,
-                    actorTag: actorTag,
-                    code: .llmRequestStarted(
-                        modelTitle: model.title,
-                        provider: model.provider,
-                        modelID: model.modelIdentifier
-                    ),
-                    onLogEmitted: onLogEmitted
-                )
-
                 let stepStartTime = stepClock.now
                 let attemptContext = LLMChainAttemptContext(
                     model: model,
@@ -278,18 +267,6 @@ package struct LLMModelFailoverChainRunner: Sendable {
 
                     if let report = success.telemetryReport {
                         await onStepTelemetryEmitted?(report)
-                    }
-
-                    let telemetrySummary = AgentTelemetryTokens.formatStepLogSummary(usage: success.usage)
-                    let succeededCode = RuntimeDiagnosticCode.llmRequestSucceeded(modelTitle: model.title)
-                    if let onLogEmitted {
-                        await onLogEmitted(
-                            AgentRuntimeLogRecord(
-                                level: .success,
-                                actorTag: actorTag,
-                                message: succeededCode.defaultTechnicalMessage + telemetrySummary
-                            )
-                        )
                     }
 
                     return .success(
@@ -336,7 +313,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
                             cooldownRetryAttempt += 1
                             let waitSecs = max(Tokens.minDisplayedWaitSeconds, Int(cooldownWait.components.seconds))
                             await Self.emitLog(
-                                level: .warning,
+                                level: .info,
                                 actorTag: actorTag,
                                 code: .llmRateLimitCooldownRetry(
                                     modelTitle: model.title,
@@ -344,6 +321,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
                                     attempt: cooldownRetryAttempt,
                                     maxAttempts: LLMRateLimitTokens.maxCooldownRetriesPerStep
                                 ),
+                                category: .llmResilience,
                                 onLogEmitted: onLogEmitted
                             )
                             do {
@@ -363,13 +341,15 @@ package struct LLMModelFailoverChainRunner: Sendable {
                     if willFallbackToNext {
                         let nextModel = prioritizedChain[index + 1]
                         await Self.emitLog(
-                            level: .warning,
+                            level: .info,
                             actorTag: actorTag,
                             code: .llmFallbackTriggered(
                                 failedModel: model.title,
                                 nextModel: nextModel.title,
                                 reason: reason
                             ),
+                            category: .llmResilience,
+                            details: reason,
                             onLogEmitted: onLogEmitted
                         )
                         break
@@ -384,6 +364,8 @@ package struct LLMModelFailoverChainRunner: Sendable {
                         level: .error,
                         actorTag: actorTag,
                         code: failedCode,
+                        category: .agentError,
+                        details: reason,
                         onLogEmitted: onLogEmitted
                     )
                     return .failure(
@@ -435,15 +417,25 @@ package struct LLMModelFailoverChainRunner: Sendable {
         level: AgentLogLevel,
         actorTag: AgentActorTag,
         code: RuntimeDiagnosticCode,
+        category: AgentLogCategory = .llmResilience,
+        details: String? = nil,
         onLogEmitted: (@Sendable (AgentRuntimeLogRecord) async -> Void)?
     ) async {
         guard let onLogEmitted else { return }
-        await onLogEmitted(
-            AgentRuntimeLogRecord(
-                level: level,
+        let activityLogger = AgentActivityLogger()
+        let record: AgentRuntimeLogRecord = if level == .error {
+            activityLogger.makeLLMFailureRecord(
                 actorTag: actorTag,
-                message: code.defaultTechnicalMessage
+                code: code,
+                technicalDetails: details
             )
-        )
+        } else {
+            activityLogger.makeLLMResilienceRecord(
+                actorTag: actorTag,
+                code: code,
+                details: details
+            )
+        }
+        await onLogEmitted(record)
     }
 }

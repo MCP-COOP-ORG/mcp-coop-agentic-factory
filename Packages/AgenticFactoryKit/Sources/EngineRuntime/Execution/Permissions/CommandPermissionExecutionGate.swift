@@ -34,6 +34,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
     package typealias DecisionChainProvider = @Sendable (AgentActorTag) async -> [LLMModelDescriptor]
     package typealias StickyReadOnlyChecker = @Sendable (AgentActorTag) async -> Bool
     package typealias EscalationHandler = @Sendable (MCPUserEscalationRequest) async -> AgentEscalationResolution
+    package typealias InterventionLogger = @Sendable (AgentRuntimeLogRecord) async -> Void
 
     private let riskAnalyzer: any ShellCommandRiskAnalyzing
     private let safetyClassifier: (any CommandSafetyClassifying)?
@@ -42,6 +43,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
     private let stickyReadOnlyChecker: StickyReadOnlyChecker?
     private let homeDirectoryURL: URL
     private let escalationHandler: EscalationHandler?
+    private let interventionLogger: InterventionLogger?
 
     package init(
         riskAnalyzer: any ShellCommandRiskAnalyzing = ShellCommandRiskAnalyzer(),
@@ -50,7 +52,8 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         decisionChainProvider: DecisionChainProvider? = nil,
         stickyReadOnlyChecker: StickyReadOnlyChecker? = nil,
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
-        escalationHandler: EscalationHandler? = nil
+        escalationHandler: EscalationHandler? = nil,
+        interventionLogger: InterventionLogger? = nil
     ) {
         self.riskAnalyzer = riskAnalyzer
         self.safetyClassifier = safetyClassifier
@@ -59,6 +62,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         self.stickyReadOnlyChecker = stickyReadOnlyChecker
         self.homeDirectoryURL = homeDirectoryURL
         self.escalationHandler = escalationHandler
+        self.interventionLogger = interventionLogger
     }
 
     package func evaluate(
@@ -94,7 +98,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             if reasons.isEmpty {
                 reasons = [GateMessages.requestReviewReason]
             }
-            return await requestUserConfirmation(commandLine: commandLine, reasons: reasons)
+            return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
 
         case .defaultMode:
             switch assessment {
@@ -102,7 +106,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
                 return .allow
             case let .ambiguousMutationOrNetwork(reasons),
                  let .criticalDestructive(reasons):
-                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons)
+                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
             }
 
         case .autoApprove:
@@ -110,7 +114,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             case .safeReadOrTest:
                 return .allow
             case let .criticalDestructive(reasons):
-                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons)
+                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
             case let .ambiguousMutationOrNetwork(staticReasons):
                 return await evaluateAmbiguousInAutoMode(
                     commandLine: commandLine,
@@ -124,7 +128,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             case .safeReadOrTest, .ambiguousMutationOrNetwork:
                 return .allow
             case let .criticalDestructive(reasons):
-                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons)
+                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
             }
         }
     }
@@ -135,7 +139,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         context: AgentToolExecutionContext
     ) async -> CommandPermissionGateDecision {
         guard let safetyClassifier else {
-            return await requestUserConfirmation(commandLine: commandLine, reasons: staticReasons)
+            return await requestUserConfirmation(commandLine: commandLine, reasons: staticReasons, actorTag: context.actorTag)
         }
 
         let decisionChain = await decisionChainProvider?(context.actorTag) ?? []
@@ -154,21 +158,39 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             if !classifierReason.isEmpty, !combinedReasons.contains(classifierReason) {
                 combinedReasons.append(classifierReason)
             }
-            return await requestUserConfirmation(commandLine: commandLine, reasons: combinedReasons)
+            return await requestUserConfirmation(commandLine: commandLine, reasons: combinedReasons, actorTag: context.actorTag)
         case let .block(classifierReason):
-            return .deny(reason: "\(GateMessages.classifierBlockedPrefix)\(classifierReason)")
+            let reason = "\(GateMessages.classifierBlockedPrefix)\(classifierReason)"
+            if let interventionLogger {
+                let record = AgentActivityLogger().makeApprovalDeniedRecord(
+                    actorTag: context.actorTag,
+                    commandLine: commandLine,
+                    reason: reason
+                )
+                await interventionLogger(record)
+            }
+            return .deny(reason: reason)
         }
     }
 
     private func requestUserConfirmation(
         commandLine: String,
-        reasons: [String]
+        reasons: [String],
+        actorTag: AgentActorTag
     ) async -> CommandPermissionGateDecision {
         guard let escalationHandler else {
             return .deny(reason: GateMessages.missingEscalationHandlerReason)
         }
 
         let normalizedReasons = reasons.isEmpty ? [GateMessages.safeCommandConfirmationReason] : reasons
+        if let interventionLogger {
+            let record = AgentActivityLogger().makeApprovalRequiredRecord(
+                actorTag: actorTag,
+                commandLine: commandLine,
+                reasons: normalizedReasons
+            )
+            await interventionLogger(record)
+        }
         let request = MCPUserEscalationRequest(
             serverID: LocalPermissionTokens.shellEscalationServerID,
             serverTitle: LocalPermissionTokens.shellEscalationTitle,
@@ -182,7 +204,16 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         if resolution.isApproved {
             return .allow
         }
-        return .deny(reason: "\(GateMessages.userDeniedReasonPrefix)\(commandLine)")
+        let deniedReason = "\(GateMessages.userDeniedReasonPrefix)\(commandLine)"
+        if let interventionLogger {
+            let record = AgentActivityLogger().makeApprovalDeniedRecord(
+                actorTag: actorTag,
+                commandLine: commandLine,
+                reason: deniedReason
+            )
+            await interventionLogger(record)
+        }
+        return .deny(reason: deniedReason)
     }
 
     private static func reasonsList(from assessment: ShellCommandRiskAssessment) -> [String] {

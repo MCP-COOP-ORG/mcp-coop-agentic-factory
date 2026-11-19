@@ -149,6 +149,7 @@ package final class SettingsStore {
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: SettingsActionPort
+    @ObservationIgnored private let formatError: PresentationErrorFormatter
 
     package var models: [LLMModelDescriptor] {
         modelCatalog.models
@@ -156,7 +157,8 @@ package final class SettingsStore {
 
     package init(
         initialSnapshot: SettingsSnapshot = .empty,
-        port: SettingsActionPort = .noop
+        port: SettingsActionPort = .noop,
+        formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.themeMode = initialSnapshot.themeMode
         self.languageCode = initialSnapshot.languageCode
@@ -170,6 +172,7 @@ package final class SettingsStore {
         self.modelCatalog = initialSnapshot.modelCatalog
         self.configuredAPIKeyModelIDs = initialSnapshot.configuredAPIKeyModelIDs
         self.port = port
+        self.formatError = formatError
     }
 
     // MARK: - Загрузка и синхронизация среза
@@ -183,7 +186,7 @@ package final class SettingsStore {
             let snapshot = try await port.loadSettings()
             applySnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -338,7 +341,7 @@ package final class SettingsStore {
             try await port.saveAPIKey(modelID, trimmed)
             configuredAPIKeyModelIDs.insert(modelID)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -348,7 +351,7 @@ package final class SettingsStore {
             try await port.deleteAPIKey(modelID)
             configuredAPIKeyModelIDs.remove(modelID)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -371,7 +374,7 @@ package final class SettingsStore {
             try await operation()
         } catch {
             restore()
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 

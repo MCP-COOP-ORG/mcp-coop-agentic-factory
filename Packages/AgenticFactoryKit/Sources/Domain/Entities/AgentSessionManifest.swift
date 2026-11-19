@@ -123,6 +123,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
     package var isCustomTitle: Bool
     package var workspaceSnapshot: SessionWorkspaceSnapshot?
     package var inspectorSnapshot: SessionInspectorSnapshot?
+    package var logsClearedAt: Date?
 
     package var id: UUID { sessionID }
 
@@ -158,6 +159,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         case isCustomTitle
         case workspaceSnapshot
         case inspectorSnapshot
+        case logsClearedAt
     }
 
     package init(
@@ -173,7 +175,8 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         isUnread: Bool = false,
         isCustomTitle: Bool = false,
         workspaceSnapshot: SessionWorkspaceSnapshot? = nil,
-        inspectorSnapshot: SessionInspectorSnapshot? = nil
+        inspectorSnapshot: SessionInspectorSnapshot? = nil,
+        logsClearedAt: Date? = nil
     ) {
         self.sessionID = sessionID
         self.title = title
@@ -188,6 +191,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         self.isCustomTitle = isCustomTitle
         self.workspaceSnapshot = workspaceSnapshot
         self.inspectorSnapshot = inspectorSnapshot
+        self.logsClearedAt = logsClearedAt
     }
 
     package init(from decoder: any Decoder) throws {
@@ -206,6 +210,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         self.isCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .isCustomTitle) ?? false
         self.workspaceSnapshot = try container.decodeIfPresent(SessionWorkspaceSnapshot.self, forKey: .workspaceSnapshot)
         self.inspectorSnapshot = try container.decodeIfPresent(SessionInspectorSnapshot.self, forKey: .inspectorSnapshot)
+        self.logsClearedAt = try container.decodeIfPresent(Date.self, forKey: .logsClearedAt)
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -231,5 +236,6 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         }
         try container.encodeIfPresent(workspaceSnapshot, forKey: .workspaceSnapshot)
         try container.encodeIfPresent(inspectorSnapshot, forKey: .inspectorSnapshot)
+        try container.encodeIfPresent(logsClearedAt, forKey: .logsClearedAt)
     }
 }

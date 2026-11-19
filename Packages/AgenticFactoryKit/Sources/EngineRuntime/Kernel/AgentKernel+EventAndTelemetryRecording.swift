@@ -93,18 +93,38 @@ package extension AgentKernel {
         )
     }
 
+    /// Записывает структурированное диагностическое событие рантайма в `events-<agentCode>.jsonl` и публикует его в `AgentEventBus`.
+    func emitRuntimeLog(_ record: AgentRuntimeLogRecord) async throws {
+        guard let authority = state.activeAuthority else { return }
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: record.actorTag,
+            payload: .logEmitted(record: record)
+        )
+    }
+
     /// Записывает диагностическое событие рантайма в `events-<agentCode>.jsonl` и публикует его в `AgentEventBus`.
     func emitRuntimeLog(
         level: AgentLogLevel,
         actorTag: AgentActorTag,
-        message: String
+        message: String,
+        turnID: UUID? = nil,
+        category: AgentLogCategory = .general,
+        diagnosticCode: RuntimeDiagnosticCode? = nil,
+        details: String? = nil,
+        durationMilliseconds: Int? = nil
     ) async throws {
-        guard let authority = state.activeAuthority else { return }
-        try await recordAndPublish(
-            sessionID: authority.sessionID,
+        let record = AgentRuntimeLogRecord(
+            level: level,
             actorTag: actorTag,
-            payload: .logEmitted(record: AgentRuntimeLogRecord(level: level, actorTag: actorTag, message: message))
+            message: message,
+            turnID: turnID,
+            category: category,
+            diagnosticCode: diagnosticCode,
+            details: details,
+            durationMilliseconds: durationMilliseconds
         )
+        try await emitRuntimeLog(record)
     }
 
     /// Персистентно сохраняет запись шага телеметрии в `SessionTelemetryStoring`.

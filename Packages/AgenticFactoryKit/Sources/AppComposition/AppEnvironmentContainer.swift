@@ -47,6 +47,10 @@ public final class AppEnvironmentContainer {
         )
         let coordinator = WorkbenchCoordinatorBox()
 
+        let errorFormatter: PresentationErrorFormatter = { [languageManager = services.languageManager] error in
+            AppStrings.domainErrorMessage(error, manager: languageManager)
+        }
+
         let workbench = WorkbenchStateContainer(
             modalRouter: ModalRouter(),
             settings: SettingsStore(
@@ -54,19 +58,22 @@ public final class AppEnvironmentContainer {
                 port: LiveProjectsAndSettingsPorts.makeSettingsPort(
                     services: services,
                     coordinator: coordinator
-                )
+                ),
+                formatError: errorFormatter
             ),
             projects: ProjectsStore(
                 port: LiveProjectsAndSettingsPorts.makeProjectsPort(
                     services: services,
                     coordinator: coordinator
-                )
+                ),
+                formatError: errorFormatter
             ),
             chatSession: ChatSessionStore(
                 port: LiveChatAndComposerPorts.makeChatSessionPort(
                     services: services,
                     coordinator: coordinator
-                )
+                ),
+                formatError: errorFormatter
             ),
             promptComposer: PromptComposerStore(
                 port: LiveChatAndComposerPorts.makePromptComposerPort(
@@ -78,19 +85,22 @@ public final class AppEnvironmentContainer {
                 port: LiveOrchestrationAndInspectorPorts.makeOrchestrationPort(
                     services: services,
                     coordinator: coordinator
-                )
+                ),
+                formatError: errorFormatter
             ),
             sourceControl: SourceControlStore(
                 port: LiveOrchestrationAndInspectorPorts.makeSourceControlPort(
                     services: services,
                     coordinator: coordinator
-                )
+                ),
+                formatError: errorFormatter
             ),
             diagnostics: DiagnosticsStore(
                 port: LiveOrchestrationAndInspectorPorts.makeDiagnosticsPort(
                     services: services,
                     coordinator: coordinator
-                )
+                ),
+                formatError: errorFormatter
             )
         )
         coordinator.workbench = workbench

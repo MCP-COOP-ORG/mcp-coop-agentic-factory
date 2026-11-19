@@ -48,6 +48,22 @@ private enum RuntimeDiagnosticTokens {
     static let fileRevertedPrefix = "Reverted changes in \""
     static let allFilesRevertedPrefix = "Reverted changes across "
     static let allFilesRevertedSuffix = " file(s)"
+    static let toolTargetSeparator = " · "
+    static let toolFailedPrefix = "Command failed: "
+    static let userHookExecutedPrefix = "Hook executed: "
+    static let userHookBlockedPrefix = "Hook blocked execution: "
+    static let subagentDelegatedPrefix = "Delegated task to "
+    static let subagentCompletedPrefix = "Subagent completed task: "
+    static let approvalRequiredPrefix = "Approval required: "
+    static let approvalDeniedPrefix = "Command denied: "
+    static let browserTakeoverPrefix = "Browser action required"
+    static let browserTakeoverHostSeparator = ": "
+    static let turnCompletedPrefix = "Task completed"
+    static let turnCompletedCommandsPrefix = " · "
+    static let turnCompletedCommandsSuffix = " cmd"
+    static let turnCompletedSecondsSuffix = "s"
+    static let millisecondsPerSecond: Double = 1_000.0
+    static let turnFailedDefault = "Agent turn failed"
 }
 
 /// Машиночитаемый код диагностического события фонового движка для телеметрии и журналов без привязки к UI-локализации.
@@ -71,6 +87,17 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
     case gitPushFailed(reason: String)
     case changesFileReverted(relativePath: String)
     case changesAllFilesReverted(count: Int)
+    case toolExecuted(toolName: String, target: String?)
+    case toolFailed(toolName: String, target: String?)
+    case userHookExecuted(hookName: String)
+    case userHookBlocked(hookName: String)
+    case subagentDelegated(agentCode: String, taskSummary: String)
+    case subagentCompleted(agentCode: String)
+    case approvalRequired(commandSummary: String)
+    case approvalDenied(commandSummary: String)
+    case browserTakeoverRequired(host: String?)
+    case turnCompleted(commandCount: Int, durationMilliseconds: Int)
+    case turnFailed
 
     /// Возвращает детерминированное каноническое техническое сообщение на английском языке для JSONL-логов и headless-тестов.
     package var defaultTechnicalMessage: String {
@@ -113,6 +140,37 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
             return "\(RuntimeDiagnosticTokens.fileRevertedPrefix)\(relativePath)\(RuntimeDiagnosticTokens.quotedSuffix)"
         case let .changesAllFilesReverted(count):
             return "\(RuntimeDiagnosticTokens.allFilesRevertedPrefix)\(count)\(RuntimeDiagnosticTokens.allFilesRevertedSuffix)"
+        case let .toolExecuted(toolName, target):
+            guard let target, !target.isEmpty else { return toolName }
+            return "\(toolName)\(RuntimeDiagnosticTokens.toolTargetSeparator)\(target)"
+        case let .toolFailed(toolName, target):
+            guard let target, !target.isEmpty else {
+                return "\(RuntimeDiagnosticTokens.toolFailedPrefix)\(toolName)"
+            }
+            return "\(RuntimeDiagnosticTokens.toolFailedPrefix)\(toolName)\(RuntimeDiagnosticTokens.toolTargetSeparator)\(target)"
+        case let .userHookExecuted(hookName):
+            return "\(RuntimeDiagnosticTokens.userHookExecutedPrefix)\(hookName)"
+        case let .userHookBlocked(hookName):
+            return "\(RuntimeDiagnosticTokens.userHookBlockedPrefix)\(hookName)"
+        case let .subagentDelegated(agentCode, taskSummary):
+            return "\(RuntimeDiagnosticTokens.subagentDelegatedPrefix)\(agentCode)\(RuntimeDiagnosticTokens.toolTargetSeparator)\(taskSummary)"
+        case let .subagentCompleted(agentCode):
+            return "\(RuntimeDiagnosticTokens.subagentCompletedPrefix)\(agentCode)"
+        case let .approvalRequired(commandSummary):
+            return "\(RuntimeDiagnosticTokens.approvalRequiredPrefix)\(commandSummary)"
+        case let .approvalDenied(commandSummary):
+            return "\(RuntimeDiagnosticTokens.approvalDeniedPrefix)\(commandSummary)"
+        case let .browserTakeoverRequired(host):
+            guard let host, !host.isEmpty else { return RuntimeDiagnosticTokens.browserTakeoverPrefix }
+            return "\(RuntimeDiagnosticTokens.browserTakeoverPrefix)\(RuntimeDiagnosticTokens.browserTakeoverHostSeparator)\(host)"
+        case let .turnCompleted(commandCount, durationMilliseconds):
+            let seconds = max(0, Int((Double(durationMilliseconds) / RuntimeDiagnosticTokens.millisecondsPerSecond).rounded()))
+            if commandCount > 0 {
+                return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(commandCount)\(RuntimeDiagnosticTokens.turnCompletedCommandsSuffix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
+            }
+            return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
+        case .turnFailed:
+            return RuntimeDiagnosticTokens.turnFailedDefault
         }
     }
 }

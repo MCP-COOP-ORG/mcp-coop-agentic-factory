@@ -1,14 +1,15 @@
 // ABOUTME: FeatureDiagnostics/Logs/DiagnosticsLogsWidget.swift
-// ROLE: Виджет логов рантайма с иконочным фильтром уровней, меню акторов и лентой событий в ритме сайдбара.
-// BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без импортов Engine* и локальных констант иконок.
+// ROLE: Виджет логов рантайма с иконочным фильтром уровней, меню акторов и Progressive Disclosure строками Activity Flow.
+// BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; точечный internal import AppKit только для NSPasteboard.
 // CONTEXT: Модуль FeatureDiagnostics (Logs) пакета AgenticFactoryKit.
 
+internal import AppKit
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-/// Отображает фильтруемые логи рантайма с плоской иконочной шапкой в стиле левого сайдбара.
+/// Отображает фильтруемый поток активности агентов с плоской иконочной шапкой в стиле правого сайдбара.
 package struct DiagnosticsLogsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -24,7 +25,7 @@ package struct DiagnosticsLogsWidget: View {
         AgentLogLevel.allCases.map { level in
             DSIconFilterItem(
                 id: level,
-                systemImage: symbol(for: level),
+                systemImage: Self.symbol(for: level),
                 tooltip: AppStrings.logLevelTitle(level, manager: languageManager),
                 tone: theme.tone(for: level),
                 accessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilter(level.rawValue)
@@ -50,7 +51,11 @@ package struct DiagnosticsLogsWidget: View {
             },
             content: {
                 ForEach(diagnosticsStore.filteredLogs) { entry in
-                    logRow(entry)
+                    DiagnosticsLogRowView(
+                        entry: entry,
+                        symbolName: Self.symbol(for: entry.level),
+                        languageManager: languageManager
+                    )
                 }
             }
         )
@@ -102,13 +107,15 @@ package struct DiagnosticsLogsWidget: View {
                     confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmButton,
                     cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearCancelButton
                 ) {
-                    diagnosticsStore.clearLogs()
+                    Task {
+                        await diagnosticsStore.clearLogsPersisting()
+                    }
                 }
             }
         }
     }
 
-    private func symbol(for level: AgentLogLevel) -> String {
+    private static func symbol(for level: AgentLogLevel) -> String {
         switch level {
         case .success: AppSymbols.statusSuccess
         case .info: AppSymbols.statusInfo
@@ -116,33 +123,136 @@ package struct DiagnosticsLogsWidget: View {
         case .error: AppSymbols.statusError
         }
     }
+}
 
-    private func logRow(_ entry: AgentLogEntry) -> some View {
+/// Изолированная строка записи Activity Flow с Progressive Disclosure (раскрытие технических деталей и копирование).
+private struct DiagnosticsLogRowView: View {
+    private enum Tokens {
+        static let copiedResetDelayMilliseconds = 1_400
+        static let detailsMaxLines = 12
+        static let compactTitleLineLimit = 2
+    }
+
+    let entry: AgentLogEntry
+    let symbolName: String
+    let languageManager: LanguageManager
+
+    @Environment(\.theme) private var theme
+    @State private var isExpanded: Bool = false
+    @State private var didCopyDetails: Bool = false
+
+    private var resolvedTitle: String {
+        AppStrings.activityLogTitle(for: entry, manager: languageManager)
+    }
+
+    private var formattedDuration: String? {
+        guard let ms = entry.durationMilliseconds, ms > 0 else { return nil }
+        return AppStrings.formatActivityDuration(milliseconds: ms)
+    }
+
+    var body: some View {
         let levelTone = theme.tone(for: entry.level)
 
-        return DSSurfaceCard(padding: DSSpacing.sm) {
+        DSSurfaceCard(padding: DSSpacing.sm) {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                HStack(spacing: DSSpacing.xs) {
-                    Image(systemName: symbol(for: entry.level))
-                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                        .foregroundStyle(theme.foregroundColor(for: levelTone))
+                headerRow(levelTone: levelTone)
 
-                    DSBadge(
-                        text: AppStrings.actorBadge(entry.actorTag),
-                        tone: .neutral,
-                        isMonospaced: true
-                    )
-
-                    Spacer(minLength: 0)
-                }
-
-                Text(entry.message)
+                Text(resolvedTitle)
                     .font(DSTypography.monoCaption)
                     .foregroundStyle(theme.textPrimary)
+                    .lineLimit(isExpanded ? nil : Tokens.compactTitleLineLimit)
                     .textSelection(.enabled)
+
+                if isExpanded, let details = entry.details, !details.isEmpty {
+                    detailsSection(details)
+                }
             }
         }
-        .optionalHelp(entry.message)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard entry.hasExpandableDetails else { return }
+            withAnimation(DSAnimation.micro) {
+                isExpanded.toggle()
+            }
+        }
+        .optionalHelp(entry.hasExpandableDetails ? AppStrings.activityLogToggleDetailsTooltip(manager: languageManager) : resolvedTitle)
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryRow(entry.id.uuidString))
+    }
+
+    private func headerRow(levelTone: DSTone) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            Image(systemName: symbolName)
+                .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                .foregroundStyle(theme.foregroundColor(for: levelTone))
+
+            DSBadge(
+                text: AppStrings.actorBadge(entry.actorTag),
+                tone: .neutral,
+                isMonospaced: true
+            )
+
+            Spacer(minLength: 0)
+
+            if let formattedDuration {
+                Text(formattedDuration)
+                    .font(DSTypography.monoCaption)
+                    .foregroundStyle(theme.textMuted)
+            }
+
+            if entry.hasExpandableDetails {
+                Button {
+                    withAnimation(DSAnimation.micro) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    Image(systemName: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
+                        .font(DSTypography.microBadge)
+                        .foregroundStyle(theme.textMuted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryToggle(entry.id.uuidString))
+            }
+        }
+    }
+
+    private func detailsSection(_ details: String) -> some View {
+        HStack(alignment: .top, spacing: DSSpacing.xs) {
+            Text(details)
+                .font(DSTypography.monoCaption)
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(Tokens.detailsMaxLines)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            DSIconButton(
+                systemImage: didCopyDetails ? AppSymbols.checkmark : AppSymbols.copy,
+                tooltip: didCopyDetails
+                    ? AppStrings.activityLogCopiedTooltip(manager: languageManager)
+                    : AppStrings.activityLogCopyDetailsTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                isActive: didCopyDetails,
+                accessibilityID: AppAccessibilityIDs.Diagnostics.logsEntryCopy(entry.id.uuidString)
+            ) {
+                copyDetailsToPasteboard(details)
+            }
+        }
+        .padding(DSSpacing.xs)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                .fill(theme.surfaceInput)
+        )
+        .task(id: didCopyDetails) {
+            guard didCopyDetails else { return }
+            try? await Task.sleep(for: .milliseconds(Tokens.copiedResetDelayMilliseconds))
+            guard !Task.isCancelled else { return }
+            didCopyDetails = false
+        }
+    }
+
+    private func copyDetailsToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        didCopyDetails = true
     }
 }

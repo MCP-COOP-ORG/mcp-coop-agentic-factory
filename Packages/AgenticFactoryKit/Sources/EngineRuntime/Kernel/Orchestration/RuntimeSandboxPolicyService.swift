@@ -244,7 +244,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
             if let kernel {
                 kernel.readCacheStore.invalidateSession(authority.sessionID)
                 try? await kernel.emitRuntimeLog(
-                    level: .success, actorTag: actorTag,
+                    level: .info, actorTag: actorTag,
                     message: "\(Tokens.sandboxPrefix) Applied \(delta.totalChangedFilesCount) staged Shadow CoW file change(s)."
                 )
             }
@@ -297,7 +297,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         let installed = try await microVMImageStore.installImage(descriptor: descriptor, onProgress: onProgress)
         if let kernel {
             try? await kernel.emitRuntimeLog(
-                level: .success, actorTag: actorTag,
+                level: .info, actorTag: actorTag,
                 message: "\(Tokens.sandboxPrefix) Micro-VM runtime verified (\(installed.manifest.totalBytes) bytes)."
             )
         }
@@ -333,7 +333,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         let logLevel: AgentLogLevel
         if output.isSuccess {
             diagnostic = .gitPushSucceeded(branch: branchName)
-            logLevel = .success
+            logLevel = .info
         } else {
             let stderrText = String(data: output.stderr, encoding: .utf8)?.trimmedNonEmpty
                 ?? String(data: output.stdout, encoding: .utf8)?.trimmedNonEmpty
@@ -342,7 +342,13 @@ package final class RuntimeSandboxPolicyService: Sendable {
             logLevel = .error
         }
         if let kernel {
-            try? await kernel.emitRuntimeLog(level: logLevel, actorTag: actorTag, message: diagnostic.defaultTechnicalMessage)
+            try? await kernel.emitRuntimeLog(
+                level: logLevel,
+                actorTag: actorTag,
+                message: diagnostic.defaultTechnicalMessage,
+                category: output.isSuccess ? .toolExecution : .agentError,
+                diagnosticCode: diagnostic
+            )
         }
         return RuntimeGitPushOutcome(branchName: branchName, isSuccess: output.isSuccess, diagnosticCode: diagnostic)
     }

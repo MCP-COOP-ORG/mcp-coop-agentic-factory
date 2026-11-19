@@ -85,7 +85,7 @@ struct HookPipelineTests {
         let scratchDecision = try await hook.execute(payload: scratchPayload, authority: scratchAuth)
         #expect(scratchDecision.isAllowed)
         #expect(scratchDecision.hookID == AgentHookTokens.builtInSessionStartID)
-        #expect(scratchDecision.emittedLogs.first?.message == RuntimeDiagnosticCode.sessionStartScratchVerified.defaultTechnicalMessage)
+        #expect(scratchDecision.emittedLogs.isEmpty)
 
         // 2. Project session with oversized .context/index.md
         let contextDir = projectDir.appendingPathComponent(SandboxTokens.contextDirectoryName, isDirectory: true)
@@ -108,7 +108,7 @@ struct HookPipelineTests {
         let projectDecision = try await hook.execute(payload: projectPayload, authority: projectAuth)
         #expect(projectDecision.isAllowed)
         #expect(projectDecision.contextSummary?.count == SandboxTokens.previewMaxCharacters)
-        #expect(projectDecision.emittedLogs.first?.message == RuntimeDiagnosticCode.sessionStartProjectVerified.defaultTechnicalMessage)
+        #expect(projectDecision.emittedLogs.isEmpty)
     }
 
     @Test("ExternalScriptHookRunner verifies SHA-256 via SHA256Digest, blocks untrusted digests with RuntimeDiagnosticCode, and executes trusted scripts")

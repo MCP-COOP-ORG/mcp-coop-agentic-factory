@@ -33,12 +33,14 @@ package final class ProjectsStore {
     /// Хук уведомления композиционного слоя (`AppComposition`) о смене выбранной сессии.
     @ObservationIgnored package var onSessionSelected: ((UUID?) -> Void)?
     @ObservationIgnored private let port: ProjectsActionPort
+    @ObservationIgnored private let formatError: PresentationErrorFormatter
 
     package init(
         initialSnapshot: ProjectsCatalogSnapshot = .empty,
         selectedSessionID: UUID? = nil,
         port: ProjectsActionPort = .noop,
-        onSessionSelected: ((UUID?) -> Void)? = nil
+        onSessionSelected: ((UUID?) -> Void)? = nil,
+        formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.projects = initialSnapshot.projects
         self.sessions = initialSnapshot.sessions
@@ -50,6 +52,7 @@ package final class ProjectsStore {
         )
         self.port = port
         self.onSessionSelected = onSessionSelected
+        self.formatError = formatError
     }
 
     // MARK: - Навигация и выбор активной сессии
@@ -95,7 +98,7 @@ package final class ProjectsStore {
             let snapshot = try await port.loadCatalog()
             applyCatalogSnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -125,7 +128,7 @@ package final class ProjectsStore {
             upsertProject(added)
             expandedProjectID = added.id
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -136,7 +139,7 @@ package final class ProjectsStore {
             upsertProject(added)
             expandedProjectID = added.id
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -163,7 +166,7 @@ package final class ProjectsStore {
                 )
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -173,7 +176,7 @@ package final class ProjectsStore {
             let updated = try await port.setProjectTrusted(id, isTrusted)
             upsertProject(updated)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -184,7 +187,7 @@ package final class ProjectsStore {
             let updated = try await port.addProjectAllowedDomain(projectID, trimmed)
             upsertProject(updated)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -194,7 +197,7 @@ package final class ProjectsStore {
             let updated = try await port.removeProjectAllowedDomain(projectID, domain)
             upsertProject(updated)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -269,7 +272,7 @@ package final class ProjectsStore {
             selectSession(created.sessionID)
             return created
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
             return nil
         }
     }
@@ -286,7 +289,7 @@ package final class ProjectsStore {
             let updated = try await port.renameSession(id, trimmed)
             upsertSessionManifest(updated)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -296,7 +299,7 @@ package final class ProjectsStore {
             let updated = try await port.setSessionPinned(id, isPinned)
             upsertSessionManifest(updated)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -312,7 +315,7 @@ package final class ProjectsStore {
                 selectSession(nextActiveSessionID(preferringProjectID: previousProjectID, excluding: id))
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -322,7 +325,7 @@ package final class ProjectsStore {
             let updated = try await port.markSessionRead(id, isUnread)
             upsertSessionManifest(updated)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -342,7 +345,7 @@ package final class ProjectsStore {
                 selectSession(nextActiveSessionID(preferringProjectID: previousProjectID, excluding: id))
             }
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -353,7 +356,7 @@ package final class ProjectsStore {
             upsertSessionManifest(promoted)
             expandedProjectID = projectID
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 

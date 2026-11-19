@@ -83,6 +83,39 @@ package extension AppStrings {
         static let artifactTooLargeDefault = "Security resource limit: rejected oversized attachment \"%@\" (%lld bytes exceeds %lld bytes limit)."
         static let artifactInvalidTypeKey = "runtime.artifacts.securityWarning.invalidType"
         static let artifactInvalidTypeDefault = "Security quarantine alert: skipped unsupported or non-regular file \"%@\""
+
+        static let keychainAccessFailedKey = "error.service.keychainAccessFailed"
+        static let keychainAccessFailedDefault = "Could not access macOS Keychain. Check app permissions in Keychain Access."
+        static let keychainCorruptedKey = "error.service.keychainCorrupted"
+        static let keychainCorruptedDefault = "Saved API keys in Keychain could not be read. Re-save your keys in Settings."
+        static let gitOperationFailedKey = "error.service.gitOperationFailed"
+        static let gitOperationFailedDefault = "Git operation failed."
+        static let gitOperationFailedDetailKey = "error.service.gitOperationFailedDetail"
+        static let gitOperationFailedDetailDefault = "Git operation failed: %@"
+        static let sessionNotFoundKey = "error.service.sessionNotFound"
+        static let sessionNotFoundDefault = "Selected session could not be found."
+        static let workspaceUnavailableKey = "error.service.workspaceUnavailable"
+        static let workspaceUnavailableDefault = "Workspace folder is unavailable or cannot be accessed."
+        static let operationFailedKey = "error.service.operationFailed"
+        static let operationFailedDefault = "Operation could not be completed."
+        static let operationFailedDetailKey = "error.service.operationFailedDetail"
+        static let operationFailedDetailDefault = "Operation failed: %@"
+        static let networkOfflineKey = "error.network.offline"
+        static let networkOfflineDefault = "No internet connection. Check your network and try again."
+        static let networkTimeoutKey = "error.network.timeout"
+        static let networkTimeoutDefault = "Network request timed out. Please try again."
+        static let networkHostUnreachableKey = "error.network.hostUnreachable"
+        static let networkHostUnreachableDefault = "Could not reach the remote server. Check the endpoint URL or network."
+        static let networkTLSFailedKey = "error.network.tlsFailed"
+        static let networkTLSFailedDefault = "Secure TLS connection failed. Check certificates or proxy settings."
+        static let operationCancelledKey = "error.service.cancelled"
+        static let operationCancelledDefault = "Operation was cancelled."
+        static let filePermissionDeniedKey = "error.filesystem.permissionDenied"
+        static let filePermissionDeniedDefault = "Permission denied while accessing a file or folder."
+        static let fileNotFoundKey = "error.filesystem.notFound"
+        static let fileNotFoundDefault = "Requested file or folder was not found."
+        static let maxInlineDetailLength = 160
+        static let detailEllipsis = "…"
     }
 
     /// Локализует все кейсы ошибки клиентского и сетевого контура LLM (`LLMRuntimeError`).
@@ -194,7 +227,7 @@ package extension AppStrings {
         }
     }
 
-    /// Универсальный маршрутизатор локализации любой известной доменной ошибки с фолбэком на `localizedDescription`.
+    /// Универсальный маршрутизатор локализации любой известной доменной и сервисной ошибки без утечки сырых дампов.
     static func domainErrorMessage(_ error: any Error, manager: LanguageManager? = nil) -> String {
         switch error {
         case let typed as LLMRuntimeError:
@@ -211,8 +244,100 @@ package extension AppStrings {
             return errorMessage(typed, manager: manager)
         case let typed as AgentArtifactSecurityWarning:
             return errorMessage(typed, manager: manager)
+        case let describable as any DomainErrorDescribable:
+            return errorMessage(describable.userFacingCategory, manager: manager)
+        case is CancellationError:
+            return tr(DomainErrorTokens.operationCancelledKey, default: DomainErrorTokens.operationCancelledDefault, manager: manager)
+        case let urlError as URLError:
+            return errorMessage(urlError, manager: manager)
+        case let cocoaError as CocoaError:
+            return errorMessage(cocoaError, manager: manager)
         default:
-            return error.localizedDescription
+            return compactUserFacingFallback(error.localizedDescription, manager: manager)
         }
+    }
+
+    /// Возвращает техническую диагностику ошибки для раскрываемой секции логов (Progressive Disclosure).
+    static func technicalErrorDetails(_ error: any Error) -> String? {
+        if let describable = error as? any DomainErrorDescribable,
+           let detail = describable.technicalErrorDetail?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !detail.isEmpty {
+            return detail
+        }
+        let raw = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? String(describing: error) : raw
+    }
+
+    private static func errorMessage(
+        _ category: UserFacingErrorCategory,
+        manager: LanguageManager?
+    ) -> String {
+        switch category {
+        case .keychainAccessFailed:
+            return tr(DomainErrorTokens.keychainAccessFailedKey, default: DomainErrorTokens.keychainAccessFailedDefault, manager: manager)
+        case .keychainDataCorrupted:
+            return tr(DomainErrorTokens.keychainCorruptedKey, default: DomainErrorTokens.keychainCorruptedDefault, manager: manager)
+        case let .gitOperationFailed(detail):
+            if let compact = sanitizeInlineDetail(detail) {
+                return trFormat(DomainErrorTokens.gitOperationFailedDetailKey, default: DomainErrorTokens.gitOperationFailedDetailDefault, manager: manager, compact)
+            }
+            return tr(DomainErrorTokens.gitOperationFailedKey, default: DomainErrorTokens.gitOperationFailedDefault, manager: manager)
+        case .sessionNotFound:
+            return tr(DomainErrorTokens.sessionNotFoundKey, default: DomainErrorTokens.sessionNotFoundDefault, manager: manager)
+        case .workspaceUnavailable:
+            return tr(DomainErrorTokens.workspaceUnavailableKey, default: DomainErrorTokens.workspaceUnavailableDefault, manager: manager)
+        case let .operationFailed(detail):
+            if let compact = sanitizeInlineDetail(detail) {
+                return trFormat(DomainErrorTokens.operationFailedDetailKey, default: DomainErrorTokens.operationFailedDetailDefault, manager: manager, compact)
+            }
+            return tr(DomainErrorTokens.operationFailedKey, default: DomainErrorTokens.operationFailedDefault, manager: manager)
+        }
+    }
+
+    private static func errorMessage(_ error: URLError, manager: LanguageManager?) -> String {
+        switch error.code {
+        case .cancelled:
+            return tr(DomainErrorTokens.operationCancelledKey, default: DomainErrorTokens.operationCancelledDefault, manager: manager)
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+            return tr(DomainErrorTokens.networkOfflineKey, default: DomainErrorTokens.networkOfflineDefault, manager: manager)
+        case .timedOut:
+            return tr(DomainErrorTokens.networkTimeoutKey, default: DomainErrorTokens.networkTimeoutDefault, manager: manager)
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+            return tr(DomainErrorTokens.networkHostUnreachableKey, default: DomainErrorTokens.networkHostUnreachableDefault, manager: manager)
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate:
+            return tr(DomainErrorTokens.networkTLSFailedKey, default: DomainErrorTokens.networkTLSFailedDefault, manager: manager)
+        default:
+            return trFormat(DomainErrorTokens.llmNetworkFailureKey, default: DomainErrorTokens.llmNetworkFailureDefault, manager: manager, error.localizedDescription)
+        }
+    }
+
+    private static func errorMessage(_ error: CocoaError, manager: LanguageManager?) -> String {
+        switch error.code {
+        case .fileReadNoPermission, .fileWriteNoPermission:
+            return tr(DomainErrorTokens.filePermissionDeniedKey, default: DomainErrorTokens.filePermissionDeniedDefault, manager: manager)
+        case .fileNoSuchFile, .fileReadNoSuchFile:
+            return tr(DomainErrorTokens.fileNotFoundKey, default: DomainErrorTokens.fileNotFoundDefault, manager: manager)
+        default:
+            return compactUserFacingFallback(error.localizedDescription, manager: manager)
+        }
+    }
+
+    private static func sanitizeInlineDetail(_ raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+        let firstLine = trimmed.split(whereSeparator: \.isNewline).first.map(String.init) ?? trimmed
+        if firstLine.count <= DomainErrorTokens.maxInlineDetailLength {
+            return firstLine
+        }
+        return String(firstLine.prefix(DomainErrorTokens.maxInlineDetailLength)) + DomainErrorTokens.detailEllipsis
+    }
+
+    private static func compactUserFacingFallback(_ raw: String, manager: LanguageManager?) -> String {
+        guard let compact = sanitizeInlineDetail(raw) else {
+            return tr(DomainErrorTokens.operationFailedKey, default: DomainErrorTokens.operationFailedDefault, manager: manager)
+        }
+        return compact
     }
 }

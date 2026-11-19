@@ -124,10 +124,11 @@ package struct SessionCatalogService: Sendable {
         return messagesByAgent
     }
 
-    /// Загружает хронологически упорядоченную историю диагностических записей лога сессии.
+    /// Загружает хронологически упорядоченную историю диагностических записей лога сессии с учётом отметки очистки `clearedAfter`.
     package func loadSessionLogRecords(
         sessionID: UUID,
-        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
+        clearedAfter: Date? = nil
     ) async throws -> [AgentRuntimeLogRecord] {
         let events = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
             if case .logEmitted = $0 { return true }
@@ -135,6 +136,9 @@ package struct SessionCatalogService: Sendable {
         }
         return events.compactMap { event in
             guard case let .logEmitted(record) = event.payload else { return nil }
+            if let clearedAfter, record.timestamp <= clearedAfter {
+                return nil
+            }
             return record
         }.sorted { $0.timestamp < $1.timestamp }
     }

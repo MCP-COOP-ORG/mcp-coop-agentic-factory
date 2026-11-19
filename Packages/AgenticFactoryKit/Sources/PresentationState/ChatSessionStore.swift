@@ -147,11 +147,13 @@ package final class ChatSessionStore {
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: ChatSessionActionPort
+    @ObservationIgnored private let formatError: PresentationErrorFormatter
 
     package init(
         initialSnapshot: ChatTimelineSnapshot = .empty,
         selectedActorTag: AgentActorTag = .mainAgent,
-        port: ChatSessionActionPort = .noop
+        port: ChatSessionActionPort = .noop,
+        formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeManifest = initialSnapshot.manifest
         self.selectedActorTag = selectedActorTag
@@ -160,6 +162,7 @@ package final class ChatSessionStore {
         self.activeStickyMode = initialSnapshot.activeStickyMode
         self.pendingGrillPayload = initialSnapshot.messages.last?.grillQuestionPayload
         self.port = port
+        self.formatError = formatError
     }
 
     // MARK: - Загрузка и переключение контекста сессии
@@ -173,7 +176,7 @@ package final class ChatSessionStore {
             let snapshot = try await port.loadTimeline(sessionID, resolvedActor)
             applyTimelineSnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -228,7 +231,7 @@ package final class ChatSessionStore {
             resetStreamingState()
         } catch {
             resetStreamingState()
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -291,7 +294,7 @@ package final class ChatSessionStore {
             resetStreamingState()
             return true
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
             return false
         }
     }
@@ -314,7 +317,7 @@ package final class ChatSessionStore {
             resetStreamingState()
         } catch {
             resetStreamingState()
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 
@@ -332,7 +335,7 @@ package final class ChatSessionStore {
             }
             return savedURL
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
             return nil
         }
     }
@@ -344,7 +347,7 @@ package final class ChatSessionStore {
             let snapshot = try await port.compactSession(sessionID, selectedActorTag, focusInstruction)
             applyTimelineSnapshot(snapshot)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = formatError(error)
         }
     }
 

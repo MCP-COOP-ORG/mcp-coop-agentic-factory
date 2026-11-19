@@ -385,6 +385,63 @@ struct AppCompositionIntegrationTests {
         await container.shutdown()
     }
 
+    @Test("Кнопка очистки логов (clearLogsPersisting) не восстанавливает старые логи после переключения чата и возврата, но показывает новые")
+    func clearLogsPersistsAcrossSessionSwitchAndReload() async throws {
+        let harness = try IsolatedCompositionHarness()
+
+        let container = harness.makeContainer()
+        await container.bootstrap()
+
+        let sessionA = try #require(await container.workbench.projects.createScratchSession())
+        await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
+
+        try await container.services.kernel.emitRuntimeLog(
+            AgentActivityLogger().makeToolExecutionRecord(
+                actorTag: .mainAgent,
+                toolName: "read_file",
+                target: "BeforeClear.swift",
+                isError: false,
+                details: "BeforeClear.swift",
+                durationMilliseconds: 25
+            )
+        )
+        await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
+        #expect(container.workbench.diagnostics.logs.count == 1)
+
+        // Действие кнопки очистки логов
+        await container.workbench.diagnostics.clearLogsPersisting()
+        #expect(container.workbench.diagnostics.logs.isEmpty)
+
+        // Переключаемся в другой чат и возвращаемся обратно в sessionA (перезапускает bootstrapSession + loadDiagnostics)
+        await container.workbench.settings.setAutoCleanScratch(false)
+        let sessionB = try #require(await container.workbench.projects.createScratchSession())
+        container.workbench.projects.selectSession(sessionB.sessionID)
+        _ = await waitUntil { container.services.activeKernelSessionID == sessionB.sessionID }
+
+        container.workbench.projects.selectSession(sessionA.sessionID)
+        _ = await waitUntil { container.services.activeKernelSessionID == sessionA.sessionID }
+        await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
+        #expect(container.workbench.diagnostics.logs.isEmpty)
+
+        // Новые логи после очистки должны отображаться штатно
+        try await Task.sleep(for: .milliseconds(10))
+        try await container.services.kernel.emitRuntimeLog(
+            AgentActivityLogger().makeToolExecutionRecord(
+                actorTag: .mainAgent,
+                toolName: "read_file",
+                target: "AfterClear.swift",
+                isError: false,
+                details: "AfterClear.swift",
+                durationMilliseconds: 18
+            )
+        )
+        await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
+        #expect(container.workbench.diagnostics.logs.count == 1)
+        #expect(container.workbench.diagnostics.logs.first?.details == "AfterClear.swift")
+
+        await container.shutdown()
+    }
+
     private func waitUntil(condition: () -> Bool) async -> Bool {
         for _ in 0..<TestTokens.maxPollAttempts {
             if condition() {

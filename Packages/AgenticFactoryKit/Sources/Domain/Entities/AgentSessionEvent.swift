@@ -12,19 +12,61 @@ package struct AgentRuntimeLogRecord: Identifiable, Sendable, Equatable, Hashabl
     package let actorTag: AgentActorTag
     package let message: String
     package let timestamp: Date
+    package let turnID: UUID?
+    package let category: AgentLogCategory
+    package let diagnosticCode: RuntimeDiagnosticCode?
+    package let details: String?
+    package let durationMilliseconds: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case level
+        case actorTag
+        case message
+        case timestamp
+        case turnID
+        case category
+        case diagnosticCode
+        case details
+        case durationMilliseconds
+    }
 
     package init(
         id: UUID = UUID(),
         level: AgentLogLevel,
         actorTag: AgentActorTag,
         message: String,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        turnID: UUID? = nil,
+        category: AgentLogCategory = .general,
+        diagnosticCode: RuntimeDiagnosticCode? = nil,
+        details: String? = nil,
+        durationMilliseconds: Int? = nil
     ) {
         self.id = id
         self.level = level
         self.actorTag = actorTag
         self.message = message
         self.timestamp = timestamp
+        self.turnID = turnID
+        self.category = category
+        self.diagnosticCode = diagnosticCode
+        self.details = details
+        self.durationMilliseconds = durationMilliseconds
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.level = try container.decode(AgentLogLevel.self, forKey: .level)
+        self.actorTag = try container.decode(AgentActorTag.self, forKey: .actorTag)
+        self.message = try container.decode(String.self, forKey: .message)
+        self.timestamp = try container.decode(Date.self, forKey: .timestamp)
+        self.turnID = try container.decodeIfPresent(UUID.self, forKey: .turnID)
+        self.category = try container.decodeIfPresent(AgentLogCategory.self, forKey: .category) ?? .general
+        self.diagnosticCode = try container.decodeIfPresent(RuntimeDiagnosticCode.self, forKey: .diagnosticCode)
+        self.details = try container.decodeIfPresent(String.self, forKey: .details)
+        self.durationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .durationMilliseconds)
     }
 }
 

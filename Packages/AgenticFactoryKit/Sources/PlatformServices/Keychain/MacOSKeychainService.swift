@@ -52,9 +52,22 @@ package enum KeychainServiceTokens: Sendable {
 // MARK: - Ошибки Keychain
 
 /// Типизированные ошибки низкоуровневых операций `Security.framework` над сейфом секретов.
-package enum KeychainError: Error, LocalizedError, Sendable, Equatable {
+package enum KeychainError: Error, LocalizedError, DomainErrorDescribable, Sendable, Equatable {
     case osStatusError(OSStatus, message: String)
     case unexpectedDataFormat
+
+    package var userFacingCategory: UserFacingErrorCategory {
+        switch self {
+        case .osStatusError:
+            return .keychainAccessFailed
+        case .unexpectedDataFormat:
+            return .keychainDataCorrupted
+        }
+    }
+
+    package var technicalErrorDetail: String? {
+        errorDescription
+    }
 
     package var errorDescription: String? {
         switch self {

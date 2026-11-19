@@ -298,6 +298,14 @@ package extension AgentKernel {
         await callbacks.onTelemetryUpdated(nil)
 
         guard !wasCancelled, case let .succeeded(response, modifiedPaths, steps, duration) = outcome else {
+            if !wasCancelled, case let .failed(errorMessage) = outcome {
+                let failRecord = AgentActivityLogger().makeTurnFailedRecord(
+                    actorTag: actorTag,
+                    turnID: turnID,
+                    technicalReason: errorMessage
+                )
+                try? await emitRuntimeLog(failRecord)
+            }
             _ = try? await dispatchStopHooks(
                 actorTag: actorTag,
                 activeHookTileIDs: request.activeHookTileIDs,
@@ -322,6 +330,13 @@ package extension AgentKernel {
                 grillQuestion: extracted.grillQuestion, hasActionablePlan: extracted.hasActionablePlan, actorTag: actorTag
             )
         }
+        let completedRecord = AgentActivityLogger().makeTurnCompletedRecord(
+            actorTag: actorTag,
+            turnID: turnID,
+            commandCount: steps.count,
+            durationMilliseconds: duration
+        )
+        try? await emitRuntimeLog(completedRecord)
         _ = try? await dispatchStopHooks(
             actorTag: actorTag,
             activeHookTileIDs: request.activeHookTileIDs,
@@ -363,7 +378,11 @@ extension AgentKernel {
     ) async -> (outcome: AgentReActLoopOutcome, wasCancelled: Bool) {
         let actorTag = request.actorTag
         let stepCounter = NonisolatedStepIndexCounter()
-        let onLog: @Sendable (AgentRuntimeLogRecord) async -> Void = { [self] in try? await self.emitRuntimeLog(level: $0.level, actorTag: $0.actorTag, message: $0.message) }
+        let activityLogger = AgentActivityLogger()
+        let onLog: @Sendable (AgentRuntimeLogRecord) async -> Void = { [self] record in
+            let enriched = activityLogger.attachingTurnID(turnID, to: record)
+            try? await self.emitRuntimeLog(enriched)
+        }
         let onFileCheckpoint: @Sendable (String) async -> Void = { [self] path in
             guard let id = await self.lastSubmittedUserPromptEventID else { return }
             try? await self.captureFileCheckpointIfNeeded(forTurnUserEventID: id, relativePath: path)

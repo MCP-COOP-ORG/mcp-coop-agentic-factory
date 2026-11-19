@@ -20,6 +20,8 @@ relations:
     target: "[[flow-context-progressive-retrieval]]"
   - type: "CONTAINS"
     target: "[[flow-sidebar-catalog-and-project-settings]]"
+  - type: "CONTAINS"
+    target: "[[flow-trailing-sidebar-logs-changes-and-artifacts]]"
   - type: "USES"
     target: "[[sys-engine]]"
   - type: "USES"

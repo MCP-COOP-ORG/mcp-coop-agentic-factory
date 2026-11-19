@@ -13,7 +13,7 @@ package import PlatformServices
 import SystemHarness
 
 /// Доменные ошибки связующего слоя боевых адаптеров `AppComposition`.
-package enum LiveCompositionError: Error, LocalizedError, Equatable {
+package enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equatable {
     case sessionNotFound(UUID)
     case projectNotFound(UUID)
     case shadowDeltaNotFound(UUID)
@@ -26,6 +26,27 @@ package enum LiveCompositionError: Error, LocalizedError, Equatable {
         static let projectNotFoundPrefix = "Project configuration not found: "
         static let shadowDeltaNotFoundPrefix = "Shadow dry-run delta not found: "
         static let mcpSnapshotMissingPrefix = "MCP server snapshot missing after save: "
+    }
+
+    package var userFacingCategory: UserFacingErrorCategory {
+        switch self {
+        case .sessionNotFound:
+            return .sessionNotFound
+        case .projectNotFound:
+            return .workspaceUnavailable
+        case .shadowDeltaNotFound:
+            return .operationFailed(detail: nil)
+        case let .mcpServerSnapshotMissing(serverKey):
+            return .operationFailed(detail: serverKey)
+        case let .compactionFailed(reason):
+            return .operationFailed(detail: reason)
+        case let .gitOperationFailed(reason):
+            return .gitOperationFailed(detail: reason)
+        }
+    }
+
+    package var technicalErrorDetail: String? {
+        errorDescription
     }
 
     package var errorDescription: String? {

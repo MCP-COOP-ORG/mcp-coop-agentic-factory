@@ -81,7 +81,7 @@ struct AgentKernelLifecycleAndUndoTests {
             if case let .logEmitted(record) = event.payload { return record.message }
             return nil
         }
-        #expect(logMessages.contains(RuntimeDiagnosticCode.sessionStartScratchVerified.defaultTechnicalMessage))
+        #expect(!logMessages.contains(RuntimeDiagnosticCode.sessionStartScratchVerified.defaultTechnicalMessage))
         #expect(logMessages.contains(RuntimeDiagnosticCode.offlinePromptAcknowledged.defaultTechnicalMessage))
         #expect(hookDispatcher.dispatchedKinds.contains(.sessionStart))
         #expect(hookDispatcher.dispatchedKinds.contains(.userPromptSubmit))
