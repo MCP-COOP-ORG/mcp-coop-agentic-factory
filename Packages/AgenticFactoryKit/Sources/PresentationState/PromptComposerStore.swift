@@ -95,13 +95,17 @@ package struct PromptComposerActionPort {
 @Observable
 package final class PromptComposerStore {
     package private(set) var draftText: String
-    package private(set) var cursorUTF16Offset: Int?
+    package internal(set) var cursorUTF16Offset: Int?
     package private(set) var slashCatalog: [SlashCommandDescriptor]
     package private(set) var atMentionCatalog: [AtMentionCandidateDescriptor]
-    package private(set) var activeSlashMatch: ActiveSlashAutocompleteMatch?
-    package private(set) var activeAtMentionMatch: ActiveAtMentionAutocompleteMatch?
-    package private(set) var filteredSlashCommands: [SlashCommandDescriptor] = []
-    package private(set) var filteredAtMentions: [AtMentionCandidateDescriptor] = []
+    package internal(set) var activeSlashMatch: ActiveSlashAutocompleteMatch?
+    package internal(set) var activeAtMentionMatch: ActiveAtMentionAutocompleteMatch?
+    package internal(set) var filteredSlashCommands: [SlashCommandDescriptor] = []
+    package internal(set) var filteredAtMentions: [AtMentionCandidateDescriptor] = []
+    package internal(set) var highlightedPrimaryIndex: Int = 0
+    package internal(set) var openSubmenuCategory: AtMentionCategoryKind?
+    package internal(set) var highlightedSubmenuIndex: Int = 0
+    package internal(set) var keyboardScrollNonce: Int = 0
     package private(set) var selectedMentions: [AtMentionAttachment]
     package private(set) var attachments: [ComposerAttachmentDraft]
     package private(set) var voiceState: VoiceRecordingState = .idle
@@ -112,6 +116,7 @@ package final class PromptComposerStore {
     @ObservationIgnored private let port: PromptComposerActionPort
     @ObservationIgnored private var speechAccumulator = PromptSpeechTranscriptAccumulator()
     @ObservationIgnored private var inlineInsertedMentionIDs: Set<String> = []
+    @ObservationIgnored internal var dismissedTriggerSignature: String?
 
     package var canSubmit: Bool {
         draftText.trimmedNonEmpty != nil || !attachments.isEmpty
@@ -292,89 +297,12 @@ package final class PromptComposerStore {
         selectedMentions = []
         inlineInsertedMentionIDs = []
         attachments = []
+        dismissedTriggerSignature = nil
         speechAccumulator = PromptSpeechTranscriptAccumulator()
         clearAutocompleteState()
     }
 
-    // MARK: - Приватная логика сканирования и фильтрации
-
-    private func recomputeAutocompleteMatches() {
-        if let slashTrigger = ComposerTriggerScanner.activeMatch(
-            in: draftText,
-            caretUTF16Offset: cursorUTF16Offset,
-            triggerCharacter: SlashCommandTokens.leadingSlashCharacter,
-            isValidQueryCharacter: SlashCommandTokens.isValidAutocompleteQueryCharacter
-        ) {
-            let match = ActiveSlashAutocompleteMatch(
-                tokenRange: slashTrigger.tokenRange,
-                query: slashTrigger.query,
-                slashUTF16Location: slashTrigger.triggerUTF16Location
-            )
-            activeSlashMatch = match
-            activeAtMentionMatch = nil
-            filteredSlashCommands = filterSlashCatalog(query: match.query)
-            filteredAtMentions = []
-            return
-        }
-
-        if let mentionTrigger = ComposerTriggerScanner.activeMatch(
-            in: draftText,
-            caretUTF16Offset: cursorUTF16Offset,
-            triggerCharacter: AtMentionTokens.leadingAtCharacter,
-            isValidQueryCharacter: AtMentionTokens.isValidAutocompleteQueryCharacter
-        ) {
-            let match = ActiveAtMentionAutocompleteMatch(
-                tokenRange: mentionTrigger.tokenRange,
-                query: mentionTrigger.query,
-                atUTF16Location: mentionTrigger.triggerUTF16Location
-            )
-            activeAtMentionMatch = match
-            activeSlashMatch = nil
-            filteredAtMentions = filterAtMentionCatalog(query: match.query)
-            filteredSlashCommands = []
-            return
-        }
-
-        clearAutocompleteState()
-    }
-
-    private func clearAutocompleteState() {
-        activeSlashMatch = nil
-        activeAtMentionMatch = nil
-        filteredSlashCommands = []
-        filteredAtMentions = []
-    }
-
-    private func filterSlashCatalog(query: String) -> [SlashCommandDescriptor] {
-        guard let needle = query.trimmedNonEmpty else {
-            return slashCatalog
-        }
-        return slashCatalog.filter { descriptor in
-            descriptor.slug.localizedStandardContains(needle)
-                || descriptor.title.localizedStandardContains(needle)
-        }
-    }
-
-    private func filterAtMentionCatalog(query: String) -> [AtMentionCandidateDescriptor] {
-        let matching: [AtMentionCandidateDescriptor]
-        if let needle = query.trimmedNonEmpty {
-            matching = atMentionCatalog.filter { candidate in
-                candidate.insertionToken.localizedStandardContains(needle)
-                    || candidate.title.localizedStandardContains(needle)
-                    || (candidate.subtitle?.localizedStandardContains(needle) == true)
-            }
-        } else {
-            matching = atMentionCatalog
-        }
-
-        let sorted = matching.sorted { lhs, rhs in
-            if lhs.isPrioritySessionItem != rhs.isPrioritySessionItem {
-                return lhs.isPrioritySessionItem && !rhs.isPrioritySessionItem
-            }
-            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
-        }
-        return Array(sorted.prefix(AtMentionTokens.maxFuzzyResults))
-    }
+    // MARK: - Приватная логика очистки инлайн-меншенов и разбора слэш-команд
 
     private func pruneRemovedInlineMentions() {
         guard !inlineInsertedMentionIDs.isEmpty else { return }

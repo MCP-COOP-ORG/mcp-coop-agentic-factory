@@ -23,6 +23,9 @@ package extension AppAccessibilityIDs {
             static let slashPaletteOption = "slashPaletteOption"
             static let atMentionPalette = "atMentionPalette"
             static let atMentionPaletteOption = "atMentionPaletteOption"
+            static let atMentionCategoryOption = "atMentionCategoryOption"
+            static let atMentionSubmenu = "atMentionSubmenu"
+            static let stickyReadOnlyChip = "stickyReadOnlyChip"
         }
 
         package static let textEditor = scopedID(Tokens.scope, Tokens.textEditor)
@@ -34,6 +37,8 @@ package extension AppAccessibilityIDs {
         package static let sendStopButton = scopedID(Tokens.scope, Tokens.sendStopButton)
         package static let slashPalette = scopedID(Tokens.scope, Tokens.slashPalette)
         package static let atMentionPalette = scopedID(Tokens.scope, Tokens.atMentionPalette)
+        package static let atMentionSubmenu = scopedID(Tokens.scope, Tokens.atMentionSubmenu)
+        package static let stickyReadOnlyChip = scopedID(Tokens.scope, Tokens.stickyReadOnlyChip)
 
         package static func attachmentChip(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.attachmentChip, item: id.uuidString)
@@ -53,6 +58,10 @@ package extension AppAccessibilityIDs {
 
         package static func atMentionPaletteOption(_ id: String) -> String {
             scopedID(Tokens.scope, Tokens.atMentionPaletteOption, item: id)
+        }
+
+        package static func atMentionCategoryOption(_ rawValue: String) -> String {
+            scopedID(Tokens.scope, Tokens.atMentionCategoryOption, item: rawValue)
         }
     }
 }

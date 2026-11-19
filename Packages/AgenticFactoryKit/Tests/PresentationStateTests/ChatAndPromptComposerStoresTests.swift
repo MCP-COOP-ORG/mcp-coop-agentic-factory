@@ -24,6 +24,12 @@ private enum ChatAndComposerTestTokens {
     static let grillOptionTitle = "Default MainActor Isolation"
     static let secondTurnPrompt = "Apply second turn refactor"
     static let secondTurnResponse = "Applied changes to workspace."
+    static let bareAtTrigger = "@"
+    static let fuzzyAtQuery = "@Agent"
+    static let midTextAtDraft = "Check @ please"
+    static let midTextAtLocation = 6
+    static let midTextCaretAfterAt = 7
+    static let planSlug = "plan"
 }
 
 @Suite("PromptComposerStore & ChatSessionStore Isolation and Flows")
@@ -201,5 +207,129 @@ struct ChatAndPromptComposerStoresTests {
         #expect(recordedRollback.1 == secondPromptID)
         #expect(recordedRollback.2 == .mainAgent)
         #expect(recordedRollback.3 == true)
+    }
+
+    @Test("PromptComposerStore: гибридное меню/подменю @, клавиатурная навигация и подавление Esc")
+    func testPromptComposerHybridSubmenuAndKeyboardNavigation() {
+        let store = PromptComposerStore(initialCatalogs: .previewSample)
+
+        // 1. Пустой @ показывает только реально наполненные категории из каталога.
+        store.updateDraftText(
+            ChatAndComposerTestTokens.bareAtTrigger,
+            cursorUTF16Offset: ChatAndComposerTestTokens.bareAtTrigger.utf16.count
+        )
+        #expect(store.isAutocompletePaletteVisible)
+        #expect(store.isAtMentionQueryEmpty)
+        let categories = store.availableAtMentionCategories
+        #expect(!categories.isEmpty)
+        #expect(store.openSubmenuCategory == nil)
+
+        // 2. Стрелка вправо открывает каскадное подменю для выделенной категории.
+        #expect(store.openAutocompleteSubmenu())
+        #expect(store.openSubmenuCategory == categories[0])
+        #expect(!store.submenuAtMentionCandidates.isEmpty)
+
+        // 3. Первый Esc закрывает только подменю, оставляя основное меню открытым.
+        store.dismissAutocompletePalette()
+        #expect(store.openSubmenuCategory == nil)
+        #expect(store.isAutocompletePaletteVisible)
+
+        // 4. Второй Esc закрывает палитру и подавляет повторное открытие на том же триггере.
+        store.dismissAutocompletePalette()
+        #expect(!store.isAutocompletePaletteVisible)
+        store.updateCursorUTF16Offset(ChatAndComposerTestTokens.bareAtTrigger.utf16.count)
+        #expect(!store.isAutocompletePaletteVisible)
+
+        // 5. Непустой запрос схлопывает подменю в плоский fuzzy-список; подтверждение вставляет @token.
+        store.updateDraftText(
+            ChatAndComposerTestTokens.fuzzyAtQuery,
+            cursorUTF16Offset: ChatAndComposerTestTokens.fuzzyAtQuery.utf16.count
+        )
+        #expect(store.isAutocompletePaletteVisible)
+        #expect(!store.isAtMentionQueryEmpty)
+        #expect(store.openSubmenuCategory == nil)
+        #expect(store.confirmAutocompleteSelection())
+        #expect(!store.isAutocompletePaletteVisible)
+        #expect(!store.selectedMentions.isEmpty)
+    }
+
+    @Test("PromptComposerStore: детект @ по реальной каретке в середине текста и dismissStickyMode")
+    func testPromptComposerMidTextCaretAndStickyDismiss() async {
+        let store = PromptComposerStore(initialCatalogs: .previewSample)
+        let midText = ChatAndComposerTestTokens.midTextAtDraft
+        store.updateDraftText(midText, cursorUTF16Offset: ChatAndComposerTestTokens.midTextCaretAfterAt)
+        #expect(store.activeAtMentionMatch?.atUTF16Location == ChatAndComposerTestTokens.midTextAtLocation)
+        #expect(store.isAtMentionQueryEmpty)
+
+        // Перемещение каретки в конец фразы закрывает палитру.
+        store.updateCursorUTF16Offset(midText.utf16.count)
+        #expect(!store.isAutocompletePaletteVisible)
+
+        // Сброс липкого режима Read-Only (AC-5).
+        var dismissedSessionID: UUID?
+        let sticky = SessionStickySlashMode(
+            commandKind: .plan,
+            slug: ChatAndComposerTestTokens.planSlug,
+            blocksMutatingTools: true
+        )
+        let snapshot = ChatTimelineSnapshot(
+            manifest: PresentationPreviewSeeds.sampleSessions.first,
+            messages: [],
+            events: [],
+            activeStickyMode: sticky
+        )
+        let sessionStore = ChatSessionStore(
+            initialSnapshot: snapshot,
+            port: ChatSessionActionPort(
+                dismissStickyMode: { sessionID in
+                    dismissedSessionID = sessionID
+                }
+            )
+        )
+        #expect(sessionStore.activeStickyMode == sticky)
+        sessionStore.dismissStickyMode()
+        #expect(sessionStore.activeStickyMode == nil)
+        await Task.yield()
+        #expect(dismissedSessionID == PresentationPreviewSeeds.projectSessionID)
+    }
+
+    @Test("PromptComposerStore: защита тачпад-скролла (hover vs keyboardScrollNonce), фильтрация пустых категорий и навигация подменю")
+    func testPromptComposerScrollNonceScratchCategoriesAndSubmenuFlow() throws {
+        // 1. В ограниченном каталоге (например, Scratch) видны только реально наполненные категории, остальные скрыты.
+        let singleCategory = try #require(PresentationPreviewSeeds.sampleAtMentions.first?.category)
+        let limitedCatalog = PromptAutocompleteCatalogs(
+            slashCommands: [],
+            atMentions: PresentationPreviewSeeds.sampleAtMentions.filter { $0.category == singleCategory }
+        )
+        let limitedStore = PromptComposerStore(initialCatalogs: limitedCatalog)
+        limitedStore.updateDraftText(
+            ChatAndComposerTestTokens.bareAtTrigger,
+            cursorUTF16Offset: ChatAndComposerTestTokens.bareAtTrigger.utf16.count
+        )
+        #expect(limitedStore.availableAtMentionCategories == [singleCategory])
+
+        // 2. Ховер не инкрементирует keyboardScrollNonce (не дёргает ScrollViewReader), а ↑/↓ инкрементируют.
+        let store = PromptComposerStore(initialCatalogs: .previewSample)
+        store.updateDraftText(
+            ChatAndComposerTestTokens.bareAtTrigger,
+            cursorUTF16Offset: ChatAndComposerTestTokens.bareAtTrigger.utf16.count
+        )
+        let initialNonce = store.keyboardScrollNonce
+        store.highlightPrimaryIndex(1)
+        #expect(store.keyboardScrollNonce == initialNonce)
+
+        store.moveAutocompleteSelectionDown()
+        #expect(store.keyboardScrollNonce == initialNonce + 1)
+
+        // 3. Вход в подменю (→), навигация внутри него (↓/ховер) и выход (←).
+        store.highlightPrimaryIndex(0)
+        #expect(store.openAutocompleteSubmenu())
+        let nonceBeforeSubmenuHover = store.keyboardScrollNonce
+        store.highlightSubmenuIndex(0)
+        #expect(store.keyboardScrollNonce == nonceBeforeSubmenuHover)
+        store.moveAutocompleteSelectionDown()
+        #expect(store.keyboardScrollNonce == nonceBeforeSubmenuHover + 1)
+        #expect(store.closeAutocompleteSubmenu())
+        #expect(store.openSubmenuCategory == nil)
     }
 }

@@ -106,6 +106,7 @@ package struct DSPopoverOptionRow: View {
     private enum Tokens {
         static let iconSize: CGFloat = 12
         static let checkSize: CGFloat = 11
+        static let submenuChevronSize: CGFloat = 10
         static let accentSubtitleOpacity: Double = 0.85
     }
 
@@ -116,9 +117,12 @@ package struct DSPopoverOptionRow: View {
     private let subtitle: String?
     private let iconSource: DSIconSource?
     private let isSelected: Bool
+    private let isKeyboardHighlighted: Bool
+    private let hasSubmenu: Bool
     private let tone: DSTone
     private let useSystemMenuHighlight: Bool
     private let accessibilityID: String?
+    private let onHoverChanged: ((Bool) -> Void)?
     private let action: () -> Void
 
     package init(
@@ -127,23 +131,33 @@ package struct DSPopoverOptionRow: View {
         systemImage: String? = nil,
         iconSource: DSIconSource? = nil,
         isSelected: Bool = false,
+        isKeyboardHighlighted: Bool = false,
+        hasSubmenu: Bool = false,
         tone: DSTone = .neutral,
         useSystemMenuHighlight: Bool = false,
         accessibilityID: String? = nil,
+        onHoverChanged: ((Bool) -> Void)? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
         self.subtitle = subtitle
         self.iconSource = iconSource ?? systemImage.map { .symbol($0) }
         self.isSelected = isSelected
+        self.isKeyboardHighlighted = isKeyboardHighlighted
+        self.hasSubmenu = hasSubmenu
         self.tone = tone
         self.useSystemMenuHighlight = useSystemMenuHighlight
         self.accessibilityID = accessibilityID
+        self.onHoverChanged = onHoverChanged
         self.action = action
     }
 
+    private var isHighlighted: Bool {
+        isHovered || isKeyboardHighlighted
+    }
+
     private var isAccentHighlighted: Bool {
-        useSystemMenuHighlight && isHovered
+        useSystemMenuHighlight && isHighlighted
     }
 
     private var rowBackgroundColor: Color {
@@ -153,7 +167,7 @@ package struct DSPopoverOptionRow: View {
         if isSelected {
             return useSystemMenuHighlight ? .clear : theme.surfaceSelected
         }
-        return isHovered ? theme.surfaceHover : .clear
+        return isHighlighted ? theme.surfaceHover : .clear
     }
 
     package var body: some View {
@@ -189,6 +203,12 @@ package struct DSPopoverOptionRow: View {
                         .font(.system(size: Tokens.checkSize, weight: .semibold))
                         .foregroundStyle(isAccentHighlighted ? theme.textOnAccent : theme.accentPrimary)
                 }
+
+                if hasSubmenu {
+                    Image(systemName: AppSymbols.chevronRight)
+                        .font(.system(size: Tokens.submenuChevronSize, weight: .semibold))
+                        .foregroundStyle(isAccentHighlighted ? theme.textOnAccent : theme.textMuted)
+                }
             }
             .padding(.horizontal, DSSpacing.sm)
             .padding(.vertical, DSSpacing.sm)
@@ -205,6 +225,7 @@ package struct DSPopoverOptionRow: View {
             withAnimation(DSAnimation.hover) {
                 isHovered = hovering
             }
+            onHoverChanged?(hovering)
         }
         .optionalAccessibilityIdentifier(accessibilityID)
     }

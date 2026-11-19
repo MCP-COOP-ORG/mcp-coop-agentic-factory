@@ -2,31 +2,33 @@
 id: "mod:design-system.app-kit-bridges"
 entityType: "Module"
 title: "DesignSystem — App Kit Bridges"
-summary: "Encapsulated cursor and native desktop interaction modifiers bridging AppKit pointer behavior cleanly into main-actor views."
+summary: "Encapsulated AppKit interaction bridges providing cursor hover styling and non-activating floating NSPanel menu/submenu hosts."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-19"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["cursor-bridge", "pointer-interaction", "native-polish"]
+tags: ["cursor-bridge", "floating-panel", "native-polish"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/DSFloatingMenuBubbleSurface.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/DSFloatingMenuPanelBridge.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/PointerHoverBridge.swift"
 test_files: []
 relations: []
 ---
 # DesignSystem — App Kit Bridges
 
-Encapsulated cursor and native desktop interaction modifiers bridging AppKit pointer behavior cleanly into main-actor views.
+Encapsulated AppKit interaction bridges providing cursor hover styling and non-activating floating NSPanel menu/submenu hosts.
 
 ## 1. Architectural Role
-- Provides the reusable pointingHandCursor() view modifier for interactive controls outside system toolbar items.
-- Isolates low-level native pointer/hover integration away from feature widgets while keeping heavy third-party NSViews inside their dedicated feature targets.
+- Provides `pointingHandCursor()` and `dsFloatingMenuPanel(...)` view modifiers for interactive controls and non-activating primary/submenu floating panels.
+- Isolates AppKit windowing (`NSPanel`, per-slot `FloatingMenuPanelSlot` lifecycle, `.scrollWheel` pass-through blocking, screen-bounds clamping, smooth `NSAnimationContext` fade/morph) and macOS 26 Liquid Glass `DSFloatingMenuBubbleSurface` away from feature widgets without business-model coupling.
 
 ## 2. Hard Invariants & Boundaries
-- Exposes clean view-modifier APIs only; never leaks raw AppKit views into cross-module domain or state contracts.
+- Exposes pure SwiftUI view-modifier APIs via `internal import AppKit` strictly inside `DSFloatingMenuPanelBridge`; never leaks AppKit types or `AnyView` across module boundaries.
 
 ## 3. State & Data Rules
-- Stateless view modifier wrapper delegating directly to native link pointer styles.
+- Each `FloatingMenuPanelSlot` independently tracks its applied `ThemePalette`, `Locale`, `LanguageManager`, and width to prevent primary/submenu theme desync, and auto-hides while removing local `.scrollWheel` monitors on parent window resign/detach.

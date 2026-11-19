@@ -78,6 +78,7 @@ package struct ChatSessionActionPort {
     package var submitGrillAnswers: GrillSubmitHandler
     package var acceptLearnProposal: @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws -> URL?
     package var compactSession: CompactHandler
+    package var dismissStickyMode: @MainActor (_ sessionID: UUID) async -> Void
 
     package init(
         loadTimeline: @escaping @MainActor (_ sessionID: UUID, _ actorTag: AgentActorTag) async throws -> ChatTimelineSnapshot = { _, _ in .empty },
@@ -86,7 +87,8 @@ package struct ChatSessionActionPort {
         rollbackToUserPrompt: @escaping RollbackHandler = { _, _, _, _ in .empty },
         submitGrillAnswers: @escaping GrillSubmitHandler = { _, _, _, _ in .empty },
         acceptLearnProposal: @escaping @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws -> URL? = { _, _ in nil },
-        compactSession: @escaping CompactHandler = { _, _, _ in .empty }
+        compactSession: @escaping CompactHandler = { _, _, _ in .empty },
+        dismissStickyMode: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in }
     ) {
         self.loadTimeline = loadTimeline
         self.submitTurn = submitTurn
@@ -95,6 +97,7 @@ package struct ChatSessionActionPort {
         self.submitGrillAnswers = submitGrillAnswers
         self.acceptLearnProposal = acceptLearnProposal
         self.compactSession = compactSession
+        self.dismissStickyMode = dismissStickyMode
     }
 
     package static let noop = ChatSessionActionPort()
@@ -196,6 +199,17 @@ package final class ChatSessionStore {
 
     package func dismissError() {
         lastErrorMessage = nil
+    }
+
+    /// Снимает активный липкий режим `Read-Only` (`/plan`, `/grill-me`) по запросу пользователя (`AC-5`).
+    package func dismissStickyMode() {
+        guard activeStickyMode != nil else { return }
+        activeStickyMode = nil
+        if let sessionID = activeManifest?.sessionID {
+            Task {
+                await port.dismissStickyMode(sessionID)
+            }
+        }
     }
 
     // MARK: - Выполнение хода, отмена и интерактивные карточки

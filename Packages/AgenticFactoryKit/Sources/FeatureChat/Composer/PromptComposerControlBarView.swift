@@ -1,12 +1,16 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerControlBarView.swift
-// ROLE: Нижняя панель управления композера промпта (вложения, слот ветки/worktree, права, диктовка и Send/Stop).
-// BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem; не импортирует FeatureSourceControl или SourceControlStore.
+// ROLE: Нижняя панель управления композера промпта (вложения, чип Read-Only, права, диктовка и Send/Stop в .chromeless стиле).
+// BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem без подложек у иконок; не импортирует FeatureSourceControl или SourceControlStore.
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
 import DesignSystem
 package import Domain
 import PresentationState
 package import SwiftUI
+
+private enum ControlBarPopoverTokens {
+    static let attachmentWidth: CGFloat = 170
+}
 
 package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
     private let onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)?
@@ -16,6 +20,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
     @Environment(LanguageManager.self) private var envLanguageManager: LanguageManager?
+    @Environment(\.theme) private var theme
 
     @State private var showAttachmentPopover = false
     @State private var showPermissionPopover = false
@@ -38,6 +43,18 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         HStack(spacing: DSSpacing.xs) {
             attachmentButton
 
+            if let stickyMode = chatSession.activeStickyMode {
+                DSChip(
+                    text: AppStrings.Chat.stickyModeChipTitle(slug: stickyMode.slug, manager: languageManager),
+                    systemImage: AppSymbols.securityShield,
+                    tone: .violet,
+                    accessibilityID: AppAccessibilityIDs.PromptComposer.stickyReadOnlyChip,
+                    onRemove: {
+                        chatSession.dismissStickyMode()
+                    }
+                )
+            }
+
             leadingControlAccessory
 
             Spacer(minLength: DSSpacing.xs)
@@ -54,7 +71,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         DSIconButton(
             systemImage: AppSymbols.paperclip,
             tooltip: AppStrings.PromptComposer.addContextTooltip(manager: languageManager),
-            variant: .ghost,
+            variant: .chromeless,
             size: .compact,
             iconSize: DSControlMetrics.barIconSize,
             isActive: showAttachmentPopover,
@@ -63,11 +80,12 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             showAttachmentPopover.toggle()
         }
         .popover(isPresented: $showAttachmentPopover, arrowEdge: .top) {
-            DSPopoverContainer {
+            DSPopoverContainer(width: ControlBarPopoverTokens.attachmentWidth) {
                 VStack(alignment: .leading, spacing: DSSpacing.xxs) {
                     DSPopoverOptionRow(
                         title: AppStrings.PromptComposer.addContextFiles(manager: languageManager),
                         systemImage: AppSymbols.folder,
+                        useSystemMenuHighlight: true,
                         accessibilityID: AppAccessibilityIDs.PromptComposer.addContextFiles
                     ) {
                         showAttachmentPopover = false
@@ -79,6 +97,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                     DSPopoverOptionRow(
                         title: AppStrings.PromptComposer.addContextImages(manager: languageManager),
                         systemImage: AppSymbols.photo,
+                        useSystemMenuHighlight: true,
                         accessibilityID: AppAccessibilityIDs.PromptComposer.addContextImages
                     ) {
                         showAttachmentPopover = false
@@ -105,9 +124,13 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             DSPopoverContainer {
                 VStack(alignment: .leading, spacing: DSSpacing.xs) {
                     Text(AppStrings.PromptComposer.permissionsPopoverTitle(manager: languageManager))
-                        .font(DSTypography.captionMedium)
+                        .font(DSTypography.callout.weight(.medium))
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, DSSpacing.sm)
+                        .padding(.vertical, DSSpacing.xxs)
 
-                    DSDivider()
+                    Divider()
 
                     ForEach(AgentLocalPermissionMode.allCases) { mode in
                         DSPopoverOptionRow(
@@ -116,6 +139,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                             systemImage: mode.symbolName,
                             isSelected: mode == composerStore.localPermissionMode,
                             tone: permissionTone(mode),
+                            useSystemMenuHighlight: true,
                             accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeOption(mode.rawValue)
                         ) {
                             composerStore.localPermissionMode = mode
@@ -144,9 +168,10 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         return DSIconButton(
             systemImage: isRecording ? AppSymbols.stop : AppSymbols.microphone,
             tooltip: tooltip,
-            variant: isRecording ? .outlined : .ghost,
+            variant: .chromeless,
             size: .compact,
             iconSize: DSControlMetrics.barIconSize,
+            tone: isRecording ? .danger : nil,
             isActive: isRecording,
             accessibilityID: AppAccessibilityIDs.PromptComposer.voiceButton
         ) {
@@ -167,9 +192,10 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             tooltip: isInFlight
                 ? AppStrings.PromptComposer.stopTooltip(manager: languageManager)
                 : AppStrings.PromptComposer.sendTooltip(manager: languageManager),
-            variant: .outlined,
+            variant: .chromeless,
             size: .compact,
             iconSize: DSControlMetrics.barIconSize,
+            tone: isInFlight ? .danger : nil,
             isActive: isInFlight || composerStore.canSubmit,
             accessibilityID: AppAccessibilityIDs.PromptComposer.sendStopButton
         ) {
@@ -215,13 +241,17 @@ package extension PromptComposerControlBarView where LeadingControlAccessory == 
 }
 
 extension PromptComposerStore {
-    /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send).
+    /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send) с авто-стопом диктовки.
     func submitCurrentDraft(to chatSession: ChatSessionStore) {
-        guard !chatSession.isTurnInFlight,
-              let submission = consumeSubmission(actorTag: chatSession.selectedActorTag) else {
+        guard !chatSession.isTurnInFlight else { return }
+        let shouldStopVoice = voiceState.isActive
+        guard let submission = consumeSubmission(actorTag: chatSession.selectedActorTag) else {
             return
         }
         Task {
+            if shouldStopVoice {
+                await stopVoiceRecording()
+            }
             await chatSession.submitTurn(submission)
         }
     }

@@ -1,5 +1,5 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerWidget.swift
-// ROLE: Виджет области ввода промпта с чипами, автокомплитом и опциональной панелью управления.
+// ROLE: Виджет области ввода промпта с чипами, нативным NSTextView и неактивируемым NSPanel-меню автодополнения.
 // BOUNDARIES: Потребляет PromptComposerStore и ChatSessionStore; инжектирует LeadingControlAccessory без связи с FeatureSourceControl.
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
@@ -32,8 +32,29 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var hasActivePalette: Bool {
-        composerStore.activeSlashMatch != nil || composerStore.activeAtMentionMatch != nil
+    private var primaryMenuWidth: CGFloat {
+        if composerStore.activeAtMentionMatch != nil && composerStore.isAtMentionQueryEmpty {
+            return PromptAutocompleteMenuMetrics.primaryWidth
+        }
+        return PromptAutocompleteMenuMetrics.fuzzyPrimaryWidth
+    }
+
+    private var hasActiveSubmenu: Bool {
+        composerStore.activeAtMentionMatch != nil
+            && composerStore.isAtMentionQueryEmpty
+            && composerStore.openSubmenuCategory != nil
+    }
+
+    /// Стабильная подпись геометрии панелей: пересчитывает размер NSPanel только при смене режима, списка или открытого подменю.
+    private var panelLayoutSignature: Int {
+        var hasher = Hasher()
+        hasher.combine(composerStore.activeSlashMatch != nil)
+        hasher.combine(composerStore.activeAtMentionMatch != nil)
+        hasher.combine(composerStore.isAtMentionQueryEmpty)
+        hasher.combine(composerStore.primaryAutocompleteItemCount)
+        hasher.combine(composerStore.openSubmenuCategory)
+        hasher.combine(composerStore.submenuAtMentionCandidates.count)
+        return hasher.finalize()
     }
 
     package var body: some View {
@@ -57,14 +78,25 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         }
         .padding(showsControlBar ? DSSpacing.md : .zero)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .overlay(alignment: .topLeading) {
-            if hasActivePalette {
-                PromptAutocompletePaletteView(languageManager: languageManager)
-                    .alignmentGuide(.top) { dimensions in
-                        dimensions[.bottom] + DSSpacing.xs
-                    }
+        .dsFloatingMenuPanel(
+            isPresented: composerStore.isAutocompletePaletteVisible,
+            hasSubmenu: hasActiveSubmenu,
+            primaryWidth: primaryMenuWidth,
+            submenuWidth: PromptAutocompleteMenuMetrics.submenuWidth,
+            anchorOffsetY: PromptAutocompleteMenuMetrics.anchorOffsetY,
+            layoutSignature: panelLayoutSignature,
+            onWindowDismiss: {
+                composerStore.dismissAutocompletePalette()
+            },
+            primaryContent: {
+                PromptPrimaryAutocompleteMenuView(languageManager: languageManager)
+                    .environment(composerStore)
+            },
+            submenuContent: {
+                PromptAtMentionSubmenuView(languageManager: languageManager)
+                    .environment(composerStore)
             }
-        }
+        )
         .onAppear {
             if let snapshotMode = chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode {
                 composerStore.localPermissionMode = snapshotMode
@@ -120,29 +152,41 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                     .allowsHitTesting(false)
             }
 
-            TextEditor(
-                text: Binding(
-                    get: { composerStore.draftText },
-                    set: { newValue in
-                        composerStore.updateDraftText(newValue)
-                    }
-                )
+            PromptNativeTextEditor(
+                text: composerStore.draftText,
+                cursorUTF16Offset: composerStore.cursorUTF16Offset,
+                isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
+                accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
+                onTextAndCursorChange: { newText, caretOffset in
+                    composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
+                },
+                onCursorChange: { caretOffset in
+                    composerStore.updateCursorUTF16Offset(caretOffset)
+                },
+                onMoveUp: {
+                    composerStore.moveAutocompleteSelectionUp()
+                },
+                onMoveDown: {
+                    composerStore.moveAutocompleteSelectionDown()
+                },
+                onOpenSubmenu: {
+                    composerStore.openAutocompleteSubmenu()
+                },
+                onCloseSubmenu: {
+                    composerStore.closeAutocompleteSubmenu()
+                },
+                onConfirmAutocomplete: {
+                    composerStore.confirmAutocompleteSelection()
+                },
+                onDismissAutocomplete: {
+                    composerStore.dismissAutocompletePalette()
+                },
+                onSubmit: {
+                    guard composerStore.canSubmit, !chatSession.isTurnInFlight else { return }
+                    composerStore.submitCurrentDraft(to: chatSession)
+                }
             )
-            .font(DSTypography.body)
-            .foregroundStyle(theme.textPrimary)
-            .scrollContentBackground(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.textEditor)
-            .onKeyPress(.return, phases: .down) { keyPress in
-                if keyPress.modifiers.contains(.shift) {
-                    return .ignored
-                }
-                guard !hasActivePalette, composerStore.canSubmit, !chatSession.isTurnInFlight else {
-                    return .ignored
-                }
-                composerStore.submitCurrentDraft(to: chatSession)
-                return .handled
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

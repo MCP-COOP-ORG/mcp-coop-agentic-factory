@@ -5,7 +5,7 @@ title: "Presentation State"
 summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-19"
 unit: "PresentationState"
 execution: "main-actor"
 visibility: "package"
@@ -23,6 +23,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Projections.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore+Autocomplete.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore+Ports.swift"
@@ -49,8 +50,8 @@ relations:
 Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds.
 
 ## 1. Architectural Role
-- Houses ProjectsStore, ChatSessionStore, PromptComposerStore, OrchestrationStore, SourceControlStore, DiagnosticsStore, SettingsStore, and ModalRouter.
-- Isolates high-frequency typing state in PromptComposerStore away from ChatSessionStore and supplies instant .previewMock factories for hostless previews and tests.
+- Houses ProjectsStore, ChatSessionStore (including sticky Read-Only dismissal), PromptComposerStore (with hybrid `/` and `@` menu/submenu keyboard navigation and fuzzy ranking), OrchestrationStore, SourceControlStore, DiagnosticsStore, SettingsStore, and ModalRouter.
+- Isolates high-frequency typing, caret tracking, and autocomplete navigation in PromptComposerStore away from ChatSessionStore and supplies instant .previewMock factories for hostless previews and tests.
 
 ## 2. Hard Invariants & Boundaries
 - Depends solely on Domain; forbids SwiftUI, AppKit, WebKit, Engine*, or PlatformServices imports and never performs direct disk, Git, or network I/O.
