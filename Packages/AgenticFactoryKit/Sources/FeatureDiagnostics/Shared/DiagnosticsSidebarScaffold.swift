@@ -75,6 +75,7 @@ struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
                     LazyVStack(alignment: .leading, spacing: DSSpacing.xs) {
                         content()
                     }
+                    .padding(.trailing, DSSpacing.xxs)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .compositingGroup()

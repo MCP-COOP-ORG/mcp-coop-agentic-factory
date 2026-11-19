@@ -58,6 +58,8 @@ relations:
     target: "[[mod-system-harness]]"
   - type: "IMPLEMENTS"
     target: "[[con-sidebar-projects-and-conversations]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
 ---
 # App Composition
 

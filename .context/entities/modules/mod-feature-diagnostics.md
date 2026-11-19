@@ -27,6 +27,8 @@ relations:
     target: "[[con-hardened-browser-split-horizon]]"
   - type: "USES"
     target: "[[con-session-ledger-and-quarantine-storage]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
 ---
 # Feature Diagnostics
 

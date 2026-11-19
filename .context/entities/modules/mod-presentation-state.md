@@ -37,6 +37,8 @@ test_files:
 relations:
   - type: "CONTAINS"
     target: "[[con-sidebar-projects-and-conversations]]"
+  - type: "CONTAINS"
+    target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
   - type: "USES"
     target: "[[con-slash-commands-and-at-mentions]]"
   - type: "USES"

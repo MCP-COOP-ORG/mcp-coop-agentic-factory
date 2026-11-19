@@ -16,6 +16,9 @@ package extension AppAccessibilityIDs {
             static let logsActorMenuButton = "logs.actorMenuButton"
             static let logsActorFilter = "logs.actor"
             static let logsClearButton = "logs.clearButton"
+            static let logsClearConfirmPopover = "logs.clearConfirmPopover"
+            static let logsClearConfirmButton = "logs.clearConfirmButton"
+            static let logsClearCancelButton = "logs.clearCancelButton"
             static let logsErrorBanner = "logs.errorBanner"
             static let logsEntryRow = "logs.entry"
 
@@ -27,6 +30,9 @@ package extension AppAccessibilityIDs {
             static let artifactsItemRow = "artifacts.item"
             static let artifactsRevealButton = "artifacts.reveal"
             static let artifactsDeleteButton = "artifacts.delete"
+            static let artifactsDeleteConfirmPopover = "artifacts.deleteConfirmPopover"
+            static let artifactsDeleteConfirmButton = "artifacts.deleteConfirm"
+            static let artifactsDeleteCancelButton = "artifacts.deleteCancel"
 
             static let browserModal = "browser.modal"
             static let browserCloseButton = "browser.closeButton"
@@ -39,6 +45,9 @@ package extension AppAccessibilityIDs {
         package static let logsLevelFilterAll = scopedID(Tokens.scope, Tokens.logsLevelFilterAll)
         package static let logsActorMenuButton = scopedID(Tokens.scope, Tokens.logsActorMenuButton)
         package static let logsClearButton = scopedID(Tokens.scope, Tokens.logsClearButton)
+        package static let logsClearConfirmPopover = scopedID(Tokens.scope, Tokens.logsClearConfirmPopover)
+        package static let logsClearConfirmButton = scopedID(Tokens.scope, Tokens.logsClearConfirmButton)
+        package static let logsClearCancelButton = scopedID(Tokens.scope, Tokens.logsClearCancelButton)
         package static let logsErrorBanner = scopedID(Tokens.scope, Tokens.logsErrorBanner)
 
         package static let artifactsRoot = scopedID(Tokens.scope, Tokens.artifactsRoot)
@@ -81,6 +90,18 @@ package extension AppAccessibilityIDs {
 
         package static func artifactsDeleteButton(_ fileName: String) -> String {
             scopedID(Tokens.scope, Tokens.artifactsDeleteButton, item: fileName)
+        }
+
+        package static func artifactsDeleteConfirmPopover(_ fileName: String) -> String {
+            scopedID(Tokens.scope, Tokens.artifactsDeleteConfirmPopover, item: fileName)
+        }
+
+        package static func artifactsDeleteConfirmButton(_ fileName: String) -> String {
+            scopedID(Tokens.scope, Tokens.artifactsDeleteConfirmButton, item: fileName)
+        }
+
+        package static func artifactsDeleteCancelButton(_ fileName: String) -> String {
+            scopedID(Tokens.scope, Tokens.artifactsDeleteCancelButton, item: fileName)
         }
     }
 }

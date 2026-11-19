@@ -1,6 +1,6 @@
 // ABOUTME: FeatureDiagnostics/Artifacts/DiagnosticsArtifactsWidget.swift
-// ROLE: Виджет карантинных артефактов с иконочным фильтром категорий, меню сортировки/акторов и действиями Finder/удаления.
-// BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без прямых вызовов FileManager или NSWorkspace.
+// ROLE: Виджет карантинных артефактов с иконочным фильтром категорий, меню сортировки/акторов, подсветкой расширений и подтверждением удаления.
+// BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без прямых вызовов FileManager, AppKit или NSWorkspace.
 // CONTEXT: Модуль FeatureDiagnostics (Artifacts) пакета AgenticFactoryKit.
 
 import DesignSystem
@@ -8,11 +8,12 @@ import Domain
 import PresentationState
 package import SwiftUI
 
-/// Отображает сгруппированные артефакты с иконочной фильтрацией по категориям и меню сортировки.
+/// Отображает сгруппированные артефакты с иконочной фильтрацией по категориям, меню сортировки и подтверждением удаления.
 package struct DiagnosticsArtifactsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
+    @Environment(\.controlActiveState) private var controlActiveState
 
     @State private var collapsedKinds: Set<AgentArtifactKind> = []
 
@@ -55,6 +56,20 @@ package struct DiagnosticsArtifactsWidget: View {
                 }
             }
         )
+        .task {
+            await refreshActiveDiagnostics()
+        }
+        .onChange(of: controlActiveState) { _, newState in
+            guard newState == .key else { return }
+            Task {
+                await refreshActiveDiagnostics()
+            }
+        }
+    }
+
+    private func refreshActiveDiagnostics() async {
+        guard let sessionID = diagnosticsStore.activeSessionID else { return }
+        await diagnosticsStore.loadDiagnostics(sessionID: sessionID)
     }
 
     private var filterHeaderRow: some View {
@@ -104,6 +119,55 @@ package struct DiagnosticsArtifactsWidget: View {
         }
     }
 
+    private func artifactGroupSection(_ group: AgentArtifactCategoryGroup) -> some View {
+        let isExpanded = !collapsedKinds.contains(group.kind)
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            DSTreeRow(
+                title: AppStrings.artifactKindTitle(group.kind, manager: languageManager),
+                systemImage: symbol(for: group.kind),
+                indentLevel: 0,
+                isExpandable: true,
+                isExpanded: isExpanded,
+                badgeText: "\(group.items.count)",
+                tone: .neutral,
+                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsGroupRow(group.kind.rawValue),
+                onToggleExpand: {
+                    toggleKind(group.kind, isExpanded: isExpanded)
+                },
+                onSelect: {
+                    toggleKind(group.kind, isExpanded: isExpanded)
+                }
+            )
+
+            if isExpanded {
+                ForEach(group.items) { item in
+                    ArtifactItemRowView(
+                        item: item,
+                        languageManager: languageManager,
+                        onReveal: {
+                            Task {
+                                await diagnosticsStore.revealArtifactInFinder(item)
+                            }
+                        },
+                        onDelete: {
+                            Task {
+                                await diagnosticsStore.deleteArtifact(item)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    private func toggleKind(_ kind: AgentArtifactKind, isExpanded: Bool) {
+        if isExpanded {
+            collapsedKinds.insert(kind)
+        } else {
+            collapsedKinds.remove(kind)
+        }
+    }
+
     private func symbol(for kind: AgentArtifactKind) -> String {
         switch kind {
         case .plan: AppSymbols.artifactPlan
@@ -112,90 +176,96 @@ package struct DiagnosticsArtifactsWidget: View {
         case .attachment: AppSymbols.paperclip
         }
     }
+}
 
-    private func artifactGroupSection(_ group: AgentArtifactCategoryGroup) -> some View {
-        let isExpanded = !collapsedKinds.contains(group.kind)
-        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            DSTreeRow(
-                title: AppStrings.artifactKindTitle(group.kind, manager: languageManager),
-                systemImage: AppSymbols.folder,
-                indentLevel: 0,
-                isExpandable: true,
-                isExpanded: isExpanded,
-                badgeText: "\(group.items.count)",
-                tone: .neutral,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsGroupRow(group.kind.rawValue),
-                onToggleExpand: {
-                    if isExpanded {
-                        collapsedKinds.insert(group.kind)
-                    } else {
-                        collapsedKinds.remove(group.kind)
-                    }
-                },
-                onSelect: {
-                    if isExpanded {
-                        collapsedKinds.insert(group.kind)
-                    } else {
-                        collapsedKinds.remove(group.kind)
-                    }
-                }
-            )
+private struct ArtifactItemRowView: View {
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
 
-            if isExpanded {
-                ForEach(group.items) { item in
-                    artifactItemRow(item)
-                }
-            }
-        }
+    let item: AgentArtifactItem
+    let languageManager: LanguageManager
+    let onReveal: () -> Void
+    let onDelete: () -> Void
+
+    private var subtitle: String {
+        let sizeText = ByteCountFormatter.string(fromByteCount: Int64(item.byteCount), countStyle: .file)
+        return "\(AppStrings.actorBadge(item.actorTag)) · \(sizeText)"
     }
 
-    private func artifactItemRow(_ item: AgentArtifactItem) -> some View {
-        let sizeText = ByteCountFormatter.string(fromByteCount: Int64(item.byteCount), countStyle: .file)
-        let subtitle = "\(AppStrings.actorBadge(item.actorTag)) · \(sizeText)"
-        let securityBadge = item.sha256Hex != nil
-            ? AppStrings.Diagnostics.artifactsSecurityBadge(manager: languageManager)
-            : nil
+    var body: some View {
+        HStack(spacing: DSSpacing.xs) {
+            Button(action: onReveal) {
+                HStack(spacing: DSSpacing.sm) {
+                    Image(systemName: AppSymbols.document)
+                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                        .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
 
-        return DSTreeRow(
-            title: item.fileName,
-            subtitle: subtitle,
-            systemImage: AppSymbols.document,
-            indentLevel: 1,
-            badgeText: securityBadge,
-            tone: item.sha256Hex != nil ? .warning : .neutral,
-            accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsItemRow(item.fileName),
-            onSelect: {
-                Task {
-                    await diagnosticsStore.revealArtifactInFinder(item)
+                    VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                        DSFileNameLabel(
+                            fileName: item.fileName,
+                            baseColor: isHovered ? theme.textPrimary : theme.textSecondary
+                        )
+                        .font(DSTypography.callout)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                        Text(subtitle)
+                            .font(DSTypography.caption)
+                            .foregroundStyle(theme.textMuted)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: DSSpacing.xs)
+
+                    if item.sha256Hex != nil {
+                        DSBadge(
+                            text: AppStrings.Diagnostics.artifactsSecurityBadge(manager: languageManager),
+                            tone: .warning
+                        )
+                    }
                 }
+                .contentShape(.rect)
             }
-        ) {
-            HStack(spacing: DSSpacing.xxs) {
-                DSIconButton(
-                    systemImage: AppSymbols.folder,
-                    tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRevealButton(item.fileName)
-                ) {
-                    Task {
-                        await diagnosticsStore.revealArtifactInFinder(item)
-                    }
-                }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .pointingHandCursor()
 
-                DSIconButton(
-                    systemImage: AppSymbols.trash,
-                    tooltip: AppStrings.Diagnostics.artifactsDeleteTooltip(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteButton(item.fileName)
-                ) {
-                    Task {
-                        await diagnosticsStore.deleteArtifact(item)
-                    }
-                }
+            DSIconButton(
+                systemImage: AppSymbols.revealInFinder,
+                tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager),
+                variant: .chromeless,
+                size: .compact,
+                iconSize: DSControlMetrics.barIconSize,
+                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRevealButton(item.fileName),
+                action: onReveal
+            )
+
+            DSDestructiveConfirmIconButton(
+                systemImage: AppSymbols.trash,
+                tooltip: AppStrings.Diagnostics.artifactsDeleteTooltip(manager: languageManager),
+                confirmTitle: AppStrings.Diagnostics.artifactsDeleteConfirmTitle(manager: languageManager),
+                confirmMessage: AppStrings.Diagnostics.artifactsDeleteConfirmMessage(item.fileName, manager: languageManager),
+                confirmActionTitle: AppStrings.Diagnostics.artifactsDeleteConfirmAction(manager: languageManager),
+                cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
+                buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteButton(item.fileName),
+                popoverAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteConfirmPopover(item.fileName),
+                confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteConfirmButton(item.fileName),
+                cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteCancelButton(item.fileName),
+                onConfirm: onDelete
+            )
+        }
+        .padding(.leading, DSControlMetrics.treeIndentStep)
+        .frame(minHeight: DSControlMetrics.treeRowHeight)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                .fill(isHovered ? theme.surfaceHover : .clear)
+        )
+        .onHover { hovering in
+            withAnimation(DSAnimation.hover) {
+                isHovered = hovering
             }
         }
         .optionalHelp(item.fullTooltipText)
+        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.artifactsItemRow(item.fileName))
     }
 }

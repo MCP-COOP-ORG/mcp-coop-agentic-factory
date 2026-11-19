@@ -1,5 +1,5 @@
 // ABOUTME: FeatureSourceControl/Changes/SourceControlChangesRowComponents.swift
-// ROLE: Компоненты вкладки изменений: строка файла, единая кнопка отката с подтверждением RevertConfirmButton, иконки A/M/D и дельта +N / -M.
+// ROLE: Компоненты вкладки изменений: строка файла, RevertConfirmButton поверх DSDestructiveConfirmIconButton, иконки A/M/D и дельта +N / -M.
 // BOUNDARIES: Чистые SwiftUI-вьюхи поверх Domain и DesignSystem; без импортов STTextView, AppKit и бизнес-сторов.
 // CONTEXT: Используются в SourceControlChangesWidget для плоского списка изменений и секции незапушенных коммитов.
 
@@ -9,7 +9,6 @@ import SwiftUI
 
 private enum ChangesDeltaTokens {
     static let separator = "/"
-    static let extensionDot: Character = "."
 }
 
 /// Цель отката для единой кнопки `RevertConfirmButton` (весь рабочий каталог или отдельный файл).
@@ -18,127 +17,42 @@ enum RevertTarget {
     case file(AgentChangedFileItem)
 }
 
-/// Единая красная `.chromeless`-кнопка отката с подтверждающим поповером для `Revert All` и отката файла (`DRY`).
+/// Единая красная `.chromeless`-кнопка отката с подтверждающим поповером поверх `DSDestructiveConfirmIconButton` (`DRY`).
 struct RevertConfirmButton: View {
-    @Environment(\.theme) private var theme
-    @State private var isPresented = false
-
     let target: RevertTarget
     let languageManager: LanguageManager
     let onConfirm: () -> Void
 
     var body: some View {
-        DSIconButton(
-            systemImage: AppSymbols.undo,
-            tooltip: tooltip,
-            variant: .chromeless,
-            size: .compact,
-            iconSize: DSControlMetrics.barIconSize,
-            tone: .danger,
-            isActive: isPresented,
-            accessibilityID: buttonAccessibilityID
-        ) {
-            isPresented.toggle()
-        }
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            DSPopoverContainer {
-                VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                    HStack(spacing: DSSpacing.xs) {
-                        Image(systemName: AppSymbols.statusError)
-                            .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                            .foregroundStyle(theme.statusError)
-                        Text(confirmTitle)
-                            .font(DSTypography.cardTitle)
-                            .foregroundStyle(theme.textPrimary)
-                    }
-
-                    Text(confirmMessage)
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    HStack(spacing: DSSpacing.xs) {
-                        Spacer(minLength: 0)
-
-                        DSButton(
-                            title: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
-                            variant: .secondary,
-                            size: .compact,
-                            accessibilityID: cancelAccessibilityID
-                        ) {
-                            isPresented = false
-                        }
-
-                        DSButton(
-                            title: confirmActionTitle,
-                            variant: .destructive,
-                            size: .compact,
-                            accessibilityID: confirmAccessibilityID
-                        ) {
-                            isPresented = false
-                            onConfirm()
-                        }
-                    }
-                }
-                .padding(DSSpacing.xs)
-            }
-            .accessibilityIdentifier(popoverAccessibilityID)
-        }
-    }
-
-    private var tooltip: String {
         switch target {
-        case .all: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager)
-        case .file: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager)
-        }
-    }
-
-    private var confirmTitle: String {
-        switch target {
-        case .all: AppStrings.SourceControl.revertAllConfirmTitle(manager: languageManager)
-        case .file: AppStrings.SourceControl.revertFileConfirmTitle(manager: languageManager)
-        }
-    }
-
-    private var confirmMessage: String {
-        switch target {
-        case .all(let count): AppStrings.SourceControl.revertAllConfirmMessage(count, manager: languageManager)
-        case .file(let file): AppStrings.SourceControl.revertFileConfirmMessage(file.fileName, manager: languageManager)
-        }
-    }
-
-    private var confirmActionTitle: String {
-        switch target {
-        case .all: AppStrings.SourceControl.revertAllConfirmAction(manager: languageManager)
-        case .file: AppStrings.SourceControl.revertFileConfirmAction(manager: languageManager)
-        }
-    }
-
-    private var buttonAccessibilityID: String {
-        switch target {
-        case .all: AppAccessibilityIDs.SourceControl.revertAllButton
-        case .file(let file): AppAccessibilityIDs.SourceControl.revertFileButton(file.relativePath)
-        }
-    }
-
-    private var popoverAccessibilityID: String {
-        switch target {
-        case .all: AppAccessibilityIDs.SourceControl.revertAllConfirmPopover
-        case .file(let file): AppAccessibilityIDs.SourceControl.revertFileConfirmPopover(file.relativePath)
-        }
-    }
-
-    private var cancelAccessibilityID: String {
-        switch target {
-        case .all: AppAccessibilityIDs.SourceControl.revertAllCancelButton
-        case .file(let file): AppAccessibilityIDs.SourceControl.revertFileCancelButton(file.relativePath)
-        }
-    }
-
-    private var confirmAccessibilityID: String {
-        switch target {
-        case .all: AppAccessibilityIDs.SourceControl.revertAllConfirmButton
-        case .file(let file): AppAccessibilityIDs.SourceControl.revertFileConfirmButton(file.relativePath)
+        case .all(let count):
+            DSDestructiveConfirmIconButton(
+                systemImage: AppSymbols.undo,
+                tooltip: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager),
+                confirmTitle: AppStrings.SourceControl.revertAllConfirmTitle(manager: languageManager),
+                confirmMessage: AppStrings.SourceControl.revertAllConfirmMessage(count, manager: languageManager),
+                confirmActionTitle: AppStrings.SourceControl.revertAllConfirmAction(manager: languageManager),
+                cancelTitle: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
+                buttonAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllButton,
+                popoverAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllConfirmPopover,
+                confirmAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllConfirmButton,
+                cancelAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllCancelButton,
+                onConfirm: onConfirm
+            )
+        case .file(let file):
+            DSDestructiveConfirmIconButton(
+                systemImage: AppSymbols.undo,
+                tooltip: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager),
+                confirmTitle: AppStrings.SourceControl.revertFileConfirmTitle(manager: languageManager),
+                confirmMessage: AppStrings.SourceControl.revertFileConfirmMessage(file.fileName, manager: languageManager),
+                confirmActionTitle: AppStrings.SourceControl.revertFileConfirmAction(manager: languageManager),
+                cancelTitle: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
+                buttonAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileButton(file.relativePath),
+                popoverAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileConfirmPopover(file.relativePath),
+                confirmAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileConfirmButton(file.relativePath),
+                cancelAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileCancelButton(file.relativePath),
+                onConfirm: onConfirm
+            )
         }
     }
 }
@@ -153,26 +67,19 @@ struct ChangedFileRowView: View {
     let onSelect: () -> Void
     let onRevert: () -> Void
 
-    private var splitFileName: (stem: String, ext: String) {
-        guard let dotIndex = file.fileName.lastIndex(of: ChangesDeltaTokens.extensionDot),
-              dotIndex != file.fileName.startIndex else {
-            return (file.fileName, "")
-        }
-        return (String(file.fileName[..<dotIndex]), String(file.fileName[dotIndex...]))
-    }
-
     var body: some View {
-        let nameParts = splitFileName
-
         HStack(spacing: DSSpacing.xs) {
             Button(action: onSelect) {
                 HStack(spacing: DSSpacing.sm) {
                     ChangeKindStatusIcon(kind: file.kind)
 
-                    fileNameLabel(stem: nameParts.stem, ext: nameParts.ext)
-                        .font(DSTypography.callout)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    DSFileNameLabel(
+                        fileName: file.fileName,
+                        baseColor: isHovered ? theme.textPrimary : theme.textSecondary
+                    )
+                    .font(DSTypography.callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
 
                     Spacer(minLength: DSSpacing.xs)
 
@@ -202,17 +109,6 @@ struct ChangedFileRowView: View {
         }
         .optionalHelp(file.relativePath)
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.fileRow(file.relativePath))
-    }
-
-    @ViewBuilder
-    private func fileNameLabel(stem: String, ext: String) -> some View {
-        let baseColor = isHovered ? theme.textPrimary : theme.textSecondary
-        if ext.isEmpty {
-            Text(stem)
-                .foregroundStyle(baseColor)
-        } else {
-            Text("\(Text(stem).foregroundStyle(baseColor))\(Text(ext).foregroundStyle(theme.statusWarning))")
-        }
     }
 }
 

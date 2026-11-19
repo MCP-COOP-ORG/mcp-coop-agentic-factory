@@ -86,16 +86,25 @@ package struct DiagnosticsLogsWidget: View {
                 )
             }
 
-            DSIconButton(
-                systemImage: AppSymbols.trash,
-                tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.logsClearButton,
-                action: {
+            if !diagnosticsStore.logs.isEmpty {
+                DSDestructiveConfirmIconButton(
+                    systemImage: AppSymbols.trash,
+                    tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
+                    confirmTitle: AppStrings.Diagnostics.logsClearConfirmTitle(manager: languageManager),
+                    confirmMessage: AppStrings.Diagnostics.logsClearConfirmMessage(
+                        diagnosticsStore.logs.count,
+                        manager: languageManager
+                    ),
+                    confirmActionTitle: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
+                    cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
+                    buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearButton,
+                    popoverAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmPopover,
+                    confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmButton,
+                    cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearCancelButton
+                ) {
                     diagnosticsStore.clearLogs()
                 }
-            )
+            }
         }
     }
 
@@ -110,19 +119,21 @@ package struct DiagnosticsLogsWidget: View {
 
     private func logRow(_ entry: AgentLogEntry) -> some View {
         let levelTone = theme.tone(for: entry.level)
+
         return DSSurfaceCard(padding: DSSpacing.sm) {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 HStack(spacing: DSSpacing.xs) {
+                    Image(systemName: symbol(for: entry.level))
+                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                        .foregroundStyle(theme.foregroundColor(for: levelTone))
+
                     DSBadge(
                         text: AppStrings.actorBadge(entry.actorTag),
                         tone: .neutral,
                         isMonospaced: true
                     )
-                    DSBadge(
-                        text: AppStrings.logLevelTitle(entry.level, manager: languageManager),
-                        tone: levelTone
-                    )
-                    Spacer()
+
+                    Spacer(minLength: 0)
                 }
 
                 Text(entry.message)
@@ -131,6 +142,7 @@ package struct DiagnosticsLogsWidget: View {
                     .textSelection(.enabled)
             }
         }
+        .optionalHelp(entry.message)
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryRow(entry.id.uuidString))
     }
 }

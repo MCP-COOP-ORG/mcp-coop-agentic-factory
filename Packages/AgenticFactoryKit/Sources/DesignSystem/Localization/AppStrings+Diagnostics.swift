@@ -13,6 +13,8 @@ package extension AppStrings {
             static let allTooltip = "inspector.sort.all.tooltip"
             static let logsTitle = "inspector.logs.title"
             static let logsClearButton = "diagnostics.logs.clearButton"
+            static let logsClearConfirmTitle = "diagnostics.logs.clearConfirmTitle"
+            static let logsClearConfirmMessage = "diagnostics.logs.clearConfirmMessage"
             static let logsEmptyTitle = "diagnostics.logs.emptyTitle"
             static let logsEmptySubtitle = "diagnostics.logs.emptySubtitle"
             static let logsErrorTitle = "diagnostics.logs.errorTitle"
@@ -22,6 +24,10 @@ package extension AppStrings {
             static let artifactsEmptySubtitle = "diagnostics.artifacts.emptySubtitle"
             static let artifactsRevealTooltip = "diagnostics.artifacts.revealTooltip"
             static let artifactsDeleteTooltip = "diagnostics.artifacts.deleteTooltip"
+            static let artifactsDeleteConfirmTitle = "diagnostics.artifacts.deleteConfirmTitle"
+            static let artifactsDeleteConfirmMessage = "diagnostics.artifacts.deleteConfirmMessage"
+            static let artifactsDeleteConfirmAction = "diagnostics.artifacts.deleteConfirmAction"
+            static let artifactsDeleteCancelAction = "diagnostics.artifacts.deleteCancelAction"
             static let artifactsSecurityBadge = "diagnostics.artifacts.securityBadge"
             static let artifactsFilterTooltip = "diagnostics.artifacts.filterTooltip"
             static let artifactsSortNewest = "diagnostics.artifacts.sortNewest"
@@ -60,6 +66,19 @@ package extension AppStrings {
             tr(Keys.logsClearButton, default: "Clear", manager: manager)
         }
 
+        package static func logsClearConfirmTitle(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsClearConfirmTitle, default: "Clear Runtime Logs?", manager: manager)
+        }
+
+        package static func logsClearConfirmMessage(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(
+                Keys.logsClearConfirmMessage,
+                default: "Remove %lld log entry(ies) from this session view?",
+                manager: manager,
+                count
+            )
+        }
+
         package static func logsEmptyTitle(manager: LanguageManager? = nil) -> String {
             tr(Keys.logsEmptyTitle, default: "No Runtime Logs", manager: manager)
         }
@@ -90,6 +109,27 @@ package extension AppStrings {
 
         package static func artifactsDeleteTooltip(manager: LanguageManager? = nil) -> String {
             tr(Keys.artifactsDeleteTooltip, default: "Delete Artifact", manager: manager)
+        }
+
+        package static func artifactsDeleteConfirmTitle(manager: LanguageManager? = nil) -> String {
+            tr(Keys.artifactsDeleteConfirmTitle, default: "Delete Artifact?", manager: manager)
+        }
+
+        package static func artifactsDeleteConfirmMessage(_ fileName: String, manager: LanguageManager? = nil) -> String {
+            trFormat(
+                Keys.artifactsDeleteConfirmMessage,
+                default: "Delete %@ permanently? This cannot be undone.",
+                manager: manager,
+                fileName
+            )
+        }
+
+        package static func artifactsDeleteConfirmAction(manager: LanguageManager? = nil) -> String {
+            tr(Keys.artifactsDeleteConfirmAction, default: "Delete", manager: manager)
+        }
+
+        package static func artifactsDeleteCancelAction(manager: LanguageManager? = nil) -> String {
+            tr(Keys.artifactsDeleteCancelAction, default: "Cancel", manager: manager)
         }
 
         package static func artifactsSecurityBadge(manager: LanguageManager? = nil) -> String {

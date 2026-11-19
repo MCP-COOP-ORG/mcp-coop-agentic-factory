@@ -29,6 +29,8 @@ relations:
     target: "[[con-zero-trust-sandbox-and-egress-guard]]"
   - type: "USES"
     target: "[[con-session-ledger-and-quarantine-storage]]"
+  - type: "IMPLEMENTS"
+    target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
 ---
 # Feature Source Control
 

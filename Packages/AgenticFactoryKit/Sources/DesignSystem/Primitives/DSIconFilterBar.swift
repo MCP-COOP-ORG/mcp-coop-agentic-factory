@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Primitives/DSIconFilterBar.swift
-// ROLE: Плоский ряд .chromeless-иконок быстрой фильтрации с опциональным выбором Binding<ID?> и цветами ThemePalette.
+// ROLE: Примитивы правого сайдбара: DSIconFilterBar, DSDestructiveConfirmIconButton и DSFileNameLabel (подсветка расширения).
 // BOUNDARIES: Принимает только POD-параметры; запрещены доменные модели, PresentationState и локальные магические числа.
-// CONTEXT: Базовый примитив DesignSystem для верхних панелей фильтрации вкладок правого сайдбара.
+// CONTEXT: Базовые переиспользуемые примитивы DesignSystem для вкладок FeatureDiagnostics и FeatureSourceControl.
 
 package import SwiftUI
 
@@ -162,5 +162,151 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
         }
         let baseColor = theme.foregroundColor(for: tone)
         return (isSelected || isHovered) ? baseColor : baseColor.opacity(DSOpacity.inactiveIcon)
+    }
+}
+
+/// Единая красная `.chromeless`-кнопка разрушительного действия с подтверждающим поповером (`DRY` для Revert / Delete).
+package struct DSDestructiveConfirmIconButton: View {
+    @Environment(\.theme) private var theme
+    @State private var isPresented = false
+
+    private let systemImage: String
+    private let tooltip: String
+    private let confirmTitle: String
+    private let confirmMessage: String
+    private let confirmActionTitle: String
+    private let cancelTitle: String
+    private let buttonAccessibilityID: String?
+    private let popoverAccessibilityID: String?
+    private let confirmAccessibilityID: String?
+    private let cancelAccessibilityID: String?
+    private let onConfirm: () -> Void
+
+    package init(
+        systemImage: String,
+        tooltip: String,
+        confirmTitle: String,
+        confirmMessage: String,
+        confirmActionTitle: String,
+        cancelTitle: String,
+        buttonAccessibilityID: String? = nil,
+        popoverAccessibilityID: String? = nil,
+        confirmAccessibilityID: String? = nil,
+        cancelAccessibilityID: String? = nil,
+        onConfirm: @escaping () -> Void
+    ) {
+        self.systemImage = systemImage
+        self.tooltip = tooltip
+        self.confirmTitle = confirmTitle
+        self.confirmMessage = confirmMessage
+        self.confirmActionTitle = confirmActionTitle
+        self.cancelTitle = cancelTitle
+        self.buttonAccessibilityID = buttonAccessibilityID
+        self.popoverAccessibilityID = popoverAccessibilityID
+        self.confirmAccessibilityID = confirmAccessibilityID
+        self.cancelAccessibilityID = cancelAccessibilityID
+        self.onConfirm = onConfirm
+    }
+
+    package var body: some View {
+        DSIconButton(
+            systemImage: systemImage,
+            tooltip: tooltip,
+            variant: .chromeless,
+            size: .compact,
+            iconSize: DSControlMetrics.barIconSize,
+            tone: .danger,
+            isActive: isPresented,
+            accessibilityID: buttonAccessibilityID
+        ) {
+            isPresented.toggle()
+        }
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            DSPopoverContainer {
+                VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                    HStack(spacing: DSSpacing.xs) {
+                        Image(systemName: AppSymbols.statusError)
+                            .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                            .foregroundStyle(theme.statusError)
+                        Text(confirmTitle)
+                            .font(DSTypography.cardTitle)
+                            .foregroundStyle(theme.textPrimary)
+                    }
+
+                    Text(confirmMessage)
+                        .font(DSTypography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack(spacing: DSSpacing.xs) {
+                        Spacer(minLength: 0)
+
+                        DSButton(
+                            title: cancelTitle,
+                            variant: .secondary,
+                            size: .compact,
+                            accessibilityID: cancelAccessibilityID
+                        ) {
+                            isPresented = false
+                        }
+
+                        DSButton(
+                            title: confirmActionTitle,
+                            variant: .destructive,
+                            size: .compact,
+                            accessibilityID: confirmAccessibilityID
+                        ) {
+                            isPresented = false
+                            onConfirm()
+                        }
+                    }
+                }
+                .padding(DSSpacing.xs)
+            }
+            .optionalAccessibilityIdentifier(popoverAccessibilityID)
+        }
+    }
+}
+
+/// Отображение имени файла с оранжевой подсветкой расширения (`.swift`, `.md`, `.png`) в едином стиле сайдбара.
+package struct DSFileNameLabel: View {
+    private enum Tokens {
+        static let extensionDot: Character = "."
+    }
+
+    @Environment(\.theme) private var theme
+
+    private let fileName: String
+    private let baseColor: Color
+
+    package init(fileName: String, baseColor: Color) {
+        self.fileName = fileName
+        self.baseColor = baseColor
+    }
+
+    private var splitName: (stem: String, ext: String) {
+        guard let dotIndex = fileName.lastIndex(of: Tokens.extensionDot),
+              dotIndex != fileName.startIndex else {
+            return (fileName, "")
+        }
+        return (String(fileName[..<dotIndex]), String(fileName[dotIndex...]))
+    }
+
+    package var body: some View {
+        let parts = splitName
+        if parts.ext.isEmpty {
+            Text(verbatim: parts.stem)
+                .foregroundStyle(baseColor)
+        } else {
+            Text(attributedFileName(stem: parts.stem, ext: parts.ext))
+        }
+    }
+
+    private func attributedFileName(stem: String, ext: String) -> AttributedString {
+        var stemPart = AttributedString(stem)
+        stemPart.foregroundColor = baseColor
+        var extPart = AttributedString(ext)
+        extPart.foregroundColor = theme.statusWarning
+        return stemPart + extPart
     }
 }
