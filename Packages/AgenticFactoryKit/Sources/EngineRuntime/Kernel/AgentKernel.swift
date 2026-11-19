@@ -174,7 +174,7 @@ package actor AgentKernel {
         if autoCleanPreviousEmptyScratch,
            let previousAuthority,
            previousAuthority.sessionID != targetSessionID {
-            await cleanupEmptyScratchSessionIfUnused(authority: previousAuthority)
+            await cleanupEmptySessionIfUnused(authority: previousAuthority)
         }
         activeExecutingAgents.removeAll()
         state = .bootstrappingSession(targetSessionID)
@@ -262,7 +262,7 @@ package actor AgentKernel {
         }
         activeSnapshotsByAgent.removeAll()
         if autoCleanEmptyScratch, let currentAuthority {
-            await cleanupEmptyScratchSessionIfUnused(authority: currentAuthority)
+            await cleanupEmptySessionIfUnused(authority: currentAuthority)
         }
         state = .terminated
     }
@@ -330,18 +330,26 @@ package actor AgentKernel {
         )
     }
 
-    func cleanupEmptyScratchSessionIfUnused(authority: WorkspaceAuthority) async {
-        guard authority.mode.isScratch else { return }
-        if let manifest = try? await sessionStore.loadManifest(sessionID: authority.sessionID),
+    /// Проверяет, является ли сессия неиспользованной и пустой (без пользовательских промптов, флагов и кастомного состояния).
+    package func isSessionUnusedAndEmpty(sessionID: UUID) async -> Bool {
+        if let manifest = try? await sessionStore.loadManifest(sessionID: sessionID),
            manifest.isArchived || manifest.isPinned || manifest.isCustomTitle || manifest.hasCustomWorkspaceOrInspectorState {
-            return
+            return false
         }
-        let events = (try? await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .mainAgent)) ?? []
+        let events = (try? await sessionStore.loadEvents(sessionID: sessionID, actorTag: .mainAgent)) ?? []
         let hasUserPrompts = events.contains {
             if case .userPromptSubmitted = $0.payload { return true }
             return false
         }
-        guard !hasUserPrompts, scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: authority) else { return }
+        return !hasUserPrompts
+    }
+
+    func cleanupEmptySessionIfUnused(authority: WorkspaceAuthority) async {
+        guard await isSessionUnusedAndEmpty(sessionID: authority.sessionID) else { return }
+        if authority.mode.isScratch,
+           !scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: authority) {
+            return
+        }
         try? await sessionStore.deleteSession(sessionID: authority.sessionID)
     }
 

@@ -142,10 +142,19 @@ package final class ProjectsStore {
 
     package func removeProject(id: UUID) async {
         lastErrorMessage = nil
+        let removedSessionIDs = Set(
+            sessions
+                .filter { matchingProject(for: $0)?.id == id }
+                .map(\.sessionID)
+        )
         do {
             try await port.removeProject(id)
             projects.removeAll { $0.id == id }
+            sessions.removeAll { removedSessionIDs.contains($0.sessionID) }
             expandedArchivedProjectIDs.remove(id)
+            if let selectedSessionID, removedSessionIDs.contains(selectedSessionID) {
+                selectSession(firstAvailableActiveSessionID())
+            }
             if expandedProjectID == id {
                 expandedProjectID = Self.resolveProjectID(
                     forSessionID: selectedSessionID,
@@ -201,11 +210,62 @@ package final class ProjectsStore {
 
     @discardableResult
     package func createProjectSession(projectID: UUID) async -> AgentSessionManifest? {
+        await createSessionInContext(
+            matchesCurrentContext: { current in
+                matchingProject(for: current)?.id == projectID
+            },
+            onReusedCurrent: {
+                expandedProjectID = projectID
+            },
+            onBeforeSelectCreated: {
+                expandedProjectID = projectID
+            },
+            create: {
+                try await port.createProjectSession(projectID)
+            }
+        )
+    }
+
+    @discardableResult
+    package func createScratchSession() async -> AgentSessionManifest? {
+        await createSessionInContext(
+            matchesCurrentContext: { current in
+                matchingProject(for: current) == nil
+            },
+            create: {
+                try await port.createScratchSession()
+            }
+        )
+    }
+
+    private func createSessionInContext(
+        matchesCurrentContext: (AgentSessionManifest) -> Bool,
+        onReusedCurrent: () -> Void = {},
+        onBeforeSelectCreated: () -> Void = {},
+        create: () async throws -> AgentSessionManifest
+    ) async -> AgentSessionManifest? {
         lastErrorMessage = nil
+        if let current = selectedSession,
+           matchesCurrentContext(current),
+           await port.isSessionEmpty(current.sessionID) {
+            onReusedCurrent()
+            return current
+        }
+
+        let previousEmptyID: UUID? = if let current = selectedSession,
+                                        await port.isSessionEmpty(current.sessionID) {
+            current.sessionID
+        } else {
+            nil
+        }
+
         do {
-            let created = try await port.createProjectSession(projectID)
+            let created = try await create()
+            if let previousEmptyID, previousEmptyID != created.sessionID {
+                sessions.removeAll { $0.sessionID == previousEmptyID }
+            }
             upsertSessionManifest(created)
-            expandedProjectID = projectID
+            onBeforeSelectCreated()
             selectSession(created.sessionID)
             return created
         } catch {
@@ -214,18 +274,9 @@ package final class ProjectsStore {
         }
     }
 
-    @discardableResult
-    package func createScratchSession() async -> AgentSessionManifest? {
-        lastErrorMessage = nil
-        do {
-            let created = try await port.createScratchSession()
-            upsertSessionManifest(created)
-            selectSession(created.sessionID)
-            return created
-        } catch {
-            lastErrorMessage = error.localizedDescription
-            return nil
-        }
+    package func removeCleanedEmptySession(id: UUID) {
+        guard selectedSessionID != id else { return }
+        sessions.removeAll { $0.sessionID == id }
     }
 
     package func renameSession(id: UUID, newTitle: String) async {

@@ -85,13 +85,9 @@ package extension ProjectsStore {
            let directMatch = projects.first(where: { $0.id == projectID }) {
             return directMatch
         }
-        guard !session.authority.mode.isScratch else { return nil }
-        let normalizedSessionPath = normalizedDirectoryPath(session.authority.projectRootDirectoryPath)
-        return projects.first { normalizedDirectoryPath($0.rootDirectoryPath) == normalizedSessionPath }
-    }
-
-    private static func normalizedDirectoryPath(_ path: String) -> String {
-        URL(fileURLWithPath: path).standardizedFileURL.path
+        return projects.first {
+            session.belongsToProject(id: $0.id, rootDirectoryPath: $0.rootDirectoryPath)
+        }
     }
 
     // MARK: - Вычисляемые выборки для UI-слоя

@@ -130,6 +130,20 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         workspaceSnapshot != nil || inspectorSnapshot != nil
     }
 
+    /// Проверяет принадлежность сессии проекту по `projectID` или по нормализованному пути корня (для не-`Scratch` сессий без `projectID`).
+    package func belongsToProject(id targetProjectID: UUID, rootDirectoryPath: String?) -> Bool {
+        if projectID == targetProjectID {
+            return true
+        }
+        guard projectID == nil,
+              !authority.mode.isScratch,
+              let rootDirectoryPath else {
+            return false
+        }
+        return URL(fileURLWithPath: authority.projectRootDirectoryPath).standardizedFileURL.path
+            == URL(fileURLWithPath: rootDirectoryPath).standardizedFileURL.path
+    }
+
     private enum CodingKeys: String, CodingKey {
         case sessionID
         case title

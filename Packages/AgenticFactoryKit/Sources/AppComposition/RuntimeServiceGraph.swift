@@ -344,18 +344,29 @@ package final class RuntimeServiceGraph {
         return try? projectConfigStore.loadProjectConfig(id: projectID)
     }
 
+    @discardableResult
     package func activateSessionInKernel(
         _ manifest: AgentSessionManifest,
-        autoCleanPreviousEmptyScratch: Bool = true
-    ) async {
-        guard activeKernelSessionID != manifest.sessionID else { return }
-        if (try? await kernel.restoreOrBootstrapSession(
+        autoCleanPreviousEmptyScratch: Bool? = nil
+    ) async -> UUID? {
+        guard activeKernelSessionID != manifest.sessionID else { return nil }
+        let previousSessionID = activeKernelSessionID
+        let shouldClean = autoCleanPreviousEmptyScratch ?? profileStore.autoCleanEmptyScratchSessions
+        guard (try? await kernel.restoreOrBootstrapSession(
             preferredSessionID: manifest.sessionID,
             title: manifest.title,
-            autoCleanPreviousEmptyScratch: autoCleanPreviousEmptyScratch
-        )) != nil {
-            activeKernelSessionID = manifest.sessionID
+            autoCleanPreviousEmptyScratch: shouldClean
+        )) != nil else {
+            return nil
         }
+        activeKernelSessionID = manifest.sessionID
+        if shouldClean,
+           let previousSessionID,
+           previousSessionID != manifest.sessionID,
+           (try? await sessionEventStore.loadManifest(sessionID: previousSessionID)) == nil {
+            return previousSessionID
+        }
+        return nil
     }
 
     private static func isKeychainDisabled(environmentOverride: [String: String]?) -> Bool {

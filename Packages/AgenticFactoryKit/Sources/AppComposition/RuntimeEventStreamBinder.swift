@@ -134,8 +134,9 @@ package final class RuntimeEventStreamBinder {
         if let manifest = await services.resolveManifest(
             for: sessionID,
             fallbackSessions: workbench.projects.sessions
-        ) {
-            await services.activateSessionInKernel(manifest)
+        ),
+           let cleanedPreviousSessionID = await services.activateSessionInKernel(manifest) {
+            workbench.projects.removeCleanedEmptySession(id: cleanedPreviousSessionID)
         }
         guard !Task.isCancelled else { return }
 

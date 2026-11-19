@@ -337,4 +337,90 @@ struct ProjectsStoreTests {
         await store.addAllowedNetworkDomain("api.openai.com", projectID: projectAID)
         #expect(store.projects.first(where: { $0.id == projectAID })?.allowedNetworkDomains == ["api.openai.com"])
     }
+
+    @Test("Removing project removes its sessions without leaking to Conversations, and empty chats do not duplicate")
+    func removeProjectDropsSessionsAndEmptyChatsDoNotDuplicate() async {
+        let projectAID = UUID()
+        let projectBID = UUID()
+        let sessionA1ID = UUID()
+        let sessionB1ID = UUID()
+        let urlA = URL(fileURLWithPath: "/tmp/remove-alpha", isDirectory: true)
+        let urlB = URL(fileURLWithPath: "/tmp/remove-beta", isDirectory: true)
+
+        let projectA = ProjectResourceConfig(id: projectAID, name: "Alpha", rootDirectoryURL: urlA)
+        let projectB = ProjectResourceConfig(id: projectBID, name: "Beta", rootDirectoryURL: urlB)
+        let sessionA1 = AgentSessionManifest(
+            sessionID: sessionA1ID,
+            title: "Alpha Session",
+            authority: WorkspaceAuthority(sessionID: sessionA1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path), rootDirectoryURL: urlA),
+            projectID: projectAID
+        )
+        let sessionB1 = AgentSessionManifest(
+            sessionID: sessionB1ID,
+            title: "Beta Session",
+            authority: WorkspaceAuthority(sessionID: sessionB1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path), rootDirectoryURL: urlB),
+            projectID: projectBID
+        )
+
+        var emptySessionIDs: Set<UUID> = []
+        var createCount = 0
+        let port = ProjectsActionPort(
+            createProjectSession: { projectID in
+                createCount += 1
+                let newID = UUID()
+                emptySessionIDs.insert(newID)
+                let root = projectID == projectAID ? urlA : urlB
+                return AgentSessionManifest(
+                    sessionID: newID,
+                    title: "New Session",
+                    authority: WorkspaceAuthority(sessionID: newID, mode: .projectFolder(bookmarkData: nil, displayPath: root.path), rootDirectoryURL: root),
+                    projectID: projectID
+                )
+            },
+            createScratchSession: {
+                createCount += 1
+                let newID = UUID()
+                emptySessionIDs.insert(newID)
+                return AgentSessionManifest(
+                    sessionID: newID,
+                    title: "New Scratch",
+                    authority: WorkspaceAuthority(sessionID: newID, mode: .scratch(sessionID: newID), rootDirectoryURL: URL(fileURLWithPath: "/tmp/scratch-\(newID.uuidString)", isDirectory: true))
+                )
+            },
+            isSessionEmpty: { sessionID in
+                emptySessionIDs.contains(sessionID)
+            }
+        )
+
+        let store = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(
+                projects: [projectA, projectB],
+                sessions: [sessionA1, sessionB1]
+            ),
+            selectedSessionID: sessionA1ID,
+            port: port
+        )
+
+        // 1. Удаление проекта A удаляет его сессии и переключает выбор на оставшуюся сессию, не перенося A1 в Conversations.
+        await store.removeProject(id: projectAID)
+        #expect(store.projects.map(\.id) == [projectBID])
+        #expect(store.sessions.map(\.sessionID) == [sessionB1ID])
+        #expect(store.standaloneActiveSessions.isEmpty)
+        #expect(store.selectedSessionID == sessionB1ID)
+
+        // 2. Создание нового пустого чата в проекте B не плодит дубликаты при повторном нажатии.
+        let createdProjectChat = await store.createProjectSession(projectID: projectBID)
+        let duplicateProjectChat = await store.createProjectSession(projectID: projectBID)
+        #expect(createdProjectChat != nil)
+        #expect(duplicateProjectChat?.sessionID == createdProjectChat?.sessionID)
+        #expect(createCount == 1)
+
+        // 3. Создание нового пустого Scratch-чата очищает предыдущий пустой проектный чат и не плодит дубликаты в Conversations.
+        let createdScratch = await store.createScratchSession()
+        let duplicateScratch = await store.createScratchSession()
+        #expect(createdScratch != nil)
+        #expect(duplicateScratch?.sessionID == createdScratch?.sessionID)
+        #expect(createCount == 2)
+        #expect(!store.sessions.contains(where: { $0.sessionID == createdProjectChat?.sessionID }))
+    }
 }

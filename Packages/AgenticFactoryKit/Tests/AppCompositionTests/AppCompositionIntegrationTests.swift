@@ -366,9 +366,21 @@ struct AppCompositionIntegrationTests {
 
         await container.workbench.settings.setAutoCleanScratch(true)
         let firstScratch = try #require(await container.workbench.projects.createScratchSession())
-        let secondScratch = try #require(await container.workbench.projects.createScratchSession())
-        #expect(firstScratch.sessionID != secondScratch.sessionID)
-        #expect(container.workbench.projects.selectedSessionID == secondScratch.sessionID)
+        let reusedScratch = try #require(await container.workbench.projects.createScratchSession())
+        #expect(firstScratch.sessionID == reusedScratch.sessionID)
+        #expect(container.workbench.projects.selectedSessionID == firstScratch.sessionID)
+
+        let projectChat = try #require(await container.workbench.projects.createProjectSession(projectID: project.id))
+        #expect(projectChat.sessionID != firstScratch.sessionID)
+        #expect(container.workbench.projects.selectedSessionID == projectChat.sessionID)
+        #expect(!container.workbench.projects.sessions.contains(where: { $0.sessionID == firstScratch.sessionID }))
+
+        let reusedProjectChat = try #require(await container.workbench.projects.createProjectSession(projectID: project.id))
+        #expect(reusedProjectChat.sessionID == projectChat.sessionID)
+
+        await container.workbench.projects.removeProject(id: project.id)
+        #expect(!container.workbench.projects.sessions.contains(where: { $0.sessionID == projectChat.sessionID }))
+        #expect(container.workbench.projects.standaloneActiveSessions.isEmpty)
 
         await container.shutdown()
     }

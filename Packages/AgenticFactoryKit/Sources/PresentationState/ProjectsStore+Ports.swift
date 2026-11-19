@@ -48,6 +48,7 @@ package struct ProjectsActionPort {
     package var setSessionArchived: @MainActor (_ sessionID: UUID, _ isArchived: Bool) async throws -> AgentSessionManifest
     package var markSessionRead: @MainActor (_ sessionID: UUID, _ isUnread: Bool) async throws -> AgentSessionManifest
     package var deleteSession: @MainActor (_ sessionID: UUID) async throws -> Void
+    package var isSessionEmpty: @MainActor (_ sessionID: UUID) async -> Bool
     package var promoteScratchToProject: @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws -> AgentSessionManifest
     package var revealProjectInFinder: @MainActor (_ rootDirectoryPath: String) -> Void
     package var copyToPasteboard: @MainActor (_ text: String) -> Void
@@ -81,6 +82,7 @@ package struct ProjectsActionPort {
             Self.makeStubScratchSession(sessionID: $0, isUnread: $1)
         },
         deleteSession: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in },
+        isSessionEmpty: @escaping @MainActor (_ sessionID: UUID) async -> Bool = { _ in false },
         promoteScratchToProject: @escaping @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws -> AgentSessionManifest = {
             Self.makeStubProjectSession(sessionID: $0, projectID: $1)
         },
@@ -105,6 +107,7 @@ package struct ProjectsActionPort {
         self.setSessionArchived = setSessionArchived
         self.markSessionRead = markSessionRead
         self.deleteSession = deleteSession
+        self.isSessionEmpty = isSessionEmpty
         self.promoteScratchToProject = promoteScratchToProject
         self.revealProjectInFinder = revealProjectInFinder
         self.copyToPasteboard = copyToPasteboard

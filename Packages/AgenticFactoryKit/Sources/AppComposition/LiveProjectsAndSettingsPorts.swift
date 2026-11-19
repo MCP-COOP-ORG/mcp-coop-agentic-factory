@@ -153,7 +153,18 @@ package enum LiveProjectsAndSettingsPorts {
                 try services.catalogService.registerOrUpdateProject(at: directoryURL)
             },
             removeProject: { projectID in
-                try services.catalogService.deleteProjectConfig(id: projectID)
+                let ownedSessionIDs = await collectOwnedProjectSessionIDsOffMainActor(
+                    projectConfigStore: services.projectConfigStore,
+                    sessionEventStore: services.sessionEventStore,
+                    projectID: projectID
+                )
+                for sessionID in ownedSessionIDs {
+                    try await deleteSessionCompletely(services: services, sessionID: sessionID)
+                }
+                try await deleteProjectConfigOffMainActor(
+                    catalogService: services.catalogService,
+                    projectID: projectID
+                )
             },
             setProjectTrusted: { projectID, isTrusted in
                 guard let updated = try services.catalogService.setProjectTrust(
@@ -212,15 +223,10 @@ package enum LiveProjectsAndSettingsPorts {
                 }
             },
             deleteSession: { sessionID in
-                if services.activeKernelSessionID == sessionID {
-                    try await services.kernel.deleteSession(sessionID: sessionID)
-                    services.activeKernelSessionID = nil
-                } else {
-                    try await services.catalogService.deleteSessionFromDisk(sessionID: sessionID)
-                }
-                if services.profileStore.lastActiveSessionID == sessionID {
-                    services.profileStore.lastActiveSessionID = nil
-                }
+                try await deleteSessionCompletely(services: services, sessionID: sessionID)
+            },
+            isSessionEmpty: { sessionID in
+                await services.kernel.isSessionUnusedAndEmpty(sessionID: sessionID)
             },
             promoteScratchToProject: { sessionID, projectID in
                 guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
@@ -272,6 +278,42 @@ package enum LiveProjectsAndSettingsPorts {
                 return updated
             }
         )
+    }
+
+    @concurrent
+    private static func collectOwnedProjectSessionIDsOffMainActor(
+        projectConfigStore: ProjectConfigStore,
+        sessionEventStore: JSONLSessionEventStore,
+        projectID: UUID
+    ) async -> [UUID] {
+        let project = try? projectConfigStore.loadProjectConfig(id: projectID)
+        let allManifests = (try? await sessionEventStore.loadAllManifests()) ?? []
+        return allManifests
+            .filter { $0.belongsToProject(id: projectID, rootDirectoryPath: project?.rootDirectoryPath) }
+            .map(\.sessionID)
+    }
+
+    @concurrent
+    private static func deleteProjectConfigOffMainActor(
+        catalogService: SessionCatalogService,
+        projectID: UUID
+    ) async throws {
+        try catalogService.deleteProjectConfig(id: projectID)
+    }
+
+    private static func deleteSessionCompletely(
+        services: RuntimeServiceGraph,
+        sessionID: UUID
+    ) async throws {
+        if services.activeKernelSessionID == sessionID {
+            try await services.kernel.deleteSession(sessionID: sessionID)
+            services.activeKernelSessionID = nil
+        } else {
+            try await services.catalogService.deleteSessionFromDisk(sessionID: sessionID)
+        }
+        if services.profileStore.lastActiveSessionID == sessionID {
+            services.profileStore.lastActiveSessionID = nil
+        }
     }
 
     private static func mutateManifest(
