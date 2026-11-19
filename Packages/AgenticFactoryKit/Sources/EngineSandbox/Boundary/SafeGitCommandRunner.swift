@@ -18,6 +18,11 @@ package enum SafeGitCommandTokens: Sendable {
     package static let terminationGraceMilliseconds: Int = 50
     package static let pipeReaderQueueLabel = "com.mcp-coop.agentic-factory.safe-git-pipe"
     package static let invalidBranchNameMessage = "Invalid branch name"
+    package static let emptyCommitMessageError = "Commit message cannot be empty"
+    package static let gitSubcommandAdd = "add"
+    package static let gitFlagAll = "-A"
+    package static let gitSubcommandCommit = "commit"
+    package static let gitFlagMessage = "-m"
 }
 
 /// Единый безопасный исполнитель команд `/usr/bin/git` без shell-интерполяции.
@@ -182,31 +187,55 @@ package struct SafeGitCommandRunner: Sendable {
         )
     }
 
+    /// Индексирует все изменения (`git add -A`) и создаёт локальный коммит (`git commit -m`) с конфигом пользователя.
+    package func commitAllChanges(
+        message: String,
+        in repositoryDirectoryURL: URL,
+        userHomeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        timeoutMilliseconds: Int = SafeGitCommandTokens.defaultTimeoutMilliseconds
+    ) -> CommandOutput {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isGitRepository(at: repositoryDirectoryURL), !trimmed.isEmpty else {
+            return CommandOutput(
+                exitCode: SafeGitCommandTokens.failedLaunchExitCode,
+                stdout: Data(),
+                stderr: Data(SafeGitCommandTokens.emptyCommitMessageError.utf8),
+                wasTimedOut: false
+            )
+        }
+
+        let safetyFlags = baseSafetyFlags(for: repositoryDirectoryURL)
+        let environment = baseEnvironment(homeDirectoryURL: userHomeDirectoryURL)
+        let resolvedTimeout = max(SafeGitCommandTokens.minimumTimeoutMilliseconds, timeoutMilliseconds)
+
+        let stageOutput = executeGitProcess(
+            arguments: safetyFlags + [SafeGitCommandTokens.gitSubcommandAdd, SafeGitCommandTokens.gitFlagAll],
+            environment: environment,
+            timeoutMilliseconds: resolvedTimeout
+        )
+        guard stageOutput.isSuccess else {
+            return stageOutput
+        }
+
+        return executeGitProcess(
+            arguments: safetyFlags + [
+                SafeGitCommandTokens.gitSubcommandCommit,
+                SafeGitCommandTokens.gitFlagMessage,
+                trimmed
+            ],
+            environment: environment,
+            timeoutMilliseconds: resolvedTimeout
+        )
+    }
+
     /// Выполняет подкоманду `/usr/bin/git` в целевой директории `repositoryDirectoryURL` со стерильным окружением и таймаутом.
     package func runGit(
         subcommandArguments: [String],
         in repositoryDirectoryURL: URL,
         timeoutMilliseconds: Int? = nil
     ) -> CommandOutput {
-        let safetyFlags = [
-            SandboxTokens.gitFlagNoOptionalLocks,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigDisableFSMonitor,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigDisableExternalDiff,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigCatPager,
-            SandboxTokens.gitFlagRepositoryPath,
-            repositoryDirectoryURL.path
-        ]
-        let environment = [
-            SandboxTokens.envKeyPath: SandboxTokens.defaultSafePathValue,
-            SandboxTokens.envKeyLang: SandboxTokens.defaultLocaleValue,
-            SandboxTokens.envKeyHome: repositoryDirectoryURL.path,
-            SandboxTokens.envKeyTmpdir: FileManager.default.temporaryDirectory.path,
-            SandboxTokens.envKeyGitTerminalPrompt: SandboxTokens.gitDisabledFlagValue,
-            SandboxTokens.envKeyGitConfigNoSystem: SandboxTokens.gitEnabledFlagValue
-        ]
+        let safetyFlags = baseSafetyFlags(for: repositoryDirectoryURL)
+        let environment = baseEnvironment(homeDirectoryURL: repositoryDirectoryURL)
         let resolvedTimeout = max(
             SafeGitCommandTokens.minimumTimeoutMilliseconds,
             timeoutMilliseconds ?? defaultTimeoutMilliseconds
@@ -260,30 +289,15 @@ package struct SafeGitCommandRunner: Sendable {
             ]
         }
 
-        let safetyFlags = [
-            SandboxTokens.gitFlagNoOptionalLocks,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigDisableFSMonitor,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigDisableExternalDiff,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigCatPager,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigProtocolAllowUser,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigSafeBatchSSHCommand,
-            SandboxTokens.gitFlagRepositoryPath,
-            repositoryDirectoryURL.path
-        ]
+        let safetyFlags = baseSafetyFlags(
+            for: repositoryDirectoryURL,
+            extraConfigOverrides: [
+                SandboxTokens.gitConfigProtocolAllowUser,
+                SandboxTokens.gitConfigSafeBatchSSHCommand
+            ]
+        )
 
-        var environment: [String: String] = [
-            SandboxTokens.envKeyPath: SandboxTokens.defaultSafePathValue,
-            SandboxTokens.envKeyLang: SandboxTokens.defaultLocaleValue,
-            SandboxTokens.envKeyHome: userHomeDirectoryURL.path,
-            SandboxTokens.envKeyTmpdir: FileManager.default.temporaryDirectory.path,
-            SandboxTokens.envKeyGitTerminalPrompt: SandboxTokens.gitDisabledFlagValue,
-            SandboxTokens.envKeyGitConfigNoSystem: SandboxTokens.gitEnabledFlagValue
-        ]
+        var environment = baseEnvironment(homeDirectoryURL: userHomeDirectoryURL)
         if let sshAuthSock = ProcessInfo.processInfo.environment[SandboxTokens.envKeySSHAuthSock],
            !sshAuthSock.isEmpty {
             environment[SandboxTokens.envKeySSHAuthSock] = sshAuthSock
@@ -384,5 +398,38 @@ package struct SafeGitCommandRunner: Sendable {
             stderr: stderrBox.value,
             wasTimedOut: didTimeOut
         )
+    }
+
+    private func baseSafetyFlags(
+        for repositoryDirectoryURL: URL,
+        extraConfigOverrides: [String] = []
+    ) -> [String] {
+        var flags = [
+            SandboxTokens.gitFlagNoOptionalLocks,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigDisableFSMonitor,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigDisableExternalDiff,
+            SandboxTokens.gitFlagConfigOverride,
+            SandboxTokens.gitConfigCatPager
+        ]
+        for override in extraConfigOverrides {
+            flags.append(SandboxTokens.gitFlagConfigOverride)
+            flags.append(override)
+        }
+        flags.append(SandboxTokens.gitFlagRepositoryPath)
+        flags.append(repositoryDirectoryURL.path)
+        return flags
+    }
+
+    private func baseEnvironment(homeDirectoryURL: URL) -> [String: String] {
+        [
+            SandboxTokens.envKeyPath: SandboxTokens.defaultSafePathValue,
+            SandboxTokens.envKeyLang: SandboxTokens.defaultLocaleValue,
+            SandboxTokens.envKeyHome: homeDirectoryURL.path,
+            SandboxTokens.envKeyTmpdir: FileManager.default.temporaryDirectory.path,
+            SandboxTokens.envKeyGitTerminalPrompt: SandboxTokens.gitDisabledFlagValue,
+            SandboxTokens.envKeyGitConfigNoSystem: SandboxTokens.gitEnabledFlagValue
+        ]
     }
 }

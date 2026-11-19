@@ -226,6 +226,21 @@ package struct DesignSystemGalleryView: View {
                 selection: $selectedSegment
             )
 
+            DSIconFilterBar(
+                allSystemImage: AppSymbols.logsEmpty,
+                allTooltip: "All",
+                items: [
+                    DSIconFilterItem(id: 1, systemImage: AppSymbols.statusSuccess, tooltip: "Success", tone: .success),
+                    DSIconFilterItem(id: 2, systemImage: AppSymbols.statusInfo, tooltip: "Info", tone: .info),
+                    DSIconFilterItem(id: 3, systemImage: AppSymbols.statusWarning, tooltip: "Warning", tone: .warning),
+                    DSIconFilterItem(id: 4, systemImage: AppSymbols.statusError, tooltip: "Error", tone: .danger)
+                ],
+                selection: Binding(
+                    get: { selectedSegment == 0 ? nil : selectedSegment },
+                    set: { selectedSegment = $0 ?? 0 }
+                )
+            )
+
             DSToggle(
                 title: "Strict Sandboxing",
                 subtitle: "Route external tool execution through Seatbelt",

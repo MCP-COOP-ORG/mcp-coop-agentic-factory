@@ -7,8 +7,12 @@ package extension AppAccessibilityIDs {
     enum SourceControl {
         package static let changesRoot = AppAccessibilityIDs.scopedID("sourceControl", "changesRoot")
         package static let filterAll = AppAccessibilityIDs.scopedID("sourceControl", "filterAll")
+        package static let filterMenuButton = AppAccessibilityIDs.scopedID("sourceControl", "filterMenuButton")
         package static let refreshButton = AppAccessibilityIDs.scopedID("sourceControl", "refreshButton")
         package static let revertAllButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllButton")
+        package static let revertAllConfirmPopover = AppAccessibilityIDs.scopedID("sourceControl", "revertAllConfirmPopover")
+        package static let revertAllConfirmButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllConfirmButton")
+        package static let revertAllCancelButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllCancelButton")
         package static let emptyState = AppAccessibilityIDs.scopedID("sourceControl", "emptyState")
 
         package static let checkoutSelectorButton = AppAccessibilityIDs.scopedID("sourceControl", "checkoutSelector")
@@ -19,6 +23,12 @@ package extension AppAccessibilityIDs {
 
         package static let unpushedCommitsSection = AppAccessibilityIDs.scopedID("sourceControl", "unpushedCommits")
         package static let pushButton = AppAccessibilityIDs.scopedID("sourceControl", "pushButton")
+        package static let uncommittedHeader = AppAccessibilityIDs.scopedID("sourceControl", "uncommittedHeader")
+        package static let commitButton = AppAccessibilityIDs.scopedID("sourceControl", "commitButton")
+        package static let commitConfirmPopover = AppAccessibilityIDs.scopedID("sourceControl", "commitConfirmPopover")
+        package static let commitMessageField = AppAccessibilityIDs.scopedID("sourceControl", "commitMessageField")
+        package static let commitConfirmButton = AppAccessibilityIDs.scopedID("sourceControl", "commitConfirmButton")
+        package static let commitCancelButton = AppAccessibilityIDs.scopedID("sourceControl", "commitCancelButton")
 
         package static let diffViewerModal = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerModal")
         package static let diffViewerCloseButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerClose")
@@ -50,6 +60,18 @@ package extension AppAccessibilityIDs {
 
         package static func revertFileButton(_ path: String) -> String {
             AppAccessibilityIDs.scopedID("sourceControl", "revertFile", item: path)
+        }
+
+        package static func revertFileConfirmPopover(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "revertFileConfirmPopover", item: path)
+        }
+
+        package static func revertFileConfirmButton(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "revertFileConfirm", item: path)
+        }
+
+        package static func revertFileCancelButton(_ path: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "revertFileCancel", item: path)
         }
 
         package static func diffViewerFileRow(_ path: String) -> String {

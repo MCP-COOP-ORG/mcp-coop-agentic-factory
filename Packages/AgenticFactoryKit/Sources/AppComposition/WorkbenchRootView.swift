@@ -107,7 +107,9 @@ public struct WorkbenchRootView: View {
                 TabbedCardContainer(
                     items: WorkbenchTrailingSidebarTab.cardItems(manager: manager),
                     initialSelection: .logs,
-                    tabPlacement: .topLeading
+                    tabPlacement: .topLeading,
+                    innerHorizontalPadding: TabbedCardMetrics.bodyPadding,
+                    innerVerticalPadding: TabbedCardMetrics.bodyPadding
                 ) { activeTab in
                     switch activeTab {
                     case .logs:

@@ -13,6 +13,7 @@ package extension AppAccessibilityIDs {
             static let logsRoot = "logs.root"
             static let logsLevelFilterAll = "logs.level.all"
             static let logsLevelFilter = "logs.level"
+            static let logsActorMenuButton = "logs.actorMenuButton"
             static let logsActorFilter = "logs.actor"
             static let logsClearButton = "logs.clearButton"
             static let logsErrorBanner = "logs.errorBanner"
@@ -21,6 +22,7 @@ package extension AppAccessibilityIDs {
             static let artifactsRoot = "artifacts.root"
             static let artifactsKindFilterAll = "artifacts.kind.all"
             static let artifactsKindFilter = "artifacts.kind"
+            static let artifactsFilterMenuButton = "artifacts.filterMenuButton"
             static let artifactsGroupRow = "artifacts.group"
             static let artifactsItemRow = "artifacts.item"
             static let artifactsRevealButton = "artifacts.reveal"
@@ -35,11 +37,13 @@ package extension AppAccessibilityIDs {
 
         package static let logsRoot = scopedID(Tokens.scope, Tokens.logsRoot)
         package static let logsLevelFilterAll = scopedID(Tokens.scope, Tokens.logsLevelFilterAll)
+        package static let logsActorMenuButton = scopedID(Tokens.scope, Tokens.logsActorMenuButton)
         package static let logsClearButton = scopedID(Tokens.scope, Tokens.logsClearButton)
         package static let logsErrorBanner = scopedID(Tokens.scope, Tokens.logsErrorBanner)
 
         package static let artifactsRoot = scopedID(Tokens.scope, Tokens.artifactsRoot)
         package static let artifactsKindFilterAll = scopedID(Tokens.scope, Tokens.artifactsKindFilterAll)
+        package static let artifactsFilterMenuButton = scopedID(Tokens.scope, Tokens.artifactsFilterMenuButton)
 
         package static let browserModal = scopedID(Tokens.scope, Tokens.browserModal)
         package static let browserCloseButton = scopedID(Tokens.scope, Tokens.browserCloseButton)

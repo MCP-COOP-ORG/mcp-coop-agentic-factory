@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Primitives/DSButtonPrimitives.swift
-// ROLE: Базовые интерактивные кнопки DSButton и DSIconButton поверх .buttonStyle(.plain) и .pointingHandCursor().
+// ROLE: Базовые интерактивные кнопки DSButton, DSIconButton, DSIconMenuButton и DSMenuOptionButton поверх .buttonStyle(.plain) и .pointingHandCursor().
 // BOUNDARIES: Запрещены доменные модели и сырые магические числа; все стили читаются из ThemePalette и шкал DesignSystem.
 // CONTEXT: Базовые кнопочные атомы DesignSystem, на которые опираются паттерны и виджеты фич.
 
@@ -11,6 +11,8 @@ nonisolated package enum DSButtonVariant: String, CaseIterable, Sendable {
     case secondary
     case ghost
     case destructive
+    case success
+    case warning
 }
 
 /// Стандартная размерная сетка интерактивных контролов `DesignSystem`.
@@ -165,6 +167,10 @@ package struct DSButton: View {
             isHovered ? theme.textPrimary : theme.textSecondary
         case .destructive:
             theme.statusError
+        case .success:
+            theme.statusSuccess
+        case .warning:
+            theme.statusWarning
         }
     }
 
@@ -183,12 +189,23 @@ package struct DSButton: View {
         case .ghost:
             shape.fill(isHovered && isInteractive ? theme.surfaceHover : .clear)
         case .destructive:
-            shape
-                .fill(theme.subtleFillColor(for: .danger))
-                .overlay(
-                    shape.fill(theme.statusError.opacity(isHovered && isInteractive ? DSOpacity.tintSubtle : 0))
-                )
+            tintedBackground(shape: shape, tone: .danger)
+        case .success:
+            tintedBackground(shape: shape, tone: .success)
+        case .warning:
+            tintedBackground(shape: shape, tone: .warning)
         }
+    }
+
+    private func tintedBackground(shape: RoundedRectangle, tone: DSTone) -> some View {
+        shape
+            .fill(theme.subtleFillColor(for: tone))
+            .overlay(
+                shape.fill(
+                    theme.foregroundColor(for: tone)
+                        .opacity(isHovered && isInteractive ? DSOpacity.tintSubtle : 0)
+                )
+            )
     }
 
     @ViewBuilder
@@ -206,6 +223,10 @@ package struct DSButton: View {
             EmptyView()
         case .destructive:
             shape.strokeBorder(theme.subtleBorderColor(for: .danger), lineWidth: DSStroke.subtle)
+        case .success:
+            shape.strokeBorder(theme.subtleBorderColor(for: .success), lineWidth: DSStroke.subtle)
+        case .warning:
+            shape.strokeBorder(theme.subtleBorderColor(for: .warning), lineWidth: DSStroke.subtle)
         }
     }
 }
@@ -220,6 +241,7 @@ package struct DSIconButton: View {
     private let variant: DSIconButtonVariant
     private let size: DSControlSize
     private let customIconSize: CGFloat?
+    private let tone: DSTone?
     private let isActive: Bool
     private let rotationDegrees: Double
     private let accessibilityID: String?
@@ -231,6 +253,7 @@ package struct DSIconButton: View {
         variant: DSIconButtonVariant = .ghost,
         size: DSControlSize = .regular,
         iconSize: CGFloat? = nil,
+        tone: DSTone? = nil,
         isActive: Bool = false,
         rotationDegrees: Double = 0,
         accessibilityID: String? = nil,
@@ -241,6 +264,7 @@ package struct DSIconButton: View {
         self.variant = variant
         self.size = size
         self.customIconSize = iconSize
+        self.tone = tone
         self.isActive = isActive
         self.rotationDegrees = rotationDegrees
         self.accessibilityID = accessibilityID
@@ -254,6 +278,7 @@ package struct DSIconButton: View {
                 size: size,
                 customIconSize: customIconSize,
                 variant: variant,
+                tone: tone,
                 isHovered: isHovered,
                 isActive: isActive,
                 rotationDegrees: rotationDegrees
@@ -342,6 +367,39 @@ package struct DSIconMenuButton<MenuContent: View>: View {
     }
 }
 
+/// Пункт выпадающего `Menu` с опциональной галочкой выбранного состояния (`DRY` для `DSIconMenuButton`).
+package struct DSMenuOptionButton: View {
+    private let title: String
+    private let isSelected: Bool
+    private let accessibilityID: String?
+    private let action: () -> Void
+
+    package init(
+        title: String,
+        isSelected: Bool,
+        accessibilityID: String? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.isSelected = isSelected
+        self.accessibilityID = accessibilityID
+        self.action = action
+    }
+
+    package var body: some View {
+        Button(action: action) {
+            Label {
+                Text(title)
+            } icon: {
+                if isSelected {
+                    Image(systemName: AppSymbols.checkmark)
+                }
+            }
+        }
+        .optionalAccessibilityIdentifier(accessibilityID)
+    }
+}
+
 private struct DSIconControlSlot: View {
     @Environment(\.theme) private var theme
 
@@ -349,6 +407,7 @@ private struct DSIconControlSlot: View {
     let size: DSControlSize
     let customIconSize: CGFloat?
     let variant: DSIconButtonVariant
+    var tone: DSTone? = nil
     let isHovered: Bool
     let isActive: Bool
     let rotationDegrees: Double
@@ -366,6 +425,10 @@ private struct DSIconControlSlot: View {
     }
 
     private var foregroundColor: Color {
+        if let tone {
+            let baseColor = theme.foregroundColor(for: tone)
+            return (isActive || isHovered) ? baseColor : baseColor.opacity(DSOpacity.inactiveIcon)
+        }
         if variant == .chromeless {
             if isHovered { return theme.textPrimary }
             return isActive ? theme.tabActiveIcon : theme.textSecondary

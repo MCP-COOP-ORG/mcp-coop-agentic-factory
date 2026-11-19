@@ -243,6 +243,12 @@ struct OrchestrationAndSourceControlStoresTests {
         store.selectedChangeKindFilter = .deleted
         #expect(store.filteredChangedFiles.count == 1)
         #expect(store.directoryTree.reduce(0) { $0 + $1.totalFileCount } == 1)
+
+        store.selectedChangeKindFilter = nil
+        store.sortOrder = .mostChanged
+        #expect(store.filteredChangedFiles.first?.fileName == TestTokens.fileAlpha)
+        #expect(store.directoryTree.first?.files.first?.fileName == TestTokens.fileAlpha)
+        store.sortOrder = .path
     }
 
     @Test("Раскрытие свёрнутых диапазонов диффа, откат правок, переключение изоляции и Shadow dry-run")
@@ -455,5 +461,30 @@ struct OrchestrationAndSourceControlStoresTests {
         await store.switchBranch("develop")
         #expect(store.branchName == "main")
         #expect(store.lastErrorMessage != nil)
+    }
+
+    @Test("SourceControlStore.commitChanges ignores blank message and applies updated snapshot")
+    @MainActor
+    func sourceControlCommitChangesFlow() async {
+        var committedMessages: [String] = []
+        let mockPort = SourceControlActionPort(
+            commitChanges: { _, message in
+                committedMessages.append(message)
+                return SourceControlSnapshot(branchName: "main", isGitRepository: true)
+            }
+        )
+        let store = SourceControlStore(
+            activeSessionID: UUID(),
+            initialSnapshot: .previewSample,
+            port: mockPort
+        )
+        await store.commitChanges(message: "   ")
+        #expect(committedMessages.isEmpty)
+        #expect(!store.changedFiles.isEmpty)
+
+        await store.commitChanges(message: "  feat: polish changes panel  ")
+        #expect(committedMessages == ["feat: polish changes panel"])
+        #expect(store.changedFiles.isEmpty)
+        #expect(store.lastErrorMessage == nil)
     }
 }

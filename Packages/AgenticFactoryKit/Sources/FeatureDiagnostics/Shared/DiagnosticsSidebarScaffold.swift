@@ -1,14 +1,41 @@
 // ABOUTME: FeatureDiagnostics/Shared/DiagnosticsSidebarScaffold.swift
-// ROLE: Единый каркас диагностических вкладок (строка фильтров, 2pt-разделитель, баннер ошибок, empty state и скролл-лента).
-// BOUNDARIES: Чистый SwiftUI-контейнер; не содержит бизнес-логики или прямых обращений к DiagnosticsStore.
-// CONTEXT: Разделяется между DiagnosticsLogsWidget и DiagnosticsArtifactsWidget.
+// ROLE: Единый каркас диагностических вкладок (компактная шапка, баннер, скролл-лента) и общая секция меню акторов DiagnosticsActorFilterMenuSection.
+// BOUNDARIES: Чистый SwiftUI-контейнер; без внешних отступов поверх TabbedCardContainer и без прямых обращений к DiagnosticsStore.
+// CONTEXT: Разделяется между DiagnosticsLogsWidget и DiagnosticsArtifactsWidget в правом сайдбаре.
 
 import DesignSystem
+import Domain
 import SwiftUI
 
-struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
-    @Environment(\.theme) private var theme
+/// Общая секция выбора актора для выпадающих меню вкладок `FeatureDiagnostics` (`DRY` для Logs и Artifacts).
+struct DiagnosticsActorFilterMenuSection: View {
+    @Binding var selectedActor: AgentActorTag?
+    let languageManager: LanguageManager
+    var itemAccessibilityID: ((AgentActorTag) -> String)?
 
+    var body: some View {
+        DSMenuOptionButton(
+            title: AppStrings.Diagnostics.allTitle(manager: languageManager),
+            isSelected: selectedActor == nil
+        ) {
+            selectedActor = nil
+        }
+
+        Divider()
+
+        ForEach(AgentActorTag.sampleMultiAgentSquad) { actor in
+            DSMenuOptionButton(
+                title: "\(AppStrings.actorBadge(actor)) \(AppStrings.actorRoleTitle(actor, manager: languageManager))",
+                isSelected: selectedActor == actor,
+                accessibilityID: itemAccessibilityID?(actor)
+            ) {
+                selectedActor = actor
+            }
+        }
+    }
+}
+
+struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
     let rootAccessibilityID: String
     let errorBannerTitle: String
     let errorMessage: String?
@@ -22,9 +49,8 @@ struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
             header()
-            DSDivider(thickness: DSStroke.strong)
 
             if let errorMessage {
                 DSBanner(
@@ -35,8 +61,6 @@ struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
                     accessibilityID: errorBannerAccessibilityID,
                     onDismiss: onDismissError
                 )
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.top, DSSpacing.sm)
             }
 
             if isEmpty {
@@ -47,15 +71,17 @@ struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
+                ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: DSSpacing.xs) {
                         content()
                     }
-                    .padding(DSSpacing.md)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .compositingGroup()
+                .clipShape(Rectangle())
             }
         }
-        .background(theme.surfaceContent)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityIdentifier(rootAccessibilityID)
     }
 }

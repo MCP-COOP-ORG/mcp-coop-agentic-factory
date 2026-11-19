@@ -161,6 +161,15 @@ extension LiveOrchestrationAndInspectorPorts {
         let runner = SafeGitCommandRunner()
         return runner.checkoutBranch(branchName, in: authority.rootDirectoryURL)
     }
+
+    @concurrent
+    static func commitChangesOffMainActor(
+        message: String,
+        authority: WorkspaceAuthority
+    ) async -> SafeGitCommandRunner.CommandOutput {
+        let runner = SafeGitCommandRunner()
+        return runner.commitAllChanges(message: message, in: authority.rootDirectoryURL)
+    }
 }
 
 extension LiveChatAndComposerPorts {

@@ -67,6 +67,10 @@ package struct SourceControlActionPort {
         _ sessionID: UUID,
         _ branchName: String
     ) async throws -> SourceControlSnapshot
+    package var commitChanges: @MainActor (
+        _ sessionID: UUID,
+        _ message: String
+    ) async throws -> SourceControlSnapshot
     package var pushCurrentBranch: @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot
     package var runShadowDryRun: @MainActor (
         _ sessionID: UUID,
@@ -107,6 +111,10 @@ package struct SourceControlActionPort {
         ) async throws -> SourceControlSnapshot = { _, branchName in
             SourceControlSnapshot(branchName: branchName, availableBranches: [branchName], isGitRepository: true)
         },
+        commitChanges: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ message: String
+        ) async throws -> SourceControlSnapshot = { _, _ in .empty },
         pushCurrentBranch: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
             .empty
         },
@@ -129,6 +137,7 @@ package struct SourceControlActionPort {
         self.revertAllChanges = revertAllChanges
         self.switchIsolationMode = switchIsolationMode
         self.switchBranch = switchBranch
+        self.commitChanges = commitChanges
         self.pushCurrentBranch = pushCurrentBranch
         self.runShadowDryRun = runShadowDryRun
         self.applyShadowDryRun = applyShadowDryRun
@@ -160,6 +169,11 @@ package struct SourceControlActionPort {
         switchBranch: { _, branchName in
             var snapshot = SourceControlSnapshot.previewSample
             snapshot.branchName = branchName
+            return snapshot
+        },
+        commitChanges: { _, _ in
+            var snapshot = SourceControlSnapshot.previewSample
+            snapshot.changedFiles = []
             return snapshot
         },
         pushCurrentBranch: { _ in

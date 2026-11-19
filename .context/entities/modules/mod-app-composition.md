@@ -64,7 +64,7 @@ relations:
 Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView.
 
 ## 1. Architectural Role
-- Instantiates RuntimeServiceGraph, binds AgentEventBus streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters (including @concurrent Git branch checkout).
+- Instantiates RuntimeServiceGraph, binds AgentEventBus streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters (including @concurrent Git branch checkout and commit).
 - Composes all seven autonomous Feature* widgets and WorkbenchHeaderBreadcrumbsView (Git branch, project, and chat Liquid Glass menus) into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting and exposes the sole public boundary for App.
 
 ## 2. Hard Invariants & Boundaries

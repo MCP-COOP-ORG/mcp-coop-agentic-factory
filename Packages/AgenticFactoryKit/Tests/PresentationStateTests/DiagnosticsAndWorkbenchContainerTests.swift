@@ -166,6 +166,20 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(store.artifactCategoryGroups.map(\.kind) == [.image])
 
         store.selectedArtifactKindFilter = nil
+        store.artifactSortOrder = .name
+        #expect(
+            store.filteredArtifacts.map(\.fileName)
+                == [TestTokens.planFileName, TestTokens.screenshotFileName, TestTokens.walkthroughFileName]
+        )
+        store.artifactSortOrder = .newest
+        #expect(store.filteredArtifacts.first?.fileName == TestTokens.screenshotFileName)
+
+        store.selectedArtifactActorFilter = .subAgent(index: 1)
+        #expect(store.filteredArtifacts.isEmpty)
+        store.selectedArtifactActorFilter = .mainAgent
+        #expect(store.filteredArtifacts.count == 3)
+        store.selectedArtifactActorFilter = nil
+
         await store.revealArtifactInFinder(screenshot)
         #expect(revealedFileNames == [TestTokens.screenshotFileName])
 

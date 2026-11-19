@@ -1,6 +1,6 @@
 // ABOUTME: FeatureDiagnostics/Logs/DiagnosticsLogsWidget.swift
-// ROLE: Position-independent runtime logs widget with level/actor filters, 2pt header divider, and newest-first log feed.
-// BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore; zero Engine* or persistence imports.
+// ROLE: Виджет логов рантайма с иконочным фильтром уровней, меню акторов и лентой событий в ритме сайдбара.
+// BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без импортов Engine* и локальных констант иконок.
 // CONTEXT: Модуль FeatureDiagnostics (Logs) пакета AgenticFactoryKit.
 
 import DesignSystem
@@ -8,18 +8,28 @@ import Domain
 import PresentationState
 package import SwiftUI
 
-/// Displays filterable runtime logs in the unified sidebar rhythm.
+/// Отображает фильтруемые логи рантайма с плоской иконочной шапкой в стиле левого сайдбара.
 package struct DiagnosticsLogsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
-    @State private var isActorPopoverPresented = false
-
     package init() {}
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
+    }
+
+    private var levelFilterItems: [DSIconFilterItem<AgentLogLevel>] {
+        AgentLogLevel.allCases.map { level in
+            DSIconFilterItem(
+                id: level,
+                systemImage: symbol(for: level),
+                tooltip: AppStrings.logLevelTitle(level, manager: languageManager),
+                tone: theme.tone(for: level),
+                accessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilter(level.rawValue)
+            )
+        }
     }
 
     package var body: some View {
@@ -47,89 +57,54 @@ package struct DiagnosticsLogsWidget: View {
     }
 
     private var filterHeaderRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: DSSpacing.xs) {
-                    DSChip(
-                        text: AppStrings.Diagnostics.allTitle(manager: languageManager),
-                        tone: diagnosticsStore.selectedLevelFilter == nil ? .accent : .neutral,
-                        accessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilterAll,
-                        onTap: {
-                            diagnosticsStore.selectedLevelFilter = nil
-                        }
-                    )
-                    .optionalHelp(AppStrings.Diagnostics.allTooltip(manager: languageManager))
+        @Bindable var store = diagnosticsStore
 
-                    ForEach(AgentLogLevel.allCases) { level in
-                        let isSelected = diagnosticsStore.selectedLevelFilter == level
-                        DSChip(
-                            text: AppStrings.logLevelTitle(level, manager: languageManager),
-                            tone: isSelected ? theme.tone(for: level) : .neutral,
-                            accessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilter(level.rawValue),
-                            onTap: {
-                                diagnosticsStore.selectedLevelFilter = isSelected ? nil : level
-                            }
-                        )
-                    }
-                }
-            }
+        return HStack(spacing: DSSpacing.xs) {
+            DSIconFilterBar(
+                allSystemImage: AppSymbols.logsEmpty,
+                allTooltip: AppStrings.Diagnostics.allTooltip(manager: languageManager),
+                allAccessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilterAll,
+                items: levelFilterItems,
+                selection: $store.selectedLevelFilter
+            )
 
-            DSIconButton(
+            Spacer(minLength: 0)
+
+            DSIconMenuButton(
                 systemImage: AppSymbols.actorFilter,
                 tooltip: diagnosticsStore.selectedActorFilter.map(AppStrings.actorBadge)
                     ?? AppStrings.Diagnostics.allTitle(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
                 isActive: diagnosticsStore.selectedActorFilter != nil,
-                action: {
-                    isActorPopoverPresented.toggle()
-                }
-            )
-            .popover(isPresented: $isActorPopoverPresented, arrowEdge: .bottom) {
-                actorFilterPopover
+                accessibilityID: AppAccessibilityIDs.Diagnostics.logsActorMenuButton
+            ) {
+                DiagnosticsActorFilterMenuSection(
+                    selectedActor: $store.selectedActorFilter,
+                    languageManager: languageManager,
+                    itemAccessibilityID: { AppAccessibilityIDs.Diagnostics.logsActorFilter($0.code) }
+                )
             }
 
             DSIconButton(
                 systemImage: AppSymbols.trash,
                 tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
                 accessibilityID: AppAccessibilityIDs.Diagnostics.logsClearButton,
                 action: {
                     diagnosticsStore.clearLogs()
                 }
             )
         }
-        .padding(.horizontal, DSSpacing.md)
-        .padding(.vertical, DSSpacing.sm)
     }
 
-    private var actorFilterPopover: some View {
-        DSPopoverContainer(width: 220) {
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                DSPopoverOptionRow(
-                    title: AppStrings.Diagnostics.allTitle(manager: languageManager),
-                    isSelected: diagnosticsStore.selectedActorFilter == nil,
-                    tone: .accent
-                ) {
-                    diagnosticsStore.selectedActorFilter = nil
-                    isActorPopoverPresented = false
-                }
-
-                DSDivider()
-
-                ForEach(AgentActorTag.sampleMultiAgentSquad) { actor in
-                    DSPopoverOptionRow(
-                        title: "\(AppStrings.actorBadge(actor)) \(AppStrings.actorRoleTitle(actor, manager: languageManager))",
-                        isSelected: diagnosticsStore.selectedActorFilter == actor,
-                        tone: .accent,
-                        accessibilityID: AppAccessibilityIDs.Diagnostics.logsActorFilter(actor.code)
-                    ) {
-                        diagnosticsStore.selectedActorFilter = actor
-                        isActorPopoverPresented = false
-                    }
-                }
-            }
+    private func symbol(for level: AgentLogLevel) -> String {
+        switch level {
+        case .success: AppSymbols.statusSuccess
+        case .info: AppSymbols.statusInfo
+        case .warning: AppSymbols.statusWarning
+        case .error: AppSymbols.statusError
         }
     }
 

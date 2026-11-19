@@ -7,12 +7,19 @@ package import Domain
 package import Foundation
 import Observation
 
+/// Порядок сортировки изменённых файлов в дереве контроля версий.
+package enum SourceControlSortOrder: String, CaseIterable, Sendable, Equatable {
+    case path
+    case mostChanged
+}
+
 /// Реактивное хранилище Git-изменений, дерева директорий, открытого документа диффа и спекулятивного dry-run.
 @Observable
 package final class SourceControlStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var changedFiles: [AgentChangedFileItem]
     package var selectedChangeKindFilter: AgentChangeKind?
+    package var sortOrder: SourceControlSortOrder = .path
     package private(set) var unpushedCommits: [AgentUnpushedCommitItem]
     package private(set) var branchName: String?
     package private(set) var availableBranches: [String]
@@ -47,14 +54,63 @@ package final class SourceControlStore {
     // MARK: - Вычисляемые проекции дерева изменений
 
     package var filteredChangedFiles: [AgentChangedFileItem] {
-        guard let filter = selectedChangeKindFilter else {
-            return changedFiles
+        let filtered: [AgentChangedFileItem]
+        if let filter = selectedChangeKindFilter {
+            filtered = changedFiles.filter { $0.kind == filter }
+        } else {
+            filtered = changedFiles
         }
-        return changedFiles.filter { $0.kind == filter }
+
+        switch sortOrder {
+        case .path:
+            return filtered
+        case .mostChanged:
+            return filtered.sorted(by: Self.isMoreChanged)
+        }
     }
 
     package var directoryTree: [AgentChangeDirectoryTreeNode] {
-        AgentChangeDirectoryTreeNode.buildTree(from: filteredChangedFiles)
+        let baseTree = AgentChangeDirectoryTreeNode.buildTree(from: filteredChangedFiles)
+        switch sortOrder {
+        case .path:
+            return baseTree
+        case .mostChanged:
+            return Self.sortDirectoryNodesByDelta(baseTree)
+        }
+    }
+
+    private static func isMoreChanged(
+        _ lhs: AgentChangedFileItem,
+        _ rhs: AgentChangedFileItem
+    ) -> Bool {
+        let lhsDelta = lhs.addedLines + lhs.deletedLines
+        let rhsDelta = rhs.addedLines + rhs.deletedLines
+        if lhsDelta != rhsDelta {
+            return lhsDelta > rhsDelta
+        }
+        return lhs.relativePath.localizedStandardCompare(rhs.relativePath) == .orderedAscending
+    }
+
+    private static func sortDirectoryNodesByDelta(
+        _ nodes: [AgentChangeDirectoryTreeNode]
+    ) -> [AgentChangeDirectoryTreeNode] {
+        nodes
+            .map { node in
+                AgentChangeDirectoryTreeNode(
+                    directoryPath: node.directoryPath,
+                    displayTitle: node.displayTitle,
+                    children: sortDirectoryNodesByDelta(node.children),
+                    files: node.files.sorted(by: Self.isMoreChanged)
+                )
+            }
+            .sorted { lhs, rhs in
+                let lhsDelta = lhs.totalAddedLines + lhs.totalDeletedLines
+                let rhsDelta = rhs.totalAddedLines + rhs.totalDeletedLines
+                if lhsDelta != rhsDelta {
+                    return lhsDelta > rhsDelta
+                }
+                return lhs.displayTitle.localizedStandardCompare(rhs.displayTitle) == .orderedAscending
+            }
     }
 
     package var totalAddedLines: Int {
@@ -194,6 +250,22 @@ package final class SourceControlStore {
         do {
             let snapshot = try await port.switchBranch(activeSessionID, branchName)
             applySnapshot(snapshot)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    package func commitChanges(message: String) async {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let activeSessionID, !trimmed.isEmpty else { return }
+        isBusy = true
+        lastErrorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let snapshot = try await port.commitChanges(activeSessionID, trimmed)
+            applySnapshot(snapshot)
+            activeDiffDocument = nil
         } catch {
             lastErrorMessage = error.localizedDescription
         }

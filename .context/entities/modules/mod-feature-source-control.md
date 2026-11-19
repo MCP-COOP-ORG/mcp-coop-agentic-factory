@@ -2,10 +2,10 @@
 id: "mod:feature-source-control"
 entityType: "Module"
 title: "Feature Source Control"
-summary: "Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, checkout/worktree switching, change tree inspection, and shadow dry-run review."
+summary: "Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-19"
 unit: "FeatureSourceControl"
 execution: "main-actor"
 visibility: "package"
@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: ["STTextView"]
 tags: ["source-control", "diff-viewer", "worktree-selector"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/SourceControlChangesRowComponents.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/SourceControlChangesWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/WorkspaceCheckoutSelectorWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/MultiFileDiffViewerModalWidget.swift"
@@ -31,10 +32,10 @@ relations:
 ---
 # Feature Source Control
 
-Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, checkout/worktree switching, change tree inspection, and shadow dry-run review.
+Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review.
 
 ## 1. Architectural Role
-- Provides SourceControlChangesWidget, WorkspaceCheckoutSelectorWidget, MultiFileDiffViewerModalWidget, and ShadowDryRunReviewModalWidget.
+- Provides SourceControlChangesWidget (flat chromeless A/M/D icon filter bar, flat file rows with highlighted extensions and colored +N/-M deltas, green Commit popover, red Revert All confirmation, bottom-pinned 200pt Unpushed Commits section with yellow Push), WorkspaceCheckoutSelectorWidget, MultiFileDiffViewerModalWidget, and ShadowDryRunReviewModalWidget.
 - Encapsulates high-performance TextKit 2 unified diff rendering and hunk/file revert actions behind STUnifiedDiffTextViewBridge.
 
 ## 2. Hard Invariants & Boundaries

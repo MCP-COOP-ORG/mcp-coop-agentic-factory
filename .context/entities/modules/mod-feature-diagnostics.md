@@ -5,7 +5,7 @@ title: "Feature Diagnostics"
 summary: "Position-independent runtime observability widgets for actor/level-filtered session logs, quarantined artifacts, and hardened [SA-4] browser takeover."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-19"
 unit: "FeatureDiagnostics"
 execution: "main-actor"
 visibility: "package"
@@ -33,7 +33,7 @@ relations:
 Position-independent runtime observability widgets for actor/level-filtered session logs, quarantined artifacts, and hardened [SA-4] browser takeover.
 
 ## 1. Architectural Role
-- Exports DiagnosticsLogsWidget, DiagnosticsArtifactsWidget, and BrowserTakeoverModalWidget built over a shared DiagnosticsSidebarScaffold rhythm.
+- Exports DiagnosticsLogsWidget, DiagnosticsArtifactsWidget, and BrowserTakeoverModalWidget built over a shared DiagnosticsSidebarScaffold rhythm with flat chromeless DSIconFilterBar controls and DSIconMenuButton actor/sort menus.
 - Displays verified <browser_host_facts>, human handoff alerts (login/CAPTCHA), and Finder/delete actions for quarantined session artifacts.
 
 ## 2. Hard Invariants & Boundaries

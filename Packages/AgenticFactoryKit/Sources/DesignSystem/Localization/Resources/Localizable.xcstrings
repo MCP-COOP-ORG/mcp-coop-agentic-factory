@@ -610,6 +610,22 @@
         }
       }
     },
+    "diagnostics.artifacts.filterTooltip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter & Sort Artifacts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтр и сортировка артефактов"
+          }
+        }
+      }
+    },
     "diagnostics.artifacts.revealTooltip": {
       "extractionState": "manual",
       "localizations": {
@@ -640,6 +656,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "В карантине"
+          }
+        }
+      }
+    },
+    "diagnostics.artifacts.sortName": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По имени"
+          }
+        }
+      }
+    },
+    "diagnostics.artifacts.sortNewest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newest First"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала новые"
           }
         }
       }
@@ -2435,6 +2483,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Локальная модель распознавания речи недоступна для выбранного языка."
+          }
+        }
+      }
+    },
+    "header.projects.empty": {
+      "comment": "Empty state when project search returns no matches",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No projects"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проекты не найдены"
+          }
+        }
+      }
+    },
+    "header.projects.newProject": {
+      "comment": "Action button to add a new project in header project switcher",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Project"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый проект"
+          }
+        }
+      }
+    },
+    "header.projects.recentSection": {
+      "comment": "Section header for recent projects in header project switcher",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недавние"
+          }
+        }
+      }
+    },
+    "header.projects.searchPlaceholder": {
+      "comment": "Search input placeholder in header project switcher",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Projects"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск проектов"
           }
         }
       }
@@ -6150,6 +6266,23 @@
         }
       }
     },
+    "settings.project.addDomain": {
+      "comment": "Button to add allowed domain",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
     "settings.project.allowedDomains.addButton": {
       "comment": "Button adding a normalized domain to the project's allowed network domains list",
       "extractionState": "manual",
@@ -6258,6 +6391,91 @@
         }
       }
     },
+    "settings.project.domainPlaceholder": {
+      "comment": "Placeholder for domain input field",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "api.example.com"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "например, api.example.com"
+          }
+        }
+      }
+    },
+    "settings.project.modalTitle": {
+      "comment": "Modal title for project settings",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project Settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки проекта"
+          }
+        }
+      }
+    },
+    "settings.project.networkSectionTitle": {
+      "comment": "Section title for allowed network domains",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed Network Domains"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешённые домены сети"
+          }
+        }
+      }
+    },
+    "settings.project.networkSubtitle": {
+      "comment": "Subtitle for allowed network domains",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domains whitelisted for outbound requests in this project sandbox."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Домены, разрешённые для исходящих запросов в песочнице проекта."
+          }
+        }
+      }
+    },
+    "settings.project.noDomains": {
+      "comment": "Empty state for allowed network domains",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No custom domains whitelisted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет добавленных доменов"
+          }
+        }
+      }
+    },
     "settings.project.pathLabel": {
       "comment": "Row label displaying the canonical project folder path in Project Settings",
       "extractionState": "manual",
@@ -6325,6 +6543,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Безопасность и доверие"
+          }
+        }
+      }
+    },
+    "settings.project.trustSubtitle": {
+      "comment": "Subtitle for project trust toggle",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow project tool execution without extra confirmation prompts."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить выполнение инструментов проекта без дополнительных подтверждений."
           }
         }
       }
@@ -7071,6 +7306,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сортировать по активности"
+          }
+        }
+      }
+    },
+    "sidebar.filter.sortName": {
+      "comment": "Sort projects alphabetically by name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort: Name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По имени"
+          }
+        }
+      }
+    },
+    "sidebar.filter.sortRecent": {
+      "comment": "Sort projects by most recent activity",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort: Recent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала недавние"
+          }
+        }
+      }
+    },
+    "sidebar.filter.tooltip": {
+      "comment": "Tooltip for sidebar sort and filter menu",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort & Filter"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировка и фильтр"
           }
         }
       }
@@ -7837,6 +8123,246 @@
           "stringUnit": {
             "state": "translated",
             "value": "Закреплённый режим чтения"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.commitButtonTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коммит"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.commitButtonTooltip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stage all changes and create a commit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индексировать все изменения и создать коммит"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.commitMessagePlaceholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commit message..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение коммита..."
+          }
+        }
+      }
+    },
+    "sourceControl.changes.commitPopoverTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create Commit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать коммит"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.filterTooltip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort & Workspace Mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировка и режим области"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertAllCancelAction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмена"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertAllConfirmAction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert All"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить все"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertAllConfirmMessage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard uncommitted changes in %lld file(s)? This cannot be undone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить незакоммиченные правки в %lld файле(ах)? Это действие нельзя отменить."
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertAllConfirmTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert All Changes?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить все изменения?"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertFileConfirmAction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertFileConfirmMessage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard uncommitted changes in %@? This cannot be undone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить незакоммиченные правки в %@? Это действие нельзя отменить."
+          }
+        }
+      }
+    },
+    "sourceControl.changes.revertFileConfirmTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert File Changes?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откатить изменения файла?"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.sortMostChanged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most Changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По объёму изменений"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.sortPath": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Path"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По пути"
+          }
+        }
+      }
+    },
+    "sourceControl.changes.uncommittedHeader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uncommitted (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Незакоммиченные (%lld)"
           }
         }
       }
@@ -11628,244 +12154,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Доверять рабочей области"
-          }
-        }
-      }
-    },
-    "header.projects.searchPlaceholder": {
-      "comment": "Search input placeholder in header project switcher",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search Projects"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск проектов"
-          }
-        }
-      }
-    },
-    "header.projects.recentSection": {
-      "comment": "Section header for recent projects in header project switcher",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Недавние"
-          }
-        }
-      }
-    },
-    "header.projects.newProject": {
-      "comment": "Action button to add a new project in header project switcher",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Project"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый проект"
-          }
-        }
-      }
-    },
-    "header.projects.empty": {
-      "comment": "Empty state when project search returns no matches",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No projects"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проекты не найдены"
-          }
-        }
-      }
-    },
-    "sidebar.filter.tooltip": {
-      "comment": "Tooltip for sidebar sort and filter menu",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sort & Filter"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сортировка и фильтр"
-          }
-        }
-      }
-    },
-    "sidebar.filter.sortRecent": {
-      "comment": "Sort projects by most recent activity",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sort: Recent"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сначала недавние"
-          }
-        }
-      }
-    },
-    "sidebar.filter.sortName": {
-      "comment": "Sort projects alphabetically by name",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sort: Name"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "По имени"
-          }
-        }
-      }
-    },
-    "settings.project.modalTitle": {
-      "comment": "Modal title for project settings",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Project Settings"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройки проекта"
-          }
-        }
-      }
-    },
-    "settings.project.trustSubtitle": {
-      "comment": "Subtitle for project trust toggle",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow project tool execution without extra confirmation prompts."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешить выполнение инструментов проекта без дополнительных подтверждений."
-          }
-        }
-      }
-    },
-    "settings.project.networkSectionTitle": {
-      "comment": "Section title for allowed network domains",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allowed Network Domains"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешённые домены сети"
-          }
-        }
-      }
-    },
-    "settings.project.networkSubtitle": {
-      "comment": "Subtitle for allowed network domains",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Domains whitelisted for outbound requests in this project sandbox."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Домены, разрешённые для исходящих запросов в песочнице проекта."
-          }
-        }
-      }
-    },
-    "settings.project.domainPlaceholder": {
-      "comment": "Placeholder for domain input field",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "api.example.com"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "например, api.example.com"
-          }
-        }
-      }
-    },
-    "settings.project.addDomain": {
-      "comment": "Button to add allowed domain",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить"
-          }
-        }
-      }
-    },
-    "settings.project.noDomains": {
-      "comment": "Empty state for allowed network domains",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No custom domains whitelisted"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет добавленных доменов"
           }
         }
       }

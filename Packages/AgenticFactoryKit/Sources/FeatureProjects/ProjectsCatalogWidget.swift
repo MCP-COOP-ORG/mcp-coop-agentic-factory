@@ -106,28 +106,18 @@ package struct ProjectsCatalogWidget: View {
                 iconSize: DSControlMetrics.barIconSize,
                 accessibilityID: AppAccessibilityIDs.Projects.filterMenuButton
             ) {
-                Button {
+                DSMenuOptionButton(
+                    title: AppStrings.Projects.filterSortRecent(manager: languageManager),
+                    isSelected: projectsStore.sortOrder == .recent
+                ) {
                     projectsStore.sortOrder = .recent
-                } label: {
-                    Label {
-                        Text(AppStrings.Projects.filterSortRecent(manager: languageManager))
-                    } icon: {
-                        if projectsStore.sortOrder == .recent {
-                            Image(systemName: AppSymbols.checkmark)
-                        }
-                    }
                 }
 
-                Button {
+                DSMenuOptionButton(
+                    title: AppStrings.Projects.filterSortName(manager: languageManager),
+                    isSelected: projectsStore.sortOrder == .name
+                ) {
                     projectsStore.sortOrder = .name
-                } label: {
-                    Label {
-                        Text(AppStrings.Projects.filterSortName(manager: languageManager))
-                    } icon: {
-                        if projectsStore.sortOrder == .name {
-                            Image(systemName: AppSymbols.checkmark)
-                        }
-                    }
                 }
 
                 Divider()

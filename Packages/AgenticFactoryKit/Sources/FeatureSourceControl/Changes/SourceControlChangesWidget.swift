@@ -1,23 +1,27 @@
-// ABOUTME: Trailing sidebar widget displaying filtered Git changes tree, unpushed commits, and shadow dry-run banner.
-// ROLE: Follows the unified right-sidebar rhythm (filter/action row + 2pt divider + scrollable directory tree).
-// BOUNDARIES: Pure SwiftUI view reading SourceControlStore and ModalRouter; zero STTextView or AppKit imports.
-// CONTEXT: Mounted in WorkbenchShell's trailing .changes tab via AppComposition.
+// ABOUTME: FeatureSourceControl/Changes/SourceControlChangesWidget.swift
+// ROLE: Виджет изменений Git в правом сайдбаре: иконочный фильтр A/M/D, плоский список файлов с Commit и нижний блок Unpushed Commits с Push.
+// BOUNDARIES: Чистый SwiftUI-виджет поверх SourceControlStore, ProjectsStore и ModalRouter; без импортов STTextView и AppKit.
+// CONTEXT: Монтируется во вкладку .changes правого сайдбара через AppComposition.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-private enum Metrics {
-    static let headerDividerThickness: CGFloat = 2
+private enum ChangesLayoutTokens {
+    static let unpushedCommitsSectionHeight: CGFloat = 200
 }
-
 
 package struct SourceControlChangesWidget: View {
     @Environment(SourceControlStore.self) private var sourceControlStore
+    @Environment(ProjectsStore.self) private var projectsStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(\.theme) private var theme
+    @Environment(\.controlActiveState) private var controlActiveState
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+
+    @State private var isCommitPopoverPresented = false
+    @State private var commitMessageDraft = ""
 
     package init() {}
 
@@ -25,57 +29,118 @@ package struct SourceControlChangesWidget: View {
         injectedLanguageManager ?? .shared
     }
 
-    package var body: some View {
-        VStack(spacing: 0) {
-            headerControlRow
-                .padding(.horizontal, DSSpacing.sm)
-                .padding(.vertical, DSSpacing.xs)
+    private var isScratchSession: Bool {
+        projectsStore.selectedSession?.authority.mode.isScratch == true
+    }
 
-            Rectangle()
-                .fill(theme.borderSubtle)
-                .frame(height: Metrics.headerDividerThickness)
+    private var trimmedCommitMessage: String {
+        commitMessageDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
-            bannersSection
-
-            contentBody
+    private var changeFilterItems: [DSIconFilterItem<AgentChangeKind>] {
+        AgentChangeKind.allCases.map { kind in
+            DSIconFilterItem(
+                id: kind,
+                systemImage: changeKindSymbol(kind),
+                tooltip: AppStrings.SourceControl.changeKindTitle(kind, manager: languageManager),
+                tone: changeKindTone(kind),
+                usesPaletteCutout: kind != .modified,
+                accessibilityID: AppAccessibilityIDs.SourceControl.filterKind(kind.rawValue)
+            )
         }
-        .background(theme.surfaceContent)
+    }
+
+    package var body: some View {
+        let files = sourceControlStore.filteredChangedFiles
+        let commits = sourceControlStore.unpushedCommits
+
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            headerControlRow
+
+            if sourceControlStore.lastErrorMessage != nil || sourceControlStore.shadowDryRunOutcome != nil {
+                bannersSection
+            }
+
+            uncommittedFilesArea(files: files)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            if !commits.isEmpty {
+                unpushedCommitsSection(commits: commits)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task {
+            await sourceControlStore.scanChanges()
+        }
+        .onChange(of: controlActiveState) { _, newState in
+            guard newState == .key else { return }
+            Task {
+                await sourceControlStore.scanChanges()
+            }
+        }
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.changesRoot)
     }
 
-    private var headerControlRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: DSSpacing.xxs) {
-                    DSChip(
-                        text: AppStrings.SourceControl.filterAllTitle(manager: languageManager),
-                        tone: sourceControlStore.selectedChangeKindFilter == nil ? .accent : .neutral,
-                        accessibilityID: AppAccessibilityIDs.SourceControl.filterAll
-                    ) {
-                        sourceControlStore.selectedChangeKindFilter = nil
-                    }
-                    .optionalHelp(AppStrings.SourceControl.filterAllTooltip(manager: languageManager))
+    // MARK: - Верхняя строка фильтров и действий
 
-                    ForEach(AgentChangeKind.allCases) { kind in
-                        let isSelected = sourceControlStore.selectedChangeKindFilter == kind
-                        DSChip(
-                            text: AppStrings.SourceControl.changeKindTitle(kind, manager: languageManager),
-                            tone: isSelected ? tone(for: kind) : .neutral,
-                            accessibilityID: AppAccessibilityIDs.SourceControl.filterKind(kind.rawValue)
+    private var headerControlRow: some View {
+        @Bindable var store = sourceControlStore
+
+        return HStack(spacing: DSSpacing.xs) {
+            DSIconFilterBar(
+                allSystemImage: AppSymbols.gitBranch,
+                allTooltip: AppStrings.SourceControl.filterAllTooltip(manager: languageManager),
+                allAccessibilityID: AppAccessibilityIDs.SourceControl.filterAll,
+                items: changeFilterItems,
+                selection: $store.selectedChangeKindFilter
+            )
+
+            Spacer(minLength: 0)
+
+            DSIconMenuButton(
+                systemImage: AppSymbols.actorFilter,
+                tooltip: AppStrings.SourceControl.filterMenuTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                isActive: sourceControlStore.sortOrder != .path,
+                accessibilityID: AppAccessibilityIDs.SourceControl.filterMenuButton
+            ) {
+                DSMenuOptionButton(
+                    title: AppStrings.SourceControl.sortByPath(manager: languageManager),
+                    isSelected: sourceControlStore.sortOrder == .path
+                ) {
+                    sourceControlStore.sortOrder = .path
+                }
+
+                DSMenuOptionButton(
+                    title: AppStrings.SourceControl.sortByMostChanged(manager: languageManager),
+                    isSelected: sourceControlStore.sortOrder == .mostChanged
+                ) {
+                    sourceControlStore.sortOrder = .mostChanged
+                }
+
+                if !isScratchSession {
+                    Divider()
+
+                    ForEach(WorkspaceIsolationMode.allCases, id: \.rawValue) { mode in
+                        DSMenuOptionButton(
+                            title: AppStrings.isolationModeTitle(mode, manager: languageManager),
+                            isSelected: sourceControlStore.isolationMode == mode,
+                            accessibilityID: AppAccessibilityIDs.SourceControl.checkoutOption(mode.rawValue)
                         ) {
-                            sourceControlStore.selectedChangeKindFilter = isSelected ? nil : kind
+                            Task {
+                                await sourceControlStore.switchIsolationMode(mode)
+                            }
                         }
                     }
                 }
             }
 
-            WorkspaceCheckoutSelectorWidget()
-
             DSIconButton(
                 systemImage: AppSymbols.refresh,
                 tooltip: AppStrings.SourceControl.refreshTooltip(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
                 accessibilityID: AppAccessibilityIDs.SourceControl.refreshButton
             ) {
                 Task {
@@ -84,18 +149,198 @@ package struct SourceControlChangesWidget: View {
             }
 
             if !sourceControlStore.changedFiles.isEmpty {
-                DSIconButton(
-                    systemImage: AppSymbols.undo,
-                    tooltip: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.revertAllButton
+                RevertConfirmButton(
+                    target: .all(sourceControlStore.changedFiles.count),
+                    languageManager: languageManager
                 ) {
                     Task {
                         await sourceControlStore.revertAllChanges()
                     }
                 }
             }
+        }
+    }
+
+    // MARK: - Незакоммиченные файлы (плоский список)
+
+    @ViewBuilder
+    private func uncommittedFilesArea(files: [AgentChangedFileItem]) -> some View {
+        if files.isEmpty {
+            DSEmptyState(
+                systemImage: AppSymbols.gitBranch,
+                title: AppStrings.SourceControl.workingTreeClean(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.SourceControl.emptyState
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                HStack(spacing: DSSpacing.xs) {
+                    Text(AppStrings.SourceControl.uncommittedHeader(files.count, manager: languageManager))
+                        .font(DSTypography.captionMedium)
+                        .foregroundStyle(theme.textSecondary)
+                        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.uncommittedHeader)
+
+                    Spacer(minLength: 0)
+
+                    DSButton(
+                        title: AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
+                        leadingSymbol: AppSymbols.checkmark,
+                        variant: .success,
+                        size: .compact,
+                        isLoading: sourceControlStore.isBusy,
+                        accessibilityID: AppAccessibilityIDs.SourceControl.commitButton
+                    ) {
+                        isCommitPopoverPresented.toggle()
+                    }
+                    .optionalHelp(AppStrings.SourceControl.commitButtonTooltip(manager: languageManager))
+                    .popover(isPresented: $isCommitPopoverPresented, arrowEdge: .bottom) {
+                        commitConfirmPopover
+                    }
+                }
+
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                        ForEach(files) { file in
+                            ChangedFileRowView(
+                                file: file,
+                                languageManager: languageManager,
+                                onSelect: {
+                                    if let sessionID = sourceControlStore.activeSessionID {
+                                        modalRouter.present(
+                                            .diffViewer(sessionID: sessionID, initialFilePath: file.relativePath)
+                                        )
+                                    }
+                                },
+                                onRevert: {
+                                    Task {
+                                        await sourceControlStore.revertFile(file)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    .padding(.trailing, DSSpacing.xxs)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .compositingGroup()
+                .clipShape(Rectangle())
+            }
+        }
+    }
+
+    // MARK: - Незапушенные коммиты (прижаты к низу, 200pt)
+
+    private func unpushedCommitsSection(commits: [AgentUnpushedCommitItem]) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.sm) {
+            DSDivider()
+
+            HStack(spacing: DSSpacing.xs) {
+                Text(AppStrings.SourceControl.unpushedCommitsHeader(commits.count, manager: languageManager))
+                    .font(DSTypography.captionMedium)
+                    .foregroundStyle(theme.textSecondary)
+
+                Spacer(minLength: 0)
+
+                DSButton(
+                    title: AppStrings.SourceControl.pushButtonTitle(manager: languageManager),
+                    leadingSymbol: AppSymbols.push,
+                    variant: .warning,
+                    size: .compact,
+                    isLoading: sourceControlStore.isBusy,
+                    accessibilityID: AppAccessibilityIDs.SourceControl.pushButton
+                ) {
+                    Task {
+                        await sourceControlStore.pushCurrentBranch()
+                    }
+                }
+                .optionalHelp(AppStrings.SourceControl.pushButtonTooltip(manager: languageManager))
+            }
+
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                    ForEach(commits) { commit in
+                        HStack(spacing: DSSpacing.xs) {
+                            Image(systemName: AppSymbols.contextGraph)
+                                .font(DSTypography.caption)
+                                .foregroundStyle(theme.textMuted)
+                            DSBadge(text: commit.shortHash, tone: .neutral, isMonospaced: true)
+                            Text(commit.subject)
+                                .font(DSTypography.caption)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                            DiffLineDeltaView(added: commit.addedLines, deleted: commit.deletedLines)
+                        }
+                        .padding(.vertical, DSSpacing.xxs)
+                        .optionalHelp(commit.fullTooltipText)
+                    }
+                }
+                .padding(.trailing, DSSpacing.xxs)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .compositingGroup()
+            .clipShape(Rectangle())
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: ChangesLayoutTokens.unpushedCommitsSectionHeight)
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.unpushedCommitsSection)
+    }
+
+    // MARK: - Поповер коммита и баннеры
+
+    private var commitConfirmPopover: some View {
+        DSPopoverContainer {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                HStack(spacing: DSSpacing.xs) {
+                    Image(systemName: AppSymbols.statusSuccess)
+                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                        .foregroundStyle(theme.statusSuccess)
+                    Text(AppStrings.SourceControl.commitPopoverTitle(manager: languageManager))
+                        .font(DSTypography.cardTitle)
+                        .foregroundStyle(theme.textPrimary)
+                }
+
+                DSTextField(
+                    placeholder: AppStrings.SourceControl.commitMessagePlaceholder(manager: languageManager),
+                    text: $commitMessageDraft,
+                    accessibilityID: AppAccessibilityIDs.SourceControl.commitMessageField,
+                    onSubmit: submitCommit
+                )
+
+                HStack(spacing: DSSpacing.xs) {
+                    Spacer(minLength: 0)
+
+                    DSButton(
+                        title: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
+                        variant: .secondary,
+                        size: .compact,
+                        accessibilityID: AppAccessibilityIDs.SourceControl.commitCancelButton
+                    ) {
+                        isCommitPopoverPresented = false
+                    }
+
+                    DSButton(
+                        title: AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
+                        variant: .success,
+                        size: .compact,
+                        isDisabled: trimmedCommitMessage.isEmpty || sourceControlStore.isBusy,
+                        accessibilityID: AppAccessibilityIDs.SourceControl.commitConfirmButton,
+                        action: submitCommit
+                    )
+                }
+            }
+            .padding(DSSpacing.xs)
+        }
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitConfirmPopover)
+    }
+
+    private func submitCommit() {
+        let message = trimmedCommitMessage
+        guard !message.isEmpty else { return }
+        isCommitPopoverPresented = false
+        commitMessageDraft = ""
+        Task {
+            await sourceControlStore.commitChanges(message: message)
         }
     }
 
@@ -141,190 +386,7 @@ package struct SourceControlChangesWidget: View {
                 )
             }
         }
-        .padding(.horizontal, DSSpacing.sm)
-        .padding(.top, (sourceControlStore.lastErrorMessage != nil || sourceControlStore.shadowDryRunOutcome != nil) ? DSSpacing.xs : 0)
     }
-
-    @ViewBuilder
-    private var contentBody: some View {
-        let tree = sourceControlStore.directoryTree
-        let commits = sourceControlStore.unpushedCommits
-
-        if tree.isEmpty && commits.isEmpty {
-            DSEmptyState(
-                systemImage: AppSymbols.gitBranch,
-                title: AppStrings.SourceControl.workingTreeClean(manager: languageManager),
-                accessibilityID: AppAccessibilityIDs.SourceControl.emptyState
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    ForEach(tree) { node in
-                        DirectoryTreeNodeView(
-                            node: node,
-                            indentLevel: 0,
-                            languageManager: languageManager,
-                            onSelectFile: { file in
-                                if let sessionID = sourceControlStore.activeSessionID {
-                                    modalRouter.present(
-                                        .diffViewer(sessionID: sessionID, initialFilePath: file.relativePath)
-                                    )
-                                }
-                            },
-                            onRevertFile: { file in
-                                Task {
-                                    await sourceControlStore.revertFile(file)
-                                }
-                            }
-                        )
-                    }
-
-                    if !commits.isEmpty {
-                        unpushedCommitsSection(commits: commits)
-                    }
-                }
-                .padding(DSSpacing.sm)
-            }
-        }
-    }
-
-    private func unpushedCommitsSection(commits: [AgentUnpushedCommitItem]) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            DSDivider()
-                .padding(.vertical, DSSpacing.xs)
-
-            HStack(spacing: DSSpacing.xs) {
-                Text(AppStrings.SourceControl.unpushedCommitsHeader(commits.count, manager: languageManager))
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textSecondary)
-
-                Spacer(minLength: 0)
-
-                DSButton(
-                    title: AppStrings.SourceControl.pushButtonTitle(manager: languageManager),
-                    leadingSymbol: AppSymbols.push,
-                    variant: .primary,
-                    size: .compact,
-                    isLoading: sourceControlStore.isBusy,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.pushButton
-                ) {
-                    Task {
-                        await sourceControlStore.pushCurrentBranch()
-                    }
-                }
-                .optionalHelp(AppStrings.SourceControl.pushButtonTooltip(manager: languageManager))
-            }
-
-            ForEach(commits) { commit in
-                HStack(spacing: DSSpacing.xs) {
-                    Image(systemName: AppSymbols.contextGraph)
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
-                    DSBadge(text: commit.shortHash, tone: .neutral, isMonospaced: true)
-                    Text(commit.subject)
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(formatLineStats(added: commit.addedLines, deleted: commit.deletedLines))
-                        .font(DSTypography.monoMicro)
-                        .foregroundStyle(theme.textMuted)
-                }
-                .padding(.vertical, DSSpacing.xxs)
-                .optionalHelp(commit.fullTooltipText)
-            }
-        }
-        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.unpushedCommitsSection)
-    }
-
-    private func tone(for kind: AgentChangeKind) -> DSTone {
-        switch kind {
-        case .added: .success
-        case .modified: .warning
-        case .deleted: .danger
-        }
-    }
-}
-
-private struct DirectoryTreeNodeView: View {
-    let node: AgentChangeDirectoryTreeNode
-    let indentLevel: Int
-    let languageManager: LanguageManager
-    let onSelectFile: (AgentChangedFileItem) -> Void
-    let onRevertFile: (AgentChangedFileItem) -> Void
-
-    @State private var isExpanded = true
-
-    var body: some View {
-        DSTreeRow(
-            title: node.displayTitle,
-            systemImage: AppSymbols.folder,
-            indentLevel: indentLevel,
-            isExpandable: true,
-            isExpanded: isExpanded,
-            badgeText: formatLineStats(added: node.totalAddedLines, deleted: node.totalDeletedLines),
-            tone: .neutral,
-            accessibilityID: AppAccessibilityIDs.SourceControl.directoryNode(node.directoryPath),
-            onToggleExpand: {
-                isExpanded.toggle()
-            },
-            onSelect: {
-                isExpanded.toggle()
-            }
-        )
-
-        if isExpanded {
-            ForEach(node.children) { child in
-                DirectoryTreeNodeView(
-                    node: child,
-                    indentLevel: indentLevel + 1,
-                    languageManager: languageManager,
-                    onSelectFile: onSelectFile,
-                    onRevertFile: onRevertFile
-                )
-            }
-
-            ForEach(node.files) { file in
-                DSTreeRow(
-                    title: file.fileName,
-                    systemImage: AppSymbols.document,
-                    indentLevel: indentLevel + 1,
-                    badgeText: formatLineStats(added: file.addedLines, deleted: file.deletedLines),
-                    tone: tone(for: file.kind),
-                    accessibilityID: AppAccessibilityIDs.SourceControl.fileRow(file.relativePath),
-                    onSelect: {
-                        onSelectFile(file)
-                    },
-                    trailingActions: {
-                        DSIconButton(
-                            systemImage: AppSymbols.undo,
-                            tooltip: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager),
-                            variant: .ghost,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.SourceControl.revertFileButton(file.relativePath)
-                        ) {
-                            onRevertFile(file)
-                        }
-                    }
-                )
-            }
-        }
-    }
-
-    private func tone(for kind: AgentChangeKind) -> DSTone {
-        switch kind {
-        case .added: .success
-        case .modified: .warning
-        case .deleted: .danger
-        }
-    }
-}
-
-private func formatLineStats(added: Int, deleted: Int) -> String {
-    let addedText = "\(AgentChangeSyntaxTokens.addedLinesPrefix)\(added)"
-    let deletedText = "\(AgentChangeSyntaxTokens.deletedLinesPrefix)\(deleted)"
-    return "\(addedText)\(AgentChangeSyntaxTokens.diffCountSeparator)\(deletedText)"
 }
 
 #Preview("Source Control Changes") {

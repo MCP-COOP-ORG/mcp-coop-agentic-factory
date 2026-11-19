@@ -88,6 +88,12 @@ package struct DiagnosticsActionPort {
     )
 }
 
+/// Порядок сортировки артефактов внутри категорий диагностики.
+package enum DiagnosticsArtifactSortOrder: String, CaseIterable, Sendable, Equatable {
+    case newest
+    case name
+}
+
 /// Реактивное хранилище newest-first логов, карантинных артефактов и состояния браузерной песочницы.
 @Observable
 package final class DiagnosticsStore {
@@ -97,6 +103,8 @@ package final class DiagnosticsStore {
     package var selectedLevelFilter: AgentLogLevel?
     package private(set) var artifacts: [AgentArtifactItem] = []
     package var selectedArtifactKindFilter: AgentArtifactKind?
+    package var selectedArtifactActorFilter: AgentActorTag?
+    package var artifactSortOrder: DiagnosticsArtifactSortOrder = .newest
     package private(set) var browserHostFacts: BrowserHostFactsSnapshot?
     package private(set) var isBrowserTakeoverActive: Bool
     package private(set) var isLoading: Bool = false
@@ -134,10 +142,25 @@ package final class DiagnosticsStore {
     }
 
     package var filteredArtifacts: [AgentArtifactItem] {
-        guard let kindFilter = selectedArtifactKindFilter else {
-            return artifacts
+        let filtered = artifacts.filter { item in
+            let matchesKind = selectedArtifactKindFilter == nil || item.kind == selectedArtifactKindFilter
+            let matchesActor = selectedArtifactActorFilter == nil || item.actorTag == selectedArtifactActorFilter
+            return matchesKind && matchesActor
         }
-        return artifacts.filter { $0.kind == kindFilter }
+
+        switch artifactSortOrder {
+        case .newest:
+            return filtered.sorted { lhs, rhs in
+                if lhs.timestamp != rhs.timestamp {
+                    return lhs.timestamp > rhs.timestamp
+                }
+                return lhs.fileName.localizedStandardCompare(rhs.fileName) == .orderedAscending
+            }
+        case .name:
+            return filtered.sorted { lhs, rhs in
+                lhs.fileName.localizedStandardCompare(rhs.fileName) == .orderedAscending
+            }
+        }
     }
 
     package var artifactCategoryGroups: [AgentArtifactCategoryGroup] {

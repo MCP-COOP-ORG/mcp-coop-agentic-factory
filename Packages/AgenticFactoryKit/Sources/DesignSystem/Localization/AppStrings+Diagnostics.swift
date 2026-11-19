@@ -23,6 +23,9 @@ package extension AppStrings {
             static let artifactsRevealTooltip = "diagnostics.artifacts.revealTooltip"
             static let artifactsDeleteTooltip = "diagnostics.artifacts.deleteTooltip"
             static let artifactsSecurityBadge = "diagnostics.artifacts.securityBadge"
+            static let artifactsFilterTooltip = "diagnostics.artifacts.filterTooltip"
+            static let artifactsSortNewest = "diagnostics.artifacts.sortNewest"
+            static let artifactsSortName = "diagnostics.artifacts.sortName"
 
             static let browserModalTitle = "browser.viewer.modalTitle"
             static let browserCloseTooltip = "browser.viewer.closeTooltip"
@@ -91,6 +94,18 @@ package extension AppStrings {
 
         package static func artifactsSecurityBadge(manager: LanguageManager? = nil) -> String {
             tr(Keys.artifactsSecurityBadge, default: "Quarantined", manager: manager)
+        }
+
+        package static func artifactsFilterTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Keys.artifactsFilterTooltip, default: "Filter & Sort Artifacts", manager: manager)
+        }
+
+        package static func artifactsSortNewest(manager: LanguageManager? = nil) -> String {
+            tr(Keys.artifactsSortNewest, default: "Newest First", manager: manager)
+        }
+
+        package static func artifactsSortName(manager: LanguageManager? = nil) -> String {
+            tr(Keys.artifactsSortName, default: "By Name", manager: manager)
         }
 
         package static func browserModalTitle(manager: LanguageManager? = nil) -> String {

@@ -58,4 +58,24 @@ struct GitBranchListAndCheckoutTests {
         #expect(!rangeInjection.isSuccess)
         #expect(runner.detectCurrentBranch(in: repo) == "feature/ui")
     }
+
+    @Test("commitAllChanges rejects blank message and commits staged changes")
+    func commitAllChangesGuardAndCommit() throws {
+        let repo = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: repo) }
+
+        let runner = SafeGitCommandRunner()
+        let emptyCommit = runner.commitAllChanges(message: "   ", in: repo)
+        #expect(!emptyCommit.isSuccess)
+
+        let newFile = repo.appendingPathComponent("note.txt")
+        try "hello".write(to: newFile, atomically: true, encoding: .utf8)
+
+        let commitResult = runner.commitAllChanges(message: "Add note", in: repo)
+        #expect(commitResult.isSuccess)
+
+        let status = runner.runGit(subcommandArguments: ["status", "--porcelain"], in: repo)
+        #expect(status.isSuccess)
+        #expect(status.stdoutUTF8.isEmpty)
+    }
 }

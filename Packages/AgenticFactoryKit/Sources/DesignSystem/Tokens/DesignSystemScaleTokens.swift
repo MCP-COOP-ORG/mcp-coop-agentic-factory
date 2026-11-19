@@ -39,6 +39,7 @@ nonisolated package enum DSOpacity {
     package static let tintHover: Double = 0.20
     package static let borderTint: Double = 0.38
     package static let disabled: Double = 0.45
+    package static let inactiveIcon: Double = 0.55
     package static let cardShadow: Double = 0.35
     package static let popoverShadow: Double = 0.24
     package static let modalBackdrop: Double = 0.42

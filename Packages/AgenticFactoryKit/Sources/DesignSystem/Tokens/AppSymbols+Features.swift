@@ -35,6 +35,10 @@ nonisolated package extension AppSymbols {
     static let telemetryGauge = "gauge.with.dots.needle.67percent"
 
     // Диагностика и браузер
+    static let artifactsAll = "shippingbox"
+    static let artifactPlan = "map"
+    static let artifactWalkthrough = "text.badge.checkmark"
+    static let artifactImage = "photo.on.rectangle"
     static let artifactsEmpty = "tray"
     static let actorFilter = "line.3.horizontal.decrease.circle"
     static let logsEmpty = "text.alignleft"
@@ -46,6 +50,9 @@ nonisolated package extension AppSymbols {
     static let shieldHalf = "shield.lefthalf.filled"
 
     // Контроль версий и диффы
+    static let changeAdded = "a.square.fill"
+    static let changeModified = "m.square"
+    static let changeDeleted = "d.square.fill"
     static let gitWorktree = "arrow.triangle.swap"
     static let push = "arrow.up.circle"
     static let binaryDocument = "doc.zipper"
@@ -62,10 +69,12 @@ nonisolated package extension AppSymbols {
         folder, document,
         send, microphone, stop, terminal, chatBubble, sparkles,
         gitBranch, gitWorktree, undo, openExternalApp,
+        changeAdded, changeModified, changeDeleted,
         paperclip, photo, globe, wrench, wandAndStars, copy,
         newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
         refresh, contextGraph, hook, telemetryChart, telemetryGauge,
+        artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,
         key, externalAppPlaceholder, sliders, shieldHalf,
         push, binaryDocument, expandLines, approveCircle, discardCircle

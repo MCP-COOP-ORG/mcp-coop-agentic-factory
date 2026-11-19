@@ -2,10 +2,10 @@
 id: "mod:design-system.primitives"
 entityType: "Module"
 title: "DesignSystem — Primitives"
-summary: "Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
+summary: "Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSIconMenuButton, DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-19"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -15,6 +15,7 @@ tags: ["atomic-controls", "plain-styling", "surface-atoms"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSGitBranchIcon.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSIconFilterBar.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSInputAndSelectionPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSSurfaceAndBadgePrimitives.swift"
 test_files: []
@@ -22,7 +23,7 @@ relations: []
 ---
 # DesignSystem — Primitives
 
-Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider).
+Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSIconMenuButton, DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider).
 
 ## 1. Architectural Role
 - Implements the core interactive and surface building blocks of the UI kit over ThemePalette, DSTypography, and DesignSystem scale tokens.

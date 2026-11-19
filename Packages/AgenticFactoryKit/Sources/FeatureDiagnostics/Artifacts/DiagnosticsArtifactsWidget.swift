@@ -1,6 +1,6 @@
 // ABOUTME: FeatureDiagnostics/Artifacts/DiagnosticsArtifactsWidget.swift
-// ROLE: Position-independent quarantined artifacts widget with category filters, 2pt header divider, and Finder/Delete actions.
-// BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore; zero direct FileManager or NSWorkspace calls.
+// ROLE: Виджет карантинных артефактов с иконочным фильтром категорий, меню сортировки/акторов и действиями Finder/удаления.
+// BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без прямых вызовов FileManager или NSWorkspace.
 // CONTEXT: Модуль FeatureDiagnostics (Artifacts) пакета AgenticFactoryKit.
 
 import DesignSystem
@@ -8,7 +8,7 @@ import Domain
 import PresentationState
 package import SwiftUI
 
-/// Displays grouped quarantined artifacts with category filtering and Finder/delete actions.
+/// Отображает сгруппированные артефакты с иконочной фильтрацией по категориям и меню сортировки.
 package struct DiagnosticsArtifactsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -20,6 +20,17 @@ package struct DiagnosticsArtifactsWidget: View {
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
+    }
+
+    private var kindFilterItems: [DSIconFilterItem<AgentArtifactKind>] {
+        AgentArtifactKind.allCases.map { kind in
+            DSIconFilterItem(
+                id: kind,
+                systemImage: symbol(for: kind),
+                tooltip: AppStrings.artifactKindTitle(kind, manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsKindFilter(kind.rawValue)
+            )
+        }
     }
 
     package var body: some View {
@@ -47,32 +58,58 @@ package struct DiagnosticsArtifactsWidget: View {
     }
 
     private var filterHeaderRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DSSpacing.xs) {
-                DSChip(
-                    text: AppStrings.Diagnostics.allTitle(manager: languageManager),
-                    tone: diagnosticsStore.selectedArtifactKindFilter == nil ? .accent : .neutral,
-                    accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsKindFilterAll,
-                    onTap: {
-                        diagnosticsStore.selectedArtifactKindFilter = nil
-                    }
-                )
-                .optionalHelp(AppStrings.Diagnostics.allTooltip(manager: languageManager))
+        @Bindable var store = diagnosticsStore
 
-                ForEach(AgentArtifactKind.allCases) { kind in
-                    let isSelected = diagnosticsStore.selectedArtifactKindFilter == kind
-                    DSChip(
-                        text: AppStrings.artifactKindTitle(kind, manager: languageManager),
-                        tone: isSelected ? .accent : .neutral,
-                        accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsKindFilter(kind.rawValue),
-                        onTap: {
-                            diagnosticsStore.selectedArtifactKindFilter = isSelected ? nil : kind
-                        }
-                    )
+        return HStack(spacing: DSSpacing.xs) {
+            DSIconFilterBar(
+                allSystemImage: AppSymbols.artifactsAll,
+                allTooltip: AppStrings.Diagnostics.allTooltip(manager: languageManager),
+                allAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsKindFilterAll,
+                items: kindFilterItems,
+                selection: $store.selectedArtifactKindFilter
+            )
+
+            Spacer(minLength: 0)
+
+            DSIconMenuButton(
+                systemImage: AppSymbols.actorFilter,
+                tooltip: AppStrings.Diagnostics.artifactsFilterTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                isActive: diagnosticsStore.selectedArtifactActorFilter != nil
+                    || diagnosticsStore.artifactSortOrder != .newest,
+                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsFilterMenuButton
+            ) {
+                DSMenuOptionButton(
+                    title: AppStrings.Diagnostics.artifactsSortNewest(manager: languageManager),
+                    isSelected: diagnosticsStore.artifactSortOrder == .newest
+                ) {
+                    diagnosticsStore.artifactSortOrder = .newest
                 }
+
+                DSMenuOptionButton(
+                    title: AppStrings.Diagnostics.artifactsSortName(manager: languageManager),
+                    isSelected: diagnosticsStore.artifactSortOrder == .name
+                ) {
+                    diagnosticsStore.artifactSortOrder = .name
+                }
+
+                Divider()
+
+                DiagnosticsActorFilterMenuSection(
+                    selectedActor: $store.selectedArtifactActorFilter,
+                    languageManager: languageManager
+                )
             }
-            .padding(.horizontal, DSSpacing.md)
-            .padding(.vertical, DSSpacing.sm)
+        }
+    }
+
+    private func symbol(for kind: AgentArtifactKind) -> String {
+        switch kind {
+        case .plan: AppSymbols.artifactPlan
+        case .walkthrough: AppSymbols.artifactWalkthrough
+        case .image: AppSymbols.artifactImage
+        case .attachment: AppSymbols.paperclip
         }
     }
 

@@ -36,6 +36,47 @@ package extension AppStrings {
             )
         }
 
+        package static func uncommittedHeader(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat(
+                "sourceControl.changes.uncommittedHeader",
+                default: "Uncommitted (%lld)",
+                manager: manager,
+                count
+            )
+        }
+
+        package static func commitButtonTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.commitButtonTitle",
+                default: "Commit",
+                manager: manager
+            )
+        }
+
+        package static func commitButtonTooltip(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.commitButtonTooltip",
+                default: "Stage all changes and create a commit",
+                manager: manager
+            )
+        }
+
+        package static func commitPopoverTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.commitPopoverTitle",
+                default: "Create Commit",
+                manager: manager
+            )
+        }
+
+        package static func commitMessagePlaceholder(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.commitMessagePlaceholder",
+                default: "Commit message...",
+                manager: manager
+            )
+        }
+
         package static func filterAllTitle(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("inspector.sort.all.title", default: "All", manager: manager)
         }
@@ -57,6 +98,80 @@ package extension AppStrings {
 
         package static func refreshTooltip(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("inspector.changes.refresh.tooltip", default: "Refresh Changes", manager: manager)
+        }
+
+        package static func filterMenuTooltip(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.filterTooltip",
+                default: "Sort & Workspace Mode",
+                manager: manager
+            )
+        }
+
+        package static func sortByPath(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.changes.sortPath", default: "By Path", manager: manager)
+        }
+
+        package static func sortByMostChanged(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.changes.sortMostChanged", default: "Most Changed", manager: manager)
+        }
+
+        package static func revertAllConfirmTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.revertAllConfirmTitle",
+                default: "Revert All Changes?",
+                manager: manager
+            )
+        }
+
+        package static func revertAllConfirmMessage(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat(
+                "sourceControl.changes.revertAllConfirmMessage",
+                default: "Discard uncommitted changes in %lld file(s)? This cannot be undone.",
+                manager: manager,
+                count
+            )
+        }
+
+        package static func revertAllConfirmAction(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.revertAllConfirmAction",
+                default: "Revert All",
+                manager: manager
+            )
+        }
+
+        package static func revertAllCancelAction(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.revertAllCancelAction",
+                default: "Cancel",
+                manager: manager
+            )
+        }
+
+        package static func revertFileConfirmTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.revertFileConfirmTitle",
+                default: "Revert File Changes?",
+                manager: manager
+            )
+        }
+
+        package static func revertFileConfirmMessage(_ fileName: String, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat(
+                "sourceControl.changes.revertFileConfirmMessage",
+                default: "Discard uncommitted changes in %@? This cannot be undone.",
+                manager: manager,
+                fileName
+            )
+        }
+
+        package static func revertFileConfirmAction(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(
+                "sourceControl.changes.revertFileConfirmAction",
+                default: "Revert",
+                manager: manager
+            )
         }
 
         package static func checkoutSelectorTooltip(manager: LanguageManager? = nil) -> String {
