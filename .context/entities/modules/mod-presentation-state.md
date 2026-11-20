@@ -5,7 +5,7 @@ title: "Presentation State"
 summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-20"
 unit: "PresentationState"
 execution: "main-actor"
 visibility: "package"
@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["observable-stores", "action-ports", "modal-routing"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+TimelineFeatures.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ModalRouter.swift"
@@ -32,6 +33,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchStateContainer.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatTimelineFeaturesStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsAndWorkbenchContainerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsClearAndErrorFormatterTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ModalAndSettingsStoresTests.swift"
@@ -42,6 +44,8 @@ relations:
     target: "[[con-sidebar-projects-and-conversations]]"
   - type: "CONTAINS"
     target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
+  - type: "CONTAINS"
+    target: "[[con-group-chat-timeline-and-operations]]"
   - type: "USES"
     target: "[[con-slash-commands-and-at-mentions]]"
   - type: "USES"

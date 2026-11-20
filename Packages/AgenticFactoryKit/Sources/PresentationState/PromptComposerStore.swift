@@ -302,6 +302,30 @@ package final class PromptComposerStore {
         clearAutocompleteState()
     }
 
+    /// Восстанавливает текст, вложения и `@`-упоминания в композер после отката хода (`AC-4`).
+    package func restoreDraft(from confirmation: ConversationUndoConfirmationState) {
+        draftText = confirmation.promptText
+        cursorUTF16Offset = confirmation.promptText.utf16.count
+        selectedMentions = confirmation.mentions
+        inlineInsertedMentionIDs = Set(
+            confirmation.mentions
+                .filter { confirmation.promptText.contains($0.displayTokenWithAt) }
+                .map(\.id)
+        )
+        attachments = confirmation.attachments.compactMap { item in
+            guard let path = item.artifactFilePath?.trimmedNonEmpty else { return nil }
+            let url = URL(fileURLWithPath: path)
+            return ComposerAttachmentDraft(
+                fileURL: url,
+                mode: .files,
+                displayName: item.fileName,
+                byteCount: item.byteCount
+            )
+        }
+        dismissedTriggerSignature = nil
+        recomputeAutocompleteMatches()
+    }
+
     // MARK: - Приватная логика очистки инлайн-меншенов и разбора слэш-команд
 
     private func pruneRemovedInlineMentions() {

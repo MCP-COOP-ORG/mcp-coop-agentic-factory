@@ -13,6 +13,11 @@ nonisolated package extension AppSymbols {
     static let wrench = "wrench.and.screwdriver"
     static let wandAndStars = "wand.and.stars"
     static let copy = "doc.on.doc"
+    static let chevronUp = "chevron.up"
+    static let thumbsUp = "hand.thumbsup"
+    static let thumbsUpFill = "hand.thumbsup.fill"
+    static let thumbsDown = "hand.thumbsdown"
+    static let thumbsDownFill = "hand.thumbsdown.fill"
 
     // Проекты и сессии
     static let newConversation = "plus.bubble"
@@ -70,7 +75,8 @@ nonisolated package extension AppSymbols {
         send, microphone, stop, terminal, chatBubble, sparkles,
         gitBranch, gitWorktree, undo, openExternalApp,
         changeAdded, changeModified, changeDeleted,
-        paperclip, photo, globe, wrench, wandAndStars, copy,
+        paperclip, photo, globe, wrench, wandAndStars, copy, chevronUp,
+        thumbsUp, thumbsUpFill, thumbsDown, thumbsDownFill,
         newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
         refresh, contextGraph, hook, telemetryChart, telemetryGauge,

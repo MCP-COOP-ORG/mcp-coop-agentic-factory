@@ -71,6 +71,11 @@ public struct WorkbenchRootView: View {
                         OrchestrationDeckWidget(activeTab: activeTab)
                     }
                 }
+                .leadingGutter { activeTab in
+                    if activeTab == .chat {
+                        ChatPromptAnchorRailView()
+                    }
+                }
             },
             centerBottom: {
                 TabbedCardContainer(

@@ -60,7 +60,7 @@ package extension SubagentWorkingContextTracker {
                     }
                     estimatedFallbackTokens += HarnessTokens.estimateTokens(for: preview)
 
-                case let .agentResponseEmitted(preview, _, steps, _, _, _, _):
+                case let .agentResponseEmitted(preview, _, steps, _, _, _, _, _, _):
                     hasMeaningfulActivity = true
                     estimatedFallbackTokens += HarnessTokens.estimateTokens(for: preview)
                     for step in steps {

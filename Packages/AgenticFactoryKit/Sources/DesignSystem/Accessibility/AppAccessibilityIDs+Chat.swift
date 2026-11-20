@@ -30,7 +30,13 @@ package extension AppAccessibilityIDs {
             static let learnDismissButton = "learnDismissButton"
             static let planProceedButton = "planProceedButton"
             static let anchorRailItem = "anchorRailItem"
+            static let anchorRailGroup = "anchorRailGroup"
             static let stepsAccordion = "stepsAccordion"
+            static let interactiveOverlay = "interactiveOverlay"
+            static let overlayMinimizeButton = "overlayMinimizeButton"
+            static let openLiveBrowserButton = "openLiveBrowserButton"
+            static let rateTurnPositiveButton = "rateTurnPositiveButton"
+            static let rateTurnNegativeButton = "rateTurnNegativeButton"
         }
 
         package static let timeline = scopedID(Tokens.scope, Tokens.timeline)
@@ -47,6 +53,9 @@ package extension AppAccessibilityIDs {
         package static let learnCard = scopedID(Tokens.scope, Tokens.learnCard)
         package static let learnSaveButton = scopedID(Tokens.scope, Tokens.learnSaveButton)
         package static let learnDismissButton = scopedID(Tokens.scope, Tokens.learnDismissButton)
+        package static let interactiveOverlay = scopedID(Tokens.scope, Tokens.interactiveOverlay)
+        package static let overlayMinimizeButton = scopedID(Tokens.scope, Tokens.overlayMinimizeButton)
+        package static let openLiveBrowserButton = scopedID(Tokens.scope, Tokens.openLiveBrowserButton)
 
         package static func turn(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.turn, item: id.uuidString)
@@ -76,8 +85,20 @@ package extension AppAccessibilityIDs {
             scopedID(Tokens.scope, Tokens.anchorRailItem, item: id.uuidString)
         }
 
+        package static func anchorRailGroup(_ groupID: String) -> String {
+            scopedID(Tokens.scope, Tokens.anchorRailGroup, item: groupID)
+        }
+
         package static func stepsAccordion(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.stepsAccordion, item: id.uuidString)
+        }
+
+        package static func rateTurnPositiveButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.rateTurnPositiveButton, item: id.uuidString)
+        }
+
+        package static func rateTurnNegativeButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.rateTurnNegativeButton, item: id.uuidString)
         }
     }
 }

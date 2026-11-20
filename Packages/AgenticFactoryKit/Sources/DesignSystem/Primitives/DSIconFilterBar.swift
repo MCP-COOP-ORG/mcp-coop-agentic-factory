@@ -166,7 +166,7 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
 }
 
 /// Единая красная `.chromeless`-кнопка разрушительного действия с подтверждающим поповером (`DRY` для Revert / Delete).
-package struct DSDestructiveConfirmIconButton: View {
+package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
     @Environment(\.theme) private var theme
     @State private var isPresented = false
 
@@ -180,6 +180,8 @@ package struct DSDestructiveConfirmIconButton: View {
     private let popoverAccessibilityID: String?
     private let confirmAccessibilityID: String?
     private let cancelAccessibilityID: String?
+    private let onPopoverWillOpen: (() -> Void)?
+    private let extraContent: () -> ExtraContent
     private let onConfirm: () -> Void
 
     package init(
@@ -193,6 +195,8 @@ package struct DSDestructiveConfirmIconButton: View {
         popoverAccessibilityID: String? = nil,
         confirmAccessibilityID: String? = nil,
         cancelAccessibilityID: String? = nil,
+        onPopoverWillOpen: (() -> Void)? = nil,
+        @ViewBuilder extraContent: @escaping () -> ExtraContent,
         onConfirm: @escaping () -> Void
     ) {
         self.systemImage = systemImage
@@ -205,7 +209,39 @@ package struct DSDestructiveConfirmIconButton: View {
         self.popoverAccessibilityID = popoverAccessibilityID
         self.confirmAccessibilityID = confirmAccessibilityID
         self.cancelAccessibilityID = cancelAccessibilityID
+        self.onPopoverWillOpen = onPopoverWillOpen
+        self.extraContent = extraContent
         self.onConfirm = onConfirm
+    }
+
+    package init(
+        systemImage: String,
+        tooltip: String,
+        confirmTitle: String,
+        confirmMessage: String,
+        confirmActionTitle: String,
+        cancelTitle: String,
+        buttonAccessibilityID: String? = nil,
+        popoverAccessibilityID: String? = nil,
+        confirmAccessibilityID: String? = nil,
+        cancelAccessibilityID: String? = nil,
+        onConfirm: @escaping () -> Void
+    ) where ExtraContent == EmptyView {
+        self.init(
+            systemImage: systemImage,
+            tooltip: tooltip,
+            confirmTitle: confirmTitle,
+            confirmMessage: confirmMessage,
+            confirmActionTitle: confirmActionTitle,
+            cancelTitle: cancelTitle,
+            buttonAccessibilityID: buttonAccessibilityID,
+            popoverAccessibilityID: popoverAccessibilityID,
+            confirmAccessibilityID: confirmAccessibilityID,
+            cancelAccessibilityID: cancelAccessibilityID,
+            onPopoverWillOpen: nil,
+            extraContent: { EmptyView() },
+            onConfirm: onConfirm
+        )
     }
 
     package var body: some View {
@@ -219,6 +255,9 @@ package struct DSDestructiveConfirmIconButton: View {
             isActive: isPresented,
             accessibilityID: buttonAccessibilityID
         ) {
+            if !isPresented {
+                onPopoverWillOpen?()
+            }
             isPresented.toggle()
         }
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
@@ -237,6 +276,8 @@ package struct DSDestructiveConfirmIconButton: View {
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    extraContent()
 
                     HStack(spacing: DSSpacing.xs) {
                         Spacer(minLength: 0)

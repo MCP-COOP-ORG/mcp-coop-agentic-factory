@@ -55,7 +55,10 @@ package struct SessionCatalogService: Sendable {
                             title: decision.hookID,
                             durationMilliseconds: durationMs,
                             status: decision.isAllowed ? .succeeded : .failed,
-                            detailContent: decision.contextSummary ?? decision.reason
+                            detailContent: decision.contextSummary ?? decision.reason,
+                            actorTag: event.actorTag,
+                            startedAt: event.timestamp,
+                            completedAt: event.timestamp
                         )
                     )
 
@@ -69,11 +72,12 @@ package struct SessionCatalogService: Sendable {
                             timestamp: event.timestamp,
                             attachments: attachments,
                             mentions: mentions,
-                            invokedSlashCommandSlug: slashCommandSlug
+                            invokedSlashCommandSlug: slashCommandSlug,
+                            actorTag: event.actorTag
                         )
                     )
 
-                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan):
+                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan, roleTitle, outcome):
                     let resolvedText = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
                     let resolvedSteps = await resolveStepBlobs(steps, sessionID: sessionID)
                     let (messageText, executionSteps): (String, [ConversationAgentStepItem]) =
@@ -94,7 +98,10 @@ package struct SessionCatalogService: Sendable {
                             totalWorkedDurationMilliseconds: totalDuration,
                             hasFileChangesInTurn: hasChanges,
                             grillQuestionPayload: grill,
-                            hasActionablePlanArtifact: hasPlan
+                            hasActionablePlanArtifact: hasPlan,
+                            actorTag: event.actorTag,
+                            actorRoleTitle: roleTitle ?? agent.defaultRoleTitle,
+                            interactiveOutcome: outcome
                         )
                     )
                     pendingExternalHookSteps.removeAll()
@@ -106,9 +113,15 @@ package struct SessionCatalogService: Sendable {
                             role: .agent,
                             text: "",
                             timestamp: event.timestamp,
-                            compactionSummary: summary
+                            compactionSummary: summary,
+                            actorTag: event.actorTag
                         )
                     )
+
+                case let .agentTurnRated(targetMessageID, rating):
+                    if let targetIndex = agentMessages.lastIndex(where: { $0.id == targetMessageID }) {
+                        agentMessages[targetIndex].taskRating = rating
+                    }
 
                 default:
                     break
@@ -122,6 +135,37 @@ package struct SessionCatalogService: Sendable {
         }
 
         return messagesByAgent
+    }
+
+    /// Собирает единую хронологическую ленту группового чата для всех активных агентов сессии (`[MA]` + `[SA-1..N]`).
+    package func loadUnifiedGroupConversationHistory(
+        sessionID: UUID,
+        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
+    ) async throws -> [ConversationMessage] {
+        let messagesByAgent = try await loadConversationHistory(sessionID: sessionID, agents: agents)
+        return messagesByAgent.values
+            .flatMap { $0 }
+            .sorted { lhs, rhs in
+                if lhs.timestamp != rhs.timestamp {
+                    return lhs.timestamp < rhs.timestamp
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+    }
+
+    /// Фиксирует пользовательскую оценку качества выполнения задачи агентом в журнале событий сессии для телеметрии.
+    package func recordAgentTurnRating(
+        sessionID: UUID,
+        messageID: UUID,
+        actorTag: AgentActorTag,
+        rating: AgentTurnTaskRating?
+    ) async throws {
+        let event = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            payload: .agentTurnRated(targetMessageID: messageID, rating: rating)
+        )
+        try await sessionStore.appendEvent(event)
     }
 
     /// Загружает хронологически упорядоченную историю диагностических записей лога сессии с учётом отметки очистки `clearedAfter`.
@@ -237,7 +281,7 @@ package struct SessionCatalogService: Sendable {
                 let text = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
                 let images = artifactStore.loadImageAttachments(for: attachments)
                 result.append(LLMChatMessage(role: .user, content: text, imageAttachments: images))
-            case let .agentResponseEmitted(preview, blobRef, _, _, _, _, _):
+            case let .agentResponseEmitted(preview, blobRef, _, _, _, _, _, _, _):
                 let text = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
                 if text.trimmedNonEmpty != nil {
                     result.append(LLMChatMessage(role: .agent, content: text))

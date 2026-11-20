@@ -18,6 +18,7 @@ package enum LiveChatAndComposerPorts {
         static let compactSlashPrefix = "/compact"
         static let compactSlashSpace = " "
         static let grillReplySeparator = "\n\n"
+        static let rootPathPrefix = "/"
     }
 
     package static func makeChatSessionPort(
@@ -109,6 +110,43 @@ package enum LiveChatAndComposerPorts {
                     sessionID: sessionID,
                     actorTag: actorTag,
                     rawPrompt: rawCommand
+                )
+            },
+            revealInFinder: { filePath in
+                let baseURL = coordinator.workbench?.chatSession.activeManifest?.authority.rootDirectoryURL
+                let targetURL: URL = if filePath.hasPrefix(Tokens.rootPathPrefix) {
+                    URL(fileURLWithPath: filePath)
+                } else if let baseURL {
+                    baseURL.appendingPathComponent(filePath)
+                } else {
+                    URL(fileURLWithPath: filePath)
+                }
+                services.workspaceSystem.revealInFinder(url: targetURL)
+            },
+            openLiveBrowser: {
+                if let sessionID = coordinator.workbench?.projects.selectedSessionID {
+                    coordinator.workbench?.modalRouter.present(.browserTakeover(sessionID: sessionID))
+                }
+            },
+            restoreDraftAfterUndo: { confirmation in
+                coordinator.workbench?.promptComposer.restoreDraft(from: confirmation)
+            },
+            rateAgentTurn: { sessionID, messageID, actorTag, rating in
+                try await LiveChatAndComposerPorts.recordAgentTurnRatingOffMainActor(
+                    catalogService: services.catalogService,
+                    sessionID: sessionID,
+                    messageID: messageID,
+                    actorTag: actorTag,
+                    rating: rating
+                )
+            },
+            recordInteractiveOutcome: { sessionID, messageID, actorTag, outcome in
+                try await LiveChatAndComposerPorts.recordInteractiveOutcomeOffMainActor(
+                    catalogService: services.catalogService,
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    messageID: messageID,
+                    outcome: outcome
                 )
             }
         )
@@ -304,6 +342,28 @@ package enum LiveChatAndComposerPorts {
                 await MainActor.run {
                     guard actor == targetActor else { return }
                     coordinator?.workbench?.chatSession.appendStreamingChunk(chunk)
+                }
+            },
+            onStepStarted: { @Sendable [weak coordinator] actor, step in
+                var stamped = step
+                stamped.actorTag = actor
+                if stamped.startedAt == nil {
+                    stamped.startedAt = Date()
+                }
+                let finalStep = stamped
+                await MainActor.run {
+                    coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
+                }
+            },
+            onStepCompleted: { @Sendable [weak coordinator] actor, step in
+                var stamped = step
+                stamped.actorTag = actor
+                if stamped.completedAt == nil {
+                    stamped.completedAt = Date()
+                }
+                let finalStep = stamped
+                await MainActor.run {
+                    coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
                 }
             },
             onTelemetryUpdated: { @Sendable [weak coordinator, services] _ in

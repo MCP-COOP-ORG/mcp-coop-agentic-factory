@@ -254,13 +254,21 @@ package extension SessionCatalogService {
                   totalDurationMilliseconds,
                   hasFileChangesInTurn,
                   grillQuestion,
-                  hasActionablePlan
+                  hasActionablePlan,
+                  actorRoleTitle,
+                  existingOutcome
               ) = matchingEvent.payload else {
             return
         }
 
         var updatedGrillQuestion = grillQuestion
         updatedGrillQuestion?.selectedOptionID = selectedOptionID
+        let resolvedAnswer = grillQuestion?.options.first(where: { $0.id == selectedOptionID })?.title ?? selectedOptionID
+        let updatedOutcome: ConversationInteractiveOutcome? = if let question = grillQuestion?.question {
+            .grillSummary(rows: [ConversationGrillAnswerRow(question: question, selectedAnswer: resolvedAnswer)])
+        } else {
+            existingOutcome
+        }
 
         let updatedPayload = AgentSessionEventPayload.agentResponseEmitted(
             responsePreview: responsePreview,
@@ -269,7 +277,53 @@ package extension SessionCatalogService {
             totalDurationMilliseconds: totalDurationMilliseconds,
             hasFileChangesInTurn: hasFileChangesInTurn,
             grillQuestion: updatedGrillQuestion,
-            hasActionablePlan: hasActionablePlan
+            hasActionablePlan: hasActionablePlan,
+            actorRoleTitle: actorRoleTitle,
+            interactiveOutcome: updatedOutcome
+        )
+        let updatedEvent = AgentSessionEvent(
+            id: matchingEvent.id,
+            sessionID: matchingEvent.sessionID,
+            actorTag: matchingEvent.actorTag,
+            timestamp: matchingEvent.timestamp,
+            payload: updatedPayload
+        )
+        try await sessionStore.upsertEvent(updatedEvent)
+    }
+
+    /// Персистентно фиксирует компактный итог завершённого интерактива (`/grill-me`, `/learn`, `/plan`) в событии ответа агента.
+    func recordInteractiveOutcome(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        messageID: UUID,
+        outcome: ConversationInteractiveOutcome
+    ) async throws {
+        let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
+        guard let matchingEvent = events.first(where: { $0.id == messageID }),
+              case let .agentResponseEmitted(
+                  responsePreview,
+                  blobReference,
+                  steps,
+                  totalDurationMilliseconds,
+                  hasFileChangesInTurn,
+                  grillQuestion,
+                  hasActionablePlan,
+                  actorRoleTitle,
+                  _
+              ) = matchingEvent.payload else {
+            return
+        }
+
+        let updatedPayload = AgentSessionEventPayload.agentResponseEmitted(
+            responsePreview: responsePreview,
+            blobReference: blobReference,
+            steps: steps,
+            totalDurationMilliseconds: totalDurationMilliseconds,
+            hasFileChangesInTurn: hasFileChangesInTurn,
+            grillQuestion: grillQuestion,
+            hasActionablePlan: hasActionablePlan,
+            actorRoleTitle: actorRoleTitle,
+            interactiveOutcome: outcome
         )
         let updatedEvent = AgentSessionEvent(
             id: matchingEvent.id,

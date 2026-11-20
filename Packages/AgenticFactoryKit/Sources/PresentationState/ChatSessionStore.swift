@@ -70,6 +70,12 @@ package struct ChatSessionActionPort {
     package typealias CompactHandler = @MainActor (
         _ sessionID: UUID, _ actorTag: AgentActorTag, _ focusInstruction: String?
     ) async throws -> ChatTimelineSnapshot
+    package typealias RateAgentTurnHandler = @MainActor (
+        _ sessionID: UUID, _ messageID: UUID, _ actorTag: AgentActorTag, _ rating: AgentTurnTaskRating?
+    ) async throws -> Void
+    package typealias RecordInteractiveOutcomeHandler = @MainActor (
+        _ sessionID: UUID, _ messageID: UUID, _ actorTag: AgentActorTag, _ outcome: ConversationInteractiveOutcome
+    ) async throws -> Void
 
     package var loadTimeline: @MainActor (_ sessionID: UUID, _ actorTag: AgentActorTag) async throws -> ChatTimelineSnapshot
     package var submitTurn: @MainActor (_ sessionID: UUID, _ submission: PromptTurnSubmission) async throws -> ChatTimelineSnapshot
@@ -79,6 +85,11 @@ package struct ChatSessionActionPort {
     package var acceptLearnProposal: @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws -> URL?
     package var compactSession: CompactHandler
     package var dismissStickyMode: @MainActor (_ sessionID: UUID) async -> Void
+    package var revealInFinder: @MainActor (_ filePath: String) -> Void
+    package var openLiveBrowser: @MainActor () -> Void
+    package var restoreDraftAfterUndo: @MainActor (_ confirmation: ConversationUndoConfirmationState) -> Void
+    package var rateAgentTurn: RateAgentTurnHandler
+    package var recordInteractiveOutcome: RecordInteractiveOutcomeHandler
 
     package init(
         loadTimeline: @escaping @MainActor (_ sessionID: UUID, _ actorTag: AgentActorTag) async throws -> ChatTimelineSnapshot = { _, _ in .empty },
@@ -88,7 +99,12 @@ package struct ChatSessionActionPort {
         submitGrillAnswers: @escaping GrillSubmitHandler = { _, _, _, _ in .empty },
         acceptLearnProposal: @escaping @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws -> URL? = { _, _ in nil },
         compactSession: @escaping CompactHandler = { _, _, _ in .empty },
-        dismissStickyMode: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in }
+        dismissStickyMode: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in },
+        revealInFinder: @escaping @MainActor (_ filePath: String) -> Void = { _ in },
+        openLiveBrowser: @escaping @MainActor () -> Void = {},
+        restoreDraftAfterUndo: @escaping @MainActor (_ confirmation: ConversationUndoConfirmationState) -> Void = { _ in },
+        rateAgentTurn: @escaping RateAgentTurnHandler = { _, _, _, _ in },
+        recordInteractiveOutcome: @escaping RecordInteractiveOutcomeHandler = { _, _, _, _ in }
     ) {
         self.loadTimeline = loadTimeline
         self.submitTurn = submitTurn
@@ -98,6 +114,11 @@ package struct ChatSessionActionPort {
         self.acceptLearnProposal = acceptLearnProposal
         self.compactSession = compactSession
         self.dismissStickyMode = dismissStickyMode
+        self.revealInFinder = revealInFinder
+        self.openLiveBrowser = openLiveBrowser
+        self.restoreDraftAfterUndo = restoreDraftAfterUndo
+        self.rateAgentTurn = rateAgentTurn
+        self.recordInteractiveOutcome = recordInteractiveOutcome
     }
 
     package static let noop = ChatSessionActionPort()
@@ -134,7 +155,7 @@ package struct ChatSessionActionPort {
 package final class ChatSessionStore {
     package private(set) var activeManifest: AgentSessionManifest?
     package var selectedActorTag: AgentActorTag
-    package private(set) var messages: [ConversationMessage]
+    package internal(set) var messages: [ConversationMessage]
     package private(set) var events: [AgentSessionEvent]
     package private(set) var activeStickyMode: SessionStickySlashMode?
     package private(set) var isTurnInFlight: Bool = false
@@ -144,10 +165,18 @@ package final class ChatSessionStore {
     package var pendingUndoConfirmation: ConversationUndoConfirmationState?
     package var pendingGrillPayload: InteractiveGrillQuestionPayload?
     package var pendingLearnProposal: HarnessLearnProposal?
-    package private(set) var lastErrorMessage: String?
+    package var pendingPlanConfirmationMessageID: UUID?
+    package var isInteractiveOverlayMinimized: Bool = false
+    package internal(set) var liveStreamingSteps: [ConversationAgentStepItem] = []
+    package var expandedStepGroupMessageIDs: Set<UUID> = []
+    package var expandedStepIDs: Set<UUID> = []
+    package var activeVisibleUserMessageID: UUID?
+    package var scrollRequestTargetID: UUID?
+    package var scrollRequestNonce: Int = 0
+    package internal(set) var lastErrorMessage: String?
 
-    @ObservationIgnored private let port: ChatSessionActionPort
-    @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored internal let port: ChatSessionActionPort
+    @ObservationIgnored internal let formatError: PresentationErrorFormatter
 
     package init(
         initialSnapshot: ChatTimelineSnapshot = .empty,
@@ -188,6 +217,11 @@ package final class ChatSessionStore {
         pendingUndoConfirmation = nil
         pendingGrillPayload = nil
         pendingLearnProposal = nil
+        pendingPlanConfirmationMessageID = nil
+        isInteractiveOverlayMinimized = false
+        expandedStepGroupMessageIDs.removeAll()
+        expandedStepIDs.removeAll()
+        activeVisibleUserMessageID = nil
         lastErrorMessage = nil
         resetStreamingState()
     }
@@ -198,6 +232,15 @@ package final class ChatSessionStore {
         events = snapshot.events
         activeStickyMode = snapshot.activeStickyMode
         pendingGrillPayload = snapshot.messages.last?.grillQuestionPayload
+        if let lastAgent = snapshot.messages.last(where: { $0.role == .agent }),
+           lastAgent.hasActionablePlanArtifact,
+           lastAgent.interactiveOutcome == nil,
+           snapshot.activeStickyMode?.commandKind == .plan {
+            pendingPlanConfirmationMessageID = lastAgent.id
+        } else {
+            pendingPlanConfirmationMessageID = nil
+        }
+        isInteractiveOverlayMinimized = false
     }
 
     package func dismissError() {
@@ -332,7 +375,12 @@ package final class ChatSessionStore {
             let savedURL = try await port.acceptLearnProposal(sessionID, resolvedProposal)
             if pendingLearnProposal?.id == resolvedProposal.id {
                 pendingLearnProposal = nil
+                isInteractiveOverlayMinimized = false
             }
+            await recordInteractiveOutcome(
+                .learnDecision(kind: resolvedProposal.kind, slug: resolvedProposal.suggestedSlug, accepted: true),
+                for: messages.last(where: { $0.role == .agent })?.id
+            )
             return savedURL
         } catch {
             lastErrorMessage = formatError(error)
@@ -360,7 +408,6 @@ package final class ChatSessionStore {
         guard !events.contains(where: { $0.id == event.id }) else { return }
         events.append(event)
 
-        guard event.actorTag == selectedActorTag else { return }
         switch event.payload {
         case let .userPromptSubmitted(promptPreview, _, attachments, slashCommandSlug, mentions):
             messages.append(
@@ -371,11 +418,12 @@ package final class ChatSessionStore {
                     timestamp: event.timestamp,
                     attachments: attachments,
                     mentions: mentions,
-                    invokedSlashCommandSlug: slashCommandSlug
+                    invokedSlashCommandSlug: slashCommandSlug,
+                    actorTag: event.actorTag
                 )
             )
         case let .agentResponseEmitted(
-            responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan
+            responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
         ):
             messages.append(
                 ConversationMessage(
@@ -387,10 +435,16 @@ package final class ChatSessionStore {
                     totalWorkedDurationMilliseconds: totalDurationMilliseconds,
                     hasFileChangesInTurn: hasFileChangesInTurn,
                     grillQuestionPayload: grillQuestion,
-                    hasActionablePlanArtifact: hasActionablePlan
+                    hasActionablePlanArtifact: hasActionablePlan,
+                    actorTag: event.actorTag,
+                    actorRoleTitle: actorRoleTitle ?? event.actorTag.defaultRoleTitle,
+                    interactiveOutcome: interactiveOutcome
                 )
             )
             pendingGrillPayload = grillQuestion
+            if hasActionablePlan && interactiveOutcome == nil && activeStickyMode?.commandKind == .plan {
+                pendingPlanConfirmationMessageID = event.id
+            }
             resetStreamingState()
         case let .contextCompacted(summary):
             messages.append(
@@ -399,7 +453,8 @@ package final class ChatSessionStore {
                     role: .agent,
                     text: summary.summaryMarkdown,
                     timestamp: event.timestamp,
-                    compactionSummary: summary
+                    compactionSummary: summary,
+                    actorTag: event.actorTag
                 )
             )
         default:
@@ -426,6 +481,7 @@ package final class ChatSessionStore {
         streamingAssistantText = ""
         streamingReasoningText = ""
         activeModuleSlot = nil
+        liveStreamingSteps = []
     }
 
     package static func previewMock() -> ChatSessionStore {

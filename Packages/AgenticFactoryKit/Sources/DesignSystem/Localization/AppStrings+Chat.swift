@@ -108,6 +108,46 @@ package extension AppStrings {
             static let stickyModeChipTitleDefault = "/%@ · Read-Only"
             static let stickyModeDismissTooltipKey = "workspace.slash.stickyMode.dismissTooltip"
             static let stickyModeDismissTooltipDefault = "Exit Read-Only mode"
+
+            static let relativeJustNowKey = "chat.timeline.relativeJustNow"
+            static let relativeJustNowDefault = "Just now"
+            static let relativeMinutesAgoKey = "chat.timeline.relativeMinutesAgo"
+            static let relativeMinutesAgoDefault = "%lldm ago"
+            static let relativeHoursAgoKey = "chat.timeline.relativeHoursAgo"
+            static let relativeHoursAgoDefault = "%lldh ago"
+
+            static let operationsSummaryKey = "chat.timeline.operationsSummary"
+            static let operationsSummaryDefault = "%lld operations · %@"
+            static let operationSingleSummaryKey = "chat.timeline.operationSingleSummary"
+            static let operationSingleSummaryDefault = "1 operation · %@"
+            static let openLiveBrowserKey = "chat.timeline.openLiveBrowser"
+            static let openLiveBrowserDefault = "Open Live Browser"
+            static let revealInFinderKey = "chat.timeline.revealInFinder"
+            static let revealInFinderDefault = "Reveal in Finder"
+            static let copyPathKey = "chat.timeline.copyPath"
+            static let copyPathDefault = "Copy Path"
+
+            static let overlayMinimizeKey = "chat.timeline.overlayMinimize"
+            static let overlayMinimizeDefault = "Minimize"
+            static let overlayExpandKey = "chat.timeline.overlayExpand"
+            static let overlayExpandDefault = "Expand"
+
+            static let outcomeGrillTitleKey = "chat.timeline.outcomeGrillTitle"
+            static let outcomeGrillTitleDefault = "Clarifications"
+            static let outcomeLearnSavedKey = "chat.timeline.outcomeLearnSaved"
+            static let outcomeLearnSavedDefault = "Saved %@: %@"
+            static let outcomeLearnDismissedKey = "chat.timeline.outcomeLearnDismissed"
+            static let outcomeLearnDismissedDefault = "Dismissed %@: %@"
+            static let outcomePlanConfirmedKey = "chat.timeline.outcomePlanConfirmed"
+            static let outcomePlanConfirmedDefault = "Plan confirmed — proceeding to execution"
+
+            static let anchorGroupTooltipKey = "chat.timeline.anchorGroupTooltip"
+            static let anchorGroupTooltipDefault = "Prompts %@"
+
+            static let rateTurnPositiveTooltipKey = "chat.timeline.rateTurnPositiveTooltip"
+            static let rateTurnPositiveTooltipDefault = "Good task execution"
+            static let rateTurnNegativeTooltipKey = "chat.timeline.rateTurnNegativeTooltip"
+            static let rateTurnNegativeTooltipDefault = "Needs improvement"
         }
 
         package static func emptyPlaceholder(manager: LanguageManager? = nil) -> String {
@@ -283,6 +323,73 @@ package extension AppStrings {
 
         package static func stickyModeDismissTooltip(manager: LanguageManager? = nil) -> String {
             tr(Tokens.stickyModeDismissTooltipKey, default: Tokens.stickyModeDismissTooltipDefault, manager: manager)
+        }
+
+        package static func relativeJustNow(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.relativeJustNowKey, default: Tokens.relativeJustNowDefault, manager: manager)
+        }
+
+        package static func relativeMinutesAgo(minutes: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.relativeMinutesAgoKey, default: Tokens.relativeMinutesAgoDefault, manager: manager, Int64(minutes))
+        }
+
+        package static func relativeHoursAgo(hours: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.relativeHoursAgoKey, default: Tokens.relativeHoursAgoDefault, manager: manager, Int64(hours))
+        }
+
+        package static func operationsSummary(count: Int, duration: String, manager: LanguageManager? = nil) -> String {
+            if count == 1 {
+                return trFormat(Tokens.operationSingleSummaryKey, default: Tokens.operationSingleSummaryDefault, manager: manager, duration)
+            }
+            return trFormat(Tokens.operationsSummaryKey, default: Tokens.operationsSummaryDefault, manager: manager, Int64(count), duration)
+        }
+
+        package static func openLiveBrowser(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.openLiveBrowserKey, default: Tokens.openLiveBrowserDefault, manager: manager)
+        }
+
+        package static func revealInFinder(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.revealInFinderKey, default: Tokens.revealInFinderDefault, manager: manager)
+        }
+
+        package static func copyPath(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.copyPathKey, default: Tokens.copyPathDefault, manager: manager)
+        }
+
+        package static func overlayMinimize(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.overlayMinimizeKey, default: Tokens.overlayMinimizeDefault, manager: manager)
+        }
+
+        package static func overlayExpand(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.overlayExpandKey, default: Tokens.overlayExpandDefault, manager: manager)
+        }
+
+        package static func outcomeGrillTitle(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.outcomeGrillTitleKey, default: Tokens.outcomeGrillTitleDefault, manager: manager)
+        }
+
+        package static func outcomeLearnSaved(kind: String, slug: String, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.outcomeLearnSavedKey, default: Tokens.outcomeLearnSavedDefault, manager: manager, kind, slug)
+        }
+
+        package static func outcomeLearnDismissed(kind: String, slug: String, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.outcomeLearnDismissedKey, default: Tokens.outcomeLearnDismissedDefault, manager: manager, kind, slug)
+        }
+
+        package static func outcomePlanConfirmed(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.outcomePlanConfirmedKey, default: Tokens.outcomePlanConfirmedDefault, manager: manager)
+        }
+
+        package static func anchorGroupTooltip(rangeLabel: String, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.anchorGroupTooltipKey, default: Tokens.anchorGroupTooltipDefault, manager: manager, rangeLabel)
+        }
+
+        package static func rateTurnPositiveTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.rateTurnPositiveTooltipKey, default: Tokens.rateTurnPositiveTooltipDefault, manager: manager)
+        }
+
+        package static func rateTurnNegativeTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.rateTurnNegativeTooltipKey, default: Tokens.rateTurnNegativeTooltipDefault, manager: manager)
         }
     }
 }

@@ -190,12 +190,13 @@ struct ChatAndPromptComposerStoresTests {
         #expect(store.streamingAssistantText.isEmpty)
         #expect(store.pendingGrillPayload == grillPayload)
 
-        // 3. Подготовка состояния подтверждения Undo и откат чекпоинта с откатом файловых правок.
+        // 3. Подготовка состояния подтверждения Undo (чекбокс файлов всегда false по умолчанию) и явный откат.
         store.prepareUndoConfirmation(for: secondPromptID)
         let undoState = try #require(store.pendingUndoConfirmation)
         #expect(undoState.messageID == secondPromptID)
         #expect(undoState.hasFileChangesFromTurnOnward)
-        #expect(undoState.revertFileChanges)
+        #expect(!undoState.revertFileChanges)
+        store.pendingUndoConfirmation?.revertFileChanges = true
 
         let confirmed = await store.confirmPendingUndo()
         #expect(confirmed?.messageID == secondPromptID)

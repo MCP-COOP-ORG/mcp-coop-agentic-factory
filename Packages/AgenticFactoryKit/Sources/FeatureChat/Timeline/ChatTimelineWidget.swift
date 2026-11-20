@@ -1,17 +1,60 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget.swift
-// ROLE: Корневой виджет единого общего чата с оркестратором, стримингом, баннерами и рельсой якорей.
-// BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem без бизнес-логики и табов субагентов.
+// ROLE: Корневой хост групповой ленты чата с затуханием краёв скролла, трекингом видимых якорей, буфером обмена и оверлеем.
+// BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem; якорная полоса монтируется снаружи в leadingGutter.
 // CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
+internal import AppKit
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
+/// Единый внутренний хелпер копирования текста в системный буфер обмена для ленты чата (`DRY`).
+enum ChatPasteboard {
+    static func copy(_ value: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+    }
+}
+
+/// Единое контекстное меню файла («Показать в Finder» / «Скопировать путь») для чипов и строк операций (`DRY`).
+extension View {
+    func chatFileContextMenu(
+        filePath: String?,
+        languageManager: LanguageManager,
+        onRevealInFinder: @escaping (String) -> Void
+    ) -> some View {
+        contextMenu {
+            if let resolvedPath = filePath?.trimmedNonEmpty {
+                Button {
+                    onRevealInFinder(resolvedPath)
+                } label: {
+                    Label(AppStrings.Chat.revealInFinder(manager: languageManager), systemImage: AppSymbols.revealInFinder)
+                }
+
+                Button {
+                    ChatPasteboard.copy(resolvedPath)
+                } label: {
+                    Label(AppStrings.Chat.copyPath(manager: languageManager), systemImage: AppSymbols.copy)
+                }
+            }
+        }
+    }
+}
+
+/// Корневой виджет групповой интерактивной ленты чата агентов.
 package struct ChatTimelineWidget: View {
+    nonisolated private enum Tokens {
+        static let scrollCoordinateSpace = "chat-timeline-scroll"
+        static let streamingTurnID = "streaming-turn"
+    }
+
     @Environment(ChatSessionStore.self) private var chatSession
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
+
+    @State private var scrollViewportSize: CGSize = .zero
+    @State private var visibleUserMessageIDs: Set<UUID> = []
 
     package init() {}
 
@@ -19,31 +62,19 @@ package struct ChatTimelineWidget: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var userMessages: [ConversationMessage] {
-        chatSession.messages.filter { $0.role == .user }
-    }
-
-    private var lastAgentMessageID: UUID? {
-        chatSession.messages.last(where: { $0.role == .agent })?.id
-    }
-
     package var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: .zero) {
             bannersSection
 
-            ScrollViewReader { proxy in
-                HStack(spacing: 0) {
-                    timelineScrollArea(proxy: proxy)
-                    if !userMessages.isEmpty {
-                        promptAnchorRail(proxy: proxy)
-                    }
-                }
-                .onChange(of: chatSession.messages.count) { _, _ in
-                    if let lastID = chatSession.messages.last?.id {
-                        withAnimation(DSAnimation.micro) {
-                            proxy.scrollTo(lastID, anchor: .bottom)
-                        }
-                    }
+            ZStack(alignment: .bottom) {
+                timelineScrollHost
+
+                if let overlayKind = chatSession.activeInteractiveOverlay {
+                    ChatInteractiveOverlayView(
+                        kind: overlayKind,
+                        languageManager: languageManager
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
         }
@@ -54,9 +85,8 @@ package struct ChatTimelineWidget: View {
     private var bannersSection: some View {
         let hasError = chatSession.lastErrorMessage != nil
         let hasSticky = chatSession.activeStickyMode != nil
-        let hasUndo = chatSession.pendingUndoConfirmation != nil
 
-        if hasError || hasSticky || hasUndo {
+        if hasError || hasSticky {
             VStack(spacing: DSSpacing.xs) {
                 if let errorMessage = chatSession.lastErrorMessage {
                     DSBanner(
@@ -80,65 +110,14 @@ package struct ChatTimelineWidget: View {
                         accessibilityID: AppAccessibilityIDs.Chat.stickyModeBanner
                     )
                 }
-
-                if let undoState = chatSession.pendingUndoConfirmation {
-                    undoConfirmationBanner(undoState)
-                }
             }
             .padding(.horizontal, DSSpacing.md)
             .padding(.top, DSSpacing.sm)
         }
     }
 
-    private func undoConfirmationBanner(_ undoState: ConversationUndoConfirmationState) -> some View {
-        DSBanner(
-            tone: .warning,
-            leadingSymbol: AppSymbols.undo,
-            title: AppStrings.Chat.undoTitle(manager: languageManager),
-            message: AppStrings.Chat.undoMessage(
-                hasFileChanges: undoState.hasFileChangesFromTurnOnward,
-                manager: languageManager
-            ),
-            accessibilityID: AppAccessibilityIDs.Chat.undoConfirmationBanner
-        ) {
-            HStack(spacing: DSSpacing.xs) {
-                DSButton(
-                    title: AppStrings.Chat.undoCancel(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Chat.undoCancelButton
-                ) {
-                    chatSession.cancelUndoConfirmation()
-                }
-                DSButton(
-                    title: AppStrings.Chat.undoConfirm(manager: languageManager),
-                    variant: .destructive,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Chat.undoConfirmButton
-                ) {
-                    Task {
-                        _ = await chatSession.confirmPendingUndo()
-                    }
-                }
-            }
-        } detail: {
-            if undoState.hasFileChangesFromTurnOnward {
-                DSToggle(
-                    title: AppStrings.Chat.undoRevertFiles(manager: languageManager),
-                    isOn: Binding(
-                        get: { chatSession.pendingUndoConfirmation?.revertFileChanges ?? false },
-                        set: { newValue in
-                            chatSession.pendingUndoConfirmation?.revertFileChanges = newValue
-                        }
-                    ),
-                    accessibilityID: AppAccessibilityIDs.Chat.undoRevertFilesToggle
-                )
-            }
-        }
-    }
-
     @ViewBuilder
-    private func timelineScrollArea(proxy: ScrollViewProxy) -> some View {
+    private var timelineScrollHost: some View {
         if chatSession.messages.isEmpty && !chatSession.isTurnInFlight {
             DSEmptyState(
                 systemImage: AppSymbols.chatBubble,
@@ -147,69 +126,136 @@ package struct ChatTimelineWidget: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: DSSpacing.md) {
-                    ForEach(chatSession.messages) { message in
-                        ChatTurnRowView(
-                            message: message,
-                            isLastAgentMessage: message.id == lastAgentMessageID,
-                            isStickyReadOnlyActive: chatSession.activeStickyMode != nil,
-                            languageManager: languageManager,
-                            onPrepareUndo: { id in
-                                chatSession.prepareUndoConfirmation(for: id)
-                            },
-                            onProceedPlan: {
-                                let prompt = AppStrings.Chat.planProceedPrompt(manager: languageManager)
-                                Task {
-                                    await chatSession.submitTurn(PromptTurnSubmission(prompt: prompt))
-                                }
-                            }
-                        )
-                        .equatable()
-                        .id(message.id)
-                    }
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: DSSpacing.md) {
+                        ForEach(Array(chatSession.messages.enumerated()), id: \.element.id) { index, message in
+                            messageBlockView(message, at: index)
+                                .id(message.id)
+                        }
 
-                    if chatSession.isTurnInFlight {
-                        streamingTurnView
-                            .id("streaming-turn")
-                    }
-
-                    if let grillPayload = chatSession.pendingGrillPayload {
-                        ChatGrillQuestionCardView(
-                            payload: grillPayload,
-                            languageManager: languageManager
-                        ) { optionID, customAnswer in
-                            Task {
-                                await chatSession.submitGrillAnswers(
-                                    selectedOptionID: optionID,
-                                    customAnswer: customAnswer
-                                )
-                            }
+                        if chatSession.isTurnInFlight {
+                            streamingTurnView
+                                .id(Tokens.streamingTurnID)
                         }
                     }
-
-                    if let learnProposal = chatSession.pendingLearnProposal {
-                        ChatLearnProposalCardView(
-                            proposal: learnProposal,
-                            languageManager: languageManager,
-                            onDismiss: {
-                                chatSession.pendingLearnProposal = nil
-                            },
-                            onAccept: { proposal in
-                                Task {
-                                    _ = await chatSession.acceptLearnProposal(proposal)
-                                }
-                            }
-                        )
+                    .padding(.leading, DSSpacing.lg)
+                    .padding(.trailing, DSSpacing.lg + DSChatMetrics.macScrollbarTrailingClearance)
+                    .padding(.vertical, DSSpacing.lg)
+                }
+                .coordinateSpace(name: Tokens.scrollCoordinateSpace)
+                .dsScrollEdgeFade()
+                .onGeometryChange(for: CGSize.self) { geo in
+                    geo.size
+                } action: { newSize in
+                    scrollViewportSize = newSize
+                }
+                .onChange(of: chatSession.messages.count) { _, _ in
+                    if let lastID = chatSession.messages.last?.id {
+                        withAnimation(DSAnimation.micro) {
+                            proxy.scrollTo(lastID, anchor: .bottom)
+                        }
                     }
                 }
-                .padding(DSSpacing.lg)
+                .onChange(of: chatSession.scrollRequestNonce) { _, _ in
+                    if let targetID = chatSession.scrollRequestTargetID {
+                        withAnimation(DSAnimation.micro) {
+                            proxy.scrollTo(targetID, anchor: .top)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func messageBlockView(_ message: ConversationMessage, at index: Int) -> some View {
+        switch message.role {
+        case .user:
+            let hasFileChangesOnward = chatSession.messages[index...].contains { $0.hasFileChangesInTurn }
+            ChatUserTurnBubbleView(
+                message: message,
+                hasFileChangesFromTurnOnward: hasFileChangesOnward,
+                containerWidth: scrollViewportSize.width,
+                languageManager: languageManager,
+                onRevealInFinder: { path in
+                    chatSession.revealFileInFinder(path)
+                },
+                onConfirmUndo: { id, revertFiles in
+                    Task {
+                        _ = await chatSession.confirmUndo(for: id, revertFileChanges: revertFiles)
+                    }
+                }
+            )
+            .equatable()
+            .onGeometryChange(for: Bool.self) { [viewportHeight = scrollViewportSize.height] geo in
+                let frame = geo.frame(in: .named(Tokens.scrollCoordinateSpace))
+                return frame.maxY > 0 && frame.minY < max(1, viewportHeight)
+            } action: { isVisible in
+                if isVisible {
+                    visibleUserMessageIDs.insert(message.id)
+                } else {
+                    visibleUserMessageIDs.remove(message.id)
+                }
+                let latestVisible = chatSession.messages.last {
+                    $0.role == .user && visibleUserMessageIDs.contains($0.id)
+                }?.id
+                chatSession.updateActiveVisibleUserMessage(latestVisible)
+            }
+
+        case .agent:
+            let allSteps = message.externalHookSteps + message.executionSteps
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                if !allSteps.isEmpty {
+                    ChatOperationsStripView(
+                        messageID: message.id,
+                        steps: allSteps,
+                        totalDurationMilliseconds: message.resolvedWorkedDurationMilliseconds,
+                        isStreaming: false,
+                        isGroupExpanded: chatSession.expandedStepGroupMessageIDs.contains(message.id),
+                        expandedStepIDs: chatSession.expandedStepIDs,
+                        languageManager: languageManager,
+                        onToggleGroup: { chatSession.toggleStepGroupExpansion(for: message.id) },
+                        onToggleStep: { stepID in chatSession.toggleStepDetailExpansion(for: stepID) },
+                        onRevealInFinder: { path in chatSession.revealFileInFinder(path) },
+                        onOpenLiveBrowser: { chatSession.openLiveBrowser() }
+                    )
+                    .equatable()
+                }
+
+                ChatAgentTurnBubbleView(
+                    message: message,
+                    languageManager: languageManager,
+                    onRateTurn: { id, rating in
+                        Task {
+                            await chatSession.rateAgentTurn(messageID: id, rating: rating)
+                        }
+                    }
+                )
+                .equatable()
             }
         }
     }
 
     private var streamingTurnView: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
+            if !chatSession.liveStreamingSteps.isEmpty {
+                ChatOperationsStripView(
+                    messageID: chatSession.activeManifest?.sessionID ?? UUID(),
+                    steps: chatSession.liveStreamingSteps,
+                    totalDurationMilliseconds: 0,
+                    isStreaming: true,
+                    isGroupExpanded: true,
+                    expandedStepIDs: chatSession.expandedStepIDs,
+                    languageManager: languageManager,
+                    onToggleGroup: {},
+                    onToggleStep: { stepID in chatSession.toggleStepDetailExpansion(for: stepID) },
+                    onRevealInFinder: { path in chatSession.revealFileInFinder(path) },
+                    onOpenLiveBrowser: { chatSession.openLiveBrowser() }
+                )
+                .equatable()
+            }
+
             HStack(spacing: DSSpacing.xs) {
                 ProgressView()
                     .controlSize(.small)
@@ -233,6 +279,7 @@ package struct ChatTimelineWidget: View {
                 Text(chatSession.streamingReasoningText)
                     .font(DSTypography.caption)
                     .foregroundStyle(theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
 
@@ -240,37 +287,11 @@ package struct ChatTimelineWidget: View {
                 Text(chatSession.streamingAssistantText)
                     .font(DSTypography.body)
                     .foregroundStyle(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
         }
         .padding(.vertical, DSSpacing.xs)
-    }
-
-    private func promptAnchorRail(proxy: ScrollViewProxy) -> some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: DSSpacing.xs) {
-                ForEach(userMessages) { message in
-                    Button {
-                        withAnimation(DSAnimation.micro) {
-                            proxy.scrollTo(message.id, anchor: .top)
-                        }
-                    } label: {
-                        Capsule()
-                            .fill(theme.borderStrong)
-                            .frame(width: 6, height: 14)
-                            .padding(.horizontal, DSSpacing.xs)
-                            .padding(.vertical, DSSpacing.xxs)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .pointingHandCursor()
-                    .optionalHelp(message.firstLinePreview)
-                    .accessibilityIdentifier(AppAccessibilityIDs.Chat.anchorRailItem(message.id))
-                }
-            }
-            .padding(.vertical, DSSpacing.lg)
-        }
-        .frame(width: 20)
     }
 }
 

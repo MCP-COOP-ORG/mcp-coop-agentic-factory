@@ -2,10 +2,10 @@
 id: "mod:feature-chat"
 entityType: "Module"
 title: "Feature Chat"
-summary: "Autonomous conversational timeline and multi-modal prompt composer widgets supporting streaming turns, tool accordions, Undo, / commands, and @ mentions."
+summary: "Group-chat conversational timeline (6 SRP views with agent badges, operations strip, floating overlay, and leading-gutter anchor rail) and multi-modal prompt composer."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-20"
 unit: "FeatureChat"
 execution: "main-actor"
 visibility: "package"
@@ -17,10 +17,14 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerControlBarView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptNativeTextEditor.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatAgentTurnBubbleView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatInteractiveOverlayView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatOperationsStripView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatPromptAnchorRailView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatToolAndDirectiveCardsView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTurnRowView.swift"
-test_files: []
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatUserTurnBubbleView.swift"
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/ChatTimelineViewTests.swift"
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"
@@ -30,13 +34,15 @@ relations:
     target: "[[con-slash-commands-and-at-mentions]]"
   - type: "USES"
     target: "[[con-session-ledger-and-quarantine-storage]]"
+  - type: "USES"
+    target: "[[con-group-chat-timeline-and-operations]]"
 ---
 # Feature Chat
 
-Autonomous conversational timeline and multi-modal prompt composer widgets supporting streaming turns, tool accordions, Undo, / commands, and @ mentions.
+Group-chat conversational timeline (6 SRP views with agent badges, operations strip, floating overlay, and leading-gutter anchor rail) and multi-modal prompt composer.
 
 ## 1. Architectural Role
-- Renders the unified orchestrator/user turn feed (ChatTimelineWidget) with collapsible tool/hook accordions, checkpoint Undo, and interactive /grill-me and /learn cards.
+- Renders the multi-agent group chat feed (ChatTimelineWidget, ChatUserTurnBubbleView, ChatAgentTurnBubbleView, ChatOperationsStripView, ChatInteractiveOverlayView, ChatPromptAnchorRailView) with non-truncating Markdown agent bubbles, adaptive user bubbles, safe-default undo popovers, live operations strips, bottom floating interactive cards, and a leading-gutter anchor rail.
 - Provides the fixed-height PromptComposerWidget backed by PromptNativeTextEditor (scrollable NSTextView with real UTF-16 caret and keyboard interception), non-activating NSPanel `/` and `@` cascading menus, chromeless icon controls, dismissible Read-Only chip, voice auto-stop, and injected LeadingControlAccessory.
 
 ## 2. Hard Invariants & Boundaries

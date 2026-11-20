@@ -1,0 +1,263 @@
+// ABOUTME: FeatureChat/Timeline/ChatOperationsStripView.swift
+// ROLE: Отдельная лента операций/команд над ответом агента с живыми плашками, автосворачиванием и раскрытием деталей.
+// BOUNDARIES: Читает переданные шаги и колбэки без прямых обращений к AppKit, Engine* или PlatformServices.
+// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+
+package import DesignSystem
+package import Domain
+package import SwiftUI
+
+/// Отдельная лента операций и команд агентов с живым прогрессом и сворачиваемой сводкой.
+package struct ChatOperationsStripView: View, Equatable {
+    @Environment(\.theme) private var theme
+
+    package let messageID: UUID
+    package let steps: [ConversationAgentStepItem]
+    package let totalDurationMilliseconds: Int
+    package let isStreaming: Bool
+    package let isGroupExpanded: Bool
+    package let expandedStepIDs: Set<UUID>
+    package let languageManager: LanguageManager
+    package let onToggleGroup: () -> Void
+    package let onToggleStep: (UUID) -> Void
+    package let onRevealInFinder: (String) -> Void
+    package let onOpenLiveBrowser: () -> Void
+
+    package init(
+        messageID: UUID,
+        steps: [ConversationAgentStepItem],
+        totalDurationMilliseconds: Int,
+        isStreaming: Bool,
+        isGroupExpanded: Bool,
+        expandedStepIDs: Set<UUID>,
+        languageManager: LanguageManager,
+        onToggleGroup: @escaping () -> Void,
+        onToggleStep: @escaping (UUID) -> Void,
+        onRevealInFinder: @escaping (String) -> Void,
+        onOpenLiveBrowser: @escaping () -> Void
+    ) {
+        self.messageID = messageID
+        self.steps = steps
+        self.totalDurationMilliseconds = totalDurationMilliseconds
+        self.isStreaming = isStreaming
+        self.isGroupExpanded = isGroupExpanded
+        self.expandedStepIDs = expandedStepIDs
+        self.languageManager = languageManager
+        self.onToggleGroup = onToggleGroup
+        self.onToggleStep = onToggleStep
+        self.onRevealInFinder = onRevealInFinder
+        self.onOpenLiveBrowser = onOpenLiveBrowser
+    }
+
+    package static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.messageID == rhs.messageID &&
+        lhs.steps == rhs.steps &&
+        lhs.totalDurationMilliseconds == rhs.totalDurationMilliseconds &&
+        lhs.isStreaming == rhs.isStreaming &&
+        lhs.isGroupExpanded == rhs.isGroupExpanded &&
+        lhs.expandedStepIDs == rhs.expandedStepIDs &&
+        lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+    }
+
+    package var body: some View {
+        if !steps.isEmpty {
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                if isStreaming {
+                    ForEach(steps) { step in
+                        stepRow(step)
+                    }
+                } else {
+                    summaryHeaderButton
+
+                    if isGroupExpanded {
+                        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                            ForEach(steps) { step in
+                                stepRow(step)
+                            }
+                        }
+                        .padding(.leading, DSSpacing.sm)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.stepsAccordion(messageID))
+        }
+    }
+
+    private var summaryHeaderButton: some View {
+        let formattedDuration = DSRelativeTimeFormatter.duration(milliseconds: totalDurationMilliseconds)
+        let title = AppStrings.Chat.operationsSummary(
+            count: steps.count,
+            duration: formattedDuration,
+            manager: languageManager
+        )
+        return Button {
+            withAnimation(DSAnimation.micro) {
+                onToggleGroup()
+            }
+        } label: {
+            HStack(spacing: DSSpacing.xs) {
+                Image(systemName: isGroupExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
+                    .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
+                    .foregroundStyle(theme.textMuted)
+                Image(systemName: AppSymbols.wrench)
+                    .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                Text(verbatim: title)
+                    .font(DSTypography.captionMedium)
+                    .foregroundStyle(theme.textSecondary)
+            }
+            .padding(.horizontal, DSSpacing.sm)
+            .padding(.vertical, DSSpacing.xs)
+            .background(
+                Capsule()
+                    .fill(theme.surfaceElevated)
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
+            )
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+    }
+
+    private func stepRow(_ step: ConversationAgentStepItem) -> some View {
+        let isDetailExpanded = expandedStepIDs.contains(step.id)
+        let hasDetails = step.detailContent?.trimmedNonEmpty != nil
+        return VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            Button {
+                guard hasDetails else { return }
+                withAnimation(DSAnimation.micro) {
+                    onToggleStep(step.id)
+                }
+            } label: {
+                HStack(spacing: DSSpacing.xs) {
+                    DSAgentBadge(actorTag: step.actorTag, size: .micro)
+
+                    Image(systemName: iconSymbol(for: step.kind))
+                        .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
+                        .foregroundStyle(statusColor(for: step.status))
+
+                    Text(verbatim: step.title)
+                        .font(DSTypography.captionMedium)
+                        .foregroundStyle(theme.textPrimary)
+                        .lineLimit(1)
+
+                    if let target = step.targetLabel?.trimmedNonEmpty {
+                        Text(verbatim: target)
+                            .font(DSTypography.monoCaption)
+                            .foregroundStyle(theme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    if let diff = step.diffStat, (diff.addedLines > 0 || diff.deletedLines > 0) {
+                        HStack(spacing: DSSpacing.xxs) {
+                            if diff.addedLines > 0 {
+                                Text(verbatim: "+\(diff.addedLines)")
+                                    .font(DSTypography.monoMicro)
+                                    .foregroundStyle(theme.statusSuccess)
+                            }
+                            if diff.deletedLines > 0 {
+                                Text(verbatim: "-\(diff.deletedLines)")
+                                    .font(DSTypography.monoMicro)
+                                    .foregroundStyle(theme.statusError)
+                            }
+                        }
+                    }
+
+                    if isBrowserStep(step.kind) {
+                        DSButton(
+                            title: AppStrings.Chat.openLiveBrowser(manager: languageManager),
+                            leadingSymbol: AppSymbols.globe,
+                            variant: .ghost,
+                            size: .compact,
+                            accessibilityID: AppAccessibilityIDs.Chat.openLiveBrowserButton
+                        ) {
+                            onOpenLiveBrowser()
+                        }
+                    }
+
+                    stepTimingView(step)
+
+                    if hasDetails {
+                        Image(systemName: isDetailExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
+                            .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
+                            .foregroundStyle(theme.textMuted)
+                    }
+                }
+                .dsElevatedInteractiveRow()
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .chatFileContextMenu(
+                filePath: step.filePath,
+                languageManager: languageManager,
+                onRevealInFinder: onRevealInFinder
+            )
+
+            if isDetailExpanded, let detail = step.detailContent?.trimmedNonEmpty {
+                DSCodeScrollSurface(text: detail)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func stepTimingView(_ step: ConversationAgentStepItem) -> some View {
+        if step.status == .running {
+            HStack(spacing: DSSpacing.xxs) {
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(DSChatMetrics.liveProgressIndicatorScale)
+                if let startedAt = step.startedAt {
+                    TimelineView(.periodic(from: startedAt, by: DSChatMetrics.liveTimerTickSeconds)) { context in
+                        let elapsedMs = max(0, Int(context.date.timeIntervalSince(startedAt) * DSChatMetrics.millisecondsPerSecond))
+                        Text(verbatim: DSRelativeTimeFormatter.duration(milliseconds: elapsedMs))
+                            .font(DSTypography.monoMicro)
+                            .foregroundStyle(theme.textMuted)
+                    }
+                }
+            }
+        } else if let ms = step.durationMilliseconds {
+            Text(verbatim: DSRelativeTimeFormatter.duration(milliseconds: ms))
+                .font(DSTypography.monoMicro)
+                .foregroundStyle(theme.textMuted)
+        }
+    }
+
+    private func isBrowserStep(_ kind: ConversationProcessKind) -> Bool {
+        switch kind {
+        case .tool(.browserNavigate), .tool(.browserSnapshot), .tool(.browserAct), .tool(.browserScreenshot):
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func iconSymbol(for kind: ConversationProcessKind) -> String {
+        switch kind {
+        case .thinking: return AppSymbols.sparkles
+        case .tool(.browserNavigate), .tool(.browserSnapshot), .tool(.browserAct), .tool(.browserScreenshot):
+            return AppSymbols.globe
+        case .tool(.runCommand): return AppSymbols.terminal
+        case .tool: return AppSymbols.wrench
+        case .externalHook: return AppSymbols.hook
+        case .subagentSpawn: return AppSymbols.cpu
+        case .cognitiveNode: return AppSymbols.contextGraph
+        case .custom: return AppSymbols.bolt
+        }
+    }
+
+    private func statusColor(for status: ConversationStepExecutionStatus) -> Color {
+        switch status {
+        case .running: return theme.accentPrimary
+        case .succeeded: return theme.statusSuccess
+        case .warning: return theme.statusWarning
+        case .failed: return theme.statusError
+        }
+    }
+}

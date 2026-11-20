@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentSessionEvent.swift
 // ROLE: Атомарные события журнала сессии агента (AgentSessionEvent), полезная нагрузка и запись лога рантайма.
 // BOUNDARIES: Запрещены файловый ввод-вывод JSONLSessionEventStore и UI-модели инспектора.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Каноническая схема событий сессионного журнала в модуле Domain пакета AgenticFactoryKit.
 
 package import Foundation
 
@@ -93,7 +93,9 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         totalDurationMilliseconds: Int? = nil,
         hasFileChangesInTurn: Bool = false,
         grillQuestion: InteractiveGrillQuestionPayload? = nil,
-        hasActionablePlan: Bool = false
+        hasActionablePlan: Bool = false,
+        actorRoleTitle: String? = nil,
+        interactiveOutcome: ConversationInteractiveOutcome? = nil
     )
     case subagentSpawned(contextSlice: SubagentContextSlice)
     case subagentStateChanged(state: SubagentLifecycleState, resetMemory: Bool)
@@ -115,6 +117,7 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         responseBlobReference: SessionBlobReference? = nil
     )
     case contextCompacted(summary: ContextCompactionSummaryMetadata)
+    case agentTurnRated(targetMessageID: UUID, rating: AgentTurnTaskRating?)
 
     private enum CodingKeys: String, CodingKey {
         case sessionStarted
@@ -129,6 +132,7 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         case artifactRemoved
         case cognitiveBranchTurnRecorded
         case contextCompacted
+        case agentTurnRated
     }
 
     private enum SessionStartedKeys: String, CodingKey {
@@ -156,6 +160,8 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         case hasFileChangesInTurn
         case grillQuestion
         case hasActionablePlan
+        case actorRoleTitle
+        case interactiveOutcome
     }
 
     private enum SubagentSpawnedKeys: String, CodingKey {
@@ -204,6 +210,11 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         case summary
     }
 
+    private enum AgentTurnRatedKeys: String, CodingKey {
+        case targetMessageID
+        case rating
+    }
+
     package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
@@ -228,7 +239,7 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
                 try nested.encode(mentions, forKey: .mentions)
             }
 
-        case let .agentResponseEmitted(responsePreview, blobReference, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan):
+        case let .agentResponseEmitted(responsePreview, blobReference, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome):
             var nested = container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)
             try nested.encode(responsePreview, forKey: .responsePreview)
             try nested.encodeIfPresent(blobReference, forKey: .blobReference)
@@ -243,6 +254,8 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             if hasActionablePlan {
                 try nested.encode(hasActionablePlan, forKey: .hasActionablePlan)
             }
+            try nested.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
+            try nested.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
 
         case let .subagentSpawned(contextSlice):
             var nested = container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
@@ -291,6 +304,11 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         case let .contextCompacted(summary):
             var nested = container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
             try nested.encode(summary, forKey: .summary)
+
+        case let .agentTurnRated(targetMessageID, rating):
+            var nested = container.nestedContainer(keyedBy: AgentTurnRatedKeys.self, forKey: .agentTurnRated)
+            try nested.encode(targetMessageID, forKey: .targetMessageID)
+            try nested.encodeIfPresent(rating, forKey: .rating)
         }
     }
 
@@ -329,6 +347,8 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let hasFileChanges = try nested.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false
             let grillQuestion = try nested.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestion)
             let hasActionablePlan = try nested.decodeIfPresent(Bool.self, forKey: .hasActionablePlan) ?? false
+            let actorRoleTitle = try nested.decodeIfPresent(String.self, forKey: .actorRoleTitle)
+            let interactiveOutcome = try nested.decodeIfPresent(ConversationInteractiveOutcome.self, forKey: .interactiveOutcome)
             self = .agentResponseEmitted(
                 responsePreview: responsePreview,
                 blobReference: blobReference,
@@ -336,7 +356,9 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
                 totalDurationMilliseconds: totalDuration,
                 hasFileChangesInTurn: hasFileChanges,
                 grillQuestion: grillQuestion,
-                hasActionablePlan: hasActionablePlan
+                hasActionablePlan: hasActionablePlan,
+                actorRoleTitle: actorRoleTitle,
+                interactiveOutcome: interactiveOutcome
             )
         } else if container.contains(.subagentSpawned) {
             let nested = try container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
@@ -390,6 +412,11 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let nested = try container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
             let summary = try nested.decode(ContextCompactionSummaryMetadata.self, forKey: .summary)
             self = .contextCompacted(summary: summary)
+        } else if container.contains(.agentTurnRated) {
+            let nested = try container.nestedContainer(keyedBy: AgentTurnRatedKeys.self, forKey: .agentTurnRated)
+            let targetMessageID = try nested.decode(UUID.self, forKey: .targetMessageID)
+            let rating = try nested.decodeIfPresent(AgentTurnTaskRating.self, forKey: .rating)
+            self = .agentTurnRated(targetMessageID: targetMessageID, rating: rating)
         } else {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(

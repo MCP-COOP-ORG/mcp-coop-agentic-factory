@@ -234,13 +234,43 @@ extension LiveChatAndComposerPorts {
         events: [AgentSessionEvent],
         stickyMode: SessionStickySlashMode?
     ) {
-        let histories = try await catalogService.loadConversationHistory(
-            sessionID: sessionID,
-            agents: [actorTag]
+        let messages = try await catalogService.loadUnifiedGroupConversationHistory(
+            sessionID: sessionID
         )
-        let messages = histories[actorTag] ?? []
         let events = try await sessionEventStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
         let stickyMode = slashAndMentionService.recomputeStickyMode(from: messages)
         return (messages, events, stickyMode)
+    }
+
+    @concurrent
+    static func recordAgentTurnRatingOffMainActor(
+        catalogService: SessionCatalogService,
+        sessionID: UUID,
+        messageID: UUID,
+        actorTag: AgentActorTag,
+        rating: AgentTurnTaskRating?
+    ) async throws {
+        try await catalogService.recordAgentTurnRating(
+            sessionID: sessionID,
+            messageID: messageID,
+            actorTag: actorTag,
+            rating: rating
+        )
+    }
+
+    @concurrent
+    static func recordInteractiveOutcomeOffMainActor(
+        catalogService: SessionCatalogService,
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        messageID: UUID,
+        outcome: ConversationInteractiveOutcome
+    ) async throws {
+        try await catalogService.recordInteractiveOutcome(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            messageID: messageID,
+            outcome: outcome
+        )
     }
 }

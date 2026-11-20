@@ -87,7 +87,13 @@ private struct TabbedCardBoundsPreferenceKey<ID: Hashable & Sendable>: Preferenc
 }
 
 /// Универсальный составной паттерн с папочными вкладками (сверху или снизу), управляемый как через внешний `Binding`, так и автономно.
-package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBar: View, BottomBar: View>: View {
+package struct TabbedCardContainer<
+    ID: Hashable & Sendable,
+    Content: View,
+    TopBar: View,
+    BottomBar: View,
+    LeadingGutter: View
+>: View {
     @Environment(\.theme) private var theme
     @State private var internalSelectedTab: ID
 
@@ -100,6 +106,7 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
     private let innerVerticalPadding: CGFloat
     private let topBar: (ID) -> TopBar
     private let bottomBar: (ID) -> BottomBar
+    private let leadingGutter: (ID) -> LeadingGutter
     private let content: (ID) -> Content
 
     private var activeSelection: ID {
@@ -117,6 +124,7 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         innerVerticalPadding: CGFloat,
         topBar: @escaping (ID) -> TopBar,
         bottomBar: @escaping (ID) -> BottomBar,
+        leadingGutter: @escaping (ID) -> LeadingGutter,
         content: @escaping (ID) -> Content
     ) {
         self.items = items
@@ -129,10 +137,11 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         self.innerVerticalPadding = innerVerticalPadding
         self.topBar = topBar
         self.bottomBar = bottomBar
+        self.leadingGutter = leadingGutter
         self.content = content
     }
 
-    /// Автономный инициализатор с внутренним `@State`-выбором начальной вкладки и опциональными слотами контролов.
+    /// Автономный инициализатор без левого гаттера (обратная совместимость).
     package init(
         items: [TabbedCardItem<ID>],
         initialSelection: ID,
@@ -144,7 +153,7 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         @ViewBuilder topBar: @escaping (ID) -> TopBar,
         @ViewBuilder bottomBar: @escaping (ID) -> BottomBar,
         @ViewBuilder content: @escaping (ID) -> Content
-    ) {
+    ) where LeadingGutter == EmptyView {
         self.init(
             items: items,
             initialSelection: initialSelection,
@@ -156,11 +165,12 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
             innerVerticalPadding: innerVerticalPadding,
             topBar: topBar,
             bottomBar: bottomBar,
+            leadingGutter: { _ in EmptyView() },
             content: content
         )
     }
 
-    /// Управляемый инициализатор с двусторонним `Binding<ID>` и опциональными слотами контролов.
+    /// Управляемый инициализатор без левого гаттера (обратная совместимость).
     package init(
         items: [TabbedCardItem<ID>],
         selection: Binding<ID>,
@@ -172,7 +182,7 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
         @ViewBuilder topBar: @escaping (ID) -> TopBar,
         @ViewBuilder bottomBar: @escaping (ID) -> BottomBar,
         @ViewBuilder content: @escaping (ID) -> Content
-    ) {
+    ) where LeadingGutter == EmptyView {
         self.init(
             items: items,
             initialSelection: selection.wrappedValue,
@@ -184,6 +194,27 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
             innerVerticalPadding: innerVerticalPadding,
             topBar: topBar,
             bottomBar: bottomBar,
+            leadingGutter: { _ in EmptyView() },
+            content: content
+        )
+    }
+
+    /// Подключает кастомный слот в левый гаттер карточки между внешним бордером и внутренней рамкой.
+    package func leadingGutter<G: View>(
+        @ViewBuilder _ gutter: @escaping (ID) -> G
+    ) -> TabbedCardContainer<ID, Content, TopBar, BottomBar, G> {
+        TabbedCardContainer<ID, Content, TopBar, BottomBar, G>(
+            items: items,
+            initialSelection: internalSelectedTab,
+            externalSelection: externalSelection,
+            tabPlacement: tabPlacement,
+            surfaceConfig: surfaceConfig,
+            barVisibility: barVisibility,
+            innerHorizontalPadding: innerHorizontalPadding,
+            innerVerticalPadding: innerVerticalPadding,
+            topBar: topBar,
+            bottomBar: bottomBar,
+            leadingGutter: gutter,
             content: content
         )
     }
@@ -277,6 +308,21 @@ package struct TabbedCardContainer<ID: Hashable & Sendable, Content: View, TopBa
                 }
             }
             .allowsHitTesting(false)
+        }
+        .overlayPreferenceValue(TabbedCardBoundsPreferenceKey<ID>.self) { bounds in
+            if LeadingGutter.self != EmptyView.self {
+                GeometryReader { proxy in
+                    if let anchor = bounds.innerFrameAnchor {
+                        let innerRect = proxy[anchor]
+                        leadingGutter(currentTab)
+                            .frame(width: TabbedCardMetrics.bodyPadding, height: innerRect.height)
+                            .position(
+                                x: TabbedCardMetrics.bodyPadding / 2,
+                                y: innerRect.midY
+                            )
+                    }
+                }
+            }
         }
         .compositingGroup()
         .shadow(

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ConversationMessage.swift
-// ROLE: Доменная сущность сообщения диалога (ConversationMessage), роли участников и состояния подтверждения отката (Undo).
+// ROLE: Доменная сущность сообщения группового диалога, итогов интерактивов и состояния подтверждения отката.
 // BOUNDARIES: Запрещены парсинг разметки Markdown (вынесен в ValueObjects) и UI-компоненты пузырей сообщений.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Базовая модель сообщений таймлайна чата в модуле Domain пакета AgenticFactoryKit.
 
 package import Foundation
 
@@ -9,6 +9,12 @@ package import Foundation
 package enum ConversationMessageRole: String, Sendable, Equatable, Codable, CaseIterable {
     case user
     case agent
+}
+
+/// Пользовательская оценка качества выполнения задачи агентом для телеметрии хода.
+package enum AgentTurnTaskRating: String, Sendable, Equatable, Hashable, Codable, CaseIterable {
+    case positive
+    case negative
 }
 
 /// Состояние подтверждения отката диалога и изменений файлов к точке чекпоинта.
@@ -33,8 +39,26 @@ package struct ConversationUndoConfirmationState: Sendable, Equatable {
         self.attachments = attachments
         self.mentions = mentions
         self.hasFileChangesFromTurnOnward = hasFileChangesFromTurnOnward
-        self.revertFileChanges = revertFileChanges ?? hasFileChangesFromTurnOnward
+        self.revertFileChanges = revertFileChanges ?? false
     }
+}
+
+/// Зафиксированная пара «вопрос — выбранный ответ» для компактного итога `/grill-me` в ленте.
+package struct ConversationGrillAnswerRow: Sendable, Equatable, Hashable, Codable {
+    package let question: String
+    package let selectedAnswer: String
+
+    package init(question: String, selectedAnswer: String) {
+        self.question = question
+        self.selectedAnswer = selectedAnswer
+    }
+}
+
+/// Компактный зафиксированный итог завершённого интерактивного сценария в ленте чата.
+package enum ConversationInteractiveOutcome: Sendable, Equatable, Hashable, Codable {
+    case grillSummary(rows: [ConversationGrillAnswerRow])
+    case learnDecision(kind: HarnessLearnArtifactKind, slug: String, accepted: Bool)
+    case planConfirmed
 }
 
 /// Неизменяемая доменная сущность сообщения в потоке вывода диалога агента.
@@ -58,6 +82,10 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
     package var grillQuestionPayload: InteractiveGrillQuestionPayload?
     package var hasActionablePlanArtifact: Bool
     package var compactionSummary: ContextCompactionSummaryMetadata?
+    package var actorTag: AgentActorTag
+    package var actorRoleTitle: String?
+    package var interactiveOutcome: ConversationInteractiveOutcome?
+    package var taskRating: AgentTurnTaskRating?
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -75,6 +103,10 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         case grillQuestionPayload
         case hasActionablePlanArtifact
         case compactionSummary
+        case actorTag
+        case actorRoleTitle
+        case interactiveOutcome
+        case taskRating
     }
 
     package init(
@@ -92,7 +124,11 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         invokedSlashCommandSlug: String? = nil,
         grillQuestionPayload: InteractiveGrillQuestionPayload? = nil,
         hasActionablePlanArtifact: Bool = false,
-        compactionSummary: ContextCompactionSummaryMetadata? = nil
+        compactionSummary: ContextCompactionSummaryMetadata? = nil,
+        actorTag: AgentActorTag = .mainAgent,
+        actorRoleTitle: String? = nil,
+        interactiveOutcome: ConversationInteractiveOutcome? = nil,
+        taskRating: AgentTurnTaskRating? = nil
     ) {
         self.id = id
         self.role = role
@@ -109,6 +145,10 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         self.grillQuestionPayload = grillQuestionPayload
         self.hasActionablePlanArtifact = hasActionablePlanArtifact
         self.compactionSummary = compactionSummary
+        self.actorTag = actorTag
+        self.actorRoleTitle = actorRoleTitle
+        self.interactiveOutcome = interactiveOutcome
+        self.taskRating = taskRating
     }
 
     package init(from decoder: any Decoder) throws {
@@ -128,6 +168,10 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         self.grillQuestionPayload = try container.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestionPayload)
         self.hasActionablePlanArtifact = try container.decodeIfPresent(Bool.self, forKey: .hasActionablePlanArtifact) ?? false
         self.compactionSummary = try container.decodeIfPresent(ContextCompactionSummaryMetadata.self, forKey: .compactionSummary)
+        self.actorTag = try container.decodeIfPresent(AgentActorTag.self, forKey: .actorTag) ?? .mainAgent
+        self.actorRoleTitle = try container.decodeIfPresent(String.self, forKey: .actorRoleTitle)
+        self.interactiveOutcome = try container.decodeIfPresent(ConversationInteractiveOutcome.self, forKey: .interactiveOutcome)
+        self.taskRating = try container.decodeIfPresent(AgentTurnTaskRating.self, forKey: .taskRating)
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -161,6 +205,12 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
             try container.encode(hasActionablePlanArtifact, forKey: .hasActionablePlanArtifact)
         }
         try container.encodeIfPresent(compactionSummary, forKey: .compactionSummary)
+        if actorTag != .mainAgent {
+            try container.encode(actorTag, forKey: .actorTag)
+        }
+        try container.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
+        try container.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
+        try container.encodeIfPresent(taskRating, forKey: .taskRating)
     }
 
     /// Определяет, превышает ли промпт лимит для начального показа в сжатом виде.

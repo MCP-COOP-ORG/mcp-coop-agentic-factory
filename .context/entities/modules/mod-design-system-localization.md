@@ -5,7 +5,7 @@ title: "DesignSystem — Localization"
 summary: "Centralized bilingual EN/RU Localizable.xcstrings catalog, live BCP-47 LanguageManager, and typed AppStrings namespaces including domain error mappers."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-20"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -31,9 +31,11 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Terminal.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+WorkspaceAndSettingsDomain.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/DSRelativeTimeFormatter.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/LanguageManager.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ActivityLogAndErrorLocalizationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ChatDesignPrimitivesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/LanguageManagerAndDiagnosticsLocalizationTests.swift"
 relations: []
 ---

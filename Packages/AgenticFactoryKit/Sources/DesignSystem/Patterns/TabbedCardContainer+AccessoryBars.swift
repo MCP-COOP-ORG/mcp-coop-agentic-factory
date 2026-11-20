@@ -35,7 +35,7 @@ nonisolated package struct TabbedCardBarVisibility<ID: Hashable & Sendable>: Sen
     }
 }
 
-package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == EmptyView {
+package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == EmptyView, LeadingGutter == EmptyView {
     /// Автономный инициализатор без дополнительных панелей контролов.
     init(
         items: [TabbedCardItem<ID>],
@@ -85,7 +85,7 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
     }
 }
 
-package extension TabbedCardContainer where TopBar == EmptyView {
+package extension TabbedCardContainer where TopBar == EmptyView, LeadingGutter == EmptyView {
     /// Автономный инициализатор с нижней панелью контролов между внутренней рамкой и внешним бордером.
     init(
         items: [TabbedCardItem<ID>],

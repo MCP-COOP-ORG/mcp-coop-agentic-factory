@@ -22,6 +22,8 @@ relations:
     target: "[[flow-sidebar-catalog-and-project-settings]]"
   - type: "CONTAINS"
     target: "[[flow-trailing-sidebar-logs-changes-and-artifacts]]"
+  - type: "CONTAINS"
+    target: "[[flow-group-chat-timeline-and-undo]]"
   - type: "USES"
     target: "[[sys-engine]]"
   - type: "USES"
