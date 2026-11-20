@@ -5,7 +5,7 @@ title: "Feature Settings"
 summary: "Application preferences and modal editor suite covering appearance/locale, external IDEs, runtime/sandbox policies, LLM model chains, and MCP connectors."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-20"
 unit: "FeatureSettings"
 execution: "main-actor"
 visibility: "package"
@@ -19,7 +19,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/RuntimeSandboxSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/SettingsModalWidget.swift"
-test_files: []
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift"
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"

@@ -35,6 +35,19 @@ nonisolated package extension AppSymbols {
     // Оркестрация, граф контекста и телеметрия
     static let refresh = "arrow.clockwise"
     static let contextGraph = "point.3.connected.trianglepath.dotted"
+    static let lensArchitecture = "square.grid.3x3"
+    static let lensTokens = "chart.pie"
+    static let lensHealth = "waveform.path.ecg"
+    static let zoomIn = "plus.magnifyingglass"
+    static let zoomOut = "minus.magnifyingglass"
+    static let fitToScreen = "viewfinder"
+    static let localFocus = "scope"
+    static let exitFocus = "arrow.uturn.backward.circle"
+    static let openInObsidian = "arrow.up.right.square"
+    static let mention = "at"
+    static let astSymbol = "curlybraces"
+    static let techStack = "square.stack.3d.up"
+    static let filter = "line.3.horizontal.decrease"
     static let hook = "bolt.horizontal"
     static let telemetryChart = "chart.bar.xaxis"
     static let telemetryGauge = "gauge.with.dots.needle.67percent"
@@ -84,7 +97,10 @@ nonisolated package extension AppSymbols {
         thumbsUp, thumbsUpFill, thumbsDown, thumbsDownFill,
         newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
-        refresh, contextGraph, hook, telemetryChart, telemetryGauge,
+        refresh, contextGraph, lensArchitecture, lensTokens, lensHealth,
+        zoomIn, zoomOut, fitToScreen, localFocus, exitFocus,
+        openInObsidian, mention, astSymbol, techStack, filter,
+        hook, telemetryChart, telemetryGauge,
         arrowUp, arrowDown, readOnly, memoryChip, resetOverride,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,

@@ -27,6 +27,10 @@ package final class OrchestrationStore {
     package internal(set) var sessionOverriddenSlots: Set<AgentModelModuleKind>
     package internal(set) var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
     package internal(set) var liveActivity: PipelineLiveActivityState = .idle
+    package internal(set) var contextGraphLens: ContextGraphLensMode = .architecture
+    package internal(set) var contextGraphFilter: ContextGraphFilterCriteria = .default
+    package internal(set) var contextGraphLocalFocus: ContextGraphLocalFocus?
+    package internal(set) var contextGraphLiveActivity: ContextGraphLiveActivityState = .idle
     package private(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
@@ -96,6 +100,8 @@ package final class OrchestrationStore {
     package func clearActiveSession() {
         activeSessionID = nil
         liveActivity = .idle
+        contextGraphLocalFocus = nil
+        contextGraphLiveActivity = .idle
         applyOrchestrationSnapshot(.empty)
     }
 
@@ -121,6 +127,10 @@ package final class OrchestrationStore {
 
     package func loadOrchestration(for sessionID: UUID? = nil) async {
         let resolvedSessionID = sessionID ?? activeSessionID
+        if resolvedSessionID != activeSessionID {
+            contextGraphLocalFocus = nil
+            contextGraphLiveActivity = .idle
+        }
         activeSessionID = resolvedSessionID
         isLoading = true
         lastErrorMessage = nil

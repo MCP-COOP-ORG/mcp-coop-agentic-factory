@@ -13,13 +13,18 @@ package import PresentationState
 package final class RuntimeEventStreamBinder {
     private enum Tokens {
         static let hookPulseDuration: Duration = .milliseconds(1_200)
+        static let contextQueryPulseDuration: Duration = .milliseconds(1_500)
+        static let contextGraphRefreshDebounce: Duration = .milliseconds(600)
     }
 
     private let services: RuntimeServiceGraph
     private unowned let workbench: WorkbenchStateContainer
     private var eventStreamTask: Task<Void, Never>?
+    private var contextPulseStreamTask: Task<Void, Never>?
     private var sessionReloadTask: Task<Void, Never>?
     private var hookPulseResetTask: Task<Void, Never>?
+    private var contextPulseResetTasksByNodeID: [String: Task<Void, Never>] = [:]
+    private var contextGraphRefreshTask: Task<Void, Never>?
 
     package init(
         services: RuntimeServiceGraph,
@@ -82,16 +87,32 @@ package final class RuntimeEventStreamBinder {
                 await self.routeSessionEvent(event)
             }
         }
+
+        let pulseStream = services.eventBus.subscribeContextQueryPulses()
+        contextPulseStreamTask = Task { [weak self] in
+            for await pulse in pulseStream {
+                guard !Task.isCancelled, let self else { break }
+                self.handleContextQueryPulse(pulse)
+            }
+        }
     }
 
     /// Останавливает фоновое чтение потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
     package func stop() {
         eventStreamTask?.cancel()
         eventStreamTask = nil
+        contextPulseStreamTask?.cancel()
+        contextPulseStreamTask = nil
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
         hookPulseResetTask?.cancel()
         hookPulseResetTask = nil
+        contextGraphRefreshTask?.cancel()
+        contextGraphRefreshTask = nil
+        for task in contextPulseResetTasksByNodeID.values {
+            task.cancel()
+        }
+        contextPulseResetTasksByNodeID.removeAll()
         workbench.projects.onSessionSelected = nil
         services.browserSessionRegistry.onHostFactsUpdated = nil
         services.browserSessionRegistry.onArtifactProduced = nil
@@ -105,6 +126,12 @@ package final class RuntimeEventStreamBinder {
     package func handleSessionSelectionChanged(_ sessionID: UUID?) {
         services.profileStore.lastActiveSessionID = sessionID
         sessionReloadTask?.cancel()
+        contextGraphRefreshTask?.cancel()
+        contextGraphRefreshTask = nil
+        for task in contextPulseResetTasksByNodeID.values {
+            task.cancel()
+        }
+        contextPulseResetTasksByNodeID.removeAll()
 
         guard let sessionID else {
             sessionReloadTask = nil
@@ -206,6 +233,7 @@ package final class RuntimeEventStreamBinder {
                     workspaceRootPath: rootPath
                 )
             )
+            scheduleDebouncedContextGraphRefresh(for: event.sessionID)
         case let .hookExecuted(decision, _) where decision.shouldDisplayInChatTimeline:
             var activity = workbench.orchestration.liveActivity
             activity.activeHarnessCategories.insert(.hooks)
@@ -242,6 +270,31 @@ package final class RuntimeEventStreamBinder {
             var activity = self.workbench.orchestration.liveActivity
             activity.activeHarnessCategories.remove(.hooks)
             self.workbench.orchestration.applyLiveActivity(activity)
+        }
+    }
+
+    private func handleContextQueryPulse(_ pulse: ContextGraphQueryPulseEvent) {
+        guard workbench.projects.selectedSessionID == pulse.sessionID else { return }
+        workbench.orchestration.recordContextGraphNodeAccess(
+            nodeID: pulse.nodeID,
+            actorTag: pulse.actorTag
+        )
+        contextPulseResetTasksByNodeID[pulse.nodeID]?.cancel()
+        contextPulseResetTasksByNodeID[pulse.nodeID] = Task { [weak self] in
+            try? await Task.sleep(for: Tokens.contextQueryPulseDuration)
+            guard !Task.isCancelled, let self else { return }
+            self.workbench.orchestration.clearActiveContextGraphPulse(nodeID: pulse.nodeID)
+            self.contextPulseResetTasksByNodeID.removeValue(forKey: pulse.nodeID)
+        }
+    }
+
+    package func scheduleDebouncedContextGraphRefresh(for sessionID: UUID?) {
+        contextGraphRefreshTask?.cancel()
+        contextGraphRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: Tokens.contextGraphRefreshDebounce)
+            guard !Task.isCancelled, let self else { return }
+            guard self.workbench.projects.selectedSessionID == sessionID else { return }
+            await self.workbench.orchestration.refreshContextGraph()
         }
     }
 }

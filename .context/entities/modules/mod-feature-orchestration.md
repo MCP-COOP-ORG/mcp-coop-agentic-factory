@@ -2,7 +2,7 @@
 id: "mod:feature-orchestration"
 entityType: "Module"
 title: "Feature Orchestration"
-summary: "Inspector orchestration deck rendering cognitive pipeline stages, Context Graph v3.0 tree, harness/MCP status, and token telemetry."
+summary: "Autonomous orchestration deck routing Pipeline Mission Control, Context Graph Mission Map, harness/MCP status, and session token telemetry."
 layer: "Features"
 status: "active"
 updated_at: "2026-11-20"
@@ -11,24 +11,18 @@ execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["orchestration-deck", "context-inspector", "telemetry-ui"]
-source_files:
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessAndMCPWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/OrchestrationDeckWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineCognitiveModelsRowView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineMainOrchestratorCardView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineStageWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineSubagentInspectorPopoverView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineSubagentsGridView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryDashboardWidget.swift"
-test_files:
-  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift"
+tags: ["orchestration-deck", "context-mission-map", "telemetry-ui"]
+source_files: []
+test_files: []
 relations:
-  - type: "USES"
-    target: "[[mod-design-system]]"
-  - type: "USES"
-    target: "[[mod-presentation-state]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-orchestration-context]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-orchestration-harness]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-orchestration-pipeline]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-orchestration-telemetry]]"
   - type: "USES"
     target: "[[con-five-contour-kv-caching-and-telemetry]]"
   - type: "USES"
@@ -37,6 +31,8 @@ relations:
     target: "[[con-system-harness-and-subagent-squad]]"
   - type: "USES"
     target: "[[con-pipeline-mission-control]]"
+  - type: "USES"
+    target: "[[con-context-graph-mission-map]]"
 ---
 # Feature Orchestration
 
@@ -44,7 +40,7 @@ Autonomous `@MainActor` orchestration deck presenting the 3-tier Pipeline Missio
 
 ## 1. Architectural Role
 - Renders the fixed 3-tier `PipelineStageWidget` (`PipelineMainOrchestratorCardView`, scrollable 4-column `PipelineSubagentsGridView` with `Pin`/`Drag & Drop` and `PipelineSubagentInspectorPopoverView`, and `PipelineCognitiveModelsRowView`) over a transparent backdrop for `.pipeline`.
-- Renders `ContextGraphWidget` using `node.treeDepth` indentation, ontology badges (`INDEX`, `SYS`, `MOD`, `CON`, `FLOW`, `DEC`), module boundary chips, and validation status banners alongside live harness toggles, MCP connector health, and token-cache telemetry.
+- Renders `ContextGraphWidget` as an interactive Context Graph Mission Map with SIMD2 Barnes-Hut/Collide/Radial physics, 3 informational lenses, hover/click progressive disclosure, live `query_context` radar, and Obsidian deep links alongside harness toggles, MCP health, and token telemetry.
 
 ## 2. Hard Invariants & Boundaries
 - Never imports `Engine*` or `PlatformServices`; triggers refreshes, cascade stops, and session persistence exclusively through `OrchestrationStore` action ports bound in `mod-app-composition`.

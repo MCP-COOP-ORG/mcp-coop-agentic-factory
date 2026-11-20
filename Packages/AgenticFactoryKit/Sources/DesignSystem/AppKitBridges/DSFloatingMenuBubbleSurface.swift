@@ -3,7 +3,7 @@
 // BOUNDARIES: Чистый SwiftUI без AppKit и бизнес-моделей; использует только ThemePalette, LanguageManager и шкалы DesignSystem.
 // CONTEXT: Визуальная оболочка для DSFloatingMenuPanelBridge (DesignSystem/AppKitBridges).
 
-import SwiftUI
+package import SwiftUI
 
 nonisolated enum FloatingMenuPanelTokens {
     static let defaultPrimaryWidth: CGFloat = 310
@@ -99,5 +99,40 @@ struct FloatingMenuPanelSurface<Content: View>: View {
             .overlay(shape.stroke(theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha), lineWidth: DSStroke.subtle))
             .appAppearanceEnvironment(palette: theme, locale: locale)
             .environment(languageManager)
+    }
+}
+
+/// Переиспользуемая оболочка тултипа Liquid Glass с центрированным нижним хвостиком Безье (как у нативных поповеров macOS 26).
+package struct DSBubbleTooltipSurface<Content: View>: View {
+    @Environment(\.theme) private var theme
+
+    private let width: CGFloat
+    private let content: Content
+
+    package init(width: CGFloat, @ViewBuilder content: () -> Content) {
+        self.width = width
+        self.content = content()
+    }
+
+    package var body: some View {
+        let tailHeight = FloatingMenuPanelTokens.tailHeight
+        let centeredTailInset = max(0, (width - FloatingMenuPanelTokens.tailWidth) * 0.5)
+        let shape = FloatingMenuBubbleShape(
+            cornerRadius: FloatingMenuPanelTokens.cornerRadius,
+            tailWidth: FloatingMenuPanelTokens.tailWidth,
+            tailHeight: tailHeight,
+            tailLeadingInset: centeredTailInset
+        )
+        let tintOpacity = theme.colorScheme == .dark
+            ? FloatingMenuPanelTokens.darkGlassTintOpacity
+            : FloatingMenuPanelTokens.lightGlassTintOpacity
+
+        content
+            .padding(DSSpacing.md)
+            .frame(width: width, alignment: .leading)
+            .padding(.bottom, tailHeight)
+            .background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
+            .glassEffect(.regular.tint(theme.surfaceContent.opacity(tintOpacity)), in: shape)
+            .overlay(shape.stroke(theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha), lineWidth: DSStroke.subtle))
     }
 }

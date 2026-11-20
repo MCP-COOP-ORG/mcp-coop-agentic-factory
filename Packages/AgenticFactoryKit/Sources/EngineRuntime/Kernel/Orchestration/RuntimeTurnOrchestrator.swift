@@ -251,7 +251,12 @@ package final class RuntimeTurnOrchestrator: Sendable {
             permissionGate: permissionGate, egressProxyEndpointProvider: egressProxyEndpointProvider,
             tierRouter: tierRouter, routingContextProvider: routingContextProvider, shadowDryRunService: shadowDryRunService,
             onShadowDeltaStaged: onShadowDeltaStaged, onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
-            browserSessionRegistry: browserSessionRegistry, readCacheStore: kernel.readCacheStore
+            browserSessionRegistry: browserSessionRegistry, readCacheStore: kernel.readCacheStore,
+            onContextNodeQueried: { [eventBus = kernel.eventBus] sessionID, actorTag, nodeID in
+                eventBus.publishContextQueryPulse(
+                    ContextGraphQueryPulseEvent(sessionID: sessionID, actorTag: actorTag, nodeID: nodeID)
+                )
+            }
         )
 
         let estimatedPreTurnTokens = CacheAwareContextCompactor.estimateConversationTokens(

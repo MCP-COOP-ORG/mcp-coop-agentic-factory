@@ -1,20 +1,31 @@
 // ABOUTME: FeatureOrchestration/Context/ContextGraphWidget.swift
-// ROLE: Autonomous widget for inspecting the fractal .context/ v3.0 architectural spanning tree, module boundaries, relations, and validation status.
-// BOUNDARIES: Pure SwiftUI view reading OrchestrationStore; zero direct file I/O or AST scanning.
-// CONTEXT: .context/entities/modules/mod-feature-orchestration.md
+// ROLE: Корневой хост-композитор интерактивной карты контекста «Context Graph Mission Map».
+// BOUNDARIES: Чистый SwiftUI View поверх OrchestrationStore, SettingsStore и PromptComposerStore; без прямого файлового I/O.
+// CONTEXT: Объединяет канвас графа, верхний левый статус-оверлей, тултип наведения, поповер паспорта узла и правый нижний контроллер.
 
 import DesignSystem
 import Domain
 import PresentationState
 package import SwiftUI
 
-/// Displays the `.context/` v3.0 spanning tree, validator warnings, token budget, and node detail inspector.
+/// Отображает интерактивную карту `.context/` v3.0 в стиле Obsidian с прогрессивным раскрытием деталей.
 package struct ContextGraphWidget: View {
+    private enum Tokens {
+        static let untrackedPopoverWidth: CGFloat = 320
+        static let untrackedPopoverMaxHeight: CGFloat = 220
+    }
+
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
     @State private var selectedNodeID: String?
+    @State private var hoveredTarget: ContextGraphHoverTarget?
+    @State private var selectedNodeScreenPoint: CGPoint?
+    @State private var pinnedNodeIDs: Set<String> = []
+    @State private var cameraCommand: ContextGraphCameraCommand?
+    @State private var viewportSize: CGSize = .zero
+    @State private var isUntrackedPopoverPresented = false
 
     package init() {}
 
@@ -22,201 +33,225 @@ package struct ContextGraphWidget: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var selectedNode: ContextGraphNodeDescriptor? {
-        guard let graph = orchestrationStore.contextGraph else { return nil }
-        if let selectedNodeID, let matched = graph.nodesByID[selectedNodeID] {
-            return matched
-        }
-        return graph.rootIndexNode ?? graph.orderedNodes.first
-    }
-
     package var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DSSpacing.lg) {
-                headerRow
-
-                if let graph = orchestrationStore.contextGraph, !graph.isEmpty {
-                    if !graph.untrackedSwiftRelativePaths.isEmpty {
-                        DSBanner(
-                            tone: .warning,
-                            leadingSymbol: AppSymbols.statusWarning,
-                            title: AppStrings.Orchestration.contextSectionTitle(manager: languageManager),
-                            message: AppStrings.Orchestration.contextUntracked(
-                                graph.untrackedSwiftRelativePaths.count,
-                                manager: languageManager
-                            )
-                        )
+        let graph = orchestrationStore.contextGraph
+        if let graph, !graph.isEmpty {
+            let scene = orchestrationStore.projectedContextGraph
+            ZStack {
+                ContextGraphCanvasView(
+                    scene: scene,
+                    lens: orchestrationStore.contextGraphLens,
+                    selectedNodeID: $selectedNodeID,
+                    hoveredTarget: $hoveredTarget,
+                    selectedNodeScreenPoint: $selectedNodeScreenPoint,
+                    pinnedNodeIDs: $pinnedNodeIDs,
+                    cameraCommand: cameraCommand,
+                    onViewportSizeChange: { newSize in
+                        viewportSize = newSize
                     }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    VStack(spacing: DSSpacing.xxs) {
-                        ForEach(graph.orderedNodes) { node in
-                            nodeRow(node)
-                        }
-                    }
-
-                    if let node = selectedNode {
-                        nodeDetailCard(node)
-                    }
-                } else {
+                if scene.visibleNodes.isEmpty {
                     DSEmptyState(
-                        systemImage: AppSymbols.contextGraph,
-                        title: AppStrings.Orchestration.contextEmptyTitle(manager: languageManager),
-                        subtitle: AppStrings.Orchestration.contextEmptySubtitle(manager: languageManager),
-                        actionTitle: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
+                        systemImage: AppSymbols.filter,
+                        title: AppStrings.ContextGraph.filteredEmptyTitle(manager: languageManager),
+                        subtitle: AppStrings.ContextGraph.filteredEmptySubtitle(manager: languageManager),
+                        actionTitle: AppStrings.ContextGraph.filterReset(manager: languageManager),
                         onAction: {
-                            Task {
-                                await orchestrationStore.refreshContextGraph()
-                            }
+                            orchestrationStore.resetContextGraphFilters()
+                            orchestrationStore.exitContextGraphLocalFocus()
                         }
                     )
                 }
-            }
-            .padding(DSSpacing.lg)
-        }
-    }
 
-    private var headerRow: some View {
-        HStack(spacing: DSSpacing.sm) {
-            Text(AppStrings.Orchestration.contextSectionTitle(manager: languageManager))
-                .font(DSTypography.sectionTitle)
-                .foregroundStyle(theme.textPrimary)
+                topLeftOverlay(scene: scene, graph: graph)
 
-            if let graph = orchestrationStore.contextGraph, !graph.isEmpty {
-                DSBadge(
-                    text: AppStrings.Orchestration.contextTokens(
-                        graph.totalMarkdownTokens,
-                        manager: languageManager
-                    ),
-                    tone: .info,
-                    isMonospaced: true
-                )
-            }
-
-            Spacer()
-
-            DSButton(
-                title: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
-                leadingSymbol: AppSymbols.refresh,
-                variant: .secondary,
-                size: .compact,
-                isLoading: orchestrationStore.isLoading,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextRefreshButton
-            ) {
-                Task {
-                    await orchestrationStore.refreshContextGraph()
+                if selectedNodeID == nil,
+                   let hoveredTarget,
+                   let hoveredNode = scene.visibleNodes.first(where: { $0.id == hoveredTarget.nodeID }) {
+                    ContextGraphHoverTooltipView(
+                        node: hoveredNode.node,
+                        targetScreenPoint: hoveredTarget.screenPoint,
+                        nodeRadius: hoveredTarget.nodeRadius,
+                        viewportSize: viewportSize
+                    )
                 }
-            }
-        }
-    }
 
-    private func nodeRow(_ node: ContextGraphNodeDescriptor) -> some View {
-        let tone: DSTone = switch node.worstValidationStatus {
-        case .error: .danger
-        case .warning: .warning
-        case nil: .neutral
-        }
+                if let selectedNodeID,
+                   let projectedSelected = scene.visibleNodes.first(where: { $0.id == selectedNodeID }) {
+                    let anchor = selectedNodeScreenPoint ?? CGPoint(x: viewportSize.width * 0.5, y: viewportSize.height * 0.5)
+                    let nodeRadius = ContextGraphCanvasRenderer.nodeRadius(for: projectedSelected)
+                    let anchorRect = CGRect(
+                        x: anchor.x - nodeRadius,
+                        y: anchor.y - nodeRadius,
+                        width: nodeRadius * 2,
+                        height: nodeRadius * 2
+                    )
+                    let isPopoverPresented = Binding<Bool>(
+                        get: { self.selectedNodeID != nil },
+                        set: { isPresented in
+                            if !isPresented {
+                                self.selectedNodeID = nil
+                                self.selectedNodeScreenPoint = nil
+                            }
+                        }
+                    )
+                    Color.clear
+                        .allowsHitTesting(false)
+                        .popover(
+                            isPresented: isPopoverPresented,
+                            attachmentAnchor: .rect(.rect(anchorRect)),
+                            arrowEdge: .top
+                        ) {
+                            ContextGraphNodePopoverView(
+                                projectedNode: projectedSelected,
+                                techStack: graph.techStack,
+                                hitCount: orchestrationStore.contextGraphLiveActivity.visitedNodeHitCounts[selectedNodeID, default: 0],
+                                isPinned: pinnedNodeIDs.contains(selectedNodeID),
+                                onTogglePin: {
+                                    self.cameraCommand = ContextGraphCameraCommand(action: .togglePin(selectedNodeID))
+                                },
+                                onSelectRelationTarget: { targetID in
+                                    self.selectedNodeID = targetID
+                                    self.cameraCommand = ContextGraphCameraCommand(action: .flyToNode(targetID))
+                                },
+                                onDismiss: {
+                                    self.selectedNodeID = nil
+                                    self.selectedNodeScreenPoint = nil
+                                }
+                            )
+                        }
+                }
 
-        return DSTreeRow(
-            title: node.title,
-            subtitle: AppStrings.Orchestration.contextTokens(node.markdownTokens, manager: languageManager),
-            systemImage: AppSymbols.document,
-            indentLevel: node.treeDepth,
-            isSelected: selectedNode?.id == node.id,
-            badgeText: node.kind.codeBadge,
-            tone: tone,
-            accessibilityID: AppAccessibilityIDs.Orchestration.contextNodeRow(node.id),
-            onSelect: {
-                selectedNodeID = node.id
-            }
-        )
-    }
-
-    private func boundaryChips(for boundary: ContextModuleBoundaryPassport) -> [String] {
-        [boundary.unit, boundary.execution, boundary.visibility]
-            .filter { !$0.isEmpty } + boundary.constraints
-    }
-
-    private func nodeDetailCard(_ node: ContextGraphNodeDescriptor) -> some View {
-        DSSurfaceCard {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                HStack(spacing: DSSpacing.sm) {
-                    DSBadge(text: node.kind.codeBadge, tone: .accent, isMonospaced: true)
-                    Text(node.title)
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
+                VStack {
                     Spacer()
-                    if !node.validationIssues.isEmpty {
-                        DSBadge(
-                            text: AppStrings.Orchestration.contextIssues(
-                                node.validationIssues.count,
-                                manager: languageManager
-                            ),
-                            tone: node.worstValidationStatus == .error ? .danger : .warning
-                        )
-                    }
-                }
-
-                Text(node.relativeDisplayPath)
-                    .font(DSTypography.monoCaption)
-                    .foregroundStyle(theme.textMuted)
-
-                if let boundary = node.boundary, !boundary.isEmpty {
-                    let chips = boundaryChips(for: boundary)
-                    if !chips.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: DSSpacing.xs) {
-                                ForEach(chips, id: \.self) { chip in
-                                    DSChip(text: chip, tone: .accent)
-                                }
-                            }
+                    HStack {
+                        Spacer()
+                        ContextGraphBottomControlBarView { action in
+                            cameraCommand = ContextGraphCameraCommand(action: action)
                         }
                     }
                 }
-
-                if !node.summaryText.isEmpty {
-                    Text(node.summaryText)
-                        .font(DSTypography.body)
-                        .foregroundStyle(theme.textSecondary)
-                }
-
-                if !node.tags.isEmpty {
-                    VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                        Text(AppStrings.Orchestration.contextTagsHeader(manager: languageManager))
-                            .font(DSTypography.captionMedium)
-                            .foregroundStyle(theme.textPrimary)
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: DSSpacing.xs) {
-                                ForEach(node.tags, id: \.self) { tag in
-                                    DSChip(text: tag, tone: .neutral)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if !node.relations.isEmpty {
-                    VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                        Text(AppStrings.Orchestration.contextRelationsHeader(manager: languageManager))
-                            .font(DSTypography.captionMedium)
-                            .foregroundStyle(theme.textPrimary)
-
-                        ForEach(node.relations, id: \.formattedTooltipLine) { edge in
-                            HStack(spacing: DSSpacing.xs) {
-                                DSBadge(
-                                    text: edge.kind.rawValue,
-                                    tone: edge.isBroken ? .danger : .info,
-                                    isMonospaced: true
-                                )
-                                Text(edge.rawTarget)
-                                    .font(DSTypography.monoCaption)
-                                    .foregroundStyle(edge.isBroken ? theme.statusError : theme.textSecondary)
-                            }
-                        }
-                    }
+                .padding(DSSpacing.lg)
+            }
+            .onChange(of: scene.visibleNodes.map(\.id)) { _, visibleIDs in
+                if let selectedNodeID, !visibleIDs.contains(selectedNodeID) {
+                    self.selectedNodeID = nil
+                    self.selectedNodeScreenPoint = nil
                 }
             }
+        } else {
+            DSEmptyState(
+                systemImage: AppSymbols.contextGraph,
+                title: AppStrings.Orchestration.contextEmptyTitle(manager: languageManager),
+                subtitle: AppStrings.Orchestration.contextEmptySubtitle(manager: languageManager),
+                actionTitle: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
+                onAction: {
+                    Task {
+                        await orchestrationStore.refreshContextGraph()
+                    }
+                }
+            )
         }
-        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextDetailCard)
     }
+
+    // MARK: - Верхний левый статус-оверлей
+
+    private func topLeftOverlay(
+        scene: ContextGraphProjectedScene,
+        graph: ContextGraphSnapshot
+    ) -> some View {
+        VStack {
+            HStack(spacing: DSSpacing.xs) {
+                if let focus = orchestrationStore.contextGraphLocalFocus {
+                    let centerTitle = graph.nodesByID[focus.centerNodeID]?.title ?? focus.centerNodeID
+                    DSChip(
+                        text: AppStrings.ContextGraph.exitFocus(
+                            centerTitle,
+                            hops: focus.hops,
+                            manager: languageManager
+                        ),
+                        systemImage: AppSymbols.exitFocus,
+                        tone: .accent,
+                        accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphExitFocusButton,
+                        onTap: {
+                            orchestrationStore.exitContextGraphLocalFocus()
+                        }
+                    )
+                }
+
+                if scene.untrackedFileCount > 0 {
+                    DSChip(
+                        text: AppStrings.Orchestration.contextUntracked(
+                            scene.untrackedFileCount,
+                            manager: languageManager
+                        ),
+                        systemImage: AppSymbols.statusWarning,
+                        tone: .warning,
+                        onTap: {
+                            isUntrackedPopoverPresented.toggle()
+                        }
+                    )
+                    .popover(isPresented: $isUntrackedPopoverPresented, arrowEdge: .bottom) {
+                        untrackedFilesPopover(paths: graph.untrackedSwiftRelativePaths)
+                    }
+                }
+
+                if orchestrationStore.contextGraphLens == .tokens {
+                    DSBadge(
+                        text: AppStrings.ContextGraph.tokenBudget(
+                            turnZero: scene.turnZeroTokenBudget,
+                            total: scene.totalTokenBudget,
+                            manager: languageManager
+                        ),
+                        tone: .info,
+                        isMonospaced: true
+                    )
+                }
+
+                Spacer()
+            }
+            Spacer()
+        }
+        .padding(DSSpacing.lg)
+    }
+
+    private func untrackedFilesPopover(paths: [String]) -> some View {
+        DSPopoverContainer(width: Tokens.untrackedPopoverWidth, surface: .nativeGlass) {
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                Text(AppStrings.ContextGraph.untrackedPopoverTitle(paths.count, manager: languageManager))
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                        ForEach(paths, id: \.self) { path in
+                            Text(path)
+                                .font(DSTypography.monoCaption)
+                                .foregroundStyle(theme.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(path)
+                        }
+                    }
+                }
+                .frame(maxHeight: Tokens.untrackedPopoverMaxHeight)
+            }
+        }
+    }
+}
+
+#Preview("Context Graph Mission Map") {
+    let orchestrationStore = OrchestrationStore.previewMock()
+    let settingsStore = SettingsStore.previewMock()
+    let composerStore = PromptComposerStore.previewMock()
+
+    ContextGraphWidget()
+        .frame(width: 820, height: 560)
+        .environment(orchestrationStore)
+        .environment(settingsStore)
+        .environment(composerStore)
+        .environment(LanguageManager.shared)
+        .appAppearanceEnvironment(palette: .light, locale: .current)
 }

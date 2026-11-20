@@ -144,6 +144,7 @@ package struct OrchestrationActionPort {
     package var resetSlotToGlobalDefault: ResetSlotHandler
     package var saveSubagentGridSnapshot: SaveSubagentGridHandler
     package var stopMainAgentCascade: @MainActor (_ sessionID: UUID?) async throws -> Void
+    package var openContextNodeInObsidian: @MainActor (_ canonicalFilePath: String) -> Void
 
     package init(
         loadOrchestration: @escaping @MainActor (_ sessionID: UUID?) async throws -> OrchestrationSnapshot = { _ in
@@ -171,7 +172,8 @@ package struct OrchestrationActionPort {
         setSlotModelChain: @escaping SetSlotModelChainHandler = { _, _, _, _ in },
         resetSlotToGlobalDefault: @escaping ResetSlotHandler = { _, _, _ in },
         saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
-        stopMainAgentCascade: @escaping @MainActor (_ sessionID: UUID?) async throws -> Void = { _ in }
+        stopMainAgentCascade: @escaping @MainActor (_ sessionID: UUID?) async throws -> Void = { _ in },
+        openContextNodeInObsidian: @escaping @MainActor (_ canonicalFilePath: String) -> Void = { _ in }
     ) {
         self.loadOrchestration = loadOrchestration
         self.assignModelToSlot = assignModelToSlot
@@ -187,6 +189,7 @@ package struct OrchestrationActionPort {
         self.resetSlotToGlobalDefault = resetSlotToGlobalDefault
         self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
         self.stopMainAgentCascade = stopMainAgentCascade
+        self.openContextNodeInObsidian = openContextNodeInObsidian
     }
 
     package static let noop = Self()

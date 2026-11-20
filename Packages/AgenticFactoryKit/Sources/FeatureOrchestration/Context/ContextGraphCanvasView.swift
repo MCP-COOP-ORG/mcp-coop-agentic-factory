@@ -1,0 +1,355 @@
+// ABOUTME: FeatureOrchestration/Context/ContextGraphCanvasView.swift
+// ROLE: Интерактивный канвас карты контекста с жестами pan/zoom/drag, плавным Fly-to-Node, дебаунсом наведения и связкой с ContextGraphLayoutEngine.
+// BOUNDARIES: Чистый SwiftUI View поверх ContextGraphLayoutEngine и ContextGraphCanvasRenderer без импортов Engine*.
+// CONTEXT: Основной интерактивный слой ContextGraphWidget, управляющий камерой, hit-testing и постоянным Pin узлов.
+
+internal import AppKit
+import DesignSystem
+import Domain
+package import SwiftUI
+
+/// Команда программного управления камерой и закреплением узлов канваса.
+enum ContextGraphCameraAction: Equatable {
+    case zoomIn
+    case zoomOut
+    case fitToScreen
+    case flyToNode(String)
+    case togglePin(String)
+}
+
+/// Запрос команды камеры с уникальным токеном для реакции через `.onChange`.
+struct ContextGraphCameraCommand: Equatable {
+    let id: UUID
+    let action: ContextGraphCameraAction
+
+    init(action: ContextGraphCameraAction) {
+        self.id = UUID()
+        self.action = action
+    }
+}
+
+/// Данные наведения на узел с экранными координатами для тултипа.
+struct ContextGraphHoverTarget: Equatable {
+    let nodeID: String
+    let screenPoint: CGPoint
+    let nodeRadius: CGFloat
+}
+
+// MARK: - SwiftUI Канвас карты контекста
+
+struct ContextGraphCanvasView: View {
+    private enum Tokens {
+        static let minZoom: CGFloat = 0.22
+        static let maxZoom: CGFloat = 3.2
+        static let zoomStepMultiplier: CGFloat = 1.28
+        static let flyToMinZoom: CGFloat = 1.05
+        static let fitPadding: CGFloat = 56
+        static let hitTestPadding: CGFloat = 7.0
+        static let dragActivationThreshold: CGFloat = 6.0
+        static let dragMinimumDistance: CGFloat = 3.0
+        static let hoverDebounceNanoseconds: UInt64 = 200_000_000
+    }
+
+    @Environment(\.theme) private var theme
+
+    let scene: ContextGraphProjectedScene
+    let lens: ContextGraphLensMode
+    @Binding var selectedNodeID: String?
+    @Binding var hoveredTarget: ContextGraphHoverTarget?
+    @Binding var selectedNodeScreenPoint: CGPoint?
+    @Binding var pinnedNodeIDs: Set<String>
+    let cameraCommand: ContextGraphCameraCommand?
+    let onViewportSizeChange: (CGSize) -> Void
+
+    @State private var layout = ContextGraphLayoutEngine()
+    @State private var zoom: CGFloat = 1.0
+    @State private var gestureBaseZoom: CGFloat = 1.0
+    @State private var panOffset: CGSize = .zero
+    @State private var gestureBasePan: CGSize = .zero
+    @State private var draggedNodeID: String?
+    @State private var viewportSize: CGSize = .zero
+    @State private var hoverDebounceTask: Task<Void, Never>?
+    @State private var isShowingPointerCursor = false
+
+    init(
+        scene: ContextGraphProjectedScene,
+        lens: ContextGraphLensMode,
+        selectedNodeID: Binding<String?>,
+        hoveredTarget: Binding<ContextGraphHoverTarget?>,
+        selectedNodeScreenPoint: Binding<CGPoint?>,
+        pinnedNodeIDs: Binding<Set<String>>,
+        cameraCommand: ContextGraphCameraCommand?,
+        onViewportSizeChange: @escaping (CGSize) -> Void
+    ) {
+        self.scene = scene
+        self.lens = lens
+        self._selectedNodeID = selectedNodeID
+        self._hoveredTarget = hoveredTarget
+        self._selectedNodeScreenPoint = selectedNodeScreenPoint
+        self._pinnedNodeIDs = pinnedNodeIDs
+        self.cameraCommand = cameraCommand
+        self.onViewportSizeChange = onViewportSizeChange
+    }
+
+    package var body: some View {
+        let activeFocusID = selectedNodeID ?? hoveredTarget?.nodeID
+        let activeNeighbors = activeFocusID.map { scene.highlightedNeighborIDs(for: $0) } ?? []
+        let renderer = ContextGraphCanvasRenderer(
+            scene: scene,
+            lens: lens,
+            theme: theme,
+            positions: layout.positions,
+            pinnedNodeIDs: layout.pinnedNodeIDs,
+            zoom: zoom,
+            panOffset: panOffset
+        )
+
+        Canvas { context, size in
+            renderer.render(
+                in: &context,
+                size: size,
+                activeFocusID: activeFocusID,
+                activeNeighbors: activeNeighbors
+            )
+        }
+        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphCanvas)
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            viewportSize = newSize
+            onViewportSizeChange(newSize)
+            updateSelectedScreenPoint()
+        }
+        .onAppear {
+            layout.sync(scene: scene)
+            pinnedNodeIDs = layout.pinnedNodeIDs
+        }
+        .onDisappear {
+            layout.stop()
+            hoverDebounceTask?.cancel()
+            updatePointerCursor(isHoveringNode: false)
+        }
+        .onChange(of: scene) { _, newScene in
+            layout.sync(scene: newScene)
+            pinnedNodeIDs = layout.pinnedNodeIDs
+            updateSelectedScreenPoint()
+        }
+        .onChange(of: selectedNodeID) { _, _ in
+            if selectedNodeID != nil {
+                hoveredTarget = nil
+            }
+            updateSelectedScreenPoint()
+        }
+        .onChange(of: cameraCommand) { _, command in
+            guard let command else { return }
+            applyCameraCommand(command.action)
+        }
+        .onContinuousHover { phase in
+            handleHover(phase)
+        }
+        .gesture(dragOrPanGesture)
+        .gesture(magnificationGesture)
+        .onTapGesture { location in
+            if let hit = hitTestNode(at: location) {
+                selectedNodeID = hit.node.id
+                hoveredTarget = nil
+                updateSelectedScreenPoint()
+            } else {
+                selectedNodeID = nil
+                selectedNodeScreenPoint = nil
+            }
+        }
+    }
+
+    // MARK: - Жесты и камера
+
+    private var dragOrPanGesture: some Gesture {
+        DragGesture(minimumDistance: Tokens.dragMinimumDistance)
+            .onChanged { value in
+                if let draggingID = draggedNodeID {
+                    layout.updateDrag(nodeID: draggingID, to: screenToWorld(value.location, in: viewportSize))
+                    updateSelectedScreenPoint()
+                    return
+                }
+                if value.translation.width == 0 && value.translation.height == 0 { return }
+                if abs(value.translation.width) < Tokens.dragActivationThreshold,
+                   abs(value.translation.height) < Tokens.dragActivationThreshold,
+                   let hit = hitTestNode(at: value.startLocation) {
+                    draggedNodeID = hit.node.id
+                    hoveredTarget = nil
+                    layout.beginDrag(nodeID: hit.node.id, to: screenToWorld(value.location, in: viewportSize))
+                    return
+                }
+                panOffset = CGSize(
+                    width: gestureBasePan.width + value.translation.width,
+                    height: gestureBasePan.height + value.translation.height
+                )
+                updateSelectedScreenPoint()
+            }
+            .onEnded { _ in
+                if draggedNodeID != nil {
+                    draggedNodeID = nil
+                    layout.endDrag()
+                } else {
+                    gestureBasePan = panOffset
+                }
+                updateSelectedScreenPoint()
+            }
+    }
+
+    private var magnificationGesture: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                zoom = clampedZoom(gestureBaseZoom * value.magnification)
+                updateSelectedScreenPoint()
+            }
+            .onEnded { _ in
+                gestureBaseZoom = zoom
+                updateSelectedScreenPoint()
+            }
+    }
+
+    private func handleHover(_ phase: HoverPhase) {
+        hoverDebounceTask?.cancel()
+        switch phase {
+        case .ended:
+            hoveredTarget = nil
+            updatePointerCursor(isHoveringNode: false)
+        case .active(let location):
+            let hit = hitTestNode(at: location)
+            updatePointerCursor(isHoveringNode: hit != nil && draggedNodeID == nil)
+
+            guard selectedNodeID == nil,
+                  draggedNodeID == nil,
+                  let hit,
+                  let worldPos = layout.positions[hit.node.id] else {
+                hoveredTarget = nil
+                return
+            }
+            let screenPos = worldToScreen(worldPos, in: viewportSize)
+            let radius = ContextGraphCanvasRenderer.nodeRadius(for: hit)
+            hoverDebounceTask = Task {
+                try? await Task.sleep(nanoseconds: Tokens.hoverDebounceNanoseconds)
+                guard !Task.isCancelled else { return }
+                hoveredTarget = ContextGraphHoverTarget(
+                    nodeID: hit.node.id,
+                    screenPoint: screenPos,
+                    nodeRadius: radius
+                )
+            }
+        }
+    }
+
+    private func updatePointerCursor(isHoveringNode: Bool) {
+        guard isHoveringNode != isShowingPointerCursor else { return }
+        isShowingPointerCursor = isHoveringNode
+        if isHoveringNode {
+            NSCursor.pointingHand.push()
+        } else {
+            NSCursor.pop()
+        }
+    }
+
+    private func applyCameraCommand(_ action: ContextGraphCameraAction) {
+        switch action {
+        case .togglePin(let nodeID):
+            layout.togglePin(nodeID: nodeID)
+            pinnedNodeIDs = layout.pinnedNodeIDs
+            return
+        case .zoomIn, .zoomOut, .fitToScreen, .flyToNode:
+            break
+        }
+
+        withAnimation(DSAnimation.panelSpring) {
+            switch action {
+            case .zoomIn:
+                zoom = clampedZoom(zoom * Tokens.zoomStepMultiplier)
+                gestureBaseZoom = zoom
+            case .zoomOut:
+                zoom = clampedZoom(zoom / Tokens.zoomStepMultiplier)
+                gestureBaseZoom = zoom
+            case .fitToScreen:
+                fitGraphToViewport()
+            case .flyToNode(let nodeID):
+                flyCamera(to: nodeID)
+            case .togglePin:
+                break
+            }
+        }
+        updateSelectedScreenPoint()
+    }
+
+    private func fitGraphToViewport() {
+        guard viewportSize.width > 0,
+              viewportSize.height > 0,
+              let bounds = layout.boundingRect(padding: Tokens.fitPadding) else {
+            zoom = 1.0
+            panOffset = .zero
+            gestureBaseZoom = 1.0
+            gestureBasePan = .zero
+            return
+        }
+        let scaleX = viewportSize.width / bounds.width
+        let scaleY = viewportSize.height / bounds.height
+        let fittedZoom = clampedZoom(min(scaleX, scaleY))
+        zoom = fittedZoom
+        gestureBaseZoom = fittedZoom
+        panOffset = CGSize(
+            width: -bounds.midX * fittedZoom,
+            height: -bounds.midY * fittedZoom
+        )
+        gestureBasePan = panOffset
+    }
+
+    private func flyCamera(to nodeID: String) {
+        guard let worldPos = layout.positions[nodeID] else { return }
+        let targetZoom = clampedZoom(max(zoom, Tokens.flyToMinZoom))
+        zoom = targetZoom
+        gestureBaseZoom = targetZoom
+        panOffset = CGSize(
+            width: -worldPos.x * targetZoom,
+            height: -worldPos.y * targetZoom
+        )
+        gestureBasePan = panOffset
+    }
+
+    // MARK: - Координаты и hit-testing
+
+    private func worldToScreen(_ world: CGPoint, in size: CGSize) -> CGPoint {
+        CGPoint(
+            x: size.width * 0.5 + panOffset.width + world.x * zoom,
+            y: size.height * 0.5 + panOffset.height + world.y * zoom
+        )
+    }
+
+    private func screenToWorld(_ screen: CGPoint, in size: CGSize) -> CGPoint {
+        CGPoint(
+            x: (screen.x - size.width * 0.5 - panOffset.width) / zoom,
+            y: (screen.y - size.height * 0.5 - panOffset.height) / zoom
+        )
+    }
+
+    private func hitTestNode(at screenPoint: CGPoint) -> ContextGraphProjectedNode? {
+        for projected in scene.visibleNodes.reversed() {
+            guard let worldPos = layout.positions[projected.id] else { continue }
+            let nodeScreen = worldToScreen(worldPos, in: viewportSize)
+            let radius = ContextGraphCanvasRenderer.nodeRadius(for: projected) + Tokens.hitTestPadding
+            if hypot(screenPoint.x - nodeScreen.x, screenPoint.y - nodeScreen.y) <= radius {
+                return projected
+            }
+        }
+        return nil
+    }
+
+    private func updateSelectedScreenPoint() {
+        guard let selectedNodeID, let worldPos = layout.positions[selectedNodeID] else {
+            selectedNodeScreenPoint = nil
+            return
+        }
+        selectedNodeScreenPoint = worldToScreen(worldPos, in: viewportSize)
+    }
+
+    private func clampedZoom(_ value: CGFloat) -> CGFloat {
+        min(Tokens.maxZoom, max(Tokens.minZoom, value))
+    }
+}

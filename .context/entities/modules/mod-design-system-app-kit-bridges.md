@@ -5,7 +5,7 @@ title: "DesignSystem — App Kit Bridges"
 summary: "Encapsulated AppKit interaction bridges providing cursor hover styling and non-activating floating NSPanel menu/submenu hosts."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-20"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -25,7 +25,7 @@ Encapsulated AppKit interaction bridges providing cursor hover styling and non-a
 
 ## 1. Architectural Role
 - Provides `pointingHandCursor()` and `dsFloatingMenuPanel(...)` view modifiers for interactive controls and non-activating primary/submenu floating panels.
-- Isolates AppKit windowing (`NSPanel`, per-slot `FloatingMenuPanelSlot` lifecycle, `.scrollWheel` pass-through blocking, screen-bounds clamping, smooth `NSAnimationContext` fade/morph) and macOS 26 Liquid Glass `DSFloatingMenuBubbleSurface` away from feature widgets without business-model coupling.
+- Isolates AppKit windowing (`NSPanel`, per-slot `FloatingMenuPanelSlot` lifecycle, `.scrollWheel` pass-through blocking, screen-bounds clamping, smooth `NSAnimationContext` fade/morph) and macOS 26 Liquid Glass `DSFloatingMenuBubbleSurface` / `DSBubbleTooltipSurface` away from feature widgets without business-model coupling.
 
 ## 2. Hard Invariants & Boundaries
 - Exposes pure SwiftUI view-modifier APIs via `internal import AppKit` strictly inside `DSFloatingMenuPanelBridge`; never leaks AppKit types or `AnyView` across module boundaries.

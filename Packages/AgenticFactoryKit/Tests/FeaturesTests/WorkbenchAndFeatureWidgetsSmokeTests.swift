@@ -157,6 +157,21 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         renderInHost(PipelineStageWidget(), state: stateForty, palette: .warmGraphite)
     }
 
+    @Test("ContextGraphWidget рендерит empty state и заполненный граф во всех 3 линзах и темах")
+    func contextGraphWidgetEmptyAndPopulatedRendering() {
+        let emptyState = WorkbenchStateContainer()
+        emptyState.orchestration.applyOrchestrationSnapshot(.empty)
+        renderInHost(ContextGraphWidget(), state: emptyState, palette: .light)
+        renderInHost(ContextGraphWidget(), state: emptyState, palette: .warmGraphite)
+
+        let populatedState = WorkbenchStateContainer.previewMock()
+        for lens in ContextGraphLensMode.allCases {
+            populatedState.orchestration.setContextGraphLens(lens)
+            renderInHost(ContextGraphWidget(), state: populatedState, palette: .light)
+            renderInHost(ContextGraphWidget(), state: populatedState, palette: .warmGraphite)
+        }
+    }
+
     private func renderInHost(
         _ view: some View,
         state: WorkbenchStateContainer,

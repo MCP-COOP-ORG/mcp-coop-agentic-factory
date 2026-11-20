@@ -24,7 +24,28 @@ package enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
     ) -> OrchestrationActionPort {
-        OrchestrationActionPort(
+        let openContextNodeInObsidian: @MainActor (String) -> Void = { canonicalFilePath in
+            services.workspaceSystem.openInObsidianOrFinder(canonicalFilePath: canonicalFilePath)
+        }
+        let deleteMCPServer: @MainActor (UUID?, String) async throws -> Void = { sessionID, serverID in
+            let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
+            let scanned = coordinator.workbench?.orchestration.harnessCatalog
+                ?? services.harnessScanner.scanHarness(
+                    workspaceAuthority: authority,
+                    homeDirectoryURL: services.homeDirectoryURL
+                )
+            if let entity = scanned.items.first(where: {
+                $0.kind == .mcpServer && ($0.id == serverID || $0.title == serverID)
+            }) {
+                _ = try await services.mcpManagementService.deleteServerConfiguration(
+                    entity,
+                    workspaceAuthority: authority
+                )
+            } else {
+                _ = await services.mcpManagementService.disconnectServer(serverID: serverID)
+            }
+        }
+        return OrchestrationActionPort(
             loadOrchestration: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
                 let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .mainAgent
@@ -125,24 +146,7 @@ package enum LiveOrchestrationAndInspectorPorts {
                 }
                 throw LiveCompositionError.mcpServerSnapshotMissing(draft.serverKey)
             },
-            deleteMCPServer: { sessionID, serverID in
-                let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-                let scanned = coordinator.workbench?.orchestration.harnessCatalog
-                    ?? services.harnessScanner.scanHarness(
-                        workspaceAuthority: authority,
-                        homeDirectoryURL: services.homeDirectoryURL
-                    )
-                if let entity = scanned.items.first(where: {
-                    $0.kind == .mcpServer && ($0.id == serverID || $0.title == serverID)
-                }) {
-                    _ = try await services.mcpManagementService.deleteServerConfiguration(
-                        entity,
-                        workspaceAuthority: authority
-                    )
-                } else {
-                    _ = await services.mcpManagementService.disconnectServer(serverID: serverID)
-                }
-            },
+            deleteMCPServer: deleteMCPServer,
             saveMCPSecret: { serverID, envKey, secretValue in
                 try services.mcpKeychainStore.saveServerSecret(secretValue, serverID: serverID, keyName: envKey)
             },
@@ -189,7 +193,8 @@ package enum LiveOrchestrationAndInspectorPorts {
             stopMainAgentCascade: { sessionID in
                 guard let sessionID else { return }
                 await services.turnOrchestrator.stopAgent(sessionID: sessionID, actorTag: .mainAgent)
-            }
+            },
+            openContextNodeInObsidian: openContextNodeInObsidian
         )
     }
 
@@ -218,6 +223,9 @@ package enum LiveOrchestrationAndInspectorPorts {
                     authority: authority,
                     kernel: services.kernel
                 )
+                Task { @MainActor in
+                    await coordinator.workbench?.orchestration.refreshContextGraph()
+                }
                 return await buildSourceControlSnapshot(services: services, authority: authority)
             },
             revertAllChanges: { sessionID in
@@ -233,6 +241,9 @@ package enum LiveOrchestrationAndInspectorPorts {
                     authority: authority,
                     kernel: services.kernel
                 )
+                Task { @MainActor in
+                    await coordinator.workbench?.orchestration.refreshContextGraph()
+                }
                 return await buildSourceControlSnapshot(services: services, authority: authority)
             },
             switchIsolationMode: { sessionID, mode in

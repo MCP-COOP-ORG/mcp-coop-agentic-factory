@@ -28,6 +28,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserHandoffModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ChatAnchorRailModel.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ComposerTriggerScanner.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ContextGraphMissionMapModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ContextGraphProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationContentParser.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationStepModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/InfoTileAccessories.swift"

@@ -26,6 +26,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchRootView.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/AppCompositionIntegrationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ContextGraphMissionMapIntegrationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/EgressDomainAuthorizationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/HeaderBreadcrumbsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModalHostAndShowcaseTests.swift"

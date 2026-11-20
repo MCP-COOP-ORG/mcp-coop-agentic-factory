@@ -194,6 +194,23 @@ package extension ThemePalette {
     func tone(for category: AtMentionCategoryKind) -> DSTone {
         tone(for: category.defaultBadge)
     }
+
+    /// Преобразует тип сущности графа контекста в семантический тон `DSTone`.
+    func tone(for kind: ContextEntityKind) -> DSTone {
+        switch kind {
+        case .index: .accent
+        case .system: .violet
+        case .module: .info
+        case .contract: .teal
+        case .workflow: .success
+        case .decision: .warning
+        }
+    }
+
+    /// Возвращает цвет узла графа контекста в текущей палитре темы.
+    func color(for kind: ContextEntityKind) -> Color {
+        foregroundColor(for: tone(for: kind))
+    }
 }
 
 package extension Color {

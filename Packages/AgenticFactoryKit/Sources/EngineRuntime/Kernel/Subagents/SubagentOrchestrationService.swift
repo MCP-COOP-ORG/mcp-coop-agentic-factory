@@ -231,7 +231,12 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
             egressProxyEndpointProvider: egressProxyEndpointProvider,
             browserSessionRegistry: browserSessionRegistry,
             allowedToolKinds: Set(roleSpec.allowedToolKinds),
-            readCacheStore: kernel.readCacheStore
+            readCacheStore: kernel.readCacheStore,
+            onContextNodeQueried: { [eventBus = kernel.eventBus] sessionID, actorTag, nodeID in
+                eventBus.publishContextQueryPulse(
+                    ContextGraphQueryPulseEvent(sessionID: sessionID, actorTag: actorTag, nodeID: nodeID)
+                )
+            }
         )
 
         let chatMessages = (try? await kernel.catalogService.loadActiveLLMConversationMessages(

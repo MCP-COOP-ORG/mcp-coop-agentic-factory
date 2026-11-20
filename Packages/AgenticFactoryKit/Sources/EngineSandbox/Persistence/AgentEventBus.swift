@@ -11,6 +11,7 @@ import Foundation
 package final class AgentEventBus: Sendable {
     private struct State: Sendable {
         var continuations: [UUID: AsyncStream<AgentSessionEvent>.Continuation] = [:]
+        var contextPulseContinuations: [UUID: AsyncStream<ContextGraphQueryPulseEvent>.Continuation] = [:]
         var knowledgeBaseSinks: [String: KnowledgeBaseIndexingSink] = [:]
     }
 
@@ -69,9 +70,39 @@ package final class AgentEventBus: Sendable {
         }
     }
 
+    /// Создаёт поток эфемерных импульсов `query_context` для живого радара карты контекста (без записи в JSONL).
+    package func subscribeContextQueryPulses() -> AsyncStream<ContextGraphQueryPulseEvent> {
+        let subscriberID = UUID()
+        return AsyncStream(
+            bufferingPolicy: .bufferingNewest(SandboxTokens.eventBusBufferCapacity)
+        ) { continuation in
+            state.withLock { mutableState in
+                mutableState.contextPulseContinuations[subscriberID] = continuation
+            }
+            continuation.onTermination = { [weak self] _ in
+                self?.removePulseSubscriber(id: subscriberID)
+            }
+        }
+    }
+
+    /// Публикует эфемерный импульс обращения к узлу графа во все активные подписчики радара.
+    package func publishContextQueryPulse(_ pulse: ContextGraphQueryPulseEvent) {
+        state.read { currentState in
+            for continuation in currentState.contextPulseContinuations.values {
+                continuation.yield(pulse)
+            }
+        }
+    }
+
     private func removeSubscriber(id: UUID) {
         state.withLock { mutableState in
             _ = mutableState.continuations.removeValue(forKey: id)
+        }
+    }
+
+    private func removePulseSubscriber(id: UUID) {
+        state.withLock { mutableState in
+            _ = mutableState.contextPulseContinuations.removeValue(forKey: id)
         }
     }
 }

@@ -5,7 +5,7 @@
 
 package import Domain
 package import EngineSandbox
-import Foundation
+package import Foundation
 import SystemHarness
 
 /// Диспетчер инструментов кодинг-агента, связывающий хуки `PreToolUse` / `PostToolUse` и реестр `AgentToolExecuting`.
@@ -31,6 +31,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     private let hookDispatcher: any AgentHookDispatching
     private let mcpToolExecutor: MCPToolCallExecutor?
     private let readCacheStore: ToolOutputReadCacheStore?
+    private let onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async -> Void)?
 
     package init(
         executors: [any AgentToolExecuting]? = nil,
@@ -48,7 +49,8 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil,
         allowedToolKinds: Set<AgentToolKind>? = nil,
-        readCacheStore: ToolOutputReadCacheStore? = nil
+        readCacheStore: ToolOutputReadCacheStore? = nil,
+        onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async -> Void)? = nil
     ) {
         var defaultExecutors: [any AgentToolExecuting] = [
             ReadFileToolExecutor(readCacheStore: readCacheStore),
@@ -102,6 +104,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         self.hookDispatcher = hookDispatcher
         self.mcpToolExecutor = mcpToolExecutor
         self.readCacheStore = readCacheStore
+        self.onContextNodeQueried = onContextNodeQueried
     }
 
     package var registeredDefinitions: [AgentToolDefinition] {
@@ -276,6 +279,20 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                 content: Tokens.defaultBlockReason,
                 isError: true
             )
+        }
+
+        if !toolResult.isError,
+           call.toolName == AgentToolTokens.queryContextToolName,
+           let onContextNodeQueried,
+           let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) {
+            let rawNodeID = AgentToolArgumentDecoder.optionalString(AgentToolTokens.nodeIDParam, in: dict)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedID = rawNodeID.flatMap { query in
+                query.isEmpty ? nil : (context.contextGraphSnapshot.resolveNode(matching: query)?.id ?? query)
+            } ?? context.contextGraphSnapshot.rootIndexNode?.id
+            if let resolvedID {
+                await onContextNodeQueried(context.sessionID, context.actorTag, resolvedID)
+            }
         }
 
         if !toolResult.isError, let readCacheStore {

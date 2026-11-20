@@ -50,6 +50,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ActivityLogModelsAndManifestTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/CatalogsAndRoutingTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ChatTimelineDomainTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/ContextGraphProjectionEngineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/DiffAndChangeTreeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ParsersAndTriggersTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SecurityAndAuthorityTests.swift"
