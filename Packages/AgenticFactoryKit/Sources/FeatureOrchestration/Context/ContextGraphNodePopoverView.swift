@@ -6,7 +6,7 @@
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
+import SwiftUI
 
 /// Компактный поповер-паспорт выбранного узла графа контекста.
 struct ContextGraphNodePopoverView: View {
@@ -59,7 +59,7 @@ struct ContextGraphNodePopoverView: View {
         projectedNode.node
     }
 
-    package var body: some View {
+    var body: some View {
         DSPopoverContainer(width: Tokens.popoverWidth, surface: .nativeGlass) {
             VStack(alignment: .leading, spacing: DSSpacing.sm) {
                 headerSection

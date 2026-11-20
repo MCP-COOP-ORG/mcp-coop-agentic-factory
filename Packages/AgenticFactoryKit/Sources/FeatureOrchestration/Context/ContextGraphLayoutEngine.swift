@@ -30,8 +30,6 @@ final class ContextGraphLayoutEngine {
         static let collidePadding: Double = 10.0
         static let collideStrength: Double = 0.42
         static let collidePairwiseLimit: Int = 450
-        static let minNodeRadius: Double = 6.5
-        static let maxNodeRadius: Double = 19.0
         static let minDistanceSq: Double = 16.0
         static let minQuadSpan: Double = 100.0
         static let quadPadding: Double = 20.0
@@ -43,7 +41,8 @@ final class ContextGraphLayoutEngine {
         static let largeGraphThreshold: Int = 120
         static let largeGraphWarmupTicks: Int = 40
         static let smallGraphWarmupTicks: Int = 18
-        static let tickIntervalNanoseconds: UInt64 = 16_000_000
+        static let warmupYieldInterval: Int = 8
+        static let tickInterval: Duration = .milliseconds(16)
     }
 
     private(set) var positions: [String: CGPoint] = [:]
@@ -51,6 +50,7 @@ final class ContextGraphLayoutEngine {
     private(set) var isSettled: Bool = true
 
     @ObservationIgnored private var nodeIDs: [String] = []
+    @ObservationIgnored private var edgeIDs: [String] = []
     @ObservationIgnored private var indexByID: [String: Int] = [:]
     @ObservationIgnored private var points: [SIMD2<Double>] = []
     @ObservationIgnored private var velocities: [SIMD2<Double>] = []
@@ -63,11 +63,12 @@ final class ContextGraphLayoutEngine {
 
     func sync(scene: ContextGraphProjectedScene) {
         let newIDs = scene.visibleNodes.map(\.id)
+        let newEdgeIDs = scene.visibleEdges.map(\.id)
         let newRadii = scene.visibleNodes.map { node in
-            Tokens.minNodeRadius + (Tokens.maxNodeRadius - Tokens.minNodeRadius) * Double(node.normalizedRadius)
+            Double(ContextGraphCanvasRenderer.nodeRadius(for: node))
         }
         let newDepths = scene.visibleNodes.map(\.node.treeDepth)
-        let topologyChanged = newIDs != nodeIDs || edges.count != scene.visibleEdges.count
+        let topologyChanged = newIDs != nodeIDs || newEdgeIDs != edgeIDs
         let radiiChanged = newRadii != radii
 
         guard topologyChanged || radiiChanged else { return }
@@ -87,6 +88,7 @@ final class ContextGraphLayoutEngine {
         }
 
         nodeIDs = newIDs
+        edgeIDs = newEdgeIDs
         indexByID = Dictionary(uniqueKeysWithValues: newIDs.enumerated().map { ($1, $0) })
         radii = newRadii
         depths = newDepths
@@ -218,14 +220,21 @@ final class ContextGraphLayoutEngine {
             ? Tokens.largeGraphWarmupTicks
             : Tokens.smallGraphWarmupTicks
         let warmupIterations = min(Tokens.maxBatchTicks, warmupTarget)
-        for _ in 0..<warmupIterations where alpha >= Tokens.minAlpha {
+        for tick in 0..<warmupIterations where !Task.isCancelled && alpha >= Tokens.minAlpha {
             stepSimulation(publish: false)
+            if nodeIDs.count > Tokens.largeGraphThreshold, (tick + 1).isMultiple(of: Tokens.warmupYieldInterval) {
+                await Task.yield()
+            }
+        }
+        guard !Task.isCancelled else {
+            simulationTask = nil
+            return
         }
         publishPositions()
 
         while !Task.isCancelled && alpha >= Tokens.minAlpha {
             stepSimulation(publish: true)
-            try? await Task.sleep(nanoseconds: Tokens.tickIntervalNanoseconds)
+            try? await Task.sleep(for: Tokens.tickInterval)
         }
         isSettled = true
         simulationTask = nil
@@ -334,7 +343,7 @@ final class ContextGraphLayoutEngine {
             halfSize: span * 0.5
         )
         for index in points.indices {
-            root.insert(index: index, point: points[index])
+            root.insert(index: index, point: points[index], minHalfSize: Tokens.minQuadHalfSize)
         }
         let strength = Tokens.repulsionStrength * alpha
         for index in points.indices {
@@ -364,7 +373,7 @@ private final class QuadNode {
         self.halfSize = halfSize
     }
 
-    func insert(index: Int, point: SIMD2<Double>) {
+    func insert(index: Int, point: SIMD2<Double>, minHalfSize: Double) {
         let nextMass = mass + 1
         centerOfMass = (centerOfMass * Double(mass) + point) / Double(nextMass)
         mass = nextMass
@@ -375,17 +384,17 @@ private final class QuadNode {
             return
         }
 
-        if children == nil && halfSize > 1.0 {
+        if children == nil && halfSize > minHalfSize {
             subdivide()
             if let existingIdx = occupantIndex {
                 let existingPt = occupantPoint
                 occupantIndex = nil
-                insertIntoChild(index: existingIdx, point: existingPt)
+                insertIntoChild(index: existingIdx, point: existingPt, minHalfSize: minHalfSize)
             }
         }
 
         if children != nil {
-            insertIntoChild(index: index, point: point)
+            insertIntoChild(index: index, point: point, minHalfSize: minHalfSize)
         }
     }
 
@@ -431,10 +440,10 @@ private final class QuadNode {
         ]
     }
 
-    private func insertIntoChild(index: Int, point: SIMD2<Double>) {
+    private func insertIntoChild(index: Int, point: SIMD2<Double>, minHalfSize: Double) {
         guard let children else { return }
         let right = point.x >= center.x ? 1 : 0
         let bottom = point.y >= center.y ? 2 : 0
-        children[right + bottom].insert(index: index, point: point)
+        children[right + bottom].insert(index: index, point: point, minHalfSize: minHalfSize)
     }
 }

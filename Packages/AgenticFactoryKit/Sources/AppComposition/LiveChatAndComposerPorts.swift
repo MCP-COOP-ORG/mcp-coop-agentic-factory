@@ -55,6 +55,9 @@ package enum LiveChatAndComposerPorts {
                     actorTag: actorTag,
                     revertFileChanges: revertFileChanges
                 )
+                if revertFileChanges {
+                    await coordinator.workbench?.orchestration.refreshContextGraph()
+                }
                 return try await buildTimelineSnapshot(
                     services: services,
                     coordinator: coordinator,

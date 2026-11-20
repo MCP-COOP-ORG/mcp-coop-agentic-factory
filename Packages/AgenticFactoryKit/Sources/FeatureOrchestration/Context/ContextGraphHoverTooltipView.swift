@@ -5,7 +5,7 @@
 
 import DesignSystem
 import Domain
-package import SwiftUI
+import SwiftUI
 
 /// Лёгкий тултип Liquid Glass с хвостиком, указывающим точно на кружок узла.
 struct ContextGraphHoverTooltipView: View {
@@ -42,7 +42,7 @@ struct ContextGraphHoverTooltipView: View {
         injectedLanguageManager ?? .shared
     }
 
-    package var body: some View {
+    var body: some View {
         DSBubbleTooltipSurface(width: Tokens.maxWidth) {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 HStack(spacing: DSSpacing.xs) {

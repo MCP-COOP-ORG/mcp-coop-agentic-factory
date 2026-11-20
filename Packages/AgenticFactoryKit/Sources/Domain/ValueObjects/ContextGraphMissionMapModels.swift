@@ -1,6 +1,6 @@
 // ABOUTME: Domain/ValueObjects/ContextGraphMissionMapModels.swift
 // ROLE: Чистые доменные модели и детерминированный движок проекции карты контекста (линзы, фильтры, Local Focus, скоуп субагентов, живой радар).
-// BOUNDARIES: Запрещены зависимости от SwiftUI, Grape, PresentationState и дискового ввода-вывода.
+// BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit, PresentationState и дискового ввода-вывода.
 // CONTEXT: Обеспечивает всю математику и проекции Context Graph Mission Map поверх ContextGraphSnapshot.
 
 package import Foundation

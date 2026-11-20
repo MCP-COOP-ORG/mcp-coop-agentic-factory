@@ -6,7 +6,7 @@
 import Foundation
 
 package extension AppStrings {
-    /// Localized copy for Context Graph Mission Map controls, lenses, filters, and node passport.
+    /// Локализованные строки для контроллеров, линз, фильтров и паспорта узла Context Graph Mission Map.
     enum ContextGraph {
         private enum Keys {
             static let lensArchitecture = "orchestration.context.lens.architecture"
@@ -33,9 +33,7 @@ package extension AppStrings {
             static let tokenBudgetFormat = "orchestration.context.tokenBudgetFormat"
             static let untrackedPopoverTitle = "orchestration.context.untrackedPopoverTitle"
 
-            static let nodeTechStack = "orchestration.context.node.techStack"
             static let nodeFilesAndTests = "orchestration.context.node.filesAndTests"
-            static let nodeAstSymbols = "orchestration.context.node.astSymbols"
             static let nodeOpenInObsidian = "orchestration.context.node.openInObsidian"
             static let nodeLocalFocus = "orchestration.context.node.localFocus"
             static let nodeMention = "orchestration.context.node.mention"
@@ -73,9 +71,7 @@ package extension AppStrings {
             static let tokenBudgetFormat = "Turn-0: %lld / Total: %lld tok"
             static let untrackedPopoverTitle = "Untracked Swift Files (%lld)"
 
-            static let nodeTechStack = "Tech Stack (%lld)"
             static let nodeFilesAndTests = "Files & Tests (%lld)"
-            static let nodeAstSymbols = "AST Symbols (%lld)"
             static let nodeOpenInObsidian = "Obsidian"
             static let nodeLocalFocus = "Local Focus"
             static let nodeMention = "@Mention"
@@ -172,16 +168,8 @@ package extension AppStrings {
             AppStrings.trFormat(Keys.untrackedPopoverTitle, default: Defaults.untrackedPopoverTitle, manager: manager, count)
         }
 
-        package static func nodeTechStack(_ count: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.nodeTechStack, default: Defaults.nodeTechStack, manager: manager, count)
-        }
-
         package static func nodeFilesAndTests(_ count: Int, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(Keys.nodeFilesAndTests, default: Defaults.nodeFilesAndTests, manager: manager, count)
-        }
-
-        package static func nodeAstSymbols(_ count: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.nodeAstSymbols, default: Defaults.nodeAstSymbols, manager: manager, count)
         }
 
         package static func nodeOpenInObsidian(manager: LanguageManager = .shared) -> String {

@@ -6,7 +6,7 @@
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
+import SwiftUI
 
 /// Правый нижний плавающий контроллер управления линзами, фильтрами, камерой и режимом графа.
 struct ContextGraphBottomControlBarView: View {
@@ -32,7 +32,7 @@ struct ContextGraphBottomControlBarView: View {
         injectedLanguageManager ?? .shared
     }
 
-    package var body: some View {
+    var body: some View {
         HStack(spacing: DSSpacing.xs) {
             lensMenu
 

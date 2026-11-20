@@ -6,20 +6,19 @@
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
+import SwiftUI
 
 /// Поповер фильтров, поиска и скоупа субагентов для Context Graph Mission Map.
 struct ContextGraphFilterPopoverView: View {
     private enum Tokens {
         static let popoverWidth: CGFloat = 310
+        static let entityChipMinWidth: CGFloat = 72
         static let maxDepthOptions: [Int] = [1, 2, 3, 4]
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
-
-    init() {}
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -57,7 +56,7 @@ struct ContextGraphFilterPopoverView: View {
         return tags
     }
 
-    package var body: some View {
+    var body: some View {
         DSPopoverContainer(width: Tokens.popoverWidth, surface: .nativeGlass) {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
                 HStack {
@@ -103,7 +102,7 @@ struct ContextGraphFilterPopoverView: View {
                 .foregroundStyle(theme.textSecondary)
 
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 72), spacing: DSSpacing.xs)],
+                columns: [GridItem(.adaptive(minimum: Tokens.entityChipMinWidth), spacing: DSSpacing.xs)],
                 alignment: .leading,
                 spacing: DSSpacing.xs
             ) {
@@ -162,7 +161,7 @@ struct ContextGraphFilterPopoverView: View {
                     )
                     ForEach(availableActorTags) { tag in
                         DSChip(
-                            text: "[\(tag.code)]",
+                            text: tag.bracketedBadge,
                             tone: currentActor == tag ? .accent : .neutral,
                             onTap: { setActorScope(tag) }
                         )

@@ -1,6 +1,6 @@
 // ABOUTME: Domain/ValueObjects/ContextGraphProjectionEngine.swift
 // ROLE: Чистый детерминированный движок проекции ContextGraphSnapshot в сцену Mission Map.
-// BOUNDARIES: Запрещены зависимости от SwiftUI, Grape, PresentationState и дискового ввода-вывода.
+// BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit, PresentationState и дискового ввода-вывода.
 // CONTEXT: Вычисляет видимые узлы, рёбра, веса 3 линз, Local Focus и скоуп субагентов.
 
 import Foundation
@@ -12,7 +12,10 @@ package enum ContextGraphProjectionEngine: Sendable {
     private enum Tokens {
         static let autoFadeLabelNodeThreshold = 80
         static let heatSaturationHits = 5.0
-        static let defaultTurnZeroTokensPerNode = 0
+        static let architectureIndexBaseWeight = 0.9
+        static let architectureMinWeight = 0.2
+        static let architectureDegreeWeightScale = 0.8
+        static let tokensMinWeight = 0.15
         static let brokenIssueWeight = 0.85
         static let warningIssueWeight = 0.55
         static let healthyWeight = 0.2
@@ -255,12 +258,12 @@ package enum ContextGraphProjectionEngine: Sendable {
     ) -> Double {
         switch lens {
         case .architecture:
-            let base = node.kind == .index ? 0.9 : 0.2
+            let base = node.kind == .index ? Tokens.architectureIndexBaseWeight : Tokens.architectureMinWeight
             let degreeRatio = Double(degree) / Double(maxDegree)
-            return min(1.0, max(base, 0.2 + 0.8 * degreeRatio))
+            return min(1.0, max(base, Tokens.architectureMinWeight + Tokens.architectureDegreeWeightScale * degreeRatio))
         case .tokens:
             let tokenRatio = Double(node.markdownTokens) / Double(maxTokens)
-            return min(1.0, max(0.15, tokenRatio))
+            return min(1.0, max(Tokens.tokensMinWeight, tokenRatio))
         case .healthAndLive:
             if isPulsing { return 1.0 }
             switch node.worstValidationStatus {

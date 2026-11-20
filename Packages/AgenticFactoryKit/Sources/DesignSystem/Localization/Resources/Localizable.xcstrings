@@ -4715,23 +4715,6 @@
         }
       }
     },
-    "orchestration.context.node.astSymbols": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AST Symbols (%lld)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AST-символы (%lld)"
-          }
-        }
-      }
-    },
     "orchestration.context.node.filesAndTests": {
       "extractionState": "manual",
       "localizations": {
@@ -4847,23 +4830,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Срез: %lld ток"
-          }
-        }
-      }
-    },
-    "orchestration.context.node.techStack": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tech Stack (%lld)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Стек технологий (%lld)"
           }
         }
       }

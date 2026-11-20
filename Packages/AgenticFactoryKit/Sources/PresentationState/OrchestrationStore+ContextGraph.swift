@@ -7,14 +7,17 @@ package import Domain
 import Foundation
 
 extension OrchestrationStore {
-    // MARK: - Вычисляемая проекция карты контекста
+    // MARK: - Кэшированный пересчёт проекции карты контекста
 
-    /// Текущая детерминированная проекция графа с учётом линзы, фильтров, локального фокуса и активности агентов.
-    package var projectedContextGraph: ContextGraphProjectedScene {
+    /// Пересчитывает кэшированную детерминированную проекцию графа только при изменении входных данных.
+    internal func recomputeProjectedContextGraph() {
         guard let snapshot = contextGraph, !snapshot.isEmpty else {
-            return .empty
+            if projectedContextGraph != .empty {
+                projectedContextGraph = .empty
+            }
+            return
         }
-        return ContextGraphProjectionEngine.project(
+        let next = ContextGraphProjectionEngine.project(
             snapshot: snapshot,
             lens: contextGraphLens,
             filter: contextGraphFilter,
@@ -23,23 +26,32 @@ extension OrchestrationStore {
             subagentContexts: subagentWorkingContexts,
             roleSpecsByTag: roleSpecsByTag
         )
+        if projectedContextGraph != next {
+            projectedContextGraph = next
+        }
     }
 
     // MARK: - Управление линзой, фильтрами и локальным фокусом
 
     /// Переключает активную визуальную линзу карты контекста.
     package func setContextGraphLens(_ lens: ContextGraphLensMode) {
+        guard contextGraphLens != lens else { return }
         contextGraphLens = lens
+        recomputeProjectedContextGraph()
     }
 
     /// Применяет обновлённые критерии фильтрации узлов и скоупа субагентов.
     package func updateContextGraphFilter(_ filter: ContextGraphFilterCriteria) {
+        guard contextGraphFilter != filter else { return }
         contextGraphFilter = filter
+        recomputeProjectedContextGraph()
     }
 
     /// Сбрасывает все фильтры карты контекста к значениям по умолчанию.
     package func resetContextGraphFilters() {
+        guard contextGraphFilter != .default else { return }
         contextGraphFilter = .default
+        recomputeProjectedContextGraph()
     }
 
     /// Включает режим локального фокуса вокруг указанного узла на `1–2` хопа.
@@ -47,12 +59,17 @@ extension OrchestrationStore {
         on nodeID: String,
         hops: Int = ContextGraphTokens.defaultQueryDepth
     ) {
-        contextGraphLocalFocus = ContextGraphLocalFocus(centerNodeID: nodeID, hops: hops)
+        let next = ContextGraphLocalFocus(centerNodeID: nodeID, hops: hops)
+        guard contextGraphLocalFocus != next else { return }
+        contextGraphLocalFocus = next
+        recomputeProjectedContextGraph()
     }
 
     /// Выходит из режима локального фокуса, возвращая полный граф с текущими фильтрами.
     package func exitContextGraphLocalFocus() {
+        guard contextGraphLocalFocus != nil else { return }
         contextGraphLocalFocus = nil
+        recomputeProjectedContextGraph()
     }
 
     // MARK: - Интеграция с Obsidian и @-меншенами
@@ -90,15 +107,19 @@ extension OrchestrationStore {
             actorTag: actorTag,
             fromSourceNodeID: fromSourceNodeID
         )
+        recomputeProjectedContextGraph()
     }
 
     /// Снимает активный импульс с узла по истечении таймера, сохраняя тепловой след за сессию.
     package func clearActiveContextGraphPulse(nodeID: String) {
         contextGraphLiveActivity.clearActivePulse(nodeID: nodeID)
+        recomputeProjectedContextGraph()
     }
 
     /// Полностью очищает состояние живого радара и тепловой след при сбросе сессии.
     package func resetContextGraphLiveActivity() {
+        guard contextGraphLiveActivity != .idle else { return }
         contextGraphLiveActivity = .idle
+        recomputeProjectedContextGraph()
     }
 }

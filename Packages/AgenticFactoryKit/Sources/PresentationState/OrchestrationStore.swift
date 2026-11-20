@@ -31,6 +31,7 @@ package final class OrchestrationStore {
     package internal(set) var contextGraphFilter: ContextGraphFilterCriteria = .default
     package internal(set) var contextGraphLocalFocus: ContextGraphLocalFocus?
     package internal(set) var contextGraphLiveActivity: ContextGraphLiveActivityState = .idle
+    package internal(set) var projectedContextGraph: ContextGraphProjectedScene = .empty
     package private(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
@@ -64,6 +65,7 @@ package final class OrchestrationStore {
         self.roleSpecsByTag = initialSnapshot.roleSpecsByTag
         self.port = port
         self.formatError = formatError
+        recomputeProjectedContextGraph()
     }
 
     // MARK: - Вычисляемые проекции и синхронные селекторы
@@ -121,6 +123,7 @@ package final class OrchestrationStore {
         subagentGridSnapshot = snapshot.subagentGridSnapshot
         sessionOverriddenSlots = snapshot.sessionOverriddenSlots
         roleSpecsByTag = snapshot.roleSpecsByTag
+        recomputeProjectedContextGraph()
     }
 
     // MARK: - Асинхронные операции через порт
@@ -214,6 +217,7 @@ package final class OrchestrationStore {
 
         do {
             contextGraph = try await port.refreshContextGraph(activeSessionID)
+            recomputeProjectedContextGraph()
         } catch {
             lastErrorMessage = formatError(error)
         }
@@ -281,6 +285,7 @@ package final class OrchestrationStore {
             subagentLifecycleStates[actorTag] = state
             if state == .stopped {
                 subagentWorkingContexts.removeValue(forKey: actorTag)
+                recomputeProjectedContextGraph()
             }
         } catch {
             lastErrorMessage = formatError(error)
@@ -297,6 +302,7 @@ package final class OrchestrationStore {
         subagentLifecycleStates[actorTag] = state
         if resetMemory {
             subagentWorkingContexts.removeValue(forKey: actorTag)
+            recomputeProjectedContextGraph()
         }
     }
 
@@ -305,6 +311,7 @@ package final class OrchestrationStore {
         for actorTag: AgentActorTag
     ) {
         subagentWorkingContexts[actorTag] = context
+        recomputeProjectedContextGraph()
     }
 
     package func applyTelemetry(_ snapshot: AgentSessionTelemetrySnapshot) {

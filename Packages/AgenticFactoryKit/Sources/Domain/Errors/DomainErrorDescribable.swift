@@ -3,8 +3,6 @@
 // BOUNDARIES: Запрещены импорты DesignSystem, AppKit, SwiftUI и платформенных сервисов.
 // CONTEXT: Модуль Domain (Errors) пакета AgenticFactoryKit для унификации маппинга ошибок из инфраструктурных слоёв.
 
-package import Foundation
-
 /// Типизированная категория пользовательской ошибки для локализованного отображения в DesignSystem.
 package enum UserFacingErrorCategory: Sendable, Equatable, Hashable {
     case keychainAccessFailed

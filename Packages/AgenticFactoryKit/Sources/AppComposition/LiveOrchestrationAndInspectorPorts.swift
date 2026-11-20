@@ -223,9 +223,7 @@ package enum LiveOrchestrationAndInspectorPorts {
                     authority: authority,
                     kernel: services.kernel
                 )
-                Task { @MainActor in
-                    await coordinator.workbench?.orchestration.refreshContextGraph()
-                }
+                await coordinator.workbench?.orchestration.refreshContextGraph()
                 return await buildSourceControlSnapshot(services: services, authority: authority)
             },
             revertAllChanges: { sessionID in
@@ -241,9 +239,7 @@ package enum LiveOrchestrationAndInspectorPorts {
                     authority: authority,
                     kernel: services.kernel
                 )
-                Task { @MainActor in
-                    await coordinator.workbench?.orchestration.refreshContextGraph()
-                }
+                await coordinator.workbench?.orchestration.refreshContextGraph()
                 return await buildSourceControlSnapshot(services: services, authority: authority)
             },
             switchIsolationMode: { sessionID, mode in

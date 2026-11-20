@@ -16,6 +16,7 @@ struct ContextGraphCanvasRenderer {
         static let validationRingOffset: CGFloat = 2.5
         static let pulseRingOffset: CGFloat = 7.0
         static let pinBadgeRadius: CGFloat = 3.0
+        static let pinBadgeOffsetFactor: CGFloat = 0.72
         static let labelHideZoom: CGFloat = 0.58
         static let largeGraphLabelZoom: CGFloat = 0.92
         static let arrowVisibleZoom: CGFloat = 0.72
@@ -52,9 +53,12 @@ struct ContextGraphCanvasRenderer {
         activeFocusID: String?,
         activeNeighbors: Set<String>
     ) {
-        let radiiByID = Dictionary(
-            uniqueKeysWithValues: scene.visibleNodes.map { ($0.id, Self.nodeRadius(for: $0)) }
-        )
+        let needsArrowRadii = activeFocusID != nil
+            || zoom >= Metrics.arrowVisibleZoom
+            || scene.visibleEdges.contains(where: \.isPulsing)
+        let radiiByID: [String: CGFloat] = needsArrowRadii
+            ? Dictionary(uniqueKeysWithValues: scene.visibleNodes.map { ($0.id, Self.nodeRadius(for: $0)) })
+            : [:]
         drawEdges(
             in: &context,
             size: size,
@@ -64,7 +68,6 @@ struct ContextGraphCanvasRenderer {
         drawNodes(
             in: &context,
             size: size,
-            radiiByID: radiiByID,
             activeFocusID: activeFocusID,
             activeNeighbors: activeNeighbors
         )
@@ -72,6 +75,18 @@ struct ContextGraphCanvasRenderer {
 
     static func nodeRadius(for projected: ContextGraphProjectedNode) -> CGFloat {
         Metrics.minNodeRadius + (Metrics.maxNodeRadius - Metrics.minNodeRadius) * projected.normalizedRadius
+    }
+
+    static func worldToScreen(
+        _ world: CGPoint,
+        in size: CGSize,
+        zoom: CGFloat,
+        panOffset: CGSize
+    ) -> CGPoint {
+        CGPoint(
+            x: size.width * 0.5 + panOffset.width + world.x * zoom,
+            y: size.height * 0.5 + panOffset.height + world.y * zoom
+        )
     }
 
     // MARK: - Рёбра и направленные стрелки
@@ -179,7 +194,6 @@ struct ContextGraphCanvasRenderer {
     private func drawNodes(
         in context: inout GraphicsContext,
         size: CGSize,
-        radiiByID: [String: CGFloat],
         activeFocusID: String?,
         activeNeighbors: Set<String>
     ) {
@@ -189,7 +203,7 @@ struct ContextGraphCanvasRenderer {
         for projected in scene.visibleNodes {
             guard let worldPos = positions[projected.id] else { continue }
             let screenPos = worldToScreen(worldPos, in: size)
-            let radius = radiiByID[projected.id] ?? Self.nodeRadius(for: projected)
+            let radius = Self.nodeRadius(for: projected)
 
             let isFocused = activeFocusID == projected.id
             let isNeighbor = activeNeighbors.contains(projected.id)
@@ -220,8 +234,8 @@ struct ContextGraphCanvasRenderer {
 
             if pinnedNodeIDs.contains(projected.id) {
                 let pinCenter = CGPoint(
-                    x: screenPos.x + radius * 0.72,
-                    y: screenPos.y - radius * 0.72
+                    x: screenPos.x + radius * Metrics.pinBadgeOffsetFactor,
+                    y: screenPos.y - radius * Metrics.pinBadgeOffsetFactor
                 )
                 context.fill(
                     Path(ellipseIn: centeredRect(at: pinCenter, radius: Metrics.pinBadgeRadius)),
@@ -235,7 +249,6 @@ struct ContextGraphCanvasRenderer {
                     title: projected.node.title,
                     screenPos: screenPos,
                     radius: radius,
-                    isFocused: false,
                     isHighlighted: isNeighbor || projected.isPulsing,
                     effectiveOpacity: effectiveOpacity,
                     in: &context
@@ -248,14 +261,13 @@ struct ContextGraphCanvasRenderer {
         title: String,
         screenPos: CGPoint,
         radius: CGFloat,
-        isFocused: Bool,
         isHighlighted: Bool,
         effectiveOpacity: Double,
         in context: inout GraphicsContext
     ) {
         let displayTitle = truncatedTitle(title)
         let labelText = Text(displayTitle)
-            .font(isFocused ? DSTypography.captionMedium : DSTypography.caption)
+            .font(DSTypography.caption)
             .foregroundColor(theme.textPrimary.opacity(effectiveOpacity))
         let resolved = context.resolve(labelText)
         let textSize = resolved.measure(
@@ -281,10 +293,8 @@ struct ContextGraphCanvasRenderer {
             height: pillHeight
         )
         let pillPath = Path(roundedRect: pillRect, cornerRadius: DSRadius.xs)
-        let fillColor = (isFocused ? theme.surfaceElevated : theme.surfaceContent)
-            .opacity(Metrics.labelPillOpacity * effectiveOpacity)
-        let borderColor = (isFocused ? theme.accentPrimary : theme.borderSubtle)
-            .opacity(effectiveOpacity)
+        let fillColor = theme.surfaceContent.opacity(Metrics.labelPillOpacity * effectiveOpacity)
+        let borderColor = theme.borderSubtle.opacity(effectiveOpacity)
 
         context.fill(pillPath, with: .color(fillColor))
         context.stroke(pillPath, with: .color(borderColor), lineWidth: DSStroke.subtle)
@@ -357,10 +367,7 @@ struct ContextGraphCanvasRenderer {
     }
 
     private func worldToScreen(_ world: CGPoint, in size: CGSize) -> CGPoint {
-        CGPoint(
-            x: size.width * 0.5 + panOffset.width + world.x * zoom,
-            y: size.height * 0.5 + panOffset.height + world.y * zoom
-        )
+        Self.worldToScreen(world, in: size, zoom: zoom, panOffset: panOffset)
     }
 
     private func centeredRect(at center: CGPoint, radius: CGFloat) -> CGRect {

@@ -5,7 +5,7 @@ title: "FeatureOrchestration — Context"
 summary: "Interactive Context Graph Mission Map canvas with SIMD2 Barnes-Hut/Collide/Radial physics, 3 lenses, hover/click progressive disclosure, and live query_context radar."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -21,7 +21,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphLayoutEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphNodePopoverView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphWidget.swift"
-test_files: []
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/ContextGraphLayoutEngineTests.swift"
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"

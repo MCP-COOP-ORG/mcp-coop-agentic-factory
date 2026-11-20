@@ -3,7 +3,7 @@
 // BOUNDARIES: Запрещены импорты DesignSystem, SwiftUI, AppKit и Engine*; чистый @MainActor замыкающий контракт.
 // CONTEXT: Модуль PresentationState пакета AgenticFactoryKit для централизованного маппинга ошибок из AppComposition.
 
-package import Foundation
+import Foundation
 
 /// Функция преобразования произвольной ошибки сервиса в локализованный текст для UI-баннера.
 package typealias PresentationErrorFormatter = @MainActor (any Error) -> String
