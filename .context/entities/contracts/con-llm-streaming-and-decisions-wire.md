@@ -5,7 +5,7 @@ title: "LLM SSE Streaming, Decisions API & Quota Failover Contract"
 summary: "Dual-dialect SSE and stateless Decisions API wire protocols, OTel token normalization, [DEC] slot isolation, and 3-contour rate-limit failover."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-20"
 tags: ["sse-streaming", "decisions-api", "rate-limit-failover", "otel-usage"]
 relations: []
 ---
@@ -19,7 +19,7 @@ Dual-dialect SSE and stateless Decisions API wire protocols, OTel token normaliz
 - Separates non-secret model/chain definitions (`~/.mcp-coop/config/models.json`) from API credentials stored exclusively via Keychain contracts.
 
 ## 2. Contract Guarantees
-- **C1 (Dual SSE Tool Codecs & Thought Signatures):** Fragmented `tool_calls` and `input_json_delta` SSE chunks are accumulated deterministically while preserving provider `thought_signature` fields across multi-step turns.
+- **C1 (Dual SSE Tool Codecs, Parallel Collision Safety & Fail-Fast Timeout):** Fragmented `tool_calls` and `input_json_delta` SSE chunks are accumulated deterministically (resolving colliding parallel provider indices by call `id` or unindexed complete-call splits while preserving OpenAI fragmented `name` deltas and provider `thought_signature` fields), with a `30s` fail-fast `URLRequest` timeout before fallback rotation.
 - **C2 (OTel Token Usage Normalization):** OpenAI requests inject `stream_options.include_usage = true` (parsed even on empty `choices: []`), Anthropic normalizes `inputTokens = uncached + cacheRead + cacheCreation`, and silent custom endpoints fall back to `UTF-8 bytes / 4`.
 - **C3 (Dual-Dialect Stateless Decisions API):** Google routes to `POST /v1beta/decisions` (`x-goog-api-key`, `"input"`), OpenRouter/System One routes to `POST /api/alpha/decisions` (`Bearer`, `"state"`), supporting `noul`, `choice`, and `score` (`[A-Za-z0-9_-]{1,64}` keys) with `outputTokens == 0` and zero chat fallback.
 - **C4 (Strict `[DEC]` Slot Isolation):** `[THK]` and `[EXC]` may fall back to the global `Default` model when untagged, whereas `[DEC]` activates strictly `.decision`-tagged models (`Models (0)` when none exist) and stores zero multi-turn chat history.

@@ -278,4 +278,119 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(store.turnStartedAt == nil)
         #expect(store.latestAutoScrollAnchor == .message(lastMsgID))
     }
+
+    @Test("applyLiveActivitySignal отражает спавн субагентов, fallback/ошибки LLM, инструменты и очищается при выходе")
+    func liveActorActivityTracksSubagentsFallbacksAndResets() {
+        let sessionID = UUID()
+        let store = ChatSessionStore(initialSnapshot: .empty, port: .noop)
+        store.appendStreamingChunk(" ")
+
+        let spawned = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            payload: .subagentSpawned(
+                contextSlice: SubagentContextSlice(
+                    parentSessionID: sessionID,
+                    parentEventID: UUID(),
+                    targetSubagentTag: .subAgent(index: 4),
+                    taskGoal: "Open swift.org"
+                )
+            )
+        )
+        store.applyLiveActivitySignal(from: spawned)
+        #expect(store.liveActorActivities == [
+            ChatLiveActorActivity(actorCode: "SA-4", statusText: "Open swift.org", isWarning: false)
+        ])
+
+        let fallback = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .subAgent(index: 4),
+            payload: .logEmitted(
+                record: AgentRuntimeLogRecord(
+                    level: .info,
+                    actorTag: .subAgent(index: 4),
+                    message: "Fallback",
+                    category: .llmResilience,
+                    diagnosticCode: .llmFallbackTriggered(
+                        failedModel: "Gemini 3.1 Flash-Lite",
+                        nextModel: "Gemma 4",
+                        reason: "503"
+                    )
+                )
+            )
+        )
+        store.applyLiveActivitySignal(from: fallback)
+        #expect(store.liveActorActivities == [
+            ChatLiveActorActivity(actorCode: "SA-4", statusText: "Gemini 3.1 Flash-Lite → Gemma 4", isWarning: true)
+        ])
+
+        let toolEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .subAgent(index: 1),
+            payload: .logEmitted(
+                record: AgentRuntimeLogRecord(
+                    level: .info,
+                    actorTag: .subAgent(index: 1),
+                    message: "read_file · PipelineSubagentsGridView.swift",
+                    category: .toolExecution,
+                    diagnosticCode: .toolExecuted(toolName: "read_file", target: "PipelineSubagentsGridView.swift")
+                )
+            )
+        )
+        store.applyLiveActivitySignal(from: toolEvent)
+        #expect(store.liveActorActivities.count == 2)
+
+        let standby = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .subAgent(index: 4),
+            payload: .subagentStateChanged(state: .standby, resetMemory: false)
+        )
+        store.applyLiveActivitySignal(from: standby)
+        #expect(store.liveActorActivities.map(\.actorCode) == ["SA-1"])
+
+        store.resetStreamingState()
+        #expect(store.liveActorActivities.isEmpty)
+    }
+
+    @Test("applySessionEvent скрывает внутренние userPromptSubmitted субагентов, оставляя промпты [MA] и ответы [SA]")
+    func applySessionEventSkipsSubagentDelegationPromptsInGroupFeed() {
+        let sessionID = UUID()
+        let manifest = AgentSessionManifest(
+            sessionID: sessionID,
+            title: "Group Chat",
+            authority: WorkspaceAuthority(mode: .scratch(sessionID: sessionID), rootDirectoryURL: URL(fileURLWithPath: "/tmp"))
+        )
+        let store = ChatSessionStore(
+            initialSnapshot: ChatTimelineSnapshot(manifest: manifest, messages: [], events: []),
+            port: .noop
+        )
+
+        store.applySessionEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .mainAgent,
+                payload: .userPromptSubmitted(promptPreview: "Check Swift version", blobReference: nil)
+            )
+        )
+        store.applySessionEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .subAgent(index: 4),
+                payload: .userPromptSubmitted(promptPreview: "Visit https://docs.swift.org/swift-book/", blobReference: nil)
+            )
+        )
+        store.applySessionEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .subAgent(index: 4),
+                payload: .agentResponseEmitted(responsePreview: "Swift 6.4", blobReference: nil)
+            )
+        )
+
+        #expect(store.messages.count == 2)
+        #expect(store.messages[0].role == .user)
+        #expect(store.messages[0].actorTag == .mainAgent)
+        #expect(store.messages[1].role == .agent)
+        #expect(store.messages[1].actorTag == .subAgent(index: 4))
+    }
 }

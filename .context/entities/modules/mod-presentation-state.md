@@ -67,4 +67,4 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 - Depends solely on Domain; forbids SwiftUI, AppKit, WebKit, Engine*, or PlatformServices imports and never performs direct disk, Git, or network I/O.
 
 ## 3. State & Data Rules
-- Owns authoritative main-actor UI state snapshots mutated exclusively via runtime event projections and injected *ActionPort closures.
+- Owns authoritative main-actor UI state snapshots mutated exclusively via runtime event projections and injected *ActionPort closures, including live per-actor activity rows in ChatSessionStore while filtering internal subagent delegation prompts from the unified group feed.

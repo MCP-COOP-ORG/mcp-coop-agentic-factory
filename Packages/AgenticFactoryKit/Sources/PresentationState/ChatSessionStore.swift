@@ -169,6 +169,7 @@ package final class ChatSessionStore {
     package var pendingPlanConfirmationMessageID: UUID?
     package var isInteractiveOverlayMinimized: Bool = false
     package internal(set) var liveStreamingSteps: [ConversationAgentStepItem] = []
+    package internal(set) var liveActorActivities: [ChatLiveActorActivity] = []
     package var expandedStepGroupMessageIDs: Set<UUID> = []
     package var expandedStepIDs: Set<UUID> = []
     package var activeVisibleUserMessageID: UUID?
@@ -412,7 +413,7 @@ package final class ChatSessionStore {
         events.append(event)
 
         switch event.payload {
-        case let .userPromptSubmitted(promptPreview, _, attachments, slashCommandSlug, mentions):
+        case let .userPromptSubmitted(promptPreview, _, attachments, slashCommandSlug, mentions) where !event.actorTag.isSubAgent:
             messages.append(
                 ConversationMessage(
                     id: event.id,
@@ -487,6 +488,7 @@ package final class ChatSessionStore {
         streamingReasoningText = ""
         activeModuleSlot = nil
         liveStreamingSteps = []
+        liveActorActivities = []
     }
 
     package static func previewMock() -> ChatSessionStore {

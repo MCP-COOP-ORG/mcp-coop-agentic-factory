@@ -3,7 +3,7 @@
 // BOUNDARIES: Запрещены зависимости от @MainActor, SwiftUI и AppStrings.
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
-import Domain
+package import Domain
 import Foundation
 
 package extension SubagentOrchestrationService {
@@ -21,6 +21,24 @@ package extension SubagentOrchestrationService {
             result += "\(Tokens.targetNodesDirectiveHeader)\(targetNodes.joined(separator: HarnessTokens.commaSeparator))"
         }
         return result
+    }
+
+    /// Форматирует диагностику провала саб-агента, явно помечая инфраструктурные сбои/таймауты провайдера, чтобы `[MA]` не зацикливал повторный спавн.
+    static func formatSubagentFailureDiagnostic(
+        roleSpec: SystemHarnessAgentRoleSpec,
+        errorMessage: String
+    ) -> String {
+        let lowercased = errorMessage.lowercased()
+        let isProviderOutage = lowercased.contains("llm request failed")
+            || lowercased.contains("nsurlerrordomain code=-1001")
+            || lowercased.contains("timed out")
+            || lowercased.contains("status 503")
+            || lowercased.contains("unavailable")
+            || lowercased.contains("rate limit")
+        guard isProviderOutage else {
+            return errorMessage
+        }
+        return "\(errorMessage)\n[SUBAGENT_PROVIDER_FAILURE]: Subagent \(roleSpec.actorTag.bracketedBadge) \(roleSpec.displayName) failed due to an upstream LLM provider timeout or unavailability. Do not retry the same delegation in a loop; report the provider issue concisely or proceed with remaining available results."
     }
 }
 
@@ -161,7 +179,7 @@ extension SubagentOrchestrationService {
             return AgentToolResult(
                 toolCallID: callID,
                 toolName: AgentToolTokens.delegateSubagentToolName,
-                content: errorMessage,
+                content: Self.formatSubagentFailureDiagnostic(roleSpec: roleSpec, errorMessage: errorMessage),
                 isError: true
             )
         }

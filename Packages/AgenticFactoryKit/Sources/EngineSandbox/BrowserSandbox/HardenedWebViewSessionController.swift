@@ -42,6 +42,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     private let artifactStore: any SessionArtifactStoring
     private let uploadStagingDirectoryURL: URL
     private let viewportSize: CGSize
+    private let domainAuthorizer: SandboxDomainAuthorizationHandler?
     private var proxyEndpoint: SandboxEgressProxyEndpoint?
     private var activeHorizonMode: BrowserNetworkHorizonMode
     private var appliedPolicyHorizonMode: BrowserNetworkHorizonMode?
@@ -81,6 +82,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
         initialHorizonMode: BrowserNetworkHorizonMode = .externalWeb,
         proxyEndpoint: SandboxEgressProxyEndpoint? = nil,
+        domainAuthorizer: SandboxDomainAuthorizationHandler? = nil,
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
         domBridge: IsolatedDOMSnapshotBridge? = nil,
         viewportSize: CGSize = CGSize(width: SandboxTokens.browserDefaultViewportWidth, height: SandboxTokens.browserDefaultViewportHeight)
@@ -89,6 +91,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         self.actorTag = actorTag
         self.activeHorizonMode = initialHorizonMode
         self.proxyEndpoint = proxyEndpoint
+        self.domainAuthorizer = domainAuthorizer
         self.artifactStore = artifactStore
         self.domBridge = domBridge ?? IsolatedDOMSnapshotBridge()
         self.viewportSize = viewportSize
@@ -153,6 +156,23 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         }
 
         let validatedURL = try validateAndRecordURLPolicy(url).get()
+        if activeHorizonMode == .externalWeb,
+           proxyEndpoint != nil,
+           let domainAuthorizer,
+           let host = validatedURL.host,
+           !host.isEmpty {
+            let scheme = (validatedURL.scheme ?? "").lowercased()
+            let defaultPort: UInt16 = (scheme == SandboxTokens.browserSchemeHTTPS)
+                ? SandboxTokens.browserDefaultHTTPSPort
+                : SandboxTokens.browserDefaultHTTPPort
+            let resolvedPort = validatedURL.port.flatMap { UInt16(exactly: $0) } ?? defaultPort
+            let isAuthorized = await domainAuthorizer(host, resolvedPort)
+            if !isAuthorized {
+                let originLabel = BrowserSplitHorizonPolicy.canonicalOrigin(for: validatedURL) ?? validatedURL.absoluteString
+                appendUnique(originLabel, to: &blockedOriginsOrdered)
+                throw BrowserSandboxError.blockedHorizonOrigin(originLabel)
+            }
+        }
         try await performNavigationLoad { self.webView.load(URLRequest(url: validatedURL)) }
 
         let snapshot = try await captureDOMSnapshot()

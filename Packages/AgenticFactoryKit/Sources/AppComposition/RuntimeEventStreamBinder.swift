@@ -165,6 +165,7 @@ package final class RuntimeEventStreamBinder {
 
         if activeSessionID == event.sessionID {
             workbench.chatSession.applySessionEvent(event)
+            workbench.chatSession.applyLiveActivitySignal(from: event)
             applyEventSideEffectsToActiveStores(event)
         } else if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: event.sessionID) {
             workbench.projects.upsertSessionManifest(refreshed)

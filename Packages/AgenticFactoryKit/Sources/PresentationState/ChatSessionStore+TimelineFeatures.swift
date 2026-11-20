@@ -12,6 +12,21 @@ package enum ChatTimelineScrollAnchor: Equatable, Sendable {
     case message(UUID)
 }
 
+/// Живая строка активности конкретного актора (`[MA]`, `[SA-1]`, `[SA-4]`) во время выполнения хода.
+package struct ChatLiveActorActivity: Identifiable, Equatable, Sendable {
+    package let actorCode: String
+    package let statusText: String
+    package let isWarning: Bool
+
+    package var id: String { actorCode }
+
+    package init(actorCode: String, statusText: String, isWarning: Bool = false) {
+        self.actorCode = actorCode
+        self.statusText = statusText
+        self.isWarning = isWarning
+    }
+}
+
 /// Активный тип нижнего плавающего интерактивного оверлея чата.
 package enum ChatInteractiveOverlayKind: Equatable {
     case grill(InteractiveGrillQuestionPayload)
@@ -31,6 +46,72 @@ package extension ChatSessionStore {
     /// Название текущего выполняемого потокового шага для индикатора прогресса ожидания.
     var activeLiveStepTitle: String? {
         liveStreamingSteps.last(where: { $0.status == .running }).map { $0.targetLabel ?? $0.title }
+    }
+
+    /// Обновляет или добавляет живую строку активности актора (`[MA]`, `[SA-1]`, `[SA-4]`) в индикаторе прогресса чата.
+    func upsertLiveActorActivity(actorCode: String, statusText: String, isWarning: Bool = false) {
+        let cleanText = statusText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !actorCode.isEmpty, !cleanText.isEmpty else { return }
+        let entry = ChatLiveActorActivity(actorCode: actorCode, statusText: cleanText, isWarning: isWarning)
+        if let index = liveActorActivities.firstIndex(where: { $0.actorCode == actorCode }) {
+            liveActorActivities[index] = entry
+        } else {
+            liveActorActivities.append(entry)
+            let maxVisibleActors = 6
+            if liveActorActivities.count > maxVisibleActors {
+                liveActorActivities.removeFirst(liveActorActivities.count - maxVisibleActors)
+            }
+        }
+    }
+
+    /// Удаляет строку активности актора после его выхода из рабочего состояния.
+    func removeLiveActorActivity(actorCode: String) {
+        liveActorActivities.removeAll { $0.actorCode == actorCode }
+    }
+
+    /// Применяет доменное событие шины к живому индикатору «кто и что делает» во время активного хода.
+    func applyLiveActivitySignal(from event: AgentSessionEvent) {
+        guard isTurnInFlight else { return }
+        switch event.payload {
+        case let .subagentSpawned(contextSlice):
+            upsertLiveActorActivity(
+                actorCode: contextSlice.targetSubagentTag.code,
+                statusText: contextSlice.taskGoal,
+                isWarning: false
+            )
+        case let .subagentStateChanged(state, _):
+            if state != .working {
+                removeLiveActorActivity(actorCode: event.actorTag.code)
+            }
+        case let .logEmitted(record):
+            let code = record.actorTag.code
+            switch record.diagnosticCode {
+            case let .llmFallbackTriggered(failedModel, nextModel, _):
+                upsertLiveActorActivity(
+                    actorCode: code,
+                    statusText: "\(failedModel) → \(nextModel)",
+                    isWarning: true
+                )
+            case let .llmRequestFailed(modelTitle, reason):
+                upsertLiveActorActivity(
+                    actorCode: code,
+                    statusText: "\(modelTitle): \(reason)",
+                    isWarning: true
+                )
+            case .toolFailed:
+                upsertLiveActorActivity(actorCode: code, statusText: record.message, isWarning: true)
+            case .toolExecuted:
+                upsertLiveActorActivity(actorCode: code, statusText: record.message, isWarning: false)
+            default:
+                let invokingPrefix = "[TOOL] Invoking "
+                if record.message.hasPrefix(invokingPrefix) {
+                    let detail = String(record.message.dropFirst(invokingPrefix.count))
+                    upsertLiveActorActivity(actorCode: code, statusText: detail, isWarning: false)
+                }
+            }
+        default:
+            break
+        }
     }
     /// Приоритетный активный интерактив для нижнего плавающего оверлея (`AC-7`).
     var activeInteractiveOverlay: ChatInteractiveOverlayKind? {

@@ -145,6 +145,7 @@ package struct SessionCatalogService: Sendable {
         let messagesByAgent = try await loadConversationHistory(sessionID: sessionID, agents: agents)
         return messagesByAgent.values
             .flatMap { $0 }
+            .filter { !($0.role == .user && $0.actorTag.isSubAgent) }
             .sorted { lhs, rhs in
                 if lhs.timestamp != rhs.timestamp {
                     return lhs.timestamp < rhs.timestamp

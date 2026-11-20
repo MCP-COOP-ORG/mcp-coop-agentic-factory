@@ -5,7 +5,7 @@ title: "EngineRuntime — LLM"
 summary: "URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-20"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -38,7 +38,7 @@ relations:
 URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator.
 
 ## 1. Architectural Role
-- Streams OpenAI-compatible and Anthropic Messages SSE tool/text deltas and executes calibrated 0-output-token Decisions API evaluations.
+- Streams OpenAI-compatible and Anthropic Messages SSE tool/text deltas (with fail-fast 30s request timeouts and collision-safe parallel tool-call index accumulation) and executes calibrated 0-output-token Decisions API evaluations.
 - Coordinates per-slot ([THK], [DEC], [EXC]) primary-to-fallback model rotation, 429 Retry-After cooldowns, RPM/TPM pacing, and canonical KV-cache breakpoint serialization.
 
 ## 2. Hard Invariants & Boundaries

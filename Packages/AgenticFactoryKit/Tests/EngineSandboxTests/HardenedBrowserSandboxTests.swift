@@ -327,6 +327,27 @@ struct HardenedBrowserSandboxTests {
         #expect(registry.session(for: sessionID) == nil)
     }
 
+    @Test("HardenedWebViewSessionController пре-авторизует внешний домен и возвращает blockedHorizonOrigin при отказе")
+    @MainActor
+    func externalNavigationDeniedByDomainAuthorizerThrowsBlockedHorizonOrigin() async throws {
+        let endpoint = SandboxEgressProxyEndpoint(host: "127.0.0.1", port: 59_123, authToken: "test-token")
+        let controller = HardenedWebViewSessionController(
+            sessionID: UUID(),
+            initialHorizonMode: .externalWeb,
+            proxyEndpoint: endpoint,
+            domainAuthorizer: { _, _ in false }
+        )
+
+        let targetURL = try #require(URL(string: "https://swift.org"))
+        do {
+            _ = try await controller.navigate(to: targetURL)
+            Issue.record("Expected BrowserSandboxError.blockedHorizonOrigin when domainAuthorizer denies access")
+        } catch let error as BrowserSandboxError {
+            #expect(error == .blockedHorizonOrigin("https://swift.org"))
+        }
+        #expect(controller.hostFacts.blockedOrigins.contains("https://swift.org"))
+    }
+
     // MARK: - Helpers
 
     private func makeTempDir() throws -> URL {
@@ -356,4 +377,5 @@ private actor MockEgressProxyService: SandboxEgressProxying {
     func clearAllowedSessionDomains() async { domains.removeAll() }
     func allowedSessionDomains() async -> Set<String> { domains }
     func updateAllowedLoopbackPorts(_ updatedPorts: Set<UInt16>) async { ports = updatedPorts }
+    func authorizeDomain(_ domain: String, port: UInt16) async -> Bool { domains.contains(domain) }
 }

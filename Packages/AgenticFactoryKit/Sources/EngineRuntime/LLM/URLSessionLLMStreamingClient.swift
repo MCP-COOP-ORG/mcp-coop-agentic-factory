@@ -19,6 +19,9 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
         static let unknownAnthropicSSEErrorMessage = "Unknown Anthropic SSE stream error"
     }
 
+    /// Стандартный таймаут ожидания первого ответа/чанка от LLM-провайдера до переключения на fallback-модель.
+    package static let defaultRequestTimeoutSeconds: TimeInterval = 30
+
     private enum JSONKeys {
         static let error = "error"
         static let message = "message"
@@ -27,9 +30,14 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
     }
 
     private let session: URLSession
+    private let requestTimeoutInterval: TimeInterval
 
-    package init(session: URLSession = .shared) {
+    package init(
+        session: URLSession = .shared,
+        requestTimeoutInterval: TimeInterval = URLSessionLLMStreamingClient.defaultRequestTimeoutSeconds
+    ) {
         self.session = session
+        self.requestTimeoutInterval = max(1, requestTimeoutInterval)
     }
 
     /// Запускает потоковый диалог и возвращает асинхронный поток текстовых дельта-фрагментов.
@@ -208,12 +216,12 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
         return json
     }
 
-    private func buildURLRequest(
+    package func buildURLRequest(
         request: LLMChatRequest,
         apiKey: String,
         resolved: (endpointURL: URL, wireProtocol: LLMWireProtocolKind)
     ) throws -> URLRequest {
-        var urlRequest = URLRequest(url: resolved.endpointURL)
+        var urlRequest = URLRequest(url: resolved.endpointURL, timeoutInterval: requestTimeoutInterval)
         urlRequest.httpMethod = LLMHTTPWireTokens.httpPostMethod
         urlRequest.setValue(LLMHTTPWireTokens.applicationJsonValue, forHTTPHeaderField: LLMHTTPWireTokens.contentTypeHeader)
         urlRequest.setValue(LLMHTTPWireTokens.textEventStreamValue, forHTTPHeaderField: LLMHTTPWireTokens.acceptHeader)

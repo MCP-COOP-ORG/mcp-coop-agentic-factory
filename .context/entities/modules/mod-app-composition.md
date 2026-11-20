@@ -19,12 +19,14 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+BackgroundExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeEventStreamBinder.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph+EgressPolicy.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchHeaderBreadcrumbsView.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchModalHostModifier.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchRootView.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/AppCompositionIntegrationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/EgressDomainAuthorizationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/HeaderBreadcrumbsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModalHostAndShowcaseTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/PipelineLivePortsAndBinderTests.swift"
@@ -75,4 +77,4 @@ Hexagonal dependency injection root wiring headless Engine*/PlatformServices bac
 - Every disk, Git, Keychain, or AST/context operation triggered by UI ports executes inside @concurrent helpers off @MainActor.
 
 ## 3. State & Data Rules
-- Coordinates the active runtime session lifecycle and bridges asynchronous background outcomes back onto main-actor stores.
+- Coordinates the active runtime session lifecycle, wires SandboxEgressProxyService domain authorization (project allowlist, session rules, and interactive escalation modals off @MainActor), and bridges asynchronous background outcomes back onto main-actor stores.

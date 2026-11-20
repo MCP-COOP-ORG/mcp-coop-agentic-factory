@@ -123,4 +123,175 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(graphGuidelines.contains("\"browser\""))
         #expect(provider.resolveSubagent(by: "browser")?.actorTag == AgentActorTag.subAgent(index: 4))
     }
+
+    @Test("OpenAIToolWireCodec разделяет параллельные Gemini SSE tool_calls без index или с одинаковым index 0")
+    func openAIStreamDecoderSeparatesParallelToolCallsWithCollidingIndices() {
+        var decoder = OpenAIToolWireCodec.StreamAccumulator()
+        let firstChunk: [String: Any] = [
+            "choices": [[
+                "delta": [
+                    "tool_calls": [[
+                        "id": "call_1",
+                        "function": [
+                            "name": "delegate_subagent",
+                            "arguments": #"{"agent":"explorer","objective":"find grid"}"#
+                        ]
+                    ]]
+                ]
+            ]]
+        ]
+        let secondChunk: [String: Any] = [
+            "choices": [[
+                "delta": [
+                    "tool_calls": [[
+                        "id": "call_2",
+                        "function": [
+                            "name": "delegate_subagent",
+                            "arguments": #"{"agent":"browser","objective":"open swift.org"}"#
+                        ]
+                    ]]
+                ]
+            ]]
+        ]
+        let thirdChunkSameIndex: [String: Any] = [
+            "choices": [[
+                "delta": [
+                    "tool_calls": [[
+                        "index": 0,
+                        "id": "call_3",
+                        "function": [
+                            "name": "consult_decision",
+                            "arguments": #"{"context_summary":"ok"}"#
+                        ]
+                    ]]
+                ]
+            ]]
+        ]
+
+        _ = decoder.consume(json: firstChunk)
+        _ = decoder.consume(json: secondChunk)
+        _ = decoder.consume(json: thirdChunkSameIndex)
+
+        let events = decoder.flushFinishedToolCalls()
+        let calls = events.compactMap { event -> AgentToolCall? in
+            if case let .toolCall(call) = event { return call }
+            return nil
+        }
+
+        #expect(calls.count == 3)
+        #expect(calls[0].id == "call_1")
+        #expect(calls[0].toolName == "delegate_subagent")
+        #expect(calls[1].id == "call_2")
+        #expect(calls[1].toolName == "delegate_subagent")
+        #expect(calls[2].id == "call_3")
+        #expect(calls[2].toolName == "consult_decision")
+    }
+
+    @Test("URLSessionLLMStreamingClient задаёт явный fail-fast таймаут 30s и поддерживает кастомный таймаут")
+    func streamingClientAppliesFailFastRequestTimeout() throws {
+        let model = LLMModelDescriptor(
+            title: "Gemini Flash",
+            provider: "Google Gemini",
+            modelIdentifier: "gemini-3.1-flash-lite"
+        )
+        let request = LLMChatRequest(
+            model: model,
+            apiKey: "test-key",
+            messages: [LLMChatMessage(role: .user, content: "ping")]
+        )
+        let resolved = try LLMProviderEndpointResolver.resolve(provider: model.provider)
+
+        let defaultClient = URLSessionLLMStreamingClient()
+        let defaultURLRequest = try defaultClient.buildURLRequest(
+            request: request,
+            apiKey: "test-key",
+            resolved: resolved
+        )
+        #expect(defaultURLRequest.timeoutInterval == URLSessionLLMStreamingClient.defaultRequestTimeoutSeconds)
+        #expect(defaultURLRequest.timeoutInterval == 30)
+
+        let customClient = URLSessionLLMStreamingClient(requestTimeoutInterval: 18)
+        let customURLRequest = try customClient.buildURLRequest(
+            request: request,
+            apiKey: "test-key",
+            resolved: resolved
+        )
+        #expect(customURLRequest.timeoutInterval == 18)
+    }
+
+    @Test("formatSubagentFailureDiagnostic помечает провайдерские 503/timeout ошибки и не искажает обычные ошибки")
+    func subagentFailureDiagnosticTagsProviderOutagesOnly() {
+        let browserSpec = DefaultSystemHarnessProvider.shared.declaredSquadSpecs.first { $0.roleSlug == "browser" }!
+        let timeoutMsg = "LLM request failed for model \"Gemma 4\": Error Domain=NSURLErrorDomain Code=-1001"
+        let annotated = SubagentOrchestrationService.formatSubagentFailureDiagnostic(
+            roleSpec: browserSpec,
+            errorMessage: timeoutMsg
+        )
+        #expect(annotated.contains("[SUBAGENT_PROVIDER_FAILURE]"))
+        #expect(annotated.contains("[SA-4]"))
+
+        let regularError = "File not found: Foo.swift"
+        let unchanged = SubagentOrchestrationService.formatSubagentFailureDiagnostic(
+            roleSpec: browserSpec,
+            errorMessage: regularError
+        )
+        #expect(unchanged == regularError)
+    }
+
+    @Test("loadUnifiedGroupConversationHistory исключает внутренние делегирующие промпты субагентов из общей ленты")
+    func unifiedGroupHistoryExcludesSubagentUserPrompts() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("af-group-history-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let sessionStore = JSONLSessionEventStore(sessionsRootURL: tempRoot.appendingPathComponent("sessions", isDirectory: true))
+        let projectStore = ProjectConfigStore(projectsRootURL: tempRoot.appendingPathComponent("projects", isDirectory: true))
+        let catalog = SessionCatalogService(
+            projectConfigStore: projectStore,
+            sessionStore: sessionStore,
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: tempRoot.appendingPathComponent("scratch", isDirectory: true)),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: tempRoot.appendingPathComponent("worktrees", isDirectory: true))
+        )
+
+        let sessionID = UUID()
+        let baseDate = Date()
+        try await sessionStore.appendEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .mainAgent,
+                timestamp: baseDate,
+                payload: .userPromptSubmitted(promptPreview: "User prompt", blobReference: nil)
+            )
+        )
+        try await sessionStore.appendEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .subAgent(index: 4),
+                timestamp: baseDate.addingTimeInterval(1),
+                payload: .userPromptSubmitted(promptPreview: "Internal brief for SA-4", blobReference: nil)
+            )
+        )
+        try await sessionStore.appendEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .subAgent(index: 4),
+                timestamp: baseDate.addingTimeInterval(2),
+                payload: .agentResponseEmitted(responsePreview: "SA-4 result", blobReference: nil)
+            )
+        )
+
+        let groupMessages = try await catalog.loadUnifiedGroupConversationHistory(
+            sessionID: sessionID,
+            agents: [.mainAgent, .subAgent(index: 4)]
+        )
+        #expect(groupMessages.count == 2)
+        #expect(groupMessages.map(\.text) == ["User prompt", "SA-4 result"])
+
+        let perAgentHistory = try await catalog.loadConversationHistory(
+            sessionID: sessionID,
+            agents: [.subAgent(index: 4)]
+        )
+        #expect(perAgentHistory[.subAgent(index: 4)]?.count == 2)
+    }
 }

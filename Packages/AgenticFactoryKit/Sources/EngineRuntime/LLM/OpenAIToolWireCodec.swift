@@ -255,12 +255,21 @@ package enum OpenAIToolWireCodec: Sendable {
                 }
                 if let toolCalls = delta[Keys.toolCalls] as? [[String: Any]] {
                     for (pos, rawCall) in toolCalls.enumerated() {
-                        let idx = (rawCall[AgentToolTokens.wireIndexKey] as? Int) ?? pos
+                        let rawIndex = rawCall[AgentToolTokens.wireIndexKey] as? Int
+                        let incomingID = (rawCall[AgentToolTokens.wireIDKey] as? String)?.trimmedNonEmpty
+                        let fn = rawCall[Keys.function] as? [String: Any]
+                        let incomingName = (fn?[AgentToolTokens.wireNameKey] as? String)?.trimmedNonEmpty
+                        let idx = resolveTargetIndex(
+                            rawIndex: rawIndex,
+                            fallbackPosition: pos,
+                            incomingID: incomingID,
+                            incomingName: incomingName
+                        )
                         var entry = partialCallsByIndex[idx] ?? PartialCall()
-                        if let id = rawCall[AgentToolTokens.wireIDKey] as? String, !id.isEmpty {
-                            entry.id = id
+                        if let incomingID {
+                            entry.id = incomingID
                         }
-                        if let fn = rawCall[Keys.function] as? [String: Any] {
+                        if let fn {
                             if let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
                                 entry.name += name
                             }
@@ -301,6 +310,36 @@ package enum OpenAIToolWireCodec: Sendable {
             }
 
             return events
+        }
+
+        /// Разрешает целевой индекс буфера `partialCallsByIndex`, не склеивая параллельные вызовы Gemini с одинаковым/отсутствующим `index`.
+        private func resolveTargetIndex(
+            rawIndex: Int?,
+            fallbackPosition: Int,
+            incomingID: String?,
+            incomingName: String?
+        ) -> Int {
+            if let incomingID,
+               let existingByID = partialCallsByIndex.first(where: { $0.value.id == incomingID })?.key {
+                return existingByID
+            }
+
+            let candidate = rawIndex ?? fallbackPosition
+            guard let existing = partialCallsByIndex[candidate] else {
+                return candidate
+            }
+
+            let hasDifferentID = incomingID != nil && !existing.id.isEmpty && existing.id != incomingID
+            let isUnindexedCompleteCallCollision = rawIndex == nil
+                && incomingName != nil
+                && !existing.name.isEmpty
+                && !existing.arguments.isEmpty
+
+            if hasDifferentID || isUnindexedCompleteCallCollision {
+                return (partialCallsByIndex.keys.max() ?? -1) + 1
+            }
+
+            return candidate
         }
 
         /// Финализирует накопленные `tool_calls` в порядке индексов по завершении SSE-потока.

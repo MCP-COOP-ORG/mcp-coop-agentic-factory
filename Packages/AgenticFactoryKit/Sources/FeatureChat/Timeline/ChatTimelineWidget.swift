@@ -165,6 +165,9 @@ package struct ChatTimelineWidget: View {
                 .onChange(of: chatSession.liveStreamingSteps.count) { _, _ in
                     scrollToLatest(proxy: proxy, animated: true)
                 }
+                .onChange(of: chatSession.liveActorActivities) { _, _ in
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
                 .onChange(of: chatSession.streamingAssistantText.count) { _, _ in
                     scrollToLatest(proxy: proxy, animated: false)
                 }
@@ -317,6 +320,26 @@ package struct ChatTimelineWidget: View {
                         .foregroundStyle(theme.textMuted)
                     }
                 }
+            }
+
+            if !chatSession.liveActorActivities.isEmpty {
+                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                    ForEach(chatSession.liveActorActivities) { activity in
+                        HStack(spacing: DSSpacing.xs) {
+                            DSBadge(
+                                text: "[\(activity.actorCode)]",
+                                tone: activity.isWarning ? .warning : .info,
+                                isMonospaced: true
+                            )
+                            Text(activity.statusText)
+                                .font(DSTypography.caption)
+                                .foregroundStyle(activity.isWarning ? theme.statusWarning : theme.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                }
+                .padding(.leading, DSSpacing.lg)
             }
 
             if !chatSession.streamingReasoningText.isEmpty {

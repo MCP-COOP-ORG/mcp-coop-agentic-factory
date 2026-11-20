@@ -38,6 +38,7 @@ package protocol SandboxEgressProxying: Sendable {
     func clearAllowedSessionDomains() async
     func allowedSessionDomains() async -> Set<String>
     func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) async
+    func authorizeDomain(_ domain: String, port: UInt16) async -> Bool
 }
 
 /// Актор локального прокси на `127.0.0.1:<ephemeralPort>`, проверяющий `Proxy-Authorization`, политику доменов и `PrivateIPRangeGuard`.
@@ -93,6 +94,12 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
 
     package func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) {
         allowedLoopbackPorts = ports
+    }
+
+    package func authorizeDomain(_ domain: String, port: UInt16) async -> Bool {
+        let normalized = Self.normalizeDomain(domain)
+        guard !normalized.isEmpty, port > 0 else { return false }
+        return await evaluateDomainPolicy(normalized, port: port)
     }
 
     package func currentEndpoint() -> SandboxEgressProxyEndpoint? {

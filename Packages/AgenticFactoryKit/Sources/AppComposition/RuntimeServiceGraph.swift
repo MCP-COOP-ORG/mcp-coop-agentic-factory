@@ -332,6 +332,7 @@ package final class RuntimeServiceGraph {
             browserSessionRegistry: browserSessionRegistry,
             homeDirectoryURL: resolvedHomeURL
         )
+        self.bindEgressProxyDomainAuthorization()
     }
 
     // MARK: - Координация манифестов и активной сессии AgentKernel

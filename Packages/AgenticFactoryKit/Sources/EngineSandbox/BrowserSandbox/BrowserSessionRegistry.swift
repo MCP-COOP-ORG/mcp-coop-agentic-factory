@@ -38,12 +38,18 @@ package final class BrowserSessionRegistry: Sendable {
         self.egressProxyService = egressProxyService
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
         self.artifactStore = artifactStore
-        self.sessionFactory = sessionFactory ?? { sessionID, actorTag, mode, endpoint, store in
-            HardenedWebViewSessionController(
+        self.sessionFactory = sessionFactory ?? { [egressProxyService] sessionID, actorTag, mode, endpoint, store in
+            let authorizer: SandboxDomainAuthorizationHandler? = egressProxyService.map { proxy in
+                { @Sendable domain, port in
+                    await proxy.authorizeDomain(domain, port: port)
+                }
+            }
+            return HardenedWebViewSessionController(
                 sessionID: sessionID,
                 actorTag: actorTag,
                 initialHorizonMode: mode,
                 proxyEndpoint: endpoint,
+                domainAuthorizer: authorizer,
                 artifactStore: store
             )
         }

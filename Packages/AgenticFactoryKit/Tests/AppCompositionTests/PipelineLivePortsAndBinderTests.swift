@@ -12,7 +12,7 @@ import PresentationState
 import Synchronization
 import Testing
 
-private final class PipelineTestKeychainVault: LLMKeychainStoring, MCPKeychainStoring, Sendable {
+final class PipelineTestKeychainVault: LLMKeychainStoring, MCPKeychainStoring, Sendable {
     private let keys = Mutex<[UUID: String]>([:])
     private let secrets = Mutex<[String: String]>([:])
 
