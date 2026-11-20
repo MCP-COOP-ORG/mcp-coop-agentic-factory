@@ -2,7 +2,7 @@
 id: "mod:design-system.primitives"
 entityType: "Module"
 title: "DesignSystem — Primitives"
-summary: "Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSIconMenuButton, DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
+summary: "Foundational .plain-styled atomic controls (DSActivityRing, DSButton, DSIconButton, DSIconMenuButton, DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
 layer: "Presentation"
 status: "active"
 updated_at: "2026-11-20"
@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["atomic-controls", "plain-styling", "surface-atoms"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSActivityRing.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSChatPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSGitBranchIcon.swift"

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Orchestration.swift
-// ROLE: Typed localization strings for FeatureOrchestration widgets (Pipeline, Harness & MCP, Context Graph, Telemetry).
-// BOUNDARIES: Pure DesignSystem localization layer using AppStrings.tr/trFormat; no Domain business logic or Engine imports.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Типизированные строки локализации для карты-пульта Pipeline, субагентов, харнесса, MCP, графа контекста и телеметрии.
+// BOUNDARIES: Чистый слой локализации DesignSystem поверх AppStrings.tr/trFormat без доменной логики и импортов Engine*.
+// CONTEXT: Предоставляет централизованный EN/RU-словарь для всех виджетов и поповеров FeatureOrchestration.
 
 import Foundation
 
@@ -70,6 +70,36 @@ package extension AppStrings {
             static let telemetryContourCompaction = "orchestration.telemetry.contour.compaction"
             static let telemetryContourPinnedPrompt = "orchestration.telemetry.contour.pinnedPrompt"
             static let telemetryErrorTitle = "orchestration.error.title"
+
+            static let pipelineModeLoop = "orchestration.pipeline.mode.loop"
+            static let pipelineModeGraph = "orchestration.pipeline.mode.graph"
+            static let pipelineCascadeStop = "orchestration.pipeline.cascadeStop"
+            static let pipelineHarnessSkills = "orchestration.pipeline.harness.skills"
+            static let pipelineHarnessRules = "orchestration.pipeline.harness.rules"
+            static let pipelineHarnessHooks = "orchestration.pipeline.harness.hooks"
+            static let pipelineHarnessMCP = "orchestration.pipeline.harness.mcp"
+            static let pipelineHarnessEmptyCategory = "orchestration.pipeline.harness.emptyCategory"
+            static let pipelineHarnessScopeLocal = "orchestration.pipeline.harness.scopeLocal"
+            static let pipelineHarnessScopeGlobal = "orchestration.pipeline.harness.scopeGlobal"
+            static let pipelineSubagentPinTooltip = "orchestration.pipeline.subagent.pinTooltip"
+            static let pipelineSubagentSleepShort = "orchestration.pipeline.subagent.sleepShort"
+            static let pipelineSubagentPermissionsTitle = "orchestration.pipeline.subagent.permissionsTitle"
+            static let pipelineSubagentReadOnly = "orchestration.pipeline.subagent.readOnly"
+            static let pipelineSubagentWriteAllowed = "orchestration.pipeline.subagent.writeAllowed"
+            static let pipelineSubagentMCPInherited = "orchestration.pipeline.subagent.mcpInherited"
+            static let pipelineSubagentMCPReadOnly = "orchestration.pipeline.subagent.mcpReadOnly"
+            static let pipelineSubagentMCPDisabled = "orchestration.pipeline.subagent.mcpDisabled"
+            static let pipelineSubagentWarmMemoryTitle = "orchestration.pipeline.subagent.warmMemoryTitle"
+            static let pipelineSubagentWarmMemoryEmpty = "orchestration.pipeline.subagent.warmMemoryEmpty"
+            static let pipelineSlotSessionOverride = "orchestration.pipeline.slot.sessionOverride"
+            static let pipelineSlotResetToGlobal = "orchestration.pipeline.slot.resetToGlobal"
+            static let pipelineSlotDefaultBadge = "orchestration.pipeline.slot.defaultBadge"
+            static let pipelineSlotDecisionSkipped = "orchestration.pipeline.slot.degradation.decisionSkipped"
+            static let pipelineSlotExecutionHandledByThinking = "orchestration.pipeline.slot.degradation.executionHandledByThinking"
+            static let pipelineSlotThinkingDisconnected = "orchestration.pipeline.slot.degradation.thinkingDisconnected"
+            static let pipelineSlotModelsCountFormat = "orchestration.pipeline.slot.modelsCountFormat"
+            static let pipelineSlotMoveUp = "orchestration.pipeline.slot.moveUp"
+            static let pipelineSlotMoveDown = "orchestration.pipeline.slot.moveDown"
         }
 
         package static func pipelineSectionTitle(manager: LanguageManager? = nil) -> String {
@@ -306,6 +336,122 @@ package extension AppStrings {
 
         package static func errorTitle(manager: LanguageManager? = nil) -> String {
             tr(Keys.telemetryErrorTitle, default: "Orchestration Error", manager: manager)
+        }
+
+        package static func pipelineModeLoop(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineModeLoop, default: "Loop", manager: manager)
+        }
+
+        package static func pipelineModeGraph(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineModeGraph, default: "Graph", manager: manager)
+        }
+
+        package static func pipelineCascadeStop(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineCascadeStop, default: "Stop", manager: manager)
+        }
+
+        package static func pipelineHarnessSkills(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessSkills, default: "Skills", manager: manager)
+        }
+
+        package static func pipelineHarnessRules(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessRules, default: "Rules", manager: manager)
+        }
+
+        package static func pipelineHarnessHooks(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessHooks, default: "Hooks", manager: manager)
+        }
+
+        package static func pipelineHarnessMCP(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessMCP, default: "MCP", manager: manager)
+        }
+
+        package static func pipelineHarnessEmptyCategory(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessEmptyCategory, default: "No active items in this category.", manager: manager)
+        }
+
+        package static func pipelineHarnessScopeLocal(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessScopeLocal, default: "Local", manager: manager)
+        }
+
+        package static func pipelineHarnessScopeGlobal(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineHarnessScopeGlobal, default: "Global", manager: manager)
+        }
+
+        package static func pipelineSubagentPinTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentPinTooltip, default: "Pin subagent to top", manager: manager)
+        }
+
+        package static func pipelineSubagentSleepShort(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentSleepShort, default: "Sleep", manager: manager)
+        }
+
+        package static func pipelineSubagentPermissionsTitle(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentPermissionsTitle, default: "Role Permissions", manager: manager)
+        }
+
+        package static func pipelineSubagentReadOnly(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentReadOnly, default: "Read-Only FS", manager: manager)
+        }
+
+        package static func pipelineSubagentWriteAllowed(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentWriteAllowed, default: "Write FS", manager: manager)
+        }
+
+        package static func pipelineSubagentMCPInherited(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentMCPInherited, default: "MCP: Inherited", manager: manager)
+        }
+
+        package static func pipelineSubagentMCPReadOnly(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentMCPReadOnly, default: "MCP: Read-Only", manager: manager)
+        }
+
+        package static func pipelineSubagentMCPDisabled(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentMCPDisabled, default: "MCP: Disabled", manager: manager)
+        }
+
+        package static func pipelineSubagentWarmMemoryTitle(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentWarmMemoryTitle, default: "Warm Memory (KV-Cache)", manager: manager)
+        }
+
+        package static func pipelineSubagentWarmMemoryEmpty(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentWarmMemoryEmpty, default: "Cold (0 tok)", manager: manager)
+        }
+
+        package static func pipelineSlotSessionOverride(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotSessionOverride, default: "Session", manager: manager)
+        }
+
+        package static func pipelineSlotResetToGlobal(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotResetToGlobal, default: "Reset to Global", manager: manager)
+        }
+
+        package static func pipelineSlotDefaultBadge(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotDefaultBadge, default: "Default", manager: manager)
+        }
+
+        package static func pipelineSlotDecisionSkipped(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotDecisionSkipped, default: "Skipped in Graph", manager: manager)
+        }
+
+        package static func pipelineSlotExecutionHandledByThinking(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotExecutionHandledByThinking, default: "Handled by [THK]", manager: manager)
+        }
+
+        package static func pipelineSlotThinkingDisconnected(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotThinkingDisconnected, default: "No active model", manager: manager)
+        }
+
+        package static func pipelineSlotModelsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Keys.pipelineSlotModelsCountFormat, default: "Models (%d)", manager: manager, count)
+        }
+
+        package static func pipelineSlotMoveUp(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotMoveUp, default: "Move priority up", manager: manager)
+        }
+
+        package static func pipelineSlotMoveDown(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSlotMoveDown, default: "Move priority down", manager: manager)
         }
     }
 }

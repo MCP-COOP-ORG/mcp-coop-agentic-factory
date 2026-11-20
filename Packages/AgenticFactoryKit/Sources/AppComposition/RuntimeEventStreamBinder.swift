@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/RuntimeEventStreamBinder.swift
-// ROLE: Реактивный транслятор событий AgentEventBus и переключений активной сессии в сторы WorkbenchStateContainer.
+// ROLE: Реактивный транслятор событий AgentEventBus (включая хуки и жизненный цикл субагентов) в сторы WorkbenchStateContainer.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и утечки неконтролируемых фоновых Task.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Поддерживает живую синхронизацию ленты чата, диагностики, контроля версий и пульта Pipeline при переключении сессий и стриминге.
 
 import Domain
 import EngineRuntime
@@ -11,10 +11,15 @@ package import PresentationState
 
 /// Координирует подписку на `AgentEventBus`, обратные вызовы браузера/песочницы и смену выбранной сессии.
 package final class RuntimeEventStreamBinder {
+    private enum Tokens {
+        static let hookPulseDuration: Duration = .milliseconds(1_200)
+    }
+
     private let services: RuntimeServiceGraph
     private unowned let workbench: WorkbenchStateContainer
     private var eventStreamTask: Task<Void, Never>?
     private var sessionReloadTask: Task<Void, Never>?
+    private var hookPulseResetTask: Task<Void, Never>?
 
     package init(
         services: RuntimeServiceGraph,
@@ -85,6 +90,8 @@ package final class RuntimeEventStreamBinder {
         eventStreamTask = nil
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
+        hookPulseResetTask?.cancel()
+        hookPulseResetTask = nil
         workbench.projects.onSessionSelected = nil
         services.browserSessionRegistry.onHostFactsUpdated = nil
         services.browserSessionRegistry.onArtifactProduced = nil
@@ -198,14 +205,42 @@ package final class RuntimeEventStreamBinder {
                     workspaceRootPath: rootPath
                 )
             )
+        case let .hookExecuted(decision, _) where decision.shouldDisplayInChatTimeline:
+            var activity = workbench.orchestration.liveActivity
+            activity.activeHarnessCategories.insert(.hooks)
+            workbench.orchestration.applyLiveActivity(activity)
+            scheduleHookPulseReset()
         case let .subagentStateChanged(state, resetMemory):
             workbench.orchestration.applySubagentLifecycle(
                 state,
                 for: event.actorTag,
                 resetMemory: resetMemory
             )
+            if state != .working {
+                var activity = workbench.orchestration.liveActivity
+                activity.clearActiveModule(for: event.actorTag)
+                workbench.orchestration.applyLiveActivity(activity)
+            }
+            if state == .working,
+               let workingContext = services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
+                   sessionID: event.sessionID,
+                   declaredAgents: [event.actorTag]
+               )[event.actorTag] {
+                workbench.orchestration.applySubagentContext(workingContext, for: event.actorTag)
+            }
         default:
             break
+        }
+    }
+
+    private func scheduleHookPulseReset() {
+        hookPulseResetTask?.cancel()
+        hookPulseResetTask = Task { [weak self] in
+            try? await Task.sleep(for: Tokens.hookPulseDuration)
+            guard !Task.isCancelled, let self else { return }
+            var activity = self.workbench.orchestration.liveActivity
+            activity.activeHarnessCategories.remove(.hooks)
+            self.workbench.orchestration.applyLiveActivity(activity)
         }
     }
 }

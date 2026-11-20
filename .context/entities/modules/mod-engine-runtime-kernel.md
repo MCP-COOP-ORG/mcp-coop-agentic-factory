@@ -37,6 +37,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelLifecycleAndUndoTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/GroupChatProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/KernelRuntimeTestSupport.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/PipelineRuntimeCascadeStopTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/RuntimeOrchestrationFacadesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionCatalogServiceTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SubagentOrchestrationRuntimeTests.swift"

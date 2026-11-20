@@ -150,12 +150,26 @@ package struct ChatTimelineWidget: View {
                 } action: { newSize in
                     scrollViewportSize = newSize
                 }
+                .onAppear {
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
+                .onChange(of: chatSession.activeManifest?.sessionID) { _, _ in
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
                 .onChange(of: chatSession.messages.count) { _, _ in
-                    if let lastID = chatSession.messages.last?.id {
-                        withAnimation(DSAnimation.micro) {
-                            proxy.scrollTo(lastID, anchor: .bottom)
-                        }
-                    }
+                    scrollToLatest(proxy: proxy, animated: true)
+                }
+                .onChange(of: chatSession.isTurnInFlight) { _, _ in
+                    scrollToLatest(proxy: proxy, animated: true)
+                }
+                .onChange(of: chatSession.liveStreamingSteps.count) { _, _ in
+                    scrollToLatest(proxy: proxy, animated: true)
+                }
+                .onChange(of: chatSession.streamingAssistantText.count) { _, _ in
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
+                .onChange(of: chatSession.streamingReasoningText.count) { _, _ in
+                    scrollToLatest(proxy: proxy, animated: false)
                 }
                 .onChange(of: chatSession.scrollRequestNonce) { _, _ in
                     if let targetID = chatSession.scrollRequestTargetID {
@@ -165,6 +179,23 @@ package struct ChatTimelineWidget: View {
                     }
                 }
             }
+        }
+    }
+
+    private func scrollToLatest(proxy: ScrollViewProxy, animated: Bool) {
+        guard let anchor = chatSession.latestAutoScrollAnchor else { return }
+        let scrollAction = {
+            switch anchor {
+            case .streamingTurn:
+                proxy.scrollTo(Tokens.streamingTurnID, anchor: .bottom)
+            case let .message(id):
+                proxy.scrollTo(id, anchor: .bottom)
+            }
+        }
+        if animated {
+            withAnimation(DSAnimation.micro, scrollAction)
+        } else {
+            scrollAction()
         }
     }
 
@@ -257,21 +288,34 @@ package struct ChatTimelineWidget: View {
             }
 
             HStack(spacing: DSSpacing.xs) {
-                ProgressView()
-                    .controlSize(.small)
+                DSActivityRing(isActive: true, tone: .accent, size: DSActivityRing.SizeTokens.regular)
                 if let slot = chatSession.activeModuleSlot {
                     DSBadge(
                         text: AppStrings.cognitiveNodeBadge(slot),
                         tone: .accent,
                         isMonospaced: true
                     )
-                    Text(AppStrings.cognitiveNodeTitle(slot, manager: languageManager))
+                    Text(chatSession.activeLiveStepTitle ?? AppStrings.cognitiveNodeTitle(slot, manager: languageManager))
                         .font(DSTypography.captionMedium)
                         .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
                 } else {
-                    Text(AppStrings.Chat.workingStatus(manager: languageManager))
+                    Text(chatSession.activeLiveStepTitle ?? AppStrings.Chat.workingStatus(manager: languageManager))
                         .font(DSTypography.captionMedium)
                         .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                if let startedAt = chatSession.turnStartedAt {
+                    TimelineView(.periodic(from: startedAt, by: 1)) { timeline in
+                        Text(
+                            DSRelativeTimeFormatter.duration(
+                                milliseconds: max(0, Int(timeline.date.timeIntervalSince(startedAt) * 1_000))
+                            )
+                        )
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.textMuted)
+                    }
                 }
             }
 

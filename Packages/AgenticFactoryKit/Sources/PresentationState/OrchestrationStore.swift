@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/OrchestrationStore.swift
-// ROLE: Реактивный @Observable стор оркестрации агентов, слотов моделей, Harness, Context Graph, MCP и телеметрии.
+// ROLE: Реактивный @Observable стор оркестрации агентов, карты-пульта Pipeline, Harness, Context Graph, MCP и телеметрии.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямые вызовы файловой системы или акторов ядра.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Агрегирует реактивное состояние оркестрации сессии для всех вкладок FeatureOrchestration и транслятора событий.
 
 package import Domain
 package import Foundation
@@ -14,21 +14,25 @@ package final class OrchestrationStore {
     package private(set) var selectedAgentTag: AgentActorTag
     package private(set) var activeAgentManifest: AgentManifestDescriptor?
     package private(set) var agentCatalog: AgentCatalogConfiguration
-    package private(set) var modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]]
-    package private(set) var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState]
-    package private(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
+    package internal(set) var modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]]
+    package internal(set) var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState]
+    package internal(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
     package private(set) var harnessCatalog: HarnessCatalogSnapshot?
     package private(set) var disabledHarnessIDs: Set<String>
     package private(set) var contextGraph: ContextGraphSnapshot?
     package private(set) var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
     package private(set) var sessionTelemetry: AgentSessionTelemetrySnapshot?
     package private(set) var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    package internal(set) var subagentGridSnapshot: SessionTileListSnapshot?
+    package internal(set) var sessionOverriddenSlots: Set<AgentModelModuleKind>
+    package internal(set) var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
+    package internal(set) var liveActivity: PipelineLiveActivityState = .idle
     package private(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
     package private(set) var isLoading: Bool = false
-    package private(set) var lastErrorMessage: String?
+    package internal(set) var lastErrorMessage: String?
 
-    @ObservationIgnored private let port: OrchestrationActionPort
-    @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored package let port: OrchestrationActionPort
+    @ObservationIgnored package let formatError: PresentationErrorFormatter
 
     package init(
         activeSessionID: UUID? = nil,
@@ -51,6 +55,9 @@ package final class OrchestrationStore {
         self.mcpSnapshotsByServerID = initialSnapshot.mcpSnapshotsByServerID
         self.sessionTelemetry = initialSnapshot.sessionTelemetry
         self.telemetryByAgent = initialSnapshot.telemetryByAgent
+        self.subagentGridSnapshot = initialSnapshot.subagentGridSnapshot
+        self.sessionOverriddenSlots = initialSnapshot.sessionOverriddenSlots
+        self.roleSpecsByTag = initialSnapshot.roleSpecsByTag
         self.port = port
         self.formatError = formatError
     }
@@ -88,6 +95,7 @@ package final class OrchestrationStore {
 
     package func clearActiveSession() {
         activeSessionID = nil
+        liveActivity = .idle
         applyOrchestrationSnapshot(.empty)
     }
 
@@ -104,6 +112,9 @@ package final class OrchestrationStore {
         mcpSnapshotsByServerID = snapshot.mcpSnapshotsByServerID
         telemetryByAgent = snapshot.telemetryByAgent
         sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]
+        subagentGridSnapshot = snapshot.subagentGridSnapshot
+        sessionOverriddenSlots = snapshot.sessionOverriddenSlots
+        roleSpecsByTag = snapshot.roleSpecsByTag
     }
 
     // MARK: - Асинхронные операции через порт

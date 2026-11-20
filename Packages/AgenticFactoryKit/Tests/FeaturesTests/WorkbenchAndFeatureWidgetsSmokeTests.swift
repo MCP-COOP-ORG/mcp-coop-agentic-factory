@@ -1,7 +1,7 @@
 // ABOUTME: FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift
-// ROLE: Дымовые тесты сборки всех 7 виджетов-фич, 6 модальных окон и корневого WorkbenchRootView.
+// ROLE: Дымовые тесты сборки всех 7 виджетов-фич (включая 3-уровневый PipelineStageWidget для 4 и 40 субагентов), модальных окон и WorkbenchRootView.
 // BOUNDARIES: Проверяет инициализацию и композицию UI-слоя поверх previewMock и изолированного AppEnvironmentContainer.
-// CONTEXT: Тестовый сьют FeaturesTests пакета AgenticFactoryKit.
+// CONTEXT: Верифицирует безрегрессионный рендеринг виджетов в Light и Dark темах без запуска реального рантайма.
 
 @testable import AppComposition
 import AppKit
@@ -131,7 +131,37 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         #expect(state.diagnostics.filteredLogs.allSatisfy { $0.level == .error })
     }
 
-    private func renderInHost(_ view: some View, state: WorkbenchStateContainer) {
+    @Test("PipelineStageWidget renders cleanly with 4 and 40 subagents in Light and Dark themes")
+    func pipelineStageWidgetScalesInLightAndDarkThemes() {
+        let stateFour = WorkbenchStateContainer.previewMock()
+        #expect(stateFour.orchestration.orderedSubagentEntries.count == 4)
+        renderInHost(PipelineStageWidget(), state: stateFour, palette: .light)
+        renderInHost(PipelineStageWidget(), state: stateFour, palette: .warmGraphite)
+
+        var fortyStates: [AgentActorTag: SubagentLifecycleState] = [:]
+        var fortyRoleSpecs: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:]
+        for index in 1...40 {
+            let tag = AgentActorTag.subAgent(index: index)
+            fortyStates[tag] = (index % 5 == 0) ? .working : .sleeping
+            fortyRoleSpecs[tag] = SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: tag)
+        }
+        let fortySnapshot = OrchestrationSnapshot(
+            subagentLifecycleStates: fortyStates,
+            roleSpecsByTag: fortyRoleSpecs
+        )
+        let stateForty = WorkbenchStateContainer.previewMock()
+        stateForty.orchestration.applyOrchestrationSnapshot(fortySnapshot)
+        #expect(stateForty.orchestration.orderedSubagentEntries.count == 40)
+
+        renderInHost(PipelineStageWidget(), state: stateForty, palette: .light)
+        renderInHost(PipelineStageWidget(), state: stateForty, palette: .warmGraphite)
+    }
+
+    private func renderInHost(
+        _ view: some View,
+        state: WorkbenchStateContainer,
+        palette: ThemePalette = .warmGraphite
+    ) {
         let hostedView = view
             .environment(state.modalRouter)
             .environment(state.settings)
@@ -142,7 +172,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
             .environment(state.sourceControl)
             .environment(state.diagnostics)
             .environment(LanguageManager(defaultLanguage: .english))
-            .appAppearanceEnvironment(palette: .warmGraphite, locale: Locale(identifier: "en"))
+            .appAppearanceEnvironment(palette: palette, locale: Locale(identifier: "en"))
 
         let hostingView = NSHostingView(rootView: hostedView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 1200, height: 760)

@@ -220,4 +220,62 @@ struct ChatTimelineFeaturesStoreTests {
         _ = await store.acceptLearnProposal(proposal)
         #expect(outcomes.contains(.learnDecision(kind: .rule, slug: "no-hardcode", accepted: true)))
     }
+
+    @Test("latestAutoScrollAnchor, turnStartedAt и activeLiveStepTitle отслеживают живой прогресс хода")
+    func autoScrollAnchorAndTurnProgressLifecycle() {
+        let lastMsgID = UUID()
+        let sessionID = UUID()
+        let manifest = AgentSessionManifest(
+            sessionID: sessionID,
+            title: "Progress Chat",
+            authority: WorkspaceAuthority(mode: .scratch(sessionID: sessionID), rootDirectoryURL: URL(fileURLWithPath: "/tmp"))
+        )
+        let store = ChatSessionStore(
+            initialSnapshot: ChatTimelineSnapshot(
+                manifest: manifest,
+                messages: [ConversationMessage(id: lastMsgID, role: .user, text: "Ping")],
+                events: []
+            ),
+            port: .noop
+        )
+
+        #expect(store.latestAutoScrollAnchor == .message(lastMsgID))
+        #expect(store.turnStartedAt == nil)
+        #expect(store.activeLiveStepTitle == nil)
+
+        store.appendStreamingChunk("Thinking...")
+        #expect(store.isTurnInFlight == true)
+        #expect(store.turnStartedAt != nil)
+        #expect(store.latestAutoScrollAnchor == .streamingTurn)
+
+        let stepID = UUID()
+        store.upsertLiveStreamingStep(
+            ConversationAgentStepItem(
+                id: stepID,
+                kind: .tool(.delegateSubagent),
+                title: "delegate_subagent",
+                targetLabel: "Browser",
+                status: .running,
+                actorTag: .mainAgent
+            )
+        )
+        #expect(store.activeLiveStepTitle == "Browser")
+
+        store.upsertLiveStreamingStep(
+            ConversationAgentStepItem(
+                id: stepID,
+                kind: .tool(.delegateSubagent),
+                title: "delegate_subagent",
+                targetLabel: "Browser",
+                status: .succeeded,
+                actorTag: .mainAgent
+            )
+        )
+        #expect(store.activeLiveStepTitle == nil)
+
+        store.resetStreamingState()
+        #expect(store.isTurnInFlight == false)
+        #expect(store.turnStartedAt == nil)
+        #expect(store.latestAutoScrollAnchor == .message(lastMsgID))
+    }
 }

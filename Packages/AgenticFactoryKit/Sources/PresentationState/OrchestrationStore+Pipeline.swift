@@ -1,0 +1,272 @@
+// ABOUTME: PresentationState/OrchestrationStore+Pipeline.swift
+// ROLE: Проекции и мутации интерактивной карты-пульта Pipeline в расширении OrchestrationStore.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямое обращение к файловой системе.
+// CONTEXT: Изолирует логику сетки субагентов, харнесса [MA], когнитивных слотов и живой активности от базового стора.
+
+package import Domain
+package import Foundation
+
+/// Элемент 3-колоночной сетки субагентов на пульте Pipeline.
+package struct PipelineSubagentGridEntry: Identifiable, Sendable, Equatable {
+    package let actorTag: AgentActorTag
+    package let displayName: String
+    package let isPinned: Bool
+    package let lifecycleState: SubagentLifecycleState
+    package let roleSpec: SystemHarnessAgentRoleSpec?
+    package let workingContext: SubagentWorkingContextSnapshot
+
+    package var id: String { actorTag.code }
+
+    package init(
+        actorTag: AgentActorTag,
+        displayName: String,
+        isPinned: Bool,
+        lifecycleState: SubagentLifecycleState,
+        roleSpec: SystemHarnessAgentRoleSpec?,
+        workingContext: SubagentWorkingContextSnapshot
+    ) {
+        self.actorTag = actorTag
+        self.displayName = displayName
+        self.isPinned = isPinned
+        self.lifecycleState = lifecycleState
+        self.roleSpec = roleSpec
+        self.workingContext = workingContext
+    }
+}
+
+package extension OrchestrationStore {
+    // MARK: - Проекции карты Pipeline
+
+    /// Доступные теги субагентов в каноническом порядке отряда.
+    private var availableSubagentTags: [AgentActorTag] {
+        var tags = Set(roleSpecsByTag.keys.filter(\.isSubAgent))
+        tags.formUnion(agentCatalog.agents.map(\.actorTag).filter(\.isSubAgent))
+        tags.formUnion(subagentLifecycleStates.keys.filter(\.isSubAgent))
+        return tags.sorted { lhs, rhs in
+            if case let (.subAgent(lIndex), .subAgent(rIndex)) = (lhs, rhs) {
+                return lIndex < rIndex
+            }
+            return lhs.code < rhs.code
+        }
+    }
+
+    /// Упорядоченный список субагентов (`Pinned` → `Unpinned`) для сетки Pipeline.
+    var orderedSubagentEntries: [PipelineSubagentGridEntry] {
+        let ordered = PipelineSubagentGridOrderEngine.orderedTags(
+            catalogTags: availableSubagentTags,
+            snapshot: subagentGridSnapshot
+        )
+        let pinnedSet = Set(subagentGridSnapshot?.pinnedTileIDs ?? [])
+        return ordered.map { tag in
+            let roleSpec = roleSpecsByTag[tag]
+            let displayName = roleSpec?.displayName
+                ?? agentCatalog.manifest(for: tag)?.name
+                ?? tag.defaultRoleTitle
+            return PipelineSubagentGridEntry(
+                actorTag: tag,
+                displayName: displayName,
+                isPinned: pinnedSet.contains(tag.code),
+                lifecycleState: lifecycleState(for: tag),
+                roleSpec: roleSpec,
+                workingContext: subagentWorkingContexts[tag] ?? .empty
+            )
+        }
+    }
+
+    /// Число субагентов, находящихся в состоянии `.working`.
+    var activeWorkingSubagentCount: Int {
+        orderedSubagentEntries.filter { $0.lifecycleState == .working }.count
+    }
+
+    /// Показывает, активен ли оркестратор `[MA]` или хотя бы один субагент.
+    var isPipelineActive: Bool {
+        liveActivity.isMainAgentWorking || activeWorkingSubagentCount > 0
+    }
+
+    /// Возвращает включённые элементы харнесса указанной категории для поповеров карточки `[MA]`.
+    func activeHarnessItems(for category: PipelineHarnessActivityCategory) -> [HarnessEntityDescriptor] {
+        let targetKind: HarnessEntityKind
+        switch category {
+        case .skills:
+            targetKind = .skill
+        case .rules:
+            targetKind = .rule
+        case .hooks:
+            targetKind = .hookEvent
+        case .mcp:
+            targetKind = .mcpServer
+        }
+        return (harnessCatalog?.items ?? [])
+            .filter { $0.kind == targetKind && isHarnessEntityEnabled($0.id) }
+    }
+
+    /// Вычисляет состояние резолюции когнитивного слота `[THK]`, `[DEC]` или `[EXC]`.
+    func slotSummary(
+        for slot: AgentModelModuleKind,
+        models: [LLMModelDescriptor],
+        engineeringMode: AgentEngineeringMode
+    ) -> PipelineSlotResolutionSummary {
+        let catalog = makeCatalogConfiguration(models: models)
+        let configuredChain = modelChainsByAgent[.mainAgent]?[slot]
+        return PipelineSlotResolutionSummary.resolve(
+            slot: slot,
+            configuredChain: configuredChain,
+            catalog: catalog,
+            engineeringMode: engineeringMode,
+            isSessionOverride: sessionOverriddenSlots.contains(slot)
+        )
+    }
+
+    /// Возвращает отсортированный список моделей для поповера слота с изоляцией `[DEC]`.
+    func sortedPopoverModels(
+        for slot: AgentModelModuleKind,
+        models: [LLMModelDescriptor]
+    ) -> [LLMModelDescriptor] {
+        let catalog = makeCatalogConfiguration(models: models)
+        let sorted = catalog.sortedModelsForModulePopover(for: .mainAgent, module: slot)
+        if slot == .decision {
+            return sorted.filter { $0.recommendedTag == .decision }
+        }
+        return sorted
+    }
+
+    // MARK: - Мутации пульта Pipeline
+
+    /// Переключает закрепление (`Pin`) субагента и сохраняет раскладку на сессию.
+    func toggleSubagentPin(_ actorTag: AgentActorTag) async {
+        lastErrorMessage = nil
+        let updated = PipelineSubagentGridOrderEngine.togglePin(
+            actorTag,
+            in: subagentGridSnapshot,
+            catalogTags: availableSubagentTags
+        )
+        do {
+            try await port.saveSubagentGridSnapshot(activeSessionID, updated)
+            subagentGridSnapshot = updated
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
+    /// Перемещает субагент `source` перед `target` внутри его группы (`Pinned` / `Unpinned`).
+    func moveSubagent(_ source: AgentActorTag, before target: AgentActorTag) async {
+        lastErrorMessage = nil
+        let updated = PipelineSubagentGridOrderEngine.reorder(
+            source: source,
+            before: target,
+            in: subagentGridSnapshot,
+            catalogTags: availableSubagentTags
+        )
+        guard updated != subagentGridSnapshot else { return }
+        do {
+            try await port.saveSubagentGridSnapshot(activeSessionID, updated)
+            subagentGridSnapshot = updated
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
+    /// Включает или отключает модель в цепочке когнитивного слота (включая честный `[]`).
+    func toggleModelInSlot(
+        slot: AgentModelModuleKind,
+        modelID: UUID,
+        catalogModels: [LLMModelDescriptor],
+        engineeringMode: AgentEngineeringMode
+    ) async {
+        var chain = slotSummary(for: slot, models: catalogModels, engineeringMode: engineeringMode).resolvedModelIDs
+        if let index = chain.firstIndex(of: modelID) {
+            chain.remove(at: index)
+        } else {
+            chain.append(modelID)
+        }
+        await persistSlotChain(chain, slot: slot)
+    }
+
+    /// Меняет приоритет фолбэка модели в цепочке когнитивного слота.
+    func moveModelInSlot(
+        slot: AgentModelModuleKind,
+        fromIndex: Int,
+        toIndex: Int,
+        catalogModels: [LLMModelDescriptor],
+        engineeringMode: AgentEngineeringMode
+    ) async {
+        var chain = slotSummary(for: slot, models: catalogModels, engineeringMode: engineeringMode).resolvedModelIDs
+        guard chain.indices.contains(fromIndex),
+              chain.indices.contains(toIndex),
+              fromIndex != toIndex else {
+            return
+        }
+        let item = chain.remove(at: fromIndex)
+        chain.insert(item, at: toIndex)
+        await persistSlotChain(chain, slot: slot)
+    }
+
+    /// Сбрасывает локальное сессионное переопределение слота к глобальному профилю каталога.
+    func resetSlotToGlobalDefault(slot: AgentModelModuleKind) async {
+        lastErrorMessage = nil
+        do {
+            try await port.resetSlotToGlobalDefault(activeSessionID, .mainAgent, slot)
+            var agentSlots = modelChainsByAgent[.mainAgent] ?? [:]
+            agentSlots.removeValue(forKey: slot)
+            if agentSlots.isEmpty {
+                modelChainsByAgent.removeValue(forKey: .mainAgent)
+            } else {
+                modelChainsByAgent[.mainAgent] = agentSlots
+            }
+            sessionOverriddenSlots.remove(slot)
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
+    /// Каскадно останавливает оркестратор `[MA]` и все работающие субагенты.
+    func requestCascadeStop() async {
+        lastErrorMessage = nil
+        do {
+            try await port.stopMainAgentCascade(activeSessionID)
+            liveActivity = .idle
+            for (tag, state) in subagentLifecycleStates where state == .working {
+                subagentLifecycleStates[tag] = .stopped
+            }
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
+    /// Обновляет эфемерное состояние живой активности пульта Pipeline.
+    func applyLiveActivity(_ state: PipelineLiveActivityState) {
+        liveActivity = state
+    }
+
+    /// Гарантированно сбрасывает все живые индикаторы активности пульта в `.idle`.
+    func resetLiveActivity() {
+        liveActivity = .idle
+    }
+
+    // MARK: - Приватные хелперы
+
+    private func persistSlotChain(_ chain: [UUID], slot: AgentModelModuleKind) async {
+        lastErrorMessage = nil
+        do {
+            try await port.setSlotModelChain(activeSessionID, .mainAgent, slot, chain)
+            var agentSlots = modelChainsByAgent[.mainAgent] ?? [:]
+            agentSlots[slot] = chain
+            modelChainsByAgent[.mainAgent] = agentSlots
+            sessionOverriddenSlots.insert(slot)
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
+    private func makeCatalogConfiguration(models: [LLMModelDescriptor]) -> LLMModelCatalogConfiguration {
+        var rawChains: [String: [String: [UUID]]] = [:]
+        for (tag, slots) in modelChainsByAgent {
+            var slotMap: [String: [UUID]] = [:]
+            for (slot, ids) in slots {
+                slotMap[slot.rawValue] = ids
+            }
+            rawChains[tag.code] = slotMap
+        }
+        return LLMModelCatalogConfiguration(models: models, moduleChainsByAgent: rawChains)
+    }
+}

@@ -159,6 +159,7 @@ package final class ChatSessionStore {
     package private(set) var events: [AgentSessionEvent]
     package private(set) var activeStickyMode: SessionStickySlashMode?
     package private(set) var isTurnInFlight: Bool = false
+    package private(set) var turnStartedAt: Date?
     package private(set) var streamingAssistantText: String = ""
     package private(set) var streamingReasoningText: String = ""
     package private(set) var activeModuleSlot: AgentModelModuleKind?
@@ -263,6 +264,7 @@ package final class ChatSessionStore {
     package func submitTurn(_ submission: PromptTurnSubmission) async {
         guard let sessionID = activeManifest?.sessionID else { return }
         isTurnInFlight = true
+        turnStartedAt = Date()
         streamingAssistantText = ""
         streamingReasoningText = ""
         pendingGrillPayload = nil
@@ -348,6 +350,7 @@ package final class ChatSessionStore {
     ) async {
         guard let sessionID = activeManifest?.sessionID else { return }
         isTurnInFlight = true
+        turnStartedAt = Date()
         lastErrorMessage = nil
         do {
             let snapshot = try await port.submitGrillAnswers(
@@ -464,6 +467,7 @@ package final class ChatSessionStore {
 
     package func appendStreamingChunk(_ chunk: String, isReasoning: Bool = false) {
         guard !chunk.isEmpty else { return }
+        if !isTurnInFlight { turnStartedAt = Date() }
         isTurnInFlight = true
         if isReasoning {
             streamingReasoningText.append(chunk)
@@ -478,6 +482,7 @@ package final class ChatSessionStore {
 
     package func resetStreamingState() {
         isTurnInFlight = false
+        turnStartedAt = nil
         streamingAssistantText = ""
         streamingReasoningText = ""
         activeModuleSlot = nil

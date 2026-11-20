@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/OrchestrationStore+Ports.swift
-// ROLE: Снимок состояния оркестрации и Struct Witness порт действий OrchestrationActionPort.
+// ROLE: Снимок состояния оркестрации (сетка, слоты, права ролей) и Struct Witness порт действий OrchestrationActionPort.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и хранение мутабельного UI-состояния.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Определяет гексагональную границу между OrchestrationStore и фоновыми реализациями портов в AppComposition.
 
 package import Domain
 package import Foundation
@@ -19,6 +19,9 @@ package struct OrchestrationSnapshot: Equatable {
     package var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
     package var sessionTelemetry: AgentSessionTelemetrySnapshot?
     package var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    package var subagentGridSnapshot: SessionTileListSnapshot?
+    package var sessionOverriddenSlots: Set<AgentModelModuleKind>
+    package var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
 
     package init(
         activeAgentManifest: AgentManifestDescriptor? = nil,
@@ -31,7 +34,10 @@ package struct OrchestrationSnapshot: Equatable {
         contextGraph: ContextGraphSnapshot? = nil,
         mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot] = [:],
         sessionTelemetry: AgentSessionTelemetrySnapshot? = nil,
-        telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
+        telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:],
+        subagentGridSnapshot: SessionTileListSnapshot? = nil,
+        sessionOverriddenSlots: Set<AgentModelModuleKind> = [],
+        roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:]
     ) {
         self.activeAgentManifest = activeAgentManifest
         self.agentCatalog = agentCatalog
@@ -44,6 +50,9 @@ package struct OrchestrationSnapshot: Equatable {
         self.mcpSnapshotsByServerID = mcpSnapshotsByServerID
         self.sessionTelemetry = sessionTelemetry
         self.telemetryByAgent = telemetryByAgent
+        self.subagentGridSnapshot = subagentGridSnapshot
+        self.sessionOverriddenSlots = sessionOverriddenSlots
+        self.roleSpecsByTag = roleSpecsByTag
     }
 
     package static let empty = Self()
@@ -59,7 +68,10 @@ package struct OrchestrationSnapshot: Equatable {
         contextGraph: PresentationPreviewSeeds.sampleContextGraph,
         mcpSnapshotsByServerID: PresentationPreviewSeeds.sampleMCPSnapshotsByServerID,
         sessionTelemetry: PresentationPreviewSeeds.sampleSessionTelemetry,
-        telemetryByAgent: [.mainAgent: PresentationPreviewSeeds.sampleSessionTelemetry]
+        telemetryByAgent: [.mainAgent: PresentationPreviewSeeds.sampleSessionTelemetry],
+        subagentGridSnapshot: PresentationPreviewSeeds.sampleSubagentGridSnapshot,
+        sessionOverriddenSlots: [],
+        roleSpecsByTag: PresentationPreviewSeeds.sampleRoleSpecsByTag
     )
 }
 
@@ -97,6 +109,24 @@ package struct OrchestrationActionPort {
         _ state: SubagentLifecycleState
     ) async throws -> Void
 
+    package typealias SetSlotModelChainHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ actorTag: AgentActorTag,
+        _ slot: AgentModelModuleKind,
+        _ modelIDs: [UUID]
+    ) async throws -> Void
+
+    package typealias ResetSlotHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ actorTag: AgentActorTag,
+        _ slot: AgentModelModuleKind
+    ) async throws -> Void
+
+    package typealias SaveSubagentGridHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ snapshot: SessionTileListSnapshot
+    ) async throws -> Void
+
     package var loadOrchestration: @MainActor (_ sessionID: UUID?) async throws -> OrchestrationSnapshot
     package var assignModelToSlot: AssignSlotHandler
     package var removeModelFromSlot: RemoveSlotHandler
@@ -110,6 +140,10 @@ package struct OrchestrationActionPort {
     package var deleteMCPServer: @MainActor (_ sessionID: UUID?, _ serverID: String) async throws -> Void
     package var saveMCPSecret: SaveMCPSecretHandler
     package var setSubagentOverride: SubagentOverrideHandler
+    package var setSlotModelChain: SetSlotModelChainHandler
+    package var resetSlotToGlobalDefault: ResetSlotHandler
+    package var saveSubagentGridSnapshot: SaveSubagentGridHandler
+    package var stopMainAgentCascade: @MainActor (_ sessionID: UUID?) async throws -> Void
 
     package init(
         loadOrchestration: @escaping @MainActor (_ sessionID: UUID?) async throws -> OrchestrationSnapshot = { _ in
@@ -133,7 +167,11 @@ package struct OrchestrationActionPort {
         deleteMCPServer: @escaping @MainActor (_ sessionID: UUID?, _ serverID: String) async throws -> Void = { _, _ in
         },
         saveMCPSecret: @escaping SaveMCPSecretHandler = { _, _, _ in },
-        setSubagentOverride: @escaping SubagentOverrideHandler = { _, _, _ in }
+        setSubagentOverride: @escaping SubagentOverrideHandler = { _, _, _ in },
+        setSlotModelChain: @escaping SetSlotModelChainHandler = { _, _, _, _ in },
+        resetSlotToGlobalDefault: @escaping ResetSlotHandler = { _, _, _ in },
+        saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
+        stopMainAgentCascade: @escaping @MainActor (_ sessionID: UUID?) async throws -> Void = { _ in }
     ) {
         self.loadOrchestration = loadOrchestration
         self.assignModelToSlot = assignModelToSlot
@@ -145,6 +183,10 @@ package struct OrchestrationActionPort {
         self.deleteMCPServer = deleteMCPServer
         self.saveMCPSecret = saveMCPSecret
         self.setSubagentOverride = setSubagentOverride
+        self.setSlotModelChain = setSlotModelChain
+        self.resetSlotToGlobalDefault = resetSlotToGlobalDefault
+        self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
+        self.stopMainAgentCascade = stopMainAgentCascade
     }
 
     package static let noop = Self()

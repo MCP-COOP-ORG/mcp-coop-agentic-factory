@@ -38,6 +38,11 @@ nonisolated package extension AppSymbols {
     static let hook = "bolt.horizontal"
     static let telemetryChart = "chart.bar.xaxis"
     static let telemetryGauge = "gauge.with.dots.needle.67percent"
+    static let arrowUp = "arrow.up"
+    static let arrowDown = "arrow.down"
+    static let readOnly = "eye"
+    static let memoryChip = "memorychip"
+    static let resetOverride = "arrow.counterclockwise"
 
     // Диагностика и браузер
     static let artifactsAll = "shippingbox"
@@ -80,6 +85,7 @@ nonisolated package extension AppSymbols {
         newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
         refresh, contextGraph, hook, telemetryChart, telemetryGauge,
+        arrowUp, arrowDown, readOnly, memoryChip, resetOverride,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,
         key, externalAppPlaceholder, sliders, shieldHalf,

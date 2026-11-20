@@ -1,0 +1,241 @@
+// ABOUTME: FeatureOrchestration/Pipeline/PipelineSubagentInspectorPopoverView.swift
+// ROLE: Компактный поповер-инспектор субагента с брифом, файлами, декларативными правами роли, .context/ и тёплой памятью.
+// BOUNDARIES: Чистое SwiftUI-представление внутри DSPopoverContainer без прямых вызовов Engine*.
+// CONTEXT: Вызывается по клику на ячейку субагента в PipelineSubagentsGridView.
+
+import DesignSystem
+import Domain
+import PresentationState
+import SwiftUI
+
+/// Поповер-инспектор рабочего контекста, прав роли и жизненного цикла субагента.
+struct PipelineSubagentInspectorPopoverView: View {
+    private enum Tokens {
+        static let popoverWidth: CGFloat = 340
+        static let maxFilesVisible: Int = 5
+        static let listSeparator = ", "
+    }
+
+    @Environment(OrchestrationStore.self) private var orchestrationStore
+    @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+    @Environment(\.theme) private var theme
+
+    let entry: PipelineSubagentGridEntry
+
+    private var languageManager: LanguageManager {
+        injectedLanguageManager ?? .shared
+    }
+
+    var body: some View {
+        DSPopoverContainer(width: Tokens.popoverWidth) {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                headerSection
+                DSDivider()
+                briefSection
+                if !entry.workingContext.touchedFiles.isEmpty {
+                    filesSection
+                }
+                if let roleSpec = entry.roleSpec {
+                    permissionsSection(roleSpec: roleSpec)
+                }
+                contextAndMemorySection
+                if entry.lifecycleState == .working
+                    || entry.lifecycleState == .standby
+                    || entry.lifecycleState == .stopped {
+                    DSDivider()
+                    actionsFooter
+                }
+            }
+        }
+        .accessibilityIdentifier(
+            AppAccessibilityIDs.Orchestration.pipelineSubagentInspectorPopover(entry.actorTag.code)
+        )
+    }
+
+    private var headerSection: some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSBadge(
+                text: entry.actorTag.bracketedBadge,
+                tone: entry.lifecycleState == .working ? .accent : .neutral,
+                isMonospaced: true
+            )
+            Text(entry.displayName)
+                .font(DSTypography.cardTitle)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: DSSpacing.xs)
+            DSBadge(
+                text: AppStrings.subagentStateTitle(entry.lifecycleState, manager: languageManager),
+                tone: entry.lifecycleState.pipelineStatusTone
+            )
+        }
+    }
+
+    private var briefSection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            Text(AppStrings.Orchestration.subagentBriefTitle(manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+
+            Text(
+                entry.workingContext.activeBrief
+                    ?? AppStrings.Orchestration.subagentNoBrief(manager: languageManager)
+            )
+            .font(DSTypography.caption)
+            .foregroundStyle(
+                entry.workingContext.activeBrief == nil ? theme.textMuted : theme.textPrimary
+            )
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var filesSection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            ForEach(entry.workingContext.touchedFiles.prefix(Tokens.maxFilesVisible)) { file in
+                HStack(spacing: DSSpacing.xs) {
+                    DSBadge(
+                        text: file.wasModified
+                            ? AppStrings.Orchestration.subagentModifiedTag(manager: languageManager)
+                            : AppStrings.Orchestration.subagentReadTag(manager: languageManager),
+                        tone: file.wasModified ? .warning : .info
+                    )
+                    Text(file.relativePath)
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+        }
+    }
+
+    private func permissionsSection(roleSpec: SystemHarnessAgentRoleSpec) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            Text(AppStrings.Orchestration.pipelineSubagentPermissionsTitle(manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+
+            HStack(spacing: DSSpacing.xs) {
+                DSChip(
+                    text: roleSpec.filesystemWriteAllowed
+                        ? AppStrings.Orchestration.pipelineSubagentWriteAllowed(manager: languageManager)
+                        : AppStrings.Orchestration.pipelineSubagentReadOnly(manager: languageManager),
+                    systemImage: roleSpec.filesystemWriteAllowed ? AppSymbols.pencil : AppSymbols.readOnly,
+                    tone: roleSpec.filesystemWriteAllowed ? .warning : .neutral
+                )
+
+                DSChip(
+                    text: mcpPolicyLabel(for: roleSpec.mcpAccessPolicy),
+                    systemImage: AppSymbols.serverRack,
+                    tone: roleSpec.mcpAccessPolicy.allowsMCPAccess ? .info : .neutral
+                )
+            }
+
+            if !roleSpec.allowedToolKinds.isEmpty {
+                Text(roleSpec.allowedToolKinds.map(\.rawValue).joined(separator: Tokens.listSeparator))
+                    .font(DSTypography.monoMicro)
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(2)
+            }
+        }
+    }
+
+    private var contextAndMemorySection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            let scopedNodes = entry.workingContext.queriedNodeIDs.isEmpty
+                ? entry.workingContext.recommendedNodeIDs
+                : entry.workingContext.queriedNodeIDs
+            if !scopedNodes.isEmpty {
+                HStack(spacing: DSSpacing.xs) {
+                    Image(systemName: AppSymbols.contextGraph)
+                        .font(DSTypography.microBadge)
+                        .foregroundStyle(theme.textSecondary)
+                    Text(scopedNodes.joined(separator: Tokens.listSeparator))
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+
+            HStack(spacing: DSSpacing.xs) {
+                Image(systemName: AppSymbols.memoryChip)
+                    .font(DSTypography.microBadge)
+                    .foregroundStyle(theme.textSecondary)
+                Text(AppStrings.Orchestration.pipelineSubagentWarmMemoryTitle(manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                Spacer(minLength: DSSpacing.xs)
+                Text(warmMemoryLabel)
+                    .font(DSTypography.monoMicro)
+                    .foregroundStyle(theme.textPrimary)
+            }
+        }
+    }
+
+    private var actionsFooter: some View {
+        HStack(spacing: DSSpacing.sm) {
+            Spacer(minLength: .zero)
+            if entry.lifecycleState == .working {
+                DSButton(
+                    title: AppStrings.Orchestration.subagentStopButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.stop,
+                    variant: .destructive,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Orchestration.subagentStopButton
+                ) {
+                    Task {
+                        await orchestrationStore.setSubagentOverride(.stopped, for: entry.actorTag)
+                    }
+                }
+            } else if entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
+                DSButton(
+                    title: AppStrings.Orchestration.subagentSleepResetButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.memoryChip,
+                    variant: .secondary,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Orchestration.subagentSleepButton
+                ) {
+                    Task {
+                        await orchestrationStore.setSubagentOverride(.sleeping, for: entry.actorTag)
+                    }
+                }
+            }
+        }
+    }
+
+    private var warmMemoryLabel: String {
+        let tokens = entry.workingContext.estimatedWindowTokens
+        guard tokens > 0 else {
+            return AppStrings.Orchestration.pipelineSubagentWarmMemoryEmpty(manager: languageManager)
+        }
+        return AppStrings.Orchestration.contextTokens(tokens, manager: languageManager)
+    }
+
+    private func mcpPolicyLabel(for policy: SubagentMCPAccessPolicy) -> String {
+        switch policy {
+        case .inherited:
+            return AppStrings.Orchestration.pipelineSubagentMCPInherited(manager: languageManager)
+        case .readOnly:
+            return AppStrings.Orchestration.pipelineSubagentMCPReadOnly(manager: languageManager)
+        case .none:
+            return AppStrings.Orchestration.pipelineSubagentMCPDisabled(manager: languageManager)
+        }
+    }
+}
+
+extension SubagentLifecycleState {
+    /// Единый семантический тон жизненного цикла субагента для сетки и инспектора Pipeline.
+    var pipelineStatusTone: DSTone {
+        switch self {
+        case .working:
+            return .accent
+        case .standby:
+            return .success
+        case .stopped:
+            return .warning
+        case .sleeping:
+            return .neutral
+        }
+    }
+}

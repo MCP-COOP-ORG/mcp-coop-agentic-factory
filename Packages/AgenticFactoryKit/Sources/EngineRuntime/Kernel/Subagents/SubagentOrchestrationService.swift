@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentOrchestrationService.swift
-// ROLE: Фоновый сервис автономного исполнения резидентных саб-агентов (Loop Pipeline, фильтрация прав, область видимости .context/ и гранулярный Stop).
+// ROLE: Фоновый сервис автономного исполнения субагентов с трансляцией активного когнитивного модуля и гранулярной отменой.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI и AppStrings; взаимодействие с UI строго через асинхронный SubagentRuntimeUIBridge.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// CONTEXT: Исполняет делегированные задачи субагентов и пробрасывает живые сигналы модулей и шагов в мост оркестрации.
 
 package import Domain
 package import EngineSandbox
@@ -290,7 +290,9 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
                         .thinking: mcpDisclosure.tools,
                         .execution: mcpDisclosure.tools
                     ],
-                    onActiveModuleChanged: nil,
+                    onActiveModuleChanged: { moduleKind in
+                        await bridge.onActiveModuleChanged(targetAgent, moduleKind)
+                    },
                     onChunkEmitted: { chunk in
                         guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         await bridge.onStreamingChunk(targetAgent, chunk)

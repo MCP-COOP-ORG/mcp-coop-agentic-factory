@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift
-// ROLE: Детерминированные демо-данные для превью OrchestrationStore, SourceControlStore и DiagnosticsStore.
+// ROLE: Детерминированные демо-данные (включая 4 субагента, права ролей и рабочий контекст) для OrchestrationStore, SourceControlStore и DiagnosticsStore.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, файловый ввод-вывод и случайные идентификаторы.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Питает #Preview и дымовые тесты UI-виджетов реалистичными снимками состояния без запуска движка.
 
 package import Domain
 package import Foundation
@@ -162,7 +162,70 @@ package extension PresentationPreviewSeeds {
 
     static let sampleSubagentLifecycleStates: [AgentActorTag: SubagentLifecycleState] = [
         .subAgent(index: 1): .standby,
-        .subAgent(index: 2): .sleeping
+        .subAgent(index: 2): .sleeping,
+        .subAgent(index: 3): .working,
+        .subAgent(index: 4): .sleeping
+    ]
+
+    static let sampleSubagentGridSnapshot = SessionTileListSnapshot(
+        orderedTileIDs: ["SA-1", "SA-2", "SA-3", "SA-4"],
+        pinnedTileIDs: ["SA-1"]
+    )
+
+    static let sampleRoleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] = [
+        .mainAgent: SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: .mainAgent),
+        .subAgent(index: 1): SystemHarnessAgentRoleSpec(
+            id: "system.harness.role.explorer",
+            actorTag: .subAgent(index: 1),
+            roleSlug: "explorer",
+            displayName: "Explorer",
+            description: Slice3BPreviewTokens.explorerAgentDescription,
+            promptTemplateName: "system-harness-subagent-explorer",
+            allowedToolKinds: [.readFile, .searchCodebase, .queryContext],
+            mcpAccessPolicy: .readOnly,
+            filesystemWriteAllowed: false,
+            includesContextGraphIndex: true,
+            maxContextGraphDepth: 2
+        ),
+        .subAgent(index: 2): SystemHarnessAgentRoleSpec(
+            id: "system.harness.role.coder",
+            actorTag: .subAgent(index: 2),
+            roleSlug: "coder",
+            displayName: "Coder",
+            description: "Implements modular Swift changes.",
+            promptTemplateName: "system-harness-subagent-coder",
+            allowedToolKinds: [.readFile, .writeFile, .editFile, .runCommand],
+            mcpAccessPolicy: .inherited,
+            filesystemWriteAllowed: true,
+            includesContextGraphIndex: true,
+            maxContextGraphDepth: 2
+        ),
+        .subAgent(index: 3): SystemHarnessAgentRoleSpec(
+            id: "system.harness.role.reviewer",
+            actorTag: .subAgent(index: 3),
+            roleSlug: "reviewer",
+            displayName: "Reviewer",
+            description: "Verifies diffs, tests, and invariants.",
+            promptTemplateName: "system-harness-subagent-reviewer",
+            allowedToolKinds: [.readFile, .searchCodebase, .runCommand],
+            mcpAccessPolicy: .readOnly,
+            filesystemWriteAllowed: false,
+            includesContextGraphIndex: false,
+            maxContextGraphDepth: 1
+        ),
+        .subAgent(index: 4): SystemHarnessAgentRoleSpec(
+            id: "system.harness.role.browser",
+            actorTag: .subAgent(index: 4),
+            roleSlug: "browser",
+            displayName: "Browser",
+            description: "Inspects web docs in sandboxed browser.",
+            promptTemplateName: "system-harness-subagent-browser",
+            allowedToolKinds: [.readFile, .browserNavigate, .browserSnapshot],
+            mcpAccessPolicy: .none,
+            filesystemWriteAllowed: false,
+            includesContextGraphIndex: false,
+            maxContextGraphDepth: 1
+        )
     ]
 
     static let sampleSubagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [
@@ -178,6 +241,19 @@ package extension PresentationPreviewSeeds {
                 )
             ],
             estimatedWindowTokens: 1_920
+        ),
+        .subAgent(index: 3): SubagentWorkingContextSnapshot(
+            activeBrief: "Verify Pipeline Mission Control state projections.",
+            recommendedNodeIDs: [Slice3BPreviewTokens.contextRootNodeID],
+            queriedNodeIDs: [],
+            touchedFiles: [
+                SubagentTouchedFileEntry(
+                    relativePath: Slice3BPreviewTokens.touchedFilePath,
+                    wasModified: true,
+                    estimatedTokens: 640
+                )
+            ],
+            estimatedWindowTokens: 2_450
         )
     ]
 

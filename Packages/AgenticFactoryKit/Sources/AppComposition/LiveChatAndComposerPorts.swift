@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveChatAndComposerPorts.swift
-// ROLE: Боевые адаптеры ChatSessionActionPort и PromptComposerActionPort поверх AgentKernel и RuntimeTurnOrchestrator.
+// ROLE: Боевые адаптеры ChatSessionActionPort и PromptComposerActionPort поверх AgentKernel, RuntimeTurnOrchestrator и живых сигналов Pipeline.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые мутации состояния вне @MainActor.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Связывает отправку промпта и стриминг шагов с ChatSessionStore и живой активностью пульта Pipeline в OrchestrationStore.
 
 import DesignSystem
 import Domain
@@ -334,8 +334,15 @@ package enum LiveChatAndComposerPorts {
         let callbacks = AgentKernelTurnCallbacks(
             onActiveModuleChanged: { @Sendable [weak coordinator] actor, moduleKind in
                 await MainActor.run {
-                    guard actor == targetActor else { return }
-                    coordinator?.workbench?.chatSession.setActiveModuleSlot(moduleKind)
+                    if actor == targetActor {
+                        coordinator?.workbench?.chatSession.setActiveModuleSlot(moduleKind)
+                    }
+                    if let orchestration = coordinator?.workbench?.orchestration {
+                        var activity = orchestration.liveActivity
+                        activity.isMainAgentWorking = true
+                        activity.setActiveModule(moduleKind, for: actor)
+                        orchestration.applyLiveActivity(activity)
+                    }
                 }
             },
             onChunkEmitted: { @Sendable [weak coordinator] actor, chunk in
@@ -353,6 +360,9 @@ package enum LiveChatAndComposerPorts {
                 let finalStep = stamped
                 await MainActor.run {
                     coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
+                    if let workbench = coordinator?.workbench {
+                        syncHarnessActivity(from: workbench.chatSession.liveStreamingSteps, into: workbench.orchestration)
+                    }
                 }
             },
             onStepCompleted: { @Sendable [weak coordinator] actor, step in
@@ -364,6 +374,9 @@ package enum LiveChatAndComposerPorts {
                 let finalStep = stamped
                 await MainActor.run {
                     coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
+                    if let workbench = coordinator?.workbench {
+                        syncHarnessActivity(from: workbench.chatSession.liveStreamingSteps, into: workbench.orchestration)
+                    }
                 }
             },
             onTelemetryUpdated: { @Sendable [weak coordinator, services] _ in
@@ -376,6 +389,12 @@ package enum LiveChatAndComposerPorts {
             }
         )
 
+        var initialActivity = PipelineLiveActivityState(isMainAgentWorking: true)
+        initialActivity.setActiveModule(.thinking, for: targetActor)
+        coordinator.workbench?.orchestration.applyLiveActivity(initialActivity)
+        defer {
+            coordinator.workbench?.orchestration.resetLiveActivity()
+        }
         let outcome = try await services.turnOrchestrator.executeTurn(turnInput, callbacks: callbacks)
         if case let .completedOnline(_, _, turnResult, _) = outcome,
            let proposal = turnResult.extractedOutput?.learnProposal {
@@ -440,5 +459,27 @@ package enum LiveChatAndComposerPorts {
         case let .failed(reason):
             throw LiveCompositionError.compactionFailed(reason)
         }
+    }
+
+    private static func syncHarnessActivity(
+        from steps: [ConversationAgentStepItem],
+        into orchestration: OrchestrationStore
+    ) {
+        let runningSteps = steps.filter { $0.status == .running }
+        var activity = orchestration.liveActivity
+        var categories: Set<PipelineHarnessActivityCategory> = []
+        for step in runningSteps {
+            switch step.kind {
+            case .externalHook:
+                categories.insert(.hooks)
+            case .custom:
+                categories.insert(.mcp)
+            default:
+                break
+            }
+        }
+        activity.activeHarnessCategories = categories
+        activity.activeStepTitle = runningSteps.last.map { $0.targetLabel ?? $0.title }
+        orchestration.applyLiveActivity(activity)
     }
 }

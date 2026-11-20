@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentRuntimeBridgeModels.swift
-// ROLE: Потокобезопасные nonisolated модели конфигурации и асинхронных колбэков исполнения резидентных саб-агентов.
+// ROLE: Потокобезопасные nonisolated модели конфигурации и асинхронных колбэков исполнения субагентов, включая onActiveModuleChanged.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI, AppStrings и сильные циклы удержания.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// CONTEXT: Связывает неизолированный конвейер субагентов с трансляцией живых событий стриминга и когнитивных слотов.
 
 package import Domain
 package import Foundation
@@ -57,6 +57,7 @@ package struct SubagentRuntimeSessionSnapshot: Sendable {
 package struct SubagentRuntimeUIBridge: Sendable {
     package let readSessionSnapshot: @Sendable (AgentActorTag) async -> SubagentRuntimeSessionSnapshot
     package let onSubagentStateUpdated: @Sendable () async -> Void
+    package let onActiveModuleChanged: @Sendable (AgentActorTag, AgentModelModuleKind) async -> Void
     package let onStreamingStarted: @Sendable (AgentActorTag) async -> Void
     package let onStreamingChunk: @Sendable (AgentActorTag, String) async -> Void
     package let onStreamingPartialReset: @Sendable (AgentActorTag) async -> Void
@@ -69,6 +70,7 @@ package struct SubagentRuntimeUIBridge: Sendable {
     package init(
         readSessionSnapshot: @escaping @Sendable (AgentActorTag) async -> SubagentRuntimeSessionSnapshot,
         onSubagentStateUpdated: @escaping @Sendable () async -> Void = {},
+        onActiveModuleChanged: @escaping @Sendable (AgentActorTag, AgentModelModuleKind) async -> Void = { _, _ in },
         onStreamingStarted: @escaping @Sendable (AgentActorTag) async -> Void = { _ in },
         onStreamingChunk: @escaping @Sendable (AgentActorTag, String) async -> Void = { _, _ in },
         onStreamingPartialReset: @escaping @Sendable (AgentActorTag) async -> Void = { _ in },
@@ -80,6 +82,7 @@ package struct SubagentRuntimeUIBridge: Sendable {
     ) {
         self.readSessionSnapshot = readSessionSnapshot
         self.onSubagentStateUpdated = onSubagentStateUpdated
+        self.onActiveModuleChanged = onActiveModuleChanged
         self.onStreamingStarted = onStreamingStarted
         self.onStreamingChunk = onStreamingChunk
         self.onStreamingPartialReset = onStreamingPartialReset

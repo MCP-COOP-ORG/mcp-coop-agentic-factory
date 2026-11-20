@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Orchestration/RuntimeTurnOrchestrator.swift
-// ROLE: Чистый nonisolated фасад сборки и исполнения полного конвейера хода вокруг AgentKernel, кэшей, прав, решений и отряда саб-агентов.
+// ROLE: Чистый nonisolated фасад исполнения хода вокруг AgentKernel, каскадной остановки [MA]/[SA-N] и отряда субагентов.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI, AppStrings и UI-колбэки вида onXDidChange.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// CONTEXT: Координирует когнитивный цикл, стриминг активных модулей, отмену задач и реконструкцию рабочего контекста субагентов.
 
 package import Domain
 package import EngineSandbox
@@ -240,7 +240,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
             kernel: kernel, keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient,
             hookDispatcher: hookDispatcher, systemHarnessProvider: systemHarnessProvider, mcpSessionPool: mcpSessionPool,
             mcpDisclosureCompiler: mcpDisclosureCompiler, cancellationRegistry: cancellationRegistry,
-            workingContextTracker: subagentContextTracker, uiBridge: subagentBridge ?? makeDefaultSubagentBridge(for: input),
+            workingContextTracker: subagentContextTracker, uiBridge: subagentBridge ?? makeDefaultSubagentBridge(for: input, callbacks: callbacks),
             permissionGate: permissionGate, egressProxyEndpointProvider: egressProxyEndpointProvider,
             browserSessionRegistry: browserSessionRegistry
         )
@@ -283,8 +283,30 @@ package final class RuntimeTurnOrchestrator: Sendable {
 
     /// Гранулярно или каскадно останавливает выбранного агента в рамках сессии.
     package func stopAgent(sessionID: UUID, actorTag: AgentActorTag) async {
-        let wasRegistered = cancellationRegistry.activeAgents(in: sessionID).contains(actorTag)
+        let activeBeforeCancel = cancellationRegistry.activeAgents(in: sessionID)
+        let wasRegistered = activeBeforeCancel.contains(actorTag)
         cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: actorTag)
+
+        if actorTag == .mainAgent {
+            for subagent in systemHarnessProvider.declaredSquadAgents where subagent.isSubAgent {
+                let isWorking = subagentContextTracker.lifecycleState(sessionID: sessionID, actorTag: subagent) == .working
+                if isWorking, !activeBeforeCancel.contains(subagent) {
+                    _ = subagentContextTracker.recordDelegationFinished(
+                        sessionID: sessionID,
+                        actorTag: subagent,
+                        finalState: .stopped
+                    )
+                    await kernel.endAgentTurnExecution(subagent)
+                    _ = try? await kernel.recordSubagentLifecycleTransition(
+                        actorTag: subagent,
+                        state: .stopped,
+                        resetMemory: false
+                    )
+                }
+            }
+            return
+        }
+
         if actorTag.isSubAgent, !wasRegistered,
            subagentContextTracker.lifecycleState(sessionID: sessionID, actorTag: actorTag) == .working {
             _ = subagentContextTracker.recordDelegationFinished(sessionID: sessionID, actorTag: actorTag, finalState: .stopped)
@@ -408,20 +430,29 @@ package final class RuntimeTurnOrchestrator: Sendable {
         )
     }
 
-    private func makeDefaultSubagentBridge(for input: RuntimeTurnOrchestrationInput) -> SubagentRuntimeUIBridge {
-        SubagentRuntimeUIBridge.headless { [systemHarnessProvider, keychainStore] targetAgent in
-            let manifest = Self.resolveManifest(for: targetAgent, in: input.agentCatalog, using: systemHarnessProvider)
-            let disabledIDs = Self.resolveDisabledHarnessIDs(for: targetAgent, explicitOverrides: input.disabledHarnessIDsByAgentCode, in: input.agentCatalog)
-            let boundMCP = systemHarnessProvider.roleSpec(for: targetAgent).mcpAccessPolicy.allowsMCPAccess
-                ? manifest.boundMCPServers.filter { !disabledIDs.contains($0) }
-                : []
-            return SubagentRuntimeSessionSnapshot(
-                manifest: manifest, disabledHarnessIDs: disabledIDs, boundMCPServerNames: boundMCP,
-                harnessCatalog: input.harnessCatalog, mcpSnapshots: input.mcpSnapshots,
-                executionChain: Self.resolveSubagentExecutionChain(for: targetAgent, in: input.modelCatalog, keychainStore: keychainStore),
-                decisionChain: Self.resolveDecisionChain(for: targetAgent, in: input.modelCatalog),
-                rateLimitMode: input.rateLimitMode, projectID: input.projectID, projectName: input.projectName
-            )
-        }
+    private func makeDefaultSubagentBridge(
+        for input: RuntimeTurnOrchestrationInput,
+        callbacks: AgentKernelTurnCallbacks
+    ) -> SubagentRuntimeUIBridge {
+        SubagentRuntimeUIBridge(
+            readSessionSnapshot: { [systemHarnessProvider, keychainStore] targetAgent in
+                let manifest = Self.resolveManifest(for: targetAgent, in: input.agentCatalog, using: systemHarnessProvider)
+                let disabledIDs = Self.resolveDisabledHarnessIDs(for: targetAgent, explicitOverrides: input.disabledHarnessIDsByAgentCode, in: input.agentCatalog)
+                let boundMCP = systemHarnessProvider.roleSpec(for: targetAgent).mcpAccessPolicy.allowsMCPAccess
+                    ? manifest.boundMCPServers.filter { !disabledIDs.contains($0) }
+                    : []
+                return SubagentRuntimeSessionSnapshot(
+                    manifest: manifest, disabledHarnessIDs: disabledIDs, boundMCPServerNames: boundMCP,
+                    harnessCatalog: input.harnessCatalog, mcpSnapshots: input.mcpSnapshots,
+                    executionChain: Self.resolveSubagentExecutionChain(for: targetAgent, in: input.modelCatalog, keychainStore: keychainStore),
+                    decisionChain: Self.resolveDecisionChain(for: targetAgent, in: input.modelCatalog),
+                    rateLimitMode: input.rateLimitMode, projectID: input.projectID, projectName: input.projectName
+                )
+            },
+            onActiveModuleChanged: callbacks.onActiveModuleChanged,
+            onStepStarted: callbacks.onStepStarted,
+            onStepCompleted: callbacks.onStepCompleted,
+            onTelemetryUpdated: callbacks.onTelemetryUpdated
+        )
     }
 }

@@ -24,6 +24,8 @@ relations:
     target: "[[flow-trailing-sidebar-logs-changes-and-artifacts]]"
   - type: "CONTAINS"
     target: "[[flow-group-chat-timeline-and-undo]]"
+  - type: "CONTAINS"
+    target: "[[flow-pipeline-mission-control-and-cascade-stop]]"
   - type: "USES"
     target: "[[sys-engine]]"
   - type: "USES"

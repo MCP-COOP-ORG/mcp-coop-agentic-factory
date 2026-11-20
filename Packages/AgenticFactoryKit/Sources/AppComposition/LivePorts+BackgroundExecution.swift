@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LivePorts+BackgroundExecution.swift
-// ROLE: Фоновые @concurrent загрузчики данных вне @MainActor для портов оркестрации, инспектора, таймлайна и автодополнения.
+// ROLE: Фоновые @concurrent загрузчики и писатели manifest.json вне @MainActor для портов оркестрации, инспектора, таймлайна и автодополнения.
 // BOUNDARIES: Запрещены публичные объявления (public), обращения к @MainActor сторам и вёрстка SwiftUI.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Обеспечивает неблокирующую гидратацию и сохранение раскладки сетки и цепочек слотов Pipeline без нагрузки на главный поток.
 
 import Domain
 import EngineContext
@@ -22,6 +22,9 @@ extension LiveOrchestrationAndInspectorPorts {
         let contextGraph: ContextGraphSnapshot
         let mcpSnapshots: [String: MCPServerSessionSnapshot]
         let telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+        let subagentGridSnapshot: SessionTileListSnapshot?
+        let sessionOverriddenSlots: Set<AgentModelModuleKind>
+        let roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
     }
 
     @concurrent
@@ -32,6 +35,7 @@ extension LiveOrchestrationAndInspectorPorts {
         homeDirectoryURL: URL,
         agentCatalogStore: AgentCatalogStore,
         modelCatalogStore: ModelCatalogStore,
+        sessionEventStore: JSONLSessionEventStore,
         harnessScanner: WorkspaceHarnessScanner,
         contextGraphScanner: WorkspaceContextGraphScanner,
         turnOrchestrator: RuntimeTurnOrchestrator,
@@ -45,9 +49,35 @@ extension LiveOrchestrationAndInspectorPorts {
 
         let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
             ?? LLMModelCatalogConfiguration()
-        let modelChains = mapModelChains(
+        var modelChains = mapModelChains(
             from: modelCatalog,
             declaredAgents: harnessProvider.declaredSquadAgents
+        )
+        var sessionOverriddenSlots: Set<AgentModelModuleKind> = []
+        var subagentGridSnapshot: SessionTileListSnapshot?
+
+        if let sessionID,
+           let sessionManifest = try? await sessionEventStore.loadManifest(sessionID: sessionID),
+           let workspaceSnapshot = sessionManifest.workspaceSnapshot {
+            subagentGridSnapshot = workspaceSnapshot.agentListSnapshot
+            if let sessionChains = workspaceSnapshot.moduleChainsByAgent {
+                for (agentCode, slotMap) in sessionChains {
+                    guard let tag = AgentActorTag.parse(code: agentCode) else { continue }
+                    var mappedSlots = modelChains[tag] ?? [:]
+                    for (slotRaw, ids) in slotMap {
+                        guard let slot = AgentModelModuleKind(rawValue: slotRaw) else { continue }
+                        mappedSlots[slot] = ids
+                        if tag == .mainAgent {
+                            sessionOverriddenSlots.insert(slot)
+                        }
+                    }
+                    modelChains[tag] = mappedSlots
+                }
+            }
+        }
+
+        let roleSpecsByTag = Dictionary(
+            uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
         )
 
         let harnessCatalog = harnessScanner.scanHarness(
@@ -98,8 +128,93 @@ extension LiveOrchestrationAndInspectorPorts {
             disabledHarnessIDs: disabledHarnessIDs,
             contextGraph: contextGraph,
             mcpSnapshots: mcpSnapshots,
-            telemetryByAgent: telemetryByAgent
+            telemetryByAgent: telemetryByAgent,
+            subagentGridSnapshot: subagentGridSnapshot,
+            sessionOverriddenSlots: sessionOverriddenSlots,
+            roleSpecsByTag: roleSpecsByTag
         )
+    }
+
+    @concurrent
+    static func saveSlotModelChainOffMainActor(
+        sessionID: UUID?,
+        actorTag: AgentActorTag,
+        slot: AgentModelModuleKind,
+        modelIDs: [UUID],
+        sessionEventStore: JSONLSessionEventStore,
+        modelCatalogStore: ModelCatalogStore
+    ) async throws {
+        if let sessionID,
+           var manifest = try await sessionEventStore.loadManifest(sessionID: sessionID) {
+            var workspace = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot()
+            var chains = workspace.moduleChainsByAgent ?? [:]
+            var agentChains = chains[actorTag.code] ?? [:]
+            agentChains[slot.rawValue] = modelIDs
+            chains[actorTag.code] = agentChains
+            workspace.moduleChainsByAgent = chains
+            manifest.workspaceSnapshot = workspace
+            try await sessionEventStore.saveManifest(manifest)
+            return
+        }
+
+        var catalog = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        var agentChains = catalog.moduleChainsByAgent[actorTag.code] ?? [:]
+        agentChains[slot.rawValue] = modelIDs
+        catalog.moduleChainsByAgent[actorTag.code] = agentChains
+        try modelCatalogStore.saveCatalogConfiguration(catalog)
+    }
+
+    @concurrent
+    static func resetSlotToGlobalDefaultOffMainActor(
+        sessionID: UUID?,
+        actorTag: AgentActorTag,
+        slot: AgentModelModuleKind,
+        sessionEventStore: JSONLSessionEventStore,
+        modelCatalogStore: ModelCatalogStore
+    ) async throws {
+        if let sessionID,
+           var manifest = try await sessionEventStore.loadManifest(sessionID: sessionID) {
+            var workspace = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot()
+            var chains = workspace.moduleChainsByAgent ?? [:]
+            var agentChains = chains[actorTag.code] ?? [:]
+            agentChains.removeValue(forKey: slot.rawValue)
+            if agentChains.isEmpty {
+                chains.removeValue(forKey: actorTag.code)
+            } else {
+                chains[actorTag.code] = agentChains
+            }
+            workspace.moduleChainsByAgent = chains.isEmpty ? nil : chains
+            manifest.workspaceSnapshot = workspace
+            try await sessionEventStore.saveManifest(manifest)
+            return
+        }
+
+        var catalog = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        if var agentChains = catalog.moduleChainsByAgent[actorTag.code] {
+            agentChains.removeValue(forKey: slot.rawValue)
+            if agentChains.isEmpty {
+                catalog.moduleChainsByAgent.removeValue(forKey: actorTag.code)
+            } else {
+                catalog.moduleChainsByAgent[actorTag.code] = agentChains
+            }
+            try modelCatalogStore.saveCatalogConfiguration(catalog)
+        }
+    }
+
+    @concurrent
+    static func saveSubagentGridSnapshotOffMainActor(
+        sessionID: UUID?,
+        snapshot: SessionTileListSnapshot,
+        sessionEventStore: JSONLSessionEventStore
+    ) async throws {
+        guard let sessionID,
+              var manifest = try await sessionEventStore.loadManifest(sessionID: sessionID) else {
+            return
+        }
+        var workspace = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot()
+        workspace.agentListSnapshot = snapshot
+        manifest.workspaceSnapshot = workspace
+        try await sessionEventStore.saveManifest(manifest)
     }
 
     @concurrent

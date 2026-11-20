@@ -6,6 +6,12 @@
 package import Domain
 package import Foundation
 
+/// Целевой якорь автоматического доскролла ленты чата к самой актуальной позиции.
+package enum ChatTimelineScrollAnchor: Equatable, Sendable {
+    case streamingTurn
+    case message(UUID)
+}
+
 /// Активный тип нижнего плавающего интерактивного оверлея чата.
 package enum ChatInteractiveOverlayKind: Equatable {
     case grill(InteractiveGrillQuestionPayload)
@@ -14,6 +20,18 @@ package enum ChatInteractiveOverlayKind: Equatable {
 }
 
 package extension ChatSessionStore {
+    /// Целевой якорь для автоматической прокрутки чата вниз при открытии вкладки и стриминге.
+    var latestAutoScrollAnchor: ChatTimelineScrollAnchor? {
+        if isTurnInFlight {
+            return .streamingTurn
+        }
+        return messages.last.map { .message($0.id) }
+    }
+
+    /// Название текущего выполняемого потокового шага для индикатора прогресса ожидания.
+    var activeLiveStepTitle: String? {
+        liveStreamingSteps.last(where: { $0.status == .running }).map { $0.targetLabel ?? $0.title }
+    }
     /// Приоритетный активный интерактив для нижнего плавающего оверлея (`AC-7`).
     var activeInteractiveOverlay: ChatInteractiveOverlayKind? {
         if let pendingGrillPayload {

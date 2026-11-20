@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/OrchestrationDeckWidget.swift
-// ROLE: Tab router widget for the orchestration center slot (.pipeline, .harness, .context, .telemetry).
-// BOUNDARIES: Pure SwiftUI view routing to autonomous child widgets; zero subagent chat switching and zero Engine* imports.
-// CONTEXT: Модуль FeatureOrchestration пакета AgenticFactoryKit.
+// ROLE: Маршрутизатор вкладок оркестрации центральной панели (.pipeline, .harness, .context, .telemetry) с выводом баннеров ошибок.
+// BOUNDARIES: Чистый SwiftUI-маршрутизатор без переключения чатов субагентов и без импортов Engine*.
+// CONTEXT: Связывает OrchestrationStore с автономными виджетами FeatureOrchestration, сохраняя прозрачный фон для Pipeline.
 
 package import DesignSystem
 import PresentationState
@@ -43,7 +43,7 @@ package struct OrchestrationDeckWidget: View {
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(theme.surfaceContent)
+        .background(activeTab == .pipeline ? Color.clear : theme.surfaceContent)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.deckRoot)
     }
 

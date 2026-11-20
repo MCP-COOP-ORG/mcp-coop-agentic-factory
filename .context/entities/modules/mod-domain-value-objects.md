@@ -36,6 +36,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/LLMValueObjects.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/LocalPermissionDomainModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/MCPToolAnnotationHints.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/PipelineMissionControlModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/RuntimeDiagnosticCode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SandboxExecutionModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SessionBlobReference.swift"
@@ -47,6 +48,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceBottomInputMode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceCapability.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/PipelineMissionControlModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SystemHarnessTests.swift"
 relations:
   - type: "USES"

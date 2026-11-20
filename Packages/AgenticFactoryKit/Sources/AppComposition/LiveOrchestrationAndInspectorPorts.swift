@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts.swift
-// ROLE: Боевые адаптеры OrchestrationActionPort, SourceControlActionPort и DiagnosticsActionPort поверх сервисов Фаз 1–2.
+// ROLE: Боевые адаптеры OrchestrationActionPort, SourceControlActionPort и DiagnosticsActionPort поверх сервисов рантайма и песочницы.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые вызовы UI вне реактивных сторов.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Связывает операции пульта Pipeline (Pin/порядок сетки, цепочки слотов, сброс, каскадный Stop) с @concurrent исполнением в AppComposition.
 
 import Domain
 import EngineContext
@@ -35,6 +35,7 @@ package enum LiveOrchestrationAndInspectorPorts {
                     homeDirectoryURL: services.homeDirectoryURL,
                     agentCatalogStore: services.agentCatalogStore,
                     modelCatalogStore: services.modelCatalogStore,
+                    sessionEventStore: services.sessionEventStore,
                     harnessScanner: services.harnessScanner,
                     contextGraphScanner: services.contextGraphScanner,
                     turnOrchestrator: services.turnOrchestrator,
@@ -53,7 +54,10 @@ package enum LiveOrchestrationAndInspectorPorts {
                     contextGraph: payload.contextGraph,
                     mcpSnapshotsByServerID: payload.mcpSnapshots,
                     sessionTelemetry: payload.telemetryByAgent[selectedAgent],
-                    telemetryByAgent: payload.telemetryByAgent
+                    telemetryByAgent: payload.telemetryByAgent,
+                    subagentGridSnapshot: payload.subagentGridSnapshot,
+                    sessionOverriddenSlots: payload.sessionOverriddenSlots,
+                    roleSpecsByTag: payload.roleSpecsByTag
                 )
             },
             assignModelToSlot: { _, actorTag, slot, modelID in
@@ -155,6 +159,36 @@ package enum LiveOrchestrationAndInspectorPorts {
                 case .working, .standby:
                     _ = try await services.kernel.recordSubagentLifecycleTransition(actorTag: actorTag, state: targetState)
                 }
+            },
+            setSlotModelChain: { sessionID, actorTag, slot, modelIDs in
+                try await saveSlotModelChainOffMainActor(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    slot: slot,
+                    modelIDs: modelIDs,
+                    sessionEventStore: services.sessionEventStore,
+                    modelCatalogStore: services.modelCatalogStore
+                )
+            },
+            resetSlotToGlobalDefault: { sessionID, actorTag, slot in
+                try await resetSlotToGlobalDefaultOffMainActor(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    slot: slot,
+                    sessionEventStore: services.sessionEventStore,
+                    modelCatalogStore: services.modelCatalogStore
+                )
+            },
+            saveSubagentGridSnapshot: { sessionID, snapshot in
+                try await saveSubagentGridSnapshotOffMainActor(
+                    sessionID: sessionID,
+                    snapshot: snapshot,
+                    sessionEventStore: services.sessionEventStore
+                )
+            },
+            stopMainAgentCascade: { sessionID in
+                guard let sessionID else { return }
+                await services.turnOrchestrator.stopAgent(sessionID: sessionID, actorTag: .mainAgent)
             }
         )
     }

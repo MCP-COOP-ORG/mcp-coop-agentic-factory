@@ -72,6 +72,7 @@ package struct DSBadge: View {
             Text(text)
                 .font(isMonospaced ? DSTypography.monoMicro : DSTypography.microBadge)
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.foregroundColor(for: tone))
         .padding(.horizontal, DSSpacing.sm)

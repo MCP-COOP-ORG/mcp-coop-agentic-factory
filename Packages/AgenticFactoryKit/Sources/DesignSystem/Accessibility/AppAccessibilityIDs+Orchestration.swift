@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Orchestration.swift
-// ROLE: Canonical accessibility identifiers for FeatureOrchestration widgets.
-// BOUNDARIES: Uses AppAccessibilityIDs.scopedID exclusively; no manual string concatenation outside scopedID.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// ROLE: Канонические идентификаторы доступности для виджетов оркестрации (Pipeline, субагенты, харнесс, MCP, граф контекста и телеметрия).
+// BOUNDARIES: Формирует идентификаторы строго через AppAccessibilityIDs.scopedID без ручной конкатенации строк.
+// CONTEXT: Обеспечивает стабильные UI-якоря для тестирования и доступности всех контролов FeatureOrchestration.
 
 import Foundation
 
@@ -30,6 +30,17 @@ package extension AppAccessibilityIDs {
             static let contextDetailCard = "context.detailCard"
             static let telemetrySummaryCard = "telemetry.summaryCard"
             static let telemetryAgentTile = "telemetry.agentTile"
+            static let pipelineMainCard = "pipeline.main.card"
+            static let pipelineModePicker = "pipeline.main.modePicker"
+            static let pipelineCascadeStopButton = "pipeline.main.cascadeStopButton"
+            static let pipelineHarnessChip = "pipeline.main.harnessChip"
+            static let pipelineHarnessPopover = "pipeline.main.harnessPopover"
+            static let pipelineSubagentGrid = "pipeline.subagent.grid"
+            static let pipelineSubagentPinButton = "pipeline.subagent.pinButton"
+            static let pipelineSubagentInspectorPopover = "pipeline.subagent.inspectorPopover"
+            static let pipelineSlotResetButton = "pipeline.slot.resetButton"
+            static let pipelineModelMoveUpButton = "pipeline.model.moveUp"
+            static let pipelineModelMoveDownButton = "pipeline.model.moveDown"
         }
 
         package static let deckRoot = scopedID(Tokens.scope, Tokens.deckRoot)
@@ -42,6 +53,38 @@ package extension AppAccessibilityIDs {
         package static let contextRefreshButton = scopedID(Tokens.scope, Tokens.contextRefreshButton)
         package static let contextDetailCard = scopedID(Tokens.scope, Tokens.contextDetailCard)
         package static let telemetrySummaryCard = scopedID(Tokens.scope, Tokens.telemetrySummaryCard)
+        package static let pipelineMainCard = scopedID(Tokens.scope, Tokens.pipelineMainCard)
+        package static let pipelineModePicker = scopedID(Tokens.scope, Tokens.pipelineModePicker)
+        package static let pipelineCascadeStopButton = scopedID(Tokens.scope, Tokens.pipelineCascadeStopButton)
+        package static let pipelineSubagentGrid = scopedID(Tokens.scope, Tokens.pipelineSubagentGrid)
+
+        package static func pipelineHarnessChip(_ category: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineHarnessChip, item: category)
+        }
+
+        package static func pipelineHarnessPopover(_ category: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineHarnessPopover, item: category)
+        }
+
+        package static func pipelineSubagentPinButton(_ actorCode: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineSubagentPinButton, item: actorCode)
+        }
+
+        package static func pipelineSubagentInspectorPopover(_ actorCode: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineSubagentInspectorPopover, item: actorCode)
+        }
+
+        package static func pipelineSlotResetButton(_ rawCode: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineSlotResetButton, item: rawCode)
+        }
+
+        package static func pipelineModelMoveUpButton(_ modelID: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineModelMoveUpButton, item: modelID)
+        }
+
+        package static func pipelineModelMoveDownButton(_ modelID: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineModelMoveDownButton, item: modelID)
+        }
 
         package static func pipelineSlotTile(_ rawCode: String) -> String {
             scopedID(Tokens.scope, Tokens.pipelineSlotTile, item: rawCode)

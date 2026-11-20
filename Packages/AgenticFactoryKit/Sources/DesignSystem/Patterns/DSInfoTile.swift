@@ -66,14 +66,10 @@ package struct DSInfoTile: View {
         static let railWidth: CGFloat = 24
         static let pinRotationDegrees: Double = 45
         static let gripIconSize: CGFloat = 10
-        static let activityRingSize: CGFloat = 12
-        static let activityStrokeWidth: CGFloat = 1.75
-        static let activityTrimEnd: CGFloat = 0.72
     }
 
     @Environment(\.theme) private var theme
     @State private var isHovered = false
-    @State private var isSpinning = false
 
     private let model: DSInfoTileModel
     private let isSelected: Bool
@@ -141,14 +137,6 @@ package struct DSInfoTile: View {
                 isHovered = hovering
             }
         }
-        .onAppear {
-            if model.isActive {
-                isSpinning = true
-            }
-        }
-        .onChange(of: model.isActive) { _, active in
-            isSpinning = active
-        }
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 
@@ -197,15 +185,10 @@ package struct DSInfoTile: View {
             }
 
             if model.isActive {
-                Circle()
-                    .trim(from: 0, to: Tokens.activityTrimEnd)
-                    .stroke(
-                        accentColor,
-                        style: StrokeStyle(lineWidth: Tokens.activityStrokeWidth, lineCap: .round)
-                    )
-                    .frame(width: Tokens.activityRingSize, height: Tokens.activityRingSize)
-                    .rotationEffect(.degrees(isSpinning ? 360 : 0))
-                    .animation(isSpinning ? DSAnimation.orbitSpin : .default, value: isSpinning)
+                DSActivityRing(
+                    isActive: true,
+                    tone: model.tone == .neutral ? .accent : model.tone
+                )
             }
         }
     }
