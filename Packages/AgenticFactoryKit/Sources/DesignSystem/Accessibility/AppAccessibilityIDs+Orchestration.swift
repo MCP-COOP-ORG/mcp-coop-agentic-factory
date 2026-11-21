@@ -6,7 +6,8 @@
 import Foundation
 
 package extension AppAccessibilityIDs {
-    /// Accessibility identifiers for cognitive pipeline, subagents, harness, MCP, context graph, and telemetry controls.
+    /// Accessibility identifiers for cognitive pipeline, subagents, harness, MCP, context graph, and telemetry
+    /// controls.
     enum Orchestration {
         private enum Tokens {
             static let scope = "orchestration"
@@ -89,7 +90,10 @@ package extension AppAccessibilityIDs {
         package static let contextGraphZoomInButton = scopedID(Tokens.scope, Tokens.contextGraphZoomInButton)
         package static let contextGraphModeToggle = scopedID(Tokens.scope, Tokens.contextGraphModeToggle)
         package static let contextGraphExitFocusButton = scopedID(Tokens.scope, Tokens.contextGraphExitFocusButton)
-        package static let contextGraphOpenObsidianButton = scopedID(Tokens.scope, Tokens.contextGraphOpenObsidianButton)
+        package static let contextGraphOpenObsidianButton = scopedID(
+            Tokens.scope,
+            Tokens.contextGraphOpenObsidianButton
+        )
         package static let contextGraphLocalFocusButton = scopedID(Tokens.scope, Tokens.contextGraphLocalFocusButton)
         package static let contextGraphMentionButton = scopedID(Tokens.scope, Tokens.contextGraphMentionButton)
         package static let telemetrySummaryCard = scopedID(Tokens.scope, Tokens.telemetrySummaryCard)
@@ -109,6 +113,7 @@ package extension AppAccessibilityIDs {
         package static func telemetryModelRingPinButton(_ modelKey: String) -> String {
             scopedID(Tokens.scope, Tokens.telemetryModelRingPinButton, item: modelKey)
         }
+
         package static let pipelineMainCard = scopedID(Tokens.scope, Tokens.pipelineMainCard)
         package static let pipelineModePicker = scopedID(Tokens.scope, Tokens.pipelineModePicker)
         package static let pipelineCascadeStopButton = scopedID(Tokens.scope, Tokens.pipelineCascadeStopButton)

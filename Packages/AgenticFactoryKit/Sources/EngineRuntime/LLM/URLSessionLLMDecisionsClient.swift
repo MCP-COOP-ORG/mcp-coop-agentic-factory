@@ -14,7 +14,8 @@ package struct URLSessionLLMDecisionsClient: LLMDecisionsClientProtocol, Sendabl
         self.session = session
     }
 
-    /// Выполняет POST-запрос к `Decisions API`, валидирует статус через `LLMHTTPErrorMapper` и декодирует ответы через `DecisionsWireCodec`.
+    /// Выполняет POST-запрос к `Decisions API`, валидирует статус через `LLMHTTPErrorMapper` и декодирует ответы через
+    /// `DecisionsWireCodec`.
     package func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
         try Task.checkCancellation()
 
@@ -58,7 +59,8 @@ package struct URLSessionLLMDecisionsClient: LLMDecisionsClientProtocol, Sendabl
         )
     }
 
-    /// Собирает типизированный `URLRequest` для выбранного диалекта `Decisions API` (`Google Gemini` vs `OpenRouter System One`).
+    /// Собирает типизированный `URLRequest` для выбранного диалекта `Decisions API` (`Google Gemini` vs `OpenRouter
+    /// System One`).
     package static func buildURLRequest(
         for request: LLMDecisionsRequest,
         apiKey: String,
@@ -84,8 +86,11 @@ package struct URLSessionLLMDecisionsClient: LLMDecisionsClientProtocol, Sendabl
                 "\(LLMHTTPWireTokens.bearerPrefix)\(apiKey)",
                 forHTTPHeaderField: LLMHTTPWireTokens.authorizationHeader
             )
-            let isOpenRouter = request.model.provider.localizedCaseInsensitiveContains(LLMHTTPWireTokens.openRouterProviderKeyword)
-                || (resolved.endpointURL.host?.localizedCaseInsensitiveContains(LLMHTTPWireTokens.openRouterProviderKeyword) == true)
+            let isOpenRouter = request.model.provider
+                .localizedCaseInsensitiveContains(LLMHTTPWireTokens.openRouterProviderKeyword)
+                ||
+                (resolved.endpointURL.host?
+                    .localizedCaseInsensitiveContains(LLMHTTPWireTokens.openRouterProviderKeyword) == true)
             if isOpenRouter {
                 urlRequest.setValue(
                     LLMHTTPWireTokens.openRouterRefererValue,

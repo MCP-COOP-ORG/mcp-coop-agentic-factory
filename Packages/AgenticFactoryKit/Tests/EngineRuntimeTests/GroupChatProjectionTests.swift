@@ -4,15 +4,15 @@
 // CONTEXT: Проверяет объединение событий [MA] и [SA-1], сохранность телеметрии шагов и итогов интерактивов.
 
 import Domain
+@testable import EngineRuntime
 import EngineSandbox
 import Foundation
 import Testing
-@testable import EngineRuntime
 
 @Suite("Group Chat Projection & Step Telemetry")
 struct GroupChatProjectionTests {
-    @Test("loadUnifiedGroupConversationHistory merges [MA] and [SA-1] chronologically with telemetry")
-    func unifiedGroupHistoryAndTelemetryRoundTrip() async throws {
+    @Test
+    func `loadUnifiedGroupConversationHistory merges [MA] and [SA-1] chronologically with telemetry`() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("group-chat-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)

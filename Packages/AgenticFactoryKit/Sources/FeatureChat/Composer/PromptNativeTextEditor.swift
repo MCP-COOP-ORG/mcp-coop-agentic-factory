@@ -86,7 +86,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         if let targetOffset = cursorUTF16Offset {
             let clamped = min(max(0, targetOffset), textView.string.utf16.count)
             let currentRange = textView.selectedRange()
-            if currentRange.length == 0 && currentRange.location != clamped {
+            if currentRange.length == 0, currentRange.location != clamped {
                 textView.setSelectedRange(NSRange(location: clamped, length: 0))
             }
         }

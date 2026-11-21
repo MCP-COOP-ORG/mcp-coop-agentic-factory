@@ -25,24 +25,26 @@ package enum TechStackCatalogLoaderError: Error, LocalizedError, Sendable, Equat
     package var errorDescription: String? {
         switch self {
         case let .bundledResourceNotFound(resourceName):
-            return "\(TechStackCatalogLoaderTokens.missingResourcePrefix)\(resourceName)"
+            "\(TechStackCatalogLoaderTokens.missingResourcePrefix)\(resourceName)"
         case let .unreadableResourceData(path, reason):
-            return "\(TechStackCatalogLoaderTokens.unreadableResourcePrefix)\(path)\(TechStackCatalogLoaderTokens.detailSeparator)\(reason)"
+            "\(TechStackCatalogLoaderTokens.unreadableResourcePrefix)\(path)\(TechStackCatalogLoaderTokens.detailSeparator)\(reason)"
         case let .malformedCatalogJSON(path, reason):
-            return "\(TechStackCatalogLoaderTokens.malformedCatalogPrefix)\(path)\(TechStackCatalogLoaderTokens.detailSeparator)\(reason)"
+            "\(TechStackCatalogLoaderTokens.malformedCatalogPrefix)\(path)\(TechStackCatalogLoaderTokens.detailSeparator)\(reason)"
         case let .emptyCatalog(path):
-            return "\(TechStackCatalogLoaderTokens.emptyCatalogPrefix)\(path)"
+            "\(TechStackCatalogLoaderTokens.emptyCatalogPrefix)\(path)"
         }
     }
 }
 
-/// Загрузчик декларативного каталога правил детекта технологического стека (`tech-stack-signatures.json`) из `Bundle.module`.
+/// Загрузчик декларативного каталога правил детекта технологического стека (`tech-stack-signatures.json`) из
+/// `Bundle.module`.
 package enum BundledTechStackCatalogLoader: Sendable {
     /// Кэшированный дефолтный набор сигнатур технологий из ресурсов `EngineContext`.
     package static let defaultSignatures: [TechStackSignatureRule] = (try? loadDefaultSignatures()) ?? []
 
     /// Загружает и валидирует правила сигнатур из указанного JSON-файла.
-    package static func loadSignatures(from fileURL: URL) throws(TechStackCatalogLoaderError) -> [TechStackSignatureRule] {
+    package static func loadSignatures(from fileURL: URL) throws(TechStackCatalogLoaderError)
+        -> [TechStackSignatureRule] {
         let data: Data
         do {
             data = try Data(contentsOf: fileURL)

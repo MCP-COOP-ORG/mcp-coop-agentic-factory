@@ -9,8 +9,8 @@ import Testing
 
 @Suite("Structured Activity Log Models & Manifest Watermark")
 struct ActivityLogModelsAndManifestTests {
-    @Test("AgentRuntimeLogRecord сохраняет структурированные поля и декодирует legacy JSON без них")
-    func runtimeLogRecordRoundTripAndLegacyDecode() throws {
+    @Test
+    func `AgentRuntimeLogRecord сохраняет структурированные поля и декодирует legacy JSON без них`() throws {
         let turnID = UUID()
         let original = AgentRuntimeLogRecord(
             level: .info,
@@ -51,8 +51,8 @@ struct ActivityLogModelsAndManifestTests {
         #expect(legacyRecord.durationMilliseconds == nil)
     }
 
-    @Test("AgentLogEntry.hasExpandableDetails корректно определяет наличие подробностей")
-    func logEntryExpandableDetailsFlag() {
+    @Test
+    func `AgentLogEntry.hasExpandableDetails корректно определяет наличие подробностей`() {
         let emptyEntry = AgentLogEntry(level: .info, actorTag: .mainAgent, message: "Step", details: "   \n ")
         let detailedEntry = AgentLogEntry(level: .error, actorTag: .mainAgent, message: "Fail", details: "exit 1")
 
@@ -60,8 +60,8 @@ struct ActivityLogModelsAndManifestTests {
         #expect(detailedEntry.hasExpandableDetails == true)
     }
 
-    @Test("AgentSessionManifest сохраняет logsClearedAt и декодирует старый manifest без него")
-    func sessionManifestLogsClearedAtRoundTrip() throws {
+    @Test
+    func `AgentSessionManifest сохраняет logsClearedAt и декодирует старый manifest без него`() throws {
         let clearedAt = Date(timeIntervalSince1970: 1_760_000_000)
         let sessionID = UUID()
         let authority = WorkspaceAuthority(
@@ -81,8 +81,8 @@ struct ActivityLogModelsAndManifestTests {
         #expect(decoded.logsClearedAt == clearedAt)
     }
 
-    @Test("Новые кейсы RuntimeDiagnosticCode формируют непустой канонический текст")
-    func diagnosticCodesCanonicalMessages() {
+    @Test
+    func `Новые кейсы RuntimeDiagnosticCode формируют непустой канонический текст`() {
         let cases: [RuntimeDiagnosticCode] = [
             .toolExecuted(toolName: "run_command", target: "swift test"),
             .toolFailed(toolName: "edit_file", target: "App.swift"),
@@ -93,7 +93,7 @@ struct ActivityLogModelsAndManifestTests {
             .approvalRequired(commandSummary: "rm -rf build"),
             .approvalDenied(commandSummary: "rm -rf build"),
             .browserTakeoverRequired(host: "github.com"),
-            .turnCompleted(commandCount: 5, durationMilliseconds: 4_200),
+            .turnCompleted(commandCount: 5, durationMilliseconds: 4200),
             .turnFailed
         ]
 

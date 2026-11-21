@@ -3,12 +3,11 @@
 // BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore and ModalRouter inside DSModalFrame; zero WebKit imports.
 // CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
 
+package import Foundation
+package import SwiftUI
 import DesignSystem
 import Domain
-package import Foundation
 import PresentationState
-package import SwiftUI
-
 
 /// Modal view for the `.browserTakeover` destination displaying Split-Horizon facts and takeover toggle.
 package struct BrowserTakeoverModalWidget: View {

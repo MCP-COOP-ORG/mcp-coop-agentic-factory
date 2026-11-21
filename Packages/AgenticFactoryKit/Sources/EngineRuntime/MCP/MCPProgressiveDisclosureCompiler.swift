@@ -84,13 +84,12 @@ package struct MCPProgressiveDisclosureCompiler: Sendable {
             return .empty
         }
 
-        let candidateTools: [MCPDiscoveredToolDescriptor]
-        if moduleKind == .thinking && isExecutionModuleActive {
-            candidateTools = allDiscoveredTools.filter {
+        let candidateTools: [MCPDiscoveredToolDescriptor] = if moduleKind == .thinking, isExecutionModuleActive {
+            allDiscoveredTools.filter {
                 MCPToolSchemaAdapter.isAllowedInThinkingWhenExecutionActive($0.annotations)
             }
         } else {
-            candidateTools = allDiscoveredTools
+            allDiscoveredTools
         }
 
         guard !candidateTools.isEmpty else {
@@ -154,7 +153,7 @@ package struct MCPProgressiveDisclosureCompiler: Sendable {
     }
 
     private func formatAvailableToolsXML(from tools: [MCPDiscoveredToolDescriptor]) -> String {
-        var lines: [String] = [
+        var lines = [
             "\(Tokens.xmlOpenPrefix)\(MCPDomainTokens.availableMCPToolsXMLTag)\(Tokens.xmlTagSuffix)"
         ]
 

@@ -86,22 +86,38 @@ package extension AppStrings {
     static func cognitiveNodeTitle(_ kind: AgentCognitiveNodeKind, manager: LanguageManager? = nil) -> String {
         switch kind {
         case .thinking:
-            return tr(ModelsMCPTokens.nodeThinkingTitleKey, default: ModelsMCPTokens.nodeThinkingTitleDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.nodeThinkingTitleKey,
+                default: ModelsMCPTokens.nodeThinkingTitleDefault,
+                manager: manager
+            )
         case .decision:
-            return tr(ModelsMCPTokens.nodeDecisionTitleKey, default: ModelsMCPTokens.nodeDecisionTitleDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.nodeDecisionTitleKey,
+                default: ModelsMCPTokens.nodeDecisionTitleDefault,
+                manager: manager
+            )
         case .execution:
-            return tr(ModelsMCPTokens.nodeExecutionTitleKey, default: ModelsMCPTokens.nodeExecutionTitleDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.nodeExecutionTitleKey,
+                default: ModelsMCPTokens.nodeExecutionTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func cognitiveNodeDescription(_ kind: AgentCognitiveNodeKind, manager: LanguageManager? = nil) -> String {
         switch kind {
         case .thinking:
-            return tr(ModelsMCPTokens.nodeThinkingDescKey, default: ModelsMCPTokens.nodeThinkingDescDefault, manager: manager)
+            tr(ModelsMCPTokens.nodeThinkingDescKey, default: ModelsMCPTokens.nodeThinkingDescDefault, manager: manager)
         case .decision:
-            return tr(ModelsMCPTokens.nodeDecisionDescKey, default: ModelsMCPTokens.nodeDecisionDescDefault, manager: manager)
+            tr(ModelsMCPTokens.nodeDecisionDescKey, default: ModelsMCPTokens.nodeDecisionDescDefault, manager: manager)
         case .execution:
-            return tr(ModelsMCPTokens.nodeExecutionDescKey, default: ModelsMCPTokens.nodeExecutionDescDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.nodeExecutionDescKey,
+                default: ModelsMCPTokens.nodeExecutionDescDefault,
+                manager: manager
+            )
         }
     }
 
@@ -110,36 +126,44 @@ package extension AppStrings {
     static func engineeringModeTitle(_ mode: AgentEngineeringMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .loop:
-            return tr(ModelsMCPTokens.engLoopTitleKey, default: ModelsMCPTokens.engLoopTitleDefault, manager: manager)
+            tr(ModelsMCPTokens.engLoopTitleKey, default: ModelsMCPTokens.engLoopTitleDefault, manager: manager)
         case .graph:
-            return tr(ModelsMCPTokens.engGraphTitleKey, default: ModelsMCPTokens.engGraphTitleDefault, manager: manager)
+            tr(ModelsMCPTokens.engGraphTitleKey, default: ModelsMCPTokens.engGraphTitleDefault, manager: manager)
         }
     }
 
     static func engineeringModeDescription(_ mode: AgentEngineeringMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .loop:
-            return tr(ModelsMCPTokens.engLoopDescKey, default: ModelsMCPTokens.engLoopDescDefault, manager: manager)
+            tr(ModelsMCPTokens.engLoopDescKey, default: ModelsMCPTokens.engLoopDescDefault, manager: manager)
         case .graph:
-            return tr(ModelsMCPTokens.engGraphDescKey, default: ModelsMCPTokens.engGraphDescDefault, manager: manager)
+            tr(ModelsMCPTokens.engGraphDescKey, default: ModelsMCPTokens.engGraphDescDefault, manager: manager)
         }
     }
 
     static func rateLimitModeTitle(_ mode: AgentAPIRateLimitMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .unlimited:
-            return tr(ModelsMCPTokens.rateUnlimitedTitleKey, default: ModelsMCPTokens.rateUnlimitedTitleDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.rateUnlimitedTitleKey,
+                default: ModelsMCPTokens.rateUnlimitedTitleDefault,
+                manager: manager
+            )
         case .rateLimited:
-            return tr(ModelsMCPTokens.rateLimitedTitleKey, default: ModelsMCPTokens.rateLimitedTitleDefault, manager: manager)
+            tr(ModelsMCPTokens.rateLimitedTitleKey, default: ModelsMCPTokens.rateLimitedTitleDefault, manager: manager)
         }
     }
 
     static func rateLimitModeDescription(_ mode: AgentAPIRateLimitMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .unlimited:
-            return tr(ModelsMCPTokens.rateUnlimitedDescKey, default: ModelsMCPTokens.rateUnlimitedDescDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.rateUnlimitedDescKey,
+                default: ModelsMCPTokens.rateUnlimitedDescDefault,
+                manager: manager
+            )
         case .rateLimited:
-            return tr(ModelsMCPTokens.rateLimitedDescKey, default: ModelsMCPTokens.rateLimitedDescDefault, manager: manager)
+            tr(ModelsMCPTokens.rateLimitedDescKey, default: ModelsMCPTokens.rateLimitedDescDefault, manager: manager)
         }
     }
 
@@ -148,24 +172,24 @@ package extension AppStrings {
     static func mcpStatusBadge(_ status: MCPServerConnectionStatus, manager: LanguageManager? = nil) -> String {
         switch status {
         case .disconnected:
-            return tr(ModelsMCPTokens.mcpDisconnectedKey, default: ModelsMCPTokens.mcpDisconnectedDefault, manager: manager)
+            tr(ModelsMCPTokens.mcpDisconnectedKey, default: ModelsMCPTokens.mcpDisconnectedDefault, manager: manager)
         case .connecting:
-            return tr(ModelsMCPTokens.mcpConnectingKey, default: ModelsMCPTokens.mcpConnectingDefault, manager: manager)
+            tr(ModelsMCPTokens.mcpConnectingKey, default: ModelsMCPTokens.mcpConnectingDefault, manager: manager)
         case .connected:
-            return tr(ModelsMCPTokens.mcpConnectedKey, default: ModelsMCPTokens.mcpConnectedDefault, manager: manager)
+            tr(ModelsMCPTokens.mcpConnectedKey, default: ModelsMCPTokens.mcpConnectedDefault, manager: manager)
         case .authRequired:
-            return tr(ModelsMCPTokens.mcpAuthRequiredKey, default: ModelsMCPTokens.mcpAuthRequiredDefault, manager: manager)
+            tr(ModelsMCPTokens.mcpAuthRequiredKey, default: ModelsMCPTokens.mcpAuthRequiredDefault, manager: manager)
         case .error:
-            return tr(ModelsMCPTokens.mcpErrorKey, default: ModelsMCPTokens.mcpErrorDefault, manager: manager)
+            tr(ModelsMCPTokens.mcpErrorKey, default: ModelsMCPTokens.mcpErrorDefault, manager: manager)
         }
     }
 
     static func mcpStatusDetail(_ status: MCPServerConnectionStatus, manager: LanguageManager? = nil) -> String {
         switch status {
         case .disconnected, .connecting:
-            return mcpStatusBadge(status, manager: manager)
-        case .connected(let toolsCount, let resourcesCount, let promptsCount):
-            return trFormat(
+            mcpStatusBadge(status, manager: manager)
+        case let .connected(toolsCount, resourcesCount, promptsCount):
+            trFormat(
                 ModelsMCPTokens.mcpConnectedDetailKey,
                 default: ModelsMCPTokens.mcpConnectedDetailDefault,
                 manager: manager,
@@ -173,37 +197,73 @@ package extension AppStrings {
                 resourcesCount,
                 promptsCount
             )
-        case .authRequired(let reason):
-            return trFormat(ModelsMCPTokens.mcpAuthRequiredDetailKey, default: ModelsMCPTokens.mcpAuthRequiredDetailDefault, manager: manager, reason)
-        case .error(let message):
-            return trFormat(ModelsMCPTokens.mcpErrorDetailKey, default: ModelsMCPTokens.mcpErrorDetailDefault, manager: manager, message)
+        case let .authRequired(reason):
+            trFormat(
+                ModelsMCPTokens.mcpAuthRequiredDetailKey,
+                default: ModelsMCPTokens.mcpAuthRequiredDetailDefault,
+                manager: manager,
+                reason
+            )
+        case let .error(message):
+            trFormat(
+                ModelsMCPTokens.mcpErrorDetailKey,
+                default: ModelsMCPTokens.mcpErrorDetailDefault,
+                manager: manager,
+                message
+            )
         }
     }
 
     static func mcpTransportTitle(_ transport: MCPTransportKind, manager: LanguageManager? = nil) -> String {
         switch transport {
         case .stdio:
-            return tr(ModelsMCPTokens.transportStdioTitleKey, default: ModelsMCPTokens.transportStdioTitleDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.transportStdioTitleKey,
+                default: ModelsMCPTokens.transportStdioTitleDefault,
+                manager: manager
+            )
         case .streamableHTTP:
-            return tr(ModelsMCPTokens.transportHTTPTitleKey, default: ModelsMCPTokens.transportHTTPTitleDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.transportHTTPTitleKey,
+                default: ModelsMCPTokens.transportHTTPTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func mcpTransportBadge(_ transport: MCPTransportKind, manager: LanguageManager? = nil) -> String {
         switch transport {
         case .stdio:
-            return tr(ModelsMCPTokens.transportStdioBadgeKey, default: ModelsMCPTokens.transportStdioBadgeDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.transportStdioBadgeKey,
+                default: ModelsMCPTokens.transportStdioBadgeDefault,
+                manager: manager
+            )
         case .streamableHTTP:
-            return tr(ModelsMCPTokens.transportHTTPBadgeKey, default: ModelsMCPTokens.transportHTTPBadgeDefault, manager: manager)
+            tr(
+                ModelsMCPTokens.transportHTTPBadgeKey,
+                default: ModelsMCPTokens.transportHTTPBadgeDefault,
+                manager: manager
+            )
         }
     }
 
     static func mcpTransportDescription(_ transport: MCPTransportKind, manager: LanguageManager? = nil) -> String {
         switch transport {
-        case .stdio(let command, _):
-            return trFormat(ModelsMCPTokens.transportStdioDescKey, default: ModelsMCPTokens.transportStdioDescDefault, manager: manager, command)
-        case .streamableHTTP(let url):
-            return trFormat(ModelsMCPTokens.transportHTTPDescKey, default: ModelsMCPTokens.transportHTTPDescDefault, manager: manager, url)
+        case let .stdio(command, _):
+            trFormat(
+                ModelsMCPTokens.transportStdioDescKey,
+                default: ModelsMCPTokens.transportStdioDescDefault,
+                manager: manager,
+                command
+            )
+        case let .streamableHTTP(url):
+            trFormat(
+                ModelsMCPTokens.transportHTTPDescKey,
+                default: ModelsMCPTokens.transportHTTPDescDefault,
+                manager: manager,
+                url
+            )
         }
     }
 }

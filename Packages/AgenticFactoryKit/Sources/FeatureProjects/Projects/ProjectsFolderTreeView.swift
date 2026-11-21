@@ -3,9 +3,9 @@
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без боковых отступов и импортов Engine*.
 // CONTEXT: Модуль FeatureProjects (Projects) пакета AgenticFactoryKit.
 
+package import PresentationState
 import DesignSystem
 import Domain
-package import PresentationState
 import SwiftUI
 
 /// Компактный список проектов с вложенными разговорами и сохраняемыми архивами.
@@ -61,7 +61,7 @@ struct ProjectsFolderTreeView: View {
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    if activeSessions.isEmpty && !showsArchivedGroup {
+                    if activeSessions.isEmpty, !showsArchivedGroup {
                         Text(AppStrings.Projects.emptyConversations(manager: languageManager))
                             .font(DSTypography.caption)
                             .foregroundStyle(theme.textMuted)

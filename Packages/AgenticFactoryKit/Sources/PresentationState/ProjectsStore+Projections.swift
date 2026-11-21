@@ -128,7 +128,8 @@ package extension ProjectsStore {
                     && !session.isArchived
                     && matches(session: session, needle: needle)
             }
-            .sorted(by: sortOrder == .name ? Self.sortPinnedFirstThenTitleAscending : Self.sortPinnedFirstThenUpdatedDescending)
+            .sorted(by: sortOrder == .name ? Self.sortPinnedFirstThenTitleAscending : Self
+                .sortPinnedFirstThenUpdatedDescending)
     }
 
     func standaloneArchivedSessions(matching query: String) -> [AgentSessionManifest] {

@@ -327,12 +327,13 @@ struct ContextGraphCanvasRenderer {
         } else if projected.heatLevel > 0 {
             context.stroke(
                 Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.turnZeroRingOffset)),
-                with: .color(theme.accentTeal.opacity(Metrics.heatRingOpacity * projected.heatLevel * effectiveOpacity)),
+                with: .color(theme.accentTeal
+                    .opacity(Metrics.heatRingOpacity * projected.heatLevel * effectiveOpacity)),
                 lineWidth: DSStroke.subtle
             )
         }
 
-        if lens == .tokens && projected.isTurnZeroIncluded {
+        if lens == .tokens, projected.isTurnZeroIncluded {
             context.stroke(
                 Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.turnZeroRingOffset)),
                 with: .color(theme.accentPrimary.opacity(Metrics.turnZeroRingOpacity * effectiveOpacity)),
@@ -355,12 +356,16 @@ struct ContextGraphCanvasRenderer {
         case .architecture, .tokens:
             return theme.color(for: projected.node.kind)
         case .healthAndLive:
-            if projected.isPulsing { return theme.accentTeal }
+            if projected.isPulsing {
+                return theme.accentTeal
+            }
             switch projected.node.worstValidationStatus {
             case .error: return theme.statusError
             case .warning: return theme.statusWarning
             case .none:
-                if projected.hasUntrackedWarning { return theme.statusWarning }
+                if projected.hasUntrackedWarning {
+                    return theme.statusWarning
+                }
                 return projected.heatLevel > 0 ? theme.statusSuccess : theme.textMuted
             }
         }

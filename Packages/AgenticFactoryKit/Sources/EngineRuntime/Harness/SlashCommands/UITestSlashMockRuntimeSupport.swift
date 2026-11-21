@@ -3,9 +3,9 @@
 // BOUNDARIES: Без обращений к системному Keychain macOS, без живых сетевых сокетов и без зависимостей от UI.
 // CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Реестр идентификаторов и фикстур детерминированного UI-тестового сценария Slash-команд.
 package enum UITestSlashMockTokens: Sendable {
@@ -55,7 +55,8 @@ package final class UITestInMemoryLLMKeychainStore: LLMKeychainStoring, Sendable
     }
 }
 
-/// Офлайн реализация `LLMStreamingClientProtocol`, возвращающая валидный `<grill_me_question>` на первый ход `/grill-me`.
+/// Офлайн реализация `LLMStreamingClientProtocol`, возвращающая валидный `<grill_me_question>` на первый ход
+/// `/grill-me`.
 package struct UITestSlashMockLLMStreamingClient: LLMStreamingClientProtocol, Sendable {
     package init() {}
 

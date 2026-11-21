@@ -32,7 +32,8 @@ package extension CognitiveNodeChainExecutor {
     }
 
     /// Выполняет пакет вызовов `delegate_subagent`: разные саб-агенты работают параллельно в `withTaskGroup`,
-    /// вызовы к одному саб-агенту сериализуются в его индивидуальной полосе (`lane`), а порядок результатов сохраняется.
+    /// вызовы к одному саб-агенту сериализуются в его индивидуальной полосе (`lane`), а порядок результатов
+    /// сохраняется.
     func executeSubagentFanOutBatch(
         calls: [AgentToolCall],
         toolContext: AgentToolExecutionContext,
@@ -202,7 +203,8 @@ package extension CognitiveNodeChainExecutor {
         systemHarnessProvider: any SystemHarnessProviding
     ) -> FanOutLaneKey {
         guard let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
-              let rawTarget = (args[AgentToolTokens.agentParam] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let rawTarget = (args[AgentToolTokens.agentParam] as? String)?
+                  .trimmingCharacters(in: .whitespacesAndNewlines),
               !rawTarget.isEmpty else {
             return .unparsedCall(fallbackIndex)
         }
@@ -214,7 +216,8 @@ package extension CognitiveNodeChainExecutor {
 }
 
 extension CognitiveNodeChainExecutor {
-    /// Применяет дедупликацию чтения (`SHA-256`) либо инвалидацию Контура #4 по результатам вызова инструмента рабочей области.
+    /// Применяет дедупликацию чтения (`SHA-256`) либо инвалидацию Контура #4 по результатам вызова инструмента рабочей
+    /// области.
     func applyContour4ReadCacheOrInvalidation(
         call: AgentToolCall,
         resolvedToolKind: AgentToolKind?,

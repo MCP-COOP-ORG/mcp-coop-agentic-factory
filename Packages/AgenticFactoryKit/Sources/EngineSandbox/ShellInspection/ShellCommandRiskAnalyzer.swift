@@ -92,7 +92,8 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
     ) -> ShellCommandRiskAssessment {
         let context = AnalysisContext(
             workspaceRootPath: Self.normalizeAliasPath(workspaceRootURL.standardizedFileURL.path),
-            workingDirectoryPath: Self.normalizeAliasPath((workingDirectoryURL ?? workspaceRootURL).standardizedFileURL.path),
+            workingDirectoryPath: Self
+                .normalizeAliasPath((workingDirectoryURL ?? workspaceRootURL).standardizedFileURL.path),
             homeDirectoryPath: Self.normalizeAliasPath(homeDirectoryURL.standardizedFileURL.path)
         )
         return evaluateExpression(commandLine, context: context, depth: 0)
@@ -127,14 +128,19 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
         return finalize(critical: critical, ambiguous: ambiguous)
     }
 
-    private func evaluateSegment(_ segment: CommandSegment, context: AnalysisContext, depth: Int) -> ShellCommandRiskAssessment {
+    private func evaluateSegment(_ segment: CommandSegment, context: AnalysisContext,
+                                 depth: Int) -> ShellCommandRiskAssessment {
         var critical: [String] = []
         var ambiguous: [String] = []
         if segment.runsInBackground {
             ambiguous.append("Background execution operator '&' requires review")
         }
         for subshell in segment.subshells {
-            merge(evaluateExpression(subshell, context: context, depth: depth + 1), critical: &critical, ambiguous: &ambiguous)
+            merge(
+                evaluateExpression(subshell, context: context, depth: depth + 1),
+                critical: &critical,
+                ambiguous: &ambiguous
+            )
         }
         for redirect in segment.redirections {
             if let target = redirect.target {
@@ -154,7 +160,9 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
             checkPathToken(assignment, isExec: false, context: context, critical: &critical)
         }
         guard !commandWords.isEmpty else {
-            if !assignments.isEmpty { ambiguous.append("Shell variable assignment may alter state") }
+            if !assignments.isEmpty {
+                ambiguous.append("Shell variable assignment may alter state")
+            }
             return finalize(critical: critical, ambiguous: ambiguous)
         }
 
@@ -162,7 +170,11 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
         for arg in commandWords.dropFirst() {
             checkPathToken(arg, isExec: false, context: context, critical: &critical)
         }
-        merge(evaluateCommandWords(commandWords, context: context, depth: depth), critical: &critical, ambiguous: &ambiguous)
+        merge(
+            evaluateCommandWords(commandWords, context: context, depth: depth),
+            critical: &critical,
+            ambiguous: &ambiguous
+        )
         return finalize(critical: critical, ambiguous: ambiguous)
     }
 
@@ -187,13 +199,16 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
                     idx += 1
                 }
             case let .controlOperator(op):
-                if op == .background { current.runsInBackground = true }
+                if op == .background {
+                    current.runsInBackground = true
+                }
                 segments.append(current)
                 current = CommandSegment(precededByPipe: op == .pipe || op == .pipeStderr)
                 idx += 1
             }
         }
-        if !current.words.isEmpty || !current.redirections.isEmpty || !current.subshells.isEmpty || current.precededByPipe {
+        if !current.words.isEmpty || !current.redirections.isEmpty || !current.subshells.isEmpty || current
+            .precededByPipe {
             segments.append(current)
         }
         return segments
@@ -201,7 +216,9 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
 
     static func splitLeadingEnvAssignments(from words: [String]) -> ([String], [String]) {
         var idx = 0
-        while idx < words.count && isShellAssignment(words[idx]) { idx += 1 }
+        while idx < words.count, isShellAssignment(words[idx]) {
+            idx += 1
+        }
         return (Array(words[..<idx]), Array(words[idx...]))
     }
 
@@ -229,8 +246,12 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
     }
 
     private func finalize(critical: [String], ambiguous: [String]) -> ShellCommandRiskAssessment {
-        if !critical.isEmpty { return .criticalDestructive(reasons: Self.deduplicated(critical)) }
-        if !ambiguous.isEmpty { return .ambiguousMutationOrNetwork(reasons: Self.deduplicated(ambiguous)) }
+        if !critical.isEmpty {
+            return .criticalDestructive(reasons: Self.deduplicated(critical))
+        }
+        if !ambiguous.isEmpty {
+            return .ambiguousMutationOrNetwork(reasons: Self.deduplicated(ambiguous))
+        }
         return .safeReadOrTest
     }
 

@@ -3,13 +3,13 @@
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые вызовы UI вне реактивных сторов.
 // CONTEXT: Связывает операции пультов Pipeline и Harness Control Deck (поагентный харнесс, Role Defaults, MCP-порты, каскадный Stop) с @concurrent исполнением.
 
+package import PresentationState
 import Domain
 import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
 import PlatformServices
-package import PresentationState
 import SystemHarness
 
 /// Фабрики боевых адаптеров оркестрации агентов, контроля версий Git и диагностического инспектора.
@@ -38,17 +38,18 @@ package enum LiveOrchestrationAndInspectorPorts {
                 mcpManagementService: services.mcpManagementService
             )
         }
-        let connectOrCheckMCP: @MainActor (UUID?, String) async throws -> MCPServerSessionSnapshot = { sessionID, serverID in
-            let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-            return try await connectOrCheckMCPServerOffMainActor(
-                serverID: serverID,
-                authority: authority,
-                homeDirectoryURL: services.homeDirectoryURL,
-                cachedCatalog: coordinator.workbench?.orchestration.harnessCatalog,
-                harnessScanner: services.harnessScanner,
-                mcpManagementService: services.mcpManagementService
-            )
-        }
+        let connectOrCheckMCP: @MainActor (UUID?, String) async throws
+            -> MCPServerSessionSnapshot = { sessionID, serverID in
+                let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
+                return try await connectOrCheckMCPServerOffMainActor(
+                    serverID: serverID,
+                    authority: authority,
+                    homeDirectoryURL: services.homeDirectoryURL,
+                    cachedCatalog: coordinator.workbench?.orchestration.harnessCatalog,
+                    harnessScanner: services.harnessScanner,
+                    mcpManagementService: services.mcpManagementService
+                )
+            }
         return OrchestrationActionPort(
             loadOrchestration: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
@@ -173,7 +174,10 @@ package enum LiveOrchestrationAndInspectorPorts {
                 case .sleeping:
                     _ = await services.turnOrchestrator.putSubagentToSleep(sessionID: sessionID, actorTag: actorTag)
                 case .working, .standby:
-                    _ = try await services.kernel.recordSubagentLifecycleTransition(actorTag: actorTag, state: targetState)
+                    _ = try await services.kernel.recordSubagentLifecycleTransition(
+                        actorTag: actorTag,
+                        state: targetState
+                    )
                 }
             },
             setSlotModelChain: { sessionID, actorTag, slot, modelIDs in
@@ -281,11 +285,11 @@ package enum LiveOrchestrationAndInspectorPorts {
             },
             revertAllChanges: { sessionID in
                 let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
-                let currentFiles: [AgentChangedFileItem]
-                if let cached = coordinator.workbench?.sourceControl.changedFiles, !cached.isEmpty {
-                    currentFiles = cached
+                let currentFiles: [AgentChangedFileItem] = if let cached = coordinator.workbench?.sourceControl
+                    .changedFiles, !cached.isEmpty {
+                    cached
                 } else {
-                    currentFiles = (await services.changesScanner.scanChanges(for: authority)).changedFiles
+                    await (services.changesScanner.scanChanges(for: authority)).changedFiles
                 }
                 _ = await services.sandboxPolicyService.revertAllChangedFiles(
                     currentFiles,
@@ -324,7 +328,10 @@ package enum LiveOrchestrationAndInspectorPorts {
             },
             pushCurrentBranch: { sessionID in
                 let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
-                _ = await services.sandboxPolicyService.pushUnpushedCommits(authority: authority, kernel: services.kernel)
+                _ = await services.sandboxPolicyService.pushUnpushedCommits(
+                    authority: authority,
+                    kernel: services.kernel
+                )
                 return await buildSourceControlSnapshot(services: services, authority: authority)
             },
             runShadowDryRun: { sessionID, commandLine in
@@ -348,15 +355,21 @@ package enum LiveOrchestrationAndInspectorPorts {
             },
             applyShadowDryRun: { sessionID, deltaID in
                 let authority = try await coordinator.requireAuthority(using: services, sessionID: sessionID)
-                guard let delta = resolveStagedDelta(deltaID: deltaID, services: services, coordinator: coordinator) else {
+                guard let delta = resolveStagedDelta(deltaID: deltaID, services: services, coordinator: coordinator)
+                else {
                     throw LiveCompositionError.shadowDeltaNotFound(deltaID)
                 }
-                _ = await services.sandboxPolicyService.applyShadowDelta(delta, authority: authority, kernel: services.kernel)
+                _ = await services.sandboxPolicyService.applyShadowDelta(
+                    delta,
+                    authority: authority,
+                    kernel: services.kernel
+                )
                 services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
                 return await buildSourceControlSnapshot(services: services, authority: authority)
             },
             discardShadowDryRun: { _, deltaID in
-                guard let delta = resolveStagedDelta(deltaID: deltaID, services: services, coordinator: coordinator) else {
+                guard let delta = resolveStagedDelta(deltaID: deltaID, services: services, coordinator: coordinator)
+                else {
                     return
                 }
                 services.stagedShadowDeltasByID.removeValue(forKey: deltaID)

@@ -4,8 +4,8 @@
 // CONTEXT: Тестовый таргет PresentationStateTests пакета AgenticFactoryKit.
 
 @testable import Domain
-@testable import PresentationState
 import Foundation
+@testable import PresentationState
 import Testing
 
 @Suite("Diagnostics Clear Persistence & Store Error Formatter Injection")
@@ -14,8 +14,8 @@ struct DiagnosticsClearAndErrorFormatterTests {
         case rawTechnicalFailure
     }
 
-    @Test("DiagnosticsStore.clearLogsPersisting очищает память и вызывает port.clearLogs для активной сессии")
-    func clearLogsPersistingCallsPort() async {
+    @Test
+    func `DiagnosticsStore.clearLogsPersisting очищает память и вызывает port.clearLogs для активной сессии`() async {
         let sessionID = UUID()
         var clearedSessionIDs: [UUID] = []
 
@@ -38,8 +38,8 @@ struct DiagnosticsClearAndErrorFormatterTests {
         #expect(clearedSessionIDs == [sessionID])
     }
 
-    @Test("Инъекция formatError перехватывает сырые ошибки в DiagnosticsStore и SettingsStore")
-    func customErrorFormatterInterceptsRawErrors() async {
+    @Test
+    func `Инъекция formatError перехватывает сырые ошибки в DiagnosticsStore и SettingsStore`() async {
         let normalizedText = "Friendly localized error"
         let formatter: PresentationErrorFormatter = { _ in normalizedText }
 

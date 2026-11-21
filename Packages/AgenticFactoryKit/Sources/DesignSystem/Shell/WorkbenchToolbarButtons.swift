@@ -17,7 +17,8 @@ private enum WorkbenchToolbarMetrics {
     static let itemSpacing: CGFloat = 8
 }
 
-/// Иконка-кнопка верхней панели с hover-переходом по палитре активной темы (`textSecondary -> textPrimary`) без подложки.
+/// Иконка-кнопка верхней панели с hover-переходом по палитре активной темы (`textSecondary -> textPrimary`) без
+/// подложки.
 package struct WorkbenchToolbarIconButton: View {
     @Environment(\.theme) private var theme
     @State private var isHovered = false

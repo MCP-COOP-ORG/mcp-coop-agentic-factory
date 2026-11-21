@@ -13,9 +13,9 @@ package enum SystemHarnessDatasetLoaderError: Error, Sendable, Equatable, Locali
     package var errorDescription: String? {
         switch self {
         case let .missingResource(name):
-            return "Required SystemHarness bundled resource '\(name)' is missing."
+            "Required SystemHarness bundled resource '\(name)' is missing."
         case let .invalidJSON(details):
-            return "Failed to decode SystemHarness JSON manifest: \(details)"
+            "Failed to decode SystemHarness JSON manifest: \(details)"
         }
     }
 }

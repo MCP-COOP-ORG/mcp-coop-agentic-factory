@@ -60,8 +60,9 @@ struct TechStackScannerAndCatalogTests {
         """
     }
 
-    @Test("Загружает все 577 сигнатур из Bundle.module и выбрасывает типизированные TechStackCatalogLoaderError при сбоях")
-    func bundledCatalogAndTypedErrors() throws {
+    @Test
+    func `Загружает все 577 сигнатур из Bundle.module и выбрасывает типизированные TechStackCatalogLoaderError при сбоях`(
+    ) throws {
         let loaded = try BundledTechStackCatalogLoader.loadDefaultSignatures()
         #expect(loaded.count == TestTokens.exactCatalogRuleCount)
         #expect(BundledTechStackCatalogLoader.defaultSignatures.count == TestTokens.exactCatalogRuleCount)
@@ -98,8 +99,9 @@ struct TechStackScannerAndCatalogTests {
         }
     }
 
-    @Test("TechStackManifestDependencyExtractor извлекает зависимости и версии из Package.resolved и package.json")
-    func manifestDependencyExtraction() throws {
+    @Test
+    func `TechStackManifestDependencyExtractor извлекает зависимости и версии из Package.resolved и package.json`(
+    ) throws {
         let packages = TechStackManifestDependencyExtractor.extractPackages(
             from: [
                 "App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": TestTokens.packageResolvedV2,
@@ -120,8 +122,9 @@ struct TechStackScannerAndCatalogTests {
         #expect(packages.contains { $0.id == "vitest" && $0.version == "2.1.0" })
     }
 
-    @Test("WorkspaceTechStackScanner детектирует основной стек и отсекает единичные скрипты < 2% и низкоуровневый шум")
-    func workspaceTechStackFiltering() throws {
+    @Test
+    func `WorkspaceTechStackScanner детектирует основной стек и отсекает единичные скрипты < 2% и низкоуровневый шум`(
+    ) throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(
             "\(TestTokens.tempPrefix)\(UUID().uuidString)",
             isDirectory: true
@@ -130,7 +133,7 @@ struct TechStackScannerAndCatalogTests {
         try FileManager.default.createDirectory(at: sourcesDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        for index in 0..<60 {
+        for index in 0 ..< 60 {
             try "import Foundation\nstruct File\(index) {}".write(
                 to: sourcesDir.appendingPathComponent("File\(index).swift"),
                 atomically: true,

@@ -240,7 +240,7 @@ package extension PresentationPreviewSeeds {
                     estimatedTokens: 480
                 )
             ],
-            estimatedWindowTokens: 1_920
+            estimatedWindowTokens: 1920
         ),
         .subAgent(index: 3): SubagentWorkingContextSnapshot(
             activeBrief: "Verify Pipeline Mission Control state projections.",
@@ -253,7 +253,7 @@ package extension PresentationPreviewSeeds {
                     estimatedTokens: 640
                 )
             ],
-            estimatedWindowTokens: 2_450
+            estimatedWindowTokens: 2450
         )
     ]
 
@@ -322,25 +322,110 @@ package extension PresentationPreviewSeeds {
         )
     ]
 
-    static let sampleSessionTelemetry: AgentSessionTelemetrySnapshot = {
-        sampleTelemetryByAgent[.mainAgent] ?? .empty(sessionID: projectSessionID, agentActor: .mainAgent)
-    }()
+    static let sampleSessionTelemetry: AgentSessionTelemetrySnapshot = sampleTelemetryByAgent[.mainAgent] ?? .empty(
+        sessionID: projectSessionID,
+        agentActor: .mainAgent
+    )
 
     static let sampleTelemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = {
         let t1ID = Slice3BPreviewTokens.telemetryTurnID
         let t2ID = UUID(uuidString: "55555555-5555-4555-8555-555555555511")!
         let t3ID = UUID(uuidString: "55555555-5555-4555-8555-555555555512")!
         let maSteps = [
-            makeTelemetryStep(id: Slice3BPreviewTokens.telemetryStepID, turnID: t1ID, turnIndex: 1, stepIndex: 1, prompt: Slice3BPreviewTokens.telemetryPromptPreview, actor: .mainAgent, module: .thinking, modelID: Slice3BPreviewTokens.telemetryModelID, modelName: Slice3BPreviewTokens.telemetryModelTitle, input: 2_400, output: 640, cached: 1_800, reasoning: 220, ttft: 310, duration: 1_420, toolDuration: 0, toolFailures: 0, bust: .coldStart),
-            makeTelemetryStep(id: UUID(uuidString: "55555555-5555-4555-8555-555555555503")!, turnID: t2ID, turnIndex: 2, stepIndex: 1, prompt: "Add Swift Charts stacked bars and model rings", actor: .mainAgent, module: .decision, modelID: "openai/gpt-4.1", modelName: "GPT-4.1", input: 4_800, output: 920, cached: 3_600, reasoning: 180, ttft: 240, duration: 1_850, toolDuration: 340, toolFailures: 0, bust: .none),
-            makeTelemetryStep(id: UUID(uuidString: "55555555-5555-4555-8555-555555555504")!, turnID: t3ID, turnIndex: 3, stepIndex: 1, prompt: "Verify unit tests and audit DAG", actor: .mainAgent, module: .execution, modelID: "deepseek/deepseek-chat", modelName: "DeepSeek V3", input: 6_200, output: 1_150, cached: 5_100, reasoning: 0, ttft: 190, duration: 1_640, toolDuration: 420, toolFailures: 1, bust: .none)
+            makeTelemetryStep(
+                id: Slice3BPreviewTokens.telemetryStepID,
+                turnID: t1ID,
+                turnIndex: 1,
+                stepIndex: 1,
+                prompt: Slice3BPreviewTokens.telemetryPromptPreview,
+                actor: .mainAgent,
+                module: .thinking,
+                modelID: Slice3BPreviewTokens.telemetryModelID,
+                modelName: Slice3BPreviewTokens.telemetryModelTitle,
+                input: 2400,
+                output: 640,
+                cached: 1800,
+                reasoning: 220,
+                ttft: 310,
+                duration: 1420,
+                toolDuration: 0,
+                toolFailures: 0,
+                bust: .coldStart
+            ),
+            makeTelemetryStep(
+                id: UUID(uuidString: "55555555-5555-4555-8555-555555555503")!,
+                turnID: t2ID,
+                turnIndex: 2,
+                stepIndex: 1,
+                prompt: "Add Swift Charts stacked bars and model rings",
+                actor: .mainAgent,
+                module: .decision,
+                modelID: "openai/gpt-4.1",
+                modelName: "GPT-4.1",
+                input: 4800,
+                output: 920,
+                cached: 3600,
+                reasoning: 180,
+                ttft: 240,
+                duration: 1850,
+                toolDuration: 340,
+                toolFailures: 0,
+                bust: .none
+            ),
+            makeTelemetryStep(
+                id: UUID(uuidString: "55555555-5555-4555-8555-555555555504")!,
+                turnID: t3ID,
+                turnIndex: 3,
+                stepIndex: 1,
+                prompt: "Verify unit tests and audit DAG",
+                actor: .mainAgent,
+                module: .execution,
+                modelID: "deepseek/deepseek-chat",
+                modelName: "DeepSeek V3",
+                input: 6200,
+                output: 1150,
+                cached: 5100,
+                reasoning: 0,
+                ttft: 190,
+                duration: 1640,
+                toolDuration: 420,
+                toolFailures: 1,
+                bust: .none
+            )
         ]
         let saSteps = [
-            makeTelemetryStep(id: UUID(uuidString: "55555555-5555-4555-8555-555555555505")!, turnID: t2ID, turnIndex: 2, stepIndex: 1, prompt: "Add Swift Charts stacked bars and model rings", actor: .subAgent(index: 1), module: .execution, modelID: "deepseek/deepseek-chat", modelName: "DeepSeek V3", input: 3_100, output: 780, cached: 2_400, reasoning: 0, ttft: 210, duration: 1_180, toolDuration: 260, toolFailures: 0, bust: .none)
+            makeTelemetryStep(
+                id: UUID(uuidString: "55555555-5555-4555-8555-555555555505")!,
+                turnID: t2ID,
+                turnIndex: 2,
+                stepIndex: 1,
+                prompt: "Add Swift Charts stacked bars and model rings",
+                actor: .subAgent(index: 1),
+                module: .execution,
+                modelID: "deepseek/deepseek-chat",
+                modelName: "DeepSeek V3",
+                input: 3100,
+                output: 780,
+                cached: 2400,
+                reasoning: 0,
+                ttft: 210,
+                duration: 1180,
+                toolDuration: 260,
+                toolFailures: 0,
+                bust: .none
+            )
         ]
         return [
-            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(sessionID: projectSessionID, agentActor: .mainAgent, from: maSteps),
-            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(sessionID: projectSessionID, agentActor: .subAgent(index: 1), from: saSteps)
+            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: projectSessionID,
+                agentActor: .mainAgent,
+                from: maSteps
+            ),
+            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: projectSessionID,
+                agentActor: .subAgent(index: 1),
+                from: saSteps
+            )
         ]
     }()
 
@@ -356,7 +441,12 @@ package extension PresentationPreviewSeeds {
             turnID: turnID, turnIndex: turnIndex, promptPreview: prompt, stepIndex: stepIndex,
             agentActor: actor, engineeringMode: .graph, moduleKind: module,
             providerKind: LLMProviderPreset.openRouter.rawValue, modelID: modelID, modelDisplayName: modelName,
-            usage: LLMTokenUsage(inputTokens: input, outputTokens: output, cacheReadInputTokens: cached, reasoningOutputTokens: reasoning),
+            usage: LLMTokenUsage(
+                inputTokens: input,
+                outputTokens: output,
+                cacheReadInputTokens: cached,
+                reasoningOutputTokens: reasoning
+            ),
             systemPromptTokens: 520, declaredToolCount: 8, toolCallsEmittedCount: toolDuration > 0 ? 2 : 0,
             ttftMilliseconds: ttft, durationMilliseconds: duration, finishStatus: .completed,
             cacheAnalytics: AgentStepCacheAnalytics(
@@ -465,7 +555,7 @@ package extension PresentationPreviewSeeds {
             timestamp: referenceTimestamp,
             actorTag: .mainAgent,
             artifactFilePath: Slice3BPreviewTokens.artifactPlanPath,
-            byteCount: 2_048,
+            byteCount: 2048,
             sha256Hex: Slice3BPreviewTokens.artifactPlanSHA
         )
     ]

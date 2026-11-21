@@ -3,10 +3,10 @@
 // BOUNDARIES: Запрещены @MainActor на типе, @Observable, SwiftUI и AppStrings; диагностика строго через RuntimeDiagnosticCode.
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import EngineSandbox
 package import Foundation
+import CommonFoundation
 
 /// Область действия пользовательского локального правила разрешения (`session` или `project`).
 package enum LocalPermissionRuleScope: String, Codable, Sendable, Equatable, Hashable {
@@ -124,7 +124,9 @@ package final class RuntimeSandboxPolicyService: Sendable {
         permissionRules.withLock { list in
             list.removeAll { existing in
                 existing.id == rule.id
-                    || (existing.scope == rule.scope && existing.projectID == rule.projectID && existing.subject == rule.subject)
+                    ||
+                    (existing.scope == rule.scope && existing.projectID == rule.projectID && existing
+                        .subject == rule.subject)
             }
             list.append(rule)
             return list
@@ -154,14 +156,20 @@ package final class RuntimeSandboxPolicyService: Sendable {
     ) -> AgentEscalationResolution? {
         permissionRules.read { list in
             for rule in list.reversed() {
-                if rule.scope == .project, rule.projectID != projectID { continue }
+                if rule.scope == .project, rule.projectID != projectID {
+                    continue
+                }
                 switch (rule.subject, subject) {
                 case let (.commandPrefix(prefix), .commandPrefix(candidate)):
                     let cleanPrefix = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
                     let cleanCandidate = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !cleanPrefix.isEmpty, cleanCandidate.hasPrefix(cleanPrefix) { return rule.resolution }
+                    if !cleanPrefix.isEmpty, cleanCandidate.hasPrefix(cleanPrefix) {
+                        return rule.resolution
+                    }
                 case let (.networkDomain(pattern), .networkDomain(rawDomain)):
-                    if Self.matchesDomainPattern(pattern, candidateDomain: rawDomain) { return rule.resolution }
+                    if Self.matchesDomainPattern(pattern, candidateDomain: rawDomain) {
+                        return rule.resolution
+                    }
                 default:
                     continue
                 }
@@ -172,7 +180,9 @@ package final class RuntimeSandboxPolicyService: Sendable {
 
     /// Лениво запускает или возвращает активный эндпоинт сессионного loopback-прокси.
     package func ensureEgressProxyEndpoint() async -> SandboxEgressProxyEndpoint? {
-        if let existing = await egressProxyService.currentEndpoint() { return existing }
+        if let existing = await egressProxyService.currentEndpoint() {
+            return existing
+        }
         return try? await egressProxyService.start()
     }
 
@@ -224,7 +234,9 @@ package final class RuntimeSandboxPolicyService: Sendable {
         let normalized = LocalPermissionTokens.normalizeDomain(candidateDomain)
         let cleanPattern = LocalPermissionTokens.normalizeDomain(rawPattern)
         guard !normalized.isEmpty, !cleanPattern.isEmpty else { return false }
-        if cleanPattern == normalized { return true }
+        if cleanPattern == normalized {
+            return true
+        }
         if cleanPattern.hasPrefix(Tokens.wildcardDomainPrefix) {
             let suffix = String(cleanPattern.dropFirst(1))
             return normalized.hasSuffix(suffix) && normalized.count > suffix.count
@@ -240,7 +252,10 @@ package final class RuntimeSandboxPolicyService: Sendable {
         kernel: AgentKernel? = nil
     ) async -> Bool {
         do {
-            try await shadowDryRunService.commitDeltaToWorkspace(delta, liveWorkspaceRootURL: authority.rootDirectoryURL)
+            try await shadowDryRunService.commitDeltaToWorkspace(
+                delta,
+                liveWorkspaceRootURL: authority.rootDirectoryURL
+            )
             if let kernel {
                 kernel.readCacheStore.invalidateSession(authority.sessionID)
                 try? await kernel.emitRuntimeLog(
@@ -319,7 +334,8 @@ package final class RuntimeSandboxPolicyService: Sendable {
         await registry.invalidateSession(sessionID)
     }
 
-    /// Выполняет безопасный `git push` непушнутых коммитов рабочей области и возвращает типизированный `RuntimeDiagnosticCode`.
+    /// Выполняет безопасный `git push` непушнутых коммитов рабочей области и возвращает типизированный
+    /// `RuntimeDiagnosticCode`.
     package func pushUnpushedCommits(
         authority: WorkspaceAuthority,
         actorTag: AgentActorTag = .mainAgent,
@@ -366,12 +382,17 @@ package final class RuntimeSandboxPolicyService: Sendable {
         let diagnostic = RuntimeDiagnosticCode.changesFileReverted(relativePath: fileItem.relativePath)
         if let kernel {
             kernel.readCacheStore.invalidateFile(sessionID: authority.sessionID, relativePath: fileItem.relativePath)
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: diagnostic.defaultTechnicalMessage)
+            try? await kernel.emitRuntimeLog(
+                level: .info,
+                actorTag: actorTag,
+                message: diagnostic.defaultTechnicalMessage
+            )
         }
         return RuntimeChangesRevertOutcome(revertedCount: 1, diagnosticCode: diagnostic)
     }
 
-    /// Откатывает все указанные изменения рабочей области через `WorkspaceChangesReverting` и эмитирует `.changesAllFilesReverted`.
+    /// Откатывает все указанные изменения рабочей области через `WorkspaceChangesReverting` и эмитирует
+    /// `.changesAllFilesReverted`.
     package func revertAllChangedFiles(
         _ files: [AgentChangedFileItem],
         authority: WorkspaceAuthority,
@@ -385,7 +406,11 @@ package final class RuntimeSandboxPolicyService: Sendable {
         let diagnostic = RuntimeDiagnosticCode.changesAllFilesReverted(count: count)
         if let kernel {
             kernel.readCacheStore.invalidateSession(authority.sessionID)
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: diagnostic.defaultTechnicalMessage)
+            try? await kernel.emitRuntimeLog(
+                level: .info,
+                actorTag: actorTag,
+                message: diagnostic.defaultTechnicalMessage
+            )
         }
         return RuntimeChangesRevertOutcome(revertedCount: count, diagnosticCode: diagnostic)
     }

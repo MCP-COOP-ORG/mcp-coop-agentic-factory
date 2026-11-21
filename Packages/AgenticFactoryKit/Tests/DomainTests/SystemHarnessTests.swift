@@ -3,10 +3,10 @@
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой ввод-вывод.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-import Foundation
-import Testing
 import Domain
+import Foundation
 import SystemHarness
+import Testing
 
 // MARK: - Тесты загрузчика системного харнеса
 
@@ -18,8 +18,8 @@ struct BundledSystemHarnessDatasetLoaderTests {
         self.snapshot = try BundledSystemHarnessDatasetLoader.loadDefaultSnapshot()
     }
 
-    @Test("Выбрасывает SystemHarnessDatasetLoaderError при пустом или повреждённом бандле")
-    func throwsTypedErrorForEmptyBundle() throws {
+    @Test
+    func `Выбрасывает SystemHarnessDatasetLoaderError при пустом или повреждённом бандле`() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("af-empty-bundle-\(UUID().uuidString).bundle", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -34,8 +34,8 @@ struct BundledSystemHarnessDatasetLoaderTests {
         }
     }
 
-    @Test("Загружает встроенный снимок с валидными базовыми промптами и инструкциями")
-    func loadsValidSnapshotPrompts() {
+    @Test
+    func `Загружает встроенный снимок с валидными базовыми промптами и инструкциями`() {
         #expect(!snapshot.orchestratorSystemPrompt.isEmpty)
         #expect(!snapshot.subagentPromptTemplate.isEmpty)
         #expect(!snapshot.toolUseGuidelines.isEmpty)
@@ -44,8 +44,8 @@ struct BundledSystemHarnessDatasetLoaderTests {
         #expect(!snapshot.executionSystemPrompt.isEmpty)
     }
 
-    @Test("Содержит декларативный отряд ролей и покрывает ключевые агенты")
-    func containsDeclaredAgentSquad() {
+    @Test
+    func `Содержит декларативный отряд ролей и покрывает ключевые агенты`() {
         let squad = snapshot.squadSpecs
         #expect(!squad.isEmpty)
 
@@ -59,8 +59,8 @@ struct BundledSystemHarnessDatasetLoaderTests {
         #expect(mainSpec?.includesContextGraphIndex == true)
     }
 
-    @Test("Содержит схемы встроенных кодинг-инструментов")
-    func containsToolDefinitions() {
+    @Test
+    func `Содержит схемы встроенных кодинг-инструментов`() throws {
         let tools = snapshot.toolDefinitionsByKind
         #expect(tools[.readFile] != nil)
         #expect(tools[.writeFile] != nil)
@@ -70,11 +70,11 @@ struct BundledSystemHarnessDatasetLoaderTests {
 
         let readFileTool = tools[.readFile]
         #expect(readFileTool?.name == AgentToolKind.readFile.rawValue)
-        #expect(!readFileTool!.properties.isEmpty)
+        #expect(try !#require(readFileTool?.properties.isEmpty))
     }
 
-    @Test("Загружает встроенные slash-команды системы")
-    func loadsBuiltInSlashCommands() {
+    @Test
+    func `Загружает встроенные slash-команды системы`() {
         let commands = snapshot.builtInSlashCommands
         #expect(!commands.isEmpty)
 
@@ -89,8 +89,8 @@ struct BundledSystemHarnessDatasetLoaderTests {
 
 @Suite("SystemHarnessTemplateRenderer Tests")
 struct SystemHarnessTemplateRendererTests {
-    @Test("Заменяет переменные шаблона и оставляет неизменным текст без плейсхолдеров")
-    func rendersCustomPlaceholders() {
+    @Test
+    func `Заменяет переменные шаблона и оставляет неизменным текст без плейсхолдеров`() {
         let template = "Project: {{PROJECT_NAME}}, Date: {{DATE}}"
         let rendered = SystemHarnessTemplateRenderer.render(
             template,
@@ -103,8 +103,8 @@ struct SystemHarnessTemplateRendererTests {
         #expect(rendered == "Project: AgenticFactoryKit, Date: 2026-11-14")
     }
 
-    @Test("Рендерит плейсхолдеры внутри дескриптора инструмента и его свойств")
-    func rendersToolDefinitionPlaceholders() {
+    @Test
+    func `Рендерит плейсхолдеры внутри дескриптора инструмента и его свойств`() {
         let prop = AgentToolParameterProperty(
             name: "param",
             type: "string",
@@ -132,8 +132,8 @@ struct SystemHarnessTemplateRendererTests {
 struct DefaultSystemHarnessProviderTests {
     private let provider = DefaultSystemHarnessProvider.shared
 
-    @Test("Предоставляет корректный blueprint для оркестратора и саб-агента")
-    func providesBlueprintForActors() {
+    @Test
+    func `Предоставляет корректный blueprint для оркестратора и саб-агента`() {
         let mainBlueprint = provider.blueprint(for: .mainAgent)
         #expect(!mainBlueprint.promptNodes.isEmpty)
         #expect(mainBlueprint.allowedToolKinds.contains(.readFile))
@@ -143,8 +143,8 @@ struct DefaultSystemHarnessProviderTests {
         #expect(!subBlueprint.promptNodes.isEmpty)
     }
 
-    @Test("Возвращает когнитивные системные промпты для узлов [DEC] и [EXC]")
-    func cognitiveNodePrompts() {
+    @Test
+    func `Возвращает когнитивные системные промпты для узлов [DEC] и [EXC]`() {
         let decPrompt = provider.cognitiveNodeSystemPrompt(for: .decision, actorTag: .mainAgent)
         let excPrompt = provider.cognitiveNodeSystemPrompt(for: .execution, actorTag: .mainAgent)
 
@@ -161,8 +161,8 @@ struct SystemHarnessPromptCompilerTests {
     private let compiler = SystemHarnessPromptCompiler()
     private let provider = DefaultSystemHarnessProvider.shared
 
-    @Test("Компилирует системный промпт оркестратора в режиме thinking")
-    func compilesOrchestratorThinkingPrompt() {
+    @Test
+    func `Компилирует системный промпт оркестратора в режиме thinking`() {
         let manifest = AgentManifestDescriptor.defaultManifest(
             for: .mainAgent,
             using: provider
@@ -184,8 +184,8 @@ struct SystemHarnessPromptCompilerTests {
         #expect(output.systemPrompt.contains(manifest.systemPrompt))
     }
 
-    @Test("Санитизирует инструкции контекстного графа при режиме disabled")
-    func sanitizesContextGraphWhenDisabled() {
+    @Test
+    func `Санитизирует инструкции контекстного графа при режиме disabled`() {
         let manifest = AgentManifestDescriptor.defaultManifest(
             for: .mainAgent,
             using: provider
@@ -211,8 +211,8 @@ struct SystemHarnessPromptCompilerTests {
 
 @Suite("SystemHarnessDomainBridges Tests")
 struct SystemHarnessDomainBridgesTests {
-    @Test("Создаёт дефолтный манифест через расширение AgentManifestDescriptor")
-    func defaultManifestFactory() {
+    @Test
+    func `Создаёт дефолтный манифест через расширение AgentManifestDescriptor`() {
         let mainManifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
         #expect(mainManifest.actorTag == .mainAgent)
         #expect(!mainManifest.name.isEmpty)
@@ -224,8 +224,8 @@ struct SystemHarnessDomainBridgesTests {
         #expect(subManifest.actorTag == .subAgent(index: 1))
     }
 
-    @Test("Предоставляет дефолтную схему инструмента через AgentToolKind.defaultDefinition")
-    func toolKindDefaultDefinition() {
+    @Test
+    func `Предоставляет дефолтную схему инструмента через AgentToolKind.defaultDefinition`() {
         let readDef = AgentToolKind.readFile.defaultDefinition
         #expect(readDef.name == AgentToolKind.readFile.rawValue)
         #expect(!readDef.description.isEmpty)
@@ -235,8 +235,8 @@ struct SystemHarnessDomainBridgesTests {
         #expect(!writeDef.description.isEmpty)
     }
 
-    @Test("Форматирует тултип кнопки i манифеста агента")
-    func formatsInfoTooltip() {
+    @Test
+    func `Форматирует тултип кнопки i манифеста агента`() {
         let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
         let tooltip = manifest.formattedInfoTooltip()
 

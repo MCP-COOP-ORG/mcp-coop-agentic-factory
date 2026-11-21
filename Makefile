@@ -1,35 +1,45 @@
 #
 #  Makefile
-#  MCP Coop: Agentic Factory
-#  Команды быстрой сборки и установки Release-версий в /Applications (старый контур и новый MCP COOP)
+#  MCP COOP (AgenticFactoryKit — Swift 6.4 / macOS 27.0)
+#  Единые команды разработки (Debug), автоформатирования, 6-контурной верификации (Verify) и поставки (Release / Ship)
 #
 
-.PHONY: install run install-new run-new prep audit verify
-
-## Собрать старую Release-версию и обновить /Applications/MCP Coop Agentic Factory.app
-install:
-	@./scripts/install-release.sh
-
-## Собрать старую Release-версию, обновить в /Applications и сразу запустить
-run:
-	@./scripts/install-release.sh --open
-
-## Собрать новую Release-версию (редизайн) и установить рядом в /Applications/MCP COOP.app
-install-new:
-	@./scripts/install-release.sh --new
-
-## Собрать новую Release-версию (редизайн), установить рядом в /Applications/MCP COOP.app и сразу запустить
-run-new:
-	@./scripts/install-release.sh --new --open
+.PHONY: prep format audit deadcode verify install run install-new run-new ship ship-open
 
 ## Подготовить компактный бриф, TOC и API-шапку модуля (пример: make prep MODULE=FeatureChat)
 prep:
 	@python3 scripts/kit-dev-tools.py prepare $(if $(MODULE),--module $(MODULE),)
 
-## Запустить полный статический, архитектурный и PMD CPD аудит (App + 17 Sources + 10 Tests)
+## Автоматически отформатировать код App + Sources + Tests по стандарту Swift 6.4 (SwiftFormat)
+format:
+	@python3 scripts/kit-dev-tools.py format
+
+## Быстрый статический архитектурный аудит + PMD CPD (App + 17 Sources + 10 Tests)
 audit:
 	@python3 scripts/kit-dev-tools.py audit
 
-## Единый финальный гейт: audit + swift test + xcodebuild с компактным паспортом
+## Глубокий поиск мёртвого кода, лишних импортов и избыточной видимости (Periphery + SwiftLint Analyze)
+deadcode:
+	@python3 scripts/kit-dev-tools.py deadcode
+
+## Полный 6-контурный финальный гейт 10/10 (Audit + .context/ + SwiftFormat + SwiftLint + 10 Test Suites + 0-Warnings + Periphery)
 verify:
 	@python3 scripts/kit-dev-tools.py verify
+
+## Собрать оптимизированную Release-версию и установить в /Applications/MCP COOP.app
+install:
+	@./scripts/install-release.sh
+
+## Собрать оптимизированную Release-версию, установить в /Applications/MCP COOP.app и сразу запустить
+run:
+	@./scripts/install-release.sh --open
+
+## Алиасы обратной совместимости для install / run
+install-new: install
+run-new: run
+
+## Финальная сдача задачи: полный 6-контурный verify -> сборка и установка Release в /Applications/MCP COOP.app
+ship: verify install
+
+## Финальная сдача задачи с автозапуском: полный 6-контурный verify -> установка и старт /Applications/MCP COOP.app
+ship-open: verify run

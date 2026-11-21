@@ -44,11 +44,11 @@ package struct DSActivityRing: View {
     private var ringColor: Color {
         switch tone {
         case .neutral:
-            return theme.textSecondary
+            theme.textSecondary
         case .accent:
-            return theme.accentPrimary
+            theme.accentPrimary
         default:
-            return theme.foregroundColor(for: tone)
+            theme.foregroundColor(for: tone)
         }
     }
 

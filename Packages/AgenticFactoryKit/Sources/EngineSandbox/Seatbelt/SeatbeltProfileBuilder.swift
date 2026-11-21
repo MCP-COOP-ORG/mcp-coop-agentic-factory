@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены запуск sandbox-exec, мутации файловой системы и сетевые вызовы.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
+import Darwin
 
 // MARK: - Политика исполнения в песочнице (SandboxExecutionPolicyKind)
 
@@ -127,21 +127,31 @@ package struct SeatbeltProfileBuilder: Sendable {
 
         for systemSubpath in SandboxTokens.seatbeltReadOnlySystemSubpaths {
             let escapedSystemPath = Self.escapePath(systemSubpath)
-            lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedSystemPath))
+            lines.append(Self.makeSingleSubpathRule(
+                prefix: Directives.allowFileReadPrefix,
+                escapedPath: escapedSystemPath
+            ))
         }
 
         lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedTempPath))
 
         switch policy {
         case .standardCommand:
-            lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedRootPath))
+            lines.append(Self.makeSingleSubpathRule(
+                prefix: Directives.allowFileReadPrefix,
+                escapedPath: escapedRootPath
+            ))
             let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
             if authority.capabilities.contains(.writeWorkspace) {
                 let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
-                lines.append("\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)")
+                lines
+                    .append(
+                        "\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)"
+                    )
                 appendProtectedDenials(to: &lines, rootPath: canonicalRootPath)
             } else {
-                // Роли только для чтения (Explorer / Reviewer без .writeWorkspace): запись разрешена только во временный каталог сессии.
+                // Роли только для чтения (Explorer / Reviewer без .writeWorkspace): запись разрешена только во
+                // временный каталог сессии.
                 lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
             }
 
@@ -158,7 +168,10 @@ package struct SeatbeltProfileBuilder: Sendable {
                 let escaped = Self.escapePath(root)
                 lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escaped))
                 if !workspaceReadOnly {
-                    lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileWritePrefix, escapedPath: escaped))
+                    lines.append(Self.makeSingleSubpathRule(
+                        prefix: Directives.allowFileWritePrefix,
+                        escapedPath: escaped
+                    ))
                     appendProtectedDenials(to: &lines, rootPath: root)
                 }
             }
@@ -191,7 +204,10 @@ package struct SeatbeltProfileBuilder: Sendable {
         for protectedSubpath in ProtectedPathPolicy.protectedRelativeSubpaths {
             let rawProtectedPath = "\(rootPath)\(SandboxTokens.pathSeparator)\(protectedSubpath)"
             let escapedProtectedPath = Self.escapePath(rawProtectedPath)
-            lines.append(Self.makeSingleSubpathRule(prefix: Directives.denyFileWritePrefix, escapedPath: escapedProtectedPath))
+            lines.append(Self.makeSingleSubpathRule(
+                prefix: Directives.denyFileWritePrefix,
+                escapedPath: escapedProtectedPath
+            ))
             if protectedSubpath == ProtectedPathPolicy.dotenvFilePrefix {
                 let dotenvPrefixRule = "\(Directives.denyFileWritePrefix) \(Directives.pathPrefixFilter)\(escapedProtectedPath)\(Directives.dotenvVariantDot)\(Directives.subpathSuffix)\(Directives.closingParenthesis)"
                 lines.append(dotenvPrefixRule)
@@ -225,7 +241,8 @@ package struct SeatbeltProfileBuilder: Sendable {
             .replacingOccurrences(of: Directives.doubleQuote, with: Directives.escapedDoubleQuote)
     }
 
-    /// Разрешает реальный путь ядра XNU через POSIX `realpath(3)` с сохранением префиксов `/private/var` и `/private/tmp`.
+    /// Разрешает реальный путь ядра XNU через POSIX `realpath(3)` с сохранением префиксов `/private/var` и
+    /// `/private/tmp`.
     package static func resolveKernelPath(_ rawPath: String) -> String {
         if let resolvedPointer = Darwin.realpath(rawPath, nil) {
             defer { free(resolvedPointer) }

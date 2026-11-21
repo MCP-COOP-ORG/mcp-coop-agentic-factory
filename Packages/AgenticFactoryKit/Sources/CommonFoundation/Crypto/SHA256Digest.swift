@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещено дублировать алгоритмы хеширования и использовать нетипизированные магические числа длины дайджеста.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
-import CryptoKit
 package import Foundation
+import CryptoKit
 
 /// Канонические синтаксические токены и константы алгоритма SHA-256.
 package enum SHA256DigestTokens: Sendable {

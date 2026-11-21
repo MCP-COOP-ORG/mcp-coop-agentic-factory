@@ -63,34 +63,32 @@ package enum ConversationContentParser: Sendable {
                 } else {
                     currentCodeLines.append(line)
                 }
-            } else {
-                if trimmedLeading.hasPrefix(ConversationParserTokens.codeFenceDelimiter) {
-                    let afterFirstFence = trimmedLeading.dropFirst(ConversationParserTokens.codeFenceDelimiter.count)
+            } else if trimmedLeading.hasPrefix(ConversationParserTokens.codeFenceDelimiter) {
+                let afterFirstFence = trimmedLeading.dropFirst(ConversationParserTokens.codeFenceDelimiter.count)
 
-                    if let closingRange = afterFirstFence.range(of: ConversationParserTokens.codeFenceDelimiter) {
-                        flushTextParagraph()
-                        let inside = String(afterFirstFence[..<closingRange.lowerBound])
-                            .trimmingCharacters(in: .whitespaces)
-                        let (lang, code) = parseInlineFenceLanguageAndCode(inside)
-                        blocks.append(.codeBlock(id: nextBlockID, language: lang, code: code))
-                        nextBlockID += 1
+                if let closingRange = afterFirstFence.range(of: ConversationParserTokens.codeFenceDelimiter) {
+                    flushTextParagraph()
+                    let inside = String(afterFirstFence[..<closingRange.lowerBound])
+                        .trimmingCharacters(in: .whitespaces)
+                    let (lang, code) = parseInlineFenceLanguageAndCode(inside)
+                    blocks.append(.codeBlock(id: nextBlockID, language: lang, code: code))
+                    nextBlockID += 1
 
-                        let afterClosing = String(afterFirstFence[closingRange.upperBound...])
-                            .trimmingCharacters(in: .whitespaces)
-                        if !afterClosing.isEmpty {
-                            currentTextLines.append(afterClosing)
-                        }
-                    } else {
-                        flushTextParagraph()
-                        inCodeBlock = true
-                        let rawLang = afterFirstFence.trimmingCharacters(in: .whitespaces)
-                        let langToken = rawLang.components(separatedBy: .whitespaces).first
-                        currentCodeLanguage = (langToken?.isEmpty == false) ? langToken : nil
-                        currentCodeLines.removeAll()
+                    let afterClosing = String(afterFirstFence[closingRange.upperBound...])
+                        .trimmingCharacters(in: .whitespaces)
+                    if !afterClosing.isEmpty {
+                        currentTextLines.append(afterClosing)
                     }
                 } else {
-                    currentTextLines.append(line)
+                    flushTextParagraph()
+                    inCodeBlock = true
+                    let rawLang = afterFirstFence.trimmingCharacters(in: .whitespaces)
+                    let langToken = rawLang.components(separatedBy: .whitespaces).first
+                    currentCodeLanguage = (langToken?.isEmpty == false) ? langToken : nil
+                    currentCodeLines.removeAll()
                 }
+            } else {
+                currentTextLines.append(line)
             }
         }
 
@@ -158,13 +156,13 @@ package enum ConversationContentParser: Sendable {
         let newTotal = newLines.count
 
         var prefix = 0
-        while prefix < oldTotal && prefix < newTotal && oldLines[prefix] == newLines[prefix] {
+        while prefix < oldTotal, prefix < newTotal, oldLines[prefix] == newLines[prefix] {
             prefix += 1
         }
 
         var oldSuffix = oldTotal - 1
         var newSuffix = newTotal - 1
-        while oldSuffix >= prefix && newSuffix >= prefix && oldLines[oldSuffix] == newLines[newSuffix] {
+        while oldSuffix >= prefix, newSuffix >= prefix, oldLines[oldSuffix] == newLines[newSuffix] {
             oldSuffix -= 1
             newSuffix -= 1
         }
@@ -180,8 +178,8 @@ package enum ConversationContentParser: Sendable {
             return AgentDiffLineStat(addedLines: 0, deletedLines: max(0, oldMiddleCount))
         }
 
-        let oldSlice = Array(oldLines[prefix...oldSuffix])
-        let newSlice = Array(newLines[prefix...newSuffix])
+        let oldSlice = Array(oldLines[prefix ... oldSuffix])
+        let newSlice = Array(newLines[prefix ... newSuffix])
 
         let lcs = computeLCSLength(oldSlice: oldSlice, newSlice: newSlice)
         let deletedLines = max(0, oldSlice.count - lcs)
@@ -211,7 +209,7 @@ package enum ConversationContentParser: Sendable {
            let lastParen = afterPrefix.lastIndex(of: ConversationParserTokens.closeParenthesisCharacter),
            firstParen < lastParen {
             toolName = String(afterPrefix[..<firstParen]).trimmingCharacters(in: .whitespaces)
-            let argRaw = String(afterPrefix[afterPrefix.index(after: firstParen)..<lastParen])
+            let argRaw = String(afterPrefix[afterPrefix.index(after: firstParen) ..< lastParen])
                 .trimmingCharacters(in: .whitespaces)
             targetLabel = argRaw.isEmpty ? nil : argRaw
         } else {
@@ -303,7 +301,7 @@ package enum ConversationContentParser: Sendable {
         var currRow = [Int](repeating: 0, count: newSlice.count + 1)
 
         for oldLine in oldSlice {
-            for j in 1...newSlice.count {
+            for j in 1 ... newSlice.count {
                 if oldLine == newSlice[j - 1] {
                     currRow[j] = prevRow[j - 1] + 1
                 } else {

@@ -94,7 +94,11 @@ package extension AppStrings {
         }
 
         package static func voicePermissionDeniedTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Tokens.voicePermissionDeniedTooltipKey, default: Tokens.voicePermissionDeniedTooltipDefault, manager: manager)
+            tr(
+                Tokens.voicePermissionDeniedTooltipKey,
+                default: Tokens.voicePermissionDeniedTooltipDefault,
+                manager: manager
+            )
         }
 
         package static func slashPaletteHeaderHint(manager: LanguageManager? = nil) -> String {
@@ -102,10 +106,15 @@ package extension AppStrings {
         }
 
         package static func atMentionPaletteHeaderHint(manager: LanguageManager? = nil) -> String {
-            tr(Tokens.atMentionPaletteHeaderHintKey, default: Tokens.atMentionPaletteHeaderHintDefault, manager: manager)
+            tr(
+                Tokens.atMentionPaletteHeaderHintKey,
+                default: Tokens.atMentionPaletteHeaderHintDefault,
+                manager: manager
+            )
         }
 
-        package static func atMentionPaletteCategoryHeaderHint(_ categoryTitle: String, manager: LanguageManager? = nil) -> String {
+        package static func atMentionPaletteCategoryHeaderHint(_ categoryTitle: String,
+                                                               manager: LanguageManager? = nil) -> String {
             trFormat(
                 Tokens.atMentionPaletteCategoryHeaderHintKey,
                 default: Tokens.atMentionPaletteCategoryHeaderHintDefault,
@@ -115,7 +124,11 @@ package extension AppStrings {
         }
 
         package static func atMentionPalettePrioritySection(manager: LanguageManager? = nil) -> String {
-            tr(Tokens.atMentionPalettePrioritySectionKey, default: Tokens.atMentionPalettePrioritySectionDefault, manager: manager)
+            tr(
+                Tokens.atMentionPalettePrioritySectionKey,
+                default: Tokens.atMentionPalettePrioritySectionDefault,
+                manager: manager
+            )
         }
 
         package static func atMentionPaletteEmpty(manager: LanguageManager? = nil) -> String {
@@ -127,7 +140,11 @@ package extension AppStrings {
         }
 
         package static func atMentionChipRemoveTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Tokens.atMentionChipRemoveTooltipKey, default: Tokens.atMentionChipRemoveTooltipDefault, manager: manager)
+            tr(
+                Tokens.atMentionChipRemoveTooltipKey,
+                default: Tokens.atMentionChipRemoveTooltipDefault,
+                manager: manager
+            )
         }
 
         package static func permissionsPopoverTitle(manager: LanguageManager? = nil) -> String {
@@ -135,7 +152,11 @@ package extension AppStrings {
         }
 
         package static func permissionsSelectorTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Tokens.permissionsSelectorTooltipKey, default: Tokens.permissionsSelectorTooltipDefault, manager: manager)
+            tr(
+                Tokens.permissionsSelectorTooltipKey,
+                default: Tokens.permissionsSelectorTooltipDefault,
+                manager: manager
+            )
         }
     }
 }

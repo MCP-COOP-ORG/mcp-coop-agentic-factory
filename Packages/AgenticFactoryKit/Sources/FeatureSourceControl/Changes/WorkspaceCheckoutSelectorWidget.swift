@@ -3,10 +3,10 @@
 // BOUNDARIES: Pure SwiftUI view reading SourceControlStore and ProjectsStore from @Environment.
 // CONTEXT: Embedded in SourceControlChangesWidget header and bottom prompt bar via AppComposition.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 package struct WorkspaceCheckoutSelectorWidget: View {
     @Environment(SourceControlStore.self) private var sourceControlStore

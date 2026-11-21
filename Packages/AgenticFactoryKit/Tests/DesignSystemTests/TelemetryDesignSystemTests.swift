@@ -10,8 +10,8 @@ import Testing
 @MainActor
 @Suite("Telemetry DesignSystem & Localization")
 struct TelemetryDesignSystemTests {
-    @Test("Resolves non-empty EN and RU strings for all Telemetry Observatory keys")
-    func localizationENAndRU() {
+    @Test
+    func `Resolves non-empty EN and RU strings for all Telemetry Observatory keys`() {
         let enManager = LanguageManager(defaultLanguage: .english)
         let ruManager = LanguageManager(defaultLanguage: .russian)
 
@@ -36,8 +36,8 @@ struct TelemetryDesignSystemTests {
         #expect(AppStrings.Telemetry.traceOutputChip(value: "320", manager: ruManager) == "Выход 320")
     }
 
-    @Test("Clamps DSConcentricRingsView progress and registers all telemetry symbols")
-    func concentricRingsAndSymbols() {
+    @Test
+    func `Clamps DSConcentricRingsView progress and registers all telemetry symbols`() {
         let rings = DSConcentricRingsView(
             outerProgress: 1.5,
             innerProgress: -0.2,

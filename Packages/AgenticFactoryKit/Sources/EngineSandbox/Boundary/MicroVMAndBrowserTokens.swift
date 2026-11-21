@@ -17,11 +17,11 @@ package extension SandboxTokens {
     static let microVMOverlayUpperFolderName = "upper"
     static let microVMOverlaySnapshotPrefix = "snapshot-"
     static let microVMStagingFolderPrefix = ".staging-"
-    static let microVMDownloadChunkBytes: Int = 65_536
+    static let microVMDownloadChunkBytes: Int = 65536
     static let microVMStatusStreamBufferCapacity: Int = 32
     static let microVMDefaultCPUCount: Int = 2
     static let microVMDefaultMemoryBytes: UInt64 = 536_870_912
-    static let microVMGuestAgentVsockPort: UInt32 = 10_240
+    static let microVMGuestAgentVsockPort: UInt32 = 10240
     static let microVMDefaultIdleTimeoutSeconds: TimeInterval = 300
     static let microVMWorkspaceMountTag = "coop_workspace"
     static let microVMOverlayUpperMountTag = "coop_overlay_upper"
@@ -74,14 +74,14 @@ package extension SandboxTokens {
     static let browserAllowedNetworkSchemes: Set<String> = [browserSchemeHTTPS, browserSchemeHTTP]
     static let browserDefaultHTTPSPort: UInt16 = 443
     static let browserDefaultHTTPPort: UInt16 = 80
-    static let maxBrowserDownloadBytes: Int64 = 10 * 1_024 * 1_024
+    static let maxBrowserDownloadBytes: Int64 = 10 * 1024 * 1024
 
     static let browserDOMMaxInteractiveElements: Int = 120
     static let browserDOMMaxLabelCharacters: Int = 160
     static let browserDOMMaxValuePreviewCharacters: Int = 120
-    static let browserDOMMaxVisibleTextCharacters: Int = 6_000
+    static let browserDOMMaxVisibleTextCharacters: Int = 6000
     static let browserDefaultScrollDeltaY: Int = 480
-    static let browserDefaultViewportWidth: Double = 1_280
+    static let browserDefaultViewportWidth: Double = 1280
     static let browserDefaultViewportHeight: Double = 800
 
     static let browserExternalWebContentRuleListID = "com.mcp-coop.browser.rulelist.external-web"
@@ -196,7 +196,8 @@ package extension SandboxTokens {
         "edit_file"
     ]
 
-    /// Возвращает изолированную папку подготовленных upload-файлов браузера `~/.mcp-coop/sessions/<sessionID>/artifacts/upload-staging/`.
+    /// Возвращает изолированную папку подготовленных upload-файлов браузера
+    /// `~/.mcp-coop/sessions/<sessionID>/artifacts/upload-staging/`.
     static func browserUploadStagingDirectoryURL(
         sessionID: UUID,
         sessionsRootURL customSessionsRootURL: URL? = nil,
@@ -209,7 +210,8 @@ package extension SandboxTokens {
         ).appendingPathComponent(browserUploadStagingSubfolderName, isDirectory: true)
     }
 
-    /// Возвращает временную карантинную папку приёма скачиваний браузера `~/.mcp-coop/sessions/<sessionID>/artifacts/browser-download-staging/`.
+    /// Возвращает временную карантинную папку приёма скачиваний браузера
+    /// `~/.mcp-coop/sessions/<sessionID>/artifacts/browser-download-staging/`.
     static func browserDownloadStagingDirectoryURL(
         sessionID: UUID,
         sessionsRootURL customSessionsRootURL: URL? = nil,

@@ -29,8 +29,8 @@ struct DiagnosticsAndWorkbenchContainerTests {
         static let captchaSignal = "turnstile-iframe"
     }
 
-    @Test("Newest-first порядок логов, дедупликация по ID и соблюдение лимита буфера")
-    func newestFirstOrderingDeduplicationAndCapEnforcement() async {
+    @Test
+    func `Newest-first порядок логов, дедупликация по ID и соблюдение лимита буфера`() async {
         let recordOne = AgentRuntimeLogRecord(
             level: .info,
             actorTag: .mainAgent,
@@ -90,8 +90,8 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(store.logs.first?.message == TestTokens.logLiveTwo)
     }
 
-    @Test("Фильтрация логов по актору и уровню серьёзности")
-    func logFilteringByActorAndLevel() {
+    @Test
+    func `Фильтрация логов по актору и уровню серьёзности`() {
         let store = DiagnosticsStore()
         store.appendLog(AgentLogEntry(level: .info, actorTag: .mainAgent, message: TestTokens.logOldest))
         store.appendLog(AgentLogEntry(level: .warning, actorTag: .subAgent(index: 1), message: TestTokens.logMiddle))
@@ -107,8 +107,8 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(store.filteredLogs.first?.message == TestTokens.logLiveTwo)
     }
 
-    @Test("Upsert карантинных артефактов, группировка по категориям, открытие в Finder и удаление")
-    func artifactRuntimeUpsertFilteringRevealAndDelete() async {
+    @Test
+    func `Upsert карантинных артефактов, группировка по категориям, открытие в Finder и удаление`() async {
         var revealedFileNames: [String] = []
         var deletedFileNames: [String] = []
 
@@ -134,7 +134,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
             fileName: TestTokens.planFileName,
             kind: .plan,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(15),
-            byteCount: 1_024,
+            byteCount: 1024,
             sha256Hex: TestTokens.shaUpdated
         )
         let walkthrough = AgentArtifactItem(
@@ -147,7 +147,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
             fileName: TestTokens.screenshotFileName,
             kind: .image,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(25),
-            byteCount: 4_096
+            byteCount: 4096
         )
 
         store.upsertArtifact(initialPlan)
@@ -157,7 +157,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
 
         #expect(store.artifacts.count == 3)
         let mergedPlan = store.artifacts.first { $0.kind == .plan }
-        #expect(mergedPlan?.byteCount == 1_024)
+        #expect(mergedPlan?.byteCount == 1024)
         #expect(mergedPlan?.sha256Hex == TestTokens.shaUpdated)
         #expect(store.artifactCategoryGroups.count == 3)
 
@@ -191,8 +191,8 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(store.artifacts.count == 1)
     }
 
-    @Test("Управление интерактивным перехватом браузерной сессии и фактами хоста")
-    func browserTakeoverAndHostFactsLifecycle() async {
+    @Test
+    func `Управление интерактивным перехватом браузерной сессии и фактами хоста`() async {
         let handoffFacts = BrowserHostFactsSnapshot(
             horizonMode: .externalWeb,
             currentURL: TestTokens.takeoverURL,
@@ -230,8 +230,8 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(closedSessions == [TestTokens.sessionID])
     }
 
-    @Test("Целостность WorkbenchStateContainer.makeNoop() и согласованность makePreviewMock() по всем 8 сторам")
-    func workbenchStateContainerNoopAndPreviewMockConsistency() throws {
+    @Test
+    func `Целостность WorkbenchStateContainer.makeNoop() и согласованность makePreviewMock() по всем 8 сторам`() throws {
         let noopContainer = WorkbenchStateContainer.makeNoop()
         #expect(noopContainer.projects.selectedSession == nil)
         #expect(noopContainer.orchestration.activeAgentManifest == nil)

@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены NSLock, привязка к @MainActor и файловый I/O.
 // CONTEXT: Неизолированная шина событий и эфемерных потоков телеметрии/пульсов в EngineSandbox.
 
-import CommonFoundation
 package import Domain
+import CommonFoundation
 import Foundation
 
 /// Потокобезопасная шина событий сессии агента поверх `CommonFoundation.MutexBox`.
@@ -57,7 +57,8 @@ package final class AgentEventBus: Sendable {
         }
     }
 
-    /// Синхронно отправляет событие во все активные `AsyncStream`-подписки и затем уведомляет `KnowledgeBaseIndexingSink`.
+    /// Синхронно отправляет событие во все активные `AsyncStream`-подписки и затем уведомляет
+    /// `KnowledgeBaseIndexingSink`.
     package func publish(_ event: AgentSessionEvent) async {
         let sinksSnapshot = state.read { currentState -> [KnowledgeBaseIndexingSink] in
             for continuation in currentState.continuations.values {

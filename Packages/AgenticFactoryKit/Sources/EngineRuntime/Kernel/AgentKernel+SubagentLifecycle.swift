@@ -55,7 +55,8 @@ package extension AgentKernel {
         }
     }
 
-    /// Создаёт изолированный срез контекста `SubagentContextSlice` (без истории чата родителя) и опциональный файловый снапшот.
+    /// Создаёт изолированный срез контекста `SubagentContextSlice` (без истории чата родителя) и опциональный файловый
+    /// снапшот.
     func spawnSubagentSlice(
         targetSubagentTag: AgentActorTag,
         taskGoal: String,
@@ -105,7 +106,8 @@ package extension AgentKernel {
         return contextSlice
     }
 
-    /// Персистентно фиксирует переход жизненного цикла саб-агента в `events-SA-N.jsonl` и при `resetMemory == true` инвалидирует его кэши.
+    /// Персистентно фиксирует переход жизненного цикла саб-агента в `events-SA-N.jsonl` и при `resetMemory == true`
+    /// инвалидирует его кэши.
     @discardableResult
     func recordSubagentLifecycleTransition(
         actorTag: AgentActorTag,
@@ -139,7 +141,8 @@ package extension AgentKernel {
         return event
     }
 
-    /// Фиксирует старт делегирования задачи `[MA] -> [SA-N]` в общем корне воркспейса (`createIsolatedSnapshot: false`) и записывает входной бриф.
+    /// Фиксирует старт делегирования задачи `[MA] -> [SA-N]` в общем корне воркспейса (`createIsolatedSnapshot: false`)
+    /// и записывает входной бриф.
     func recordSubagentDelegationStart(
         request: SubagentDelegationRequest,
         formattedPrompt: String
@@ -206,7 +209,7 @@ package extension AgentKernel {
         }
 
         for (subagentTag, earliestSliceID) in earliestSliceIDBySubagent {
-            let subagentEvents = (try? await sessionStore.loadEvents(sessionID: sessionID, actorTag: subagentTag)) ?? []
+            let subagentEvents = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: subagentTag)) ?? []
             guard let matchingSpawnEvent = subagentEvents.first(where: { event in
                 if case let .subagentSpawned(slice) = event.payload {
                     return slice.id == earliestSliceID
@@ -216,7 +219,7 @@ package extension AgentKernel {
                 continue
             }
 
-            let removedSubagentEvents = (try? await sessionStore.truncateEventsFrom(
+            let removedSubagentEvents = await (try? sessionStore.truncateEventsFrom(
                 eventID: matchingSpawnEvent.id,
                 sessionID: sessionID,
                 actorTag: subagentTag

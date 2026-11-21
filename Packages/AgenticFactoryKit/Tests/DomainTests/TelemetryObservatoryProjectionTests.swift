@@ -9,8 +9,8 @@ import Testing
 
 @Suite("TelemetryObservatoryProjectionEngine & Model Telemetry Metadata")
 struct TelemetryObservatoryProjectionTests {
-    @Test("Computes exact token cost and server cache savings only when pricing metadata is configured")
-    func pricingAndServerCacheSavings() {
+    @Test
+    func `Computes exact token cost and server cache savings only when pricing metadata is configured`() {
         let pricing = LLMModelTokenPricing(
             uncachedInputUSD: 0.15,
             cacheReadInputUSD: 0.0375,
@@ -36,8 +36,8 @@ struct TelemetryObservatoryProjectionTests {
         #expect(pricing.estimateCostUSD(for: .zero) == 0)
     }
 
-    @Test("Decodes legacy LLMModelDescriptor JSON without telemetryMetadata and round-trips with metadata")
-    func modelDescriptorMetadataCompatibility() throws {
+    @Test
+    func `Decodes legacy LLMModelDescriptor JSON without telemetryMetadata and round-trips with metadata`() throws {
         let descriptor = LLMModelDescriptor(
             title: "Claude Sonnet",
             provider: "OpenRouter",
@@ -68,8 +68,8 @@ struct TelemetryObservatoryProjectionTests {
         #expect(decodedLegacy.telemetryMetadata == nil)
     }
 
-    @Test("Builds honest zero state with nil cost and 0% session share when no metadata is configured")
-    func honestZeroStateWithoutFakeData() {
+    @Test
+    func `Builds honest zero state with nil cost and 0% session share when no metadata is configured`() {
         let model = LLMModelDescriptor(title: "Gemini", provider: "OpenRouter", modelIdentifier: "google/gemini-3.1")
         let snapshot = TelemetryObservatoryProjectionEngine.project(
             telemetryByAgent: [:],
@@ -92,8 +92,8 @@ struct TelemetryObservatoryProjectionTests {
         #expect(snapshot.modelRings.first?.cacheHitRatio == 0.0)
     }
 
-    @Test("Uses priority order for outer ring: HTTP quota > telemetryMetadata context > session share")
-    func outerRingPriorityAndHarnessMetrics() throws {
+    @Test
+    func `Uses priority order for outer ring: HTTP quota > telemetryMetadata context > session share`() throws {
         let sessionID = UUID()
         let t1 = UUID()
         let now = Date()
@@ -102,15 +102,15 @@ struct TelemetryObservatoryProjectionTests {
             sessionID: sessionID, turnID: t1, turnIndex: 1, stepIndex: 1,
             actor: .mainAgent, module: .thinking, provider: "OpenRouter",
             modelID: "model-a", modelName: "Model A",
-            input: 1_500, output: 500, cached: 600, sysPrompt: 300,
-            declared: 20, emitted: 4, ttft: 200, duration: 1_000, timestamp: now
+            input: 1500, output: 500, cached: 600, sysPrompt: 300,
+            declared: 20, emitted: 4, ttft: 200, duration: 1000, timestamp: now
         )
         let stepB = makeStep(
             sessionID: sessionID, turnID: t1, turnIndex: 1, stepIndex: 1,
             actor: .subAgent(index: 1), module: .execution, provider: "OpenAI",
             modelID: "model-b", modelName: "Model B",
             input: 800, output: 200, cached: 400, sysPrompt: 100,
-            declared: 10, emitted: 2, ttft: 300, duration: 1_200, timestamp: now.addingTimeInterval(1)
+            declared: 10, emitted: 2, ttft: 300, duration: 1200, timestamp: now.addingTimeInterval(1)
         )
 
         let modelB = LLMModelDescriptor(
@@ -120,8 +120,16 @@ struct TelemetryObservatoryProjectionTests {
             telemetryMetadata: LLMModelTelemetryMetadata(contextWindowTokens: 100_000)
         )
 
-        let snapA = AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .mainAgent, from: [stepA])
-        let snapB = AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .subAgent(index: 1), from: [stepB])
+        let snapA = AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID,
+            agentActor: .mainAgent,
+            from: [stepA]
+        )
+        let snapB = AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID,
+            agentActor: .subAgent(index: 1),
+            from: [stepB]
+        )
 
         let proj = TelemetryObservatoryProjectionEngine.project(
             telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
@@ -154,7 +162,8 @@ struct TelemetryObservatoryProjectionTests {
         #expect(ringA.outerRingPrimaryLabel == "67%")
         #expect(ringB.outerRingSource == .contextWindowMetadata)
 
-        // Фильтрация по selectedModelKey: нижняя зона пересчитывается строго по шагам Model B, но верхний график остаётся полным
+        // Фильтрация по selectedModelKey: нижняя зона пересчитывается строго по шагам Model B, но верхний график
+        // остаётся полным
         let filteredProj = TelemetryObservatoryProjectionEngine.project(
             telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
             boundModelsBySlot: [.execution: modelB],
@@ -167,27 +176,27 @@ struct TelemetryObservatoryProjectionTests {
             referenceDate: now
         )
         #expect(filteredProj.turns.count == 1)
-        #expect(filteredProj.summary.totalTokens == 3_000)
+        #expect(filteredProj.summary.totalTokens == 3000)
         #expect(filteredProj.modelRings.count == 2)
-        #expect(filteredProj.economics.totalUsage.totalTokens == 1_000)
+        #expect(filteredProj.economics.totalUsage.totalTokens == 1000)
         #expect(filteredProj.economics.totalDeclaredTools == 10)
         #expect(filteredProj.economics.totalEmittedTools == 2)
         #expect(filteredProj.performanceAndReliability.stepsCount == 1)
     }
 
-    @Test("Computes P95 TTFT across 20 steps, protects tok/s, and scopes bottom deck to selectedTurnID")
-    func p95TTFTAndSelectedTurnScope() throws {
+    @Test
+    func `Computes P95 TTFT across 20 steps, protects tok/s, and scopes bottom deck to selectedTurnID`() {
         let sessionID = UUID()
         let t1 = UUID()
         let t2 = UUID()
         let now = Date()
 
         var t1Steps: [AgentTelemetryStepRecord] = []
-        for idx in 1...19 {
+        for idx in 1 ... 19 {
             t1Steps.append(makeStep(
                 sessionID: sessionID, turnID: t1, turnIndex: 1, stepIndex: idx,
                 actor: .mainAgent, module: .execution, provider: "OpenAI", modelID: "gpt-4o", modelName: "GPT-4o",
-                input: 1_000, output: 100, cached: 500, sysPrompt: 150,
+                input: 1000, output: 100, cached: 500, sysPrompt: 150,
                 declared: 4, emitted: 1, ttft: idx * 100, duration: idx * 100 + 500,
                 timestamp: now.addingTimeInterval(TimeInterval(idx)), bust: idx == 1 ? .coldStart : .none,
                 toolDuration: 100, toolFailures: 0
@@ -197,12 +206,16 @@ struct TelemetryObservatoryProjectionTests {
             sessionID: sessionID, turnID: t2, turnIndex: 2, stepIndex: 1,
             actor: .mainAgent, module: .thinking, provider: "OpenAI", modelID: "gpt-4o", modelName: "GPT-4o",
             input: 500, output: 100, cached: 0, sysPrompt: 150,
-            declared: 4, emitted: 2, ttft: 5_000, duration: 4_000,
+            declared: 4, emitted: 2, ttft: 5000, duration: 4000,
             timestamp: now.addingTimeInterval(25), bust: .ttlExpired,
             toolDuration: 250, toolFailures: 1
         )
 
-        let snap = AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .mainAgent, from: t1Steps + [t2Step])
+        let snap = AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID,
+            agentActor: .mainAgent,
+            from: t1Steps + [t2Step]
+        )
         let fullProj = TelemetryObservatoryProjectionEngine.project(
             telemetryByAgent: [.mainAgent: snap],
             boundModelsBySlot: [:],
@@ -214,9 +227,9 @@ struct TelemetryObservatoryProjectionTests {
             referenceDate: now
         )
 
-        #expect(fullProj.performanceAndReliability.p95TTFTMilliseconds == 1_900)
+        #expect(fullProj.performanceAndReliability.p95TTFTMilliseconds == 1900)
         #expect(fullProj.performanceAndReliability.averageTokensPerSecond > 0)
-        #expect(fullProj.performanceAndReliability.toolDurationMilliseconds == 2_150)
+        #expect(fullProj.performanceAndReliability.toolDurationMilliseconds == 2150)
         #expect(fullProj.performanceAndReliability.toolSuccessRatePercentage == 95)
 
         let scopedProj = TelemetryObservatoryProjectionEngine.project(
@@ -234,32 +247,55 @@ struct TelemetryObservatoryProjectionTests {
         #expect(scopedProj.performanceAndReliability.toolSuccessRatePercentage == 50)
     }
 
-    @Test("Orders models Pinned -> Unpinned and isolates Drag & Drop reordering within each group")
-    func modelOrderEnginePinAndReorder() {
+    @Test
+    func `Orders models Pinned -> Unpinned and isolates Drag & Drop reordering within each group`() {
         let catalog = ["m1", "m2", "m3", "m4"]
         let step1 = TelemetryModelOrderEngine.togglePin("m3", catalogKeys: catalog, orderedKeys: [], pinnedKeys: [])
         #expect(step1.pinnedKeys == ["m3"])
         #expect(step1.orderedKeys == ["m3", "m1", "m2", "m4"])
 
-        let step2 = TelemetryModelOrderEngine.togglePin("m4", catalogKeys: catalog, orderedKeys: step1.orderedKeys, pinnedKeys: step1.pinnedKeys)
+        let step2 = TelemetryModelOrderEngine.togglePin(
+            "m4",
+            catalogKeys: catalog,
+            orderedKeys: step1.orderedKeys,
+            pinnedKeys: step1.pinnedKeys
+        )
         #expect(step2.pinnedKeys == ["m3", "m4"])
         #expect(step2.orderedKeys == ["m3", "m4", "m1", "m2"])
 
         // Перестановка внутри Pinned разрешена
-        let movedPinned = TelemetryModelOrderEngine.move(sourceKey: "m4", before: "m3", catalogKeys: catalog, orderedKeys: step2.orderedKeys, pinnedKeys: step2.pinnedKeys)
+        let movedPinned = TelemetryModelOrderEngine.move(
+            sourceKey: "m4",
+            before: "m3",
+            catalogKeys: catalog,
+            orderedKeys: step2.orderedKeys,
+            pinnedKeys: step2.pinnedKeys
+        )
         #expect(movedPinned.orderedKeys == ["m4", "m3", "m1", "m2"])
 
         // Перестановка внутри Unpinned разрешена
-        let movedUnpinned = TelemetryModelOrderEngine.move(sourceKey: "m2", before: "m1", catalogKeys: catalog, orderedKeys: movedPinned.orderedKeys, pinnedKeys: movedPinned.pinnedKeys)
+        let movedUnpinned = TelemetryModelOrderEngine.move(
+            sourceKey: "m2",
+            before: "m1",
+            catalogKeys: catalog,
+            orderedKeys: movedPinned.orderedKeys,
+            pinnedKeys: movedPinned.pinnedKeys
+        )
         #expect(movedUnpinned.orderedKeys == ["m4", "m3", "m2", "m1"])
 
         // Перенос между Pinned и Unpinned запрещён
-        let crossGroup = TelemetryModelOrderEngine.move(sourceKey: "m1", before: "m4", catalogKeys: catalog, orderedKeys: movedUnpinned.orderedKeys, pinnedKeys: movedUnpinned.pinnedKeys)
+        let crossGroup = TelemetryModelOrderEngine.move(
+            sourceKey: "m1",
+            before: "m4",
+            catalogKeys: catalog,
+            orderedKeys: movedUnpinned.orderedKeys,
+            pinnedKeys: movedUnpinned.pinnedKeys
+        )
         #expect(crossGroup.orderedKeys == ["m4", "m3", "m2", "m1"])
     }
 
-    @Test("Combines selectedTurnID and selectedModelKey filters, preserves legacy nil tool metrics, and keeps Summary equal to turns sum")
-    func combinedFilterLegacyNilAndSummaryInvariant() {
+    @Test
+    func `Combines selectedTurnID and selectedModelKey filters, preserves legacy nil tool metrics, and keeps Summary equal to turns sum`() {
         let sessionID = UUID()
         let turn1ID = UUID()
         let turn2ID = UUID()
@@ -268,25 +304,34 @@ struct TelemetryObservatoryProjectionTests {
         let mainT1 = makeStep(
             sessionID: sessionID, turnID: turn1ID, turnIndex: 1, stepIndex: 1,
             actor: .mainAgent, module: .thinking, provider: "OpenAI", modelID: "gpt-a", modelName: "GPT-A",
-            input: 1_000, output: 200, cached: 400, sysPrompt: 300, declared: 10, emitted: 2,
-            ttft: 400, duration: 1_000, timestamp: now
+            input: 1000, output: 200, cached: 400, sysPrompt: 300, declared: 10, emitted: 2,
+            ttft: 400, duration: 1000, timestamp: now
         )
         let subT1 = makeStep(
             sessionID: sessionID, turnID: turn1ID, turnIndex: 1, stepIndex: 2,
-            actor: .subAgent(index: 1), module: .execution, provider: "Anthropic", modelID: "claude-b", modelName: "Claude-B",
-            input: 2_000, output: 300, cached: 1_000, sysPrompt: 250, declared: 8, emitted: 3,
+            actor: .subAgent(index: 1), module: .execution, provider: "Anthropic", modelID: "claude-b",
+            modelName: "Claude-B",
+            input: 2000, output: 300, cached: 1000, sysPrompt: 250, declared: 8, emitted: 3,
             ttft: 300, duration: 900, timestamp: now.addingTimeInterval(1)
         )
         let mainT2 = makeStep(
             sessionID: sessionID, turnID: turn2ID, turnIndex: 2, stepIndex: 1,
             actor: .mainAgent, module: .thinking, provider: "OpenAI", modelID: "gpt-a", modelName: "GPT-A",
-            input: 1_500, output: 250, cached: 500, sysPrompt: 300, declared: 10, emitted: 1,
+            input: 1500, output: 250, cached: 500, sysPrompt: 300, declared: 10, emitted: 1,
             ttft: 350, duration: 800, timestamp: now.addingTimeInterval(2)
         )
 
         let telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [
-            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .mainAgent, from: [mainT1, mainT2]),
-            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .subAgent(index: 1), from: [subT1])
+            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: sessionID,
+                agentActor: .mainAgent,
+                from: [mainT1, mainT2]
+            ),
+            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: sessionID,
+                agentActor: .subAgent(index: 1),
+                from: [subT1]
+            )
         ]
 
         let byAgent = TelemetryObservatoryProjectionEngine.project(
@@ -331,7 +376,7 @@ struct TelemetryObservatoryProjectionTests {
         )
         #expect(combined.selectedTurnSteps.count == 1)
         #expect(combined.selectedTurnSteps.first?.modelDisplayName == "Claude-B")
-        #expect(combined.economics.totalUsage.totalTokens == 2_300)
+        #expect(combined.economics.totalUsage.totalTokens == 2300)
     }
 
     private func makeStep(

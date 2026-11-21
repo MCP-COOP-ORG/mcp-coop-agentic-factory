@@ -24,8 +24,9 @@ struct WorkspaceAndSpeechServicesTests {
     }
 
     @MainActor
-    @Test("WorkspaceSystemService разрешает тестовые переменные окружения, симлинки и изолированный буфер обмена без NSOpenPanel")
-    func workspaceSystemNonModalPaths() throws {
+    @Test
+    func `WorkspaceSystemService разрешает тестовые переменные окружения, симлинки и изолированный буфер обмена без NSOpenPanel`(
+    ) throws {
         let fm = FileManager.default
         let tempRoot = fm.temporaryDirectory.appendingPathComponent(
             "\(TestTokens.tempPrefix)\(UUID().uuidString)",
@@ -79,16 +80,17 @@ struct WorkspaceAndSpeechServicesTests {
     }
 
     @MainActor
-    @Test("SpeechAnalyzerService безопасно завершает пустую сессию без обращения к аудиоустройствам")
-    func speechAnalyzerIdleStopSafety() async {
+    @Test
+    func `SpeechAnalyzerService безопасно завершает пустую сессию без обращения к аудиоустройствам`() async {
         let service = SpeechAnalyzerService()
         #expect(!service.hasActiveSession)
         await service.stopTranscribing()
         #expect(!service.hasActiveSession)
     }
 
-    @Test("Каскадный выбор локалей SpeechAnalyzerService дедуплицирует BCP-47 и ограничивает параллельные языки до 2")
-    func speechCascadeLocaleSelection() async throws {
+    @Test
+    func `Каскадный выбор локалей SpeechAnalyzerService дедуплицирует BCP-47 и ограничивает параллельные языки до 2`(
+    ) async throws {
         let ruLocale = Locale(identifier: "ru-RU")
         let enLocale = Locale(identifier: "en-US")
         let deLocale = Locale(identifier: "de-DE")

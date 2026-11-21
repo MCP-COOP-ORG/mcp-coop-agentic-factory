@@ -4,8 +4,8 @@
 // CONTEXT: Компилирует системный промпт и активные MCP-инструменты для хода агента, связывая AgentKernel с раннерами выполнения.
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 import SystemHarness
 
 /// Потокобезопасный набор асинхронных колбэков исполнения хода `AgentKernel` без привязки к `@MainActor`.
@@ -137,7 +137,8 @@ package struct AgentKernelOnlineTurnResult: Sendable, Equatable {
 }
 
 package extension AgentKernel {
-    /// Принимает промпт пользователя, прогоняет `UserPromptSubmit`, сохраняет событие в `JSONL` и опционально логирует оффлайн-подтверждение.
+    /// Принимает промпт пользователя, прогоняет `UserPromptSubmit`, сохраняет событие в `JSONL` и опционально логирует
+    /// оффлайн-подтверждение.
     @discardableResult
     func submitUserPrompt(
         _ prompt: String,
@@ -202,12 +203,17 @@ package extension AgentKernel {
                 actorTag: actorTag,
                 message: RuntimeDiagnosticCode.offlinePromptAcknowledged.defaultTechnicalMessage
             )
-            try await recordAndPublish(sessionID: authority.sessionID, actorTag: actorTag, payload: .logEmitted(record: logRecord))
+            try await recordAndPublish(
+                sessionID: authority.sessionID,
+                actorTag: actorTag,
+                payload: .logEmitted(record: logRecord)
+            )
         }
         return (event.id, decisions)
     }
 
-    /// Выполняет полный онлайн-ход агента в режиме `Loop` или `Graph` с асинхронным стримингом, телеметрией и записью в `JSONL`.
+    /// Выполняет полный онлайн-ход агента в режиме `Loop` или `Graph` с асинхронным стримингом, телеметрией и записью в
+    /// `JSONL`.
     func executeOnlineTurn(
         _ request: AgentKernelOnlineTurnRequest,
         toolDispatcher: any AgentToolDispatching,
@@ -232,26 +238,33 @@ package extension AgentKernel {
         let boundMCPNames = activeCatalogMCPIDs.isEmpty
             ? request.manifest.boundMCPServers.filter { !request.disabledHarnessIDs.contains($0) }
             : activeCatalogMCPIDs
-        let execChain = request.executionChain.isEmpty && request.engineeringMode == .loop ? request.thinkingChain : request.executionChain
+        let execChain = request.executionChain.isEmpty && request.engineeringMode == .loop ? request
+            .thinkingChain : request.executionChain
         let isExecActive = !execChain.isEmpty && (request.engineeringMode == .graph || !request.executionChain.isEmpty)
 
         let thinkingMCP = mcpDisclosureCompiler.compileTools(
-            from: request.mcpSnapshots, boundServerNames: boundMCPNames, moduleKind: .thinking, isExecutionModuleActive: isExecActive
+            from: request.mcpSnapshots, boundServerNames: boundMCPNames, moduleKind: .thinking,
+            isExecutionModuleActive: isExecActive
         )
         let executionMCP = mcpDisclosureCompiler.compileTools(
-            from: request.mcpSnapshots, boundServerNames: boundMCPNames, moduleKind: .execution, isExecutionModuleActive: isExecActive
+            from: request.mcpSnapshots, boundServerNames: boundMCPNames, moduleKind: .execution,
+            isExecutionModuleActive: isExecActive
         )
 
         let builder = promptBuilder ?? HarnessSystemPromptBuilder(systemHarnessProvider: systemHarnessProvider)
-        let buildPrompt: (AgentModelModuleKind, Bool, String?) -> HarnessSystemPromptOutput = { module, includeTools, xml in
-            builder.build(
-                manifest: request.manifest, harnessCatalog: request.harnessCatalog, disabledHarnessIDs: request.disabledHarnessIDs,
-                includeToolGuidelines: includeTools, contextGraph: effectiveGraph, contextGraphMode: request.contextGraphMode,
-                moduleKind: module, engineeringMode: request.engineeringMode, mcpLazyToolsXMLSection: xml
-            )
-        }
+        let buildPrompt: (AgentModelModuleKind, Bool, String?)
+            -> HarnessSystemPromptOutput = { module, includeTools, xml in
+                builder.build(
+                    manifest: request.manifest, harnessCatalog: request.harnessCatalog,
+                    disabledHarnessIDs: request.disabledHarnessIDs,
+                    includeToolGuidelines: includeTools, contextGraph: effectiveGraph,
+                    contextGraphMode: request.contextGraphMode,
+                    moduleKind: module, engineeringMode: request.engineeringMode, mcpLazyToolsXMLSection: xml
+                )
+            }
         let thinkingPrompt = buildPrompt(.thinking, true, thinkingMCP.availableToolsXML)
-        let decisionPrompt = request.decisionChain.isEmpty ? nil : buildPrompt(.decision, false, nil).systemPrompt.trimmedNonEmpty
+        let decisionPrompt = request.decisionChain.isEmpty ? nil : buildPrompt(.decision, false, nil).systemPrompt
+            .trimmedNonEmpty
 
         let toolContext = AgentToolExecutionContext(
             sessionID: sessionID, actorTag: actorTag, workspaceAuthority: authority,
@@ -259,26 +272,35 @@ package extension AgentKernel {
             activeHookTileIDs: request.activeHookTileIDs, customHooks: request.customHooks,
             contextGraphSnapshot: effectiveGraph, contextGraphMode: request.contextGraphMode,
             localPermissionMode: request.localPermissionMode,
-            blocksMutatingTools: request.parsedInvocation?.blocksMutatingToolsInTurn ?? (request.activeStickyMode != nil),
+            blocksMutatingTools: request.parsedInvocation?
+                .blocksMutatingToolsInTurn ?? (request.activeStickyMode != nil),
             userGoalSummary: request.parsedInvocation?.visibleUserPrompt ?? request.fallbackPromptText
         )
 
         let turnResponseEventID = UUID()
         let turnID = lastSubmittedUserPromptEventID ?? turnResponseEventID
-        let priorRecords = (try? await telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: actorTag)) ?? []
-        let turnIndex = AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: actorTag, from: priorRecords).turns.count + 1
+        let priorRecords = await (try? telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: actorTag)) ?? []
+        let turnIndex = AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID,
+            agentActor: actorTag,
+            from: priorRecords
+        ).turns.count + 1
         let runningTurn = AgentTelemetryTurnSummary(
             id: turnID, turnIndex: turnIndex, promptPreview: request.fallbackPromptText,
             agentActor: actorTag, engineeringMode: request.engineeringMode, startedAt: Date(), isRunning: true
         )
         await callbacks.onTelemetryUpdated(runningTurn)
 
-        let activationStep: ConversationAgentStepItem? = if let explicit = request.parsedInvocation?.explicitDescriptor {
+        let activationStep: ConversationAgentStepItem? = if let explicit = request.parsedInvocation?
+            .explicitDescriptor {
             ConversationAgentStepItem(
-                kind: .custom(explicit.source.builtInKind?.processStepIdentifier ?? "\(SlashCommandTokens.processStepPrefix)\(explicit.slug)"),
+                kind: .custom(explicit.source.builtInKind?
+                    .processStepIdentifier ?? "\(SlashCommandTokens.processStepPrefix)\(explicit.slug)"),
                 title: explicit.displayCommand, status: .succeeded
             )
-        } else { nil }
+        } else {
+            nil
+        }
         if let activationStep {
             await callbacks.onStepStarted(actorTag, activationStep)
             await callbacks.onStepCompleted(actorTag, activationStep)
@@ -292,7 +314,11 @@ package extension AgentKernel {
             request: request, sessionID: sessionID, turnID: turnID, turnIndex: turnIndex,
             turnResponseEventID: turnResponseEventID, chatMessages: chatMessages,
             thinkingSystemPrompt: thinkingPrompt.systemPrompt.trimmedNonEmpty, decisionSystemPrompt: decisionPrompt,
-            executionSystemPrompt: request.engineeringMode == .graph ? buildPrompt(.execution, true, executionMCP.availableToolsXML).systemPrompt.trimmedNonEmpty : nil,
+            executionSystemPrompt: request.engineeringMode == .graph ? buildPrompt(
+                .execution,
+                true,
+                executionMCP.availableToolsXML
+            ).systemPrompt.trimmedNonEmpty : nil,
             executionChain: execChain, thinkingTools: thinkingMCP.tools, executionTools: executionMCP.tools,
             toolContext: toolContext, readOnlyMCPNames: readOnlyMCPNames, runningTurn: runningTurn,
             toolDispatcher: toolDispatcher, keychainStore: keychainStore, llmClient: llmClient,
@@ -316,11 +342,23 @@ package extension AgentKernel {
                 activeHookTileIDs: request.activeHookTileIDs,
                 customHooks: request.customHooks
             )
-            return AgentKernelOnlineTurnResult(turnResponseEventID: turnResponseEventID, outcome: outcome, wasCancelled: wasCancelled)
+            return AgentKernelOnlineTurnResult(
+                turnResponseEventID: turnResponseEventID,
+                outcome: outcome,
+                wasCancelled: wasCancelled
+            )
         }
 
-        await recordModifiedPathsForTurn(modifiedPaths, actorTag: actorTag, steps: steps, existingChangedFiles: request.existingChangedFiles)
-        let artifacts: [AgentArtifactItem] = (try? await extractAndRecordResponseArtifacts(from: response, actorTag: actorTag)) ?? []
+        await recordModifiedPathsForTurn(
+            modifiedPaths,
+            actorTag: actorTag,
+            steps: steps,
+            existingChangedFiles: request.existingChangedFiles
+        )
+        let artifacts: [AgentArtifactItem] = await (try? extractAndRecordResponseArtifacts(
+            from: response,
+            actorTag: actorTag
+        )) ?? []
         let hasPlanArtifact = artifacts.contains { $0.kind == AgentArtifactKind.plan }
         let extracted = SlashCommandOutputExtractor.extract(
             from: response, activeStickyMode: request.activeStickyMode,
@@ -332,7 +370,8 @@ package extension AgentKernel {
             try? await recordAgentResponse(
                 extracted.cleanedMarkdownText, eventID: turnResponseEventID, steps: finalSteps,
                 totalDurationMilliseconds: duration, hasFileChangesInTurn: !modifiedPaths.isEmpty,
-                grillQuestion: extracted.grillQuestion, hasActionablePlan: extracted.hasActionablePlan, actorTag: actorTag
+                grillQuestion: extracted.grillQuestion, hasActionablePlan: extracted.hasActionablePlan,
+                actorTag: actorTag
             )
         }
         let completedRecord = AgentActivityLogger().makeTurnCompletedRecord(
@@ -355,7 +394,8 @@ package extension AgentKernel {
 }
 
 extension AgentKernel {
-    private func buildInitialTurnMessages(sessionID: UUID, request: AgentKernelOnlineTurnRequest) async -> [LLMChatMessage] {
+    private func buildInitialTurnMessages(sessionID: UUID,
+                                          request: AgentKernelOnlineTurnRequest) async -> [LLMChatMessage] {
         let images = artifactStore.loadImageAttachments(for: request.currentTurnAttachments)
         if var mapped = try? await catalogService.loadActiveLLMConversationMessages(
             sessionID: sessionID, actorTag: request.actorTag, artifactStore: artifactStore
@@ -375,11 +415,15 @@ extension AgentKernel {
 
     private func runOnlineRunner(
         request: AgentKernelOnlineTurnRequest, sessionID: UUID, turnID: UUID, turnIndex: Int, turnResponseEventID: UUID,
-        chatMessages: [LLMChatMessage], thinkingSystemPrompt: String?, decisionSystemPrompt: String?, executionSystemPrompt: String?,
-        executionChain: [LLMModelDescriptor], thinkingTools: [AgentToolDefinition], executionTools: [AgentToolDefinition],
+        chatMessages: [LLMChatMessage], thinkingSystemPrompt: String?, decisionSystemPrompt: String?,
+        executionSystemPrompt: String?,
+        executionChain: [LLMModelDescriptor], thinkingTools: [AgentToolDefinition],
+        executionTools: [AgentToolDefinition],
         toolContext: AgentToolExecutionContext, readOnlyMCPNames: Set<String>, runningTurn: AgentTelemetryTurnSummary,
-        toolDispatcher: any AgentToolDispatching, keychainStore: any LLMKeychainStoring, llmClient: any LLMStreamingClientProtocol,
-        decisionsClient: any LLMDecisionsClientProtocol, cancellationRegistry: AgentTurnCancellationRegistry, callbacks: AgentKernelTurnCallbacks
+        toolDispatcher: any AgentToolDispatching, keychainStore: any LLMKeychainStoring,
+        llmClient: any LLMStreamingClientProtocol,
+        decisionsClient: any LLMDecisionsClientProtocol, cancellationRegistry: AgentTurnCancellationRegistry,
+        callbacks: AgentKernelTurnCallbacks
     ) async -> (outcome: AgentReActLoopOutcome, wasCancelled: Bool) {
         let actorTag = request.actorTag
         let stepCounter = NonisolatedStepIndexCounter()
@@ -392,18 +436,28 @@ extension AgentKernel {
             guard let id = await self.lastSubmittedUserPromptEventID else { return }
             try? await self.captureFileCheckpointIfNeeded(forTurnUserEventID: id, relativePath: path)
         }
-        let onTurnCheckpoint: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void = { [self] partial, steps, ms, changed in
-            try? await self.recordAgentResponse(partial, eventID: turnResponseEventID, steps: steps, totalDurationMilliseconds: ms, hasFileChangesInTurn: changed, actorTag: actorTag)
-        }
+        let onTurnCheckpoint: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async
+            -> Void = { [self] partial, steps, ms, changed in
+                try? await self.recordAgentResponse(
+                    partial,
+                    eventID: turnResponseEventID,
+                    steps: steps,
+                    totalDurationMilliseconds: ms,
+                    hasFileChangesInTurn: changed,
+                    actorTag: actorTag
+                )
+            }
         let onTelemetry: @Sendable (CognitiveStepTelemetryReport) async -> Void = { [self] report in
             let record = AgentTelemetryStepRecord(
                 projectID: request.projectID, projectName: request.projectName, sessionID: sessionID, turnID: turnID,
                 turnIndex: turnIndex, promptPreview: request.fallbackPromptText, stepIndex: stepCounter.next(),
                 agentActor: report.actorTag, engineeringMode: request.engineeringMode, moduleKind: report.moduleKind,
                 providerKind: report.providerKind, modelID: report.modelID, modelDisplayName: report.modelDisplayName,
-                usage: report.usage, systemPromptTokens: report.systemPromptTokens, declaredToolCount: report.declaredToolCount,
+                usage: report.usage, systemPromptTokens: report.systemPromptTokens,
+                declaredToolCount: report.declaredToolCount,
                 toolCallsEmittedCount: report.toolCallsEmittedCount, ttftMilliseconds: report.ttftMilliseconds,
-                durationMilliseconds: report.durationMilliseconds, finishStatus: report.finishStatus, cacheAnalytics: report.cacheAnalytics,
+                durationMilliseconds: report.durationMilliseconds, finishStatus: report.finishStatus,
+                cacheAnalytics: report.cacheAnalytics,
                 toolExecutionDurationMilliseconds: report.toolExecutionDurationMilliseconds,
                 toolFailuresCount: report.toolFailuresCount,
                 wasFailoverAttempt: report.wasFailoverAttempt
@@ -413,34 +467,49 @@ extension AgentKernel {
         }
         let directive = request.parsedInvocation?.renderedDirectiveXML
         let blocksMutating = request.parsedInvocation?.blocksMutatingToolsInTurn ?? false
-        let multiplier = request.parsedInvocation?.effectiveIterationMultiplier ?? SlashCommandTokens.defaultStandardIterationMultiplier
+        let multiplier = request.parsedInvocation?.effectiveIterationMultiplier ?? SlashCommandTokens
+            .defaultStandardIterationMultiplier
 
         switch request.engineeringMode {
         case .loop:
             let runner = AgentReActLoopRunner(
-                keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient, toolDispatcher: toolDispatcher,
+                keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient,
+                toolDispatcher: toolDispatcher,
                 systemHarnessProvider: systemHarnessProvider, promptCacheCoordinator: promptCacheCoordinator,
-                readCacheStore: readCacheStore, rateLimitCoordinator: rateLimitCoordinator, rateLimitMode: request.rateLimitMode
+                readCacheStore: readCacheStore, rateLimitCoordinator: rateLimitCoordinator,
+                rateLimitMode: request.rateLimitMode
             )
-            let res = await cancellationRegistry.runInterruptibleTurn(sessionID: sessionID, actorTag: actorTag, operation: {
-                await runner.run(
-                    actorTag: actorTag, initialMessages: chatMessages, systemPrompt: thinkingSystemPrompt,
-                    thinkingChain: request.thinkingChain, executionChain: executionChain, decisionChain: request.decisionChain,
-                    decisionSystemPrompt: decisionSystemPrompt, toolContext: toolContext,
-                    mcpToolsByModule: [.thinking: thinkingTools, .execution: executionTools], slashCommandDirectiveXML: directive,
-                    blocksMutatingTools: blocksMutating, iterationMultiplier: multiplier, readOnlyMCPToolNames: readOnlyMCPNames,
-                    onActiveModuleChanged: { await callbacks.onActiveModuleChanged(actorTag, $0) },
-                    onChunkEmitted: { await callbacks.onChunkEmitted(actorTag, $0) },
-                    onPartialStepReset: { await callbacks.onPartialStepReset(actorTag) }, onLogEmitted: onLog,
-                    onStepStarted: { await callbacks.onStepStarted(actorTag, $0) },
-                    onStepCompleted: { await callbacks.onStepCompleted(actorTag, $0) },
-                    onCaptureFileCheckpoint: onFileCheckpoint, onTurnCheckpointUpdated: onTurnCheckpoint, onStepTelemetryEmitted: onTelemetry
-                )
-            }, onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) })
+            let res = await cancellationRegistry.runInterruptibleTurn(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                operation: {
+                    await runner.run(
+                        actorTag: actorTag, initialMessages: chatMessages, systemPrompt: thinkingSystemPrompt,
+                        thinkingChain: request.thinkingChain, executionChain: executionChain,
+                        decisionChain: request.decisionChain,
+                        decisionSystemPrompt: decisionSystemPrompt, toolContext: toolContext,
+                        mcpToolsByModule: [.thinking: thinkingTools, .execution: executionTools],
+                        slashCommandDirectiveXML: directive,
+                        blocksMutatingTools: blocksMutating, iterationMultiplier: multiplier,
+                        readOnlyMCPToolNames: readOnlyMCPNames,
+                        onActiveModuleChanged: { await callbacks.onActiveModuleChanged(actorTag, $0) },
+                        onChunkEmitted: { await callbacks.onChunkEmitted(actorTag, $0) },
+                        onPartialStepReset: { await callbacks.onPartialStepReset(actorTag) }, onLogEmitted: onLog,
+                        onStepStarted: { await callbacks.onStepStarted(actorTag, $0) },
+                        onStepCompleted: { await callbacks.onStepCompleted(actorTag, $0) },
+                        onCaptureFileCheckpoint: onFileCheckpoint, onTurnCheckpointUpdated: onTurnCheckpoint,
+                        onStepTelemetryEmitted: onTelemetry
+                    )
+                },
+                onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) }
+            )
             return (res.value, res.wasCancelled)
 
         case .graph:
-            let priorBranches = (try? await catalogService.loadCognitiveBranchHistories(sessionID: sessionID, actorTag: actorTag)) ?? [:]
+            let priorBranches = await (try? catalogService.loadCognitiveBranchHistories(
+                sessionID: sessionID,
+                actorTag: actorTag
+            )) ?? [:]
             let config = CognitiveGraphTurnConfiguration(
                 thinkingSystemPrompt: thinkingSystemPrompt, decisionSystemPrompt: decisionSystemPrompt,
                 executionSystemPrompt: executionSystemPrompt, thinkingChain: request.thinkingChain,
@@ -448,31 +517,45 @@ extension AgentKernel {
                 mcpThinkingTools: thinkingTools, mcpExecutionTools: executionTools
             )
             let runner = AgentCognitiveGraphRunner(
-                keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient, toolDispatcher: toolDispatcher,
+                keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient,
+                toolDispatcher: toolDispatcher,
                 systemHarnessProvider: systemHarnessProvider, promptCacheCoordinator: promptCacheCoordinator,
-                readCacheStore: readCacheStore, rateLimitCoordinator: rateLimitCoordinator, rateLimitMode: request.rateLimitMode
+                readCacheStore: readCacheStore, rateLimitCoordinator: rateLimitCoordinator,
+                rateLimitMode: request.rateLimitMode
             )
-            let res = await cancellationRegistry.runInterruptibleTurn(sessionID: sessionID, actorTag: actorTag, operation: { [self] in
-                await runner.run(
-                    actorTag: actorTag, initialThinkingMessages: chatMessages, priorBranchHistories: priorBranches,
-                    configuration: config, toolContext: toolContext, slashCommandDirectiveXML: directive,
-                    blocksMutatingTools: blocksMutating, iterationMultiplier: multiplier, readOnlyMCPToolNames: readOnlyMCPNames,
-                    onActiveModuleChanged: { await callbacks.onActiveModuleChanged(actorTag, $0) },
-                    onChunkEmitted: { await callbacks.onChunkEmitted(actorTag, $0) },
-                    onPartialStepReset: { await callbacks.onPartialStepReset(actorTag) }, onLogEmitted: onLog,
-                    onStepStarted: { await callbacks.onStepStarted(actorTag, $0) },
-                    onStepCompleted: { await callbacks.onStepCompleted(actorTag, $0) },
-                    onCaptureFileCheckpoint: onFileCheckpoint,
-                    onBranchTurnRecorded: { m, req, resp in try? await self.recordCognitiveBranchTurn(module: m, requestText: req, responseText: resp, actorTag: actorTag) },
-                    onTurnCheckpointUpdated: onTurnCheckpoint, onStepTelemetryEmitted: onTelemetry
-                )
-            }, onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) })
+            let res = await cancellationRegistry.runInterruptibleTurn(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                operation: { [self] in
+                    await runner.run(
+                        actorTag: actorTag, initialThinkingMessages: chatMessages, priorBranchHistories: priorBranches,
+                        configuration: config, toolContext: toolContext, slashCommandDirectiveXML: directive,
+                        blocksMutatingTools: blocksMutating, iterationMultiplier: multiplier,
+                        readOnlyMCPToolNames: readOnlyMCPNames,
+                        onActiveModuleChanged: { await callbacks.onActiveModuleChanged(actorTag, $0) },
+                        onChunkEmitted: { await callbacks.onChunkEmitted(actorTag, $0) },
+                        onPartialStepReset: { await callbacks.onPartialStepReset(actorTag) }, onLogEmitted: onLog,
+                        onStepStarted: { await callbacks.onStepStarted(actorTag, $0) },
+                        onStepCompleted: { await callbacks.onStepCompleted(actorTag, $0) },
+                        onCaptureFileCheckpoint: onFileCheckpoint,
+                        onBranchTurnRecorded: { m, req, resp in try? await self.recordCognitiveBranchTurn(
+                            module: m,
+                            requestText: req,
+                            responseText: resp,
+                            actorTag: actorTag
+                        ) },
+                        onTurnCheckpointUpdated: onTurnCheckpoint, onStepTelemetryEmitted: onTelemetry
+                    )
+                },
+                onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) }
+            )
             return (res.value, res.wasCancelled)
         }
     }
 
     private func recordModifiedPathsForTurn(
-        _ modifiedPaths: [String], actorTag: AgentActorTag, steps: [ConversationAgentStepItem], existingChangedFiles: [AgentChangedFileItem]
+        _ modifiedPaths: [String], actorTag: AgentActorTag, steps: [ConversationAgentStepItem],
+        existingChangedFiles: [AgentChangedFileItem]
     ) async {
         for relativePath in modifiedPaths {
             let nsPath = relativePath as NSString
@@ -480,8 +563,14 @@ extension AgentKernel {
             let attributedToSubagent = (actorTag == .mainAgent)
                 && existingChangedFiles.contains { $0.relativePath == relativePath && $0.actorTag.isSubAgent }
                 && !steps.contains {
-                    if case .tool(.writeFile) = $0.kind { return $0.filePath == relativePath || $0.targetLabel == fileName }
-                    if case .tool(.editFile) = $0.kind { return $0.filePath == relativePath || $0.targetLabel == fileName }
+                    if case .tool(.writeFile) = $0
+                        .kind {
+                        return $0.filePath == relativePath || $0.targetLabel == fileName
+                    }
+                    if case .tool(.editFile) = $0
+                        .kind {
+                        return $0.filePath == relativePath || $0.targetLabel == fileName
+                    }
                     return false
                 }
             guard !attributedToSubagent else { continue }

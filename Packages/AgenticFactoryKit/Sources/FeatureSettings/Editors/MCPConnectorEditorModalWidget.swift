@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистый SwiftUI View поверх DesignSystem, OrchestrationStore и ModalRouter; 0 секретов в JSON.
 // CONTEXT: Поддерживает создание и редактирование MCP-коннекторов с выбором пресетов и безопасным хранением секретов.
 
-import DesignSystem
-import Domain
 package import PresentationState
 package import SwiftUI
+import DesignSystem
+import Domain
 
 /// Модальный редактор подключения и редактирования MCP-сервера с пресетами и мульти-секретами.
 package struct MCPConnectorEditorModalWidget: View {
@@ -18,7 +18,9 @@ package struct MCPConnectorEditorModalWidget: View {
         case stdio
         case streamableHTTP
 
-        var id: String { rawValue }
+        var id: String {
+            rawValue
+        }
     }
 
     private struct EnvSecretRow: Identifiable, Equatable {
@@ -148,7 +150,8 @@ package struct MCPConnectorEditorModalWidget: View {
 
                     EditorFieldRow(label: AppStrings.Settings.connectorFieldEndpoint(manager: languageManager)) {
                         DSTextField(
-                            placeholder: AppStrings.Settings.connectorFieldEndpointPlaceholder(manager: languageManager),
+                            placeholder: AppStrings.Settings
+                                .connectorFieldEndpointPlaceholder(manager: languageManager),
                             text: $endpoint,
                             accessibilityID: AppAccessibilityIDs.Settings.mcpEndpointField
                         )
@@ -157,7 +160,8 @@ package struct MCPConnectorEditorModalWidget: View {
                     if transportMode == .stdio {
                         EditorFieldRow(label: AppStrings.Settings.connectorFieldArgs(manager: languageManager)) {
                             DSTextField(
-                                placeholder: AppStrings.Settings.connectorFieldArgsPlaceholder(manager: languageManager),
+                                placeholder: AppStrings.Settings
+                                    .connectorFieldArgsPlaceholder(manager: languageManager),
                                 text: $argsText,
                                 accessibilityID: AppAccessibilityIDs.Settings.mcpArgsField
                             )
@@ -272,7 +276,7 @@ package struct MCPConnectorEditorModalWidget: View {
                             if secretRows.isEmpty {
                                 secretRows.append(EnvSecretRow())
                             }
-                            if isSaved && !targetServer.isEmpty {
+                            if isSaved, !targetServer.isEmpty {
                                 Task {
                                     await orchestrationStore.deleteMCPSecret(
                                         serverID: targetServer,

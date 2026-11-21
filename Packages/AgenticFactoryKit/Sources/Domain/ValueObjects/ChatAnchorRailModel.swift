@@ -47,9 +47,9 @@ package enum ChatAnchorRailSegment: Identifiable, Sendable, Equatable, Hashable 
     package var id: String {
         switch self {
         case let .dot(messageID, _, _):
-            return Tokens.dotIDPrefix + messageID.uuidString
+            Tokens.dotIDPrefix + messageID.uuidString
         case let .foldedGroup(id, _, _, _):
-            return id
+            id
         }
     }
 }
@@ -62,6 +62,7 @@ package enum ChatAnchorRailFoldEngine {
         static let rangeDash = "–"
         static let idSeparator = "-"
     }
+
     /// Строит упорядоченный список сегментов с видимым окном вокруг активного промпта.
     package static func buildSegments(
         prompts: [ChatAnchorRailInput],
@@ -92,13 +93,13 @@ package enum ChatAnchorRailFoldEngine {
         segments.append(
             contentsOf: makeFoldedGroups(
                 prompts: prompts,
-                range: 0..<windowStart,
+                range: 0 ..< windowStart,
                 bucketSize: configuration.groupBucketSize,
                 prefix: Tokens.topPrefix
             )
         )
 
-        for index in windowStart..<windowEnd {
+        for index in windowStart ..< windowEnd {
             let item = prompts[index]
             segments.append(
                 .dot(messageID: item.id, preview: item.preview, isActive: index == activeIndex)
@@ -108,7 +109,7 @@ package enum ChatAnchorRailFoldEngine {
         segments.append(
             contentsOf: makeFoldedGroups(
                 prompts: prompts,
-                range: windowEnd..<prompts.count,
+                range: windowEnd ..< prompts.count,
                 bucketSize: configuration.groupBucketSize,
                 prefix: Tokens.bottomPrefix
             )

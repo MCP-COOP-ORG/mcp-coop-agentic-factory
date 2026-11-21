@@ -3,12 +3,13 @@
 // BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без прямых вызовов FileManager, AppKit или NSWorkspace.
 // CONTEXT: Модуль FeatureDiagnostics (Artifacts) пакета AgenticFactoryKit.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
-/// Отображает сгруппированные артефакты с иконочной фильтрацией по категориям, меню сортировки и подтверждением удаления.
+/// Отображает сгруппированные артефакты с иконочной фильтрацией по категориям, меню сортировки и подтверждением
+/// удаления.
 package struct DiagnosticsArtifactsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -244,7 +245,10 @@ private struct ArtifactItemRowView: View {
                 systemImage: AppSymbols.trash,
                 tooltip: AppStrings.Diagnostics.artifactsDeleteTooltip(manager: languageManager),
                 confirmTitle: AppStrings.Diagnostics.artifactsDeleteConfirmTitle(manager: languageManager),
-                confirmMessage: AppStrings.Diagnostics.artifactsDeleteConfirmMessage(item.fileName, manager: languageManager),
+                confirmMessage: AppStrings.Diagnostics.artifactsDeleteConfirmMessage(
+                    item.fileName,
+                    manager: languageManager
+                ),
                 confirmActionTitle: AppStrings.Diagnostics.artifactsDeleteConfirmAction(manager: languageManager),
                 cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
                 buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteButton(item.fileName),

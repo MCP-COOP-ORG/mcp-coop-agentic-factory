@@ -47,7 +47,8 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(callID: callID,
+                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let snapshot = context.contextGraphSnapshot
             guard !snapshot.isEmpty else {
                 return successResult(callID: callID, content: Tokens.noContextMessage)
@@ -110,7 +111,7 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         callID: String,
         seedNodes: [ContextGraphNodeDescriptor]
     ) -> AgentToolResult {
-        var lines: [String] = [
+        var lines = [
             "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(Tokens.scopedRootID)\(Tokens.closeQuote)"
         ]
         if seedNodes.isEmpty {
@@ -158,7 +159,7 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
     }
 
     private func executeIndexQuery(callID: String, snapshot: ContextGraphSnapshot) -> AgentToolResult {
-        var lines: [String] = [
+        var lines = [
             "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(Tokens.defaultIndexRoot)\(Tokens.closeQuote)"
         ]
         if !snapshot.techStack.isEmpty {

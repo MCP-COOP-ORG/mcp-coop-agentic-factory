@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистый SwiftUI View поверх OrchestrationStore, DesignSystem и PromptComposerStore; без прямого I/O.
 // CONTEXT: Организует 5-зонную композицию (агенты, Rules, Skills, Hooks, MCP) без глобального вертикального скролла.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Корневой 5-зонный пульт конфигурации агента (`Harness Control Deck`).
 package struct HarnessAndMCPWidget: View {
@@ -39,12 +39,14 @@ package struct HarnessAndMCPWidget: View {
         var targetRect: CGRect {
             switch self {
             case let .agent(_, rect), let .entity(_, rect), let .mcp(_, rect):
-                return rect
+                rect
             }
         }
 
         var prefersBelowCard: Bool {
-            if case .agent = self { return true }
+            if case .agent = self {
+                return true
+            }
             return false
         }
     }
@@ -76,9 +78,18 @@ package struct HarnessAndMCPWidget: View {
                 + DSSpacing.sm * 4
                 + (LayoutTokens.sectionHeaderHeight + DSSpacing.xxs) * 5
             let cardsBudget = max(0, proxy.size.height - chromeHeight)
-            let agentsCardHeight = min(LayoutTokens.agentsCardMaxHeight, max(LayoutTokens.agentsCardMinHeight, floor(cardsBudget * LayoutTokens.agentsWeight)))
-            let entityCardHeight = min(LayoutTokens.entityCardMaxHeight, max(LayoutTokens.entityCardMinHeight, floor(cardsBudget * LayoutTokens.middleWeight)))
-            let mcpCardHeight = min(LayoutTokens.mcpCardMaxHeight, max(LayoutTokens.mcpCardMinHeight, floor(cardsBudget * LayoutTokens.mcpWeight)))
+            let agentsCardHeight = min(
+                LayoutTokens.agentsCardMaxHeight,
+                max(LayoutTokens.agentsCardMinHeight, floor(cardsBudget * LayoutTokens.agentsWeight))
+            )
+            let entityCardHeight = min(
+                LayoutTokens.entityCardMaxHeight,
+                max(LayoutTokens.entityCardMinHeight, floor(cardsBudget * LayoutTokens.middleWeight))
+            )
+            let mcpCardHeight = min(
+                LayoutTokens.mcpCardMaxHeight,
+                max(LayoutTokens.mcpCardMinHeight, floor(cardsBudget * LayoutTokens.mcpWeight))
+            )
             let entityCardWidth = max(
                 LayoutTokens.minEntityCardWidth,
                 floor((proxy.size.width - DSSpacing.md * 2 - DSSpacing.sm * 4) / LayoutTokens.entityVisibleColumns)
@@ -241,7 +252,6 @@ package struct HarnessAndMCPWidget: View {
         return CGPoint(x: clampedX, y: min(maxY, max(minY, preferredY)))
     }
 
-    @ViewBuilder
     private func hoverTooltipView(for target: HoverTarget) -> some View {
         DSBubbleTooltipSurface(width: LayoutTokens.hoverTooltipWidth) {
             switch target {
@@ -275,9 +285,11 @@ package struct HarnessAndMCPWidget: View {
 
                     switch entity.payload {
                     case let .rule(sectionCount, estimatedTokens, headings):
-                        Text("\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))")
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(theme.accentPrimary)
+                        Text(
+                            "\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))"
+                        )
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(theme.accentPrimary)
                         if !headings.isEmpty {
                             Text(headings.prefix(2).joined(separator: " · "))
                                 .font(DSTypography.caption)
@@ -289,10 +301,19 @@ package struct HarnessAndMCPWidget: View {
                         let policy = entity.resolvedSkillInvocationPolicy
                         let parts = [
                             AppStrings.HarnessDeck.tokensShort(entity.estimatedDeckTokens, manager: languageManager),
-                            scriptNames.isEmpty ? nil : AppStrings.HarnessDeck.scriptsCount(scriptNames.count, manager: languageManager),
-                            referenceNames.isEmpty ? nil : AppStrings.HarnessDeck.referencesCount(referenceNames.count, manager: languageManager),
-                            allowedTools.isEmpty ? nil : AppStrings.HarnessDeck.toolsCount(allowedTools.count, manager: languageManager)
-                        ].compactMap { $0 }
+                            scriptNames.isEmpty ? nil : AppStrings.HarnessDeck.scriptsCount(
+                                scriptNames.count,
+                                manager: languageManager
+                            ),
+                            referenceNames.isEmpty ? nil : AppStrings.HarnessDeck.referencesCount(
+                                referenceNames.count,
+                                manager: languageManager
+                            ),
+                            allowedTools.isEmpty ? nil : AppStrings.HarnessDeck.toolsCount(
+                                allowedTools.count,
+                                manager: languageManager
+                            )
+                        ].compactMap(\.self)
                         Text(parts.joined(separator: " · "))
                             .font(DSTypography.monoCaption)
                             .foregroundStyle(theme.accentPrimary)
@@ -312,9 +333,11 @@ package struct HarnessAndMCPWidget: View {
                         let timeoutText = timeouts.first.map {
                             " · \(AppStrings.HarnessDeck.hookTimeoutShort($0, manager: languageManager))"
                         } ?? ""
-                        Text("\(AppStrings.HarnessDeck.commandsCount(commands.count, manager: languageManager))\(timeoutText)")
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(theme.accentPrimary)
+                        Text(
+                            "\(AppStrings.HarnessDeck.commandsCount(commands.count, manager: languageManager))\(timeoutText)"
+                        )
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(theme.accentPrimary)
                         if let firstMatcher = matchers.first, !firstMatcher.isEmpty {
                             Text(firstMatcher)
                                 .font(DSTypography.caption)
@@ -331,22 +354,27 @@ package struct HarnessAndMCPWidget: View {
                 let roCount = snapshot.discoveredTools.filter(\.annotations.readOnlyHint).count
                 let destructiveCount = snapshot.discoveredTools.filter(\.annotations.destructiveHint).count
                 let annotationSummary = [
-                    roCount > 0 ? "\(roCount) \(AppStrings.HarnessDeck.mcpBadgeReadOnly(manager: languageManager))" : nil,
-                    destructiveCount > 0 ? "\(destructiveCount) \(AppStrings.HarnessDeck.mcpBadgeDestructive(manager: languageManager))" : nil
-                ].compactMap { $0 }.joined(separator: ", ")
+                    roCount > 0 ? "\(roCount) \(AppStrings.HarnessDeck.mcpBadgeReadOnly(manager: languageManager))" :
+                        nil,
+                    destructiveCount > 0 ?
+                        "\(destructiveCount) \(AppStrings.HarnessDeck.mcpBadgeDestructive(manager: languageManager))" :
+                        nil
+                ].compactMap(\.self).joined(separator: ", ")
 
                 VStack(alignment: .leading, spacing: DSSpacing.xxs) {
                     Text(snapshot.serverTitle)
                         .font(DSTypography.captionMedium)
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
-                    Text("\(AppStrings.mcpStatusBadge(snapshot.status, manager: languageManager)) · \(snapshot.transport.shortLabel)")
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
+                    Text(
+                        "\(AppStrings.mcpStatusBadge(snapshot.status, manager: languageManager)) · \(snapshot.transport.shortLabel)"
+                    )
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
                     Text(
                         "\(AppStrings.HarnessDeck.toolsCount(snapshot.discoveredTools.count, manager: languageManager))"
-                        + (annotationSummary.isEmpty ? "" : " (\(annotationSummary))")
-                        + " · \(AppStrings.HarnessDeck.resourcesCount(snapshot.discoveredResources.count, manager: languageManager))"
+                            + (annotationSummary.isEmpty ? "" : " (\(annotationSummary))")
+                            + " · \(AppStrings.HarnessDeck.resourcesCount(snapshot.discoveredResources.count, manager: languageManager))"
                     )
                     .font(DSTypography.monoCaption)
                     .foregroundStyle(theme.accentPrimary)

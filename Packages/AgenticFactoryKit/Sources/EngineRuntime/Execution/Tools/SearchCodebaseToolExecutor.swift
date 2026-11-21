@@ -31,7 +31,8 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(callID: callID,
+                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let query = try AgentToolArgumentDecoder.requireString(AgentToolTokens.queryParam, in: args)
             let rawPath = AgentToolArgumentDecoder.optionalString(AgentToolTokens.pathParam, in: args)
                 ?? AgentToolTokens.currentDirectoryDot
@@ -73,7 +74,9 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
             let isGlobMode = (mode == AgentToolTokens.searchModeGlob)
 
             for file in candidateFiles {
-                if matches.count >= AgentToolTokens.maxSearchMatches { break }
+                if matches.count >= AgentToolTokens.maxSearchMatches {
+                    break
+                }
 
                 if isGlobMode {
                     if file.relativePath.localizedCaseInsensitiveContains(query)
@@ -84,11 +87,16 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
                     guard let content = try? String(contentsOf: file.url, encoding: .utf8) else { continue }
                     let lines = content.components(separatedBy: .newlines)
                     for (idx, line) in lines.enumerated() {
-                        if matches.count >= AgentToolTokens.maxSearchMatches { break }
+                        if matches.count >= AgentToolTokens.maxSearchMatches {
+                            break
+                        }
                         if line.localizedCaseInsensitiveContains(query) {
                             let preview = String(line.prefix(AgentToolTokens.maxSearchLinePreviewLength))
                             let lineNum = idx + Tokens.lineIndexOffset
-                            matches.append("\(file.relativePath)\(Tokens.matchSeparator)\(lineNum)\(Tokens.matchTextSeparator)\(preview)")
+                            matches
+                                .append(
+                                    "\(file.relativePath)\(Tokens.matchSeparator)\(lineNum)\(Tokens.matchTextSeparator)\(preview)"
+                                )
                         }
                     }
                 }

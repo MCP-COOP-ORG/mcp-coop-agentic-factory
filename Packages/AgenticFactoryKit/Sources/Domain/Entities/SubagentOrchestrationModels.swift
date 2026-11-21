@@ -29,11 +29,13 @@ package enum SubagentOrchestrationTokens: Sendable {
 
 /// Политика фильтрации внешних MCP-коннекторов и инструментов для роли в отряде.
 package enum SubagentMCPAccessPolicy: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
-    case none = "none"
+    case none
     case readOnly = "read_only"
-    case inherited = "inherited"
+    case inherited
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var allowsMCPAccess: Bool {
         self != .none
@@ -210,7 +212,9 @@ package struct SubagentTouchedFileEntry: Identifiable, Codable, Sendable, Equata
     package let wasModified: Bool
     package let estimatedTokens: Int
 
-    package var id: String { relativePath }
+    package var id: String {
+        relativePath
+    }
 
     package init(
         relativePath: String,

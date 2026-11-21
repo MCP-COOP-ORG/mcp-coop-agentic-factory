@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-import Foundation
 package import Domain
+import Foundation
 
 /// Чистый статический сервис подстановки переменных шаблонов системного харнеса.
 package enum SystemHarnessTemplateRenderer: Sendable {

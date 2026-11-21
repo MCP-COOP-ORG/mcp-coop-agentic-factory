@@ -3,10 +3,10 @@
 // BOUNDARIES: Запрещены парсинг ответов LLM и сборка промпт-вложений (вынесены в SessionArtifactStore+PromptAttachments.swift).
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import CommonFoundation
-import Darwin
 package import Domain
 package import Foundation
+import CommonFoundation
+import Darwin
 
 /// Ошибки записи сгенерированных артефактов в карантин сессии.
 package enum SessionArtifactStoreError: Error, Sendable, Equatable {
@@ -14,7 +14,8 @@ package enum SessionArtifactStoreError: Error, Sendable, Equatable {
     case fileTooLarge(byteCount: Int, maxBytes: Int)
 }
 
-/// Zero-Trust реализация `SessionArtifactStoring`, изолирующая файлы в `~/.mcp-coop/sessions/<sessionID>/artifacts/<kind>/`.
+/// Zero-Trust реализация `SessionArtifactStoring`, изолирующая файлы в
+/// `~/.mcp-coop/sessions/<sessionID>/artifacts/<kind>/`.
 package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
     package let sessionsRootURL: URL
     package let maxAttachmentBytes: Int

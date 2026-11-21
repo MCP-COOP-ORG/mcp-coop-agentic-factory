@@ -34,8 +34,9 @@ private enum ChatAndComposerTestTokens {
 
 @Suite("PromptComposerStore & ChatSessionStore Isolation and Flows")
 struct ChatAndPromptComposerStoresTests {
-    @Test("PromptComposerStore resolves / and @ autocomplete via ComposerTriggerScanner and resets on consumeSubmission")
-    func autocompleteInsertionAndSubmissionReset() async throws {
+    @Test
+    func `PromptComposerStore resolves / and @ autocomplete via ComposerTriggerScanner and resets on consumeSubmission`(
+    ) async throws {
         let composer = PromptComposerStore(port: .previewMock)
         await composer.loadAutocompleteCatalogs(for: PresentationPreviewSeeds.projectSessionID)
 
@@ -79,8 +80,8 @@ struct ChatAndPromptComposerStoresTests {
         #expect(composer.consumeSubmission() == nil)
     }
 
-    @Test("Keystrokes in PromptComposerStore never invalidate observation tracking on ChatSessionStore")
-    func keystrokeIsolationBetweenComposerAndChatTimeline() {
+    @Test
+    func `Keystrokes in PromptComposerStore never invalidate observation tracking on ChatSessionStore`() {
         let chatStore = ChatSessionStore.previewMock()
         let composerStore = PromptComposerStore.previewMock()
 
@@ -104,15 +105,17 @@ struct ChatAndPromptComposerStoresTests {
         if let candidate = composerStore.filteredAtMentions.first {
             composerStore.applyAtMentionCandidate(candidate)
         }
-        // Удаление inline-токена из текста также синхронизирует selectedMentions внутри composerStore, не трогая chatStore.
+        // Удаление inline-токена из текста также синхронизирует selectedMentions внутри composerStore, не трогая
+        // chatStore.
         composerStore.updateDraftText(ChatAndComposerTestTokens.editedDraftRemovingMention)
 
         #expect(composerStore.selectedMentions.isEmpty)
         #expect(!box.didInvalidateChatTimeline)
     }
 
-    @Test("ChatSessionStore accumulates streaming chunks, applies session events, and executes rollbackToUserPrompt")
-    func chatSessionStreamingEventsAndRollbackUndo() async throws {
+    @Test
+    func `ChatSessionStore accumulates streaming chunks, applies session events, and executes rollbackToUserPrompt`(
+    ) async throws {
         var capturedRollbackArgs: (UUID, UUID, AgentActorTag, Bool)?
 
         var port = ChatSessionActionPort.previewMock
@@ -141,11 +144,13 @@ struct ChatAndPromptComposerStoresTests {
         #expect(store.activeModuleSlot == .execution)
         #expect(
             store.streamingReasoningText
-                == ChatAndComposerTestTokens.streamingReasoningChunk1 + ChatAndComposerTestTokens.streamingReasoningChunk2
+                == ChatAndComposerTestTokens.streamingReasoningChunk1 + ChatAndComposerTestTokens
+                .streamingReasoningChunk2
         )
         #expect(
             store.streamingAssistantText
-                == ChatAndComposerTestTokens.streamingAssistantChunk1 + ChatAndComposerTestTokens.streamingAssistantChunk2
+                == ChatAndComposerTestTokens.streamingAssistantChunk1 + ChatAndComposerTestTokens
+                .streamingAssistantChunk2
         )
 
         // 2. Входящие события сессии материализуются в таймлайн, активируют /grill-me и сбрасывают стриминг.
@@ -210,8 +215,8 @@ struct ChatAndPromptComposerStoresTests {
         #expect(recordedRollback.3 == true)
     }
 
-    @Test("PromptComposerStore: гибридное меню/подменю @, клавиатурная навигация и подавление Esc")
-    func testPromptComposerHybridSubmenuAndKeyboardNavigation() {
+    @Test
+    func `PromptComposerStore: гибридное меню/подменю @, клавиатурная навигация и подавление Esc`() {
         let store = PromptComposerStore(initialCatalogs: .previewSample)
 
         // 1. Пустой @ показывает только реально наполненные категории из каталога.
@@ -254,8 +259,8 @@ struct ChatAndPromptComposerStoresTests {
         #expect(!store.selectedMentions.isEmpty)
     }
 
-    @Test("PromptComposerStore: детект @ по реальной каретке в середине текста и dismissStickyMode")
-    func testPromptComposerMidTextCaretAndStickyDismiss() async {
+    @Test
+    func `PromptComposerStore: детект @ по реальной каретке в середине текста и dismissStickyMode`() async {
         let store = PromptComposerStore(initialCatalogs: .previewSample)
         let midText = ChatAndComposerTestTokens.midTextAtDraft
         store.updateDraftText(midText, cursorUTF16Offset: ChatAndComposerTestTokens.midTextCaretAfterAt)
@@ -294,8 +299,9 @@ struct ChatAndPromptComposerStoresTests {
         #expect(dismissedSessionID == PresentationPreviewSeeds.projectSessionID)
     }
 
-    @Test("PromptComposerStore: защита тачпад-скролла (hover vs keyboardScrollNonce), фильтрация пустых категорий и навигация подменю")
-    func testPromptComposerScrollNonceScratchCategoriesAndSubmenuFlow() throws {
+    @Test
+    func `PromptComposerStore: защита тачпад-скролла (hover vs keyboardScrollNonce), фильтрация пустых категорий и навигация подменю`(
+    ) throws {
         // 1. В ограниченном каталоге (например, Scratch) видны только реально наполненные категории, остальные скрыты.
         let singleCategory = try #require(PresentationPreviewSeeds.sampleAtMentions.first?.category)
         let limitedCatalog = PromptAutocompleteCatalogs(

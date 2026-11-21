@@ -4,9 +4,9 @@
 // CONTEXT: Модуль FeatureProjects пакета AgenticFactoryKit.
 
 package import DesignSystem
+package import SwiftUI
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Корневой виджет каталога проектов и разговоров для левой боковой панели `WorkbenchShell`.
 package struct ProjectsCatalogWidget: View {

@@ -3,11 +3,11 @@
 // BOUNDARIES: Запрещены дублирование SandboxEgressProxyEndpoint из Domain, импорт CryptoKit и прыжки на @MainActor.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
+package import Domain
+package import Foundation
 import CommonFoundation
 import Darwin
 import Dispatch
-package import Domain
-package import Foundation
 import Network
 
 /// Ошибки жизненного цикла `SandboxEgressProxyService`.
@@ -18,9 +18,9 @@ package enum SandboxEgressProxyError: Error, LocalizedError, Sendable, Equatable
     package var errorDescription: String? {
         switch self {
         case let .listenerSetupFailed(reason):
-            return "Failed to start loopback egress proxy listener: \(reason)"
+            "Failed to start loopback egress proxy listener: \(reason)"
         case .missingAssignedPort:
-            return "Loopback egress proxy listener became ready without an assigned TCP port."
+            "Loopback egress proxy listener became ready without an assigned TCP port."
         }
     }
 }
@@ -41,7 +41,8 @@ package protocol SandboxEgressProxying: Sendable {
     func authorizeDomain(_ domain: String, port: UInt16) async -> Bool
 }
 
-/// Актор локального прокси на `127.0.0.1:<ephemeralPort>`, проверяющий `Proxy-Authorization`, политику доменов и `PrivateIPRangeGuard`.
+/// Актор локального прокси на `127.0.0.1:<ephemeralPort>`, проверяющий `Proxy-Authorization`, политику доменов и
+/// `PrivateIPRangeGuard`.
 package actor SandboxEgressProxyService: SandboxEgressProxying {
     private typealias Wire = SandboxTokens.EgressProxy
 
@@ -144,14 +145,18 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         listener?.cancel()
         listener = nil
         endpoint = nil
-        for (_, task) in pendingDomainChecks { task.cancel() }
+        for (_, task) in pendingDomainChecks {
+            task.cancel()
+        }
         pendingDomainChecks.removeAll()
-        for (_, task) in activeTasks { task.cancel() }
+        for (_, task) in activeTasks {
+            task.cancel()
+        }
         activeTasks.removeAll()
     }
 
     /// Нормализует доменное имя через единый доменный канонизатор `LocalPermissionTokens`.
-    nonisolated package static func normalizeDomain(_ rawHost: String) -> String {
+    package nonisolated static func normalizeDomain(_ rawHost: String) -> String {
         LocalPermissionTokens.normalizeDomain(rawHost)
     }
 
@@ -180,7 +185,11 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
             return nil
         }
         let loopbackPorts = allowedLoopbackPorts
-        return try? await Self.resolveHostConcurrently(normalizedDomain, port: port, allowedLoopbackPorts: loopbackPorts)
+        return try? await Self.resolveHostConcurrently(
+            normalizedDomain,
+            port: port,
+            allowedLoopbackPorts: loopbackPorts
+        )
     }
 
     private func evaluateDomainPolicy(_ normalizedDomain: String, port: UInt16) async -> Bool {
@@ -201,7 +210,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     }
 
     @concurrent
-    nonisolated private static func resolveHostConcurrently(
+    private nonisolated static func resolveHostConcurrently(
         _ host: String,
         port: UInt16,
         allowedLoopbackPorts: Set<UInt16>
@@ -209,7 +218,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         try PrivateIPRangeGuard.resolveAndValidateHost(host, port: port, allowedLoopbackPorts: allowedLoopbackPorts)
     }
 
-    nonisolated private static func serveClientConnection(
+    private nonisolated static func serveClientConnection(
         _ client: NWConnection,
         endpoint: SandboxEgressProxyEndpoint,
         queue: DispatchQueue,
@@ -228,7 +237,10 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
                 return
             }
             guard let service,
-                  let resolvedIP = await service.authorizeAndResolveTarget(rawHost: parsed.targetHost, port: parsed.targetPort),
+                  let resolvedIP = await service.authorizeAndResolveTarget(
+                      rawHost: parsed.targetHost,
+                      port: parsed.targetPort
+                  ),
                   let nwPort = NWEndpoint.Port(rawValue: parsed.targetPort) else {
                 try? await sendAll(Wire.response403Forbidden, on: client)
                 return
@@ -269,11 +281,15 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
 
     // MARK: - Парсинг HTTP/CONNECT заголовков и I/O примитивы Network.framework
 
-    nonisolated private static func parseProxyRequest(headerBytes: Data, bodyRemainder: Data) -> ParsedProxyRequest? {
+    private nonisolated static func parseProxyRequest(headerBytes: Data, bodyRemainder: Data) -> ParsedProxyRequest? {
         guard let rawText = String(data: headerBytes, encoding: .utf8) else { return nil }
         let lines = rawText.components(separatedBy: Wire.crlf)
         guard let requestLine = lines.first else { return nil }
-        let parts = requestLine.split(separator: SandboxTokens.spaceCharacter, maxSplits: 2, omittingEmptySubsequences: true)
+        let parts = requestLine.split(
+            separator: SandboxTokens.spaceCharacter,
+            maxSplits: 2,
+            omittingEmptySubsequences: true
+        )
         guard parts.count == 3 else { return nil }
         let method = String(parts[0])
         let rawTarget = String(parts[1])
@@ -290,8 +306,12 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
                 proxyAuth = val
                 continue
             }
-            if key == Wire.proxyConnectionHeaderLower { continue }
-            if key == Wire.hostHeaderLower { hostHeader = val }
+            if key == Wire.proxyConnectionHeaderLower {
+                continue
+            }
+            if key == Wire.hostHeaderLower {
+                hostHeader = val
+            }
             cleanHeaders.append(line)
         }
 
@@ -306,10 +326,12 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
                 initialBodyRemainder: bodyRemainder
             )
         }
-        guard let (host, port, originPath) = extractHTTPTarget(rawTarget: rawTarget, fallbackHostHeader: hostHeader) else {
+        guard let (host, port, originPath) = extractHTTPTarget(rawTarget: rawTarget, fallbackHostHeader: hostHeader)
+        else {
             return nil
         }
-        let rebuilt = Data((["\(method) \(originPath) \(httpVersion)"] + cleanHeaders + ["", ""]).joined(separator: Wire.crlf).utf8)
+        let rebuilt = Data((["\(method) \(originPath) \(httpVersion)"] + cleanHeaders + ["", ""])
+            .joined(separator: Wire.crlf).utf8)
         return ParsedProxyRequest(
             isConnectTunnel: false,
             targetHost: host,
@@ -320,7 +342,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         )
     }
 
-    nonisolated private static func extractHTTPTarget(
+    private nonisolated static func extractHTTPTarget(
         rawTarget: String,
         fallbackHostHeader: String?
     ) -> (String, UInt16, String)? {
@@ -340,13 +362,15 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         return nil
     }
 
-    nonisolated private static func splitHostPort(_ authority: String, defaultPort: UInt16) -> (String, UInt16)? {
+    private nonisolated static func splitHostPort(_ authority: String, defaultPort: UInt16) -> (String, UInt16)? {
         let trimmed = authority.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         if trimmed.hasPrefix("["), let close = trimmed.firstIndex(of: "]") {
-            let host = String(trimmed[trimmed.index(after: trimmed.startIndex)..<close])
+            let host = String(trimmed[trimmed.index(after: trimmed.startIndex) ..< close])
             let rest = trimmed[trimmed.index(after: close)...]
-            if rest.isEmpty { return (host, defaultPort) }
+            if rest.isEmpty {
+                return (host, defaultPort)
+            }
             guard rest.first == ":", let port = UInt16(rest.dropFirst()), port > 0 else { return nil }
             return (host, port)
         }
@@ -359,7 +383,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         return (trimmed, defaultPort)
     }
 
-    nonisolated private static func verifyProxyAuthorization(
+    private nonisolated static func verifyProxyAuthorization(
         headerValue: String?,
         endpoint: SandboxEgressProxyEndpoint
     ) -> Bool {
@@ -372,8 +396,10 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         return zip(expected, actual).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
     }
 
-    nonisolated private static func matchesAllowedDomains(_ domain: String, in allowedSet: Set<String>) -> Bool {
-        if allowedSet.contains(domain) { return true }
+    private nonisolated static func matchesAllowedDomains(_ domain: String, in allowedSet: Set<String>) -> Bool {
+        if allowedSet.contains(domain) {
+            return true
+        }
         return allowedSet.contains { pattern in
             guard pattern.hasPrefix(Wire.wildcardDomainPrefix) else { return false }
             let suffix = String(pattern.dropFirst(1))
@@ -381,13 +407,13 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         }
     }
 
-    nonisolated private static func generateCryptographicAuthToken() -> String {
+    private nonisolated static func generateCryptographicAuthToken() -> String {
         var entropy = [UInt8](repeating: 0, count: Wire.authTokenEntropyBytes)
         Darwin.arc4random_buf(&entropy, entropy.count)
         return String(SHA256Digest.hex(for: entropy).prefix(Wire.authTokenHexLength))
     }
 
-    nonisolated private static func waitUntilListenerReady(
+    private nonisolated static func waitUntilListenerReady(
         _ listener: NWListener,
         on queue: DispatchQueue
     ) async throws -> UInt16 {
@@ -417,7 +443,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         }
     }
 
-    nonisolated private static func startConnection(
+    private nonisolated static func startConnection(
         _ connection: NWConnection,
         on queue: DispatchQueue
     ) async throws {
@@ -439,22 +465,24 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         }
     }
 
-    nonisolated private static func readUntilHeaderEnd(from connection: NWConnection) async throws -> (Data, Data)? {
+    private nonisolated static func readUntilHeaderEnd(from connection: NWConnection) async throws -> (Data, Data)? {
         var acc = Data()
         while acc.count < Wire.maxHeaderBytes {
             let (chunk, isComplete) = try await receiveOnce(from: connection)
             if let chunk, !chunk.isEmpty {
                 acc.append(chunk)
                 if let range = acc.range(of: Wire.headerTerminator) {
-                    return (acc.subdata(in: 0..<range.lowerBound), acc.subdata(in: range.upperBound..<acc.count))
+                    return (acc.subdata(in: 0 ..< range.lowerBound), acc.subdata(in: range.upperBound ..< acc.count))
                 }
             }
-            if isComplete { return nil }
+            if isComplete {
+                return nil
+            }
         }
         return nil
     }
 
-    nonisolated private static func pumpBytes(from source: NWConnection, to destination: NWConnection) async {
+    private nonisolated static func pumpBytes(from source: NWConnection, to destination: NWConnection) async {
         while !Task.isCancelled {
             do {
                 let (chunk, isComplete) = try await receiveOnce(from: source)
@@ -471,27 +499,44 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         }
     }
 
-    nonisolated private static func receiveOnce(from connection: NWConnection) async throws -> (Data?, Bool) {
+    private nonisolated static func receiveOnce(from connection: NWConnection) async throws -> (Data?, Bool) {
         try await withCheckedThrowingContinuation { cont in
             connection.receive(minimumIncompleteLength: 1, maximumLength: Wire.relayChunkBytes) { data, _, done, err in
-                if let err { cont.resume(throwing: err) } else { cont.resume(returning: (data, done)) }
+                if let err {
+                    cont.resume(throwing: err)
+                } else {
+                    cont.resume(returning: (data, done))
+                }
             }
         }
     }
 
-    nonisolated private static func sendAll(_ data: Data, on connection: NWConnection) async throws {
+    private nonisolated static func sendAll(_ data: Data, on connection: NWConnection) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
             connection.send(content: data, completion: .contentProcessed { err in
-                if let err { cont.resume(throwing: err) } else { cont.resume() }
+                if let err {
+                    cont.resume(throwing: err)
+                } else {
+                    cont.resume()
+                }
             })
         }
     }
 
-    nonisolated private static func sendFinalEOF(on connection: NWConnection) async throws {
+    private nonisolated static func sendFinalEOF(on connection: NWConnection) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
-            connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { err in
-                if let err { cont.resume(throwing: err) } else { cont.resume() }
-            })
+            connection.send(
+                content: nil,
+                contentContext: .finalMessage,
+                isComplete: true,
+                completion: .contentProcessed { err in
+                    if let err {
+                        cont.resume(throwing: err)
+                    } else {
+                        cont.resume()
+                    }
+                }
+            )
         }
     }
 }

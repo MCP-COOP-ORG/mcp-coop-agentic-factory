@@ -4,14 +4,16 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
-/// Сканер глобального и локального харнеса рабочей области с соблюдением приоритета `Local -> Global` и изоляции недоверенных репозиториев.
+/// Сканер глобального и локального харнеса рабочей области с соблюдением приоритета `Local -> Global` и изоляции
+/// недоверенных репозиториев.
 package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
     package init() {}
 
-    /// Сканирует локальную папку доверенного проекта (если сессия привязана к `.projectFolder`) и глобальный профиль `~/.mcp-coop/`,
+    /// Сканирует локальную папку доверенного проекта (если сессия привязана к `.projectFolder`) и глобальный профиль
+    /// `~/.mcp-coop/`,
     /// возвращая детерминированный снимок `HarnessCatalogSnapshot`.
     package func scanHarness(
         workspaceAuthority: WorkspaceAuthority?,
@@ -44,8 +46,10 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
 
     // MARK: - Проверка Workspace Trust Gate для локального корня проекта
 
-    /// Возвращает канонический `URL` локальной папки проекта только для доверенных проектных областей (`!isScratch && isWorkspaceTrusted`).
-    /// Для непроверенных репозиториев возвращает `nil`, блокируя автозагрузку локальных правил, навыков, хуков и MCP-конфигов.
+    /// Возвращает канонический `URL` локальной папки проекта только для доверенных проектных областей (`!isScratch &&
+    /// isWorkspaceTrusted`).
+    /// Для непроверенных репозиториев возвращает `nil`, блокируя автозагрузку локальных правил, навыков, хуков и
+    /// MCP-конфигов.
     package func resolveLocalProjectRootURL(
         from authority: WorkspaceAuthority?,
         fileManager: FileManager = .default
@@ -82,7 +86,10 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
         }
 
         let displayPrefix = "\(HarnessParserTokens.tildeSlashPrefix)\(SandboxTokens.userProfileRootFolderName)"
-        let rootAgentsRuleURL = canonicalGlobalRootURL.appendingPathComponent(SandboxTokens.agentsMarkdownFileName, isDirectory: false)
+        let rootAgentsRuleURL = canonicalGlobalRootURL.appendingPathComponent(
+            SandboxTokens.agentsMarkdownFileName,
+            isDirectory: false
+        )
         if let descriptor = HarnessRuleParser.parseRuleFileIfValid(
             at: rootAgentsRuleURL, scope: .global, pluginName: nil,
             displayBaseURL: canonicalGlobalRootURL, displayPrefix: displayPrefix,
@@ -120,7 +127,10 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
         ))
 
         let globalPluginsDirURL = SandboxTokens.pluginsConfigRootURL(homeDirectoryURL: homeDirectoryURL)
-        for pluginDirURL in WorkspaceHarnessCatalogAssembler.listChildDirectories(in: globalPluginsDirURL, fileManager: fileManager) {
+        for pluginDirURL in WorkspaceHarnessCatalogAssembler.listChildDirectories(
+            in: globalPluginsDirURL,
+            fileManager: fileManager
+        ) {
             scanPluginDirectory(
                 at: pluginDirURL, scope: .global,
                 displayBaseURL: canonicalGlobalRootURL, displayPrefix: displayPrefix,

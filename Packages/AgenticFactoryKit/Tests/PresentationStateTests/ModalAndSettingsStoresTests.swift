@@ -32,13 +32,15 @@ private enum ModalAndSettingsTestTokens {
 
 private struct SimulatedSettingsFailure: LocalizedError {
     let message: String
-    var errorDescription: String? { message }
+    var errorDescription: String? {
+        message
+    }
 }
 
 @Suite("ModalRouter & SettingsStore Reactive State")
 struct ModalAndSettingsStoresTests {
-    @Test("ModalRouter resolves concurrent escalations in strict FIFO order without overwriting")
-    func fifoEscalationQueueLifecycle() {
+    @Test
+    func `ModalRouter resolves concurrent escalations in strict FIFO order without overwriting`() {
         let router = ModalRouter()
         let sessionID = PresentationPreviewSeeds.projectSessionID
 
@@ -98,8 +100,8 @@ struct ModalAndSettingsStoresTests {
         #expect(resolvedPairs[2] == (mcpRequest.id, .deny))
     }
 
-    @Test("ModalRouter manages modal sheet destinations and alert banners cleanly")
-    func sheetAndBannerPresentation() {
+    @Test
+    func `ModalRouter manages modal sheet destinations and alert banners cleanly`() {
         let router = ModalRouter()
         let sessionID = PresentationPreviewSeeds.projectSessionID
 
@@ -129,8 +131,8 @@ struct ModalAndSettingsStoresTests {
         #expect(router.activeBanner == nil)
     }
 
-    @Test("SettingsStore loads previewMock, persists preferences, manages API keys, and rolls back on error")
-    func settingsStoreLifecycleAndRollback() async {
+    @Test
+    func `SettingsStore loads previewMock, persists preferences, manages API keys, and rolls back on error`() async {
         let previewStore = SettingsStore.previewMock()
         #expect(previewStore.themeMode == .dark)
         #expect(previewStore.models.count == 3)

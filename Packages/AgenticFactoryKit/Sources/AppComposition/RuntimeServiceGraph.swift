@@ -31,17 +31,17 @@ package enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable
     package var userFacingCategory: UserFacingErrorCategory {
         switch self {
         case .sessionNotFound:
-            return .sessionNotFound
+            .sessionNotFound
         case .projectNotFound:
-            return .workspaceUnavailable
+            .workspaceUnavailable
         case .shadowDeltaNotFound:
-            return .operationFailed(detail: nil)
+            .operationFailed(detail: nil)
         case let .mcpServerSnapshotMissing(serverKey):
-            return .operationFailed(detail: serverKey)
+            .operationFailed(detail: serverKey)
         case let .compactionFailed(reason):
-            return .operationFailed(detail: reason)
+            .operationFailed(detail: reason)
         case let .gitOperationFailed(reason):
-            return .gitOperationFailed(detail: reason)
+            .gitOperationFailed(detail: reason)
         }
     }
 
@@ -52,17 +52,17 @@ package enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable
     package var errorDescription: String? {
         switch self {
         case let .sessionNotFound(id):
-            return MessageTokens.sessionNotFoundPrefix + id.uuidString
+            MessageTokens.sessionNotFoundPrefix + id.uuidString
         case let .projectNotFound(id):
-            return MessageTokens.projectNotFoundPrefix + id.uuidString
+            MessageTokens.projectNotFoundPrefix + id.uuidString
         case let .shadowDeltaNotFound(id):
-            return MessageTokens.shadowDeltaNotFoundPrefix + id.uuidString
+            MessageTokens.shadowDeltaNotFoundPrefix + id.uuidString
         case let .mcpServerSnapshotMissing(serverKey):
-            return MessageTokens.mcpSnapshotMissingPrefix + serverKey
+            MessageTokens.mcpSnapshotMissingPrefix + serverKey
         case let .compactionFailed(reason):
-            return reason
+            reason
         case let .gitOperationFailed(reason):
-            return reason
+            reason
         }
     }
 }
@@ -142,8 +142,8 @@ package final class RuntimeServiceGraph {
     package init(
         profileRootURL: URL? = nil,
         userDefaults: UserDefaults = .standard,
-        llmKeychainStore: (any LLMKeychainStoring)? = nil,
-        mcpKeychainStore: (any MCPKeychainStoring)? = nil,
+        llmKeychainStore: any LLMKeychainStoring? = nil,
+        mcpKeychainStore: any MCPKeychainStoring? = nil,
         environmentOverride: [String: String]? = nil
     ) {
         let resolvedPaths = Self.resolveProfileDirectories(
@@ -376,7 +376,7 @@ package final class RuntimeServiceGraph {
         guard activeKernelSessionID != manifest.sessionID else { return nil }
         let previousSessionID = activeKernelSessionID
         let shouldClean = autoCleanPreviousEmptyScratch ?? profileStore.autoCleanEmptyScratchSessions
-        guard (try? await kernel.restoreOrBootstrapSession(
+        guard await (try? kernel.restoreOrBootstrapSession(
             preferredSessionID: manifest.sessionID,
             title: manifest.title,
             autoCleanPreviousEmptyScratch: shouldClean
@@ -387,7 +387,7 @@ package final class RuntimeServiceGraph {
         if shouldClean,
            let previousSessionID,
            previousSessionID != manifest.sessionID,
-           (try? await sessionEventStore.loadManifest(sessionID: previousSessionID)) == nil {
+           await (try? sessionEventStore.loadManifest(sessionID: previousSessionID)) == nil {
             return previousSessionID
         }
         return nil

@@ -9,18 +9,22 @@ import Foundation
 /// - `.loop` (Loop Engineering): классический линейный ReAct-цикл.
 /// - `.graph` (Graph Engineering): когнитивный граф состояний [THK] ⇄ [DEC] → [EXC].
 package enum AgentEngineeringMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
-    case loop = "loop"
-    case graph = "graph"
+    case loop
+    case graph
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Единый режим работы с квотами и лимитами запросов к API провайдеров LLM.
 package enum AgentAPIRateLimitMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
-    case unlimited = "unlimited"
-    case rateLimited = "rateLimited"
+    case unlimited
+    case rateLimited
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var isRateLimited: Bool {
         self == .rateLimited
@@ -36,7 +40,9 @@ package enum AgentModelModuleKind: String, CaseIterable, Identifiable, Sendable,
     case decision = "DEC"
     case execution = "EXC"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     private static let tileIDInfix = "_pipeline_model_"
 

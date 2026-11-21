@@ -3,11 +3,11 @@
 // BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem; якорная полоса монтируется снаружи в leadingGutter.
 // CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
+package import SwiftUI
 internal import AppKit
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Единый внутренний хелпер копирования текста в системный буфер обмена для ленты чата (`DRY`).
 enum ChatPasteboard {
@@ -29,7 +29,10 @@ extension View {
                 Button {
                     onRevealInFinder(resolvedPath)
                 } label: {
-                    Label(AppStrings.Chat.revealInFinder(manager: languageManager), systemImage: AppSymbols.revealInFinder)
+                    Label(
+                        AppStrings.Chat.revealInFinder(manager: languageManager),
+                        systemImage: AppSymbols.revealInFinder
+                    )
                 }
 
                 Button {
@@ -44,7 +47,7 @@ extension View {
 
 /// Корневой виджет групповой интерактивной ленты чата агентов.
 package struct ChatTimelineWidget: View {
-    nonisolated private enum Tokens {
+    private nonisolated enum Tokens {
         static let scrollCoordinateSpace = "chat-timeline-scroll"
         static let streamingTurnID = "streaming-turn"
     }
@@ -118,7 +121,7 @@ package struct ChatTimelineWidget: View {
 
     @ViewBuilder
     private var timelineScrollHost: some View {
-        if chatSession.messages.isEmpty && !chatSession.isTurnInFlight {
+        if chatSession.messages.isEmpty, !chatSession.isTurnInFlight {
             DSEmptyState(
                 systemImage: AppSymbols.chatBubble,
                 title: AppStrings.Chat.emptyPlaceholder(manager: languageManager),
@@ -298,10 +301,13 @@ package struct ChatTimelineWidget: View {
                         tone: .accent,
                         isMonospaced: true
                     )
-                    Text(chatSession.activeLiveStepTitle ?? AppStrings.cognitiveNodeTitle(slot, manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
+                    Text(chatSession.activeLiveStepTitle ?? AppStrings.cognitiveNodeTitle(
+                        slot,
+                        manager: languageManager
+                    ))
+                    .font(DSTypography.captionMedium)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
                 } else {
                     Text(chatSession.activeLiveStepTitle ?? AppStrings.Chat.workingStatus(manager: languageManager))
                         .font(DSTypography.captionMedium)
@@ -313,7 +319,7 @@ package struct ChatTimelineWidget: View {
                     TimelineView(.periodic(from: startedAt, by: 1)) { timeline in
                         Text(
                             DSRelativeTimeFormatter.duration(
-                                milliseconds: max(0, Int(timeline.date.timeIntervalSince(startedAt) * 1_000))
+                                milliseconds: max(0, Int(timeline.date.timeIntervalSince(startedAt) * 1000))
                             )
                         )
                         .font(DSTypography.monoMicro)

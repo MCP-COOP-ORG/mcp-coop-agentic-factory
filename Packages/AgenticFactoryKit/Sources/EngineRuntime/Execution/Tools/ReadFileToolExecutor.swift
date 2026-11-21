@@ -3,8 +3,8 @@
 // BOUNDARIES: Без UI/SwiftUI и запуска процессов; чтение ограничено разрешёнными путями WorkspaceAuthority и SKILL.md.
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
+import CommonFoundation
 import EngineSandbox
 import Foundation
 import SystemHarness
@@ -39,7 +39,8 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(callID: callID,
+                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
                 in: args,
                 intent: .read,
@@ -73,14 +74,17 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
                 let requestedEnd = rawEnd ?? defaultEnd
                 let clampedEnd = max(
                     clampedStart,
-                    min(totalLines, min(requestedEnd, clampedStart + AgentToolTokens.maxReadLines - Tokens.firstLineIndex))
+                    min(
+                        totalLines,
+                        min(requestedEnd, clampedStart + AgentToolTokens.maxReadLines - Tokens.firstLineIndex)
+                    )
                 )
 
-                var formattedLines: [String] = [
+                var formattedLines = [
                     "\(Tokens.rangeHeaderPrefix)\(clampedStart)\(Tokens.rangeHeaderInfix)\(clampedEnd)\(Tokens.rangeHeaderTotalPrefix)\(totalLines)"
                 ]
 
-                for lineNumber in clampedStart...clampedEnd {
+                for lineNumber in clampedStart ... clampedEnd {
                     let lineText = allLines[lineNumber - Tokens.firstLineIndex]
                     formattedLines.append("\(lineNumber)\(Tokens.linePrefixSeparator)\(lineText)")
                 }

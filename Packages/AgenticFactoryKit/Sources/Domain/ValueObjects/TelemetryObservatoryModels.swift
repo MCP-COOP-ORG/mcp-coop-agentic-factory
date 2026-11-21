@@ -23,7 +23,9 @@ package enum TelemetryChartGroupingMode: String, CaseIterable, Identifiable, Sen
     case byAgent
     case byModel
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Тип серии графика для детерминированного выбора семантического цвета.
@@ -72,7 +74,10 @@ package struct TelemetryBarSegment: Identifiable, Sendable, Equatable, Hashable 
         self.seriesKind = seriesKind
         self.displayName = displayName
         self.tokens = max(0, tokens)
-        self.shareRatio = min(TelemetryObservatoryTokens.fullRatio, max(TelemetryObservatoryTokens.zeroRatio, shareRatio))
+        self.shareRatio = min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, shareRatio)
+        )
         self.estimatedCostUSD = estimatedCostUSD
     }
 }
@@ -257,12 +262,18 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
         self.modelDisplayName = modelDisplayName
         self.providerKind = providerKind
         self.boundSlots = boundSlots
-        self.outerRingRatio = min(TelemetryObservatoryTokens.fullRatio, max(TelemetryObservatoryTokens.zeroRatio, outerRingRatio))
+        self.outerRingRatio = min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, outerRingRatio)
+        )
         self.outerRingHealth = outerRingHealth
         self.outerRingSource = outerRingSource
         self.outerRingPrimaryLabel = outerRingPrimaryLabel
         self.outerRingDetailLabel = outerRingDetailLabel
-        self.cacheHitRatio = min(TelemetryObservatoryTokens.fullRatio, max(TelemetryObservatoryTokens.zeroRatio, cacheHitRatio))
+        self.cacheHitRatio = min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, cacheHitRatio)
+        )
         self.cacheHitPercentage = max(0, min(100, cacheHitPercentage))
         self.totalTokensUsed = max(0, totalTokensUsed)
         self.estimatedCostUSD = estimatedCostUSD

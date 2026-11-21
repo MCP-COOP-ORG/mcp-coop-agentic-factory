@@ -3,13 +3,13 @@
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые мутации состояния вне @MainActor.
 // CONTEXT: Связывает отправку промпта и стриминг шагов с ChatSessionStore и живой активностью пульта Pipeline в OrchestrationStore.
 
+package import PresentationState
 import DesignSystem
 import Domain
 import EngineRuntime
 import EngineSandbox
 import Foundation
 import PlatformServices
-package import PresentationState
 import SystemHarness
 
 /// Фабрики боевых адаптеров диалогового таймлайна, потоковых ходов и композитора промпта.
@@ -267,9 +267,9 @@ package enum LiveChatAndComposerPorts {
         }
         await services.activateSessionInKernel(manifest)
 
-        let ingestedAttachments = submission.attachmentURLs.isEmpty
+        let ingestedAttachments = try await submission.attachmentURLs.isEmpty
             ? []
-            : (try await services.kernel.attachContextFiles(
+            : (services.kernel.attachContextFiles(
                 submission.attachmentURLs,
                 actorTag: submission.actorTag
             )).acceptedArtifacts
@@ -314,7 +314,8 @@ package enum LiveChatAndComposerPorts {
             actorTag: submission.actorTag,
             engineeringMode: services.profileStore.engineeringMode,
             rateLimitMode: services.profileStore.apiRateLimitMode,
-            localPermissionMode: coordinator.workbench?.promptComposer.localPermissionMode ?? manifest.workspaceSnapshot?.localPermissionMode ?? .defaultValue,
+            localPermissionMode: coordinator.workbench?.promptComposer.localPermissionMode ?? manifest
+                .workspaceSnapshot?.localPermissionMode ?? .defaultValue,
             contextGraphMode: services.profileStore.contextGraphMode,
             contextGraph: contextGraph,
             agentCatalog: agentCatalog,
@@ -365,7 +366,10 @@ package enum LiveChatAndComposerPorts {
                 await MainActor.run {
                     coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
                     if let workbench = coordinator?.workbench {
-                        syncHarnessActivity(from: workbench.chatSession.liveStreamingSteps, into: workbench.orchestration)
+                        syncHarnessActivity(
+                            from: workbench.chatSession.liveStreamingSteps,
+                            into: workbench.orchestration
+                        )
                     }
                 }
             },
@@ -379,7 +383,10 @@ package enum LiveChatAndComposerPorts {
                 await MainActor.run {
                     coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
                     if let workbench = coordinator?.workbench {
-                        syncHarnessActivity(from: workbench.chatSession.liveStreamingSteps, into: workbench.orchestration)
+                        syncHarnessActivity(
+                            from: workbench.chatSession.liveStreamingSteps,
+                            into: workbench.orchestration
+                        )
                     }
                 }
             },

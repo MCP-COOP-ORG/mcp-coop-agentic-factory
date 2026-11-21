@@ -68,7 +68,7 @@ package enum SlashCommandTokens: Sendable {
             if allowedSlugScalars.contains(scalar), scalar != "-" {
                 buffer.unicodeScalars.append(scalar)
                 previousWasDash = false
-            } else if !buffer.isEmpty && !previousWasDash {
+            } else if !buffer.isEmpty, !previousWasDash {
                 buffer.append(dashSeparator)
                 previousWasDash = true
             }
@@ -164,13 +164,15 @@ package struct AAIFSkillInvocationPolicy: Codable, Sendable, Equatable, Hashable
 
 /// Канонический перечень 5 встроенных инженерных команд ядра `SystemHarness` (`[SYS]`).
 package enum BuiltInSlashCommandKind: String, Codable, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
-    case plan = "plan"
+    case plan
     case grillMe = "grill-me"
-    case goal = "goal"
-    case compact = "compact"
-    case learn = "learn"
+    case goal
+    case compact
+    case learn
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Строка вызова команды с ведущим слэшем.
     package var displayCommandText: String {
@@ -192,9 +194,9 @@ package enum SlashCommandSourceKind: Codable, Sendable, Equatable, Hashable {
     package var badgeCode: String {
         switch self {
         case .systemHarness:
-            return SlashCommandTokens.systemBadgeCode
+            SlashCommandTokens.systemBadgeCode
         case .skill:
-            return SlashCommandTokens.skillBadgeCode
+            SlashCommandTokens.skillBadgeCode
         }
     }
 
@@ -202,19 +204,23 @@ package enum SlashCommandSourceKind: Codable, Sendable, Equatable, Hashable {
     package var wireAttributeValue: String {
         switch self {
         case .systemHarness:
-            return SlashCommandTokens.directiveSourceSystem
+            SlashCommandTokens.directiveSourceSystem
         case .skill:
-            return SlashCommandTokens.directiveSourceSkill
+            SlashCommandTokens.directiveSourceSkill
         }
     }
 
     package var isSystemHarness: Bool {
-        if case .systemHarness = self { return true }
+        if case .systemHarness = self {
+            return true
+        }
         return false
     }
 
     package var builtInKind: BuiltInSlashCommandKind? {
-        if case let .systemHarness(kind) = self { return kind }
+        if case let .systemHarness(kind) = self {
+            return kind
+        }
         return nil
     }
 }

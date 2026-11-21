@@ -89,10 +89,10 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
                         intent: .read,
                         authority: authority
                     )
-                } catch .symlinkEscapeDetected(let symlinkPath, _) {
+                } catch let .symlinkEscapeDetected(symlinkPath, _) {
                     securityWarnings.append(.symlinkEscapeBlocked(path: symlinkPath))
                     continue
-                } catch .pathOutsideBoundary(let outsidePath, _) {
+                } catch let .pathOutsideBoundary(outsidePath, _) {
                     securityWarnings.append(.symlinkEscapeBlocked(path: outsidePath))
                     continue
                 } catch {
@@ -302,7 +302,10 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         baseProjectRootURL: URL,
         authority: WorkspaceAuthority
     ) -> WorkspaceChangesScanResult {
-        let (snapshotFiles, securityWarnings) = enumerateValidatedRelativeFiles(in: snapshotRootURL, authority: authority)
+        let (snapshotFiles, securityWarnings) = enumerateValidatedRelativeFiles(
+            in: snapshotRootURL,
+            authority: authority
+        )
         let baseAuthority = authority.replacingRootDirectory(baseProjectRootURL, preserveCheckoutContext: false)
         let (baseFiles, _) = enumerateValidatedRelativeFiles(in: baseProjectRootURL, authority: baseAuthority)
 
@@ -334,7 +337,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
                         workspaceRootPath: snapshotRootURL.path
                     )
                 )
-            case (let newURL?, let oldURL?):
+            case let (newURL?, oldURL?):
                 guard !FileManager.default.contentsEqual(atPath: newURL.path, andPath: oldURL.path) else {
                     continue
                 }
@@ -402,7 +405,9 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
             let isDirectory = values?.isDirectory ?? false
             let isRegularFile = values?.isRegularFile ?? false
 
-            if isDirectory && !isSymlink { continue }
+            if isDirectory, !isSymlink {
+                continue
+            }
             guard isRegularFile || isSymlink else { continue }
 
             if ProtectedPathPolicy.isWriteProtected(relativePath: relativePath) {
@@ -416,9 +421,9 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
                    !isTargetDirectory.boolValue {
                     files[relativePath] = validatedURL
                 }
-            } catch .symlinkEscapeDetected(let symlinkPath, _) {
+            } catch let .symlinkEscapeDetected(symlinkPath, _) {
                 warnings.append(.symlinkEscapeBlocked(path: symlinkPath))
-            } catch .pathOutsideBoundary(let outsidePath, _) {
+            } catch let .pathOutsideBoundary(outsidePath, _) {
                 warnings.append(.symlinkEscapeBlocked(path: outsidePath))
             } catch {
                 continue

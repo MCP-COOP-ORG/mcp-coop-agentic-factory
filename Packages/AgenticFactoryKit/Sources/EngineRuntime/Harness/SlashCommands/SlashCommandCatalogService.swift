@@ -22,7 +22,8 @@ package struct SlashCommandCatalogService: SlashCommandCatalogProviding, Sendabl
         self.harnessProvider = harnessProvider
     }
 
-    /// Формирует детерминированный список команд `/`, исключая отключённые и не предназначенные для прямого вызова навыки.
+    /// Формирует детерминированный список команд `/`, исключая отключённые и не предназначенные для прямого вызова
+    /// навыки.
     package func availableCommands(
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>
@@ -39,7 +40,7 @@ package struct SlashCommandCatalogService: SlashCommandCatalogProviding, Sendabl
 
         let activeSkills = harnessCatalog.skills
             .filter { !disabledHarnessIDs.contains($0.id) }
-            .filter { $0.resolvedSkillInvocationPolicy.isUserInvocable }
+            .filter(\.resolvedSkillInvocationPolicy.isUserInvocable)
             .sorted { lhs, rhs in
                 if lhs.scope.sortPriority != rhs.scope.sortPriority {
                     return lhs.scope.sortPriority < rhs.scope.sortPriority
@@ -53,11 +54,11 @@ package struct SlashCommandCatalogService: SlashCommandCatalogProviding, Sendabl
                 continue
             }
 
-            let summaryText: String
-            if case let .skill(description, _, _, _, _) = skill.payload, !description.isEmpty {
-                summaryText = description
+            let summaryText: String = if case let .skill(description, _, _, _, _) = skill.payload,
+                                         !description.isEmpty {
+                description
             } else {
-                summaryText = skill.title
+                skill.title
             }
 
             let descriptor = SlashCommandDescriptor(

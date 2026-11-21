@@ -8,7 +8,8 @@ import EngineSandbox
 
 /// Координатор выполнения цепочки активных хуков жизненного цикла агента:
 /// сначала исполняет встроенный Swift-контур (`SessionStart` / `UserPromptSubmit`), затем последовательно запускает
-/// включённые пользовательские хуки соответствующего события и немедленно прерывает цепочку (`fail-closed`) при вердикте `.block`.
+/// включённые пользовательские хуки соответствующего события и немедленно прерывает цепочку (`fail-closed`) при
+/// вердикте `.block`.
 package struct HookPipelineDispatcher: AgentHookDispatching, Sendable {
     private let builtInSessionStartHook: BuiltInSessionStartHook
     private let externalScriptRunner: ExternalScriptHookRunner

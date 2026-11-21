@@ -33,27 +33,27 @@ package enum SandboxExecutionError: Error, Sendable, Equatable, Hashable, Codabl
     package var errorDescription: String? {
         switch self {
         case let .pathOutsideBoundary(path, rootPath):
-            return "Access denied: path '\(path)' is outside workspace root '\(rootPath)'."
+            "Access denied: path '\(path)' is outside workspace root '\(rootPath)'."
         case let .symlinkEscapeDetected(symlinkPath, resolvedTarget):
-            return "Symlink escape blocked: '\(symlinkPath)' targets outside boundary ('\(resolvedTarget)')."
+            "Symlink escape blocked: '\(symlinkPath)' targets outside boundary ('\(resolvedTarget)')."
         case let .protectedPathMutationAttempt(relativePath):
-            return "Write blocked: path '\(relativePath)' is in protected system area."
+            "Write blocked: path '\(relativePath)' is in protected system area."
         case let .capabilityDenied(required):
-            return "Capability denied: session lacks required capability bitmask [\(required.rawValue)]."
+            "Capability denied: session lacks required capability bitmask [\(required.rawValue)]."
         case let .scratchDirectoryCreationFailed(reason):
-            return "Failed to initialize secure scratch directory: \(reason)"
+            "Failed to initialize secure scratch directory: \(reason)"
         case let .snapshotCreationFailed(reason):
-            return "Failed to create isolated workspace snapshot: \(reason)"
+            "Failed to create isolated workspace snapshot: \(reason)"
         case let .executableNotFound(path):
-            return "Executable not found or lacks execution permissions: '\(path)'."
+            "Executable not found or lacks execution permissions: '\(path)'."
         case let .untrustedHookScriptDigest(scriptPath, actualSHA256):
-            return "Hook script '\(scriptPath)' rejected: untrusted SHA-256 digest (\(actualSHA256))."
+            "Hook script '\(scriptPath)' rejected: untrusted SHA-256 digest (\(actualSHA256))."
         case let .timedOut(milliseconds):
-            return "Process execution timed out after \(milliseconds) ms and was killed."
+            "Process execution timed out after \(milliseconds) ms and was killed."
         case let .processLaunchFailed(reason):
-            return "Process launch failed under Seatbelt isolation: \(reason)"
+            "Process launch failed under Seatbelt isolation: \(reason)"
         case let .microVMRuntimeUnavailable(reason):
-            return "Micro-VM containerization runtime is unavailable: \(reason)"
+            "Micro-VM containerization runtime is unavailable: \(reason)"
         }
     }
 }

@@ -101,7 +101,10 @@ struct TelemetryModelRingsRibbonView: View {
                             Spacer(minLength: DSSpacing.xxs)
                             if let cooldown = card.cooldownRemainingSeconds {
                                 DSBadge(
-                                    text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),
+                                    text: AppStrings.Telemetry.ringsCooldown(
+                                        seconds: cooldown,
+                                        manager: languageManager
+                                    ),
                                     systemImage: AppSymbols.telemetryCooldown,
                                     tone: .danger,
                                     isMonospaced: true
@@ -115,14 +118,19 @@ struct TelemetryModelRingsRibbonView: View {
                             .lineLimit(1)
 
                         HStack(spacing: DSSpacing.xs) {
-                            Text("\(AppStrings.Telemetry.ringsCacheLabel(manager: languageManager)): \(card.cacheHitPercentage)%")
-                                .font(DSTypography.microBadge)
-                                .foregroundStyle(innerColor)
-                                .lineLimit(1)
-                            Text(TelemetryChartThemeMapper.quotaSourceLabel(for: card.outerRingSource, manager: languageManager))
-                                .font(DSTypography.microBadge)
-                                .foregroundStyle(theme.textMuted)
-                                .lineLimit(1)
+                            Text(
+                                "\(AppStrings.Telemetry.ringsCacheLabel(manager: languageManager)): \(card.cacheHitPercentage)%"
+                            )
+                            .font(DSTypography.microBadge)
+                            .foregroundStyle(innerColor)
+                            .lineLimit(1)
+                            Text(TelemetryChartThemeMapper.quotaSourceLabel(
+                                for: card.outerRingSource,
+                                manager: languageManager
+                            ))
+                            .font(DSTypography.microBadge)
+                            .foregroundStyle(theme.textMuted)
+                            .lineLimit(1)
                         }
                     }
                 }

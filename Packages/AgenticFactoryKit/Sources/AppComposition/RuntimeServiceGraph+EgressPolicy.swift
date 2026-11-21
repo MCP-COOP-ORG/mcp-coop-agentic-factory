@@ -26,7 +26,8 @@ extension RuntimeServiceGraph {
         }
     }
 
-    /// Проверяет и при необходимости интерактивно подтверждает исходящий домен через allowlist проекта, правила сессии и `RuntimeEscalationBridge`.
+    /// Проверяет и при необходимости интерактивно подтверждает исходящий домен через allowlist проекта, правила сессии
+    /// и `RuntimeEscalationBridge`.
     package func authorizeEgressDomain(_ rawDomain: String, port: UInt16) async -> Bool {
         let normalizedDomain = LocalPermissionTokens.normalizeDomain(rawDomain)
         guard !normalizedDomain.isEmpty, port > 0 else { return false }
@@ -131,11 +132,16 @@ extension RuntimeServiceGraph {
     private func persistAllowedNetworkDomainOffMainActor(_ domain: String, projectID: UUID) async {
         let policyService = sandboxPolicyService
         let catalog = catalogService
-        await Self.persistDomainConcurrently(domain, projectID: projectID, policyService: policyService, catalog: catalog)
+        await Self.persistDomainConcurrently(
+            domain,
+            projectID: projectID,
+            policyService: policyService,
+            catalog: catalog
+        )
     }
 
     @concurrent
-    nonisolated private static func loadProjectConfigConcurrently(
+    private nonisolated static func loadProjectConfigConcurrently(
         projectID: UUID,
         store: ProjectConfigStore
     ) async -> ProjectResourceConfig? {
@@ -143,7 +149,7 @@ extension RuntimeServiceGraph {
     }
 
     @concurrent
-    nonisolated private static func persistDomainConcurrently(
+    private nonisolated static func persistDomainConcurrently(
         _ domain: String,
         projectID: UUID,
         policyService: RuntimeSandboxPolicyService,

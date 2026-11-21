@@ -16,7 +16,9 @@ package enum SandboxRoutingPolicy: String, Codable, CaseIterable, Identifiable, 
 
     package static let defaultValue: SandboxRoutingPolicy = .autoHybrid
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Неизменяемый слепок файловых мутаций теневого прогона APFS Copy-on-Write.
@@ -46,9 +48,17 @@ package struct ShadowExecutionDelta: Codable, Sendable, Equatable, Hashable, Ide
         totalChangedFilesCount == 0
     }
 
-    package var createdCount: Int { createdRelativePaths.count }
-    package var modifiedCount: Int { modifiedRelativePaths.count }
-    package var deletedCount: Int { deletedRelativePaths.count }
+    package var createdCount: Int {
+        createdRelativePaths.count
+    }
+
+    package var modifiedCount: Int {
+        modifiedRelativePaths.count
+    }
+
+    package var deletedCount: Int {
+        deletedRelativePaths.count
+    }
 
     package init(
         id: UUID = UUID(),

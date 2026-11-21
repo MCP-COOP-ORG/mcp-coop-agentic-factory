@@ -126,7 +126,10 @@ package struct ScratchWorkspaceProvider: ScratchWorkspaceProviding, Sendable {
                 return false
             }
 
-            let sandboxHomeURL = rootURL.appendingPathComponent(SandboxTokens.sandboxHomeSubfolderName, isDirectory: true)
+            let sandboxHomeURL = rootURL.appendingPathComponent(
+                SandboxTokens.sandboxHomeSubfolderName,
+                isDirectory: true
+            )
             if fileManager.fileExists(atPath: sandboxHomeURL.path) {
                 let homeItems = try fileManager.contentsOfDirectory(
                     at: sandboxHomeURL,

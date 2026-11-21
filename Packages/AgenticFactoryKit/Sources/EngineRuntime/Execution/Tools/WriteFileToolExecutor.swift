@@ -36,7 +36,8 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(callID: callID,
+                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let content = try AgentToolArgumentDecoder.requireString(
                 AgentToolTokens.contentParam,
                 in: args,
@@ -55,7 +56,7 @@ package struct WriteFileToolExecutor: AgentToolExecuting, Sendable {
             )
 
             let fileManager = FileManager.default
-            if !overwrite && fileManager.fileExists(atPath: resolved.canonicalURL.path) {
+            if !overwrite, fileManager.fileExists(atPath: resolved.canonicalURL.path) {
                 return errorResult(callID: callID, content: "\(Tokens.fileAlreadyExistsPrefix)\(resolved.rawPath)")
             }
 

@@ -12,8 +12,8 @@ import Testing
 
 @Suite("Pipeline Runtime Cascade Stop & Snapshot Persistence")
 struct PipelineRuntimeCascadeStopTests {
-    @Test("stopAgent(.mainAgent) каскадно останавливает [MA] и все .working субагенты")
-    func mainAgentStopCascadesToWorkingSubagents() async throws {
+    @Test
+    func `stopAgent(.mainAgent) каскадно останавливает [MA] и все .working субагенты`() async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -43,8 +43,8 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(env.cancellationRegistry.activeAgents(in: authority.sessionID).isEmpty)
     }
 
-    @Test("stopAgent(SA-1) останавливает только SA-1, не затрагивая другие работающие субагенты")
-    func subagentStopIsIsolated() async throws {
+    @Test
+    func `stopAgent(SA-1) останавливает только SA-1, не затрагивая другие работающие субагенты`() async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -62,11 +62,19 @@ struct PipelineRuntimeCascadeStopTests {
 
         env.tracker.recordDelegationStarted(
             sessionID: authority.sessionID,
-            request: SubagentDelegationRequest(targetAgent: .subAgent(index: 1), roleSlug: "explorer", objective: "Task 1")
+            request: SubagentDelegationRequest(
+                targetAgent: .subAgent(index: 1),
+                roleSlug: "explorer",
+                objective: "Task 1"
+            )
         )
         env.tracker.recordDelegationStarted(
             sessionID: authority.sessionID,
-            request: SubagentDelegationRequest(targetAgent: .subAgent(index: 2), roleSlug: "reviewer", objective: "Task 2")
+            request: SubagentDelegationRequest(
+                targetAgent: .subAgent(index: 2),
+                roleSlug: "reviewer",
+                objective: "Task 2"
+            )
         )
 
         await orchestrator.stopAgent(sessionID: authority.sessionID, actorTag: .subAgent(index: 1))
@@ -75,8 +83,9 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: .subAgent(index: 2)) == .working)
     }
 
-    @Test("SessionWorkspaceSnapshot сохраняет порядок субагентов, Pin, порядок фолбэков и явный пустой массив []")
-    func workspaceSnapshotPersistsGridAndExplicitEmptyChains() async throws {
+    @Test
+    func `SessionWorkspaceSnapshot сохраняет порядок субагентов, Pin, порядок фолбэков и явный пустой массив []`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -84,7 +93,8 @@ struct PipelineRuntimeCascadeStopTests {
         let firstModelID = UUID()
         let secondModelID = UUID()
 
-        var manifest = try #require(try await env.kernel.catalogService.sessionStore.loadManifest(sessionID: authority.sessionID))
+        var manifest = try #require(try await env.kernel.catalogService.sessionStore
+            .loadManifest(sessionID: authority.sessionID))
         manifest.workspaceSnapshot = SessionWorkspaceSnapshot(
             selectedAgentCode: AgentActorTag.mainAgent.code,
             agentListSnapshot: SessionTileListSnapshot(
@@ -100,17 +110,23 @@ struct PipelineRuntimeCascadeStopTests {
         )
         try await env.kernel.catalogService.sessionStore.saveManifest(manifest)
 
-        let reloaded = try #require(try await env.kernel.catalogService.sessionStore.loadManifest(sessionID: authority.sessionID))
+        let reloaded = try #require(try await env.kernel.catalogService.sessionStore
+            .loadManifest(sessionID: authority.sessionID))
         let snapshot = try #require(reloaded.workspaceSnapshot)
 
         #expect(snapshot.agentListSnapshot?.orderedTileIDs == ["SA-3", "SA-1", "SA-2", "SA-4"])
         #expect(snapshot.agentListSnapshot?.pinnedTileIDs == ["SA-3", "SA-1"])
-        #expect(snapshot.moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue] == [secondModelID, firstModelID])
-        #expect(snapshot.moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.decision.rawValue] == [])
+        #expect(snapshot
+            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue] == [
+                secondModelID,
+                firstModelID
+            ])
+        #expect(snapshot
+            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.decision.rawValue] == [])
     }
 
-    @Test("SystemHarness промпты [MA] содержат явную директиву делегирования [SA-4] browser в Loop и Graph")
-    func systemHarnessPromptsIncludeBrowserSubagentDelegation() {
+    @Test
+    func `SystemHarness промпты [MA] содержат явную директиву делегирования [SA-4] browser в Loop и Graph`() {
         let provider = DefaultSystemHarnessProvider.shared
         let loopWorkflow = provider.workflowInstructions(for: .loop, module: .thinking, actorTag: .mainAgent)
         let graphWorkflow = provider.workflowInstructions(for: .graph, module: .thinking, actorTag: .mainAgent)
@@ -124,8 +140,8 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(provider.resolveSubagent(by: "browser")?.actorTag == AgentActorTag.subAgent(index: 4))
     }
 
-    @Test("OpenAIToolWireCodec разделяет параллельные Gemini SSE tool_calls без index или с одинаковым index 0")
-    func openAIStreamDecoderSeparatesParallelToolCallsWithCollidingIndices() {
+    @Test
+    func `OpenAIToolWireCodec разделяет параллельные Gemini SSE tool_calls без index или с одинаковым index 0`() {
         var decoder = OpenAIToolWireCodec.StreamAccumulator()
         let firstChunk: [String: Any] = [
             "choices": [[
@@ -174,7 +190,9 @@ struct PipelineRuntimeCascadeStopTests {
 
         let events = decoder.flushFinishedToolCalls()
         let calls = events.compactMap { event -> AgentToolCall? in
-            if case let .toolCall(call) = event { return call }
+            if case let .toolCall(call) = event {
+                return call
+            }
             return nil
         }
 
@@ -187,8 +205,8 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(calls[2].toolName == "consult_decision")
     }
 
-    @Test("URLSessionLLMStreamingClient задаёт явный fail-fast таймаут 30s и поддерживает кастомный таймаут")
-    func streamingClientAppliesFailFastRequestTimeout() throws {
+    @Test
+    func `URLSessionLLMStreamingClient задаёт явный fail-fast таймаут 30s и поддерживает кастомный таймаут`() throws {
         let model = LLMModelDescriptor(
             title: "Gemini Flash",
             provider: "Google Gemini",
@@ -219,9 +237,11 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(customURLRequest.timeoutInterval == 18)
     }
 
-    @Test("formatSubagentFailureDiagnostic помечает провайдерские 503/timeout ошибки и не искажает обычные ошибки")
-    func subagentFailureDiagnosticTagsProviderOutagesOnly() {
-        let browserSpec = DefaultSystemHarnessProvider.shared.declaredSquadSpecs.first { $0.roleSlug == "browser" }!
+    @Test
+    func `formatSubagentFailureDiagnostic помечает провайдерские 503/timeout ошибки и не искажает обычные ошибки`(
+    ) throws {
+        let browserSpec = try #require(DefaultSystemHarnessProvider.shared.declaredSquadSpecs
+            .first { $0.roleSlug == "browser" })
         let timeoutMsg = "LLM request failed for model \"Gemma 4\": Error Domain=NSURLErrorDomain Code=-1001"
         let annotated = SubagentOrchestrationService.formatSubagentFailureDiagnostic(
             roleSpec: browserSpec,
@@ -238,20 +258,33 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(unchanged == regularError)
     }
 
-    @Test("loadUnifiedGroupConversationHistory исключает внутренние делегирующие промпты субагентов из общей ленты")
-    func unifiedGroupHistoryExcludesSubagentUserPrompts() async throws {
+    @Test
+    func `loadUnifiedGroupConversationHistory исключает внутренние делегирующие промпты субагентов из общей ленты`(
+    ) async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("af-group-history-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
-        let sessionStore = JSONLSessionEventStore(sessionsRootURL: tempRoot.appendingPathComponent("sessions", isDirectory: true))
-        let projectStore = ProjectConfigStore(projectsRootURL: tempRoot.appendingPathComponent("projects", isDirectory: true))
+        let sessionStore = JSONLSessionEventStore(sessionsRootURL: tempRoot.appendingPathComponent(
+            "sessions",
+            isDirectory: true
+        ))
+        let projectStore = ProjectConfigStore(projectsRootURL: tempRoot.appendingPathComponent(
+            "projects",
+            isDirectory: true
+        ))
         let catalog = SessionCatalogService(
             projectConfigStore: projectStore,
             sessionStore: sessionStore,
-            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: tempRoot.appendingPathComponent("scratch", isDirectory: true)),
-            snapshotService: WorkspaceSnapshotService(worktreesRootURL: tempRoot.appendingPathComponent("worktrees", isDirectory: true))
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: tempRoot.appendingPathComponent(
+                "scratch",
+                isDirectory: true
+            )),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: tempRoot.appendingPathComponent(
+                "worktrees",
+                isDirectory: true
+            ))
         )
 
         let sessionID = UUID()

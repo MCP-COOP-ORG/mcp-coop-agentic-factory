@@ -16,17 +16,18 @@ struct HardenedBrowserSandboxTests {
         static let tempPrefix = "afkit-browser-tests-"
         static let pngMagicPrefix = Data([0x89, 0x50, 0x4E, 0x47])
         static let executeBitMask = 0o111
-        static let devPort: UInt16 = 3_000
-        static let otherPort: UInt16 = 8_080
-        static let proxyPort: UInt16 = 58_888
+        static let devPort: UInt16 = 3000
+        static let otherPort: UInt16 = 8080
+        static let proxyPort: UInt16 = 58888
         static let loopbackHost = "127.0.0.1"
         static let proxyToken = "browser-proxy-token"
     }
 
     // MARK: - Ephemeral WebView & Blocked Schemes
 
-    @Test("HardenedWebViewSessionController enforces non-persistent store, disables inspector/popups, and blocks dangerous schemes")
-    func hardenedConfigurationAndSchemeBlocks() async throws {
+    @Test
+    func `HardenedWebViewSessionController enforces non-persistent store, disables inspector/popups, and blocks dangerous schemes`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -38,13 +39,13 @@ struct HardenedBrowserSandboxTests {
         #expect(!controller.webView.isInspectable)
         #expect(!controller.webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically)
 
-        let blockedURLs = [
+        let blockedURLs = try [
             URL(fileURLWithPath: "/etc/passwd"),
-            URL(string: "javascript:alert(1)")!,
-            URL(string: "data:text/html,<h1>x</h1>")!,
-            URL(string: "ssh://git@github.com/org/repo")!,
-            URL(string: "vscode://file/Users/dev/project")!,
-            URL(string: "mailto:ops@example.com")!
+            #require(URL(string: "javascript:alert(1)")),
+            #require(URL(string: "data:text/html,<h1>x</h1>")),
+            #require(URL(string: "ssh://git@github.com/org/repo")),
+            #require(URL(string: "vscode://file/Users/dev/project")),
+            #require(URL(string: "mailto:ops@example.com"))
         ]
         for target in blockedURLs {
             await #expect(throws: BrowserSandboxError.self) {
@@ -56,8 +57,9 @@ struct HardenedBrowserSandboxTests {
 
     // MARK: - Split-Horizon Network Policy & Human Handoff Detection
 
-    @Test("BrowserSplitHorizonPolicy compiles WKContentRuleList, enforces fail-closed proxy/SSRF horizon, and detects handoffs")
-    func splitHorizonRulesProxySSRFAndHandoff() async throws {
+    @Test
+    func `BrowserSplitHorizonPolicy compiles WKContentRuleList, enforces fail-closed proxy/SSRF horizon, and detects handoffs`(
+    ) async throws {
         let externalList = try await BrowserSplitHorizonPolicy.compileContentRuleList(for: .externalWeb)
         let localList = try await BrowserSplitHorizonPolicy.compileContentRuleList(
             for: .localDevPreview(port: Fixtures.devPort)
@@ -88,8 +90,8 @@ struct HardenedBrowserSandboxTests {
         #expect(dataStore.proxyConfigurations.isEmpty)
 
         // ExternalWeb: allows public HTTPS, blocks loopback / RFC1918 / link-local metadata
-        if case .failure(let error) = BrowserSplitHorizonPolicy.validateNavigationURL(
-            URL(string: "https://docs.swift.org/swift-book/")!,
+        if case let .failure(error) = try BrowserSplitHorizonPolicy.validateNavigationURL(
+            #require(URL(string: "https://docs.swift.org/swift-book/")),
             horizonMode: .externalWeb
         ) {
             Issue.record("Unexpected external HTTPS block: \(error)")
@@ -101,8 +103,8 @@ struct HardenedBrowserSandboxTests {
             "http://192.168.1.1/",
             "http://169.254.169.254/latest/meta-data"
         ] {
-            let verdict = BrowserSplitHorizonPolicy.validateNavigationURL(
-                URL(string: privateTarget)!,
+            let verdict = try BrowserSplitHorizonPolicy.validateNavigationURL(
+                #require(URL(string: privateTarget)),
                 horizonMode: .externalWeb
             )
             if case .success = verdict {
@@ -111,8 +113,8 @@ struct HardenedBrowserSandboxTests {
         }
 
         // LocalDevPreview(port: 3000): allows only port 3000 on localhost/loopback, blocks other ports & external domains
-        if case .failure(let error) = BrowserSplitHorizonPolicy.validateNavigationURL(
-            URL(string: "http://127.0.0.1:\(Fixtures.devPort)/health")!,
+        if case let .failure(error) = try BrowserSplitHorizonPolicy.validateNavigationURL(
+            #require(URL(string: "http://127.0.0.1:\(Fixtures.devPort)/health")),
             horizonMode: .localDevPreview(port: Fixtures.devPort)
         ) {
             Issue.record("Expected localDevPreview allow on port 3000: \(error)")
@@ -121,8 +123,8 @@ struct HardenedBrowserSandboxTests {
             "http://127.0.0.1:\(Fixtures.otherPort)/",
             "https://example.com/"
         ] {
-            let verdict = BrowserSplitHorizonPolicy.validateNavigationURL(
-                URL(string: forbiddenInPreview)!,
+            let verdict = try BrowserSplitHorizonPolicy.validateNavigationURL(
+                #require(URL(string: forbiddenInPreview)),
                 horizonMode: .localDevPreview(port: Fixtures.devPort)
             )
             if case .success = verdict {
@@ -131,22 +133,22 @@ struct HardenedBrowserSandboxTests {
         }
 
         // Human Handoff detectors
-        let captchaHandoff = BrowserSplitHorizonPolicy.detectHumanHandoff(
-            url: URL(string: "https://challenges.cloudflare.com/turnstile")!,
+        let captchaHandoff = try BrowserSplitHorizonPolicy.detectHumanHandoff(
+            url: #require(URL(string: "https://challenges.cloudflare.com/turnstile")),
             pageTitle: "Just a moment...",
             visibleTextSnippet: "Verify you are human"
         )
         #expect(captchaHandoff?.reason == .botDetectionOrCaptcha)
 
-        let paymentHandoff = BrowserSplitHorizonPolicy.detectHumanHandoff(
-            url: URL(string: "https://checkout.stripe.com/pay/cs_test")!,
+        let paymentHandoff = try BrowserSplitHorizonPolicy.detectHumanHandoff(
+            url: #require(URL(string: "https://checkout.stripe.com/pay/cs_test")),
             pageTitle: "Checkout",
             visibleTextSnippet: "Pay now"
         )
         #expect(paymentHandoff?.reason == .sensitiveFinancialOrPayment)
 
-        let ssoHandoff = BrowserSplitHorizonPolicy.detectHumanHandoff(
-            url: URL(string: "https://portal.example.com/sign-in")!,
+        let ssoHandoff = try BrowserSplitHorizonPolicy.detectHumanHandoff(
+            url: #require(URL(string: "https://portal.example.com/sign-in")),
             pageTitle: "Sign In",
             visibleTextSnippet: "Enter your password or two-factor code"
         )
@@ -155,8 +157,9 @@ struct HardenedBrowserSandboxTests {
 
     // MARK: - Isolated WKContentWorld, DOM Sanitization & [ref=N] Actions
 
-    @Test("IsolatedDOMSnapshotBridge isolates page JS, strips hidden prompt-injection traps, and executes [ref=N] actions")
-    func isolatedWorldDOMSanitizationAndRefActions() async throws {
+    @Test
+    func `IsolatedDOMSnapshotBridge isolates page JS, strips hidden prompt-injection traps, and executes [ref=N] actions`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -188,7 +191,7 @@ struct HardenedBrowserSandboxTests {
 
         let snapshot = try await controller.loadHTMLString(
             syntheticHTML,
-            baseURL: URL(string: "https://docs.example.org/guide")!
+            baseURL: #require(URL(string: "https://docs.example.org/guide"))
         )
 
         #expect(snapshot.visibleTextExcerpt.contains("Documentation Header"))
@@ -204,7 +207,8 @@ struct HardenedBrowserSandboxTests {
         // Envelope breakout tags inside untrusted content must be neutralized
         let envelope = snapshot.formattedUntrustedEnvelope()
         let closeOccurrences = envelope.components(separatedBy: BrowserEnvelopeSyntaxTokens.untrustedCloseTag).count - 1
-        let factsOpenOccurrences = envelope.components(separatedBy: BrowserEnvelopeSyntaxTokens.hostFactsOpenTag).count - 1
+        let factsOpenOccurrences = envelope.components(separatedBy: BrowserEnvelopeSyntaxTokens.hostFactsOpenTag)
+            .count - 1
         #expect(closeOccurrences == 1)
         #expect(factsOpenOccurrences == 0)
 
@@ -228,8 +232,9 @@ struct HardenedBrowserSandboxTests {
 
     // MARK: - Quarantined Screenshots, Downloads, Uploads & BrowserSessionRegistry
 
-    @Test("Screenshots, QuarantinedWebDownloadHandler, staged uploads, and BrowserSessionRegistry enforce 0o600 & proxy ports")
-    func quarantinedArtifactsUploadsAndRegistry() async throws {
+    @Test
+    func `Screenshots, QuarantinedWebDownloadHandler, staged uploads, and BrowserSessionRegistry enforce 0o600 & proxy ports`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -254,15 +259,15 @@ struct HardenedBrowserSandboxTests {
         var quarantinedItems: [AgentArtifactItem] = []
         let handler = QuarantinedWebDownloadHandler(
             sessionID: sessionID,
-            maxDownloadBytes: 1_024,
+            maxDownloadBytes: 1024,
             artifactStore: store,
             stagingDirectoryURL: rootURL.appendingPathComponent("dl-staging", isDirectory: true),
             redirectValidator: { .success($0) },
             onArtifactQuarantined: { quarantinedItems.append($0) }
         )
 
-        #expect(handler.prepareStagingDestination(expectedContentLength: 2_048, suggestedFilename: "huge.bin") == nil)
-        #expect(handler.lastRecordedError == .downloadExceedsSizeLimit(2_048))
+        #expect(handler.prepareStagingDestination(expectedContentLength: 2048, suggestedFilename: "huge.bin") == nil)
+        #expect(handler.lastRecordedError == .downloadExceedsSizeLimit(2048))
 
         let validStagingURL = try #require(
             handler.prepareStagingDestination(expectedContentLength: 32, suggestedFilename: "report.sh")
@@ -281,7 +286,7 @@ struct HardenedBrowserSandboxTests {
         let sneakyStagingURL = try #require(
             handler.prepareStagingDestination(expectedContentLength: -1, suggestedFilename: "sneaky.bin")
         )
-        try Data(repeating: 0xAA, count: 2_048).write(to: sneakyStagingURL)
+        try Data(repeating: 0xAA, count: 2048).write(to: sneakyStagingURL)
         if case .success = handler.finalizeStagedDownload(at: sneakyStagingURL, suggestedFilename: "sneaky.bin") {
             Issue.record("Expected oversized staged file rejection")
         }
@@ -327,10 +332,11 @@ struct HardenedBrowserSandboxTests {
         #expect(registry.session(for: sessionID) == nil)
     }
 
-    @Test("HardenedWebViewSessionController пре-авторизует внешний домен и возвращает blockedHorizonOrigin при отказе")
+    @Test
     @MainActor
-    func externalNavigationDeniedByDomainAuthorizerThrowsBlockedHorizonOrigin() async throws {
-        let endpoint = SandboxEgressProxyEndpoint(host: "127.0.0.1", port: 59_123, authToken: "test-token")
+    func `HardenedWebViewSessionController пре-авторизует внешний домен и возвращает blockedHorizonOrigin при отказе`(
+    ) async throws {
+        let endpoint = SandboxEgressProxyEndpoint(host: "127.0.0.1", port: 59123, authToken: "test-token")
         let controller = HardenedWebViewSessionController(
             sessionID: UUID(),
             initialHorizonMode: .externalWeb,
@@ -362,20 +368,46 @@ struct HardenedBrowserSandboxTests {
 private actor MockEgressProxyService: SandboxEgressProxying {
     private let endpoint = SandboxEgressProxyEndpoint(
         host: "127.0.0.1",
-        port: 58_888,
+        port: 58888,
         authToken: "browser-proxy-token"
     )
     private var ports = Set<UInt16>()
     private var domains = Set<String>()
 
-    func currentPorts() -> Set<UInt16> { ports }
-    func start() async throws -> SandboxEgressProxyEndpoint { endpoint }
-    func stop() async { ports.removeAll() }
-    func currentEndpoint() async -> SandboxEgressProxyEndpoint? { endpoint }
+    func currentPorts() -> Set<UInt16> {
+        ports
+    }
+
+    func start() async throws -> SandboxEgressProxyEndpoint {
+        endpoint
+    }
+
+    func stop() async {
+        ports.removeAll()
+    }
+
+    func currentEndpoint() async -> SandboxEgressProxyEndpoint? {
+        endpoint
+    }
+
     func setDomainAuthorizationHandler(_ handler: SandboxDomainAuthorizationHandler?) async {}
-    func allowDomainForSession(_ domain: String) async { domains.insert(domain) }
-    func clearAllowedSessionDomains() async { domains.removeAll() }
-    func allowedSessionDomains() async -> Set<String> { domains }
-    func updateAllowedLoopbackPorts(_ updatedPorts: Set<UInt16>) async { ports = updatedPorts }
-    func authorizeDomain(_ domain: String, port: UInt16) async -> Bool { domains.contains(domain) }
+    func allowDomainForSession(_ domain: String) async {
+        domains.insert(domain)
+    }
+
+    func clearAllowedSessionDomains() async {
+        domains.removeAll()
+    }
+
+    func allowedSessionDomains() async -> Set<String> {
+        domains
+    }
+
+    func updateAllowedLoopbackPorts(_ updatedPorts: Set<UInt16>) async {
+        ports = updatedPorts
+    }
+
+    func authorizeDomain(_ domain: String, port: UInt16) async -> Bool {
+        domains.contains(domain)
+    }
 }

@@ -128,18 +128,36 @@ package extension AppStrings {
     static func actorRoleTitle(_ tag: AgentActorTag, manager: LanguageManager? = nil) -> String {
         switch tag {
         case .mainAgent:
-            return tr(SubagentSandboxTokens.actorMainTitleKey, default: SubagentSandboxTokens.actorMainTitleDefault, manager: manager)
-        case .subAgent(let index):
-            return trFormat(SubagentSandboxTokens.actorWorkerTitleKey, default: SubagentSandboxTokens.actorWorkerTitleDefault, manager: manager, index)
+            tr(
+                SubagentSandboxTokens.actorMainTitleKey,
+                default: SubagentSandboxTokens.actorMainTitleDefault,
+                manager: manager
+            )
+        case let .subAgent(index):
+            trFormat(
+                SubagentSandboxTokens.actorWorkerTitleKey,
+                default: SubagentSandboxTokens.actorWorkerTitleDefault,
+                manager: manager,
+                index
+            )
         }
     }
 
     static func actorRoleDescription(_ tag: AgentActorTag, manager: LanguageManager? = nil) -> String {
         switch tag {
         case .mainAgent:
-            return tr(SubagentSandboxTokens.actorMainDescKey, default: SubagentSandboxTokens.actorMainDescDefault, manager: manager)
-        case .subAgent(let index):
-            return trFormat(SubagentSandboxTokens.actorWorkerDescKey, default: SubagentSandboxTokens.actorWorkerDescDefault, manager: manager, index)
+            tr(
+                SubagentSandboxTokens.actorMainDescKey,
+                default: SubagentSandboxTokens.actorMainDescDefault,
+                manager: manager
+            )
+        case let .subAgent(index):
+            trFormat(
+                SubagentSandboxTokens.actorWorkerDescKey,
+                default: SubagentSandboxTokens.actorWorkerDescDefault,
+                manager: manager,
+                index
+            )
         }
     }
 
@@ -148,26 +166,58 @@ package extension AppStrings {
     static func subagentStateTitle(_ state: SubagentLifecycleState, manager: LanguageManager? = nil) -> String {
         switch state {
         case .sleeping:
-            return tr(SubagentSandboxTokens.stateSleepingTitleKey, default: SubagentSandboxTokens.stateSleepingTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateSleepingTitleKey,
+                default: SubagentSandboxTokens.stateSleepingTitleDefault,
+                manager: manager
+            )
         case .working:
-            return tr(SubagentSandboxTokens.stateWorkingTitleKey, default: SubagentSandboxTokens.stateWorkingTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateWorkingTitleKey,
+                default: SubagentSandboxTokens.stateWorkingTitleDefault,
+                manager: manager
+            )
         case .standby:
-            return tr(SubagentSandboxTokens.stateStandbyTitleKey, default: SubagentSandboxTokens.stateStandbyTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateStandbyTitleKey,
+                default: SubagentSandboxTokens.stateStandbyTitleDefault,
+                manager: manager
+            )
         case .stopped:
-            return tr(SubagentSandboxTokens.stateStoppedTitleKey, default: SubagentSandboxTokens.stateStoppedTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateStoppedTitleKey,
+                default: SubagentSandboxTokens.stateStoppedTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func subagentStateDescription(_ state: SubagentLifecycleState, manager: LanguageManager? = nil) -> String {
         switch state {
         case .sleeping:
-            return tr(SubagentSandboxTokens.stateSleepingDescKey, default: SubagentSandboxTokens.stateSleepingDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateSleepingDescKey,
+                default: SubagentSandboxTokens.stateSleepingDescDefault,
+                manager: manager
+            )
         case .working:
-            return tr(SubagentSandboxTokens.stateWorkingDescKey, default: SubagentSandboxTokens.stateWorkingDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateWorkingDescKey,
+                default: SubagentSandboxTokens.stateWorkingDescDefault,
+                manager: manager
+            )
         case .standby:
-            return tr(SubagentSandboxTokens.stateStandbyDescKey, default: SubagentSandboxTokens.stateStandbyDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateStandbyDescKey,
+                default: SubagentSandboxTokens.stateStandbyDescDefault,
+                manager: manager
+            )
         case .stopped:
-            return tr(SubagentSandboxTokens.stateStoppedDescKey, default: SubagentSandboxTokens.stateStoppedDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.stateStoppedDescKey,
+                default: SubagentSandboxTokens.stateStoppedDescDefault,
+                manager: manager
+            )
         }
     }
 
@@ -176,49 +226,97 @@ package extension AppStrings {
     static func sandboxTierTitle(_ tier: SandboxExecutionTier, manager: LanguageManager? = nil) -> String {
         switch tier {
         case .seatbeltProcess:
-            return tr(SubagentSandboxTokens.tierSeatbeltTitleKey, default: SubagentSandboxTokens.tierSeatbeltTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.tierSeatbeltTitleKey,
+                default: SubagentSandboxTokens.tierSeatbeltTitleDefault,
+                manager: manager
+            )
         case .microVMContainer:
-            return tr(SubagentSandboxTokens.tierMicroVMTitleKey, default: SubagentSandboxTokens.tierMicroVMTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.tierMicroVMTitleKey,
+                default: SubagentSandboxTokens.tierMicroVMTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func sandboxTierBadge(_ tier: SandboxExecutionTier, manager: LanguageManager? = nil) -> String {
         switch tier {
         case .seatbeltProcess:
-            return tr(SubagentSandboxTokens.tierSeatbeltBadgeKey, default: SubagentSandboxTokens.tierSeatbeltBadgeDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.tierSeatbeltBadgeKey,
+                default: SubagentSandboxTokens.tierSeatbeltBadgeDefault,
+                manager: manager
+            )
         case .microVMContainer:
-            return tr(SubagentSandboxTokens.tierMicroVMBadgeKey, default: SubagentSandboxTokens.tierMicroVMBadgeDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.tierMicroVMBadgeKey,
+                default: SubagentSandboxTokens.tierMicroVMBadgeDefault,
+                manager: manager
+            )
         }
     }
 
     static func sandboxTierDescription(_ tier: SandboxExecutionTier, manager: LanguageManager? = nil) -> String {
         switch tier {
         case .seatbeltProcess:
-            return tr(SubagentSandboxTokens.tierSeatbeltDescKey, default: SubagentSandboxTokens.tierSeatbeltDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.tierSeatbeltDescKey,
+                default: SubagentSandboxTokens.tierSeatbeltDescDefault,
+                manager: manager
+            )
         case .microVMContainer:
-            return tr(SubagentSandboxTokens.tierMicroVMDescKey, default: SubagentSandboxTokens.tierMicroVMDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.tierMicroVMDescKey,
+                default: SubagentSandboxTokens.tierMicroVMDescDefault,
+                manager: manager
+            )
         }
     }
 
     static func sandboxRoutingTitle(_ policy: SandboxRoutingPolicy, manager: LanguageManager? = nil) -> String {
         switch policy {
         case .autoHybrid:
-            return tr(SubagentSandboxTokens.routingAutoTitleKey, default: SubagentSandboxTokens.routingAutoTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.routingAutoTitleKey,
+                default: SubagentSandboxTokens.routingAutoTitleDefault,
+                manager: manager
+            )
         case .seatbeltOnly:
-            return tr(SubagentSandboxTokens.routingSeatbeltTitleKey, default: SubagentSandboxTokens.routingSeatbeltTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.routingSeatbeltTitleKey,
+                default: SubagentSandboxTokens.routingSeatbeltTitleDefault,
+                manager: manager
+            )
         case .preferMicroVM:
-            return tr(SubagentSandboxTokens.routingMicroVMTitleKey, default: SubagentSandboxTokens.routingMicroVMTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.routingMicroVMTitleKey,
+                default: SubagentSandboxTokens.routingMicroVMTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func sandboxRoutingDescription(_ policy: SandboxRoutingPolicy, manager: LanguageManager? = nil) -> String {
         switch policy {
         case .autoHybrid:
-            return tr(SubagentSandboxTokens.routingAutoDescKey, default: SubagentSandboxTokens.routingAutoDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.routingAutoDescKey,
+                default: SubagentSandboxTokens.routingAutoDescDefault,
+                manager: manager
+            )
         case .seatbeltOnly:
-            return tr(SubagentSandboxTokens.routingSeatbeltDescKey, default: SubagentSandboxTokens.routingSeatbeltDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.routingSeatbeltDescKey,
+                default: SubagentSandboxTokens.routingSeatbeltDescDefault,
+                manager: manager
+            )
         case .preferMicroVM:
-            return tr(SubagentSandboxTokens.routingMicroVMDescKey, default: SubagentSandboxTokens.routingMicroVMDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.routingMicroVMDescKey,
+                default: SubagentSandboxTokens.routingMicroVMDescDefault,
+                manager: manager
+            )
         }
     }
 
@@ -227,39 +325,87 @@ package extension AppStrings {
     static func permissionModeBadge(_ mode: AgentLocalPermissionMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .requestReview:
-            return tr(SubagentSandboxTokens.permBadgeReviewKey, default: SubagentSandboxTokens.permBadgeReviewDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permBadgeReviewKey,
+                default: SubagentSandboxTokens.permBadgeReviewDefault,
+                manager: manager
+            )
         case .defaultMode:
-            return tr(SubagentSandboxTokens.permBadgeDefaultKey, default: SubagentSandboxTokens.permBadgeDefaultDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permBadgeDefaultKey,
+                default: SubagentSandboxTokens.permBadgeDefaultDefault,
+                manager: manager
+            )
         case .autoApprove:
-            return tr(SubagentSandboxTokens.permBadgeAutoKey, default: SubagentSandboxTokens.permBadgeAutoDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permBadgeAutoKey,
+                default: SubagentSandboxTokens.permBadgeAutoDefault,
+                manager: manager
+            )
         case .turbo:
-            return tr(SubagentSandboxTokens.permBadgeTurboKey, default: SubagentSandboxTokens.permBadgeTurboDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permBadgeTurboKey,
+                default: SubagentSandboxTokens.permBadgeTurboDefault,
+                manager: manager
+            )
         }
     }
 
     static func permissionModeTitle(_ mode: AgentLocalPermissionMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .requestReview:
-            return tr(SubagentSandboxTokens.permTitleReviewKey, default: SubagentSandboxTokens.permTitleReviewDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permTitleReviewKey,
+                default: SubagentSandboxTokens.permTitleReviewDefault,
+                manager: manager
+            )
         case .defaultMode:
-            return tr(SubagentSandboxTokens.permTitleDefaultKey, default: SubagentSandboxTokens.permTitleDefaultDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permTitleDefaultKey,
+                default: SubagentSandboxTokens.permTitleDefaultDefault,
+                manager: manager
+            )
         case .autoApprove:
-            return tr(SubagentSandboxTokens.permTitleAutoKey, default: SubagentSandboxTokens.permTitleAutoDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permTitleAutoKey,
+                default: SubagentSandboxTokens.permTitleAutoDefault,
+                manager: manager
+            )
         case .turbo:
-            return tr(SubagentSandboxTokens.permTitleTurboKey, default: SubagentSandboxTokens.permTitleTurboDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permTitleTurboKey,
+                default: SubagentSandboxTokens.permTitleTurboDefault,
+                manager: manager
+            )
         }
     }
 
     static func permissionModeDescription(_ mode: AgentLocalPermissionMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .requestReview:
-            return tr(SubagentSandboxTokens.permDescReviewKey, default: SubagentSandboxTokens.permDescReviewDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permDescReviewKey,
+                default: SubagentSandboxTokens.permDescReviewDefault,
+                manager: manager
+            )
         case .defaultMode:
-            return tr(SubagentSandboxTokens.permDescDefaultKey, default: SubagentSandboxTokens.permDescDefaultDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permDescDefaultKey,
+                default: SubagentSandboxTokens.permDescDefaultDefault,
+                manager: manager
+            )
         case .autoApprove:
-            return tr(SubagentSandboxTokens.permDescAutoKey, default: SubagentSandboxTokens.permDescAutoDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permDescAutoKey,
+                default: SubagentSandboxTokens.permDescAutoDefault,
+                manager: manager
+            )
         case .turbo:
-            return tr(SubagentSandboxTokens.permDescTurboKey, default: SubagentSandboxTokens.permDescTurboDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.permDescTurboKey,
+                default: SubagentSandboxTokens.permDescTurboDefault,
+                manager: manager
+            )
         }
     }
 
@@ -268,44 +414,97 @@ package extension AppStrings {
     static func browserHorizonBadge(_ mode: BrowserNetworkHorizonMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .externalWeb:
-            return tr(SubagentSandboxTokens.horizonExternalBadgeKey, default: SubagentSandboxTokens.horizonExternalBadgeDefault, manager: manager)
-        case .localDevPreview(let port):
-            return trFormat(SubagentSandboxTokens.horizonLocalBadgeFormatKey, default: SubagentSandboxTokens.horizonLocalBadgeFormatDefault, manager: manager, Int(port))
+            tr(
+                SubagentSandboxTokens.horizonExternalBadgeKey,
+                default: SubagentSandboxTokens.horizonExternalBadgeDefault,
+                manager: manager
+            )
+        case let .localDevPreview(port):
+            trFormat(
+                SubagentSandboxTokens.horizonLocalBadgeFormatKey,
+                default: SubagentSandboxTokens.horizonLocalBadgeFormatDefault,
+                manager: manager,
+                Int(port)
+            )
         }
     }
 
-    static func browserHorizonDescription(_ mode: BrowserNetworkHorizonMode, manager: LanguageManager? = nil) -> String {
+    static func browserHorizonDescription(_ mode: BrowserNetworkHorizonMode,
+                                          manager: LanguageManager? = nil) -> String {
         switch mode {
         case .externalWeb:
-            return tr(SubagentSandboxTokens.horizonExternalDescKey, default: SubagentSandboxTokens.horizonExternalDescDefault, manager: manager)
-        case .localDevPreview(let port):
-            return trFormat(SubagentSandboxTokens.horizonLocalDescFormatKey, default: SubagentSandboxTokens.horizonLocalDescFormatDefault, manager: manager, Int(port))
+            tr(
+                SubagentSandboxTokens.horizonExternalDescKey,
+                default: SubagentSandboxTokens.horizonExternalDescDefault,
+                manager: manager
+            )
+        case let .localDevPreview(port):
+            trFormat(
+                SubagentSandboxTokens.horizonLocalDescFormatKey,
+                default: SubagentSandboxTokens.horizonLocalDescFormatDefault,
+                manager: manager,
+                Int(port)
+            )
         }
     }
 
-    static func browserHandoffReasonTitle(_ reason: BrowserHumanHandoffReason, manager: LanguageManager? = nil) -> String {
+    static func browserHandoffReasonTitle(_ reason: BrowserHumanHandoffReason,
+                                          manager: LanguageManager? = nil) -> String {
         switch reason {
         case .botDetectionOrCaptcha:
-            return tr(SubagentSandboxTokens.handoffBotTitleKey, default: SubagentSandboxTokens.handoffBotTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffBotTitleKey,
+                default: SubagentSandboxTokens.handoffBotTitleDefault,
+                manager: manager
+            )
         case .authenticationOrSSO:
-            return tr(SubagentSandboxTokens.handoffAuthTitleKey, default: SubagentSandboxTokens.handoffAuthTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffAuthTitleKey,
+                default: SubagentSandboxTokens.handoffAuthTitleDefault,
+                manager: manager
+            )
         case .sensitiveFinancialOrPayment:
-            return tr(SubagentSandboxTokens.handoffFinancialTitleKey, default: SubagentSandboxTokens.handoffFinancialTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffFinancialTitleKey,
+                default: SubagentSandboxTokens.handoffFinancialTitleDefault,
+                manager: manager
+            )
         case .explicitlyRequestedByAgent:
-            return tr(SubagentSandboxTokens.handoffAgentTitleKey, default: SubagentSandboxTokens.handoffAgentTitleDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffAgentTitleKey,
+                default: SubagentSandboxTokens.handoffAgentTitleDefault,
+                manager: manager
+            )
         }
     }
 
-    static func browserHandoffReasonDescription(_ reason: BrowserHumanHandoffReason, manager: LanguageManager? = nil) -> String {
+    static func browserHandoffReasonDescription(_ reason: BrowserHumanHandoffReason,
+                                                manager: LanguageManager? = nil) -> String {
         switch reason {
         case .botDetectionOrCaptcha:
-            return tr(SubagentSandboxTokens.handoffBotDescKey, default: SubagentSandboxTokens.handoffBotDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffBotDescKey,
+                default: SubagentSandboxTokens.handoffBotDescDefault,
+                manager: manager
+            )
         case .authenticationOrSSO:
-            return tr(SubagentSandboxTokens.handoffAuthDescKey, default: SubagentSandboxTokens.handoffAuthDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffAuthDescKey,
+                default: SubagentSandboxTokens.handoffAuthDescDefault,
+                manager: manager
+            )
         case .sensitiveFinancialOrPayment:
-            return tr(SubagentSandboxTokens.handoffFinancialDescKey, default: SubagentSandboxTokens.handoffFinancialDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffFinancialDescKey,
+                default: SubagentSandboxTokens.handoffFinancialDescDefault,
+                manager: manager
+            )
         case .explicitlyRequestedByAgent:
-            return tr(SubagentSandboxTokens.handoffAgentDescKey, default: SubagentSandboxTokens.handoffAgentDescDefault, manager: manager)
+            tr(
+                SubagentSandboxTokens.handoffAgentDescKey,
+                default: SubagentSandboxTokens.handoffAgentDescDefault,
+                manager: manager
+            )
         }
     }
 }

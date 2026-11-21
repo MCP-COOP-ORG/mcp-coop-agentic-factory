@@ -107,7 +107,10 @@ package struct DesignSystemGalleryView: View {
 
     private var paletteSection: some View {
         sectionContainer(title: AppStrings.DesignSystem.sectionPalette(manager: manager)) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Tokens.gridMinWidth), spacing: DSSpacing.sm)], spacing: DSSpacing.sm) {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: Tokens.gridMinWidth), spacing: DSSpacing.sm)],
+                spacing: DSSpacing.sm
+            ) {
                 paletteSwatch(name: "window", color: theme.surfaceWindow)
                 paletteSwatch(name: "content", color: theme.surfaceContent)
                 paletteSwatch(name: "elevated", color: theme.surfaceElevated)
@@ -369,9 +372,9 @@ package struct DesignSystemGalleryView: View {
         }
     }
 
-    private func sectionContainer<Content: View>(
+    private func sectionContainer(
         title: String,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
             Text(title)

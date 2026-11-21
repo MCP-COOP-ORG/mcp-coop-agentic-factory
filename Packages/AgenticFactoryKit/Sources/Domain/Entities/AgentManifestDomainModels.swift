@@ -25,17 +25,19 @@ package enum AgentHarnessCommandKind: String, Codable, Sendable, Equatable, Hash
     case browserAct = "browser_act"
     case browserScreenshot = "browser_screenshot"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Показывает, относится ли команда харнеса к изолированному браузерному контуру `[SA-4] Browser`.
     package var isBrowserCommand: Bool {
         switch self {
         case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
-            return true
+            true
         case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand,
              .delegateSubagent, .spawnSubagent, .bindSkill, .bindMCP,
              .queryContext, .proposeHarnessEdit:
-            return false
+            false
         }
     }
 }
@@ -100,6 +102,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
             }
         }
     }
+
     package var isCustomSystemPrompt: Bool
     package var capabilities: AgentCapabilityFlags
     package var boundSkills: [String]
@@ -175,14 +178,19 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         self.description = try container.decode(String.self, forKey: .description)
         self._systemPrompt = try container.decode(String.self, forKey: .systemPrompt)
         self.isCustomSystemPrompt = try container.decodeIfPresent(Bool.self, forKey: .isCustomSystemPrompt) ?? false
-        self.capabilities = try container.decodeIfPresent(AgentCapabilityFlags.self, forKey: .capabilities) ?? AgentCapabilityFlags()
+        self.capabilities = try container
+            .decodeIfPresent(AgentCapabilityFlags.self, forKey: .capabilities) ?? AgentCapabilityFlags()
         self.boundSkills = try container.decodeIfPresent([String].self, forKey: .boundSkills) ?? []
         self.boundRules = try container.decodeIfPresent([String].self, forKey: .boundRules) ?? []
         self.boundMCPServers = try container.decodeIfPresent([String].self, forKey: .boundMCPServers) ?? []
         self.boundHooks = try container.decodeIfPresent([String].self, forKey: .boundHooks) ?? []
         self.disabledHarnessIDs = try container.decodeIfPresent([String].self, forKey: .disabledHarnessIDs) ?? []
-        self.hasCustomHarnessDefaults = try container.decodeIfPresent(Bool.self, forKey: .hasCustomHarnessDefaults) ?? false
-        self.harnessCommands = try container.decodeIfPresent([AgentHarnessCommandDescriptor].self, forKey: .harnessCommands) ?? []
+        self.hasCustomHarnessDefaults = try container
+            .decodeIfPresent(Bool.self, forKey: .hasCustomHarnessDefaults) ?? false
+        self.harnessCommands = try container.decodeIfPresent(
+            [AgentHarnessCommandDescriptor].self,
+            forKey: .harnessCommands
+        ) ?? []
         self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date(timeIntervalSince1970: 0)
     }
 
@@ -233,7 +241,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         commandsHeader: String,
         builtInSlashHeader: String
     ) -> String {
-        var lines: [String] = [
+        var lines = [
             "\(name) \(Self.defaultVersionPrefix)\(version)\(Self.defaultHeaderDescriptionSeparator)\(description)"
         ]
 
@@ -242,7 +250,10 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
             lines.append("")
             lines.append(commandsHeader)
             for cmd in activeCommands {
-                lines.append("\(InfoTileSyntaxTokens.tooltipBulletPrefix)\(cmd.id)\(InfoTileSyntaxTokens.tagValueColon) \(cmd.summary)")
+                lines
+                    .append(
+                        "\(InfoTileSyntaxTokens.tooltipBulletPrefix)\(cmd.id)\(InfoTileSyntaxTokens.tagValueColon) \(cmd.summary)"
+                    )
             }
         }
 

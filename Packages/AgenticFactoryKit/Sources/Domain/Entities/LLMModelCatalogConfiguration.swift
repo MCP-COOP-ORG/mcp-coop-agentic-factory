@@ -63,7 +63,7 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
         if let customIDs = customConfiguredModelIDs(for: actorTag, module: module) {
             return customIDs
         }
-        if actorTag.isSubAgent && module == .execution {
+        if actorTag.isSubAgent, module == .execution {
             let mainCustomExec = customConfiguredModelIDs(for: .mainAgent, module: .execution) ?? []
             let hasDedicatedMainExecution = !mainCustomExec.isEmpty || hasProfileModels(for: .execution)
             if hasDedicatedMainExecution {
@@ -81,12 +81,14 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
     }
 
     /// Проверяет, включена ли конкретная модель в активную цепочку указанного агента и модуля.
-    package func isModelExplicitlyEnabled(_ modelID: UUID, for actorTag: AgentActorTag, module: AgentModelModuleKind) -> Bool {
+    package func isModelExplicitlyEnabled(_ modelID: UUID, for actorTag: AgentActorTag,
+                                          module: AgentModelModuleKind) -> Bool {
         explicitModelIDs(for: actorTag, module: module).contains(modelID)
     }
 
     /// Разрешает упорядоченную активную цепочку моделей для выполнения запроса.
-    package func resolvedActiveChain(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [LLMModelDescriptor] {
+    package func resolvedActiveChain(for actorTag: AgentActorTag,
+                                     module: AgentModelModuleKind) -> [LLMModelDescriptor] {
         let activeIDs = explicitModelIDs(for: actorTag, module: module)
         guard !activeIDs.isEmpty else {
             return []
@@ -96,7 +98,8 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
     }
 
     /// Определяет, должен ли отображаться бейдж `Default` для модели.
-    package func shouldDisplayDefaultBadge(for model: LLMModelDescriptor, inModule module: AgentModelModuleKind? = nil) -> Bool {
+    package func shouldDisplayDefaultBadge(for model: LLMModelDescriptor,
+                                           inModule module: AgentModelModuleKind? = nil) -> Bool {
         if let module {
             if module == .decision {
                 return false
@@ -107,7 +110,8 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
     }
 
     /// Сортирует модели для отображения во всплывающем окне когнитивного модуля.
-    package func sortedModelsForModulePopover(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [LLMModelDescriptor] {
+    package func sortedModelsForModulePopover(for actorTag: AgentActorTag,
+                                              module: AgentModelModuleKind) -> [LLMModelDescriptor] {
         let activeIDs = explicitModelIDs(for: actorTag, module: module)
         let activeIDSet = Set(activeIDs)
         let lookup = modelsByID
@@ -144,7 +148,7 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
             models.append(updatedDescriptor)
         }
 
-        if !models.isEmpty && !models.contains(where: \.isDefault) {
+        if !models.isEmpty, !models.contains(where: \.isDefault) {
             models[0].isDefault = true
         }
 
@@ -247,7 +251,7 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
             moduleChainsByAgent[agentCode] = updatedModules
         }
 
-        if !models.isEmpty && !models.contains(where: \.isDefault) {
+        if !models.isEmpty, !models.contains(where: \.isDefault) {
             models[0].isDefault = true
         }
     }

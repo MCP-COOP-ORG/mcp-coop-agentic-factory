@@ -24,15 +24,16 @@ struct MicroVMPoolAndBackendTests {
         static let rootfsURL = URL(string: "https://artifacts.invalid/rootfs.ext4")!
         static let pythonPath = "/usr/bin/python3"
         static let loopbackHost = "127.0.0.1"
-        static let testProxyPort: UInt16 = 54_321
+        static let testProxyPort: UInt16 = 54321
         static let testProxyToken = "microvm-proxy-token"
         static let customTerminationNotification = Notification.Name("coop.test.microvm.terminate")
     }
 
     // MARK: - MicroVMImageStore
 
-    @Test("MicroVMImageStore verifies SHA-256, enforces 0o700/0o600 permissions, rehydrates, and removes cleanly")
-    func imageStoreLifecycleAndIntegrity() async throws {
+    @Test
+    func `MicroVMImageStore verifies SHA-256, enforces 0o700/0o600 permissions, rehydrates, and removes cleanly`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -65,7 +66,8 @@ struct MicroVMPoolAndBackendTests {
         #expect(await store.currentStatus() == .notInstalled)
 
         let installed = try await store.installImage(descriptor: descriptor, onProgress: nil)
-        let expectedTotal = Int64(Fixtures.kernelBytes.count + Fixtures.initramfsBytes.count + Fixtures.rootfsBytes.count)
+        let expectedTotal = Int64(Fixtures.kernelBytes.count + Fixtures.initramfsBytes.count + Fixtures.rootfsBytes
+            .count)
         #expect(await store.currentStatus() == .ready(totalBytes: expectedTotal))
         #expect(installed.manifest.totalBytes == expectedTotal)
 
@@ -83,8 +85,9 @@ struct MicroVMPoolAndBackendTests {
         #expect(await rehydratedStore.installedImage() == nil)
     }
 
-    @Test("MicroVMImageStore rejects tampered SHA-256 payload and cleans staging without activating manifest")
-    func imageStoreRejectsDigestMismatch() async throws {
+    @Test
+    func `MicroVMImageStore rejects tampered SHA-256 payload and cleans staging without activating manifest`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -118,15 +121,16 @@ struct MicroVMPoolAndBackendTests {
 
     // MARK: - MicroVMGuestFrameCodec
 
-    @Test("MicroVMGuestFrameCodec encodes, decodes, and exchanges framed JSON over non-blocking socketpair")
-    func guestFrameCodecRoundTripOverSocketPair() async throws {
+    @Test
+    func `MicroVMGuestFrameCodec encodes, decodes, and exchanges framed JSON over non-blocking socketpair`(
+    ) async throws {
         let request = MicroVMGuestCommandRequest(
             executablePath: Fixtures.pythonPath,
             arguments: ["-c", "print('ok')"],
             workingDirectoryPath: "/mnt/workspace/sub",
             environment: [SandboxTokens.envKeyHTTPProxy: "http://127.0.0.1:8080"],
             stdinPayload: Data("in".utf8),
-            timeoutMilliseconds: 2_000
+            timeoutMilliseconds: 2000
         )
         let encodedReq = try MicroVMGuestFrameCodec.encodeFrame(request)
         let decodedReq = try MicroVMGuestFrameCodec.decodeFrame(MicroVMGuestCommandRequest.self, from: encodedReq)
@@ -177,7 +181,7 @@ struct MicroVMPoolAndBackendTests {
         let response = try MicroVMGuestFrameCodec.exchangeFrame(
             requestFrame: encodedReq,
             overFileDescriptor: hostFD,
-            timeoutMilliseconds: 2_000
+            timeoutMilliseconds: 2000
         )
         await serverTask.value
         #expect(response.exitCode == 0)
@@ -186,8 +190,9 @@ struct MicroVMPoolAndBackendTests {
 
     // MARK: - MicroVMStandbyPool & MicroVMSandboxBackend
 
-    @Test("MicroVMStandbyPool reuses <=1 warm VM, scrubs upperDir, snapshots CoW delta, and reclaims on idle/notification")
-    func standbyPoolReuseScrubSnapshotAndReclaim() async throws {
+    @Test
+    func `MicroVMStandbyPool reuses <=1 warm VM, scrubs upperDir, snapshots CoW delta, and reclaims on idle/notification`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -234,7 +239,8 @@ struct MicroVMPoolAndBackendTests {
         #expect(FileManager.default.fileExists(atPath: snapshotURL.appendingPathComponent("guest-delta.txt").path))
 
         let firstController = try #require(createdControllers.withLock { $0.first })
-        let activeUpperEntries = try FileManager.default.contentsOfDirectory(atPath: firstController.upperDirectoryURL.path)
+        let activeUpperEntries = try FileManager.default
+            .contentsOfDirectory(atPath: firstController.upperDirectoryURL.path)
         #expect(activeUpperEntries.isEmpty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: workspaceURL.path).isEmpty)
 
@@ -250,7 +256,7 @@ struct MicroVMPoolAndBackendTests {
         #expect(firstController.startCount == 1)
 
         // Wait for automatic idle reclamation
-        for _ in 0..<40 where await pool.warmInstanceCount() > 0 {
+        for _ in 0 ..< 40 where await pool.warmInstanceCount() > 0 {
             try await Task.sleep(for: .milliseconds(25))
         }
         #expect(await pool.warmInstanceCount() == 0)
@@ -259,14 +265,15 @@ struct MicroVMPoolAndBackendTests {
         _ = try await pool.execute(command: cmd, authority: authority, installedImage: installedImage, environment: [:])
         #expect(await pool.warmInstanceCount() == 1)
         center.post(name: Fixtures.customTerminationNotification, object: nil)
-        for _ in 0..<20 where await pool.warmInstanceCount() > 0 {
+        for _ in 0 ..< 20 where await pool.warmInstanceCount() > 0 {
             try await Task.sleep(for: .milliseconds(15))
         }
         #expect(await pool.warmInstanceCount() == 0)
     }
 
-    @Test("MicroVMSandboxBackend fails closed when image missing and forwards sterile ENV + proxy when ready")
-    func microVMSandboxBackendFailClosedAndEnvForwarding() async throws {
+    @Test
+    func `MicroVMSandboxBackend fails closed when image missing and forwards sterile ENV + proxy when ready`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -365,7 +372,10 @@ private struct MockMicroVMImageDownloader: MicroVMImageDownloading {
         onProgress: (@Sendable (Double) -> Void)?
     ) async throws -> Int64 {
         guard let data = payloadsByURL[sourceURL] else {
-            throw MicroVMImageStoreError.downloadFailed(artifactName: sourceURL.lastPathComponent, reason: "Missing mock")
+            throw MicroVMImageStoreError.downloadFailed(
+                artifactName: sourceURL.lastPathComponent,
+                reason: "Missing mock"
+            )
         }
         try data.write(to: destinationURL, options: .atomic)
         onProgress?(1.0)
@@ -388,9 +398,13 @@ private final class FakeMicroVMInstanceController: MicroVMInstanceControlling, S
         self.upperDirectoryURL = spec.upperDirectoryURL
     }
 
-    var startCount: Int { state.withLock { $0.starts } }
+    var startCount: Int {
+        state.withLock { $0.starts }
+    }
 
-    func isRunning() async -> Bool { state.withLock { $0.running } }
+    func isRunning() async -> Bool {
+        state.withLock { $0.running }
+    }
 
     func startIfNeeded() async throws(SandboxExecutionError) {
         state.withLock {
@@ -421,7 +435,9 @@ private final class FakeMicroVMInstanceController: MicroVMInstanceControlling, S
 private actor RecordingMicroVMStandbyPool: MicroVMStandbyPooling {
     private var recordedEnv: [String: String]?
 
-    func lastEnvironment() -> [String: String]? { recordedEnv }
+    func lastEnvironment() -> [String: String]? {
+        recordedEnv
+    }
 
     func execute(
         command: SandboxCommandSpec,
@@ -437,26 +453,37 @@ private actor RecordingMicroVMStandbyPool: MicroVMStandbyPooling {
         )
     }
 
-    func warmInstanceCount() async -> Int { 0 }
+    func warmInstanceCount() async -> Int {
+        0
+    }
+
     func shutdownAll() async {}
 }
 
 private struct PreinstalledMicroVMImageStore: MicroVMImageStoring {
     let image: MicroVMInstalledImage
 
-    func currentStatus() async -> MicroVMRuntimeStatus { .ready(totalBytes: image.manifest.totalBytes) }
-    func installedImage() async -> MicroVMInstalledImage? { image }
+    func currentStatus() async -> MicroVMRuntimeStatus {
+        .ready(totalBytes: image.manifest.totalBytes)
+    }
+
+    func installedImage() async -> MicroVMInstalledImage? {
+        image
+    }
+
     func observeStatus() async -> AsyncStream<MicroVMRuntimeStatus> {
         AsyncStream { continuation in
             continuation.yield(.ready(totalBytes: image.manifest.totalBytes))
             continuation.finish()
         }
     }
+
     func installImage(
         descriptor: MicroVMImageDescriptor,
         onProgress: (@Sendable (Double) -> Void)?
     ) async throws -> MicroVMInstalledImage {
         image
     }
+
     func removeInstalledImage() async throws {}
 }

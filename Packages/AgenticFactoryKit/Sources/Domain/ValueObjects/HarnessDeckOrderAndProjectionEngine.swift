@@ -167,9 +167,19 @@ package enum HarnessThreeGroupOrderEngine {
         isActive: (Item) -> Bool
     ) -> SessionTileListSnapshot {
         var pinnedSet = Set(ribbonSnapshot?.pinnedTileIDs ?? [])
-        let currentOrdered = orderedItems(from: items, ribbonSnapshot: ribbonSnapshot, id: id, title: title, isActive: isActive)
+        let currentOrdered = orderedItems(
+            from: items,
+            ribbonSnapshot: ribbonSnapshot,
+            id: id,
+            title: title,
+            isActive: isActive
+        )
         guard currentOrdered.contains(where: { id($0) == itemID }) else {
-            return normalizedSnapshot(orderedIDs: currentOrdered.map(id), pinnedSet: pinnedSet, selectedTileID: ribbonSnapshot?.selectedTileID)
+            return normalizedSnapshot(
+                orderedIDs: currentOrdered.map(id),
+                pinnedSet: pinnedSet,
+                selectedTileID: ribbonSnapshot?.selectedTileID
+            )
         }
         if pinnedSet.contains(itemID) {
             pinnedSet.remove(itemID)
@@ -181,8 +191,18 @@ package enum HarnessThreeGroupOrderEngine {
             pinnedTileIDs: Array(pinnedSet),
             selectedTileID: ribbonSnapshot?.selectedTileID
         )
-        let reordered = orderedItems(from: items, ribbonSnapshot: updatedOrder, id: id, title: title, isActive: isActive)
-        return normalizedSnapshot(orderedIDs: reordered.map(id), pinnedSet: pinnedSet, selectedTileID: ribbonSnapshot?.selectedTileID)
+        let reordered = orderedItems(
+            from: items,
+            ribbonSnapshot: updatedOrder,
+            id: id,
+            title: title,
+            isActive: isActive
+        )
+        return normalizedSnapshot(
+            orderedIDs: reordered.map(id),
+            pinnedSet: pinnedSet,
+            selectedTileID: ribbonSnapshot?.selectedTileID
+        )
     }
 
     package static func reorder<Item>(
@@ -195,17 +215,31 @@ package enum HarnessThreeGroupOrderEngine {
         isActive: (Item) -> Bool
     ) -> SessionTileListSnapshot {
         let pinnedSet = Set(ribbonSnapshot?.pinnedTileIDs ?? [])
-        let currentOrdered = orderedItems(from: items, ribbonSnapshot: ribbonSnapshot, id: id, title: title, isActive: isActive)
+        let currentOrdered = orderedItems(
+            from: items,
+            ribbonSnapshot: ribbonSnapshot,
+            id: id,
+            title: title,
+            isActive: isActive
+        )
         guard sourceID != targetID,
               let sourceItem = currentOrdered.first(where: { id($0) == sourceID }),
               let targetItem = currentOrdered.first(where: { id($0) == targetID }) else {
-            return normalizedSnapshot(orderedIDs: currentOrdered.map(id), pinnedSet: pinnedSet, selectedTileID: ribbonSnapshot?.selectedTileID)
+            return normalizedSnapshot(
+                orderedIDs: currentOrdered.map(id),
+                pinnedSet: pinnedSet,
+                selectedTileID: ribbonSnapshot?.selectedTileID
+            )
         }
 
         let sourceGroup = orderingGroup(isPinned: pinnedSet.contains(sourceID), isActive: isActive(sourceItem))
         let targetGroup = orderingGroup(isPinned: pinnedSet.contains(targetID), isActive: isActive(targetItem))
         guard sourceGroup == targetGroup else {
-            return normalizedSnapshot(orderedIDs: currentOrdered.map(id), pinnedSet: pinnedSet, selectedTileID: ribbonSnapshot?.selectedTileID)
+            return normalizedSnapshot(
+                orderedIDs: currentOrdered.map(id),
+                pinnedSet: pinnedSet,
+                selectedTileID: ribbonSnapshot?.selectedTileID
+            )
         }
 
         var orderedIDs = currentOrdered.map(id)
@@ -223,12 +257,24 @@ package enum HarnessThreeGroupOrderEngine {
             pinnedTileIDs: orderedIDs.filter { pinnedSet.contains($0) },
             selectedTileID: ribbonSnapshot?.selectedTileID
         )
-        let reordered = orderedItems(from: items, ribbonSnapshot: updatedOrder, id: id, title: title, isActive: isActive)
-        return normalizedSnapshot(orderedIDs: reordered.map(id), pinnedSet: pinnedSet, selectedTileID: ribbonSnapshot?.selectedTileID)
+        let reordered = orderedItems(
+            from: items,
+            ribbonSnapshot: updatedOrder,
+            id: id,
+            title: title,
+            isActive: isActive
+        )
+        return normalizedSnapshot(
+            orderedIDs: reordered.map(id),
+            pinnedSet: pinnedSet,
+            selectedTileID: ribbonSnapshot?.selectedTileID
+        )
     }
 
     private static func orderingGroup(isPinned: Bool, isActive: Bool) -> HarnessMCPOrderingGroup {
-        if isPinned { return .pinned }
+        if isPinned {
+            return .pinned
+        }
         return isActive ? .active : .inactive
     }
 
@@ -252,8 +298,12 @@ package enum HarnessMCPOrderEngine {
         pinnedIDs: Set<String>,
         enabledServerIDs: Set<String>
     ) -> HarnessMCPOrderingGroup {
-        if pinnedIDs.contains(snapshot.serverID) { return .pinned }
-        if enabledServerIDs.contains(snapshot.serverID) || snapshot.status.isConnected { return .active }
+        if pinnedIDs.contains(snapshot.serverID) {
+            return .pinned
+        }
+        if enabledServerIDs.contains(snapshot.serverID) || snapshot.status.isConnected {
+            return .active
+        }
         return .inactive
     }
 

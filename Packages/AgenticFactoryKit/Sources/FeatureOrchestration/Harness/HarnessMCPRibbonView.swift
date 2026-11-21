@@ -178,10 +178,13 @@ struct HarnessMCPRibbonView: View {
                             tone: statusTone
                         )
                         DSBadge(text: snapshot.transport.shortLabel, tone: .neutral, isMonospaced: true)
-                        Text(AppStrings.HarnessDeck.toolsCount(snapshot.discoveredTools.count, manager: languageManager))
-                            .font(DSTypography.microBadge)
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(1)
+                        Text(AppStrings.HarnessDeck.toolsCount(
+                            snapshot.discoveredTools.count,
+                            manager: languageManager
+                        ))
+                        .font(DSTypography.microBadge)
+                        .foregroundStyle(theme.textMuted)
+                        .lineLimit(1)
 
                         Spacer(minLength: DSSpacing.xs)
 
@@ -217,7 +220,8 @@ struct HarnessMCPRibbonView: View {
             coordinateSpaceName: coordinateSpaceName,
             onTap: { popoverServerID = snapshot.serverID },
             onHoverChanged: { hovering, rect in
-                hoveredServerID = hovering ? snapshot.serverID : (hoveredServerID == snapshot.serverID ? nil : hoveredServerID)
+                hoveredServerID = hovering ? snapshot
+                    .serverID : (hoveredServerID == snapshot.serverID ? nil : hoveredServerID)
                 onHoverMCPChanged(hovering ? (snapshot, rect) : nil)
             },
             onDropTargetChanged: { targeted in
@@ -237,7 +241,7 @@ struct HarnessMCPRibbonView: View {
             isPresented: Binding(
                 get: { popoverServerID == snapshot.serverID },
                 set: { presented in
-                    if !presented && popoverServerID == snapshot.serverID {
+                    if !presented, popoverServerID == snapshot.serverID {
                         popoverServerID = nil
                     }
                 }

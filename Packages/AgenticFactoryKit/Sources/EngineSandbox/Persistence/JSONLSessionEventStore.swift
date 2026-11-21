@@ -8,8 +8,8 @@ package import Foundation
 
 /// Акторное персистентное хранилище событий сессии с индивидуальными журналами `events-<agentCode>.jsonl`.
 package actor JSONLSessionEventStore: SessionEventStoring {
-    nonisolated package let sessionsRootURL: URL
-    nonisolated package let blobStore: SessionBlobStore
+    package nonisolated let sessionsRootURL: URL
+    package nonisolated let blobStore: SessionBlobStore
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
@@ -27,17 +27,17 @@ package actor JSONLSessionEventStore: SessionEventStoring {
         self.decoder = JSONDecoder()
     }
 
-    nonisolated package static func defaultSessionsRootURL() -> URL {
+    package nonisolated static func defaultSessionsRootURL() -> URL {
         SandboxTokens.sessionsRootURL()
     }
 
-    nonisolated package func sessionDirectoryURL(for sessionID: UUID) -> URL {
+    package nonisolated func sessionDirectoryURL(for sessionID: UUID) -> URL {
         let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
         try? SandboxTokens.ensureOwnerOnlyDirectory(at: directoryURL)
         return directoryURL
     }
 
-    nonisolated package func eventsFileURL(for sessionID: UUID, actorTag: AgentActorTag) -> URL {
+    package nonisolated func eventsFileURL(for sessionID: UUID, actorTag: AgentActorTag) -> URL {
         sessionDirectoryURL(for: sessionID)
             .appendingPathComponent(SandboxTokens.eventsFileName(for: actorTag), isDirectory: false)
     }

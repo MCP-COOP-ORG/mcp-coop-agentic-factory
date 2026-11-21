@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 private enum ToolArgumentDecoderTokens {
     static let emptyString = ""
@@ -40,7 +40,8 @@ package enum AgentToolArgumentDecoder: Sendable {
         return dict
     }
 
-    /// Извлекает обязательный строковый параметр по основному ключу или списку алиасов (с сохранением пробелов при `allowEmpty == true`).
+    /// Извлекает обязательный строковый параметр по основному ключу или списку алиасов (с сохранением пробелов при
+    /// `allowEmpty == true`).
     package static func requireString(
         _ key: String,
         aliases: [String] = [],
@@ -50,7 +51,7 @@ package enum AgentToolArgumentDecoder: Sendable {
         guard let value = resolveRawValue(for: key, aliases: aliases, in: dict) as? String else {
             throw missingRequiredParameterError(for: key)
         }
-        if !allowEmpty && value.isEmpty {
+        if !allowEmpty, value.isEmpty {
             throw missingRequiredParameterError(for: key)
         }
         return value
@@ -70,7 +71,8 @@ package enum AgentToolArgumentDecoder: Sendable {
         return nil
     }
 
-    /// Извлекает опциональный целочисленный параметр (`Int`, числовой `NSNumber` без смешения с `Bool`, либо строку с целым числом).
+    /// Извлекает опциональный целочисленный параметр (`Int`, числовой `NSNumber` без смешения с `Bool`, либо строку с
+    /// целым числом).
     package static func optionalInt(
         _ key: String,
         aliases: [String] = [],
@@ -178,11 +180,10 @@ package enum AgentToolArgumentDecoder: Sendable {
         }
 
         let rootURL = context.workspaceAuthority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-        let candidateURL: URL
-        if trimmed.hasPrefix(SandboxTokens.pathSeparator) {
-            candidateURL = URL(fileURLWithPath: trimmed)
+        let candidateURL: URL = if trimmed.hasPrefix(SandboxTokens.pathSeparator) {
+            URL(fileURLWithPath: trimmed)
         } else {
-            candidateURL = rootURL.appendingPathComponent(trimmed)
+            rootURL.appendingPathComponent(trimmed)
         }
 
         do {
@@ -229,7 +230,8 @@ package enum AgentToolArgumentDecoder: Sendable {
         }
     }
 
-    /// Формирует подсказку со списком видимых директорий верхнего уровня рабочей области для информативной обратной связи агенту.
+    /// Формирует подсказку со списком видимых директорий верхнего уровня рабочей области для информативной обратной
+    /// связи агенту.
     package static func availableTopLevelDirectoriesHint(in workspaceRootURL: URL) -> String {
         let dirNames = visibleTopLevelDirectoryURLs(in: workspaceRootURL)
             .map(\.lastPathComponent)
@@ -336,7 +338,8 @@ package enum AgentToolArgumentDecoder: Sendable {
         }
     }
 
-    /// Если модель опустила единственную верхнеуровневую папку таргета (например, `Domain/Entity.swift` вместо `MyApp/Domain/Entity.swift`),
+    /// Если модель опустила единственную верхнеуровневую папку таргета (например, `Domain/Entity.swift` вместо
+    /// `MyApp/Domain/Entity.swift`),
     /// находит однозначное совпадение среди видимых поддиректорий первого уровня.
     private static func resolveSingleSubdirectoryFallback(
         relativeSubpath: String,
@@ -420,13 +423,13 @@ package enum AgentToolArgumentDecoder: Sendable {
     private static func mapBoundaryError(_ error: SandboxExecutionError) -> AgentToolValidationError {
         switch error {
         case let .protectedPathMutationAttempt(relativePath):
-            return AgentToolValidationError("\(ToolArgumentDecoderTokens.protectedPathPrefix)\(relativePath)")
+            AgentToolValidationError("\(ToolArgumentDecoderTokens.protectedPathPrefix)\(relativePath)")
         case let .pathOutsideBoundary(path, _):
-            return AgentToolValidationError("\(ToolArgumentDecoderTokens.outsideWorkspacePrefix)\(path)")
+            AgentToolValidationError("\(ToolArgumentDecoderTokens.outsideWorkspacePrefix)\(path)")
         case let .symlinkEscapeDetected(symlinkPath, _):
-            return AgentToolValidationError("\(ToolArgumentDecoderTokens.outsideWorkspacePrefix)\(symlinkPath)")
+            AgentToolValidationError("\(ToolArgumentDecoderTokens.outsideWorkspacePrefix)\(symlinkPath)")
         default:
-            return AgentToolValidationError("\(ToolArgumentDecoderTokens.outsideWorkspacePrefix)\(error)")
+            AgentToolValidationError("\(ToolArgumentDecoderTokens.outsideWorkspacePrefix)\(error)")
         }
     }
 }

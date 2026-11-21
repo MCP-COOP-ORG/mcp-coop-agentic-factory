@@ -89,7 +89,9 @@ package enum ShellCommandLexer: Sendable {
                 currentWord.removeAll(keepingCapacity: true)
                 hasWordContent = false
             }
-            for expr in pendingSubshells { tokens.append(.subshell(expr)) }
+            for expr in pendingSubshells {
+                tokens.append(.subshell(expr))
+            }
             pendingSubshells.removeAll(keepingCapacity: true)
         }
 
@@ -106,13 +108,17 @@ package enum ShellCommandLexer: Sendable {
                 index += 1
                 continue
             }
-            if char == Syntax.hash && !hasWordContent {
-                while index < count && chars[index] != Syntax.newline { index += 1 }
+            if char == Syntax.hash, !hasWordContent {
+                while index < count, chars[index] != Syntax.newline {
+                    index += 1
+                }
                 continue
             }
-            if char == Syntax.openParen && !hasWordContent {
+            if char == Syntax.openParen, !hasWordContent {
                 let (inner, nextIndex, closed) = consumeBalancedParens(in: chars, from: index + 1)
-                if !closed { hasUnterminated = true }
+                if !closed {
+                    hasUnterminated = true
+                }
                 tokens.append(.subshell(inner))
                 index = nextIndex
                 continue
@@ -120,7 +126,9 @@ package enum ShellCommandLexer: Sendable {
             if char == Syntax.backslash {
                 hasWordContent = true
                 if index + 1 < count {
-                    if chars[index + 1] != Syntax.newline { currentWord.append(chars[index + 1]) }
+                    if chars[index + 1] != Syntax.newline {
+                        currentWord.append(chars[index + 1])
+                    }
                     index += 2
                 } else {
                     hasUnterminated = true
@@ -141,7 +149,9 @@ package enum ShellCommandLexer: Sendable {
                     currentWord.append(chars[index])
                     index += 1
                 }
-                if !closed { hasUnterminated = true }
+                if !closed {
+                    hasUnterminated = true
+                }
                 continue
             }
             if char == Syntax.doubleQuote {
@@ -155,14 +165,16 @@ package enum ShellCommandLexer: Sendable {
                         index += 1
                         break
                     }
-                    if inner == Syntax.backslash && index + 1 < count {
+                    if inner == Syntax.backslash, index + 1 < count {
                         currentWord.append(chars[index + 1])
                         index += 2
                         continue
                     }
-                    if inner == Syntax.dollar && index + 1 < count && chars[index + 1] == Syntax.openParen {
+                    if inner == Syntax.dollar, index + 1 < count, chars[index + 1] == Syntax.openParen {
                         let (subExpr, nextIdx, subClosed) = consumeBalancedParens(in: chars, from: index + 2)
-                        if !subClosed { hasUnterminated = true }
+                        if !subClosed {
+                            hasUnterminated = true
+                        }
                         pendingSubshells.append(subExpr)
                         currentWord.append("$(\(subExpr))")
                         index = nextIdx
@@ -170,7 +182,9 @@ package enum ShellCommandLexer: Sendable {
                     }
                     if inner == Syntax.backtick {
                         let (subExpr, nextIdx, subClosed) = consumeBackticks(in: chars, from: index + 1)
-                        if !subClosed { hasUnterminated = true }
+                        if !subClosed {
+                            hasUnterminated = true
+                        }
                         pendingSubshells.append(subExpr)
                         currentWord.append("`\(subExpr)`")
                         index = nextIdx
@@ -179,12 +193,16 @@ package enum ShellCommandLexer: Sendable {
                     currentWord.append(inner)
                     index += 1
                 }
-                if !closed { hasUnterminated = true }
+                if !closed {
+                    hasUnterminated = true
+                }
                 continue
             }
-            if char == Syntax.dollar && index + 1 < count && chars[index + 1] == Syntax.openParen {
+            if char == Syntax.dollar, index + 1 < count, chars[index + 1] == Syntax.openParen {
                 let (subExpr, nextIndex, closed) = consumeBalancedParens(in: chars, from: index + 2)
-                if !closed { hasUnterminated = true }
+                if !closed {
+                    hasUnterminated = true
+                }
                 if hasWordContent {
                     currentWord.append("$(\(subExpr))")
                     pendingSubshells.append(subExpr)
@@ -196,7 +214,9 @@ package enum ShellCommandLexer: Sendable {
             }
             if char == Syntax.backtick {
                 let (subExpr, nextIndex, closed) = consumeBackticks(in: chars, from: index + 1)
-                if !closed { hasUnterminated = true }
+                if !closed {
+                    hasUnterminated = true
+                }
                 if hasWordContent {
                     currentWord.append("`\(subExpr)`")
                     pendingSubshells.append(subExpr)
@@ -206,7 +226,7 @@ package enum ShellCommandLexer: Sendable {
                 index = nextIndex
                 continue
             }
-            if !hasWordContent && char.isWholeNumber,
+            if !hasWordContent, char.isWholeNumber,
                let (redirectToken, nextIndex) = matchDescriptorRedirection(in: chars, from: index) {
                 tokens.append(redirectToken)
                 index = nextIndex
@@ -231,26 +251,36 @@ package enum ShellCommandLexer: Sendable {
 
     private static func matchDescriptorRedirection(in chars: [Character], from start: Int) -> (ShellToken, Int)? {
         var idx = start
-        while idx < chars.count && chars[idx].isWholeNumber { idx += 1 }
-        guard idx < chars.count && (chars[idx] == Syntax.greaterThan || chars[idx] == Syntax.lessThan) else {
+        while idx < chars.count, chars[idx].isWholeNumber {
+            idx += 1
+        }
+        guard idx < chars.count, chars[idx] == Syntax.greaterThan || chars[idx] == Syntax.lessThan else {
             return nil
         }
-        return matchRedirection(in: chars, from: idx, prefix: String(chars[start..<idx]))
+        return matchRedirection(in: chars, from: idx, prefix: String(chars[start ..< idx]))
     }
 
     private static func matchOperatorOrRedirection(in chars: [Character], from index: Int) -> (ShellToken, Int)? {
         let char = chars[index]
         let next: Character? = (index + 1 < chars.count) ? chars[index + 1] : nil
-        if char == Syntax.semicolon { return (.controlOperator(.semicolon), index + 1) }
+        if char == Syntax.semicolon {
+            return (.controlOperator(.semicolon), index + 1)
+        }
         if char == Syntax.pipe {
-            if next == Syntax.pipe { return (.controlOperator(.orIf), index + 2) }
-            if next == Syntax.ampersand { return (.controlOperator(.pipeStderr), index + 2) }
+            if next == Syntax.pipe {
+                return (.controlOperator(.orIf), index + 2)
+            }
+            if next == Syntax.ampersand {
+                return (.controlOperator(.pipeStderr), index + 2)
+            }
             return (.controlOperator(.pipe), index + 1)
         }
         if char == Syntax.ampersand {
-            if next == Syntax.ampersand { return (.controlOperator(.andIf), index + 2) }
+            if next == Syntax.ampersand {
+                return (.controlOperator(.andIf), index + 2)
+            }
             if next == Syntax.greaterThan {
-                if index + 2 < chars.count && chars[index + 2] == Syntax.greaterThan {
+                if index + 2 < chars.count, chars[index + 2] == Syntax.greaterThan {
                     return (.redirection(kind: .outputAppend, rawToken: "&>>"), index + 3)
                 }
                 return (.redirection(kind: .outputOverwrite, rawToken: "&>"), index + 2)
@@ -269,7 +299,10 @@ package enum ShellCommandLexer: Sendable {
         if char == Syntax.lessThan {
             if next == Syntax.lessThan {
                 let isHereStr = index + 2 < chars.count && chars[index + 2] == Syntax.lessThan
-                return (.redirection(kind: .input, rawToken: "\(prefix)\(isHereStr ? "<<<" : "<<")"), index + (isHereStr ? 3 : 2))
+                return (
+                    .redirection(kind: .input, rawToken: "\(prefix)\(isHereStr ? "<<<" : "<<")"),
+                    index + (isHereStr ? 3 : 2)
+                )
             }
             if next == Syntax.ampersand {
                 let (target, endIdx) = consumeNumericOrDash(in: chars, from: index + 2)
@@ -278,8 +311,15 @@ package enum ShellCommandLexer: Sendable {
             return (.redirection(kind: .input, rawToken: "\(prefix)<"), index + 1)
         }
         if char == Syntax.greaterThan {
-            if next == Syntax.greaterThan { return (.redirection(kind: .outputAppend, rawToken: "\(prefix)>>"), index + 2) }
-            if next == Syntax.pipe { return (.redirection(kind: .outputOverwrite, rawToken: "\(prefix)>|"), index + 2) }
+            if next == Syntax.greaterThan {
+                return (
+                    .redirection(kind: .outputAppend, rawToken: "\(prefix)>>"),
+                    index + 2
+                )
+            }
+            if next == Syntax.pipe {
+                return (.redirection(kind: .outputOverwrite, rawToken: "\(prefix)>|"), index + 2)
+            }
             if next == Syntax.ampersand {
                 let (target, endIdx) = consumeNumericOrDash(in: chars, from: index + 2)
                 let kind: ShellRedirectionKind = target.isEmpty ? .outputOverwrite : .descriptorDuplicate
@@ -292,32 +332,38 @@ package enum ShellCommandLexer: Sendable {
 
     private static func consumeNumericOrDash(in chars: [Character], from start: Int) -> (String, Int) {
         guard start < chars.count else { return ("", start) }
-        if chars[start] == Syntax.dash { return (String(Syntax.dash), start + 1) }
+        if chars[start] == Syntax.dash {
+            return (String(Syntax.dash), start + 1)
+        }
         var idx = start
-        while idx < chars.count && chars[idx].isWholeNumber { idx += 1 }
-        return (String(chars[start..<idx]), idx)
+        while idx < chars.count, chars[idx].isWholeNumber {
+            idx += 1
+        }
+        return (String(chars[start ..< idx]), idx)
     }
 
     private static func consumeBalancedParens(in chars: [Character], from start: Int) -> (String, Int, Bool) {
         var idx = start, depth = 1, inSingle = false, inDouble = false, buffer = ""
         while idx < chars.count {
             let char = chars[idx]
-            if char == Syntax.backslash && !inSingle && idx + 1 < chars.count {
+            if char == Syntax.backslash, !inSingle, idx + 1 < chars.count {
                 buffer.append(char)
                 buffer.append(chars[idx + 1])
                 idx += 2
                 continue
             }
-            if char == Syntax.singleQuote && !inDouble {
+            if char == Syntax.singleQuote, !inDouble {
                 inSingle.toggle()
-            } else if char == Syntax.doubleQuote && !inSingle {
+            } else if char == Syntax.doubleQuote, !inSingle {
                 inDouble.toggle()
-            } else if !inSingle && !inDouble {
+            } else if !inSingle, !inDouble {
                 if char == Syntax.openParen {
                     depth += 1
                 } else if char == Syntax.closeParen {
                     depth -= 1
-                    if depth == 0 { return (buffer, idx + 1, true) }
+                    if depth == 0 {
+                        return (buffer, idx + 1, true)
+                    }
                 }
             }
             buffer.append(char)
@@ -330,7 +376,7 @@ package enum ShellCommandLexer: Sendable {
         var idx = start, buffer = ""
         while idx < chars.count {
             let char = chars[idx]
-            if char == Syntax.backslash && idx + 1 < chars.count {
+            if char == Syntax.backslash, idx + 1 < chars.count {
                 let next = chars[idx + 1]
                 if next == Syntax.backtick || next == Syntax.backslash || next == Syntax.dollar {
                     buffer.append(next)
@@ -341,7 +387,9 @@ package enum ShellCommandLexer: Sendable {
                 idx += 2
                 continue
             }
-            if char == Syntax.backtick { return (buffer, idx + 1, true) }
+            if char == Syntax.backtick {
+                return (buffer, idx + 1, true)
+            }
             buffer.append(char)
             idx += 1
         }

@@ -6,7 +6,7 @@
 package import SwiftUI
 
 /// Правило отображения верхней и нижней панелей контролов в зависимости от активной вкладки.
-nonisolated package struct TabbedCardBarVisibility<ID: Hashable & Sendable>: Sendable {
+package nonisolated struct TabbedCardBarVisibility<ID: Hashable & Sendable>: Sendable {
     package let showsTop: @Sendable (ID, Bool) -> Bool
     package let showsBottom: @Sendable (ID, Bool) -> Bool
 

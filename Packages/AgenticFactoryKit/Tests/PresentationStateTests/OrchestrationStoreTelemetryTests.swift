@@ -11,8 +11,8 @@ import Testing
 @MainActor
 @Suite("OrchestrationStore Telemetry Observatory")
 struct OrchestrationStoreTelemetryTests {
-    @Test("Toggles grouping mode, turn selection, model filter, and resets on session clear")
-    func interactiveSelectionsAndReset() {
+    @Test
+    func `Toggles grouping mode, turn selection, model filter, and resets on session clear`() {
         let store = OrchestrationStore.previewMock()
         let initial = store.telemetryObservatory
         #expect(initial.turns.count == 3)
@@ -65,8 +65,8 @@ struct OrchestrationStoreTelemetryTests {
         #expect(store.sessionUndoRollbacksCount == 0)
     }
 
-    @Test("Recomputes telemetryObservatory when applyTelemetry receives live updates")
-    func liveApplyTelemetryRecomputesProjection() {
+    @Test
+    func `Recomputes telemetryObservatory when applyTelemetry receives live updates`() {
         let store = OrchestrationStore()
         #expect(store.telemetryObservatory.isEmptySession == true)
 
@@ -105,8 +105,8 @@ struct OrchestrationStoreTelemetryTests {
         #expect(observatory.summary.totalTokens == 500)
     }
 
-    @Test("Pins and reorders telemetry model cards within Pinned and Unpinned groups")
-    func pinAndMoveModelCards() {
+    @Test
+    func `Pins and reorders telemetry model cards within Pinned and Unpinned groups`() {
         let store = OrchestrationStore.previewMock()
         let initialKeys = store.telemetryObservatory.modelRings.map(\.modelKey)
         #expect(initialKeys.count >= 2)

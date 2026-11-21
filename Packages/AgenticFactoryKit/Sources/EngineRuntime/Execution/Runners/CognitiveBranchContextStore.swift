@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещено добавлять сетевые вызовы, файловый I/O, UI-зависимости (@MainActor, AppStrings) или хранение истории чата для узла .decision.
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
+import CommonFoundation
 import Foundation
 import SystemHarness
 
@@ -112,7 +112,8 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         append(LLMChatMessage(role: .agent, content: responseText), to: module)
     }
 
-    /// Вычисляет количество токенов в остальных когнитивных ветках, которые были отсечены изоляцией от `activeModule` (Контур #2).
+    /// Вычисляет количество токенов в остальных когнитивных ветках, которые были отсечены изоляцией от `activeModule`
+    /// (Контур #2).
     package func isolatedSavedTokens(excluding activeModule: AgentModelModuleKind) -> Int {
         var total = 0
         for (module, branchMessages) in messagesByModule where module != activeModule {
@@ -135,7 +136,8 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
                 "\(CognitiveBranchTokens.decisionInvariantsOpenTag)\(CognitiveBranchTokens.newline)\(systemPrompt)\(CognitiveBranchTokens.newline)\(CognitiveBranchTokens.decisionInvariantsCloseTag)"
             )
         }
-        let contextBody = arguments.contextSummary.trimmedNonEmpty ?? CognitiveBranchTokens.emptyConsultationContextPlaceholder
+        let contextBody = arguments.contextSummary.trimmedNonEmpty ?? CognitiveBranchTokens
+            .emptyConsultationContextPlaceholder
         sections.append(
             "\(CognitiveBranchTokens.consultationContextOpenTag)\(CognitiveBranchTokens.newline)\(contextBody)\(CognitiveBranchTokens.newline)\(CognitiveBranchTokens.consultationContextCloseTag)"
         )
@@ -184,12 +186,14 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         return (targetLabel: targetLabel, detailPrompt: lines.joined(separator: CognitiveBranchTokens.newline))
     }
 
-    /// Оценивает калиброванные вероятности ответа `Decisions API` по порогам `Short-Circuit` и строит вердикт `ConsultDecisionVerdict`.
+    /// Оценивает калиброванные вероятности ответа `Decisions API` по порогам `Short-Circuit` и строит вердикт
+    /// `ConsultDecisionVerdict`.
     package static func evaluateAndFormatDecisionVerdict(
         arguments: ConsultDecisionToolArguments,
         response: LLMDecisionsResponse
     ) -> ConsultDecisionVerdict {
-        let canResolveProb: Double = if case let .noul(probability, _) = response.answers[DecisionsAPITokens.systemCanResolveQuestionKey] {
+        let canResolveProb: Double = if case let .noul(probability, _) = response
+            .answers[DecisionsAPITokens.systemCanResolveQuestionKey] {
             probability
         } else {
             CognitiveBranchTokens.defaultNeutralProbability
@@ -213,7 +217,8 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         for key in arguments.questionOrder where response.answers[key] != nil && !orderedKeys.contains(key) {
             orderedKeys.append(key)
         }
-        for key in response.answers.keys.sorted() where key != DecisionsAPITokens.systemCanResolveQuestionKey && !orderedKeys.contains(key) {
+        for key in response.answers.keys.sorted()
+            where key != DecisionsAPITokens.systemCanResolveQuestionKey && !orderedKeys.contains(key) {
             orderedKeys.append(key)
         }
         if response.answers[DecisionsAPITokens.systemCanResolveQuestionKey] != nil,
@@ -265,7 +270,10 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         modifiedFiles: [String]
     ) -> DelegateExecutionReport {
         let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let blockerSummary = extractPayload(afterPrefix: AgentToolTokens.executionArchitecturalBlockerPrefix, in: trimmed) {
+        if let blockerSummary = extractPayload(
+            afterPrefix: AgentToolTokens.executionArchitecturalBlockerPrefix,
+            in: trimmed
+        ) {
             return DelegateExecutionReport(
                 status: .architecturalBlocker,
                 summary: blockerSummary,
@@ -315,7 +323,9 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
                 }
                 return lhs.key < rhs.key
             }
-            .map { "\($0.key)\(CognitiveBranchTokens.keyValueSeparator)\(DecisionsAPITokens.formatProbability($0.value))" }
+            .map {
+                "\($0.key)\(CognitiveBranchTokens.keyValueSeparator)\(DecisionsAPITokens.formatProbability($0.value))"
+            }
             .joined(separator: CognitiveBranchTokens.commaSeparator)
     }
 

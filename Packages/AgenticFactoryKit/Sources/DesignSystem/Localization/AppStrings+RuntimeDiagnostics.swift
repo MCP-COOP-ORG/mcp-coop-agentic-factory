@@ -66,47 +66,143 @@ package extension AppStrings {
         static let allFilesRevertedDefault = "Reverted all uncommitted changes (%lld files)"
     }
 
-    /// Преобразует структурный код `RuntimeDiagnosticCode` в локализованное диагностическое сообщение для UI и телеметрии.
+    /// Преобразует структурный код `RuntimeDiagnosticCode` в локализованное диагностическое сообщение для UI и
+    /// телеметрии.
     static func diagnosticMessage(_ code: RuntimeDiagnosticCode, manager: LanguageManager? = nil) -> String {
         switch code {
         case .llmNoModelConfigured:
-            return tr(DiagnosticTokens.noModelConfiguredKey, default: DiagnosticTokens.noModelConfiguredDefault, manager: manager)
-        case .llmRateLimitChainRotated(let throttledModel, let readyModel):
-            return trFormat(DiagnosticTokens.rateLimitRotatedKey, default: DiagnosticTokens.rateLimitRotatedDefault, manager: manager, throttledModel, readyModel)
-        case .llmRateLimitPacingWait(let modelTitle, let seconds):
-            return trFormat(DiagnosticTokens.rateLimitPacingKey, default: DiagnosticTokens.rateLimitPacingDefault, manager: manager, modelTitle, seconds)
-        case .llmRequestStarted(let modelTitle, let provider, let modelID):
-            return trFormat(DiagnosticTokens.requestStartedKey, default: DiagnosticTokens.requestStartedDefault, manager: manager, modelTitle, provider, modelID)
-        case .llmRequestSucceeded(let modelTitle):
-            return trFormat(DiagnosticTokens.requestSucceededKey, default: DiagnosticTokens.requestSucceededDefault, manager: manager, modelTitle)
-        case .llmRequestFailed(let modelTitle, let reason):
-            return trFormat(DiagnosticTokens.requestFailedKey, default: DiagnosticTokens.requestFailedDefault, manager: manager, modelTitle, reason)
-        case .llmRateLimitCooldownRetry(let modelTitle, let waitSeconds, let attempt, let maxAttempts):
-            return trFormat(DiagnosticTokens.rateLimitCooldownKey, default: DiagnosticTokens.rateLimitCooldownDefault, manager: manager, modelTitle, waitSeconds, attempt, maxAttempts)
-        case .llmFallbackTriggered(let failedModel, let nextModel, let reason):
-            return trFormat(DiagnosticTokens.fallbackTriggeredKey, default: DiagnosticTokens.fallbackTriggeredDefault, manager: manager, failedModel, reason, nextModel)
+            tr(
+                DiagnosticTokens.noModelConfiguredKey,
+                default: DiagnosticTokens.noModelConfiguredDefault,
+                manager: manager
+            )
+        case let .llmRateLimitChainRotated(throttledModel, readyModel):
+            trFormat(
+                DiagnosticTokens.rateLimitRotatedKey,
+                default: DiagnosticTokens.rateLimitRotatedDefault,
+                manager: manager,
+                throttledModel,
+                readyModel
+            )
+        case let .llmRateLimitPacingWait(modelTitle, seconds):
+            trFormat(
+                DiagnosticTokens.rateLimitPacingKey,
+                default: DiagnosticTokens.rateLimitPacingDefault,
+                manager: manager,
+                modelTitle,
+                seconds
+            )
+        case let .llmRequestStarted(modelTitle, provider, modelID):
+            trFormat(
+                DiagnosticTokens.requestStartedKey,
+                default: DiagnosticTokens.requestStartedDefault,
+                manager: manager,
+                modelTitle,
+                provider,
+                modelID
+            )
+        case let .llmRequestSucceeded(modelTitle):
+            trFormat(
+                DiagnosticTokens.requestSucceededKey,
+                default: DiagnosticTokens.requestSucceededDefault,
+                manager: manager,
+                modelTitle
+            )
+        case let .llmRequestFailed(modelTitle, reason):
+            trFormat(
+                DiagnosticTokens.requestFailedKey,
+                default: DiagnosticTokens.requestFailedDefault,
+                manager: manager,
+                modelTitle,
+                reason
+            )
+        case let .llmRateLimitCooldownRetry(modelTitle, waitSeconds, attempt, maxAttempts):
+            trFormat(
+                DiagnosticTokens.rateLimitCooldownKey,
+                default: DiagnosticTokens.rateLimitCooldownDefault,
+                manager: manager,
+                modelTitle,
+                waitSeconds,
+                attempt,
+                maxAttempts
+            )
+        case let .llmFallbackTriggered(failedModel, nextModel, reason):
+            trFormat(
+                DiagnosticTokens.fallbackTriggeredKey,
+                default: DiagnosticTokens.fallbackTriggeredDefault,
+                manager: manager,
+                failedModel,
+                reason,
+                nextModel
+            )
         case .externalHookBlockedDigest:
-            return tr(DiagnosticTokens.externalHookBlockedKey, default: DiagnosticTokens.externalHookBlockedDefault, manager: manager)
+            tr(
+                DiagnosticTokens.externalHookBlockedKey,
+                default: DiagnosticTokens.externalHookBlockedDefault,
+                manager: manager
+            )
         case .sessionStartScratchVerified:
-            return tr(DiagnosticTokens.sessionStartScratchKey, default: DiagnosticTokens.sessionStartScratchDefault, manager: manager)
+            tr(
+                DiagnosticTokens.sessionStartScratchKey,
+                default: DiagnosticTokens.sessionStartScratchDefault,
+                manager: manager
+            )
         case .sessionStartProjectVerified:
-            return tr(DiagnosticTokens.sessionStartProjectKey, default: DiagnosticTokens.sessionStartProjectDefault, manager: manager)
-        case .worktreeIsolationActivated(let path):
-            return trFormat(DiagnosticTokens.worktreeActivatedKey, default: DiagnosticTokens.worktreeActivatedDefault, manager: manager, path)
-        case .directCheckoutRestored(let path):
-            return trFormat(DiagnosticTokens.directRestoredKey, default: DiagnosticTokens.directRestoredDefault, manager: manager, path)
+            tr(
+                DiagnosticTokens.sessionStartProjectKey,
+                default: DiagnosticTokens.sessionStartProjectDefault,
+                manager: manager
+            )
+        case let .worktreeIsolationActivated(path):
+            trFormat(
+                DiagnosticTokens.worktreeActivatedKey,
+                default: DiagnosticTokens.worktreeActivatedDefault,
+                manager: manager,
+                path
+            )
+        case let .directCheckoutRestored(path):
+            trFormat(
+                DiagnosticTokens.directRestoredKey,
+                default: DiagnosticTokens.directRestoredDefault,
+                manager: manager,
+                path
+            )
         case .offlinePromptAcknowledged:
-            return tr(DiagnosticTokens.offlinePromptKey, default: DiagnosticTokens.offlinePromptDefault, manager: manager)
+            tr(DiagnosticTokens.offlinePromptKey, default: DiagnosticTokens.offlinePromptDefault, manager: manager)
         case .defaultUntitledSessionTitle:
-            return tr(DiagnosticTokens.defaultUntitledTitleKey, default: DiagnosticTokens.defaultUntitledTitleDefault, manager: manager)
-        case .gitPushSucceeded(let branch):
-            return trFormat(DiagnosticTokens.gitPushSucceededKey, default: DiagnosticTokens.gitPushSucceededDefault, manager: manager, branch)
-        case .gitPushFailed(let reason):
-            return trFormat(DiagnosticTokens.gitPushFailedKey, default: DiagnosticTokens.gitPushFailedDefault, manager: manager, reason)
-        case .changesFileReverted(let relativePath):
-            return trFormat(DiagnosticTokens.fileRevertedKey, default: DiagnosticTokens.fileRevertedDefault, manager: manager, relativePath)
-        case .changesAllFilesReverted(let count):
-            return trFormat(DiagnosticTokens.allFilesRevertedKey, default: DiagnosticTokens.allFilesRevertedDefault, manager: manager, Int64(count))
+            tr(
+                DiagnosticTokens.defaultUntitledTitleKey,
+                default: DiagnosticTokens.defaultUntitledTitleDefault,
+                manager: manager
+            )
+        case let .gitPushSucceeded(branch):
+            trFormat(
+                DiagnosticTokens.gitPushSucceededKey,
+                default: DiagnosticTokens.gitPushSucceededDefault,
+                manager: manager,
+                branch
+            )
+        case let .gitPushFailed(reason):
+            trFormat(
+                DiagnosticTokens.gitPushFailedKey,
+                default: DiagnosticTokens.gitPushFailedDefault,
+                manager: manager,
+                reason
+            )
+        case let .changesFileReverted(relativePath):
+            trFormat(
+                DiagnosticTokens.fileRevertedKey,
+                default: DiagnosticTokens.fileRevertedDefault,
+                manager: manager,
+                relativePath
+            )
+        case let .changesAllFilesReverted(count):
+            trFormat(
+                DiagnosticTokens.allFilesRevertedKey,
+                default: DiagnosticTokens.allFilesRevertedDefault,
+                manager: manager,
+                Int64(count)
+            )
         case .toolExecuted,
              .toolFailed,
              .userHookExecuted,
@@ -118,7 +214,7 @@ package extension AppStrings {
              .browserTakeoverRequired,
              .turnCompleted,
              .turnFailed:
-            return activityLogTitle(for: code, manager: manager)
+            activityLogTitle(for: code, manager: manager)
         }
     }
 }

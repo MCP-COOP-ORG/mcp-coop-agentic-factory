@@ -51,7 +51,8 @@ package extension SessionCatalogService {
         try projectConfigStore.loadAllProjectConfigs()
     }
 
-    /// Регистрирует новую папку проекта (`isTrusted = false`) или обновляет `updatedAt` существующего паспорта с сохранением доверия.
+    /// Регистрирует новую папку проекта (`isTrusted = false`) или обновляет `updatedAt` существующего паспорта с
+    /// сохранением доверия.
     @discardableResult
     func registerOrUpdateProject(
         at directoryURL: URL,
@@ -137,7 +138,8 @@ package extension SessionCatalogService {
 
     // MARK: - Жизненный цикл сессий и промоушен Scratch -> Project
 
-    /// Создаёт изолированную `Scratch`-сессию с каноническим техническим заголовком по умолчанию и сохраняет её манифест.
+    /// Создаёт изолированную `Scratch`-сессию с каноническим техническим заголовком по умолчанию и сохраняет её
+    /// манифест.
     @discardableResult
     func createScratchSession(
         sessionID: UUID = UUID(),
@@ -263,7 +265,8 @@ package extension SessionCatalogService {
 
         var updatedGrillQuestion = grillQuestion
         updatedGrillQuestion?.selectedOptionID = selectedOptionID
-        let resolvedAnswer = grillQuestion?.options.first(where: { $0.id == selectedOptionID })?.title ?? selectedOptionID
+        let resolvedAnswer = grillQuestion?.options.first(where: { $0.id == selectedOptionID })?
+            .title ?? selectedOptionID
         let updatedOutcome: ConversationInteractiveOutcome? = if let question = grillQuestion?.question {
             .grillSummary(rows: [ConversationGrillAnswerRow(question: question, selectedAnswer: resolvedAnswer)])
         } else {
@@ -291,7 +294,8 @@ package extension SessionCatalogService {
         try await sessionStore.upsertEvent(updatedEvent)
     }
 
-    /// Персистентно фиксирует компактный итог завершённого интерактива (`/grill-me`, `/learn`, `/plan`) в событии ответа агента.
+    /// Персистентно фиксирует компактный итог завершённого интерактива (`/grill-me`, `/learn`, `/plan`) в событии
+    /// ответа агента.
     func recordInteractiveOutcome(
         sessionID: UUID,
         actorTag: AgentActorTag,

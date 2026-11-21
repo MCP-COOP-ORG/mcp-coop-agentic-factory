@@ -34,44 +34,44 @@ package extension AppStrings {
     static func sidebarTabTitle(_ tab: WorkbenchLeadingSidebarTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .conversations:
-            return tr(ShellTokens.sidebarConversationsKey, default: ShellTokens.sidebarConversationsDefault, manager: manager)
+            tr(ShellTokens.sidebarConversationsKey, default: ShellTokens.sidebarConversationsDefault, manager: manager)
         case .projects:
-            return tr(ShellTokens.sidebarProjectsKey, default: ShellTokens.sidebarProjectsDefault, manager: manager)
+            tr(ShellTokens.sidebarProjectsKey, default: ShellTokens.sidebarProjectsDefault, manager: manager)
         }
     }
 
     static func sidebarTabTitle(_ tab: WorkbenchTrailingSidebarTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .logs:
-            return tr(ShellTokens.sidebarLogsKey, default: ShellTokens.sidebarLogsDefault, manager: manager)
+            tr(ShellTokens.sidebarLogsKey, default: ShellTokens.sidebarLogsDefault, manager: manager)
         case .changes:
-            return tr(ShellTokens.sidebarChangesKey, default: ShellTokens.sidebarChangesDefault, manager: manager)
+            tr(ShellTokens.sidebarChangesKey, default: ShellTokens.sidebarChangesDefault, manager: manager)
         case .artifacts:
-            return tr(ShellTokens.sidebarArtifactsKey, default: ShellTokens.sidebarArtifactsDefault, manager: manager)
+            tr(ShellTokens.sidebarArtifactsKey, default: ShellTokens.sidebarArtifactsDefault, manager: manager)
         }
     }
 
     static func centerMainTabTitle(_ tab: WorkbenchCenterMainTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .chat:
-            return tr(ShellTokens.centerMainChatKey, default: ShellTokens.centerMainChatDefault, manager: manager)
+            tr(ShellTokens.centerMainChatKey, default: ShellTokens.centerMainChatDefault, manager: manager)
         case .pipeline:
-            return tr(ShellTokens.centerMainPipelineKey, default: ShellTokens.centerMainPipelineDefault, manager: manager)
+            tr(ShellTokens.centerMainPipelineKey, default: ShellTokens.centerMainPipelineDefault, manager: manager)
         case .harness:
-            return tr(ShellTokens.centerMainHarnessKey, default: ShellTokens.centerMainHarnessDefault, manager: manager)
+            tr(ShellTokens.centerMainHarnessKey, default: ShellTokens.centerMainHarnessDefault, manager: manager)
         case .context:
-            return tr(ShellTokens.centerMainContextKey, default: ShellTokens.centerMainContextDefault, manager: manager)
+            tr(ShellTokens.centerMainContextKey, default: ShellTokens.centerMainContextDefault, manager: manager)
         case .telemetry:
-            return tr(ShellTokens.centerMainTelemetryKey, default: ShellTokens.centerMainTelemetryDefault, manager: manager)
+            tr(ShellTokens.centerMainTelemetryKey, default: ShellTokens.centerMainTelemetryDefault, manager: manager)
         }
     }
 
     static func centerBottomTabTitle(_ tab: WorkbenchCenterBottomTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .prompt:
-            return bottomInputModeTitle(.prompt, manager: manager)
+            bottomInputModeTitle(.prompt, manager: manager)
         case .terminal:
-            return bottomInputModeTitle(.terminal, manager: manager)
+            bottomInputModeTitle(.terminal, manager: manager)
         }
     }
 }

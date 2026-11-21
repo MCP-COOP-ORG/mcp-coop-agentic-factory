@@ -9,7 +9,7 @@ import Observation
 
 /// Токены конфигурации буферов диагностики без магических констант.
 package enum DiagnosticsStoreTokens {
-    package static let maxRetainedLogEntries = 1_000
+    package static let maxRetainedLogEntries = 1000
     package static let minimumRetainedLogEntries = 1
 }
 

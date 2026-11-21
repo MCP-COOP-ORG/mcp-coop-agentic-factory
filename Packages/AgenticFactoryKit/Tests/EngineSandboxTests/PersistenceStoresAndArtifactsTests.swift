@@ -18,7 +18,7 @@ struct PersistenceStoresAndArtifactsTests {
         static let sampleDigestUpper = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
         static let sessionTitle = "Modular Architecture Verification"
         static let sinkID = "afkit.test.kb.sink"
-        static let extraBlobBytes = 1_024
+        static let extraBlobBytes = 1024
         static let permissionMask: mode_t = 0o777
         static let executableSourceMode = 0o755
         static let smallMaxAttachmentBytes = 64
@@ -35,8 +35,9 @@ struct PersistenceStoresAndArtifactsTests {
 
     // MARK: - 1. AppProfileStore (nonisolated, Sendable, MutexBox)
 
-    @Test("AppProfileStore persists all preferences thread-safely without @MainActor and resets to defaults")
-    func appProfileStoreThreadSafePersistenceAndReset() async throws {
+    @Test
+    func `AppProfileStore persists all preferences thread-safely without @MainActor and resets to defaults`(
+    ) async throws {
         let suiteName = "\(Fixtures.defaultsSuitePrefix).\(UUID().uuidString)"
         let isolatedDefaults = try #require(UserDefaults(suiteName: suiteName))
         defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
@@ -66,7 +67,7 @@ struct PersistenceStoresAndArtifactsTests {
         store.trustHookDigest(Fixtures.sampleDigestUpper)
 
         await withTaskGroup(of: Void.self) { group in
-            for idx in 0..<8 {
+            for idx in 0 ..< 8 {
                 group.addTask {
                     store.trustHookDigest("digest-\(idx)")
                 }
@@ -99,8 +100,9 @@ struct PersistenceStoresAndArtifactsTests {
 
     // MARK: - 2. AgentCatalogStore, ModelCatalogStore, ProjectConfigStore
 
-    @Test("AgentCatalogStore, ModelCatalogStore, and ProjectConfigStore persist JSON with 0o700 directory permissions")
-    func catalogAndProjectStoresRoundTrip() throws {
+    @Test
+    func `AgentCatalogStore, ModelCatalogStore, and ProjectConfigStore persist JSON with 0o700 directory permissions`(
+    ) throws {
         let tempHomeURL = try Self.makeTempDir()
         let workspaceDirURL = try Self.makeTempDir()
         defer {
@@ -154,8 +156,9 @@ struct PersistenceStoresAndArtifactsTests {
 
     // MARK: - 3. JSONLSessionEventStore, SessionBlobStore & AgentEventBus
 
-    @Test("JSONLSessionEventStore isolates per-agent JSONL files, offloads >64KB blobs with SHA-256 tamper check, and truncates Undo events")
-    func jsonlEventStoreBlobsAndEventBus() async throws {
+    @Test
+    func `JSONLSessionEventStore isolates per-agent JSONL files, offloads >64KB blobs with SHA-256 tamper check, and truncates Undo events`(
+    ) async throws {
         let sessionsRootURL = try Self.makeTempDir()
         defer { try? FileManager.default.removeItem(at: sessionsRootURL) }
 
@@ -192,7 +195,11 @@ struct PersistenceStoresAndArtifactsTests {
         let subAgentEvent = AgentSessionEvent(
             sessionID: sessionID,
             actorTag: subAgentTag,
-            payload: .logEmitted(record: AgentRuntimeLogRecord(level: .info, actorTag: subAgentTag, message: "Explorer started"))
+            payload: .logEmitted(record: AgentRuntimeLogRecord(
+                level: .info,
+                actorTag: subAgentTag,
+                message: "Explorer started"
+            ))
         )
 
         try await store.appendEvent(firstEvent)
@@ -213,7 +220,11 @@ struct PersistenceStoresAndArtifactsTests {
         #expect(maEvents.count == 2)
         #expect(saEvents.count == 1)
 
-        let removed = try await store.truncateEventsFrom(eventID: secondEvent.id, sessionID: sessionID, actorTag: .mainAgent)
+        let removed = try await store.truncateEventsFrom(
+            eventID: secondEvent.id,
+            sessionID: sessionID,
+            actorTag: .mainAgent
+        )
         #expect(removed.count == 1)
         #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent).count == 1)
 
@@ -248,8 +259,9 @@ struct PersistenceStoresAndArtifactsTests {
 
     // MARK: - 4. JSONLTelemetryStore
 
-    @Test("JSONLTelemetryStore performs 0o600 dual-write to session and global ledger and supports Undo truncation")
-    func jsonlTelemetryStoreDualWriteAndUndoTruncation() async throws {
+    @Test
+    func `JSONLTelemetryStore performs 0o600 dual-write to session and global ledger and supports Undo truncation`(
+    ) async throws {
         let tempRoot = try Self.makeTempDir()
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
@@ -276,7 +288,7 @@ struct PersistenceStoresAndArtifactsTests {
                 providerKind: "Anthropic",
                 modelID: "claude-sonnet-4-5",
                 modelDisplayName: "Claude Sonnet 4.5",
-                usage: LLMTokenUsage(inputTokens: 1_000, outputTokens: 250, cacheReadInputTokens: 600),
+                usage: LLMTokenUsage(inputTokens: 1000, outputTokens: 250, cacheReadInputTokens: 600),
                 systemPromptTokens: 400,
                 declaredToolCount: 5,
                 toolCallsEmittedCount: 1,
@@ -303,7 +315,7 @@ struct PersistenceStoresAndArtifactsTests {
         let remaining = try await store.loadStepRecords(sessionID: sessionID, agentActor: .mainAgent)
         #expect(remaining.map(\.id) == [r1.id])
 
-        let ledgerText = String(decoding: try Data(contentsOf: store.globalTelemetryLedgerFileURL()), as: UTF8.self)
+        let ledgerText = try String(decoding: Data(contentsOf: store.globalTelemetryLedgerFileURL()), as: UTF8.self)
         #expect(ledgerText.contains(r1.id.uuidString))
         #expect(!ledgerText.contains(r2.id.uuidString))
         #expect(ledgerText.contains(rOther.id.uuidString))
@@ -311,8 +323,9 @@ struct PersistenceStoresAndArtifactsTests {
 
     // MARK: - 5. SessionArtifactStore + PromptAttachments
 
-    @Test("SessionArtifactStore enforces 0o700/0o600 quarantine, rejects symlinks/secrets/oversized files, extracts plans, and builds prompt context")
-    func sessionArtifactStoreZeroTrustQuarantineAndPromptAttachments() throws {
+    @Test
+    func `SessionArtifactStore enforces 0o700/0o600 quarantine, rejects symlinks/secrets/oversized files, extracts plans, and builds prompt context`(
+    ) throws {
         let sessionsRootURL = try Self.makeTempDir()
         let externalDirURL = try Self.makeTempDir()
         defer {
@@ -322,7 +335,10 @@ struct PersistenceStoresAndArtifactsTests {
 
         let schemaURL = externalDirURL.appendingPathComponent("schema.json")
         try Data("{\"v\":1}\n".utf8).write(to: schemaURL)
-        try FileManager.default.setAttributes([.posixPermissions: Fixtures.executableSourceMode], ofItemAtPath: schemaURL.path)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: Fixtures.executableSourceMode],
+            ofItemAtPath: schemaURL.path
+        )
 
         let imageURL = externalDirURL.appendingPathComponent("diagram.png")
         try Data(Fixtures.pngHeaderBytes).write(to: imageURL)

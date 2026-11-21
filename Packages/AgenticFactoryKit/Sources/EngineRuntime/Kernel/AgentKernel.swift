@@ -14,9 +14,10 @@ package enum AgentKernelError: Error, Sendable, Equatable {
     case sessionAlreadyInProjectMode(sessionID: UUID)
 }
 
-/// Центральный актор автономного рантайма агента (`uninitialized -> bootstrappingSession -> ready <-> executingTurn -> terminated`).
+/// Центральный актор автономного рантайма агента (`uninitialized -> bootstrappingSession -> ready <-> executingTurn ->
+/// terminated`).
 package actor AgentKernel {
-    nonisolated package enum State: Sendable, Equatable {
+    package nonisolated enum State: Sendable, Equatable {
         package static let uninitializedLabel = "uninitialized"
         package static let bootstrappingLabel = "bootstrappingSession"
         package static let readyLabel = "ready"
@@ -31,18 +32,18 @@ package actor AgentKernel {
 
         package var activeAuthority: WorkspaceAuthority? {
             switch self {
-            case let .ready(authority), let .executingTurn(authority): return authority
-            case .uninitialized, .bootstrappingSession, .terminated: return nil
+            case let .ready(authority), let .executingTurn(authority): authority
+            case .uninitialized, .bootstrappingSession, .terminated: nil
             }
         }
 
         package var label: String {
             switch self {
-            case .uninitialized: return Self.uninitializedLabel
-            case .bootstrappingSession: return Self.bootstrappingLabel
-            case .ready: return Self.readyLabel
-            case .executingTurn: return Self.executingTurnLabel
-            case .terminated: return Self.terminatedLabel
+            case .uninitialized: Self.uninitializedLabel
+            case .bootstrappingSession: Self.bootstrappingLabel
+            case .ready: Self.readyLabel
+            case .executingTurn: Self.executingTurnLabel
+            case .terminated: Self.terminatedLabel
             }
         }
     }
@@ -61,13 +62,13 @@ package actor AgentKernel {
     let projectConfigStore: any ProjectConfigStoring
     let systemHarnessProvider: any SystemHarnessProviding
 
-    nonisolated package let artifactStore: any SessionArtifactStoring
-    nonisolated package let telemetryStore: any SessionTelemetryStoring
-    nonisolated package let promptCacheCoordinator: BranchPromptCacheCoordinator
-    nonisolated package let readCacheStore: ToolOutputReadCacheStore
-    nonisolated package let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
-    nonisolated package let catalogService: SessionCatalogService
-    nonisolated package let eventBus: AgentEventBus
+    package nonisolated let artifactStore: any SessionArtifactStoring
+    package nonisolated let telemetryStore: any SessionTelemetryStoring
+    package nonisolated let promptCacheCoordinator: BranchPromptCacheCoordinator
+    package nonisolated let readCacheStore: ToolOutputReadCacheStore
+    package nonisolated let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
+    package nonisolated let catalogService: SessionCatalogService
+    package nonisolated let eventBus: AgentEventBus
 
     package internal(set) var state: State = .uninitialized
     package internal(set) var activeExecutingAgents: Set<AgentActorTag> = []
@@ -112,7 +113,8 @@ package actor AgentKernel {
         self.eventBus = eventBus
     }
 
-    /// Восстанавливает последнюю активную сессию по `preferredSessionID` из `manifest.json`, либо создаёт новую `Scratch`-сессию.
+    /// Восстанавливает последнюю активную сессию по `preferredSessionID` из `manifest.json`, либо создаёт новую
+    /// `Scratch`-сессию.
     @discardableResult
     package func restoreOrBootstrapSession(
         preferredSessionID: UUID?,
@@ -293,7 +295,8 @@ package actor AgentKernel {
         }
     }
 
-    /// Синхронизирует флаг доверия рабочей области (`isWorkspaceTrusted`) для активной сессии в памяти и в `manifest.json`.
+    /// Синхронизирует флаг доверия рабочей области (`isWorkspaceTrusted`) для активной сессии в памяти и в
+    /// `manifest.json`.
     @discardableResult
     package func setActiveWorkspaceTrust(_ isTrusted: Bool) async throws -> WorkspaceAuthority? {
         guard let currentAuthority = state.activeAuthority else { return nil }
@@ -331,15 +334,19 @@ package actor AgentKernel {
         )
     }
 
-    /// Проверяет, является ли сессия неиспользованной и пустой (без пользовательских промптов, флагов и кастомного состояния).
+    /// Проверяет, является ли сессия неиспользованной и пустой (без пользовательских промптов, флагов и кастомного
+    /// состояния).
     package func isSessionUnusedAndEmpty(sessionID: UUID) async -> Bool {
         if let manifest = try? await sessionStore.loadManifest(sessionID: sessionID),
-           manifest.isArchived || manifest.isPinned || manifest.isCustomTitle || manifest.hasCustomWorkspaceOrInspectorState {
+           manifest.isArchived || manifest.isPinned || manifest.isCustomTitle || manifest
+               .hasCustomWorkspaceOrInspectorState {
             return false
         }
-        let events = (try? await sessionStore.loadEvents(sessionID: sessionID, actorTag: .mainAgent)) ?? []
+        let events = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: .mainAgent)) ?? []
         let hasUserPrompts = events.contains {
-            if case .userPromptSubmitted = $0.payload { return true }
+            if case .userPromptSubmitted = $0.payload {
+                return true
+            }
             return false
         }
         return !hasUserPrompts
@@ -394,7 +401,11 @@ package actor AgentKernel {
         )
         let clock = ContinuousClock()
         let startInstant = clock.now
-        let decisions = try await hookDispatcher.dispatch(payload: payload, authority: authority, customHooks: customHooks)
+        let decisions = try await hookDispatcher.dispatch(
+            payload: payload,
+            authority: authority,
+            customHooks: customHooks
+        )
         let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
 
         for decision in decisions {
@@ -414,7 +425,8 @@ package actor AgentKernel {
         return decisions
     }
 
-    func offloadTextIfNeeded(_ text: String, sessionID: UUID) async throws -> (preview: String, blobReference: SessionBlobReference?) {
+    func offloadTextIfNeeded(_ text: String,
+                             sessionID: UUID) async throws -> (preview: String, blobReference: SessionBlobReference?) {
         guard text.utf8.count > SandboxTokens.inlineBlobThresholdBytes else { return (text, nil) }
         let blobRef = try await sessionStore.offloadBlobIfNeeded(text: text, sessionID: sessionID)
         return (String(text.prefix(SandboxTokens.previewMaxCharacters)), blobRef)

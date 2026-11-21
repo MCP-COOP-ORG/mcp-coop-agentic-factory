@@ -72,7 +72,7 @@ package struct MCPToolCallExecutor: Sendable {
             guard let target = parseLazyBridgeCall(from: argumentsJSON) else {
                 return AgentToolExecutionOutput(content: Tokens.invalidBridgeArgumentsError, isError: true)
             }
-            cachedSnapshots = requiresSnapshotInspection ? Array(await sessionPool.currentSnapshots().values) : []
+            cachedSnapshots = await requiresSnapshotInspection ? Array(sessionPool.currentSnapshots().values) : []
             return await executeResolvedTarget(
                 target: target,
                 snapshots: cachedSnapshots,
@@ -85,7 +85,7 @@ package struct MCPToolCallExecutor: Sendable {
         guard let (serverSlug, actualToolName) = MCPToolSchemaAdapter.parseNamespacedToolName(toolName) else {
             return AgentToolExecutionOutput(content: Tokens.invalidNamespacedToolNameError, isError: true)
         }
-        cachedSnapshots = Array(await sessionPool.currentSnapshots().values)
+        cachedSnapshots = await Array(sessionPool.currentSnapshots().values)
         let targetServerID = Self.findMatchingSnapshot(for: serverSlug, in: cachedSnapshots)?.serverID ?? serverSlug
         return await executeResolvedTarget(
             target: (serverID: targetServerID, toolName: actualToolName, innerArgsJSON: argumentsJSON),
@@ -135,7 +135,7 @@ package struct MCPToolCallExecutor: Sendable {
             return AgentToolExecutionOutput(content: reason, isError: true)
         }
 
-        if moduleKind == .thinking && isExecutionModuleActive {
+        if moduleKind == .thinking, isExecutionModuleActive {
             let isAllowed = discoveredTool.map {
                 MCPToolSchemaAdapter.isAllowedInThinkingWhenExecutionActive($0.annotations)
             } ?? false
@@ -161,7 +161,7 @@ package struct MCPToolCallExecutor: Sendable {
         let dict = (try? AgentToolArgumentDecoder.decodeObject(from: argumentsJSON)) ?? [:]
         let query = (dict[MCPDomainTokens.searchQueryParam] as? String) ?? ""
         let serverID = dict[MCPDomainTokens.lazyBridgeServerIDParam] as? String
-        let rawSnapshots = Array(await sessionPool.currentSnapshots().values)
+        let rawSnapshots = await Array(sessionPool.currentSnapshots().values)
         let snapshots = Self.filterSnapshots(rawSnapshots, policy: mcpAccessPolicy)
         let jsonResult = disclosureCompiler.executeSearchMCPToolsJSON(
             query: query,
@@ -178,11 +178,11 @@ package struct MCPToolCallExecutor: Sendable {
     ) -> [MCPServerSessionSnapshot] {
         switch policy {
         case .none:
-            return []
+            []
         case .inherited:
-            return snapshots
+            snapshots
         case .readOnly:
-            return snapshots.map { snapshot in
+            snapshots.map { snapshot in
                 MCPServerSessionSnapshot(
                     serverID: snapshot.serverID,
                     serverTitle: snapshot.serverTitle,
@@ -206,15 +206,14 @@ package struct MCPToolCallExecutor: Sendable {
         }
 
         let rawInner = dict[MCPDomainTokens.lazyBridgeArgumentsJSONParam]
-        let innerArgsJSON: String
-        if let stringArgs = rawInner as? String {
-            innerArgsJSON = stringArgs
+        let innerArgsJSON: String = if let stringArgs = rawInner as? String {
+            stringArgs
         } else if let dictArgs = rawInner as? [String: Any],
                   let innerData = try? JSONSerialization.data(withJSONObject: dictArgs),
                   let serialized = String(data: innerData, encoding: .utf8) {
-            innerArgsJSON = serialized
+            serialized
         } else {
-            innerArgsJSON = AgentToolTokens.emptyJSONObject
+            AgentToolTokens.emptyJSONObject
         }
 
         return (serverID, toolName, innerArgsJSON)
@@ -239,10 +238,9 @@ package struct MCPToolCallExecutor: Sendable {
         let normalizedTarget = serverID.lowercased()
         for snapshot in snapshots {
             if snapshot.serverID.caseInsensitiveCompare(serverID) == .orderedSame
-                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == normalizedTarget {
-                if let tool = snapshot.discoveredTools.first(where: { $0.toolName == toolName }) {
-                    return tool
-                }
+                || MCPDomainTokens.sanitizeServerSlug(snapshot.serverTitle) == normalizedTarget,
+               let tool = snapshot.discoveredTools.first(where: { $0.toolName == toolName }) {
+                return tool
             }
         }
         return nil

@@ -36,11 +36,13 @@ struct OrchestrationAndSourceControlStoresTests {
 
     private struct SimulatedPortError: LocalizedError {
         let message: String
-        var errorDescription: String? { message }
+        var errorDescription: String? {
+            message
+        }
     }
 
-    @Test("Привязка и удаление моделей в когнитивных слотах агентов")
-    func assignAndRemoveModelSlots() async {
+    @Test
+    func `Привязка и удаление моделей в когнитивных слотах агентов`() async {
         var assignedCalls: [(AgentActorTag, AgentModelModuleKind, UUID)] = []
         var removedCalls: [(AgentActorTag, AgentModelModuleKind, UUID)] = []
 
@@ -79,8 +81,8 @@ struct OrchestrationAndSourceControlStoresTests {
         #expect(removedCalls.count == 2)
     }
 
-    @Test("Переключение сущностей Harness синхронизирует манифест активного агента")
-    func harnessEntityToggleSynchronizesAgentManifest() async {
+    @Test
+    func `Переключение сущностей Harness синхронизирует манифест активного агента`() async {
         var toggledPairs: [(String, Bool)] = []
         let port = OrchestrationActionPort(
             setHarnessEntityEnabled: { _, _, entityID, isEnabled in
@@ -109,8 +111,8 @@ struct OrchestrationAndSourceControlStoresTests {
         #expect(toggledPairs.count == 2)
     }
 
-    @Test("Push-обновления MCP, субагентов, телеметрии и обработка ошибок порта")
-    func mcpSubagentTelemetryAndErrorHandling() async {
+    @Test
+    func `Push-обновления MCP, субагентов, телеметрии и обработка ошибок порта`() async {
         let customSnapshot = MCPServerSessionSnapshot(
             serverID: TestTokens.customMCPServerID,
             serverTitle: TestTokens.customMCPTitle,
@@ -181,8 +183,8 @@ struct OrchestrationAndSourceControlStoresTests {
         #expect(store.lastErrorMessage == nil)
     }
 
-    @Test("Построение дерева директорий Git, фильтрация и runtime-upsert файлов")
-    func sourceControlDirectoryTreeAndRuntimeUpsert() async {
+    @Test
+    func `Построение дерева директорий Git, фильтрация и runtime-upsert файлов`() async {
         let initialAlpha = AgentChangedFileItem(
             directoryPath: TestTokens.dirSources,
             fileName: TestTokens.fileAlpha,
@@ -251,8 +253,8 @@ struct OrchestrationAndSourceControlStoresTests {
         store.sortOrder = .path
     }
 
-    @Test("Раскрытие свёрнутых диапазонов диффа, откат правок, переключение изоляции и Shadow dry-run")
-    func diffExpansionRevertIsolationAndShadowDryRun() async throws {
+    @Test
+    func `Раскрытие свёрнутых диапазонов диффа, откат правок, переключение изоляции и Shadow dry-run`() async throws {
         let targetFile = AgentChangedFileItem(
             directoryPath: TestTokens.dirSources,
             fileName: TestTokens.fileAlpha,
@@ -261,7 +263,7 @@ struct OrchestrationAndSourceControlStoresTests {
             deletedLines: 2
         )
 
-        let oldLines = (0..<40).map { "\(TestTokens.linePrefix)\($0) = \($0)" }
+        let oldLines = (0 ..< 40).map { "\(TestTokens.linePrefix)\($0) = \($0)" }
         var newLines = oldLines
         newLines[0] = TestTokens.updatedHeader
         newLines[39] = TestTokens.updatedFooter
@@ -342,7 +344,7 @@ struct OrchestrationAndSourceControlStoresTests {
 
         let collapsedSegmentID = try #require(
             loadedDiff.segments.compactMap { segment -> UUID? in
-                if case .collapsed(let range) = segment {
+                if case let .collapsed(range) = segment {
                     return range.id
                 }
                 return nil
@@ -379,8 +381,8 @@ struct OrchestrationAndSourceControlStoresTests {
         #expect(store.activeDiffDocument == nil)
     }
 
-    @Test("OrchestrationStore детерминированно сортирует MCP-снимки и теги агентов телеметрии")
-    func orchestrationStoreSortedProjections() {
+    @Test
+    func `OrchestrationStore детерминированно сортирует MCP-снимки и теги агентов телеметрии`() {
         let store = OrchestrationStore.previewMock()
         let zeta = MCPServerSessionSnapshot(
             serverID: "zeta",
@@ -415,8 +417,8 @@ struct OrchestrationAndSourceControlStoresTests {
         }
     }
 
-    @Test("SourceControlStore switchBranch updates branchName via port")
-    func sourceControlSwitchBranch() async {
+    @Test
+    func `SourceControlStore switchBranch updates branchName via port`() async {
         let store = SourceControlStore.previewMock()
         #expect(store.availableBranches.first == PresentationPreviewSeeds.sampleBranchName)
 
@@ -425,9 +427,9 @@ struct OrchestrationAndSourceControlStoresTests {
         #expect(store.lastErrorMessage == nil)
     }
 
-    @Test("SourceControlStore handles switchBranch failure and isolation toggle via mock port")
+    @Test
     @MainActor
-    func sourceControlSwitchBranchFailureAndIsolation() async {
+    func `SourceControlStore handles switchBranch failure and isolation toggle via mock port`() async {
         enum MockError: Error { case checkoutBlocked }
         let sessionID = UUID()
         let mockPort = SourceControlActionPort(
@@ -463,9 +465,9 @@ struct OrchestrationAndSourceControlStoresTests {
         #expect(store.lastErrorMessage != nil)
     }
 
-    @Test("SourceControlStore.commitChanges ignores blank message and applies updated snapshot")
+    @Test
     @MainActor
-    func sourceControlCommitChangesFlow() async {
+    func `SourceControlStore.commitChanges ignores blank message and applies updated snapshot`() async {
         var committedMessages: [String] = []
         let mockPort = SourceControlActionPort(
             commitChanges: { _, message in

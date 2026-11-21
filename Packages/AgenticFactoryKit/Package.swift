@@ -1,11 +1,13 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
-// Общие строгие флаги Swift 6 для всех модулей AgenticFactoryKit (запрет транзитивных импортов и явные экзистенциалы).
+// Общие строгие флаги Swift 6.4 для всех модулей AgenticFactoryKit (запрет транзитивных импортов, явные экзистенциалы и контроль безопасности памяти SE-0458).
 let baseSwiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("ExistentialAny"),
     .enableUpcomingFeature("InternalImportsByDefault"),
-    .enableUpcomingFeature("NonisolatedNonsendingByDefault")
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .strictMemorySafety(),
+    .treatAllWarnings(as: .error, .when(configuration: .release))
 ]
 
 // Фоновые и доменные таргеты работают вне главного потока (nonisolated по умолчанию).
@@ -20,7 +22,7 @@ let package = Package(
     name: "AgenticFactoryKit",
     defaultLocalization: "en",
     platforms: [
-        .macOS(.v26)
+        .macOS(.v27)
     ],
     products: [
         .library(

@@ -61,8 +61,9 @@ struct HookPipelineTests {
         return dir
     }
 
-    @Test("BuiltInSessionStartHook emits RuntimeDiagnosticCode messages and truncates .context/index.md preview")
-    func builtInSessionStartScratchAndProjectDiagnostics() async throws {
+    @Test
+    func `BuiltInSessionStartHook emits RuntimeDiagnosticCode messages and truncates .context/index.md preview`(
+    ) async throws {
         let fm = FileManager.default
         let scratchDir = try Self.makeTempDir()
         defer { try? fm.removeItem(at: scratchDir) }
@@ -111,8 +112,9 @@ struct HookPipelineTests {
         #expect(projectDecision.emittedLogs.isEmpty)
     }
 
-    @Test("ExternalScriptHookRunner verifies SHA-256 via SHA256Digest, blocks untrusted digests with RuntimeDiagnosticCode, and executes trusted scripts")
-    func externalScriptHookRunnerDigestVerificationAndExecution() async throws {
+    @Test
+    func `ExternalScriptHookRunner verifies SHA-256 via SHA256Digest, blocks untrusted digests with RuntimeDiagnosticCode, and executes trusted scripts`(
+    ) async throws {
         let fm = FileManager.default
         let projectDir = try Self.makeTempDir()
         defer { try? fm.removeItem(at: projectDir) }
@@ -167,7 +169,8 @@ struct HookPipelineTests {
         #expect(!blockedByDigest.isAllowed)
         #expect(blockedByDigest.isExternalScript)
         #expect(blockedByDigest.reason == RuntimeDiagnosticCode.externalHookBlockedDigest.defaultTechnicalMessage)
-        #expect(blockedByDigest.emittedLogs.first?.message == RuntimeDiagnosticCode.externalHookBlockedDigest.defaultTechnicalMessage)
+        #expect(blockedByDigest.emittedLogs.first?.message == RuntimeDiagnosticCode.externalHookBlockedDigest
+            .defaultTechnicalMessage)
         #expect(allowStub.recordedCalls.isEmpty)
 
         // throwOnUntrustedDigest == true throws SandboxExecutionError.untrustedHookScriptDigest
@@ -210,7 +213,7 @@ struct HookPipelineTests {
         let recordedCommand = try #require(allowStub.recordedCalls.first)
         let decodedStdinPayload = try JSONDecoder().decode(
             AgentHookPayload.self,
-            from: try #require(recordedCommand.stdinPayload)
+            from: #require(recordedCommand.stdinPayload)
         )
         #expect(decodedStdinPayload == payload)
 
@@ -235,8 +238,9 @@ struct HookPipelineTests {
         #expect(scriptBlockDecision.reason == Tokens.stderrBlockedReason)
     }
 
-    @Test("HookPipelineDispatcher enforces deterministic built-in ordering and fail-closed short-circuiting")
-    func hookPipelineDispatcherOrderingAndFailClosedShortCircuit() async throws {
+    @Test
+    func `HookPipelineDispatcher enforces deterministic built-in ordering and fail-closed short-circuiting`(
+    ) async throws {
         let fm = FileManager.default
         let projectDir = try Self.makeTempDir()
         defer { try? fm.removeItem(at: projectDir) }

@@ -37,7 +37,8 @@ package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(callID: callID,
+                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let target = try AgentToolArgumentDecoder.requireString(AgentToolTokens.targetParam, in: args)
             let replacement = try AgentToolArgumentDecoder.requireString(
                 AgentToolTokens.replacementParam,

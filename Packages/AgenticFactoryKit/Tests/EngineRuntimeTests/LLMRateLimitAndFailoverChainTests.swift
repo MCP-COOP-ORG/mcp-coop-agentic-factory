@@ -5,9 +5,9 @@
 
 import CommonFoundation
 import Domain
+@testable import EngineRuntime
 import Foundation
 import Testing
-@testable import EngineRuntime
 
 private struct StubKeychainStore: LLMKeychainStoring {
     let keysByModelID: [UUID: String]
@@ -46,14 +46,14 @@ struct LLMRateLimitAndFailoverChainTests {
         recommendedTag: .decision
     )
 
-    @Test("Throttle coordinator enforces sliding RPM/TPM window, pacing, and chain rotation")
-    func slidingWindowPacingAndRotation() {
+    @Test
+    func `Throttle coordinator enforces sliding RPM/TPM window, pacing, and chain rotation`() {
         let clockAnchor = ContinuousClock.now
         let offsetSeconds = MutexBox<Int>(0)
         let coordinator = LLMRateLimitThrottleCoordinator(
             maxRequestsPerMinute: 2,
-            maxTokensPerMinute: 1_000,
-            minimumPacingMilliseconds: 1_500,
+            maxTokensPerMinute: 1000,
+            minimumPacingMilliseconds: 1500,
             cooldownScheduleSeconds: [15, 30, 60],
             nowProvider: {
                 clockAnchor.advanced(by: .seconds(offsetSeconds.value))
@@ -104,8 +104,9 @@ struct LLMRateLimitAndFailoverChainTests {
         )
     }
 
-    @Test("LLMModelFailoverChainRunner performs stepped 429 cooldown retries with mock sleep and zero real delay")
-    func singleModelCooldownRetriesOn429() async {
+    @Test
+    func `LLMModelFailoverChainRunner performs stepped 429 cooldown retries with mock sleep and zero real delay`(
+    ) async {
         let recordedSleeps = MutexBox<[Duration]>([])
         let recordedLogs = MutexBox<[AgentRuntimeLogRecord]>([])
         let attemptCounter = AtomicCounter(0)
@@ -155,8 +156,8 @@ struct LLMRateLimitAndFailoverChainTests {
         #expect(!recordedLogs.value.contains { $0.level == .success })
     }
 
-    @Test("DecisionsChainExecutor rotates throttled model, falls back on failure, and enforces timeout")
-    func decisionsExecutorRotationFallbackAndTimeout() async {
+    @Test
+    func `DecisionsChainExecutor rotates throttled model, falls back on failure, and enforces timeout`() async {
         let keychain = StubKeychainStore(keysByModelID: [
             Self.modelPrimary.id: "key-primary",
             Self.modelBackup.id: "key-backup"

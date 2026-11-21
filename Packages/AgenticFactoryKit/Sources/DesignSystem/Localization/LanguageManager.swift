@@ -21,7 +21,7 @@ package final class LanguageManager {
     package static let shared = LanguageManager()
 
     @ObservationIgnored
-    private let profileStore: (any AppProfileStoring)?
+    private let profileStore: any AppProfileStoring?
 
     @ObservationIgnored
     private let preferredLanguagesOverride: [String]?
@@ -33,9 +33,10 @@ package final class LanguageManager {
         }
     }
 
-    /// Создаёт менеджер локализации с опциональным хранилищем профиля и инжектируемым списком системных языков для тестов.
+    /// Создаёт менеджер локализации с опциональным хранилищем профиля и инжектируемым списком системных языков для
+    /// тестов.
     package init(
-        profileStore: (any AppProfileStoring)? = nil,
+        profileStore: any AppProfileStoring? = nil,
         defaultLanguage: AppLanguageCode = .system,
         preferredLanguages: [String]? = nil
     ) {
@@ -44,7 +45,8 @@ package final class LanguageManager {
         self.currentLanguage = profileStore?.languageCode ?? defaultLanguage
     }
 
-    /// Двухбуквенный код фактически активного языка (`"en"` или `"ru"`), вычисленный с учётом системных предпочтений BCP-47.
+    /// Двухбуквенный код фактически активного языка (`"en"` или `"ru"`), вычисленный с учётом системных предпочтений
+    /// BCP-47.
     package var resolvedLanguageCode: String {
         switch currentLanguage {
         case .english:
@@ -91,7 +93,8 @@ package final class LanguageManager {
         return Bundle.module
     }
 
-    /// Возвращает локализованную строку по ключу из `Localizable.xcstrings`, регистрируя чтение `currentLanguage` для `@Observable`.
+    /// Возвращает локализованную строку по ключу из `Localizable.xcstrings`, регистрируя чтение `currentLanguage` для
+    /// `@Observable`.
     package func localized(_ key: String, defaultValue: String) -> String {
         _ = currentLanguage
         return activeBundle.localizedString(forKey: key, value: defaultValue, table: nil)

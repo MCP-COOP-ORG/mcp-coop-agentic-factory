@@ -5,15 +5,15 @@
 
 package import SwiftUI
 #if os(macOS)
-internal import AppKit
+    internal import AppKit
 #endif
 
 /// Безопасный хелпер сброса активного `firstResponder` ключевого окна macOS.
 package enum AppWindowFocus {
     package static func resignKeyWindowFirstResponder() {
         #if os(macOS)
-        guard let window = NSApp?.keyWindow else { return }
-        window.makeFirstResponder(window.initialFirstResponder)
+            guard let window = NSApp?.keyWindow else { return }
+            window.makeFirstResponder(window.initialFirstResponder)
         #endif
     }
 }
@@ -23,56 +23,58 @@ package extension View {
     /// при открытии окна или закрытии всплывающих поповеров (`NSPopover`); фокус в полях — только по явному клику.
     func preventWindowAutoFocus() -> some View {
         #if os(macOS)
-        background(WindowFocusAnchorRepresentable().frame(width: .zero, height: .zero))
+            background(WindowFocusAnchorRepresentable().frame(width: .zero, height: .zero))
         #else
-        self
+            self
         #endif
     }
 }
 
 #if os(macOS)
-private struct WindowFocusAnchorRepresentable: NSViewRepresentable {
-    func makeNSView(context: Context) -> FocusAnchorNSView {
-        FocusAnchorNSView()
+    private struct WindowFocusAnchorRepresentable: NSViewRepresentable {
+        func makeNSView(context: Context) -> FocusAnchorNSView {
+            FocusAnchorNSView()
+        }
+
+        func updateNSView(_ nsView: FocusAnchorNSView, context: Context) {}
     }
 
-    func updateNSView(_ nsView: FocusAnchorNSView, context: Context) {}
-}
+    private final class FocusAnchorNSView: NSView {
+        override var acceptsFirstResponder: Bool {
+            true
+        }
 
-private final class FocusAnchorNSView: NSView {
-    override var acceptsFirstResponder: Bool { true }
+        override var focusRingType: NSFocusRingType {
+            get { .none }
+            set {}
+        }
 
-    override var focusRingType: NSFocusRingType {
-        get { .none }
-        set {}
-    }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+            guard let window else { return }
+            window.initialFirstResponder = self
+            claimInitialResponderIfNeeded(in: window)
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(windowDidBecomeKey(_:)),
+                name: NSWindow.didBecomeKeyNotification,
+                object: window
+            )
+        }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
-        guard let window else { return }
-        window.initialFirstResponder = self
-        claimInitialResponderIfNeeded(in: window)
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(windowDidBecomeKey(_:)),
-            name: NSWindow.didBecomeKeyNotification,
-            object: window
-        )
-    }
+        @objc
+        private func windowDidBecomeKey(_ notification: Notification) {
+            guard let window else { return }
+            claimInitialResponderIfNeeded(in: window)
+        }
 
-    @objc
-    private func windowDidBecomeKey(_ notification: Notification) {
-        guard let window else { return }
-        claimInitialResponderIfNeeded(in: window)
-    }
-
-    private func claimInitialResponderIfNeeded(in window: NSWindow) {
-        if window.firstResponder === window || window.firstResponder == nil {
-            window.makeFirstResponder(self)
+        private func claimInitialResponderIfNeeded(in window: NSWindow) {
+            if window.firstResponder === window || window.firstResponder == nil {
+                window.makeFirstResponder(self)
+            }
         }
     }
-}
 #endif
 
 /// Абстрактный контракт управления фокусом глобального поиска навигации в цепочке респондеров окна.
@@ -92,9 +94,9 @@ package protocol BottomDockCommandHandling: AnyObject {
 /// Типизированные ключи `FocusedValues` для маршрутизации меню и глобальных шорткатов macOS.
 package extension FocusedValues {
     /// Обработчик поиска навигации активного окна.
-    @Entry var navigationSearchHandler: (any NavigationSearchCommandHandling)?
+    @Entry var navigationSearchHandler: any NavigationSearchCommandHandling?
     /// Обработчик нижней док-панели активного окна.
-    @Entry var bottomDockHandler: (any BottomDockCommandHandling)?
+    @Entry var bottomDockHandler: any BottomDockCommandHandling?
 }
 
 /// Единый реестр клавиш глобальных команд и навигационных сочетаний приложения.

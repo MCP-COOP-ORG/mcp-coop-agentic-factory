@@ -3,10 +3,10 @@
 // BOUNDARIES: Pure SwiftUI entry point; zero SwiftTerm or AppKit types exposed in package signatures.
 // CONTEXT: Mounted in WorkbenchShell's bottom .terminal tab via AppComposition.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 package struct WorkspaceTerminalWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
@@ -25,41 +25,39 @@ package struct WorkspaceTerminalWidget: View {
     }
 
     package var body: some View {
-        Group {
-            if let session = projectsStore.selectedSession {
-                let workingDirectory = session.authority.rootDirectoryURL
-                let controller = pool.controller(
-                    for: session.id,
-                    workingDirectoryPath: workingDirectory.path
+        if let session = projectsStore.selectedSession {
+            let workingDirectory = session.authority.rootDirectoryURL
+            let controller = pool.controller(
+                for: session.id,
+                workingDirectoryPath: workingDirectory.path
+            )
+            VStack(spacing: .zero) {
+                TerminalSurfaceRepresentable(
+                    controller: controller,
+                    theme: theme
                 )
-                VStack(spacing: .zero) {
-                    TerminalSurfaceRepresentable(
-                        controller: controller,
-                        theme: theme
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        controller.focus()
-                    }
-
-                    if showsStatusBar {
-                        DSDivider()
-
-                        WorkspaceTerminalControlBarView()
-                            .padding(.horizontal, DSSpacing.sm)
-                            .padding(.vertical, DSSpacing.xs)
-                    }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    controller.focus()
                 }
-                .accessibilityIdentifier(AppAccessibilityIDs.Terminal.container)
-            } else {
-                DSEmptyState(
-                    systemImage: AppSymbols.terminal,
-                    title: AppStrings.Terminal.noSessionTitle(manager: languageManager),
-                    subtitle: AppStrings.Terminal.noSessionSubtitle(manager: languageManager),
-                    accessibilityID: AppAccessibilityIDs.Terminal.emptyState
-                )
+
+                if showsStatusBar {
+                    DSDivider()
+
+                    WorkspaceTerminalControlBarView()
+                        .padding(.horizontal, DSSpacing.sm)
+                        .padding(.vertical, DSSpacing.xs)
+                }
             }
+            .accessibilityIdentifier(AppAccessibilityIDs.Terminal.container)
+        } else {
+            DSEmptyState(
+                systemImage: AppSymbols.terminal,
+                title: AppStrings.Terminal.noSessionTitle(manager: languageManager),
+                subtitle: AppStrings.Terminal.noSessionSubtitle(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Terminal.emptyState
+            )
         }
     }
 }
@@ -92,7 +90,7 @@ package struct WorkspaceTerminalControlBarView: View {
                     isInteractive: false,
                     accessibilityID: AppAccessibilityIDs.Terminal.workingDirectoryBadge
                 ) {}
-                .optionalHelp(fullPath)
+                    .optionalHelp(fullPath)
 
                 if !controller.isShellRunning {
                     DSBadge(

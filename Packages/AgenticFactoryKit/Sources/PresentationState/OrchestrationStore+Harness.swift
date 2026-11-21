@@ -65,7 +65,8 @@ package extension OrchestrationStore {
         Set(mcpRibbonSnapshot?.pinnedTileIDs ?? []).contains(serverID)
     }
 
-    /// Возвращает сущности указанной категории (`Rules`/`Skills`/`Hooks`) в 3-групповом порядке `Pinned → Active → Inactive`.
+    /// Возвращает сущности указанной категории (`Rules`/`Skills`/`Hooks`) в 3-групповом порядке `Pinned → Active →
+    /// Inactive`.
     func orderedHarnessEntities(
         kind: HarnessEntityKind,
         for actorTag: AgentActorTag
@@ -110,7 +111,8 @@ package extension OrchestrationStore {
         }
     }
 
-    /// Перемещает сущность харнесса перед целевой карточкой строго внутри её группы (`Pinned`, `Active` или `Inactive`).
+    /// Перемещает сущность харнесса перед целевой карточкой строго внутри её группы (`Pinned`, `Active` или
+    /// `Inactive`).
     func reorderHarnessEntity(_ sourceID: String, before targetID: String, kind: HarnessEntityKind) async {
         guard kind != .hookEvent else { return }
         let items = orderedHarnessEntities(kind: kind, for: selectedHarnessAgentTag)

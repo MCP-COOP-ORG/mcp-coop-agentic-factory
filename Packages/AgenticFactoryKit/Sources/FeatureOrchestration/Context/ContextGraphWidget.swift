@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистый SwiftUI View поверх OrchestrationStore, SettingsStore и PromptComposerStore; без прямого файлового I/O.
 // CONTEXT: Объединяет канвас графа, верхний левый статус-оверлей, тултип наведения, поповер паспорта узла и правый нижний контроллер.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Отображает интерактивную карту `.context/` v3.0 в стиле Obsidian с прогрессивным раскрытием деталей.
 package struct ContextGraphWidget: View {
@@ -80,7 +80,10 @@ package struct ContextGraphWidget: View {
 
                 if let selectedNodeID,
                    let projectedSelected = scene.visibleNodes.first(where: { $0.id == selectedNodeID }) {
-                    let anchor = selectedNodeScreenPoint ?? CGPoint(x: viewportSize.width * 0.5, y: viewportSize.height * 0.5)
+                    let anchor = selectedNodeScreenPoint ?? CGPoint(
+                        x: viewportSize.width * 0.5,
+                        y: viewportSize.height * 0.5
+                    )
                     let nodeRadius = ContextGraphCanvasRenderer.nodeRadius(for: projectedSelected)
                     let anchorRect = CGRect(
                         x: anchor.x - nodeRadius,
@@ -107,7 +110,10 @@ package struct ContextGraphWidget: View {
                             ContextGraphNodePopoverView(
                                 projectedNode: projectedSelected,
                                 techStack: graph.techStack,
-                                hitCount: orchestrationStore.contextGraphLiveActivity.visitedNodeHitCounts[selectedNodeID, default: 0],
+                                hitCount: orchestrationStore.contextGraphLiveActivity.visitedNodeHitCounts[
+                                    selectedNodeID,
+                                    default: 0
+                                ],
                                 isPinned: pinnedNodeIDs.contains(selectedNodeID),
                                 onTogglePin: {
                                     self.cameraCommand = ContextGraphCameraCommand(action: .togglePin(selectedNodeID))

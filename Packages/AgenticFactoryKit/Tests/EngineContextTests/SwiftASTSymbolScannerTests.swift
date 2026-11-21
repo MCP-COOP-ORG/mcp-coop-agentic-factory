@@ -51,8 +51,8 @@ struct SwiftASTSymbolScannerTests {
         """
     }
 
-    @Test("Извлекает объявления верхнего уровня, функции, конформансы, импорты и точные номера строк #L")
-    func declarationsAndImportsExtraction() throws {
+    @Test
+    func `Извлекает объявления верхнего уровня, функции, конформансы, импорты и точные номера строк #L`() throws {
         let scanner = SwiftASTSymbolScanner()
         let result = scanner.scanSymbolsAndImports(
             in: TestTokens.realDeclarationsSource,
@@ -85,8 +85,8 @@ struct SwiftASTSymbolScannerTests {
         })
     }
 
-    @Test("Игнорирует объявления и импорты внутри комментариев, экранированных и многострочных литералов")
-    func ignoresCommentsAndStringsAndHandlesMissingFile() throws {
+    @Test
+    func `Игнорирует объявления и импорты внутри комментариев, экранированных и многострочных литералов`() {
         let scanner = SwiftASTSymbolScanner()
         let result = scanner.scanSymbolsAndImports(
             in: TestTokens.commentsAndStringsSource,

@@ -63,8 +63,8 @@ struct EgressDomainAuthorizationTests {
         return (graph, project.id, cleanup)
     }
 
-    @Test("Домен из allowlist проекта одобряется автоматически без вызова эскалации")
-    func projectAllowlistDomainApprovedWithoutEscalation() async throws {
+    @Test
+    func `Домен из allowlist проекта одобряется автоматически без вызова эскалации`() async throws {
         let (graph, _, cleanup) = try await makeGraphWithActiveProject(allowedDomains: ["swift.org"])
         defer { cleanup() }
 
@@ -83,8 +83,9 @@ struct EgressDomainAuthorizationTests {
         #expect(sessionDomains.contains("www.swift.org"))
     }
 
-    @Test("Неизвестный домен запрашивает эскалацию: approveOnce открывает сессию, deny блокирует без повторов")
-    func unknownDomainEscalatesAndRespectsApproveOnceAndDeny() async throws {
+    @Test
+    func `Неизвестный домен запрашивает эскалацию: approveOnce открывает сессию, deny блокирует без повторов`(
+    ) async throws {
         let (graph, _, cleanup) = try await makeGraphWithActiveProject()
         defer { cleanup() }
 
@@ -114,8 +115,8 @@ struct EgressDomainAuthorizationTests {
         #expect(requestedKinds.count == 2)
     }
 
-    @Test("allowForProject сохраняет домен в allowedNetworkDomains паспорта проекта")
-    func allowForProjectPersistsDomainToProjectConfig() async throws {
+    @Test
+    func `allowForProject сохраняет домен в allowedNetworkDomains паспорта проекта`() async throws {
         let (graph, projectID, cleanup) = try await makeGraphWithActiveProject()
         defer { cleanup() }
 

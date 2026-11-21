@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem без подложек у иконок; не импортирует FeatureSourceControl или SourceControlStore.
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
-import DesignSystem
 package import Domain
-import PresentationState
 package import SwiftUI
+import DesignSystem
+import PresentationState
 
 private enum ControlBarPopoverTokens {
     static let attachmentWidth: CGFloat = 170
@@ -215,13 +215,13 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {
         switch mode {
         case .requestReview:
-            return .warning
+            .warning
         case .defaultMode:
-            return .neutral
+            .neutral
         case .autoApprove:
-            return .info
+            .info
         case .turbo:
-            return .danger
+            .danger
         }
     }
 }
@@ -241,7 +241,8 @@ package extension PromptComposerControlBarView where LeadingControlAccessory == 
 }
 
 extension PromptComposerStore {
-    /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send) с авто-стопом диктовки.
+    /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send) с авто-стопом
+    /// диктовки.
     func submitCurrentDraft(to chatSession: ChatSessionStore) {
         guard !chatSession.isTurnInFlight else { return }
         let shouldStopVoice = voiceState.isActive

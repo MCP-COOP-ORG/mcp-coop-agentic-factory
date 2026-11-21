@@ -94,8 +94,8 @@ struct GitChangesDiffAndShadowTests {
 
     // MARK: - GitStatusOutputParser Pure Unit Tests
 
-    @Test("GitStatusOutputParser parses porcelain=v1 -z (including R/C 2-slot entries), numstat -z, and unpushed log records")
-    func gitStatusOutputParserHandlesPorcelainNumstatAndCommitLog() {
+    @Test
+    func `GitStatusOutputParser parses porcelain=v1 -z (including R/C 2-slot entries), numstat -z, and unpushed log records`() {
         let porcelainPayload = [
             "M  Core/Service.swift",
             "R  NewName.swift",
@@ -111,7 +111,14 @@ struct GitChangesDiffAndShadowTests {
         #expect(entries.map(\.relativePath) == ["Core/Service.swift", "NewName.swift", "Untracked.md", "Deleted.txt"])
         #expect(entries.map(\.kind) == [.modified, .modified, .added, .deleted])
 
-        let numstatPayload = ["12\t3\tCore/Service.swift", "-\t-\tAssets/Logo.png", "5\t1\t", "OldName.swift", "NewName.swift", ""].joined(separator: "\0")
+        let numstatPayload = [
+            "12\t3\tCore/Service.swift",
+            "-\t-\tAssets/Logo.png",
+            "5\t1\t",
+            "OldName.swift",
+            "NewName.swift",
+            ""
+        ].joined(separator: "\0")
         let numstatMap = GitStatusOutputParser.parseNumstatNullTerminated(Data(numstatPayload.utf8))
         #expect(numstatMap["Core/Service.swift"]?.added == 12)
         #expect(numstatMap["Core/Service.swift"]?.deleted == 3)
@@ -132,8 +139,9 @@ struct GitChangesDiffAndShadowTests {
 
     // MARK: - SafeGitCommandRunner & WorkspaceChangesScanner
 
-    @Test("SafeGitCommandRunner resolves unborn and committed branches and terminates hung subprocesses on timeout")
-    func safeGitCommandRunnerBranchDetectionAndTimeout() throws {
+    @Test
+    func `SafeGitCommandRunner resolves unborn and committed branches and terminates hung subprocesses on timeout`(
+    ) throws {
         guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
             return
         }
@@ -159,8 +167,9 @@ struct GitChangesDiffAndShadowTests {
         #expect(timedOutOutput.exitCode == SafeGitCommandTokens.timedOutExitCode)
     }
 
-    @Test("WorkspaceChangesScanner scans Git changes (Added/Modified/Deleted), unpushed commits, and SafeGitCommandRunner pushes to bare remote")
-    func gitChangesUnpushedCommitsAndSafePush() async throws {
+    @Test
+    func `WorkspaceChangesScanner scans Git changes (Added/Modified/Deleted), unpushed commits, and SafeGitCommandRunner pushes to bare remote`(
+    ) async throws {
         guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
             return
         }
@@ -260,8 +269,9 @@ struct GitChangesDiffAndShadowTests {
         #expect(afterSecondPush.unpushedCommits.isEmpty)
     }
 
-    @Test("WorkspaceChangesScanner & WorkspaceFileDiffProvider handle APFS snapshot diffs, binary/oversized caps, and security warnings")
-    func nonGitDiffProviderRevertAndSecurityWarnings() async throws {
+    @Test
+    func `WorkspaceChangesScanner & WorkspaceFileDiffProvider handle APFS snapshot diffs, binary/oversized caps, and security warnings`(
+    ) async throws {
         let baseProjectURL = try Self.makeTempDirectory()
         let worktreesRootURL = try Self.makeTempDirectory()
         let outsideURL = try Self.makeTempDirectory()
@@ -289,7 +299,8 @@ struct GitChangesDiffAndShadowTests {
         let snapshot = try await snapshotService.createSnapshot(for: .mainAgent, authority: baseAuthority)
 
         let snapshotRoot = snapshot.snapshotDirectoryURL
-        try Data("line1\nline2-changed\nline3-added\n".utf8).write(to: snapshotRoot.appendingPathComponent("Modify.txt"))
+        try Data("line1\nline2-changed\nline3-added\n".utf8)
+            .write(to: snapshotRoot.appendingPathComponent("Modify.txt"))
         try FileManager.default.removeItem(at: snapshotRoot.appendingPathComponent("Delete.txt"))
         try Data("added1\n".utf8).write(to: snapshotRoot.appendingPathComponent("Added.txt"))
 
@@ -333,9 +344,12 @@ struct GitChangesDiffAndShadowTests {
         #expect(byPath[Fixtures.escapingSymlinkName] == nil)
         #expect(byPath[Fixtures.binaryFileName]?.addedLines == 0)
         #expect(byPath[Fixtures.oversizedFileName]?.addedLines == 0)
-        #expect(result.securityWarnings.contains(.protectedPathModified(relativePath: ProtectedPathPolicy.dotenvFilePrefix)))
+        #expect(result.securityWarnings
+            .contains(.protectedPathModified(relativePath: ProtectedPathPolicy.dotenvFilePrefix)))
         #expect(result.securityWarnings.contains {
-            if case .symlinkEscapeBlocked = $0 { return true }
+            if case .symlinkEscapeBlocked = $0 {
+                return true
+            }
             return false
         })
 
@@ -357,14 +371,17 @@ struct GitChangesDiffAndShadowTests {
         let deleteItem = try #require(byPath["Delete.txt"])
         #expect(revertService.revertFile(modifyItem, authority: isolatedAuthority))
         #expect(revertService.revertFile(deleteItem, authority: isolatedAuthority))
-        #expect(try String(contentsOf: snapshotRoot.appendingPathComponent("Modify.txt"), encoding: .utf8) == "line1\nline2\n")
-        #expect(try String(contentsOf: snapshotRoot.appendingPathComponent("Delete.txt"), encoding: .utf8) == "bye1\nbye2\n")
+        #expect(try String(contentsOf: snapshotRoot.appendingPathComponent("Modify.txt"), encoding: .utf8) ==
+            "line1\nline2\n")
+        #expect(try String(contentsOf: snapshotRoot.appendingPathComponent("Delete.txt"), encoding: .utf8) ==
+            "bye1\nbye2\n")
     }
 
     // MARK: - ShadowWorkspaceDryRunService
 
-    @Test("ShadowWorkspaceDryRunService isolates APFS CoW dry-runs, builds diff preview, supports Discard/Apply, and blocks ProtectedPathPolicy mutations")
-    func shadowWorkspaceDryRunPreviewDiscardCommitAndProtectedGate() async throws {
+    @Test
+    func `ShadowWorkspaceDryRunService isolates APFS CoW dry-runs, builds diff preview, supports Discard/Apply, and blocks ProtectedPathPolicy mutations`(
+    ) async throws {
         let tempRoot = try Self.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
@@ -472,8 +489,8 @@ struct GitChangesDiffAndShadowTests {
         #expect(remainingShadowDirs.isEmpty)
     }
 
-    @Test("SafeGitCommandRunner.sortBranchesWithMainFirst puts main first and deduplicates")
-    func sortBranchesWithMainFirst() {
+    @Test
+    func `SafeGitCommandRunner.sortBranchesWithMainFirst puts main first and deduplicates`() {
         let sorted = SafeGitCommandRunner.sortBranchesWithMainFirst(["zeta", "alpha", "main", "alpha"])
         #expect(sorted == ["main", "alpha", "zeta"])
 

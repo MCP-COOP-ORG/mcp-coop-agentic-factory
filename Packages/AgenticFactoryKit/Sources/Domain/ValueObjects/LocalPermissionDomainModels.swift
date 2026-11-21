@@ -12,9 +12,9 @@ package enum LocalPermissionTokens: Sendable {
     package static let networkEscalationServerID = "local.network.proxy"
     package static let networkEscalationTitle = "Outbound Domain Access"
 
-    package static let classifierDefaultTimeoutMilliseconds = 8_000
-    package static let classifierMaxGoalCharacters = 1_200
-    package static let classifierMaxCommandCharacters = 4_000
+    package static let classifierDefaultTimeoutMilliseconds = 8000
+    package static let classifierMaxGoalCharacters = 1200
+    package static let classifierMaxCommandCharacters = 4000
 
     package static let jsonKeyVerdict = "verdict"
     package static let jsonKeyReason = "reason"
@@ -61,19 +61,21 @@ package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiab
 
     package static let defaultValue: Self = .defaultMode
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Короткий заголовок режима для переключателя.
     package var displayTitle: String {
         switch self {
         case .requestReview:
-            return "Request Review"
+            "Request Review"
         case .defaultMode:
-            return "Default"
+            "Default"
         case .autoApprove:
-            return "Auto-Approve"
+            "Auto-Approve"
         case .turbo:
-            return "Turbo"
+            "Turbo"
         }
     }
 
@@ -81,13 +83,13 @@ package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiab
     package var shortSubtitle: String {
         switch self {
         case .requestReview:
-            return "Confirm every terminal command before execution"
+            "Confirm every terminal command before execution"
         case .defaultMode:
-            return "Allow safe reads; confirm mutations & network"
+            "Allow safe reads; confirm mutations & network"
         case .autoApprove:
-            return "Verify mutations via stateless [DEC] safety audit"
+            "Verify mutations via stateless [DEC] safety audit"
         case .turbo:
-            return "Auto-run workspace builds; guard destructive ops"
+            "Auto-run workspace builds; guard destructive ops"
         }
     }
 
@@ -95,13 +97,13 @@ package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiab
     package var symbolName: String {
         switch self {
         case .requestReview:
-            return "eye.fill"
+            "eye.fill"
         case .defaultMode:
-            return "shield.lefthalf.filled"
+            "shield.lefthalf.filled"
         case .autoApprove:
-            return "sparkles"
+            "sparkles"
         case .turbo:
-            return "bolt.shield.fill"
+            "bolt.shield.fill"
         }
     }
 }
@@ -115,7 +117,7 @@ package enum CommandSafetyClassifierVerdict: Sendable, Equatable, Hashable {
     package var reason: String {
         switch self {
         case let .allow(reason), let .ask(reason), let .block(reason):
-            return reason
+            reason
         }
     }
 }

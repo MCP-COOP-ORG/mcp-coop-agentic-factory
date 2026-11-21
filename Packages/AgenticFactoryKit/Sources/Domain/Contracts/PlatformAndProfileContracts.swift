@@ -7,7 +7,8 @@ package import Foundation
 
 // MARK: - Хранилище профиля настроек приложения
 
-/// Потокобезопасный контракт хранилища пользовательского профиля без привязки к `@MainActor` (позволяет фоновым хукам проверять `isHookDigestTrusted(_:)` напрямую).
+/// Потокобезопасный контракт хранилища пользовательского профиля без привязки к `@MainActor` (позволяет фоновым хукам
+/// проверять `isHookDigestTrusted(_:)` напрямую).
 package protocol AppProfileStoring: AnyObject, Sendable {
     var themeMode: AppThemeMode { get set }
     var languageCode: AppLanguageCode { get set }

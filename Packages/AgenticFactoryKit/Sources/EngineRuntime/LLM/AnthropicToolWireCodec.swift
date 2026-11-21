@@ -188,7 +188,8 @@ package enum AnthropicToolWireCodec: Sendable {
             switch eventType {
             case Tokens.eventMessageStart:
                 let messageDict = json[Tokens.messageKey] as? [String: Any]
-                if let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any]) ?? (json[Tokens.usageKey] as? [String: Any]) {
+                if let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any]) ??
+                    (json[Tokens.usageKey] as? [String: Any]) {
                     absorbUsageDictionary(usageDict)
                 }
                 return []
@@ -210,7 +211,9 @@ package enum AnthropicToolWireCodec: Sendable {
                    let blockType = block[AgentToolTokens.schemaTypeKey] as? String,
                    blockType == Keys.toolUseType,
                    let name = block[AgentToolTokens.wireNameKey] as? String {
-                    let id = (block[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
+                    let id = (block[
+                        AgentToolTokens.wireIDKey
+                    ] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
                     var initialJSON = ""
                     if let inputDict = block[Keys.input] as? [String: Any], !inputDict.isEmpty,
                        let data = try? LLMPromptCacheWirePolicy.serializeCanonicalJSON(inputDict),
@@ -241,7 +244,8 @@ package enum AnthropicToolWireCodec: Sendable {
                 guard let finished = activeToolBlocksByIndex.removeValue(forKey: blockIndex) else {
                     return []
                 }
-                let resolvedArgs = finished.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : finished.argumentsJSON
+                let resolvedArgs = finished.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : finished
+                    .argumentsJSON
                 return [.toolCall(AgentToolCall(id: finished.id, toolName: finished.name, argumentsJSON: resolvedArgs))]
 
             default:
@@ -260,8 +264,13 @@ package enum AnthropicToolWireCodec: Sendable {
                 let sortedIndices = activeToolBlocksByIndex.keys.sorted()
                 for idx in sortedIndices {
                     guard let block = activeToolBlocksByIndex[idx] else { continue }
-                    let resolvedArgs = block.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : block.argumentsJSON
-                    events.append(.toolCall(AgentToolCall(id: block.id, toolName: block.name, argumentsJSON: resolvedArgs)))
+                    let resolvedArgs = block.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : block
+                        .argumentsJSON
+                    events.append(.toolCall(AgentToolCall(
+                        id: block.id,
+                        toolName: block.name,
+                        argumentsJSON: resolvedArgs
+                    )))
                 }
                 activeToolBlocksByIndex.removeAll()
             }
@@ -272,10 +281,18 @@ package enum AnthropicToolWireCodec: Sendable {
         }
 
         private mutating func absorbUsageDictionary(_ usageDict: [String: Any]) {
-            if let input = usageDict[Tokens.inputTokensKey] as? Int { uncachedInputTokens = input }
-            if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int { cacheReadInputTokens = cacheRead }
-            if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int { cacheCreationInputTokens = cacheCreation }
-            if let output = usageDict[Tokens.outputTokensKey] as? Int { outputTokens = output }
+            if let input = usageDict[Tokens.inputTokensKey] as? Int {
+                uncachedInputTokens = input
+            }
+            if let cacheRead = usageDict[Tokens.cacheReadInputTokensKey] as? Int {
+                cacheReadInputTokens = cacheRead
+            }
+            if let cacheCreation = usageDict[Tokens.cacheCreationInputTokensKey] as? Int {
+                cacheCreationInputTokens = cacheCreation
+            }
+            if let output = usageDict[Tokens.outputTokensKey] as? Int {
+                outputTokens = output
+            }
             hasUsageData = true
         }
 

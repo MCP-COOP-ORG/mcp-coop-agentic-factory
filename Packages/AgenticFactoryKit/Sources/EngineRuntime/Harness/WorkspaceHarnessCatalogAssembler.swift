@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 /// Общие синтаксические константы и ключи форматов Markdown, YAML frontmatter и JSON харнеса.
 enum HarnessParserTokens {
@@ -68,7 +68,8 @@ enum HarnessParserTokens {
     static let dotExtensionSeparator = "."
 }
 
-/// Аккумулятор обнаруженных сущностей харнеса с дедупликацией канонических путей по категориям и детерминированной сборкой снимка.
+/// Аккумулятор обнаруженных сущностей харнеса с дедупликацией канонических путей по категориям и детерминированной
+/// сборкой снимка.
 package struct WorkspaceHarnessCatalogAssembler: Sendable {
     package private(set) var collectedItems: [HarnessEntityDescriptor] = []
     private var seenCanonicalPathsByKind: [HarnessEntityKind: Set<String>] = [:]
@@ -120,7 +121,10 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
             if lhs.kind.sortPriority != rhs.kind.sortPriority {
                 return lhs.kind.sortPriority < rhs.kind.sortPriority
             }
-            if case let (.hookEvent(lhsEvent, _, _, _, _), .hookEvent(rhsEvent, _, _, _, _)) = (lhs.payload, rhs.payload),
+            if case let (.hookEvent(lhsEvent, _, _, _, _), .hookEvent(rhsEvent, _, _, _, _)) = (
+                   lhs.payload,
+                   rhs.payload
+               ),
                lhsEvent.lifecycleSortOrder != rhsEvent.lifecycleSortOrder {
                 return lhsEvent.lifecycleSortOrder < rhsEvent.lifecycleSortOrder
             }
@@ -305,7 +309,9 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
             return trimmed
         }
         if (trimmed.hasPrefix(HarnessParserTokens.doubleQuote) && trimmed.hasSuffix(HarnessParserTokens.doubleQuote))
-            || (trimmed.hasPrefix(HarnessParserTokens.singleQuote) && trimmed.hasSuffix(HarnessParserTokens.singleQuote)) {
+            ||
+            (trimmed.hasPrefix(HarnessParserTokens.singleQuote) && trimmed
+                .hasSuffix(HarnessParserTokens.singleQuote)) {
             return String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return trimmed

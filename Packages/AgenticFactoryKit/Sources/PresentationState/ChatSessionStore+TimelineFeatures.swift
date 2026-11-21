@@ -18,7 +18,9 @@ package struct ChatLiveActorActivity: Identifiable, Equatable, Sendable {
     package let statusText: String
     package let isWarning: Bool
 
-    package var id: String { actorCode }
+    package var id: String {
+        actorCode
+    }
 
     package init(actorCode: String, statusText: String, isWarning: Bool = false) {
         self.actorCode = actorCode
@@ -113,6 +115,7 @@ package extension ChatSessionStore {
             break
         }
     }
+
     /// Приоритетный активный интерактив для нижнего плавающего оверлея (`AC-7`).
     var activeInteractiveOverlay: ChatInteractiveOverlayKind? {
         if let pendingGrillPayload {
@@ -248,7 +251,8 @@ package extension ChatSessionStore {
         port.openLiveBrowser()
     }
 
-    /// Фиксирует или снимает (повторным кликом) оценку качества выполнения задачи агентом и сохраняет её в журнал сессии.
+    /// Фиксирует или снимает (повторным кликом) оценку качества выполнения задачи агентом и сохраняет её в журнал
+    /// сессии.
     func rateAgentTurn(messageID: UUID, rating: AgentTurnTaskRating) async {
         guard let index = messages.firstIndex(where: { $0.id == messageID && $0.role == .agent }) else {
             return

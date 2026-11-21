@@ -187,7 +187,9 @@ package struct ContextGraphNodeParser: Sendable {
             } else if activeSection == Keys.workspace {
                 if trimmed.hasPrefix("-"), let listKey = activeListKey {
                     let item = unquote(trimmed.dropFirst())
-                    if !item.isEmpty { wsLists[listKey, default: []].append(item) }
+                    if !item.isEmpty {
+                        wsLists[listKey, default: []].append(item)
+                    }
                 } else if let (subKey, rawVal) = splitKeyValue(trimmed), Keys.workspaceListKeys.contains(subKey) {
                     if let inline = parseInlineList(rawVal) {
                         wsLists[subKey] = inline
@@ -198,7 +200,9 @@ package struct ContextGraphNodeParser: Sendable {
                 }
             } else if trimmed.hasPrefix("-"), let listKey = activeListKey {
                 let item = unquote(trimmed.dropFirst())
-                if !item.isEmpty { lists[listKey, default: []].append(item) }
+                if !item.isEmpty {
+                    lists[listKey, default: []].append(item)
+                }
             }
         }
 
@@ -255,8 +259,8 @@ package struct ContextGraphNodeParser: Sendable {
         guard let first = allLines.first, first.trimmingCharacters(in: .whitespaces) == Keys.delimiter else {
             return nil
         }
-        for idx in 1..<allLines.count where allLines[idx].trimmingCharacters(in: .whitespaces) == Keys.delimiter {
-            let fm = Array(allLines[1..<idx])
+        for idx in 1 ..< allLines.count where allLines[idx].trimmingCharacters(in: .whitespaces) == Keys.delimiter {
+            let fm = Array(allLines[1 ..< idx])
             let body = allLines[(idx + 1)...].joined(separator: "\n")
             return (fm, body)
         }
@@ -271,8 +275,12 @@ package struct ContextGraphNodeParser: Sendable {
     }
 
     private func parseInlineList(_ rawVal: String) -> [String]? {
-        if rawVal.isEmpty { return nil }
-        if rawVal == "[]" { return [] }
+        if rawVal.isEmpty {
+            return nil
+        }
+        if rawVal == "[]" {
+            return []
+        }
         guard rawVal.hasPrefix("["), rawVal.hasSuffix("]") else {
             let single = unquote(rawVal[...])
             return single.isEmpty ? [] : [single]

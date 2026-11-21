@@ -5,14 +5,14 @@
 
 import Domain
 import Foundation
-import Testing
 @testable import PresentationState
+import Testing
 
 @MainActor
 @Suite("Chat Timeline PresentationState Features")
 struct ChatTimelineFeaturesStoreTests {
-    @Test("confirmUndo triggers restoreDraftAfterUndo and PromptComposerStore restores draft")
-    func undoRestoresComposerDraft() async {
+    @Test
+    func `confirmUndo triggers restoreDraftAfterUndo and PromptComposerStore restores draft`() async {
         let userID = UUID()
         let mention = AtMentionAttachment(
             id: "file:Sources/App.swift",
@@ -56,8 +56,8 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(composer.attachments.first?.displayName == "spec.md")
     }
 
-    @Test("activeInteractiveOverlay follows priority and minimization toggles")
-    func interactiveOverlayPriorityAndMinimization() {
+    @Test
+    func `activeInteractiveOverlay follows priority and minimization toggles`() {
         let store = ChatSessionStore()
         let planMsgID = UUID()
         store.pendingPlanConfirmationMessageID = planMsgID
@@ -87,8 +87,8 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(!store.isInteractiveOverlayMinimized)
     }
 
-    @Test("liveStreamingSteps, step expansion, and anchor scroll requests update cleanly")
-    func liveStepsAndAnchorCoordination() {
+    @Test
+    func `liveStreamingSteps, step expansion, and anchor scroll requests update cleanly`() {
         let store = ChatSessionStore()
         let stepID = UUID()
         let msgID = UUID()
@@ -132,14 +132,17 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(store.scrollRequestNonce == beforeNonce + 1)
     }
 
-    @Test("rateAgentTurn persists per-agent task quality vote and toggles off on repeat click")
-    func rateAgentTurnTogglesAndPersists() async {
+    @Test
+    func `rateAgentTurn persists per-agent task quality vote and toggles off on repeat click`() async {
         let sessionID = UUID()
         let agentMsgID = UUID()
         let manifest = AgentSessionManifest(
             sessionID: sessionID,
             title: "Group Chat",
-            authority: WorkspaceAuthority(mode: .scratch(sessionID: sessionID), rootDirectoryURL: URL(fileURLWithPath: "/tmp"))
+            authority: WorkspaceAuthority(
+                mode: .scratch(sessionID: sessionID),
+                rootDirectoryURL: URL(fileURLWithPath: "/tmp")
+            )
         )
         let agentMessage = ConversationMessage(
             id: agentMsgID,
@@ -175,14 +178,17 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(recorded[2].2 == AgentTurnTaskRating.negative)
     }
 
-    @Test("confirmPlanProceed and learn overlay record compact ConversationInteractiveOutcome")
-    func interactiveOutcomesRecordedForPlanAndLearn() async {
+    @Test
+    func `confirmPlanProceed and learn overlay record compact ConversationInteractiveOutcome`() async {
         let sessionID = UUID()
         let agentMsgID = UUID()
         let manifest = AgentSessionManifest(
             sessionID: sessionID,
             title: "Plan Session",
-            authority: WorkspaceAuthority(mode: .scratch(sessionID: sessionID), rootDirectoryURL: URL(fileURLWithPath: "/tmp"))
+            authority: WorkspaceAuthority(
+                mode: .scratch(sessionID: sessionID),
+                rootDirectoryURL: URL(fileURLWithPath: "/tmp")
+            )
         )
         let agentMessage = ConversationMessage(
             id: agentMsgID,
@@ -221,14 +227,17 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(outcomes.contains(.learnDecision(kind: .rule, slug: "no-hardcode", accepted: true)))
     }
 
-    @Test("latestAutoScrollAnchor, turnStartedAt и activeLiveStepTitle отслеживают живой прогресс хода")
-    func autoScrollAnchorAndTurnProgressLifecycle() {
+    @Test
+    func `latestAutoScrollAnchor, turnStartedAt и activeLiveStepTitle отслеживают живой прогресс хода`() {
         let lastMsgID = UUID()
         let sessionID = UUID()
         let manifest = AgentSessionManifest(
             sessionID: sessionID,
             title: "Progress Chat",
-            authority: WorkspaceAuthority(mode: .scratch(sessionID: sessionID), rootDirectoryURL: URL(fileURLWithPath: "/tmp"))
+            authority: WorkspaceAuthority(
+                mode: .scratch(sessionID: sessionID),
+                rootDirectoryURL: URL(fileURLWithPath: "/tmp")
+            )
         )
         let store = ChatSessionStore(
             initialSnapshot: ChatTimelineSnapshot(
@@ -279,8 +288,8 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(store.latestAutoScrollAnchor == .message(lastMsgID))
     }
 
-    @Test("applyLiveActivitySignal отражает спавн субагентов, fallback/ошибки LLM, инструменты и очищается при выходе")
-    func liveActorActivityTracksSubagentsFallbacksAndResets() {
+    @Test
+    func `applyLiveActivitySignal отражает спавн субагентов, fallback/ошибки LLM, инструменты и очищается при выходе`() {
         let sessionID = UUID()
         let store = ChatSessionStore(initialSnapshot: .empty, port: .noop)
         store.appendStreamingChunk(" ")
@@ -352,13 +361,16 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(store.liveActorActivities.isEmpty)
     }
 
-    @Test("applySessionEvent скрывает внутренние userPromptSubmitted субагентов, оставляя промпты [MA] и ответы [SA]")
-    func applySessionEventSkipsSubagentDelegationPromptsInGroupFeed() {
+    @Test
+    func `applySessionEvent скрывает внутренние userPromptSubmitted субагентов, оставляя промпты [MA] и ответы [SA]`() {
         let sessionID = UUID()
         let manifest = AgentSessionManifest(
             sessionID: sessionID,
             title: "Group Chat",
-            authority: WorkspaceAuthority(mode: .scratch(sessionID: sessionID), rootDirectoryURL: URL(fileURLWithPath: "/tmp"))
+            authority: WorkspaceAuthority(
+                mode: .scratch(sessionID: sessionID),
+                rootDirectoryURL: URL(fileURLWithPath: "/tmp")
+            )
         )
         let store = ChatSessionStore(
             initialSnapshot: ChatTimelineSnapshot(manifest: manifest, messages: [], events: []),
@@ -376,7 +388,10 @@ struct ChatTimelineFeaturesStoreTests {
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: .subAgent(index: 4),
-                payload: .userPromptSubmitted(promptPreview: "Visit https://docs.swift.org/swift-book/", blobReference: nil)
+                payload: .userPromptSubmitted(
+                    promptPreview: "Visit https://docs.swift.org/swift-book/",
+                    blobReference: nil
+                )
             )
         )
         store.applySessionEvent(

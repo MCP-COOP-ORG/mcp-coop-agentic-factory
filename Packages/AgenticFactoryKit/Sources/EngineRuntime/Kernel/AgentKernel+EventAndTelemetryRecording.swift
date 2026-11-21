@@ -7,7 +7,8 @@ package import Domain
 package import Foundation
 
 package extension AgentKernel {
-    /// Инкрементально или финально сохраняет сгенерированный ответ модели в `events-<agentCode>.jsonl` и транслирует событие в `AgentEventBus`.
+    /// Инкрементально или финально сохраняет сгенерированный ответ модели в `events-<agentCode>.jsonl` и транслирует
+    /// событие в `AgentEventBus`.
     func recordAgentResponse(
         _ responseText: String,
         eventID: UUID = UUID(),
@@ -70,7 +71,8 @@ package extension AgentKernel {
         return event
     }
 
-    /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`[DEC]` или `[EXC]`) в `events-<agentCode>.jsonl`.
+    /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`[DEC]` или `[EXC]`) в
+    /// `events-<agentCode>.jsonl`.
     func recordCognitiveBranchTurn(
         module: AgentModelModuleKind,
         requestText: String,
@@ -93,7 +95,8 @@ package extension AgentKernel {
         )
     }
 
-    /// Записывает структурированное диагностическое событие рантайма в `events-<agentCode>.jsonl` и публикует его в `AgentEventBus`.
+    /// Записывает структурированное диагностическое событие рантайма в `events-<agentCode>.jsonl` и публикует его в
+    /// `AgentEventBus`.
     func emitRuntimeLog(_ record: AgentRuntimeLogRecord) async throws {
         guard let authority = state.activeAuthority else { return }
         try await recordAndPublish(
@@ -140,18 +143,22 @@ package extension AgentKernel {
         let targetAgents = agents ?? systemHarnessProvider.declaredSquadAgents
         var result: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
         for agent in targetAgents {
-            let allRecords = (try? await telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: agent)) ?? []
+            let allRecords = await (try? telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: agent)) ?? []
             var activeRecords = allRecords
             if agent.isSubAgent, !allRecords.isEmpty {
-                let events = (try? await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)) ?? []
+                let events = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)) ?? []
                 let hasReset = events.contains {
-                    if case let .subagentStateChanged(_, reset) = $0.payload { return reset }
+                    if case let .subagentStateChanged(_, reset) = $0.payload {
+                        return reset
+                    }
                     return false
                 }
                 if hasReset {
                     let activeEvents = SessionCatalogService.sliceEventsAfterSubagentReset(events, actorTag: agent)
                     let activeTurnIDs = Set(activeEvents.compactMap {
-                        if case .userPromptSubmitted = $0.payload { return $0.id }
+                        if case .userPromptSubmitted = $0.payload {
+                            return $0.id
+                        }
                         return nil
                     })
                     activeRecords = allRecords.filter { activeTurnIDs.contains($0.turnID) }

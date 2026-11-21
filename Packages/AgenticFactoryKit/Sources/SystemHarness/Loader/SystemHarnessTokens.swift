@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-import Foundation
 package import Domain
+import Foundation
 
 /// Единый реестр непереводимых токенов модуля `SystemHarness`.
 package enum SystemHarnessTokens: Sendable {

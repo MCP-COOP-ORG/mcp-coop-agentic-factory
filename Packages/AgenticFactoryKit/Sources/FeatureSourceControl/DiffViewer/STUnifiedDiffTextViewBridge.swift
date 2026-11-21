@@ -4,10 +4,10 @@
 // CONTEXT: Shared by MultiFileDiffViewerModalWidget and ShadowDryRunReviewModalWidget.
 
 internal import AppKit
+internal import STTextView
 import DesignSystem
 import Domain
 import Foundation
-internal import STTextView
 import SwiftUI
 
 private enum DiffMetrics {
@@ -22,7 +22,6 @@ private enum DiffMetrics {
     static let prefixTrailingSeparator = "  "
 }
 
-
 struct STUnifiedDiffTextViewBridge: View {
     let document: AgentFileDiffDocument
     let languageManager: LanguageManager
@@ -34,7 +33,7 @@ struct STUnifiedDiffTextViewBridge: View {
         VStack(alignment: .leading, spacing: DSSpacing.xs) {
             ForEach(document.segments) { segment in
                 switch segment {
-                case .hunk(_, let lines):
+                case let .hunk(_, lines):
                     let contentHeight = max(
                         DiffMetrics.minViewportHeight,
                         CGFloat(max(1, lines.count)) * DiffMetrics.codeLineHeight
@@ -51,7 +50,7 @@ struct STUnifiedDiffTextViewBridge: View {
                                 .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
                         )
 
-                case .collapsed(let range):
+                case let .collapsed(range):
                     DSButton(
                         title: AppStrings.SourceControl.diffExpandLinesButton(
                             range.hiddenLineCount,
@@ -60,7 +59,8 @@ struct STUnifiedDiffTextViewBridge: View {
                         leadingSymbol: AppSymbols.expandLines,
                         variant: .ghost,
                         size: .compact,
-                        accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerExpandRangeButton(range.id.uuidString)
+                        accessibilityID: AppAccessibilityIDs.SourceControl
+                            .diffViewerExpandRangeButton(range.id.uuidString)
                     ) {
                         onExpandRange(range.id)
                     }
@@ -159,7 +159,10 @@ private final class DiffSTTextView: STTextView {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let font = NSFont.monospacedSystemFont(ofSize: DiffMetrics.codeFontSize, weight: .regular)
         let glyphHeight = ceil(font.ascender - font.descender + font.leading)
-        let verticalOffset = max(.zero, floor((DiffMetrics.codeLineHeight - glyphHeight) * DiffMetrics.verticalCenterRatio))
+        let verticalOffset = max(
+            .zero,
+            floor((DiffMetrics.codeLineHeight - glyphHeight) * DiffMetrics.verticalCenterRatio)
+        )
 
         context.saveGState()
         for (index, line) in diffLines.enumerated() {
@@ -228,11 +231,11 @@ private enum DiffTextThemeAdapter {
     static func lineFillColor(for kind: AgentDiffLineKind, in theme: ThemePalette) -> NSColor? {
         switch kind {
         case .context:
-            return nil
+            nil
         case .added:
-            return resolvedSRGBColor(theme.statusSuccess).withAlphaComponent(DiffMetrics.lineFillOpacity)
+            resolvedSRGBColor(theme.statusSuccess).withAlphaComponent(DiffMetrics.lineFillOpacity)
         case .deleted:
-            return resolvedSRGBColor(theme.statusError).withAlphaComponent(DiffMetrics.lineFillOpacity)
+            resolvedSRGBColor(theme.statusError).withAlphaComponent(DiffMetrics.lineFillOpacity)
         }
     }
 

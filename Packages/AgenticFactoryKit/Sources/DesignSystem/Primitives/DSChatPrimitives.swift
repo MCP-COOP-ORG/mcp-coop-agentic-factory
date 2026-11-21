@@ -7,7 +7,7 @@ package import Domain
 package import SwiftUI
 
 /// Централизованные токены размеров и пропорций ленты чата (`Zero-Hardcode`).
-nonisolated package enum DSChatMetrics {
+package nonisolated enum DSChatMetrics {
     package static let userBubbleCompactWidthRatio: CGFloat = 0.50
     package static let userBubbleExpandedWidthRatio: CGFloat = 0.80
     package static let userBubbleCollapsedLineLimit: Int = 4
@@ -35,7 +35,7 @@ nonisolated package enum DSChatMetrics {
     package static let liveProgressIndicatorScale: CGFloat = 0.55
     package static let codeCardMaxHeight: CGFloat = 320
     package static let microIconSize: CGFloat = 11
-    package static let millisecondsPerSecond: Double = 1_000
+    package static let millisecondsPerSecond: Double = 1000
     package static let liveTimerTickSeconds: TimeInterval = 1
 }
 
@@ -48,20 +48,20 @@ package extension ThemePalette {
     func tone(for actorTag: AgentActorTag) -> DSTone {
         switch actorTag {
         case .mainAgent:
-            return .accent
+            .accent
         case let .subAgent(index):
-            switch ((index - 1) % DSAgentBadgeTokens.subAgentToneCycleCount) {
-            case 0: return .violet
-            case 1: return .teal
-            case 2: return .info
-            default: return .warning
+            switch (index - 1) % DSAgentBadgeTokens.subAgentToneCycleCount {
+            case 0: .violet
+            case 1: .teal
+            case 2: .info
+            default: .warning
             }
         }
     }
 }
 
 /// Размерный вариант бейджа агента в ленте чата.
-nonisolated package enum DSAgentBadgeSize: Sendable {
+package nonisolated enum DSAgentBadgeSize: Sendable {
     case regular
     case micro
 }

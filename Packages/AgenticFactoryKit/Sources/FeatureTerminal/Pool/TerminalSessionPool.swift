@@ -4,9 +4,9 @@
 // CONTEXT: Shared in-memory pool used by WorkspaceTerminalWidget and WorkspaceTerminalControlBarView across tab switches.
 
 internal import AppKit
+internal import SwiftTerm
 import DesignSystem
 import Foundation
-internal import SwiftTerm
 import SwiftUI
 
 private enum TerminalRuntimeTokens {
@@ -49,7 +49,9 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
     var onCommandSubmitted: (() -> Void)?
 
     let terminalView: LocalProcessTerminalView
-    var id: UUID { sessionID }
+    var id: UUID {
+        sessionID
+    }
 
     private let autoStartProcess: Bool
 
@@ -95,7 +97,7 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
             terminalView.send(
                 txt: "\(TerminalRuntimeTokens.changeDirectoryPrefix)\(escaped)\(TerminalRuntimeTokens.changeDirectorySuffix)"
             )
-        } else if autoStartProcess && !isTerminatedIntentionally {
+        } else if autoStartProcess, !isTerminatedIntentionally {
             startShellIfNeeded()
         }
     }
@@ -163,8 +165,15 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
     private static func resolvedEnvironment() -> [String] {
         var env = ProcessInfo.processInfo.environment
-        for entry in Terminal.getEnvironmentVariables(termName: TerminalRuntimeTokens.terminalNameValue, trueColor: true) {
-            let parts = entry.split(separator: TerminalRuntimeTokens.envSeparator, maxSplits: 1, omittingEmptySubsequences: false)
+        for entry in Terminal.getEnvironmentVariables(
+            termName: TerminalRuntimeTokens.terminalNameValue,
+            trueColor: true
+        ) {
+            let parts = entry.split(
+                separator: TerminalRuntimeTokens.envSeparator,
+                maxSplits: 1,
+                omittingEmptySubsequences: false
+            )
             if parts.count == 2 {
                 env[String(parts[0])] = String(parts[1])
             }
@@ -300,7 +309,7 @@ final class TerminalHostNSView: NSView {
     }
 
     required init?(coder: NSCoder) {
-        return nil
+        nil
     }
 
     func attachIfNeeded(controller: TerminalSessionController, theme: ThemePalette) {

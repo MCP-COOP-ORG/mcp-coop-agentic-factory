@@ -6,7 +6,7 @@
 package import SwiftUI
 
 /// Конфигурация внутренней поверхности и прозрачности рабочей области `TabbedCardContainer`.
-nonisolated package struct TabbedCardSurfaceConfig: Sendable, Equatable {
+package nonisolated struct TabbedCardSurfaceConfig: Sendable, Equatable {
     private enum PresetTokens {
         static let opaqueOpacity: Double = 1.0
         static let radialCenterOpacity: Double = 0.70
@@ -197,7 +197,6 @@ private enum InactiveTabTokens {
 
 /// Полупрозрачная «белая сепия» с зерном и мягким контуром для неактивных вкладок `TabbedCardContainer`.
 package struct InactiveTabStyledShape<TabShape: Shape>: View {
-
     @Environment(\.theme) private var theme
 
     private let shape: TabShape
@@ -309,7 +308,7 @@ package struct EvenOddCutoutShape<Base: Shape>: Shape {
         self.cutoutCornerRadius = cutoutCornerRadius
     }
 
-    nonisolated package func path(in rect: CGRect) -> Path {
+    package nonisolated func path(in rect: CGRect) -> Path {
         var path = base.path(in: rect)
         if let cutoutRect, cutoutRect.width > .zero, cutoutRect.height > .zero {
             path.addRoundedRect(

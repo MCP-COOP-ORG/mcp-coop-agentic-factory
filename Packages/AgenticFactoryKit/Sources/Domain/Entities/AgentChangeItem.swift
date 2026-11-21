@@ -11,11 +11,14 @@ package enum AgentChangeKind: String, CaseIterable, Identifiable, Sendable, Equa
     case modified
     case deleted
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Неизменяемая запись одного изменённого файла рабочей области с подсчётом строк диффа.
-package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
+package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, AgentDiffLineMetricsItem, Sendable, Equatable,
+    Hashable, Codable {
     package let id: UUID
     package let directoryPath: String
     package let fileName: String
@@ -26,8 +29,13 @@ package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, AgentDiffLine
     package let actorTag: AgentActorTag
     package let workspaceRootPath: String?
 
-    package var criterion: AgentChangeKind { kind }
-    package var runtimeIdentityKey: String { relativePath }
+    package var criterion: AgentChangeKind {
+        kind
+    }
+
+    package var runtimeIdentityKey: String {
+        relativePath
+    }
 
     /// Полный относительный путь к файлу внутри рабочей области.
     package var relativePath: String {

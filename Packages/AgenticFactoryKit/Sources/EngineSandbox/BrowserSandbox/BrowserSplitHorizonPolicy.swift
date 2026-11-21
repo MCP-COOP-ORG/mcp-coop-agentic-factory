@@ -5,10 +5,11 @@
 
 package import Domain
 package import Foundation
-import Network
 internal import WebKit
+import Network
 
-/// Детерминированный движок политик безопасности `Hardened WKWebView`: URL-схемы, `Split-Horizon` правила `WKContentRuleList`, привязка `ProxyConfiguration` и детекция чувствительных страниц.
+/// Детерминированный движок политик безопасности `Hardened WKWebView`: URL-схемы, `Split-Horizon` правила
+/// `WKContentRuleList`, привязка `ProxyConfiguration` и детекция чувствительных страниц.
 package enum BrowserSplitHorizonPolicy: Sendable {
     private enum PolicyTokens {
         static let triggerKey = "trigger"
@@ -62,18 +63,17 @@ package enum BrowserSplitHorizonPolicy: Sendable {
     package static func contentRuleListIdentifier(for mode: BrowserNetworkHorizonMode) -> String {
         switch mode {
         case .externalWeb:
-            return SandboxTokens.browserExternalWebContentRuleListID
+            SandboxTokens.browserExternalWebContentRuleListID
         case let .localDevPreview(port):
-            return "\(SandboxTokens.browserLocalPreviewContentRuleListIDPrefix)\(port)"
+            "\(SandboxTokens.browserLocalPreviewContentRuleListIDPrefix)\(port)"
         }
     }
 
     /// Генерирует JSON-спецификацию правил `WKContentRuleList`, совместимую с DFA-компилятором WebKit.
     package static func encodedContentRuleListJSON(for mode: BrowserNetworkHorizonMode) -> String {
-        let rules: [[String: [String: String]]]
-        switch mode {
+        let rules: [[String: [String: String]]] = switch mode {
         case .externalWeb:
-            rules = PolicyTokens.externalBlockedPatterns.map { pattern in
+            PolicyTokens.externalBlockedPatterns.map { pattern in
                 [
                     PolicyTokens.triggerKey: [PolicyTokens.urlFilterKey: pattern],
                     PolicyTokens.actionKey: [PolicyTokens.typeKey: PolicyTokens.blockAction]
@@ -81,7 +81,7 @@ package enum BrowserSplitHorizonPolicy: Sendable {
             }
 
         case let .localDevPreview(port):
-            rules = [
+            [
                 [
                     PolicyTokens.triggerKey: [PolicyTokens.urlFilterKey: PolicyTokens.matchAllPattern],
                     PolicyTokens.actionKey: [PolicyTokens.typeKey: PolicyTokens.blockAction]
@@ -165,7 +165,8 @@ package enum BrowserSplitHorizonPolicy: Sendable {
 
     // MARK: - Детерминированная валидация URL, схем и Split-Horizon границ
 
-    /// Проверяет допустимость схемы (`https`, `http`, `about:blank`) и соответствие целевого хоста/порта активному режиму `Split-Horizon`.
+    /// Проверяет допустимость схемы (`https`, `http`, `about:blank`) и соответствие целевого хоста/порта активному
+    /// режиму `Split-Horizon`.
     package static func validateNavigationURL(
         _ url: URL,
         horizonMode: BrowserNetworkHorizonMode
@@ -185,14 +186,18 @@ package enum BrowserSplitHorizonPolicy: Sendable {
               let rawHost = components.host,
               !rawHost.isEmpty else {
             return .failure(
-                .navigationFailed("\(PolicyTokens.malformedHostPrefix)\(rawAbsolute)\(PolicyTokens.messageQuotedSuffix)")
+                .navigationFailed(
+                    "\(PolicyTokens.malformedHostPrefix)\(rawAbsolute)\(PolicyTokens.messageQuotedSuffix)"
+                )
             )
         }
 
         let normalizedHost = SandboxEgressProxyService.normalizeDomain(rawHost)
         guard !normalizedHost.isEmpty else {
             return .failure(
-                .navigationFailed("\(PolicyTokens.emptyNormalizedHostPrefix)\(rawAbsolute)\(PolicyTokens.messageQuotedSuffix)")
+                .navigationFailed(
+                    "\(PolicyTokens.emptyNormalizedHostPrefix)\(rawAbsolute)\(PolicyTokens.messageQuotedSuffix)"
+                )
             )
         }
 
@@ -239,7 +244,8 @@ package enum BrowserSplitHorizonPolicy: Sendable {
         case let .localDevPreview(allowedPort):
             guard allowedPort > 0,
                   scheme == SandboxTokens.browserSchemeHTTP,
-                  (normalizedHost == SandboxTokens.loopbackIPv4Address || normalizedHost == SandboxTokens.browserLocalhostName),
+                  normalizedHost == SandboxTokens.loopbackIPv4Address || normalizedHost == SandboxTokens
+                      .browserLocalhostName,
                   resolvedPort == allowedPort else {
                 return .failure(.blockedHorizonOrigin(originLabel))
             }
@@ -247,7 +253,8 @@ package enum BrowserSplitHorizonPolicy: Sendable {
         }
     }
 
-    /// Вычисляет канонический `origin` (`scheme://host` или `scheme://host:port`) для записи в `BrowserHostFactsSnapshot`.
+    /// Вычисляет канонический `origin` (`scheme://host` или `scheme://host:port`) для записи в
+    /// `BrowserHostFactsSnapshot`.
     package static func canonicalOrigin(for url: URL) -> String? {
         let rawAbsolute = url.absoluteString.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if rawAbsolute == SandboxTokens.browserAboutBlankURLString {
@@ -277,7 +284,8 @@ package enum BrowserSplitHorizonPolicy: Sendable {
 
     // MARK: - Детекция чувствительных сценариев Human Handoff и маркеров Prompt Injection
 
-    /// Проверяет URL, заголовок и видимый текст страницы на признаки CAPTCHA/anti-bot, платёжного шлюза или SSO/OAuth/2FA входа.
+    /// Проверяет URL, заголовок и видимый текст страницы на признаки CAPTCHA/anti-bot, платёжного шлюза или
+    /// SSO/OAuth/2FA входа.
     package static func detectHumanHandoff(
         url: URL,
         pageTitle: String,

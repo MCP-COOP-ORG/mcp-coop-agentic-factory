@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистая SwiftUI-вьюха поверх OrchestrationStore, SettingsStore и DesignSystem; 0% импортов Engine* и Charts.
 // CONTEXT: Вкладка Telemetry в OrchestrationDeckWidget: объединяет график ходов, ленту колец моделей, аналитику и трассировку шагов.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// 3-зонная оперативная обсерватория телеметрии текущей сессии на базе `Swift Charts` и `DesignSystem`.
 package struct TelemetryDashboardWidget: View {

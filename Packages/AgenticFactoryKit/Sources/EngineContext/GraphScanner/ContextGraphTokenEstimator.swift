@@ -78,7 +78,10 @@ package enum ContextGraphTokenEstimator: Sendable {
             enrichNode($0, snapshot: snapshot, rawBytesByNodeID: rawBytesByNodeID)
         }
 
-        var enrichedNodesByID = Dictionary(enrichedOrderedNodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var enrichedNodesByID = Dictionary(
+            enrichedOrderedNodes.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         if let root = enrichedRootNode, enrichedNodesByID[root.id] == nil {
             enrichedNodesByID[root.id] = root
         }
@@ -111,7 +114,8 @@ package enum ContextGraphTokenEstimator: Sendable {
         )
     }
 
-    /// Единый обход графа с защитой `Parent-Hub Traversal Guard`: вниз по `CONTAINS` и латерально по `Tier B`, без подъёма в родительские `System`/`GraphIndex`/`Module`-хабы.
+    /// Единый обход графа с защитой `Parent-Hub Traversal Guard`: вниз по `CONTAINS` и латерально по `Tier B`, без
+    /// подъёма в родительские `System`/`GraphIndex`/`Module`-хабы.
     package static func collectReachableNodes(
         seeds: [ContextGraphNodeDescriptor],
         maxDepth: Int,
@@ -126,7 +130,7 @@ package enum ContextGraphTokenEstimator: Sendable {
         guard maxDepth > 0 else { return result }
 
         var frontier = result
-        for _ in 1...maxDepth {
+        for _ in 1 ... maxDepth {
             var nextFrontier: [ContextGraphNodeDescriptor] = []
             for current in frontier {
                 // 1. Вниз по CONTAINS и вперёд по Tier-B рёбрам (IMPLEMENTS, USES, ROUTES_TO, SUPERSEDES)
@@ -141,14 +145,16 @@ package enum ContextGraphTokenEstimator: Sendable {
                     nextFrontier.append(targetNode)
                 }
 
-                // 2. Входящие Tier-B рёбра (обратные IMPLEMENTS/USES/ROUTES_TO/SUPERSEDES) + владелец контракта (Module -> CONTAINS -> Contract)
+                // 2. Входящие Tier-B рёбра (обратные IMPLEMENTS/USES/ROUTES_TO/SUPERSEDES) + владелец контракта (Module
+                // -> CONTAINS -> Contract)
                 for candidate in snapshot.orderedNodes where !visited.contains(candidate.id) {
                     let hasValidIncoming = candidate.relations.contains { edge in
                         guard !edge.isBroken, edge.resolvedNodeID == current.id else { return false }
                         if !edge.kind.isTierASpanningTree {
                             return true
                         }
-                        // Parent-Hub Guard: никогда не поднимаемся по CONTAINS в System, GraphIndex или родительский Module-хаб;
+                        // Parent-Hub Guard: никогда не поднимаемся по CONTAINS в System, GraphIndex или родительский
+                        // Module-хаб;
                         // разрешаем только переход от Contract к его каноническому владельцу-Module.
                         return current.kind == .contract && candidate.kind == .module
                     }
@@ -159,13 +165,16 @@ package enum ContextGraphTokenEstimator: Sendable {
                     }
                 }
             }
-            if nextFrontier.isEmpty { break }
+            if nextFrontier.isEmpty {
+                break
+            }
             frontier = nextFrontier
         }
         return result
     }
 
-    /// Формирует структурированный XML-ответ среза графа контекста для целевого узла (единый SSOT для оценки токенов и `query_context`).
+    /// Формирует структурированный XML-ответ среза графа контекста для целевого узла (единый SSOT для оценки токенов и
+    /// `query_context`).
     package static func formatSliceXML(
         target targetNode: ContextGraphNodeDescriptor,
         snapshot: ContextGraphSnapshot,
@@ -187,14 +196,15 @@ package enum ContextGraphTokenEstimator: Sendable {
                 for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
                     effectiveSourceFiles.append(file)
                 }
-                for sym in mod.astSymbols where effectiveASTSymbols.count < ContextGraphScannerTokens.maxPropagatedASTSymbols {
+                for sym in mod.astSymbols
+                    where effectiveASTSymbols.count < ContextGraphScannerTokens.maxPropagatedASTSymbols {
                     effectiveASTSymbols.append(sym)
                 }
             }
         }
 
         let escapedTargetID = HarnessTokens.escapeXML(targetNode.id)
-        var lines: [String] = [
+        var lines = [
             "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphScannerTokens.rootAttr)\(escapedTargetID)\(ContextGraphScannerTokens.depthAttr)\(depth)\(ContextGraphScannerTokens.closeQuote)"
         ]
 
@@ -210,7 +220,10 @@ package enum ContextGraphTokenEstimator: Sendable {
             lines.append(ContextGraphScannerTokens.targetSourceFilesOpen)
             for file in effectiveSourceFiles {
                 let suffix = targetNode.missingSourceFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
-                lines.append("\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(ContextGraphScannerTokens.itemSelfClose)")
+                lines
+                    .append(
+                        "\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(ContextGraphScannerTokens.itemSelfClose)"
+                    )
             }
             lines.append(ContextGraphScannerTokens.targetSourceFilesClose)
         }
@@ -219,12 +232,15 @@ package enum ContextGraphTokenEstimator: Sendable {
             lines.append(ContextGraphScannerTokens.targetTestFilesOpen)
             for testFile in targetNode.testFiles {
                 let suffix = targetNode.missingTestFiles.contains(testFile) ? ContextGraphTokens.missingFileSuffix : ""
-                lines.append("\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(testFile + suffix))\(ContextGraphScannerTokens.itemSelfClose)")
+                lines
+                    .append(
+                        "\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(testFile + suffix))\(ContextGraphScannerTokens.itemSelfClose)"
+                    )
             }
             lines.append(ContextGraphScannerTokens.targetTestFilesClose)
         }
 
-        if includeAST && !effectiveASTSymbols.isEmpty {
+        if includeAST, !effectiveASTSymbols.isEmpty {
             lines.append(ContextGraphScannerTokens.astSymbolsOpen)
             for symbol in effectiveASTSymbols {
                 lines.append("\(ContextGraphScannerTokens.indentFourSpaces)\(symbol.formattedSignature)")
@@ -232,12 +248,18 @@ package enum ContextGraphTokenEstimator: Sendable {
             lines.append(ContextGraphScannerTokens.astSymbolsClose)
         }
 
-        lines.append("\(ContextGraphScannerTokens.contextNodePrefix)\(escapedTargetID)\(ContextGraphScannerTokens.typeAttr)\(targetNode.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(targetNode.layer.rawValue)\(ContextGraphScannerTokens.closeQuote)")
+        lines
+            .append(
+                "\(ContextGraphScannerTokens.contextNodePrefix)\(escapedTargetID)\(ContextGraphScannerTokens.typeAttr)\(targetNode.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(targetNode.layer.rawValue)\(ContextGraphScannerTokens.closeQuote)"
+            )
         lines.append(targetNode.markdownBody)
         if !targetNode.validationIssues.isEmpty {
             lines.append(ContextGraphScannerTokens.issuesOpen)
             for issue in targetNode.validationIssues {
-                lines.append("\(ContextGraphScannerTokens.issueOpenPrefix)\(issue.severity.rawValue)\(ContextGraphScannerTokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(ContextGraphScannerTokens.issueClose)")
+                lines
+                    .append(
+                        "\(ContextGraphScannerTokens.issueOpenPrefix)\(issue.severity.rawValue)\(ContextGraphScannerTokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(ContextGraphScannerTokens.issueClose)"
+                    )
             }
             lines.append(ContextGraphScannerTokens.issuesClose)
         }

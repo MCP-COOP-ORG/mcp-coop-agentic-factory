@@ -3,18 +3,20 @@
 // BOUNDARIES: Запрещено дублировать логику калибровки вероятностей [DEC] или привязывать колбэки к @MainActor и AppStrings.
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Типизированный исход выполнения инструмента `consult_decision` в `DecisionConsultationCoordinator`.
 package enum DecisionConsultationOutcome: Sendable, Equatable {
-    /// Калиброванные вероятности `[DEC]` требуют немедленной остановки хода и вывода вопроса пользователю без лишней итерации `[THK]`/`[MA]`.
+    /// Калиброванные вероятности `[DEC]` требуют немедленной остановки хода и вывода вопроса пользователю без лишней
+    /// итерации `[THK]`/`[MA]`.
     case shortCircuitEscalateToUser(
         escalationText: String,
         completedStep: ConversationAgentStepItem
     )
-    /// Структурированный результат консультации (или мягкая ошибка валидации/сети `isError: true`) для возврата в вызывающий контур.
+    /// Структурированный результат консультации (или мягкая ошибка валидации/сети `isError: true`) для возврата в
+    /// вызывающий контур.
     case toolResult(
         result: AgentToolResult,
         completedStep: ConversationAgentStepItem
@@ -28,7 +30,8 @@ package enum DecisionConsultationTokens: Sendable {
     package static let emptyGateStepTitle = ""
 }
 
-/// Единый `Sendable`-координатор вызова `consult_decision`, разделяемый между `AgentCognitiveGraphRunner` и `AgentReActLoopRunner` (`100% DRY`).
+/// Единый `Sendable`-координатор вызова `consult_decision`, разделяемый между `AgentCognitiveGraphRunner` и
+/// `AgentReActLoopRunner` (`100% DRY`).
 package struct DecisionConsultationCoordinator: Sendable {
     private let decisionRunner: CognitiveDecisionNodeRunner
 
@@ -40,7 +43,8 @@ package struct DecisionConsultationCoordinator: Sendable {
         self.decisionRunner = CognitiveDecisionNodeRunner(decisionsExecutor: decisionsExecutor)
     }
 
-    /// Декодирует вызов `consult_decision`, выполняет оценку в `[DEC]` и возвращает либо сигнал `Short-Circuit` эскалации, либо `AgentToolResult`.
+    /// Декодирует вызов `consult_decision`, выполняет оценку в `[DEC]` и возвращает либо сигнал `Short-Circuit`
+    /// эскалации, либо `AgentToolResult`.
     package func consult(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -127,7 +131,8 @@ package struct DecisionConsultationCoordinator: Sendable {
         }
     }
 
-    /// Единый помощник `Short-Circuit` эскалации (`100% DRY` между `AgentCognitiveGraphRunner` и `AgentReActLoopRunner`):
+    /// Единый помощник `Short-Circuit` эскалации (`100% DRY` между `AgentCognitiveGraphRunner` и
+    /// `AgentReActLoopRunner`):
     /// транслирует вопрос в поток с абзацным разделителем, обновляет чекпоинт хода и завершает ход как `.succeeded`.
     package static func applyShortCircuitEscalation(
         escalationText: String,
@@ -162,7 +167,8 @@ package struct DecisionConsultationCoordinator: Sendable {
         )
     }
 
-    /// Завершает ход `Loop` или `Graph` с автоматической публикацией `fallbackCompletionSummary`, если модель выполнила шаги без финального текста.
+    /// Завершает ход `Loop` или `Graph` с автоматической публикацией `fallbackCompletionSummary`, если модель выполнила
+    /// шаги без финального текста.
     package static func finalizeTurnOutcome(
         accumulatedResponse: String,
         modifiedRelativePaths: [String],
@@ -194,7 +200,8 @@ package struct DecisionConsultationCoordinator: Sendable {
         )
     }
 
-    /// Публикует шаг предупреждения `SlashCommandTokens.processStepReadOnlyGate` при перехвате мутирующего инструмента (`100% DRY`).
+    /// Публикует шаг предупреждения `SlashCommandTokens.processStepReadOnlyGate` при перехвате мутирующего инструмента
+    /// (`100% DRY`).
     package static func emitReadOnlyGateStep(
         toolName: String,
         detailContent: String,

@@ -3,8 +3,8 @@
 // BOUNDARIES: Без UI-диалогов и без мутации файловой системы рабочей области.
 // CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
+import CommonFoundation
 import EngineSandbox
 import Foundation
 
@@ -40,7 +40,8 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
         self.mcpResourceReader = mcpResourceReader
     }
 
-    /// Собирает явные чипы и inline `@`-токены, проверяет границы безопасности и формирует `<mentioned_context>` + Read-Cache записи.
+    /// Собирает явные чипы и inline `@`-токены, проверяет границы безопасности и формирует `<mentioned_context>` +
+    /// Read-Cache записи.
     package func resolve(_ request: AtMentionResolutionRequest) async -> AtMentionResolutionOutcome {
         var collectedTargets: [String: (attachment: AtMentionAttachment, target: AtMentionTarget)] = [:]
         var warnings: [AtMentionSecurityWarningKind] = []
@@ -116,7 +117,8 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
                     warnings.append(.nonexistentTarget(token: attachment.displayTokenWithAt))
                     continue
                 }
-                // Важно не разворачивать симлинки до resourceValues, чтобы lstat-подобная проверка отклонила симлинк-побег.
+                // Важно не разворачивать симлинки до resourceValues, чтобы lstat-подобная проверка отклонила
+                // симлинк-побег.
                 let uncanonicalizedURL = authority.rootDirectoryURL.appendingPathComponent(relativePath)
                 if let values = try? uncanonicalizedURL.resourceValues(forKeys: [.isSymbolicLinkKey]),
                    values.isSymbolicLink == true {
@@ -281,7 +283,8 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
                     resolvedMentionsXML.append(built.xml)
                     resolvedAttachments.append(attachment)
                     if built.isTruncated {
-                        let estimatedTokens = AtMentionTokens.maxGitPassportHunkBytes / HarnessTokens.charsPerTokenEstimate
+                        let estimatedTokens = AtMentionTokens.maxGitPassportHunkBytes / HarnessTokens
+                            .charsPerTokenEstimate
                         warnings.append(
                             .tokenBudgetExceeded(
                                 token: attachment.displayTokenWithAt,

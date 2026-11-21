@@ -33,7 +33,8 @@ package extension InspectorFileNamedItem {
 }
 
 /// Контракт синхронизируемого элемента инспектора с сохранением стабильного `UUID` между обновлениями рантайма.
-package protocol InspectorRuntimeSyncableItem: InspectorCriterionAssociable, InspectorFileNamedItem, Sendable where ID == UUID {
+package protocol InspectorRuntimeSyncableItem: InspectorCriterionAssociable, InspectorFileNamedItem,
+    Sendable where ID == UUID {
     var runtimeIdentityKey: String { get }
     func mergingRuntimeState(from updated: Self) -> Self
 }
@@ -78,10 +79,10 @@ package enum InspectorFileSyntaxTokens: Sendable {
         let baseName = normalizeFileName(rawName)
         let filteredScalars = baseName.unicodeScalars.filter { scalar in
             !CharacterSet.controlCharacters.contains(scalar) &&
-            !CharacterSet.illegalCharacters.contains(scalar) &&
-            scalar != pathSeparatorScalar &&
-            scalar != backslashScalar &&
-            scalar != nulScalar
+                !CharacterSet.illegalCharacters.contains(scalar) &&
+                scalar != pathSeparatorScalar &&
+                scalar != backslashScalar &&
+                scalar != nulScalar
         }
         let cleaned = String(String.UnicodeScalarView(filteredScalars))
             .replacingOccurrences(of: parentTraversalToken, with: "")

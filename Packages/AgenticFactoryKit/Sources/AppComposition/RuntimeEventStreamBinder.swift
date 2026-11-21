@@ -3,17 +3,17 @@
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и утечки неконтролируемых фоновых Task.
 // CONTEXT: Поддерживает живую синхронизацию ленты чата, диагностики, контроля версий и пульта Pipeline при переключении сессий и стриминге.
 
+package import Foundation
+package import PresentationState
 import Domain
 import EngineRuntime
 import EngineSandbox
-package import Foundation
-package import PresentationState
 
 /// Координирует подписку на `AgentEventBus`, обратные вызовы браузера/песочницы и смену выбранной сессии.
 package final class RuntimeEventStreamBinder {
     private enum Tokens {
-        static let hookPulseDuration: Duration = .milliseconds(1_200)
-        static let contextQueryPulseDuration: Duration = .milliseconds(1_500)
+        static let hookPulseDuration: Duration = .milliseconds(1200)
+        static let contextQueryPulseDuration: Duration = .milliseconds(1500)
         static let contextGraphRefreshDebounce: Duration = .milliseconds(600)
     }
 
@@ -178,9 +178,9 @@ package final class RuntimeEventStreamBinder {
     /// Детерминированно загружает сторы рабочей среды без повторного сканирования графа и Харнесса.
     package func reloadSessionNow(_ sessionID: UUID) async {
         if let manifest = await services.resolveManifest(
-            for: sessionID,
-            fallbackSessions: workbench.projects.sessions
-        ),
+               for: sessionID,
+               fallbackSessions: workbench.projects.sessions
+           ),
            let cleanedPreviousSessionID = await services.activateSessionInKernel(manifest) {
             workbench.projects.removeCleanedEmptySession(id: cleanedPreviousSessionID)
         }
@@ -304,8 +304,7 @@ package final class RuntimeEventStreamBinder {
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = Task { [weak self] in
             try? await Task.sleep(for: Tokens.contextGraphRefreshDebounce)
-            guard !Task.isCancelled, let self else { return }
-            guard self.workbench.projects.selectedSessionID == sessionID else { return }
+            guard !Task.isCancelled, let self, self.workbench.projects.selectedSessionID == sessionID else { return }
             await self.workbench.orchestration.refreshContextGraph()
         }
     }

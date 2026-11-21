@@ -23,8 +23,13 @@ package protocol InfoTilePresentable: Identifiable, Sendable, Equatable where ID
 }
 
 package extension InfoTilePresentable {
-    var infoTooltip: String? { nil }
-    var indentationLevel: Int { 0 }
+    var infoTooltip: String? {
+        nil
+    }
+
+    var indentationLevel: Int {
+        0
+    }
 }
 
 /// Универсальная модель плитки для разделов Agents, Hooks, Skills, MCP, Models и Context.
@@ -81,13 +86,12 @@ package struct InfoTileEntity: InfoTilePresentable, Hashable {
         isActive: Bool,
         topAccessory: InfoTileTopAccessory? = nil
     ) -> InfoTileEntity {
-        let resolvedTopAccessory: InfoTileTopAccessory
-        if let topAccessory {
-            resolvedTopAccessory = topAccessory
+        let resolvedTopAccessory: InfoTileTopAccessory = if let topAccessory {
+            topAccessory
         } else if case let .activityRing(activeCount, _) = self.topAccessory {
-            resolvedTopAccessory = .activityRing(activeCount: activeCount, isSpinning: isActive)
+            .activityRing(activeCount: activeCount, isSpinning: isActive)
         } else {
-            resolvedTopAccessory = self.topAccessory
+            self.topAccessory
         }
 
         return copy {
@@ -168,7 +172,7 @@ package struct InfoTileListState<Item: InfoTilePresentable>: Sendable, Equatable
             return
         }
 
-        if isActive && !previous.isActive {
+        if isActive, !previous.isActive {
             promoteActiveItemToTopOfItsZone(id: id)
         }
     }
@@ -199,8 +203,8 @@ package struct InfoTileListState<Item: InfoTilePresentable>: Sendable, Equatable
         let pinnedCount = items.dropFirst(lockedCount).prefix(while: { $0.pinMode.isPinned }).count
         let pinnedEnd = lockedCount + pinnedCount
         let zone: ClosedRange<Int> = draggedItem.pinMode.isPinned
-            ? lockedCount...max(lockedCount, pinnedEnd - 1)
-            : pinnedEnd...max(pinnedEnd, items.count - 1)
+            ? lockedCount ... max(lockedCount, pinnedEnd - 1)
+            : pinnedEnd ... max(pinnedEnd, items.count - 1)
         let clampedToIndex = min(max(zone.lowerBound, rawToIndex), zone.upperBound)
         guard fromIndex != clampedToIndex else {
             return false
@@ -246,7 +250,7 @@ package struct InfoTileListState<Item: InfoTilePresentable>: Sendable, Equatable
     }
 
     private static func normalizeZones(in source: [Item]) -> [Item] {
-        let locked = source.filter { $0.pinMode.isLocked }
+        let locked = source.filter(\.pinMode.isLocked)
         let configurablePinned = source.filter { !$0.pinMode.isLocked && $0.pinMode.isPinned }
         let unpinnedActive = source.filter { !$0.pinMode.isPinned && $0.isActive }
         let unpinnedIdle = source.filter { !$0.pinMode.isPinned && !$0.isActive }
@@ -259,7 +263,7 @@ package extension InfoTileListState where Item == InfoTileEntity {
     func makeSnapshot() -> SessionTileListSnapshot {
         let orderedIDs = items.map(\.id)
         let pinnedIDs = items.compactMap { tile -> String? in
-            if case .configurable(let isPinned) = tile.pinMode, isPinned {
+            if case let .configurable(isPinned) = tile.pinMode, isPinned {
                 return tile.id
             }
             return nil

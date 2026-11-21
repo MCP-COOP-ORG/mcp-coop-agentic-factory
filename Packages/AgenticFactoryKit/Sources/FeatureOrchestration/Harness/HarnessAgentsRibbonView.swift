@@ -132,10 +132,13 @@ struct HarnessAgentsRibbonView: View {
 
                         Spacer(minLength: DSSpacing.xxs)
 
-                        Text(AppStrings.HarnessDeck.agentRuleTokens(summary.estimatedRuleTokens, manager: languageManager))
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(summary.estimatedRuleTokens > 0 ? theme.accentPrimary : theme.textMuted)
-                            .lineLimit(1)
+                        Text(AppStrings.HarnessDeck.agentRuleTokens(
+                            summary.estimatedRuleTokens,
+                            manager: languageManager
+                        ))
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(summary.estimatedRuleTokens > 0 ? theme.accentPrimary : theme.textMuted)
+                        .lineLimit(1)
                     }
 
                     Spacer(minLength: .zero)

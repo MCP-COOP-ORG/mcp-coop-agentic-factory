@@ -5,15 +5,17 @@
 
 import CommonFoundation
 import Domain
+@testable import EngineRuntime
 import EngineSandbox
 import Foundation
 import Testing
-@testable import EngineRuntime
 
 private struct ClassifierStubKeychain: LLMKeychainStoring {
     func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {}
     func deleteAPIKey(forModelID modelID: UUID) throws {}
-    func loadAPIKey(forModelID modelID: UUID) throws -> String? { "dec-api-key" }
+    func loadAPIKey(forModelID modelID: UUID) throws -> String? {
+        "dec-api-key"
+    }
 }
 
 private struct CapturingDecisionsClient: LLMDecisionsClientProtocol {
@@ -75,8 +77,9 @@ struct CommandPermissionSafetyGateTests {
         )
     }
 
-    @Test("StatelessCommandSafetyClassifier enforces OWASP ASI01 isolation, confidence thresholds, and hazard blocks")
-    func statelessClassifierThresholdsAndIsolation() async {
+    @Test
+    func `StatelessCommandSafetyClassifier enforces OWASP ASI01 isolation, confidence thresholds, and hazard blocks`(
+    ) async {
         let captured = MutexBox<String?>(nil)
         let allowClient = CapturingDecisionsClient(
             capturedInput: captured,
@@ -161,8 +164,9 @@ struct CommandPermissionSafetyGateTests {
         }
     }
 
-    @Test("CommandPermissionExecutionGate enforces Sticky Read-Only priority and routes across all 4 permission modes")
-    func permissionGateAcrossModesAndShellInjections() async {
+    @Test
+    func `CommandPermissionExecutionGate enforces Sticky Read-Only priority and routes across all 4 permission modes`(
+    ) async {
         let escalationCalls = AtomicCounter(0)
 
         // 1. Sticky Read-Only (/plan) блокирует любые мутирующие/сетевые команды без эскалации пользователю
@@ -203,7 +207,8 @@ struct CommandPermissionSafetyGateTests {
         #expect(reviewDecision == .allow)
         #expect(escalationCalls.value == 1)
 
-        // 3. Auto-Approve делегирует неоднозначную команду в [DEC] классификатор, но удерживает критические инъекции (curl | sh / rm -rf /) на ручном гейте
+        // 3. Auto-Approve делегирует неоднозначную команду в [DEC] классификатор, но удерживает критические инъекции
+        // (curl | sh / rm -rf /) на ручном гейте
         let autoClassifierGate = CommandPermissionExecutionGate(
             safetyClassifier: StubCommandClassifier(verdict: .block(reason: "Secret exfiltration detected")),
             homeDirectoryURL: URL(fileURLWithPath: "/Users/tester"),

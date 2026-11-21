@@ -3,8 +3,8 @@
 // BOUNDARIES: Чистая nonisolated-функция без состояния, SwiftUI, Swift Charts, сетевых вызовов и I/O.
 // CONTEXT: Единый источник истины для расчётов графиков, колец моделей, стоимости, 5 контуров кэша и трассировки шагов.
 
-import CommonFoundation
 package import Foundation
+import CommonFoundation
 
 /// Детерминированный движок агрегации телеметрии в снимок 3-зонной обсерватории.
 package enum TelemetryObservatoryProjectionEngine: Sendable {
@@ -93,13 +93,13 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             mergedTurns.first(where: { $0.turnID == id })
         }
         let baseScopedSteps = scopedTurn?.steps ?? allSteps
-        let analyticsSteps: [AgentTelemetryStepRecord]
-        if let selectedModelKey {
-            analyticsSteps = baseScopedSteps.filter {
-                LLMModelCapabilitiesTokens.makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == selectedModelKey
+        let analyticsSteps: [AgentTelemetryStepRecord] = if let selectedModelKey {
+            baseScopedSteps.filter {
+                LLMModelCapabilitiesTokens
+                    .makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == selectedModelKey
             }
         } else {
-            analyticsSteps = baseScopedSteps
+            baseScopedSteps
         }
         let analyticsTurnsCount = scopedTurn != nil
             ? (analyticsSteps.isEmpty ? 0 : 1)
@@ -146,8 +146,12 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
 
         // Сортируем ключи, чтобы [MA] всегда обрабатывался первым и задавал канонический turnID и promptPreview.
         let orderedActors = telemetryByAgent.keys.sorted { lhs, rhs in
-            if lhs == .mainAgent { return true }
-            if rhs == .mainAgent { return false }
+            if lhs == .mainAgent {
+                return true
+            }
+            if rhs == .mainAgent {
+                return false
+            }
             return lhs.code < rhs.code
         }
 
@@ -155,7 +159,7 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             guard let snapshot = telemetryByAgent[actor] else { continue }
             for turn in snapshot.turns {
                 if var existing = byIndex[turn.turnIndex] {
-                    if existing.promptPreview.isEmpty && !turn.promptPreview.isEmpty {
+                    if existing.promptPreview.isEmpty, !turn.promptPreview.isEmpty {
                         existing.promptPreview = turn.promptPreview
                     }
                     existing.isRunning = existing.isRunning || turn.isRunning
@@ -178,8 +182,12 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             .map { acc in
                 var copy = acc
                 copy.steps.sort { lhs, rhs in
-                    if lhs.timestamp != rhs.timestamp { return lhs.timestamp < rhs.timestamp }
-                    if lhs.stepIndex != rhs.stepIndex { return lhs.stepIndex < rhs.stepIndex }
+                    if lhs.timestamp != rhs.timestamp {
+                        return lhs.timestamp < rhs.timestamp
+                    }
+                    if lhs.stepIndex != rhs.stepIndex {
+                        return lhs.stepIndex < rhs.stepIndex
+                    }
                     return lhs.id.uuidString < rhs.id.uuidString
                 }
                 return copy
@@ -233,13 +241,13 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
         let failedSteps = turn.steps.filter { $0.finishStatus == .failed }.count
         let avgSysPrompt = averageSystemPromptTokens(for: turn.steps)
 
-        let isHighlighted: Bool
-        if let selectedModelKey {
-            isHighlighted = turn.steps.contains {
-                LLMModelCapabilitiesTokens.makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == selectedModelKey
+        let isHighlighted: Bool = if let selectedModelKey {
+            turn.steps.contains {
+                LLMModelCapabilitiesTokens
+                    .makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == selectedModelKey
             }
         } else {
-            isHighlighted = true
+            true
         }
 
         return TelemetryTurnBarProjection(
@@ -338,7 +346,9 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             )
         }
         .sorted { lhs, rhs in
-            if lhs.tokens != rhs.tokens { return lhs.tokens > rhs.tokens }
+            if lhs.tokens != rhs.tokens {
+                return lhs.tokens > rhs.tokens
+            }
             return lhs.seriesKey < rhs.seriesKey
         }
     }

@@ -3,9 +3,9 @@
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без импортов AppKit, Engine* или DSTreeRow.
 // CONTEXT: Модуль FeatureProjects (Shared) пакета AgenticFactoryKit.
 
+package import PresentationState
 import DesignSystem
 import Domain
-package import PresentationState
 import SwiftUI
 
 /// Компактная строка сессии: вложенное выравнивание без иконки, точка непрочитанного, белое выделение активного чата.
@@ -81,7 +81,8 @@ struct SessionTreeRowView: View {
                 if showsLeadingIcon {
                     Image(systemName: AppSymbols.chatBubble)
                         .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                        .foregroundStyle(isSelected ? theme.tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
+                        .foregroundStyle(isSelected ? theme
+                            .tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
                 }
 
                 if session.isUnread {
@@ -168,7 +169,9 @@ struct SessionTreeRowView: View {
                     iconSize: DSControlMetrics.barIconSize,
                     accessibilityID: AppAccessibilityIDs.Projects.sessionArchiveButton(session.sessionID)
                 ) {
-                    Task { await projectsStore.setSessionArchived(id: session.sessionID, isArchived: !session.isArchived) }
+                    Task {
+                        await projectsStore.setSessionArchived(id: session.sessionID, isArchived: !session.isArchived)
+                    }
                 }
             }
         } else {
@@ -240,7 +243,7 @@ struct SessionTreeRowView: View {
             Label(AppStrings.Projects.conversationCopyMenu(manager: languageManager), systemImage: AppSymbols.copy)
         }
 
-        if session.projectID == nil && !projectsStore.projects.isEmpty {
+        if session.projectID == nil, !projectsStore.projects.isEmpty {
             Menu {
                 ForEach(projectsStore.projects) { project in
                     Button(project.name) {
@@ -254,7 +257,10 @@ struct SessionTreeRowView: View {
                     .accessibilityIdentifier(AppAccessibilityIDs.Projects.promoteProjectOption(project.id))
                 }
             } label: {
-                Label(AppStrings.Projects.conversationMoveToProject(manager: languageManager), systemImage: AppSymbols.promote)
+                Label(
+                    AppStrings.Projects.conversationMoveToProject(manager: languageManager),
+                    systemImage: AppSymbols.promote
+                )
             }
             .accessibilityIdentifier(AppAccessibilityIDs.Projects.sessionMoveToProjectButton(session.sessionID))
         }
@@ -301,12 +307,12 @@ struct SessionTreeRowView: View {
         if elapsed < 60 {
             return AppStrings.Projects.timeNow(manager: languageManager)
         }
-        if elapsed < 3_600 {
+        if elapsed < 3600 {
             return "\(elapsed / 60)m"
         }
-        if elapsed < 86_400 {
-            return "\(elapsed / 3_600)h"
+        if elapsed < 86400 {
+            return "\(elapsed / 3600)h"
         }
-        return "\(elapsed / 86_400)d"
+        return "\(elapsed / 86400)d"
     }
 }

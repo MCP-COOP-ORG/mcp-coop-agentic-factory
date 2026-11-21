@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
-import Foundation
 internal import MCP
+import Foundation
 
 /// Профиль безопасности и мутаций MCP-инструмента по стандарту AAIF `ToolAnnotations`.
 package enum MCPToolSafetyProfile: String, Codable, Sendable, Equatable, Hashable {
@@ -47,8 +47,12 @@ package struct MCPToolSchemaAdapter: Sendable {
 
     /// Классифицирует профиль безопасности инструмента по доменным аннотациям AAIF.
     package static func classifySafetyProfile(annotations: MCPToolAnnotationHints) -> MCPToolSafetyProfile {
-        if annotations.destructiveHint { return .destructive }
-        if annotations.readOnlyHint { return .readOnlySafe }
+        if annotations.destructiveHint {
+            return .destructive
+        }
+        if annotations.readOnlyHint {
+            return .readOnlySafe
+        }
         return .writeMutating
     }
 
@@ -167,8 +171,12 @@ package struct MCPToolSchemaAdapter: Sendable {
     ) -> String {
         let trimmed = baseDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = trimmed.isEmpty ? fallbackName : trimmed
-        if annotations.destructiveHint { return "\(Tokens.destructiveBadgePrefix)\(resolved)" }
-        if annotations.readOnlyHint { return "\(Tokens.readOnlyBadgePrefix)\(resolved)" }
+        if annotations.destructiveHint {
+            return "\(Tokens.destructiveBadgePrefix)\(resolved)"
+        }
+        if annotations.readOnlyHint {
+            return "\(Tokens.readOnlyBadgePrefix)\(resolved)"
+        }
         return resolved
     }
 

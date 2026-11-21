@@ -11,8 +11,8 @@ import Testing
 @Suite("OrchestrationStore Harness Control Deck")
 @MainActor
 struct OrchestrationStoreHarnessTests {
-    @Test("Per-agent toggles, save/reset role defaults, and MCP pin/health/OAuth")
-    func harnessStoreLifecycleAndActions() async {
+    @Test
+    func `Per-agent toggles, save/reset role defaults, and MCP pin/health/OAuth`() async {
         var savedDefaults: (AgentActorTag, Set<String>)?
         var resetCalledFor: AgentActorTag?
         var pinnedSaved: SessionTileListSnapshot?
@@ -72,10 +72,12 @@ struct OrchestrationStoreHarnessTests {
         #expect(pinnedSaved?.pinnedTileIDs.contains(PresentationPreviewSeeds.sampleMCPServerID) == true)
 
         await store.checkMCPServerHealth(PresentationPreviewSeeds.sampleMCPServerID)
-        #expect(store.mcpSnapshotsByServerID[PresentationPreviewSeeds.sampleMCPServerID]?.status == updatedSnapshot.status)
+        #expect(store.mcpSnapshotsByServerID[PresentationPreviewSeeds.sampleMCPServerID]?.status == updatedSnapshot
+            .status)
 
         await store.authenticateMCPServerOAuth(PresentationPreviewSeeds.sampleMCPServerID)
-        #expect(store.mcpSnapshotsByServerID[PresentationPreviewSeeds.sampleMCPServerID]?.status == updatedSnapshot.status)
+        #expect(store.mcpSnapshotsByServerID[PresentationPreviewSeeds.sampleMCPServerID]?.status == updatedSnapshot
+            .status)
 
         // Hooks ignore Pin/DnD and stay in chronological lifecycle order
         if let firstHook = store.harnessCatalog?.hooks.first {

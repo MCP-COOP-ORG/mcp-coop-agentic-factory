@@ -31,26 +31,28 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     private let hookDispatcher: any AgentHookDispatching
     private let mcpToolExecutor: MCPToolCallExecutor?
     private let readCacheStore: ToolOutputReadCacheStore?
-    private let onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async -> Void)?
+    private let onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async
+        -> Void)?
 
     package init(
         executors: [any AgentToolExecuting]? = nil,
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
         mcpToolExecutor: MCPToolCallExecutor? = nil,
-        subagentOrchestrator: (any SubagentOrchestrating)? = nil,
+        subagentOrchestrator: any SubagentOrchestrating? = nil,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
-        permissionGate: (any CommandPermissionGating)? = nil,
+        permissionGate: any CommandPermissionGating? = nil,
         egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
-        tierRouter: (any SandboxTierRouting)? = nil,
+        tierRouter: any SandboxTierRouting? = nil,
         routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
-        shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
+        shadowDryRunService: any ShadowWorkspaceDryRunning? = nil,
         onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil,
         allowedToolKinds: Set<AgentToolKind>? = nil,
         readCacheStore: ToolOutputReadCacheStore? = nil,
-        onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async -> Void)? = nil
+        onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async
+            -> Void)? = nil
     ) {
         var defaultExecutors: [any AgentToolExecuting] = [
             ReadFileToolExecutor(readCacheStore: readCacheStore),
@@ -86,11 +88,10 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         }
         let unfilteredExecutors: [any AgentToolExecuting] = executors ?? defaultExecutors
-        let resolvedExecutors: [any AgentToolExecuting]
-        if let allowedToolKinds {
-            resolvedExecutors = unfilteredExecutors.filter { allowedToolKinds.contains($0.kind) }
+        let resolvedExecutors: [any AgentToolExecuting] = if let allowedToolKinds {
+            unfilteredExecutors.filter { allowedToolKinds.contains($0.kind) }
         } else {
-            resolvedExecutors = unfilteredExecutors
+            unfilteredExecutors
         }
 
         var map: [String: any AgentToolExecuting] = [:]
@@ -258,22 +259,21 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         )
 
-        let toolResult: AgentToolResult
-        if let directExecutor {
-            toolResult = await directExecutor.execute(
+        let toolResult: AgentToolResult = if let directExecutor {
+            await directExecutor.execute(
                 callID: call.id,
                 argumentsJSON: call.argumentsJSON,
                 context: context
             )
         } else if let mcpToolExecutor {
-            toolResult = await mcpToolExecutor.execute(
+            await mcpToolExecutor.execute(
                 call: call,
                 context: context,
                 moduleKind: context.activeModuleKind,
                 isExecutionModuleActive: context.isExecutionModuleActive
             )
         } else {
-            toolResult = AgentToolResult(
+            AgentToolResult(
                 toolCallID: call.id,
                 toolName: call.toolName,
                 content: Tokens.defaultBlockReason,

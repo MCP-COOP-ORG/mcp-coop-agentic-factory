@@ -15,7 +15,9 @@ package struct PipelineSubagentGridEntry: Identifiable, Sendable, Equatable {
     package let roleSpec: SystemHarnessAgentRoleSpec?
     package let workingContext: SubagentWorkingContextSnapshot
 
-    package var id: String { actorTag.code }
+    package var id: String {
+        actorTag.code
+    }
 
     package init(
         actorTag: AgentActorTag,
@@ -85,16 +87,15 @@ package extension OrchestrationStore {
 
     /// Возвращает включённые элементы харнесса указанной категории для поповеров карточки `[MA]`.
     func activeHarnessItems(for category: PipelineHarnessActivityCategory) -> [HarnessEntityDescriptor] {
-        let targetKind: HarnessEntityKind
-        switch category {
+        let targetKind: HarnessEntityKind = switch category {
         case .skills:
-            targetKind = .skill
+            .skill
         case .rules:
-            targetKind = .rule
+            .rule
         case .hooks:
-            targetKind = .hookEvent
+            .hookEvent
         case .mcp:
-            targetKind = .mcpServer
+            .mcpServer
         }
         return (harnessCatalog?.items ?? [])
             .filter { $0.kind == targetKind && isHarnessEntityEnabled($0.id) }

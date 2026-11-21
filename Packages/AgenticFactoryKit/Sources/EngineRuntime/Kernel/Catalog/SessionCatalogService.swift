@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 import SystemHarness
 
 /// Потокобезопасный сервис управления каталогом сессий и реконструкцией диалогов, логов, изменений и веток из `JSONL`.
@@ -32,7 +32,8 @@ package struct SessionCatalogService: Sendable {
         try await sessionStore.loadAllManifests()
     }
 
-    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту с подгрузкой вынесенных блобов `> 64 KB`.
+    /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту с подгрузкой вынесенных блобов `> 64
+    /// KB`.
     package func loadConversationHistory(
         sessionID: UUID,
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
@@ -63,7 +64,11 @@ package struct SessionCatalogService: Sendable {
                     )
 
                 case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug, mentions):
-                    let resolvedText = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+                    let resolvedText = await resolvePayloadText(
+                        preview: preview,
+                        blobReference: blobRef,
+                        sessionID: sessionID
+                    )
                     agentMessages.append(
                         ConversationMessage(
                             id: event.id,
@@ -77,11 +82,25 @@ package struct SessionCatalogService: Sendable {
                         )
                     )
 
-                case let .agentResponseEmitted(preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan, roleTitle, outcome):
-                    let resolvedText = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+                case let .agentResponseEmitted(
+                    preview,
+                    blobRef,
+                    steps,
+                    totalDuration,
+                    hasChanges,
+                    grill,
+                    hasPlan,
+                    roleTitle,
+                    outcome
+                ):
+                    let resolvedText = await resolvePayloadText(
+                        preview: preview,
+                        blobReference: blobRef,
+                        sessionID: sessionID
+                    )
                     let resolvedSteps = await resolveStepBlobs(steps, sessionID: sessionID)
                     let (messageText, executionSteps): (String, [ConversationAgentStepItem]) =
-                        if resolvedSteps.isEmpty && resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
+                        if resolvedSteps.isEmpty, resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
                             ConversationContentParser.extractLegacyInlineToolSteps(from: resolvedText)
                         } else {
                             (resolvedText, resolvedSteps)
@@ -129,7 +148,11 @@ package struct SessionCatalogService: Sendable {
             }
 
             if !pendingExternalHookSteps.isEmpty, !agentMessages.isEmpty {
-                agentMessages.append(ConversationMessage(role: .agent, text: "", externalHookSteps: pendingExternalHookSteps))
+                agentMessages.append(ConversationMessage(
+                    role: .agent,
+                    text: "",
+                    externalHookSteps: pendingExternalHookSteps
+                ))
             }
             messagesByAgent[agent] = agentMessages
         }
@@ -144,7 +167,7 @@ package struct SessionCatalogService: Sendable {
     ) async throws -> [ConversationMessage] {
         let messagesByAgent = try await loadConversationHistory(sessionID: sessionID, agents: agents)
         return messagesByAgent.values
-            .flatMap { $0 }
+            .flatMap(\.self)
             .filter { !($0.role == .user && $0.actorTag.isSubAgent) }
             .sorted { lhs, rhs in
                 if lhs.timestamp != rhs.timestamp {
@@ -169,14 +192,17 @@ package struct SessionCatalogService: Sendable {
         try await sessionStore.appendEvent(event)
     }
 
-    /// Загружает хронологически упорядоченную историю диагностических записей лога сессии с учётом отметки очистки `clearedAfter`.
+    /// Загружает хронологически упорядоченную историю диагностических записей лога сессии с учётом отметки очистки
+    /// `clearedAfter`.
     package func loadSessionLogRecords(
         sessionID: UUID,
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
         clearedAfter: Date? = nil
     ) async throws -> [AgentRuntimeLogRecord] {
         let events = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
-            if case .logEmitted = $0 { return true }
+            if case .logEmitted = $0 {
+                return true
+            }
             return false
         }
         return events.compactMap { event in
@@ -195,7 +221,9 @@ package struct SessionCatalogService: Sendable {
         workspaceRootPath: String? = nil
     ) async throws -> [AgentChangedFileItem] {
         let chronologicalEvents = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
-            if case .fileChanged = $0 { return true }
+            if case .fileChanged = $0 {
+                return true
+            }
             return false
         }
 
@@ -246,7 +274,10 @@ package struct SessionCatalogService: Sendable {
                 )
                 latestByIdentityKey[item.runtimeIdentityKey] = item
             case let .artifactRemoved(fileName, kind):
-                latestByIdentityKey.removeValue(forKey: AgentArtifactItem.runtimeIdentityKey(kind: kind, fileName: fileName))
+                latestByIdentityKey.removeValue(forKey: AgentArtifactItem.runtimeIdentityKey(
+                    kind: kind,
+                    fileName: fileName
+                ))
             default:
                 break
             }
@@ -254,7 +285,8 @@ package struct SessionCatalogService: Sendable {
         return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
     }
 
-    /// Собирает активное окно диалога для вызова LLM с учётом сброса памяти сабагента и последнего чекпоинта `/compact`.
+    /// Собирает активное окно диалога для вызова LLM с учётом сброса памяти сабагента и последнего чекпоинта
+    /// `/compact`.
     package func loadActiveLLMConversationMessages(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -269,7 +301,10 @@ package struct SessionCatalogService: Sendable {
 
         if let lastCompactionIndex = Self.lastCompactionIndex(in: events) {
             guard case let .contextCompacted(summary) = events[lastCompactionIndex].payload else { return [] }
-            result.append(LLMChatMessage(role: .user, content: SlashCommandTokens.compactedSummaryUserHeader + summary.summaryMarkdown))
+            result.append(LLMChatMessage(
+                role: .user,
+                content: SlashCommandTokens.compactedSummaryUserHeader + summary.summaryMarkdown
+            ))
             result.append(LLMChatMessage(role: .agent, content: SlashCommandTokens.compactedSummaryAgentAck))
             relevantEvents = events[(lastCompactionIndex + 1)...]
         } else {
@@ -311,7 +346,8 @@ package struct SessionCatalogService: Sendable {
             }
 
         for event in relevantEvents {
-            guard case let .cognitiveBranchTurnRecorded(module, reqPreview, reqBlob, respPreview, respBlob) = event.payload else {
+            guard case let .cognitiveBranchTurnRecorded(module, reqPreview, reqBlob, respPreview, respBlob) = event
+                .payload else {
                 continue
             }
             let req = await resolvePayloadText(preview: reqPreview, blobReference: reqBlob, sessionID: sessionID)
@@ -327,9 +363,10 @@ package struct SessionCatalogService: Sendable {
         _ events: [AgentSessionEvent],
         actorTag: AgentActorTag
     ) -> ArraySlice<AgentSessionEvent> {
-        guard actorTag.isSubAgent, !events.isEmpty else { return events[...] }
-        guard let lastResetIndex = events.lastIndex(where: {
-            if case let .subagentStateChanged(_, resetMemory) = $0.payload { return resetMemory }
+        guard actorTag.isSubAgent, !events.isEmpty, let lastResetIndex = events.lastIndex(where: {
+            if case let .subagentStateChanged(_, resetMemory) = $0.payload {
+                return resetMemory
+            }
             return false
         }) else {
             return events[...]
@@ -340,7 +377,9 @@ package struct SessionCatalogService: Sendable {
 
     private static func lastCompactionIndex(in events: [AgentSessionEvent]) -> Int? {
         events.lastIndex {
-            if case .contextCompacted = $0.payload { return true }
+            if case .contextCompacted = $0.payload {
+                return true
+            }
             return false
         }
     }

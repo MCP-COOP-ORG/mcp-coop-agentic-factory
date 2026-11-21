@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены дублирование SHA-256 (используется CommonFoundation.SHA256Digest), UI-зависимости и магические константы.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Централизованный реестр непереводимых системных констант, числовых порогов и инфраструктурных утилит песочницы.
 package enum SandboxTokens: Sendable {
@@ -86,9 +86,9 @@ package enum SandboxTokens: Sendable {
     /// Максимальный допустимый размер одного прикрепляемого или инжестируемого файла артефакта (`10 MB`).
     package static let maxArtifactAttachmentBytes: Int = 10_485_760
     /// Максимальный размер текстового вложения (`64 KB`), включаемого inline в контекст промпта к LLM.
-    package static let maxInlineAttachmentPromptBytes: Int = 65_536
+    package static let maxInlineAttachmentPromptBytes: Int = 65536
     /// Порог размера текста (`64 KB`), свыше которого данные выносятся в `blobs/<sha256>.blob`.
-    package static let inlineBlobThresholdBytes: Int = 65_536
+    package static let inlineBlobThresholdBytes: Int = 65536
     /// Максимальная длина текстового превью при выносе крупного блоба.
     package static let previewMaxCharacters: Int = 256
     /// Интервал в символах (`512`) для инкрементального сохранения потокового ответа в `events-<agentCode>.jsonl`.
@@ -100,14 +100,15 @@ package enum SandboxTokens: Sendable {
     /// Максимальный размер файла (`1 MB`) для подсчёта строк диффа в памяти.
     package static let maxDiffableFileBytes: Int = 1_048_576
     /// Размер префикса файла (`8 KB`) для быстрой проверки на бинарность по `NUL`-байту.
-    package static let binaryCheckSampleBytes: Int = 8_192
+    package static let binaryCheckSampleBytes: Int = 8192
 
     /// Формирует имя файла журнала событий для указанного агента (`events-MA.jsonl`, `events-SA-1.jsonl`).
     package static func eventsFileName(for actorTag: AgentActorTag) -> String {
         "\(agentEventsFilePrefix)\(actorTag.code).\(jsonlFileExtension)"
     }
 
-    /// Формирует имя файла журнала телеметрии токенов для указанного агента (`telemetry-MA.jsonl`, `telemetry-SA-1.jsonl`).
+    /// Формирует имя файла журнала телеметрии токенов для указанного агента (`telemetry-MA.jsonl`,
+    /// `telemetry-SA-1.jsonl`).
     package static func sessionTelemetryFileName(for actorTag: AgentActorTag) -> String {
         "\(sessionTelemetryFilePrefix)\(actorTag.code)\(sessionTelemetryFileExtension)"
     }
@@ -119,7 +120,8 @@ package enum SandboxTokens: Sendable {
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
         if homeDirectoryURL == FileManager.default.homeDirectoryForCurrentUser {
-            if let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride], !overridePath.isEmpty {
+            if let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride],
+               !overridePath.isEmpty {
                 return URL(fileURLWithPath: overridePath, isDirectory: true)
             }
             if isRunningInUnitTestProcess {
@@ -130,42 +132,66 @@ package enum SandboxTokens: Sendable {
     }
 
     package static func configRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(configFolderName, isDirectory: true)
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            configFolderName,
+            isDirectory: true
+        )
     }
 
-    package static func projectsConfigRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func projectsConfigRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(projectsFolderName, isDirectory: true)
     }
 
-    package static func modelsConfigFileURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(modelsConfigFileName, isDirectory: false)
+    package static func modelsConfigFileURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            modelsConfigFileName,
+            isDirectory: false
+        )
     }
 
-    package static func agentsConfigFileURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(agentsConfigFileName, isDirectory: false)
+    package static func agentsConfigFileURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            agentsConfigFileName,
+            isDirectory: false
+        )
     }
 
-    package static func defaultSceneStateConfigFileURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(defaultSceneStateConfigFileName, isDirectory: false)
+    package static func defaultSceneStateConfigFileURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            defaultSceneStateConfigFileName,
+            isDirectory: false
+        )
     }
 
-    package static func pluginsConfigRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func pluginsConfigRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(pluginsFolderName, isDirectory: true)
     }
 
-    package static func rulesConfigRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func rulesConfigRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(rulesFolderName, isDirectory: true)
     }
 
-    package static func skillsConfigRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func skillsConfigRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(skillsFolderName, isDirectory: true)
     }
 
-    package static func hooksConfigFileURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(hooksConfigFileName, isDirectory: false)
+    package static func hooksConfigFileURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            hooksConfigFileName,
+            isDirectory: false
+        )
     }
 
-    package static func mcpConfigFileURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func mcpConfigFileURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(mcpConfigFileName, isDirectory: false)
     }
 
@@ -174,10 +200,14 @@ package enum SandboxTokens: Sendable {
     }
 
     package static func sandboxRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(sandboxFolderName, isDirectory: true)
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            sandboxFolderName,
+            isDirectory: true
+        )
     }
 
-    package static func sandboxProfilesRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func sandboxProfilesRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         sandboxRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(profilesFolderName, isDirectory: true)
     }
 
@@ -185,20 +215,33 @@ package enum SandboxTokens: Sendable {
         sandboxRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(scratchFolderName, isDirectory: true)
     }
 
-    package static func worktreesRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        sandboxRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(worktreesFolderName, isDirectory: true)
+    package static func worktreesRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            worktreesFolderName,
+            isDirectory: true
+        )
     }
 
-    package static func shadowWorkspacesRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    package static func shadowWorkspacesRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
         sandboxRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(shadowFolderName, isDirectory: true)
     }
 
-    package static func sessionsRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(sessionsFolderName, isDirectory: true)
+    package static func sessionsRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            sessionsFolderName,
+            isDirectory: true
+        )
     }
 
-    package static func telemetryRootURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(telemetryDirectoryName, isDirectory: true)
+    package static func telemetryRootURL(homeDirectoryURL: URL = FileManager.default
+        .homeDirectoryForCurrentUser) -> URL {
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            telemetryDirectoryName,
+            isDirectory: true
+        )
     }
 
     package static func sessionArtifactsDirectoryURL(

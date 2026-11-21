@@ -253,9 +253,14 @@ package struct ContextValidationIssue: Codable, Sendable, Equatable, Hashable {
 
 /// Режим использования графа контекста когнитивным пайплайном агента.
 package enum AgentContextGraphMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
-    case enabled = "enabled"
-    case disabled = "disabled"
+    case enabled
+    case disabled
 
-    package var id: String { rawValue }
-    package var isEnabled: Bool { self == .enabled }
+    package var id: String {
+        rawValue
+    }
+
+    package var isEnabled: Bool {
+        self == .enabled
+    }
 }

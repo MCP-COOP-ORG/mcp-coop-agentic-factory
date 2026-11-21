@@ -3,11 +3,12 @@
 // BOUNDARIES: Запрещены файловый I/O, сетевые вызовы и зависимость от UI/AppStrings.
 // CONTEXT: Модуль EngineRuntime (Caching) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
-/// Потокобезопасное хранилище детерминированного `SHA-256` кеша операций чтения (`read_file`, `query_context`) на базе `MutexBox`.
+/// Потокобезопасное хранилище детерминированного `SHA-256` кеша операций чтения (`read_file`, `query_context`) на базе
+/// `MutexBox`.
 package final class ToolOutputReadCacheStore: Sendable {
     private struct CacheEntryKey: Hashable, Sendable {
         let toolName: String
@@ -232,7 +233,7 @@ package final class ToolOutputReadCacheStore: Sendable {
 
     private static func resolveContentDigest(content: String, guardSHA256: String?) -> String {
         if let guardSHA = guardSHA256, !guardSHA.isEmpty {
-            if guardSHA.count == AgentCacheTokens.sha256HexLength && guardSHA.allSatisfy(\.isHexDigit) {
+            if guardSHA.count == AgentCacheTokens.sha256HexLength, guardSHA.allSatisfy(\.isHexDigit) {
                 return guardSHA.lowercased()
             }
             return SHA256Digest.hex(for: guardSHA)

@@ -5,14 +5,14 @@
 
 import CommonFoundation
 import Domain
+@testable import EngineRuntime
 import Foundation
 import Testing
-@testable import EngineRuntime
 
 @Suite("5-Contour Agent Caching & Observation Masking Compactor")
 struct AgentCachingAndCompactorTests {
-    @Test("BranchPromptCacheCoordinator pins system prompt in 5-min hot window, isolates branches, and emits graph deltas")
-    func branchPromptCacheLifecycleAndGraphDeltas() {
+    @Test
+    func `BranchPromptCacheCoordinator pins system prompt in 5-min hot window, isolates branches, and emits graph deltas`() {
         let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
         let elapsedSeconds = MutexBox<TimeInterval>(0)
         let coordinator = BranchPromptCacheCoordinator(nowProvider: {
@@ -40,7 +40,8 @@ struct AgentCachingAndCompactorTests {
         #expect(coordinator.hasHotWindow(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .thinking))
         #expect(!coordinator.hasHotWindow(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution))
 
-        // Шаг 2 (+120s < 300s): Горячее окно удерживает "Pinned header v1" и формирует <context_graph_delta> для нового файла
+        // Шаг 2 (+120s < 300s): Горячее окно удерживает "Pinned header v1" и формирует <context_graph_delta> для нового
+        // файла
         _ = elapsedSeconds.swap(120)
         let updatedGraph = ContextGraphSnapshot(untrackedSwiftRelativePaths: ["Sources/NewService.swift"])
 
@@ -90,8 +91,8 @@ struct AgentCachingAndCompactorTests {
         #expect(expiredPrep.shouldRunColdCacheCompaction)
     }
 
-    @Test("ToolOutputReadCacheStore deduplicates unchanged reads, respects ETag guards, and invalidates on mutation")
-    func readCacheDeduplicationAndInvalidation() {
+    @Test
+    func `ToolOutputReadCacheStore deduplicates unchanged reads, respects ETag guards, and invalidates on mutation`() {
         let store = ToolOutputReadCacheStore()
         let sessionID = UUID()
         let targetKey = ToolOutputReadCacheStore.makeReadFileTargetKey(
@@ -147,10 +148,13 @@ struct AgentCachingAndCompactorTests {
         #expect(!thirdReadAfterEdit.wasCacheHit)
     }
 
-    @Test("CacheAwareContextCompactor masks old tool results while protecting recent working memory and errors")
-    func observationMaskingCompactorInvariants() {
-        let heavyReadOutput = String(repeating: "// Detailed source line for compaction check with full signature\n", count: 40)
-        let heavyCommandOutput = (1...50)
+    @Test
+    func `CacheAwareContextCompactor masks old tool results while protecting recent working memory and errors`() {
+        let heavyReadOutput = String(
+            repeating: "// Detailed source line for compaction check with full signature\n",
+            count: 40
+        )
+        let heavyCommandOutput = (1 ... 50)
             .map { "Build diagnostic line #\($0): compiling Swift 6 strict concurrency module target" }
             .joined(separator: "\n")
         let errorToolOutput = String(repeating: "Compiler error diagnostics for failed build step\n", count: 40)
@@ -201,8 +205,11 @@ struct AgentCachingAndCompactorTests {
         ]
 
         // Добавляем 6 защищённых свежих сообщений
-        for idx in 1...AgentCacheTokens.protectedRecentMessagesCount {
-            history.append(LLMChatMessage(role: .user, content: "Recent message #\(idx) " + String(repeating: "x", count: 600)))
+        for idx in 1 ... AgentCacheTokens.protectedRecentMessagesCount {
+            history.append(LLMChatMessage(
+                role: .user,
+                content: "Recent message #\(idx) " + String(repeating: "x", count: 600)
+            ))
         }
 
         // На горячем окне ниже лимита 96K компакция не трогает префикс

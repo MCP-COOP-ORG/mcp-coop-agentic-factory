@@ -116,8 +116,8 @@ struct AppCompositionIntegrationTests {
         static let maxPollAttempts = 80
     }
 
-    @Test("Bootstraps isolated profile hierarchy without touching user home directory")
-    func bootstrapCreatesIsolatedProfileAndLoadsDefaults() async throws {
+    @Test
+    func `Bootstraps isolated profile hierarchy without touching user home directory`() async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -140,8 +140,8 @@ struct AppCompositionIntegrationTests {
         #expect(!container.isBootstrapped)
     }
 
-    @Test("Creates live scratch session on disk, syncs active stores, and restores on relaunch")
-    func scratchSessionCreationSelectionAndPersistenceAcrossRelaunch() async throws {
+    @Test
+    func `Creates live scratch session on disk, syncs active stores, and restores on relaunch`() async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -177,8 +177,9 @@ struct AppCompositionIntegrationTests {
         await secondContainer.shutdown()
     }
 
-    @Test("Propagates live AgentEventBus events from AgentKernel to DiagnosticsStore and OrchestrationStore")
-    func liveEventBusPropagatesLogsAndSubagentLifecycle() async throws {
+    @Test
+    func `Propagates live AgentEventBus events from AgentKernel to DiagnosticsStore and OrchestrationStore`(
+    ) async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -228,8 +229,8 @@ struct AppCompositionIntegrationTests {
         })
     }
 
-    @Test("Synchronizes SettingsStore language with LanguageManager and persists models and API keys")
-    func settingsLanguageSwitchAndModelKeychainPersistence() async throws {
+    @Test
+    func `Synchronizes SettingsStore language with LanguageManager and persists models and API keys`() async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -274,8 +275,8 @@ struct AppCompositionIntegrationTests {
         await container.shutdown()
     }
 
-    @Test("Registers project folder and promotes scratch session to project mode")
-    func projectRegistrationAndScratchPromotion() async throws {
+    @Test
+    func `Registers project folder and promotes scratch session to project mode`() async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -307,8 +308,9 @@ struct AppCompositionIntegrationTests {
         await container.shutdown()
     }
 
-    @Test("Progressive non-blocking bootstrap immediately restores sidebar selection and hydrates session in background")
-    func progressiveNonBlockingBootstrapPreseedsProfileAndHydratesInBackground() async throws {
+    @Test
+    func `Progressive non-blocking bootstrap immediately restores sidebar selection and hydrates session in background`(
+    ) async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -338,8 +340,9 @@ struct AppCompositionIntegrationTests {
         await relaunched.shutdown()
     }
 
-    @Test("LiveProjectsAndSettingsPorts persists project allowedNetworkDomains and honors autoCleanEmptyScratch")
-    func projectAllowedDomainsAndAutoCleanScratchPorts() async throws {
+    @Test
+    func `LiveProjectsAndSettingsPorts persists project allowedNetworkDomains and honors autoCleanEmptyScratch`(
+    ) async throws {
         let harness = try IsolatedCompositionHarness()
         defer { harness.tearDown() }
 
@@ -375,7 +378,8 @@ struct AppCompositionIntegrationTests {
         #expect(container.workbench.projects.selectedSessionID == projectChat.sessionID)
         #expect(!container.workbench.projects.sessions.contains(where: { $0.sessionID == firstScratch.sessionID }))
 
-        let reusedProjectChat = try #require(await container.workbench.projects.createProjectSession(projectID: project.id))
+        let reusedProjectChat = try #require(await container.workbench.projects
+            .createProjectSession(projectID: project.id))
         #expect(reusedProjectChat.sessionID == projectChat.sessionID)
 
         await container.workbench.projects.removeProject(id: project.id)
@@ -385,8 +389,9 @@ struct AppCompositionIntegrationTests {
         await container.shutdown()
     }
 
-    @Test("Кнопка очистки логов (clearLogsPersisting) не восстанавливает старые логи после переключения чата и возврата, но показывает новые")
-    func clearLogsPersistsAcrossSessionSwitchAndReload() async throws {
+    @Test
+    func `Кнопка очистки логов (clearLogsPersisting) не восстанавливает старые логи после переключения чата и возврата, но показывает новые`(
+    ) async throws {
         let harness = try IsolatedCompositionHarness()
 
         let container = harness.makeContainer()
@@ -412,7 +417,8 @@ struct AppCompositionIntegrationTests {
         await container.workbench.diagnostics.clearLogsPersisting()
         #expect(container.workbench.diagnostics.logs.isEmpty)
 
-        // Переключаемся в другой чат и возвращаемся обратно в sessionA (перезапускает bootstrapSession + loadDiagnostics)
+        // Переключаемся в другой чат и возвращаемся обратно в sessionA (перезапускает bootstrapSession +
+        // loadDiagnostics)
         await container.workbench.settings.setAutoCleanScratch(false)
         let sessionB = try #require(await container.workbench.projects.createScratchSession())
         container.workbench.projects.selectSession(sessionB.sessionID)
@@ -443,7 +449,7 @@ struct AppCompositionIntegrationTests {
     }
 
     private func waitUntil(condition: () -> Bool) async -> Bool {
-        for _ in 0..<TestTokens.maxPollAttempts {
+        for _ in 0 ..< TestTokens.maxPollAttempts {
             if condition() {
                 return true
             }

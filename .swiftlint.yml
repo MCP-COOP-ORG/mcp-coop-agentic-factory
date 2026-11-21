@@ -1,0 +1,102 @@
+# Конфигурация SwiftLint для MCP COOP (Swift 6.4 / AgenticFactoryKit)
+included:
+  - App
+  - Packages/AgenticFactoryKit/Sources
+  - Packages/AgenticFactoryKit/Tests
+
+excluded:
+  - agentic-factory
+  - agentic-factoryTests
+  - agentic-factoryUITests
+  - con-old
+  - Packages/AgenticFactoryKit/.build
+  - DerivedData
+  - .build
+  - .context
+
+strict: true
+
+only_rules:
+  # 1. Безопасность типов, памяти и отказоустойчивость (Zero Crash / Force Unwrap)
+  - force_unwrapping
+  - force_try
+  - force_cast
+  - implicitly_unwrapped_optional
+  - fatal_error_message
+  - non_optional_string_data_conversion
+
+  # 2. Сложность, компактность и читаемость методов (SRP / Cohesive Modularity)
+  - cyclomatic_complexity
+  - function_body_length
+  - closure_body_length
+  - function_parameter_count
+  - nesting
+  - large_tuple
+
+  # 3. Конкурентность Swift 6.4, производительность и идиоматичность
+  - async_without_await
+  - redundant_sendable
+  - discouraged_optional_boolean
+  - redundant_nil_coalescing
+  - empty_count
+  - first_where
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - unused_closure_parameter
+  - unused_control_flow_label
+  - unused_enumerated
+  - unused_optional_binding
+  - unused_setter_value
+
+  # 4. Zero-Hardcode (запрет магических чисел вне файлов дизайн-токенов и констант)
+  - no_magic_numbers
+
+# Глубокий анализ по логу компилятора (swiftlint analyze)
+analyzer_rules:
+  - unused_declaration
+  - unused_import
+
+cyclomatic_complexity:
+  warning: 10
+  error: 14
+  ignores_case_statements: true
+
+function_body_length:
+  warning: 55
+  error: 75
+
+closure_body_length:
+  warning: 45
+  error: 65
+
+function_parameter_count:
+  warning: 6
+  error: 8
+  ignores_default_parameters: true
+
+nesting:
+  type_level:
+    warning: 2
+    error: 3
+  function_level:
+    warning: 3
+    error: 4
+
+large_tuple:
+  warning: 3
+  error: 4
+
+no_magic_numbers:
+  allowed_numbers:
+    - 0
+    - 1
+    - 2
+    - 100
+  excluded:
+    - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/**"
+    - "**/*Tokens.swift"
+    - "**/*Constants.swift"
+    - "Packages/AgenticFactoryKit/Tests/**"
+    - "App/Entry/AppRootView.swift"

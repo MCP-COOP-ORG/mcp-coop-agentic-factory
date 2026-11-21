@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-import Foundation
 package import Domain
+import Foundation
 
 // MARK: - Результат сборки системного промпта
 
@@ -54,26 +54,35 @@ package struct SystemHarnessPromptCompiler: Sendable {
                     case .thinking:
                         manifest.systemPrompt.trimmedNonEmpty
                     case .decision:
-                        harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag).trimmedNonEmpty
+                        harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag)
+                            .trimmedNonEmpty
                     case .execution:
-                        harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag).trimmedNonEmpty
+                        harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag)
+                            .trimmedNonEmpty
                     }
                 }
-                let basePrompt = rawBasePrompt.map { sanitizeContextGraphInstructions($0, mode: contextGraphMode) }?.trimmedNonEmpty
-                if let basePrompt { sections.append(basePrompt) }
+                let basePrompt = rawBasePrompt.map { sanitizeContextGraphInstructions($0, mode: contextGraphMode) }?
+                    .trimmedNonEmpty
+                if let basePrompt {
+                    sections.append(basePrompt)
+                }
                 if let rawWorkflowPrompt = harnessProvider.workflowInstructions(
                     for: engineeringMode,
                     module: moduleKind,
                     actorTag: manifest.actorTag
                 ).trimmedNonEmpty {
-                    let workflowPrompt = sanitizeContextGraphInstructions(rawWorkflowPrompt, mode: contextGraphMode).trimmedNonEmpty
+                    let workflowPrompt = sanitizeContextGraphInstructions(rawWorkflowPrompt, mode: contextGraphMode)
+                        .trimmedNonEmpty
                     if let workflowPrompt, !(basePrompt?.contains(workflowPrompt) ?? false) {
                         sections.append(workflowPrompt)
                     }
                 }
 
             case .projectAndGlobalRules:
-                if let rulesSection = buildRulesSection(from: harnessCatalog.rules, disabledHarnessIDs: disabledHarnessIDs) {
+                if let rulesSection = buildRulesSection(
+                    from: harnessCatalog.rules,
+                    disabledHarnessIDs: disabledHarnessIDs
+                ) {
                     sections.append(rulesSection)
                 }
 
@@ -84,7 +93,9 @@ package struct SystemHarnessPromptCompiler: Sendable {
                     disabledHarnessIDs: disabledHarnessIDs,
                     introInstruction: harnessProvider.skillsCatalogIntroInstruction
                 )
-                if let xmlSection = skillsResult.xmlSection { sections.append(xmlSection) }
+                if let xmlSection = skillsResult.xmlSection {
+                    sections.append(xmlSection)
+                }
                 for dir in skillsResult.allowedDirectories where !allowedSkillDirectories.contains(dir) {
                     allowedSkillDirectories.append(dir)
                 }
@@ -157,8 +168,11 @@ package struct SystemHarnessPromptCompiler: Sendable {
         var seenDirs: Set<String> = []
 
         for skill in activeSkills {
-            let dir = URL(fileURLWithPath: skill.canonicalFilePath).deletingLastPathComponent().resolvingSymlinksInPath().path
-            if seenDirs.insert(dir).inserted { allowedDirs.append(dir) }
+            let dir = URL(fileURLWithPath: skill.canonicalFilePath).deletingLastPathComponent()
+                .resolvingSymlinksInPath().path
+            if seenDirs.insert(dir).inserted {
+                allowedDirs.append(dir)
+            }
         }
 
         let modelInvocableSkills = activeSkills.filter { !$0.resolvedSkillInvocationPolicy.isModelInvocationDisabled }
@@ -169,7 +183,12 @@ package struct SystemHarnessPromptCompiler: Sendable {
         var lines: [String] = [AgentToolTokens.availableSkillsOpenTag, introInstruction]
 
         for skill in modelInvocableSkills {
-            let desc = if case let .skill(description, _, _, _, _) = skill.payload, !description.isEmpty { description } else { skill.title }
+            let desc = if case let .skill(description, _, _, _, _) = skill.payload,
+                          !description.isEmpty {
+                description
+            } else {
+                skill.title
+            }
             lines.append(contentsOf: [
                 AgentToolTokens.skillItemOpenTag,
                 "\(AgentToolTokens.skillNameOpenTag)\(HarnessTokens.escapeXML(skill.title))\(AgentToolTokens.skillNameCloseTag)",
@@ -195,7 +214,7 @@ package struct SystemHarnessPromptCompiler: Sendable {
             .components(separatedBy: SystemHarnessTokens.lineSeparator)
             .filter { line in
                 !line.contains(AgentToolTokens.queryContextToolName) &&
-                !line.contains(AgentToolTokens.contextGraphIndexOpenTag)
+                    !line.contains(AgentToolTokens.contextGraphIndexOpenTag)
             }
             .joined(separator: SystemHarnessTokens.lineSeparator)
     }

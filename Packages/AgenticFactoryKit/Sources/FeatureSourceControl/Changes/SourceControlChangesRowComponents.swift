@@ -17,7 +17,8 @@ enum RevertTarget {
     case file(AgentChangedFileItem)
 }
 
-/// Единая красная `.chromeless`-кнопка отката с подтверждающим поповером поверх `DSDestructiveConfirmIconButton` (`DRY`).
+/// Единая красная `.chromeless`-кнопка отката с подтверждающим поповером поверх `DSDestructiveConfirmIconButton`
+/// (`DRY`).
 struct RevertConfirmButton: View {
     let target: RevertTarget
     let languageManager: LanguageManager
@@ -25,7 +26,7 @@ struct RevertConfirmButton: View {
 
     var body: some View {
         switch target {
-        case .all(let count):
+        case let .all(count):
             DSDestructiveConfirmIconButton(
                 systemImage: AppSymbols.undo,
                 tooltip: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager),
@@ -39,12 +40,15 @@ struct RevertConfirmButton: View {
                 cancelAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllCancelButton,
                 onConfirm: onConfirm
             )
-        case .file(let file):
+        case let .file(file):
             DSDestructiveConfirmIconButton(
                 systemImage: AppSymbols.undo,
                 tooltip: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager),
                 confirmTitle: AppStrings.SourceControl.revertFileConfirmTitle(manager: languageManager),
-                confirmMessage: AppStrings.SourceControl.revertFileConfirmMessage(file.fileName, manager: languageManager),
+                confirmMessage: AppStrings.SourceControl.revertFileConfirmMessage(
+                    file.fileName,
+                    manager: languageManager
+                ),
                 confirmActionTitle: AppStrings.SourceControl.revertFileConfirmAction(manager: languageManager),
                 cancelTitle: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
                 buttonAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileButton(file.relativePath),
@@ -57,7 +61,8 @@ struct RevertConfirmButton: View {
     }
 }
 
-/// Компактная строка изменённого файла: статус-иконка A/M/D, имя файла с оранжевым расширением, дельта строк и кнопка отката.
+/// Компактная строка изменённого файла: статус-иконка A/M/D, имя файла с оранжевым расширением, дельта строк и кнопка
+/// отката.
 struct ChangedFileRowView: View {
     @Environment(\.theme) private var theme
     @State private var isHovered = false
@@ -145,7 +150,7 @@ struct DiffLineDeltaView: View {
                     Text("\(AgentChangeSyntaxTokens.addedLinesPrefix)\(added)")
                         .foregroundStyle(theme.statusSuccess)
                 }
-                if added > 0 && deleted > 0 {
+                if added > 0, deleted > 0 {
                     Text(ChangesDeltaTokens.separator)
                         .foregroundStyle(theme.textMuted)
                 }

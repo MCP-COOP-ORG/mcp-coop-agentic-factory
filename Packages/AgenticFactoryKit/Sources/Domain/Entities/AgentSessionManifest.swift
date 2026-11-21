@@ -131,13 +131,16 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
     package var inspectorSnapshot: SessionInspectorSnapshot?
     package var logsClearedAt: Date?
 
-    package var id: UUID { sessionID }
+    package var id: UUID {
+        sessionID
+    }
 
     package var hasCustomWorkspaceOrInspectorState: Bool {
         workspaceSnapshot != nil || inspectorSnapshot != nil
     }
 
-    /// Проверяет принадлежность сессии проекту по `projectID` или по нормализованному пути корня (для не-`Scratch` сессий без `projectID`).
+    /// Проверяет принадлежность сессии проекту по `projectID` или по нормализованному пути корня (для не-`Scratch`
+    /// сессий без `projectID`).
     package func belongsToProject(id targetProjectID: UUID, rootDirectoryPath: String?) -> Bool {
         if projectID == targetProjectID {
             return true
@@ -214,8 +217,14 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
         self.isUnread = try container.decodeIfPresent(Bool.self, forKey: .isUnread) ?? false
         self.isCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .isCustomTitle) ?? false
-        self.workspaceSnapshot = try container.decodeIfPresent(SessionWorkspaceSnapshot.self, forKey: .workspaceSnapshot)
-        self.inspectorSnapshot = try container.decodeIfPresent(SessionInspectorSnapshot.self, forKey: .inspectorSnapshot)
+        self.workspaceSnapshot = try container.decodeIfPresent(
+            SessionWorkspaceSnapshot.self,
+            forKey: .workspaceSnapshot
+        )
+        self.inspectorSnapshot = try container.decodeIfPresent(
+            SessionInspectorSnapshot.self,
+            forKey: .inspectorSnapshot
+        )
         self.logsClearedAt = try container.decodeIfPresent(Date.self, forKey: .logsClearedAt)
     }
 

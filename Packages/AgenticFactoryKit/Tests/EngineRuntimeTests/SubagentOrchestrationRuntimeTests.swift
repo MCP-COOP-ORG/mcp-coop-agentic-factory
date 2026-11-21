@@ -34,11 +34,11 @@ struct SubagentOrchestrationRuntimeTests {
         static let footprintOpeningTag = "<subagent_memory_footprint>"
     }
 
-    @Test("NonisolatedStepIndexCounter выдаёт строго монотонные индексы при конкурентном доступе")
-    func stepIndexCounterMonotonicConcurrency() async {
+    @Test
+    func `NonisolatedStepIndexCounter выдаёт строго монотонные индексы при конкурентном доступе`() async {
         let counter = NonisolatedStepIndexCounter()
         let values = await withTaskGroup(of: Int.self, returning: [Int].self) { group in
-            for _ in 0..<24 {
+            for _ in 0 ..< 24 {
                 group.addTask { counter.next() }
             }
             var collected: [Int] = []
@@ -47,11 +47,11 @@ struct SubagentOrchestrationRuntimeTests {
             }
             return collected.sorted()
         }
-        #expect(values == Array(1...24))
+        #expect(values == Array(1 ... 24))
     }
 
-    @Test("AgentTurnCancellationRegistry поддерживает гранулярный Stop саб-агента и каскадный Stop от [MA]")
-    func cancellationRegistryGranularAndCascadingStop() async {
+    @Test
+    func `AgentTurnCancellationRegistry поддерживает гранулярный Stop саб-агента и каскадный Stop от [MA]`() async {
         let registry = AgentTurnCancellationRegistry()
         let sessionID = UUID()
         let sa1 = AgentActorTag.subAgent(index: 1)
@@ -129,8 +129,8 @@ struct SubagentOrchestrationRuntimeTests {
         #expect(registry.activeAgents(in: sessionID).isEmpty)
     }
 
-    @Test("SubagentMemoryFootprintFormatter рендерит дедуплицированный <subagent_memory_footprint>")
-    func memoryFootprintFormatterRendersDeterministicBlock() {
+    @Test
+    func `SubagentMemoryFootprintFormatter рендерит дедуплицированный <subagent_memory_footprint>`() {
         let snapshot = SubagentWorkingContextSnapshot(
             activeBrief: Fixtures.sampleObjective,
             recommendedNodeIDs: [Fixtures.sampleNodeModRuntime],
@@ -139,7 +139,7 @@ struct SubagentOrchestrationRuntimeTests {
                 SubagentTouchedFileEntry(relativePath: "Sources/A.swift", wasModified: false, estimatedTokens: 40),
                 SubagentTouchedFileEntry(relativePath: "Sources/B.swift", wasModified: true, estimatedTokens: 80)
             ],
-            estimatedWindowTokens: 1_240
+            estimatedWindowTokens: 1240
         )
 
         let roleSpec = DefaultSystemHarnessProvider.shared.roleSpec(for: .subAgent(index: 1))
@@ -159,14 +159,20 @@ struct SubagentOrchestrationRuntimeTests {
         #expect(combined.hasPrefix("Summary report\n\n\(Fixtures.footprintOpeningTag)"))
     }
 
-    @Test("SubagentWorkingContextTracker отслеживает чтение/запись, сброс в Sleep и реконструкцию из JSONL")
-    func workingContextTrackerLifecycleAndReconstruction() throws {
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    @Test
+    func `SubagentWorkingContextTracker отслеживает чтение/запись, сброс в Sleep и реконструкцию из JSONL`() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString,
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         let fileURL = tempDir.appendingPathComponent(Fixtures.sampleFilePath)
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data(Fixtures.sampleFileContent.utf8).write(to: fileURL)
 
         let sessionID = UUID()
@@ -248,7 +254,10 @@ struct SubagentOrchestrationRuntimeTests {
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: sa1,
-                payload: .userPromptSubmitted(promptPreview: "Old task\n[Scoped .context/ Nodes]: old-node", blobReference: nil)
+                payload: .userPromptSubmitted(
+                    promptPreview: "Old task\n[Scoped .context/ Nodes]: old-node",
+                    blobReference: nil
+                )
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
@@ -313,8 +322,9 @@ struct SubagentOrchestrationRuntimeTests {
         #expect(reconstructed.touchedFiles.map { $0.relativePath } == [Fixtures.sampleFilePath])
     }
 
-    @Test("SubagentOrchestrationService валидирует роли, снимает право записи у Explorer и возвращает Standby-отчёт")
-    func subagentOrchestrationServiceExecutesReadOnlyExplorerAndRejectsInvalidTargets() async throws {
+    @Test
+    func `SubagentOrchestrationService валидирует роли, снимает право записи у Explorer и возвращает Standby-отчёт`(
+    ) async throws {
         let harness = try SubagentTestEnvironment.make()
         defer { harness.cleanup() }
 
@@ -329,7 +339,10 @@ struct SubagentOrchestrationRuntimeTests {
         try harness.keychain.saveAPIKey(Fixtures.apiKey, forModelID: model.id)
 
         let sampleFileURL = authority.rootDirectoryURL.appendingPathComponent(Fixtures.sampleFilePath)
-        try FileManager.default.createDirectory(at: sampleFileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: sampleFileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data(Fixtures.sampleFileContent.utf8).write(to: sampleFileURL)
 
         harness.llmClient.enqueueEvents([
@@ -403,7 +416,8 @@ struct SubagentOrchestrationRuntimeTests {
         )
         #expect(rejectedUnknown.isError == true)
 
-        // 3. Делегирование в Explorer исполняет автономный Loop и переводит SA-1 в Standby с <subagent_memory_footprint>.
+        // 3. Делегирование в Explorer исполняет автономный Loop и переводит SA-1 в Standby с
+        // <subagent_memory_footprint>.
         let explorerResult = await service.executeDelegation(
             callID: Fixtures.callIDOne,
             rawAgentIdentifier: Fixtures.explorerSlug,
@@ -419,7 +433,8 @@ struct SubagentOrchestrationRuntimeTests {
         #expect(explorerResult.content.contains("Sources/SampleFile.swift (read)"))
 
         let sa1 = AgentActorTag.subAgent(index: 1)
-        #expect(harness.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == SubagentLifecycleState.standby)
+        #expect(harness.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == SubagentLifecycleState
+            .standby)
         #expect(streamEventsCount.value == 2)
     }
 }

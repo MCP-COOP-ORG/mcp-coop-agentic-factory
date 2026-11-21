@@ -70,8 +70,9 @@ struct PipelineLivePortsAndBinderTests {
         })
     }
 
-    @Test("Боевые порты сохраняют и гидратируют Pin, порядок сетки, цепочки слотов и сброс переопределения")
-    func livePortsPersistGridAndSlotChainsInManifest() async throws {
+    @Test
+    func `Боевые порты сохраняют и гидратируют Pin, порядок сетки, цепочки слотов и сброс переопределения`(
+    ) async throws {
         let (container, cleanup) = try makeIsolatedContainer()
         defer { cleanup() }
 
@@ -118,8 +119,8 @@ struct PipelineLivePortsAndBinderTests {
         #expect(!container.workbench.orchestration.sessionOverriddenSlots.contains(.thinking))
     }
 
-    @Test("RuntimeEventStreamBinder транслирует hookExecuted и subagentStateChanged в OrchestrationStore")
-    func eventBinderRoutesHookAndSubagentEventsToOrchestrationStore() async throws {
+    @Test
+    func `RuntimeEventStreamBinder транслирует hookExecuted и subagentStateChanged в OrchestrationStore`() async throws {
         let (container, cleanup) = try makeIsolatedContainer()
         defer { cleanup() }
 
@@ -148,7 +149,7 @@ struct PipelineLivePortsAndBinderTests {
         )
         await container.services.eventBus.publish(subagentEvent)
 
-        for _ in 0..<25 {
+        for _ in 0 ..< 25 {
             if container.workbench.orchestration.liveActivity.activeHarnessCategories.contains(.hooks),
                container.workbench.orchestration.lifecycleState(for: .subAgent(index: 1)) == .working {
                 break

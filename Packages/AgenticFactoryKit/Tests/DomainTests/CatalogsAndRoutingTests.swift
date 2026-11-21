@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой ввод-вывод.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
+import Domain
 import Foundation
 import Testing
-import Domain
 
 @Suite("LLMModelCatalogConfiguration & Fallback Chains")
 struct LLMModelCatalogConfigurationTests {
@@ -25,8 +25,8 @@ struct LLMModelCatalogConfigurationTests {
         )
     }
 
-    @Test("Определяет глобальную дефолтную модель и профильные модели по тегам")
-    func defaultAndProfileModels() {
+    @Test
+    func `Определяет глобальную дефолтную модель и профильные модели по тегам`() {
         let thkModel = makeModel(title: "Claude 3.7", tag: .thinking, isDefault: true)
         let decModel = makeModel(title: "Gemini 2.5 Flash", tag: .decision)
         let excModel = makeModel(title: "Claude Sonnet", tag: .execution)
@@ -39,8 +39,8 @@ struct LLMModelCatalogConfigurationTests {
         #expect(config.profileModels(for: .execution).map(\.id) == [excModel.id])
     }
 
-    @Test("Суб-агент наследует цепочку выполнения [EXC] от главного оркестратора [MA]")
-    func subagentInheritsMainAgentExecutionChain() {
+    @Test
+    func `Суб-агент наследует цепочку выполнения [EXC] от главного оркестратора [MA]`() {
         let mainExec = makeModel(title: "Main Executor", tag: .execution)
         let config = LLMModelCatalogConfiguration(
             models: [mainExec],
@@ -57,8 +57,8 @@ struct LLMModelCatalogConfigurationTests {
         #expect(resolved.first?.id == mainExec.id)
     }
 
-    @Test("Пользовательская цепочка агента переопределяет дефолтное наследование")
-    func customChainsOverrideInheritance() {
+    @Test
+    func `Пользовательская цепочка агента переопределяет дефолтное наследование`() {
         let defaultModel = makeModel(title: "Default Model", tag: .thinking, isDefault: true)
         let customModel = makeModel(title: "Custom Subagent Model", tag: .execution)
 
@@ -84,16 +84,15 @@ struct HarnessCatalogSnapshotTests {
         kind: HarnessEntityKind,
         title: String
     ) -> HarnessEntityDescriptor {
-        let payload: HarnessEntityPayload
-        switch kind {
+        let payload: HarnessEntityPayload = switch kind {
         case .rule:
-            payload = .rule(sectionCount: 1, estimatedTokens: 50, sectionHeadings: ["Overview"])
+            .rule(sectionCount: 1, estimatedTokens: 50, sectionHeadings: ["Overview"])
         case .skill:
-            payload = .skill(description: title, scriptNames: [], referenceNames: [], compatibility: nil, allowedTools: [])
+            .skill(description: title, scriptNames: [], referenceNames: [], compatibility: nil, allowedTools: [])
         case .hookEvent:
-            payload = .hookEvent(event: .preToolUse, groupName: "default", commands: ["echo"], matchers: ["*"], timeouts: [30])
+            .hookEvent(event: .preToolUse, groupName: "default", commands: ["echo"], matchers: ["*"], timeouts: [30])
         case .mcpServer:
-            payload = .mcpServer(transport: .stdio(command: "node", args: ["server.js"]), envKeys: [])
+            .mcpServer(transport: .stdio(command: "node", args: ["server.js"]), envKeys: [])
         }
         return HarnessEntityDescriptor(
             id: id,
@@ -107,8 +106,8 @@ struct HarnessCatalogSnapshotTests {
         )
     }
 
-    @Test("Группирует сущности по 4 категориям и фильтрует отключённые ID")
-    func groupsAndFiltersEntities() {
+    @Test
+    func `Группирует сущности по 4 категориям и фильтрует отключённые ID`() {
         let rule1 = makeEntity(id: "r1", kind: .rule, title: "Rules/CodeStyle")
         let rule2 = makeEntity(id: "r2", kind: .rule, title: "Rules/Testing")
         let skill = makeEntity(id: "s1", kind: .skill, title: "Skills/Swift")
@@ -129,8 +128,8 @@ struct HarnessCatalogSnapshotTests {
         #expect(resolved.mcpServers.isEmpty)
     }
 
-    @Test("Синхронизирует привязки сущностей харнеса в каталоге агентов")
-    func appliesHarnessBindingsToAgentCatalog() {
+    @Test
+    func `Синхронизирует привязки сущностей харнеса в каталоге агентов`() {
         let manifest = AgentManifestDescriptor(
             id: "MA",
             actorTag: .mainAgent,
@@ -155,8 +154,8 @@ struct HarnessCatalogSnapshotTests {
 
 @Suite("ContextGraphSnapshot & Query Resolution")
 struct ContextGraphSnapshotTests {
-    @Test("Разрешает узел контекста по ID, fileStem или названию")
-    func resolvesNodesByMultipleCriteria() {
+    @Test
+    func `Разрешает узел контекста по ID, fileStem или названию`() {
         let node = ContextGraphNodeDescriptor(
             id: "mod-domain",
             fileStem: "mod-domain",
@@ -186,8 +185,8 @@ struct ContextGraphSnapshotTests {
         #expect(snapshot.resolveNode(matching: "nonexistent") == nil)
     }
 
-    @Test("Определяет наихудший статус валидации узла контекста и фильтрует карту Хода 0 (treeDepth <= 2)")
-    func computesWorstValidationStatusAndFiltersTurnZeroMap() {
+    @Test
+    func `Определяет наихудший статус валидации узла контекста и фильтрует карту Хода 0 (treeDepth <= 2)`() {
         let cleanNode = ContextGraphNodeDescriptor(
             id: "sys:engine", fileStem: "sys-engine", kind: .system, layer: .infrastructure,
             title: "Engine", summaryText: "Headless runtime", markdownBody: "", updatedAt: "",
@@ -238,8 +237,8 @@ struct InfoTileListStateTests {
         )
     }
 
-    @Test("Инициализирует список плиток и выбирает первый элемент по умолчанию")
-    func initialStateAndDefaultSelection() {
+    @Test
+    func `Инициализирует список плиток и выбирает первый элемент по умолчанию`() {
         let tileA = makeTile(id: "A")
         let tileB = makeTile(id: "B")
         let state = InfoTileListState(items: [tileA, tileB])
@@ -249,8 +248,8 @@ struct InfoTileListStateTests {
         #expect(state.items.count == 2)
     }
 
-    @Test("Выбирает плитку по ID через select")
-    func selectsTileByID() {
+    @Test
+    func `Выбирает плитку по ID через select`() {
         let tileA = makeTile(id: "A")
         let tileB = makeTile(id: "B")
         var state = InfoTileListState(items: [tileA, tileB])
@@ -263,8 +262,8 @@ struct InfoTileListStateTests {
         #expect(state.selectedID == "B")
     }
 
-    @Test("Переключает пин-режим плитки и нормализует зоны (закреплённые вверху)")
-    func togglesPinAndNormalizesZones() {
+    @Test
+    func `Переключает пин-режим плитки и нормализует зоны (закреплённые вверху)`() {
         let tileA = makeTile(id: "A", isPinned: false)
         let tileB = makeTile(id: "B", isPinned: false)
         var state = InfoTileListState(items: [tileA, tileB])
@@ -275,8 +274,8 @@ struct InfoTileListStateTests {
         #expect(state.items.last?.id == "A")
     }
 
-    @Test("Устанавливает активность плитки и поднимает её наверх своей зоны")
-    func setsActivityAndPromotesToTop() {
+    @Test
+    func `Устанавливает активность плитки и поднимает её наверх своей зоны`() {
         let tileA = makeTile(id: "A", isActive: false)
         let tileB = makeTile(id: "B", isActive: false)
         var state = InfoTileListState(items: [tileA, tileB])

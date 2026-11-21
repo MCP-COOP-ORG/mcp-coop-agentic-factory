@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены дублирование алгоритмов хеширования CryptoKit и хранение сырых событий JSONL.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Ошибки целостности контентно-адресуемого хранилища блобов (`blobs/<sha256>.blob`).
 package enum SessionBlobStoreError: Error, Sendable, Equatable {
@@ -21,7 +21,8 @@ package struct SessionBlobStore: Sendable {
         self.thresholdBytes = max(0, thresholdBytes)
     }
 
-    /// При превышении `thresholdBytes` атомарно сохраняет `<sha256>.blob` в папке с правами `0o700` и возвращает `SessionBlobReference`.
+    /// При превышении `thresholdBytes` атомарно сохраняет `<sha256>.blob` в папке с правами `0o700` и возвращает
+    /// `SessionBlobReference`.
     package func offloadIfNeeded(
         text: String,
         sessionDirectoryURL: URL

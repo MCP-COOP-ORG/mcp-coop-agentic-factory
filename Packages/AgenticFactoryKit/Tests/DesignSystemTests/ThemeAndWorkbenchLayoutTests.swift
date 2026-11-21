@@ -3,11 +3,11 @@
 // BOUNDARIES: Не использует сетевых вызовов, файловой системы и внешних зависимостей.
 // CONTEXT: Набор юнит-тестов для верификации ThemePalette, SystemAppearanceObserver и WorkbenchLayoutState.
 
+@testable import DesignSystem
 import Domain
 import Foundation
 import SwiftUI
 import Testing
-@testable import DesignSystem
 
 private enum TestThemeTokens {
     static let lightID = "light"
@@ -101,8 +101,8 @@ private enum TestTabbedCardTokens {
 
 @Suite("ThemePalette and SystemAppearanceObserver Tests")
 struct ThemeAndAppearanceTests {
-    @Test("Verifies light and warmGraphite theme palettes properties and pattern assets")
-    func themePaletteProperties() {
+    @Test
+    func `Verifies light and warmGraphite theme palettes properties and pattern assets`() {
         let light = ThemePalette.light
         let dark = ThemePalette.warmGraphite
 
@@ -120,8 +120,8 @@ struct ThemeAndAppearanceTests {
         #expect(light.id != dark.id)
     }
 
-    @Test("Verifies resolvedPalette across system, light, and dark modes with light and dark system schemes")
-    func resolvedPaletteModes() {
+    @Test
+    func `Verifies resolvedPalette across system, light, and dark modes with light and dark system schemes`() {
         let lightObserver = SystemAppearanceObserver(initialSystemColorScheme: .light)
         #expect(lightObserver.systemColorScheme == .light)
         #expect(lightObserver.resolvedPalette(for: .system) == .light)
@@ -138,8 +138,8 @@ struct ThemeAndAppearanceTests {
 
 @Suite("WorkbenchLayoutState Tests")
 struct WorkbenchLayoutStateTests {
-    @Test("Verifies layout metrics and default tokens")
-    func layoutMetricsAndTokens() {
+    @Test
+    func `Verifies layout metrics and default tokens`() {
         #expect(WorkbenchLayoutMetrics.sidebarWidth == TestLayoutTokens.defaultSidebarWidth)
         #expect(WorkbenchLayoutMetrics.bottomAreaHeight == TestLayoutTokens.defaultBottomHeight)
         #expect(WorkbenchLayoutMetrics.dividerThickness == TestLayoutTokens.defaultDividerThickness)
@@ -160,8 +160,8 @@ struct WorkbenchLayoutStateTests {
         #expect(WorkbenchToolbarAccessibilityIDs.toggleRightSidebar == TestLayoutTokens.toggleRightID)
     }
 
-    @Test("Verifies WorkbenchLayoutState initial state and default dimensions/symbols")
-    func initialLayoutState() {
+    @Test
+    func `Verifies WorkbenchLayoutState initial state and default dimensions/symbols`() {
         let state = WorkbenchLayoutState()
         #expect(state.isLeftSidebarOpen == true)
         #expect(state.isRightSidebarOpen == true)
@@ -177,8 +177,8 @@ struct WorkbenchLayoutStateTests {
         #expect(state.settingsSymbol == TestLayoutTokens.settingsSymbol)
     }
 
-    @Test("Verifies toggling left and right sidebars collapses width to zero and alternates symbols")
-    func toggleSidebars() {
+    @Test
+    func `Verifies toggling left and right sidebars collapses width to zero and alternates symbols`() {
         let state = WorkbenchLayoutState()
 
         state.toggleLeftSidebar()
@@ -202,8 +202,8 @@ struct WorkbenchLayoutStateTests {
         #expect(state.rightSidebarSymbol == TestLayoutTokens.rightOpenSymbol)
     }
 
-    @Test("Verifies swapping sidebars flips swapped state without mutating sidebar open states")
-    func swapSidebars() {
+    @Test
+    func `Verifies swapping sidebars flips swapped state without mutating sidebar open states`() {
         let state = WorkbenchLayoutState()
         #expect(state.isSidebarsSwapped == false)
         #expect(state.swapSidebarsSymbol == TestLayoutTokens.swapSymbol)
@@ -220,8 +220,8 @@ struct WorkbenchLayoutStateTests {
         #expect(state.isRightSidebarOpen == true)
     }
 
-    @Test("Verifies tabbed card metrics, sidebar tab descriptors, SF Symbols, and accessibility IDs")
-    func sidebarTabsAndMetrics() {
+    @Test
+    func `Verifies tabbed card metrics, sidebar tab descriptors, SF Symbols, and accessibility IDs`() {
         #expect(WorkbenchLayoutMetrics.slotPadding == TestLayoutTokens.slotPadding)
         #expect(TabbedCardMetrics.bodyPadding == TestTabbedCardTokens.bodyPadding)
         #expect(TabbedCardMetrics.bodyCornerRadius == TestTabbedCardTokens.bodyCornerRadius)
@@ -253,27 +253,29 @@ struct WorkbenchLayoutStateTests {
         #expect(item.accessibilityID == TestTabbedCardTokens.conversationsID)
     }
 
-    @Test("Verifies EN and RU localization for leading and trailing sidebar tabs")
+    @Test
     @MainActor
-    func sidebarTabLocalization() {
+    func `Verifies EN and RU localization for leading and trailing sidebar tabs`() {
         let englishManager = LanguageManager(defaultLanguage: .english)
-        #expect(AppStrings.sidebarTabTitle(.conversations, manager: englishManager) == TestTabbedCardTokens.enConversations)
+        #expect(AppStrings.sidebarTabTitle(.conversations, manager: englishManager) == TestTabbedCardTokens
+            .enConversations)
         #expect(AppStrings.sidebarTabTitle(.projects, manager: englishManager) == TestTabbedCardTokens.enProjects)
         #expect(AppStrings.sidebarTabTitle(.logs, manager: englishManager) == TestTabbedCardTokens.enLogs)
         #expect(AppStrings.sidebarTabTitle(.changes, manager: englishManager) == TestTabbedCardTokens.enChanges)
         #expect(AppStrings.sidebarTabTitle(.artifacts, manager: englishManager) == TestTabbedCardTokens.enArtifacts)
 
         let russianManager = LanguageManager(defaultLanguage: .russian)
-        #expect(AppStrings.sidebarTabTitle(.conversations, manager: russianManager) == TestTabbedCardTokens.ruConversations)
+        #expect(AppStrings.sidebarTabTitle(.conversations, manager: russianManager) == TestTabbedCardTokens
+            .ruConversations)
         #expect(AppStrings.sidebarTabTitle(.projects, manager: russianManager) == TestTabbedCardTokens.ruProjects)
         #expect(AppStrings.sidebarTabTitle(.logs, manager: russianManager) == TestTabbedCardTokens.ruLogs)
         #expect(AppStrings.sidebarTabTitle(.changes, manager: russianManager) == TestTabbedCardTokens.ruChanges)
         #expect(AppStrings.sidebarTabTitle(.artifacts, manager: russianManager) == TestTabbedCardTokens.ruArtifacts)
     }
 
-    @Test("Verifies center main and bottom tabs, placements, icon-only items, and EN/RU localization")
+    @Test
     @MainActor
-    func centerMainAndBottomTabs() {
+    func `Verifies center main and bottom tabs, placements, icon-only items, and EN/RU localization`() {
         #expect(WorkbenchLayoutMetrics.centerVerticalOverlapPadding == TestLayoutTokens.centerVerticalOverlapPadding)
         #expect(TabbedCardMetrics.tabRowEdgeInset == TestTabbedCardTokens.tabRowEdgeInset)
 
@@ -333,9 +335,9 @@ struct WorkbenchLayoutStateTests {
         #expect(AppStrings.centerBottomTabTitle(.terminal, manager: russianManager) == TestTabbedCardTokens.ruTerminal)
     }
 
-    @Test("Verifies canonical AppAccessibilityIDs.Shell namespace parity and Binding-driven TabbedCardContainer")
+    @Test
     @MainActor
-    func canonicalShellAccessibilityAndBindingContainer() {
+    func `Verifies canonical AppAccessibilityIDs.Shell namespace parity and Binding-driven TabbedCardContainer`() {
         #expect(AppAccessibilityIDs.Shell.toggleLeftSidebar == TestLayoutTokens.toggleLeftID)
         #expect(AppAccessibilityIDs.Shell.swapSidebarsLeading == TestLayoutTokens.swapLeadingID)
         #expect(AppAccessibilityIDs.Shell.search == TestLayoutTokens.searchID)
@@ -343,10 +345,14 @@ struct WorkbenchLayoutStateTests {
         #expect(AppAccessibilityIDs.Shell.swapSidebarsTrailing == TestLayoutTokens.swapTrailingID)
         #expect(AppAccessibilityIDs.Shell.toggleRightSidebar == TestLayoutTokens.toggleRightID)
 
-        #expect(AppAccessibilityIDs.Shell.leadingSidebarTab(WorkbenchLeadingSidebarTab.projects.rawValue) == TestTabbedCardTokens.projectsID)
-        #expect(AppAccessibilityIDs.Shell.trailingSidebarTab(WorkbenchTrailingSidebarTab.logs.rawValue) == TestTabbedCardTokens.logsID)
-        #expect(AppAccessibilityIDs.Shell.centerMainTab(WorkbenchCenterMainTab.chat.rawValue) == TestTabbedCardTokens.chatID)
-        #expect(AppAccessibilityIDs.Shell.centerBottomTab(WorkbenchCenterBottomTab.terminal.rawValue) == TestTabbedCardTokens.terminalID)
+        #expect(AppAccessibilityIDs.Shell
+            .leadingSidebarTab(WorkbenchLeadingSidebarTab.projects.rawValue) == TestTabbedCardTokens.projectsID)
+        #expect(AppAccessibilityIDs.Shell
+            .trailingSidebarTab(WorkbenchTrailingSidebarTab.logs.rawValue) == TestTabbedCardTokens.logsID)
+        #expect(AppAccessibilityIDs.Shell.centerMainTab(WorkbenchCenterMainTab.chat.rawValue) == TestTabbedCardTokens
+            .chatID)
+        #expect(AppAccessibilityIDs.Shell
+            .centerBottomTab(WorkbenchCenterBottomTab.terminal.rawValue) == TestTabbedCardTokens.terminalID)
 
         var selectedBottomTab: WorkbenchCenterBottomTab = .prompt
         let binding = Binding<WorkbenchCenterBottomTab>(
@@ -365,8 +371,8 @@ struct WorkbenchLayoutStateTests {
         #expect(selectedBottomTab == .terminal)
     }
 
-    @Test("Breadcrumb string truncation enforces 10 and 20 character limits")
-    func breadcrumbCharacterTruncation() {
+    @Test
+    func `Breadcrumb string truncation enforces 10 and 20 character limits`() {
         let shortBranch = "main".truncatedToCharacterLimit(10)
         #expect(shortBranch.text == "main")
         #expect(!shortBranch.isTruncated)

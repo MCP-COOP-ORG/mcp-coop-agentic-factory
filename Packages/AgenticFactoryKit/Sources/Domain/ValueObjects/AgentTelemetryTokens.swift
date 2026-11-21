@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены сервисные накопители телеметрии и зависимости от UI.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
-import CommonFoundation
 package import Foundation
+import CommonFoundation
 
 /// Константы и форматтеры телеметрии расхода токенов.
 package enum AgentTelemetryTokens: Sendable {
@@ -81,9 +81,9 @@ package enum AgentTelemetryTokens: Sendable {
 /// Константы и шаблоны 5-контурной системы кэширования.
 package enum AgentCacheTokens: Sendable {
     package static let hotCacheTTLSeconds: TimeInterval = 300.0
-    package static let compactionTokenThreshold = 96_000
+    package static let compactionTokenThreshold = 96000
     package static let protectedRecentMessagesCount = 6
-    package static let minMaskingContentCharacters = 1_200
+    package static let minMaskingContentCharacters = 1200
     package static let sha256HexLength = 64
     package static let shortHashPrefixLength = 12
     package static let previewHeadLinesCount = 3
@@ -128,7 +128,8 @@ package enum AgentCacheTokens: Sendable {
     }
 
     /// Формирует детерминированный паспорт Контура #5 для замаскированного вывода команды.
-    package static func makeCompactedCommandPassport(lineCount: Int, headPreview: String, tailPreview: String) -> String {
+    package static func makeCompactedCommandPassport(lineCount: Int, headPreview: String,
+                                                     tailPreview: String) -> String {
         "\(compactedPrefix)run_command output (\(lineCount) lines) — head/tail preview:\n\(headPreview)\n...\n\(tailPreview)\(compactedSuffix)"
     }
 

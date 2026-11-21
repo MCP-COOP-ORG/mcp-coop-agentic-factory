@@ -27,8 +27,8 @@ struct OrchestrationStorePipelineTests {
         )
     }
 
-    @Test("Pin и Drag-and-Drop вызывают saveSubagentGridSnapshot и сохраняют инвариант Pinned -> Unpinned")
-    func pinAndMovePersistGridSnapshot() async {
+    @Test
+    func `Pin и Drag-and-Drop вызывают saveSubagentGridSnapshot и сохраняют инвариант Pinned -> Unpinned`() async {
         var savedSnapshots: [SessionTileListSnapshot] = []
         let port = OrchestrationActionPort(
             saveSubagentGridSnapshot: { _, snapshot in
@@ -56,8 +56,8 @@ struct OrchestrationStorePipelineTests {
         #expect(savedSnapshots.count == 2)
     }
 
-    @Test("Проекции 4 категорий харнесса фильтруют отключённые элементы")
-    func harnessCategoryProjectionsFilterDisabledItems() async {
+    @Test
+    func `Проекции 4 категорий харнесса фильтруют отключённые элементы`() async {
         let store = OrchestrationStore(initialSnapshot: .previewSample)
         let rules = store.activeHarnessItems(for: .rules)
         let mcp = store.activeHarnessItems(for: .mcp)
@@ -72,8 +72,8 @@ struct OrchestrationStorePipelineTests {
         }
     }
 
-    @Test("Перестановка фолбэков, честный Models (0), изоляция DEC и сброс переопределения")
-    func slotChainReorderingEmptyAndReset() async {
+    @Test
+    func `Перестановка фолбэков, честный Models (0), изоляция DEC и сброс переопределения`() async {
         let thk1 = makeModel(title: "Claude Opus", tag: .thinking, isDefault: true)
         let thk2 = makeModel(title: "Claude Sonnet", tag: .thinking)
         let dec1 = makeModel(title: "Gemini Flash", tag: .decision)
@@ -133,8 +133,8 @@ struct OrchestrationStorePipelineTests {
         #expect(restoredSummary.resolvedModelIDs == [thk1.id, thk2.id])
     }
 
-    @Test("Каскадный Stop и управление liveActivity сбрасывают активное состояние")
-    func cascadeStopAndLiveActivityLifecycle() async {
+    @Test
+    func `Каскадный Stop и управление liveActivity сбрасывают активное состояние`() async {
         var cascadeCalled = false
         let port = OrchestrationActionPort(
             stopMainAgentCascade: { _ in

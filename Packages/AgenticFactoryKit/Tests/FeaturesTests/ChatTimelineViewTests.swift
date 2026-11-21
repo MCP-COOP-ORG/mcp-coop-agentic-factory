@@ -5,17 +5,17 @@
 
 import DesignSystem
 import Domain
+@testable import FeatureChat
 import Foundation
 import PresentationState
 import SwiftUI
 import Testing
-@testable import FeatureChat
 
 @MainActor
 @Suite("FeatureChat Group Timeline Views")
 struct ChatTimelineViewTests {
-    @Test("ChatUserTurnBubbleView, ChatAgentTurnBubbleView, and ChatOperationsStripView Equatable stability")
-    func bubbleAndStripEquatable() {
+    @Test
+    func `ChatUserTurnBubbleView, ChatAgentTurnBubbleView, and ChatOperationsStripView Equatable stability`() {
         let userMsg = ConversationMessage(role: .user, text: "Check @Main.swift")
         let agentMsg = ConversationMessage(
             role: .agent,
@@ -85,8 +85,8 @@ struct ChatTimelineViewTests {
         #expect(stripA == stripB)
     }
 
-    @Test("ChatTimelineWidget and ChatPromptAnchorRailView instantiate with previewMock")
-    func timelineAndAnchorRailInstantiation() {
+    @Test
+    func `ChatTimelineWidget and ChatPromptAnchorRailView instantiate with previewMock`() {
         let store = ChatSessionStore.previewMock()
         let widget = ChatTimelineWidget()
             .environment(store)

@@ -10,8 +10,8 @@ import Testing
 
 @Suite("LLM Rate-Limit Header Extractor & Step Backward Compatibility")
 struct LLMRateLimitHeaderExtractorTests {
-    @Test("Extracts OpenAI/OpenRouter rate-limit headers from HTTPURLResponse")
-    func extractsOpenAIHeaders() throws {
+    @Test
+    func `Extracts OpenAI/OpenRouter rate-limit headers from HTTPURLResponse`() throws {
         let url = try #require(URL(string: "https://api.openai.com/v1/chat/completions"))
         let response = try #require(HTTPURLResponse(
             url: url,
@@ -39,14 +39,14 @@ struct LLMRateLimitHeaderExtractorTests {
         #expect(snapshot.requestsRemaining == 45)
         #expect(snapshot.requestsResetAt == now.addingTimeInterval(12))
         #expect(snapshot.tokensLimit == 100_000)
-        #expect(snapshot.tokensRemaining == 80_000)
+        #expect(snapshot.tokensRemaining == 80000)
         #expect(snapshot.tokensResetAt == now.addingTimeInterval(60))
         #expect(snapshot.isRateLimited429 == false)
         #expect(snapshot.cooldownUntil == nil)
     }
 
-    @Test("Extracts Anthropic headers and 429 Retry-After cooldown")
-    func extractsAnthropic429Headers() throws {
+    @Test
+    func `Extracts Anthropic headers and 429 Retry-After cooldown`() throws {
         let url = try #require(URL(string: "https://api.anthropic.com/v1/messages"))
         let response = try #require(HTTPURLResponse(
             url: url,
@@ -73,8 +73,8 @@ struct LLMRateLimitHeaderExtractorTests {
         #expect(snapshot.cooldownRemainingSeconds(at: now.addingTimeInterval(30)) == nil)
     }
 
-    @Test("Handles partial TPM-only headers, invalid Retry-After, and returns nil when no quota headers exist")
-    func handlesPartialAndMissingHeaders() throws {
+    @Test
+    func `Handles partial TPM-only headers, invalid Retry-After, and returns nil when no quota headers exist`() throws {
         let url = try #require(URL(string: "https://api.openai.com/v1/chat/completions"))
 
         let tpmOnly = try #require(HTTPURLResponse(
@@ -86,9 +86,12 @@ struct LLMRateLimitHeaderExtractorTests {
                 "x-ratelimit-remaining-tokens": "25000"
             ]
         ))
-        let tpmSnap = try #require(LLMHTTPErrorMapper.extractRateLimitSnapshot(from: tpmOnly, modelKey: "openai::gpt-4o"))
+        let tpmSnap = try #require(LLMHTTPErrorMapper.extractRateLimitSnapshot(
+            from: tpmOnly,
+            modelKey: "openai::gpt-4o"
+        ))
         #expect(tpmSnap.requestsLimit == nil)
-        #expect(tpmSnap.tokensLimit == 50_000)
+        #expect(tpmSnap.tokensLimit == 50000)
 
         let invalidRetryAfter = try #require(HTTPURLResponse(
             url: url,
@@ -96,7 +99,10 @@ struct LLMRateLimitHeaderExtractorTests {
             httpVersion: nil,
             headerFields: ["Retry-After": "not-a-number"]
         ))
-        let snap429 = try #require(LLMHTTPErrorMapper.extractRateLimitSnapshot(from: invalidRetryAfter, modelKey: "openai::gpt-4o"))
+        let snap429 = try #require(LLMHTTPErrorMapper.extractRateLimitSnapshot(
+            from: invalidRetryAfter,
+            modelKey: "openai::gpt-4o"
+        ))
         #expect(snap429.isRateLimited429 == true)
         #expect(snap429.cooldownUntil == nil)
 
@@ -104,8 +110,8 @@ struct LLMRateLimitHeaderExtractorTests {
         #expect(LLMHTTPErrorMapper.extractRateLimitSnapshot(from: plainOK, modelKey: "openai::gpt-4o") == nil)
     }
 
-    @Test("Decodes legacy AgentTelemetryStepRecord JSON without new optional fields")
-    func decodesLegacyStepJSON() throws {
+    @Test
+    func `Decodes legacy AgentTelemetryStepRecord JSON without new optional fields`() throws {
         let legacyJSON = """
         {
           "schema_version": "1.0",

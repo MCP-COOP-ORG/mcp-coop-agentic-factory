@@ -130,9 +130,9 @@ package final class RuntimeTurnOrchestrator: Sendable {
     package let subagentContextTracker: SubagentWorkingContextTracker
     private let escalationHandler: CommandPermissionExecutionGate.EscalationHandler?
     private let egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
-    private let tierRouter: (any SandboxTierRouting)?
+    private let tierRouter: any SandboxTierRouting?
     private let routingContextProvider: RunCommandToolExecutor.RoutingContextProvider?
-    private let shadowDryRunService: (any ShadowWorkspaceDryRunning)?
+    private let shadowDryRunService: any ShadowWorkspaceDryRunning?
     private let onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler?
     private let onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler?
     private let browserSessionRegistry: BrowserSessionRegistry?
@@ -152,9 +152,9 @@ package final class RuntimeTurnOrchestrator: Sendable {
         subagentContextTracker: SubagentWorkingContextTracker = SubagentWorkingContextTracker(),
         escalationHandler: CommandPermissionExecutionGate.EscalationHandler? = nil,
         egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
-        tierRouter: (any SandboxTierRouting)? = nil,
+        tierRouter: any SandboxTierRouting? = nil,
         routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
-        shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
+        shadowDryRunService: any ShadowWorkspaceDryRunning? = nil,
         onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil,
@@ -182,7 +182,8 @@ package final class RuntimeTurnOrchestrator: Sendable {
         self.homeDirectoryURL = homeDirectoryURL
     }
 
-    /// Исполняет полный конвейер хода: `UserPromptSubmit` -> оффлайн/онлайн ветвление -> сборка `AgentToolDispatcher`, прав, `[DEC]` и саб-агентов -> `AgentKernel`.
+    /// Исполняет полный конвейер хода: `UserPromptSubmit` -> оффлайн/онлайн ветвление -> сборка `AgentToolDispatcher`,
+    /// прав, `[DEC]` и саб-агентов -> `AgentKernel`.
     package func executeTurn(
         _ input: RuntimeTurnOrchestrationInput,
         callbacks: AgentKernelTurnCallbacks = .noop,
@@ -212,7 +213,8 @@ package final class RuntimeTurnOrchestrator: Sendable {
         }
 
         let executionChain = Self.resolveExecutionChain(
-            for: input.actorTag, engineeringMode: input.engineeringMode, thinkingChain: thinkingChain, in: input.modelCatalog
+            for: input.actorTag, engineeringMode: input.engineeringMode, thinkingChain: thinkingChain,
+            in: input.modelCatalog
         )
         let decisionChain = Self.resolveDecisionChain(for: input.actorTag, in: input.modelCatalog)
         let disabledIDs = Self.resolveDisabledHarnessIDs(
@@ -228,7 +230,10 @@ package final class RuntimeTurnOrchestrator: Sendable {
             rateLimitCoordinator: kernel.rateLimitCoordinator, rateLimitMode: input.rateLimitMode
         )
         let permissionGate = CommandPermissionExecutionGate(
-            safetyClassifier: StatelessCommandSafetyClassifier(decisionsExecutor: decisionsExecutor, fallbackDecisionChain: decisionChain),
+            safetyClassifier: StatelessCommandSafetyClassifier(
+                decisionsExecutor: decisionsExecutor,
+                fallbackDecisionChain: decisionChain
+            ),
             permissionModeProvider: { input.localPermissionMode },
             decisionChainProvider: { Self.resolveDecisionChain(for: $0, in: input.modelCatalog) },
             stickyReadOnlyChecker: { input.activeStickyModesByAgentCode[$0.code] != nil },
@@ -241,18 +246,26 @@ package final class RuntimeTurnOrchestrator: Sendable {
 
         let subagentOrchestrator = SubagentOrchestrationService(
             kernel: kernel, keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient,
-            hookDispatcher: hookDispatcher, systemHarnessProvider: systemHarnessProvider, mcpSessionPool: mcpSessionPool,
+            hookDispatcher: hookDispatcher, systemHarnessProvider: systemHarnessProvider,
+            mcpSessionPool: mcpSessionPool,
             mcpDisclosureCompiler: mcpDisclosureCompiler, cancellationRegistry: cancellationRegistry,
-            workingContextTracker: subagentContextTracker, uiBridge: subagentBridge ?? makeDefaultSubagentBridge(for: input, callbacks: callbacks),
+            workingContextTracker: subagentContextTracker, uiBridge: subagentBridge ?? makeDefaultSubagentBridge(
+                for: input,
+                callbacks: callbacks
+            ),
             permissionGate: permissionGate, egressProxyEndpointProvider: egressProxyEndpointProvider,
             browserSessionRegistry: browserSessionRegistry
         )
         let toolDispatcher = AgentToolDispatcher(
             hookDispatcher: hookDispatcher,
-            mcpToolExecutor: MCPToolCallExecutor(sessionPool: mcpSessionPool, disclosureCompiler: mcpDisclosureCompiler),
+            mcpToolExecutor: MCPToolCallExecutor(
+                sessionPool: mcpSessionPool,
+                disclosureCompiler: mcpDisclosureCompiler
+            ),
             subagentOrchestrator: subagentOrchestrator, systemHarnessProvider: systemHarnessProvider,
             permissionGate: permissionGate, egressProxyEndpointProvider: egressProxyEndpointProvider,
-            tierRouter: tierRouter, routingContextProvider: routingContextProvider, shadowDryRunService: shadowDryRunService,
+            tierRouter: tierRouter, routingContextProvider: routingContextProvider,
+            shadowDryRunService: shadowDryRunService,
             onShadowDeltaStaged: onShadowDeltaStaged, onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
             browserSessionRegistry: browserSessionRegistry, readCacheStore: kernel.readCacheStore,
             onContextNodeQueried: { [eventBus = kernel.eventBus] sessionID, actorTag, nodeID in
@@ -271,9 +284,11 @@ package final class RuntimeTurnOrchestrator: Sendable {
             executionChain: executionChain, decisionChain: decisionChain, fallbackPromptText: input.prompt,
             contextSupplement: input.contextSupplement, currentTurnAttachments: input.attachments,
             activeHookTileIDs: input.activeHookTileIDs, customHooks: input.customHooks,
-            parsedInvocation: input.parsedSlashInvocation, activeStickyMode: input.activeStickyModesByAgentCode[input.actorTag.code],
+            parsedInvocation: input.parsedSlashInvocation,
+            activeStickyMode: input.activeStickyModesByAgentCode[input.actorTag.code],
             manifest: manifest, disabledHarnessIDs: disabledIDs, harnessCatalog: input.harnessCatalog,
-            mcpSnapshots: input.mcpSnapshots, contextGraph: input.contextGraph, contextGraphMode: input.contextGraphMode,
+            mcpSnapshots: input.mcpSnapshots, contextGraph: input.contextGraph,
+            contextGraphMode: input.contextGraphMode,
             localPermissionMode: input.localPermissionMode, rateLimitMode: input.rateLimitMode,
             projectID: input.projectID, projectName: input.projectName, existingChangedFiles: input.existingChangedFiles
         )
@@ -297,7 +312,8 @@ package final class RuntimeTurnOrchestrator: Sendable {
 
         if actorTag == .mainAgent {
             for subagent in systemHarnessProvider.declaredSquadAgents where subagent.isSubAgent {
-                let isWorking = subagentContextTracker.lifecycleState(sessionID: sessionID, actorTag: subagent) == .working
+                let isWorking = subagentContextTracker
+                    .lifecycleState(sessionID: sessionID, actorTag: subagent) == .working
                 if isWorking, !activeBeforeCancel.contains(subagent) {
                     _ = subagentContextTracker.recordDelegationFinished(
                         sessionID: sessionID,
@@ -317,13 +333,22 @@ package final class RuntimeTurnOrchestrator: Sendable {
 
         if actorTag.isSubAgent, !wasRegistered,
            subagentContextTracker.lifecycleState(sessionID: sessionID, actorTag: actorTag) == .working {
-            _ = subagentContextTracker.recordDelegationFinished(sessionID: sessionID, actorTag: actorTag, finalState: .stopped)
+            _ = subagentContextTracker.recordDelegationFinished(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                finalState: .stopped
+            )
             await kernel.endAgentTurnExecution(actorTag)
-            _ = try? await kernel.recordSubagentLifecycleTransition(actorTag: actorTag, state: .stopped, resetMemory: false)
+            _ = try? await kernel.recordSubagentLifecycleTransition(
+                actorTag: actorTag,
+                state: .stopped,
+                resetMemory: false
+            )
         }
     }
 
-    /// Переводит резидентного саб-агента в состояние `Sleep`, инвалидируя его 5-контурные кэши и рабочее окно контекста.
+    /// Переводит резидентного саб-агента в состояние `Sleep`, инвалидируя его 5-контурные кэши и рабочее окно
+    /// контекста.
     package func putSubagentToSleep(sessionID: UUID, actorTag: AgentActorTag) async -> RuntimeSubagentSquadSnapshot {
         if actorTag.isSubAgent {
             if cancellationRegistry.activeAgents(in: sessionID).contains(actorTag) {
@@ -331,7 +356,11 @@ package final class RuntimeTurnOrchestrator: Sendable {
             }
             await kernel.endAgentTurnExecution(actorTag)
             subagentContextTracker.resetSubagentToSleep(sessionID: sessionID, actorTag: actorTag)
-            _ = try? await kernel.recordSubagentLifecycleTransition(actorTag: actorTag, state: .sleeping, resetMemory: true)
+            _ = try? await kernel.recordSubagentLifecycleTransition(
+                actorTag: actorTag,
+                state: .sleeping,
+                resetMemory: true
+            )
         }
         let telemetry = await kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
         return currentSquadSnapshot(sessionID: sessionID, telemetryByAgent: telemetry)
@@ -344,25 +373,33 @@ package final class RuntimeTurnOrchestrator: Sendable {
         let declaredAgents = systemHarnessProvider.declaredSquadAgents
         var eventsBySubagent: [AgentActorTag: [AgentSessionEvent]] = [:]
         for agent in declaredAgents where agent.isSubAgent {
-            eventsBySubagent[agent] = (try? await kernel.catalogService.sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)) ?? []
+            eventsBySubagent[agent] = await (try? kernel.catalogService.sessionStore.loadEvents(
+                sessionID: sessionID,
+                actorTag: agent
+            )) ?? []
         }
         let telemetry = await kernel.loadSessionTelemetrySnapshots(sessionID: sessionID, agents: declaredAgents)
-        subagentContextTracker.reconstructSession(
+        await subagentContextTracker.reconstructSession(
             sessionID: sessionID, declaredAgents: declaredAgents, eventsByAgent: eventsBySubagent,
-            telemetryByAgent: telemetry, activeExecutingAgents: await kernel.activeExecutingAgents,
+            telemetryByAgent: telemetry, activeExecutingAgents: kernel.activeExecutingAgents,
             workspaceRootURL: workspaceRootURL, contextGraph: contextGraph
         )
         return currentSquadSnapshot(sessionID: sessionID, telemetryByAgent: telemetry)
     }
 
-    /// Синхронизирует ролевые привязки Харнеса (`Rules / Skills / Hooks / MCP`) для всего отряда с учётом `mcpAccessPolicy`.
+    /// Синхронизирует ролевые привязки Харнеса (`Rules / Skills / Hooks / MCP`) для всего отряда с учётом
+    /// `mcpAccessPolicy`.
     package func syncSquadHarnessBindings(
         from scannedCatalog: HarnessCatalogSnapshot,
         disabledOverridesByAgentCode: [String: [String]] = [:],
         in catalog: inout AgentCatalogConfiguration
     ) {
         for spec in systemHarnessProvider.declaredSquadSpecs where catalog.manifest(for: spec.actorTag) == nil {
-            catalog.upsertAgent(AgentManifestDescriptor.defaultManifest(for: spec.actorTag, using: systemHarnessProvider, updatedAt: Date()))
+            catalog.upsertAgent(AgentManifestDescriptor.defaultManifest(
+                for: spec.actorTag,
+                using: systemHarnessProvider,
+                updatedAt: Date()
+            ))
         }
         for spec in systemHarnessProvider.declaredSquadSpecs {
             let disabledIDs = Self.resolveDisabledHarnessIDs(
@@ -390,7 +427,10 @@ package final class RuntimeTurnOrchestrator: Sendable {
         for actorTag: AgentActorTag, in modelCatalog: LLMModelCatalogConfiguration
     ) -> [LLMModelDescriptor] {
         let direct = modelCatalog.resolvedActiveChain(for: actorTag, module: .decision)
-        return (!direct.isEmpty || actorTag == .mainAgent) ? direct : modelCatalog.resolvedActiveChain(for: .mainAgent, module: .decision)
+        return (!direct.isEmpty || actorTag == .mainAgent) ? direct : modelCatalog.resolvedActiveChain(
+            for: .mainAgent,
+            module: .decision
+        )
     }
 
     package static func resolveExecutionChain(
@@ -432,19 +472,26 @@ package final class RuntimeTurnOrchestrator: Sendable {
     }
 
     package static func resolveSubagentExecutionChain(
-        for targetAgent: AgentActorTag, in modelCatalog: LLMModelCatalogConfiguration, keychainStore: any LLMKeychainStoring
+        for targetAgent: AgentActorTag, in modelCatalog: LLMModelCatalogConfiguration,
+        keychainStore: any LLMKeychainStoring
     ) -> [LLMModelDescriptor] {
         let resolvedChain = modelCatalog.resolvedActiveChain(for: targetAgent, module: .execution)
-        if modelCatalog.customConfiguredModelIDs(for: targetAgent, module: .execution) != nil { return resolvedChain }
+        if modelCatalog.customConfiguredModelIDs(for: targetAgent, module: .execution) != nil {
+            return resolvedChain
+        }
         let hasCreds: ([LLMModelDescriptor]) -> Bool = {
             $0.contains { (try? keychainStore.loadAPIKey(forModelID: $0.id))?.trimmedNonEmpty != nil }
         }
-        if hasCreds(resolvedChain) { return resolvedChain }
+        if hasCreds(resolvedChain) {
+            return resolvedChain
+        }
         let mainThinking = modelCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking)
         return hasCreds(mainThinking) ? mainThinking : (resolvedChain.isEmpty ? mainThinking : resolvedChain)
     }
 
-    private func currentSquadSnapshot(sessionID: UUID, telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]) -> RuntimeSubagentSquadSnapshot {
+    private func currentSquadSnapshot(sessionID: UUID,
+                                      telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot])
+        -> RuntimeSubagentSquadSnapshot {
         let declared = systemHarnessProvider.declaredSquadAgents
         return RuntimeSubagentSquadSnapshot(
             lifecycleStates: subagentContextTracker.statesBySubagent(sessionID: sessionID, declaredAgents: declared),
@@ -459,7 +506,11 @@ package final class RuntimeTurnOrchestrator: Sendable {
     ) -> SubagentRuntimeUIBridge {
         SubagentRuntimeUIBridge(
             readSessionSnapshot: { [systemHarnessProvider, keychainStore] targetAgent in
-                let manifest = Self.resolveManifest(for: targetAgent, in: input.agentCatalog, using: systemHarnessProvider)
+                let manifest = Self.resolveManifest(
+                    for: targetAgent,
+                    in: input.agentCatalog,
+                    using: systemHarnessProvider
+                )
                 let disabledIDs = Self.resolveDisabledHarnessIDs(
                     for: targetAgent,
                     explicitOverrides: input.disabledHarnessIDsByAgentCode,
@@ -478,7 +529,11 @@ package final class RuntimeTurnOrchestrator: Sendable {
                 return SubagentRuntimeSessionSnapshot(
                     manifest: manifest, disabledHarnessIDs: disabledIDs, boundMCPServerNames: boundMCP,
                     harnessCatalog: input.harnessCatalog, mcpSnapshots: input.mcpSnapshots,
-                    executionChain: Self.resolveSubagentExecutionChain(for: targetAgent, in: input.modelCatalog, keychainStore: keychainStore),
+                    executionChain: Self.resolveSubagentExecutionChain(
+                        for: targetAgent,
+                        in: input.modelCatalog,
+                        keychainStore: keychainStore
+                    ),
                     decisionChain: Self.resolveDecisionChain(for: targetAgent, in: input.modelCatalog),
                     rateLimitMode: input.rateLimitMode, projectID: input.projectID, projectName: input.projectName
                 )

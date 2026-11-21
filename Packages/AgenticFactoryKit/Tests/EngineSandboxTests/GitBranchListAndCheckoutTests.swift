@@ -26,8 +26,8 @@ struct GitBranchListAndCheckoutTests {
         return dir
     }
 
-    @Test("listLocalBranches places main first and sorts other branches alphabetically")
-    func listLocalBranchesMainFirst() throws {
+    @Test
+    func `listLocalBranches places main first and sorts other branches alphabetically`() throws {
         let repo = try makeTempGitRepo()
         defer { try? FileManager.default.removeItem(at: repo) }
 
@@ -39,8 +39,8 @@ struct GitBranchListAndCheckoutTests {
         #expect(branches == ["main", "alpha", "zeta"])
     }
 
-    @Test("checkoutBranch switches HEAD and rejects unsafe branch arguments")
-    func checkoutBranchAndRejectInjection() throws {
+    @Test
+    func `checkoutBranch switches HEAD and rejects unsafe branch arguments`() throws {
         let repo = try makeTempGitRepo()
         defer { try? FileManager.default.removeItem(at: repo) }
 
@@ -59,8 +59,8 @@ struct GitBranchListAndCheckoutTests {
         #expect(runner.detectCurrentBranch(in: repo) == "feature/ui")
     }
 
-    @Test("commitAllChanges rejects blank message and commits staged changes")
-    func commitAllChangesGuardAndCommit() throws {
+    @Test
+    func `commitAllChanges rejects blank message and commits staged changes`() throws {
         let repo = try makeTempGitRepo()
         defer { try? FileManager.default.removeItem(at: repo) }
 

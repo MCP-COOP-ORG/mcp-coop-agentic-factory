@@ -205,25 +205,25 @@ package extension AppStrings {
         package static func toolActionTitle(_ kind: AgentToolKind, manager: LanguageManager? = nil) -> String {
             switch kind {
             case .readFile:
-                return tr(Tokens.toolReadKey, default: Tokens.toolReadDefault, manager: manager)
+                tr(Tokens.toolReadKey, default: Tokens.toolReadDefault, manager: manager)
             case .writeFile:
-                return tr(Tokens.toolWriteKey, default: Tokens.toolWriteDefault, manager: manager)
+                tr(Tokens.toolWriteKey, default: Tokens.toolWriteDefault, manager: manager)
             case .editFile:
-                return tr(Tokens.toolEditKey, default: Tokens.toolEditDefault, manager: manager)
+                tr(Tokens.toolEditKey, default: Tokens.toolEditDefault, manager: manager)
             case .searchCodebase, .queryContext:
-                return tr(Tokens.toolSearchKey, default: Tokens.toolSearchDefault, manager: manager)
+                tr(Tokens.toolSearchKey, default: Tokens.toolSearchDefault, manager: manager)
             case .runCommand:
-                return tr(Tokens.toolRunCommandKey, default: Tokens.toolRunCommandDefault, manager: manager)
+                tr(Tokens.toolRunCommandKey, default: Tokens.toolRunCommandDefault, manager: manager)
             case .delegateSubagent:
-                return tr(Tokens.toolSubagentKey, default: Tokens.toolSubagentDefault, manager: manager)
+                tr(Tokens.toolSubagentKey, default: Tokens.toolSubagentDefault, manager: manager)
             case .browserNavigate:
-                return tr(Tokens.toolBrowserNavigateKey, default: Tokens.toolBrowserNavigateDefault, manager: manager)
+                tr(Tokens.toolBrowserNavigateKey, default: Tokens.toolBrowserNavigateDefault, manager: manager)
             case .browserSnapshot:
-                return tr(Tokens.toolBrowserSnapshotKey, default: Tokens.toolBrowserSnapshotDefault, manager: manager)
+                tr(Tokens.toolBrowserSnapshotKey, default: Tokens.toolBrowserSnapshotDefault, manager: manager)
             case .browserAct:
-                return tr(Tokens.toolBrowserActKey, default: Tokens.toolBrowserActDefault, manager: manager)
+                tr(Tokens.toolBrowserActKey, default: Tokens.toolBrowserActDefault, manager: manager)
             case .browserScreenshot:
-                return tr(Tokens.toolBrowserScreenshotKey, default: Tokens.toolBrowserScreenshotDefault, manager: manager)
+                tr(Tokens.toolBrowserScreenshotKey, default: Tokens.toolBrowserScreenshotDefault, manager: manager)
             }
         }
 
@@ -254,7 +254,8 @@ package extension AppStrings {
             tr(Tokens.undoConfirmKey, default: Tokens.undoConfirmDefault, manager: manager)
         }
 
-        package static func compactDividerTitle(beforeTokens: Int, afterTokens: Int, manager: LanguageManager? = nil) -> String {
+        package static func compactDividerTitle(beforeTokens: Int, afterTokens: Int,
+                                                manager: LanguageManager? = nil) -> String {
             trFormat(
                 Tokens.compactDividerTitleKey,
                 default: Tokens.compactDividerTitleDefault,
@@ -276,12 +277,16 @@ package extension AppStrings {
             tr(Tokens.grillRecommendedKey, default: Tokens.grillRecommendedDefault, manager: manager)
         }
 
-        package static func learnBannerTitle(kind: HarnessLearnArtifactKind, slug: String, manager: LanguageManager? = nil) -> String {
+        package static func learnBannerTitle(
+            kind: HarnessLearnArtifactKind,
+            slug: String,
+            manager: LanguageManager? = nil
+        ) -> String {
             switch kind {
             case .rule:
-                return trFormat(Tokens.learnRuleBannerKey, default: Tokens.learnRuleBannerDefault, manager: manager, slug)
+                trFormat(Tokens.learnRuleBannerKey, default: Tokens.learnRuleBannerDefault, manager: manager, slug)
             case .skill:
-                return trFormat(Tokens.learnSkillBannerKey, default: Tokens.learnSkillBannerDefault, manager: manager, slug)
+                trFormat(Tokens.learnSkillBannerKey, default: Tokens.learnSkillBannerDefault, manager: manager, slug)
             }
         }
 
@@ -330,18 +335,39 @@ package extension AppStrings {
         }
 
         package static func relativeMinutesAgo(minutes: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Tokens.relativeMinutesAgoKey, default: Tokens.relativeMinutesAgoDefault, manager: manager, Int64(minutes))
+            trFormat(
+                Tokens.relativeMinutesAgoKey,
+                default: Tokens.relativeMinutesAgoDefault,
+                manager: manager,
+                Int64(minutes)
+            )
         }
 
         package static func relativeHoursAgo(hours: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Tokens.relativeHoursAgoKey, default: Tokens.relativeHoursAgoDefault, manager: manager, Int64(hours))
+            trFormat(
+                Tokens.relativeHoursAgoKey,
+                default: Tokens.relativeHoursAgoDefault,
+                manager: manager,
+                Int64(hours)
+            )
         }
 
         package static func operationsSummary(count: Int, duration: String, manager: LanguageManager? = nil) -> String {
             if count == 1 {
-                return trFormat(Tokens.operationSingleSummaryKey, default: Tokens.operationSingleSummaryDefault, manager: manager, duration)
+                return trFormat(
+                    Tokens.operationSingleSummaryKey,
+                    default: Tokens.operationSingleSummaryDefault,
+                    manager: manager,
+                    duration
+                )
             }
-            return trFormat(Tokens.operationsSummaryKey, default: Tokens.operationsSummaryDefault, manager: manager, Int64(count), duration)
+            return trFormat(
+                Tokens.operationsSummaryKey,
+                default: Tokens.operationsSummaryDefault,
+                manager: manager,
+                Int64(count),
+                duration
+            )
         }
 
         package static func openLiveBrowser(manager: LanguageManager? = nil) -> String {
@@ -369,11 +395,24 @@ package extension AppStrings {
         }
 
         package static func outcomeLearnSaved(kind: String, slug: String, manager: LanguageManager? = nil) -> String {
-            trFormat(Tokens.outcomeLearnSavedKey, default: Tokens.outcomeLearnSavedDefault, manager: manager, kind, slug)
+            trFormat(
+                Tokens.outcomeLearnSavedKey,
+                default: Tokens.outcomeLearnSavedDefault,
+                manager: manager,
+                kind,
+                slug
+            )
         }
 
-        package static func outcomeLearnDismissed(kind: String, slug: String, manager: LanguageManager? = nil) -> String {
-            trFormat(Tokens.outcomeLearnDismissedKey, default: Tokens.outcomeLearnDismissedDefault, manager: manager, kind, slug)
+        package static func outcomeLearnDismissed(kind: String, slug: String,
+                                                  manager: LanguageManager? = nil) -> String {
+            trFormat(
+                Tokens.outcomeLearnDismissedKey,
+                default: Tokens.outcomeLearnDismissedDefault,
+                manager: manager,
+                kind,
+                slug
+            )
         }
 
         package static func outcomePlanConfirmed(manager: LanguageManager? = nil) -> String {
@@ -381,7 +420,12 @@ package extension AppStrings {
         }
 
         package static func anchorGroupTooltip(rangeLabel: String, manager: LanguageManager? = nil) -> String {
-            trFormat(Tokens.anchorGroupTooltipKey, default: Tokens.anchorGroupTooltipDefault, manager: manager, rangeLabel)
+            trFormat(
+                Tokens.anchorGroupTooltipKey,
+                default: Tokens.anchorGroupTooltipDefault,
+                manager: manager,
+                rangeLabel
+            )
         }
 
         package static func rateTurnPositiveTooltip(manager: LanguageManager? = nil) -> String {

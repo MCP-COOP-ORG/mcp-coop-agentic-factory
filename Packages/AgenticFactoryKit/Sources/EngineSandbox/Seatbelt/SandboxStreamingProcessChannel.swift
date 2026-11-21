@@ -3,18 +3,18 @@
 // BOUNDARIES: Запрещены парсинг JSON-RPC протокола MCP, UI-зависимости и блокирующее ожидание чтения stderr.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
-import Synchronization
 package import System
+import Darwin
+import Synchronization
 
 /// Потокобезопасный канал долгоживущего подпроцесса MCP-сервера внутри `Seatbelt`-песочницы.
 package final class SandboxStreamingProcessChannel: Sendable {
     // MARK: - Константы и ошибки канала
 
     private enum ChannelTokens {
-        static let stderrReadChunkBytes = 4_096
+        static let stderrReadChunkBytes = 4096
         static let launchFailedPrefix = "Failed to launch sandboxed MCP process: "
         static let executableNotFoundPrefix = "Executable for MCP server not found at path: "
     }
@@ -26,9 +26,9 @@ package final class SandboxStreamingProcessChannel: Sendable {
         package var errorDescription: String? {
             switch self {
             case let .launchFailed(reason):
-                return "\(ChannelTokens.launchFailedPrefix)\(reason)"
+                "\(ChannelTokens.launchFailedPrefix)\(reason)"
             case let .executableNotFound(path):
-                return "\(ChannelTokens.executableNotFoundPrefix)\(path)"
+                "\(ChannelTokens.executableNotFoundPrefix)\(path)"
             }
         }
     }
@@ -63,7 +63,8 @@ package final class SandboxStreamingProcessChannel: Sendable {
 
     // MARK: - Фабричный запуск процесса под sandbox-exec
 
-    /// Создаёт и запускает дочерний подпроцесс под `/usr/bin/sandbox-exec` со строгой изоляцией корней, стерильным окружением и опциональным loopback-прокси.
+    /// Создаёт и запускает дочерний подпроцесс под `/usr/bin/sandbox-exec` со строгой изоляцией корней, стерильным
+    /// окружением и опциональным loopback-прокси.
     package static func launch(
         executablePath: String,
         arguments: [String],
@@ -204,7 +205,9 @@ package final class SandboxStreamingProcessChannel: Sendable {
     private func performShutdownSequence() async {
         drainAvailableStderr()
         let alreadyClosed = isClosed.withLock { closed in
-            if closed { return true }
+            if closed {
+                return true
+            }
             closed = true
             return false
         }
@@ -214,7 +217,7 @@ package final class SandboxStreamingProcessChannel: Sendable {
             process.terminate()
             let graceMs = SandboxTokens.mcpProcessShutdownGraceMilliseconds
             let deadline = ContinuousClock.now + .milliseconds(graceMs)
-            while process.isRunning && ContinuousClock.now < deadline {
+            while process.isRunning, ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(SandboxTokens.mcpProcessTerminationPollMilliseconds))
             }
             if process.isRunning {

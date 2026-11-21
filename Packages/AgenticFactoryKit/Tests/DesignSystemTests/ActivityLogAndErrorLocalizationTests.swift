@@ -15,8 +15,8 @@ struct ActivityLogAndErrorLocalizationTests {
         let technicalErrorDetail: String?
     }
 
-    @Test("AppStrings.domainErrorMessage нормализует DomainErrorDescribable, URLError и CocoaError в EN и RU")
-    func domainErrorNormalizationEnAndRu() {
+    @Test
+    func `AppStrings.domainErrorMessage нормализует DomainErrorDescribable, URLError и CocoaError в EN и RU`() {
         let enManager = LanguageManager(defaultLanguage: .english)
         let ruManager = LanguageManager(defaultLanguage: .russian)
 
@@ -44,8 +44,8 @@ struct ActivityLogAndErrorLocalizationTests {
         #expect(detail == "SecItemCopyMatching: -25300")
     }
 
-    @Test("AppStrings.activityLogTitle локализует RuntimeDiagnosticCode и использует fallback message для legacy-записей")
-    func activityLogTitleLocalization() {
+    @Test
+    func `AppStrings.activityLogTitle локализует RuntimeDiagnosticCode и использует fallback message для legacy-записей`() {
         let enManager = LanguageManager(defaultLanguage: .english)
         let ruManager = LanguageManager(defaultLanguage: .russian)
 
@@ -54,7 +54,7 @@ struct ActivityLogAndErrorLocalizationTests {
             actorTag: .mainAgent,
             message: "Task completed",
             category: .turnCompleted,
-            diagnosticCode: .turnCompleted(commandCount: 4, durationMilliseconds: 2_500)
+            diagnosticCode: .turnCompleted(commandCount: 4, durationMilliseconds: 2500)
         )
         let enTitle = AppStrings.activityLogTitle(for: structuredEntry, manager: enManager)
         let ruTitle = AppStrings.activityLogTitle(for: structuredEntry, manager: ruManager)
@@ -70,10 +70,10 @@ struct ActivityLogAndErrorLocalizationTests {
         #expect(AppStrings.activityLogTitle(for: legacyEntry, manager: ruManager) == "Plain legacy text")
     }
 
-    @Test("AppStrings.formatActivityDuration форматирует миллисекунды и секунды")
-    func activityDurationFormatting() {
+    @Test
+    func `AppStrings.formatActivityDuration форматирует миллисекунды и секунды`() {
         #expect(AppStrings.formatActivityDuration(milliseconds: 350) == "350ms")
-        #expect(AppStrings.formatActivityDuration(milliseconds: 2_400) == "2.4s")
-        #expect(AppStrings.formatActivityDuration(milliseconds: 18_300) == "18s")
+        #expect(AppStrings.formatActivityDuration(milliseconds: 2400) == "2.4s")
+        #expect(AppStrings.formatActivityDuration(milliseconds: 18300) == "18s")
     }
 }

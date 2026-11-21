@@ -120,11 +120,11 @@ package enum LLMDecisionQuestionPayload: Sendable, Equatable, Hashable, Codable 
     package var primitiveType: String {
         switch self {
         case .noul:
-            return DecisionsAPITokens.noul
+            DecisionsAPITokens.noul
         case .choice:
-            return DecisionsAPITokens.choice
+            DecisionsAPITokens.choice
         case .score:
-            return DecisionsAPITokens.score
+            DecisionsAPITokens.score
         }
     }
 
@@ -133,7 +133,7 @@ package enum LLMDecisionQuestionPayload: Sendable, Equatable, Hashable, Codable 
         case let .noul(instructions, _, _),
              let .choice(instructions, _),
              let .score(instructions, _):
-            return instructions
+            instructions
         }
     }
 
@@ -164,10 +164,10 @@ package enum LLMDecisionQuestionPayload: Sendable, Equatable, Hashable, Codable 
 
         switch rawType {
         case DecisionsAPITokens.noul:
-            let trueDesc = (try container.decodeIfPresent(String.self, forKey: .trueDescription)
+            let trueDesc = try (container.decodeIfPresent(String.self, forKey: .trueDescription)
                 ?? container.decodeIfPresent(String.self, forKey: .trueDescriptionCamel))?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let falseDesc = (try container.decodeIfPresent(String.self, forKey: .falseDescription)
+            let falseDesc = try (container.decodeIfPresent(String.self, forKey: .falseDescription)
                 ?? container.decodeIfPresent(String.self, forKey: .falseDescriptionCamel))?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             self = .noul(
@@ -241,7 +241,7 @@ package enum LLMDecisionAnswerPayload: Sendable, Equatable, Hashable, Codable {
         case let .noul(_, confidence),
              let .choice(_, _, confidence),
              let .score(_, _, _, confidence):
-            return confidence
+            confidence
         }
     }
 
@@ -274,7 +274,12 @@ package enum LLMDecisionAnswerPayload: Sendable, Equatable, Hashable, Codable {
             let expectedScore = try container.decode(Double.self, forKey: .expectedScore)
             let probabilities = try container.decode([String: Double].self, forKey: .probabilities)
             let legend = try container.decodeIfPresent([String].self, forKey: .legend) ?? []
-            self = .score(expectedScore: expectedScore, probabilities: probabilities, legend: legend, confidence: confidence)
+            self = .score(
+                expectedScore: expectedScore,
+                probabilities: probabilities,
+                legend: legend,
+                confidence: confidence
+            )
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type,

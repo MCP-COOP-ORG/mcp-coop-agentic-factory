@@ -57,14 +57,23 @@ struct HarnessControlDeckTests {
                 title: "github",
                 sourceDisplayPath: ".mcp.json",
                 canonicalFilePath: "/tmp/.mcp.json",
-                payload: .mcpServer(transport: .streamableHTTP(url: "https://api.githubcopilot.com/mcp/"), envKeys: ["GITHUB_TOKEN"])
+                payload: .mcpServer(
+                    transport: .streamableHTTP(url: "https://api.githubcopilot.com/mcp/"),
+                    envKeys: ["GITHUB_TOKEN"]
+                )
             )
         ])
     }
 
-    private static func makeMCP(id: String, title: String, status: MCPServerRuntimeStatus, toolsCount: Int = 0) -> MCPServerSessionSnapshot {
-        let tools = (0..<toolsCount).map { idx in
-            MCPDiscoveredToolDescriptor(serverID: id, serverTitle: title, toolName: "tool_\(idx)", description: "Tool \(idx)")
+    private static func makeMCP(id: String, title: String, status: MCPServerRuntimeStatus,
+                                toolsCount: Int = 0) -> MCPServerSessionSnapshot {
+        let tools = (0 ..< toolsCount).map { idx in
+            MCPDiscoveredToolDescriptor(
+                serverID: id,
+                serverTitle: title,
+                toolName: "tool_\(idx)",
+                description: "Tool \(idx)"
+            )
         }
         return MCPServerSessionSnapshot(
             serverID: id,
@@ -76,8 +85,8 @@ struct HarnessControlDeckTests {
         )
     }
 
-    @Test("Effective state resolver: [MA] default-on, [SA] default-off, Role Default and Session Override")
-    func effectiveStateInheritance() {
+    @Test
+    func `Effective state resolver: [MA] default-on, [SA] default-off, Role Default and Session Override`() {
         let catalog = Self.makeCatalog()
         let sa1 = AgentActorTag.subAgent(index: 1)
         let sa2 = AgentActorTag.subAgent(index: 2)
@@ -125,10 +134,15 @@ struct HarnessControlDeckTests {
         ))
     }
 
-    @Test("Summary computes rule tokens and Eager/Lazy threshold at 20 tools")
-    func summaryTokensAndDisclosureThreshold() {
+    @Test
+    func `Summary computes rule tokens and Eager/Lazy threshold at 20 tools`() {
         let catalog = Self.makeCatalog()
-        let mcp = Self.makeMCP(id: "local:mcp:github", title: "github", status: .connected(toolsCount: 21, resourcesCount: 0, promptsCount: 0), toolsCount: 21)
+        let mcp = Self.makeMCP(
+            id: "local:mcp:github",
+            title: "github",
+            status: .connected(toolsCount: 21, resourcesCount: 0, promptsCount: 0),
+            toolsCount: 21
+        )
 
         let summary = HarnessEffectiveStateResolver.makeSummary(
             for: .mainAgent,
@@ -144,10 +158,14 @@ struct HarnessControlDeckTests {
         #expect(summary.isMCPLazyDisclosureActive == true)
     }
 
-    @Test("MCP order engine maintains Pinned -> Active -> Inactive and reorders only within group")
-    func mcpThreeGroupOrderingAndReorder() {
+    @Test
+    func `MCP order engine maintains Pinned -> Active -> Inactive and reorders only within group`() {
         let s1 = Self.makeMCP(id: "s1", title: "Alpha", status: .disconnected)
-        let s2 = Self.makeMCP(id: "s2", title: "Beta", status: .connected(toolsCount: 2, resourcesCount: 0, promptsCount: 0))
+        let s2 = Self.makeMCP(
+            id: "s2",
+            title: "Beta",
+            status: .connected(toolsCount: 2, resourcesCount: 0, promptsCount: 0)
+        )
         let s3 = Self.makeMCP(id: "s3", title: "Gamma", status: .disconnected)
         let s4 = Self.makeMCP(id: "s4", title: "Delta", status: .disconnected)
         let snapshots = [s4, s3, s2, s1]
@@ -182,8 +200,8 @@ struct HarnessControlDeckTests {
         #expect(crossGroup.orderedTileIDs == ["s1", "s2", "s3", "s4"])
     }
 
-    @Test("Backward-compatible Codable decoding for SessionWorkspaceSnapshot and AgentManifestDescriptor")
-    func backwardCompatibleCodable() throws {
+    @Test
+    func `Backward-compatible Codable decoding for SessionWorkspaceSnapshot and AgentManifestDescriptor`() throws {
         let legacyWorkspaceJSON = #"{"selectedAgentCode":"MA","agentsByCode":{}}"#
         let workspace = try JSONDecoder().decode(SessionWorkspaceSnapshot.self, from: Data(legacyWorkspaceJSON.utf8))
         #expect(workspace.mcpRibbonSnapshot == nil)
@@ -194,8 +212,8 @@ struct HarnessControlDeckTests {
         #expect(agent.hasCustomHarnessDefaults == false)
     }
 
-    @Test("Skill and Rule estimatedDeckTokens compute truthful non-negative estimates")
-    func estimatedDeckTokensForRuleAndSkill() {
+    @Test
+    func `Skill and Rule estimatedDeckTokens compute truthful non-negative estimates`() {
         let catalog = Self.makeCatalog()
         let rule = catalog.rules[0]
         let skill = catalog.skills[0]
@@ -206,8 +224,8 @@ struct HarnessControlDeckTests {
         #expect(hook.estimatedDeckTokens == 0)
     }
 
-    @Test("Rules and Skills keep position when toggled (Pinned -> Unpinned only), while Hooks follow lifecycle order")
-    func rulesSkillsStableAndHooksLifecycleOrder() {
+    @Test
+    func `Rules and Skills keep position when toggled (Pinned -> Unpinned only), while Hooks follow lifecycle order`() {
         let ruleA = HarnessEntityDescriptor(
             id: "local:rule:a",
             kind: .rule,

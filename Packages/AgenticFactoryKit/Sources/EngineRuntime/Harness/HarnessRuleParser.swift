@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 /// Парсер файлов правил Markdown и калькулятор детерминированной оценки веса текста в токенах.
 package enum HarnessRuleParser: Sendable {
@@ -65,11 +65,7 @@ package enum HarnessRuleParser: Sendable {
             at: fileURL,
             kind: .rule,
             fileManager: fileManager
-        ) else {
-            return nil
-        }
-
-        guard let rawContent = try? String(contentsOf: fileURL, encoding: .utf8) else {
+        ), let rawContent = try? String(contentsOf: fileURL, encoding: .utf8) else {
             return nil
         }
         let trimmedContent = rawContent.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -108,7 +104,8 @@ package enum HarnessRuleParser: Sendable {
         )
     }
 
-    /// Извлекает первый заголовок `H1` и упорядоченный список секций `H1`/`H2`, пропуская содержимое fenced code-блоков.
+    /// Извлекает первый заголовок `H1` и упорядоченный список секций `H1`/`H2`, пропуская содержимое fenced
+    /// code-блоков.
     package static func extractMarkdownHeadings(from markdown: String) -> (firstH1: String?, headings: [String]) {
         var firstH1: String?
         var headings: [String] = []

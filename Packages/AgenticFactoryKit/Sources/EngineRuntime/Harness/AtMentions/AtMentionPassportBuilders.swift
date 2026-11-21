@@ -3,11 +3,11 @@
 // BOUNDARIES: Без UI-компонентов и без прямой сетевой активности (только локальное чтение и `SafeGitCommandRunner`).
 // CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
+package import Foundation
+import CommonFoundation
 import EngineContext
 import EngineSandbox
-package import Foundation
 
 /// Типизированные XML-атрибуты, аргументы `git` и шаблоны паспортов `@`-меншенов.
 package enum AtMentionPassportTokens: Sendable {
@@ -33,9 +33,11 @@ package enum AtMentionPassportTokens: Sendable {
     package static let gitShowCommitPrefixArgs = ["show", "--stat", "--patch"]
 }
 
-/// Генераторы XML-блоков и паспортов прогрессивного раскрытия `@`-меншенов с сохранением детерминизма `SHA-256` кэша чтения.
+/// Генераторы XML-блоков и паспортов прогрессивного раскрытия `@`-меншенов с сохранением детерминизма `SHA-256` кэша
+/// чтения.
 package enum AtMentionPassportBuilders: Sendable {
-    /// Форматирует строки с 1-базированной нумерацией идентично `ReadFileToolExecutor` для совпадения `SHA-256` в Read-Cache.
+    /// Форматирует строки с 1-базированной нумерацией идентично `ReadFileToolExecutor` для совпадения `SHA-256` в
+    /// Read-Cache.
     package static func formatNumberedLines(
         lines: [String],
         startLineIndex: Int = AtMentionPassportTokens.defaultStartLine,
@@ -43,7 +45,7 @@ package enum AtMentionPassportBuilders: Sendable {
     ) -> String {
         let total = totalLinesInFile ?? (startLineIndex + lines.count - 1)
         let endLineIndex = startLineIndex + lines.count - 1
-        var buffer: [String] = ["Showing lines \(startLineIndex)-\(endLineIndex) of \(total)"]
+        var buffer = ["Showing lines \(startLineIndex)-\(endLineIndex) of \(total)"]
 
         for (offset, line) in lines.enumerated() {
             let lineNumber = startLineIndex + offset
@@ -66,7 +68,7 @@ package enum AtMentionPassportBuilders: Sendable {
         let rawSHA256Hex = SHA256Digest.hex(for: content)
         let lines = content.components(separatedBy: .newlines)
 
-        if data.count <= AtMentionTokens.maxFullFileBytes && lines.count <= AtMentionTokens.maxFullFileLines {
+        if data.count <= AtMentionTokens.maxFullFileBytes, lines.count <= AtMentionTokens.maxFullFileLines {
             let formatted = content.isEmpty
                 ? AtMentionPassportTokens.emptyFileNotice
                 : AgentToolArgumentDecoder.truncateOutputIfNeeded(
@@ -101,7 +103,7 @@ package enum AtMentionPassportBuilders: Sendable {
                 let signatures = symbols.map { "\(AtMentionPassportTokens.listBulletPrefix)\($0.formattedSignature)" }
                 outlineSection =
                     "\n[Swift AST Declarations Outline — \(symbols.count) symbols]:\n"
-                    + signatures.joined(separator: AtMentionPassportTokens.newline)
+                        + signatures.joined(separator: AtMentionPassportTokens.newline)
             }
         }
 
@@ -115,7 +117,13 @@ package enum AtMentionPassportBuilders: Sendable {
         \(passportBody)
         \(AtMentionTokens.mentionCloseTag)
         """
-        return (xml: xml, mode: .structuralPassport, sha256Hex: rawSHA256Hex, fullContent: passportBody, isTruncated: true)
+        return (
+            xml: xml,
+            mode: .structuralPassport,
+            sha256Hex: rawSHA256Hex,
+            fullContent: passportBody,
+            isTruncated: true
+        )
     }
 
     /// Строит точечный срез AST-символа с окрестностью строк `[line - 10 ... line + 45]`.
@@ -137,10 +145,13 @@ package enum AtMentionPassportBuilders: Sendable {
         }
 
         let targetLine = max(AtMentionPassportTokens.defaultStartLine, line)
-        let startLine = max(AtMentionPassportTokens.defaultStartLine, targetLine - AtMentionTokens.symbolContextLeadingLines)
+        let startLine = max(
+            AtMentionPassportTokens.defaultStartLine,
+            targetLine - AtMentionTokens.symbolContextLeadingLines
+        )
         let endLine = min(allLines.count, targetLine + AtMentionTokens.symbolContextTrailingLines)
 
-        let slice = Array(allLines[(startLine - 1)..<endLine])
+        let slice = Array(allLines[(startLine - 1) ..< endLine])
         let formatted = formatNumberedLines(lines: slice, startLineIndex: startLine, totalLinesInFile: allLines.count)
 
         let xml = """
@@ -164,14 +175,17 @@ package enum AtMentionPassportBuilders: Sendable {
             maxEntries: AtMentionTokens.maxDirectoryPassportEntries
         )
 
-        var linesBuffer: [String] = [
+        var linesBuffer = [
             "[Directory Structural Passport — \(entries.count) items. Use read_file(path, start_line, end_line) for specific sections.]"
         ]
 
         for entry in entries {
             let indicator = entry.isDirectory ? AtMentionPassportTokens.directoryTrailingSlash : ""
             let sizeInfo = entry.isDirectory ? "" : " (\(entry.byteCount) bytes)"
-            linesBuffer.append("\(AtMentionPassportTokens.listBulletPrefix)\(entry.url.lastPathComponent)\(indicator)\(sizeInfo)")
+            linesBuffer
+                .append(
+                    "\(AtMentionPassportTokens.listBulletPrefix)\(entry.url.lastPathComponent)\(indicator)\(sizeInfo)"
+                )
         }
 
         let body = linesBuffer.joined(separator: AtMentionPassportTokens.newline)
@@ -183,7 +197,8 @@ package enum AtMentionPassportBuilders: Sendable {
         return (xml: xml, mode: .structuralPassport)
     }
 
-    /// Строит инжекцию узла `.context/`, переиспользуя `QueryContextToolExecutor.formatSliceResponse` для 100% совпадения с Read-Cache.
+    /// Строит инжекцию узла `.context/`, переиспользуя `QueryContextToolExecutor.formatSliceResponse` для 100%
+    /// совпадения с Read-Cache.
     package static func buildContextNodeMention(
         token: String,
         node: ContextGraphNodeDescriptor,
@@ -349,7 +364,10 @@ package enum AtMentionPassportBuilders: Sendable {
                 "CRITICAL: The current turn is running under Sticky Read-Only mode. Read-only research subagents (e.g. @explorer, @reviewer) are permitted, but mutating subagents (e.g. @implementer write actions) are gated. Direct file mutations will be blocked."
             )
         } else if hasMutatingRole {
-            lines.append("Subagents with write permissions may perform modifications within their designated boundaries.")
+            lines
+                .append(
+                    "Subagents with write permissions may perform modifications within their designated boundaries."
+                )
         }
 
         lines.append(AtMentionTokens.subagentDirectiveCloseTag)

@@ -71,7 +71,11 @@ private struct MockHookDispatcher: AgentHookDispatching {
             .allow(
                 hookID: "audit-hook",
                 eventKind: payload.eventKind,
-                emittedLogs: [AgentRuntimeLogRecord(level: .info, actorTag: payload.actorTag, message: "hook:\(payload.eventKind.rawValue)")]
+                emittedLogs: [AgentRuntimeLogRecord(
+                    level: .info,
+                    actorTag: payload.actorTag,
+                    message: "hook:\(payload.eventKind.rawValue)"
+                )]
             )
         ]
     }
@@ -104,7 +108,12 @@ private final class MockWebViewSession: HardenedWebViewSessionControlling {
             url: url.absoluteString,
             title: "Swift Docs",
             horizonMode: mode,
-            interactiveElements: [BrowserDOMElementRef(refIndex: 1, role: "button", label: "Search", tagName: "button")],
+            interactiveElements: [BrowserDOMElementRef(
+                refIndex: 1,
+                role: "button",
+                label: "Search",
+                tagName: "button"
+            )],
             visibleTextExcerpt: "Welcome to Swift 6"
         )
     }
@@ -118,7 +127,12 @@ private final class MockWebViewSession: HardenedWebViewSessionControlling {
             url: hostFacts.currentURL ?? "about:blank",
             title: "Swift Docs",
             horizonMode: hostFacts.horizonMode,
-            interactiveElements: [BrowserDOMElementRef(refIndex: 1, role: "button", label: "Search", tagName: "button")],
+            interactiveElements: [BrowserDOMElementRef(
+                refIndex: 1,
+                role: "button",
+                label: "Search",
+                tagName: "button"
+            )],
             visibleTextExcerpt: "Snapshot body"
         )
     }
@@ -150,11 +164,18 @@ private final class MockWebViewSession: HardenedWebViewSessionControlling {
         )
     }
 
-    func stageUploadFiles(_ fileURLs: [URL]) throws -> [URL] { fileURLs }
+    func stageUploadFiles(_ fileURLs: [URL]) throws -> [URL] {
+        fileURLs
+    }
+
     func setHorizonMode(_ mode: BrowserNetworkHorizonMode) async throws {
         hostFacts = BrowserHostFactsSnapshot(horizonMode: mode, currentURL: hostFacts.currentURL)
     }
-    func setInteractiveTakeoverEnabled(_ isEnabled: Bool) { isInteractiveTakeoverEnabled = isEnabled }
+
+    func setInteractiveTakeoverEnabled(_ isEnabled: Bool) {
+        isInteractiveTakeoverEnabled = isEnabled
+    }
+
     func clearPendingHandoff() {}
 }
 
@@ -181,8 +202,8 @@ struct CommandContextAndDispatcherToolsTests {
         )
     }
 
-    @Test("RunCommandToolExecutor enforces CommandPermissionExecutionGate sticky read-only block")
-    func runCommandPermissionGateAndStickyReadOnly() async throws {
+    @Test
+    func `RunCommandToolExecutor enforces CommandPermissionExecutionGate sticky read-only block`() async throws {
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("af-cmd-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
@@ -222,8 +243,8 @@ struct CommandContextAndDispatcherToolsTests {
         #expect(succeeded.content.contains("clean tree"))
     }
 
-    @Test("QueryContextToolExecutor formats v3.0 AST slice and enforces Parent-Hub Guard & subagent boundaries")
-    func queryContextSliceAndScopedSubagentBoundary() async {
+    @Test
+    func `QueryContextToolExecutor formats v3.0 AST slice and enforces Parent-Hub Guard & subagent boundaries`() async {
         let tempRoot = FileManager.default.temporaryDirectory
         let symbol = SwiftASTSymbolDescriptor(
             kind: .structDecl,
@@ -257,18 +278,41 @@ struct CommandContextAndDispatcherToolsTests {
         }
 
         let systemHub = makeTestNode(
-            id: "sys:engine", stem: "sys-engine", kind: .system, layer: .infrastructure, title: "Engine System", depth: 1,
+            id: "sys:engine", stem: "sys-engine", kind: .system, layer: .infrastructure, title: "Engine System",
+            depth: 1,
             relations: [
-                ContextRelationEdge(kind: .contains, rawTarget: "[[mod-core-runtime]]", resolvedNodeID: "module:runtime", isBroken: false, hasWikilinkBrackets: true),
-                ContextRelationEdge(kind: .contains, rawTarget: "[[mod-sibling]]", resolvedNodeID: "module:sibling", isBroken: false, hasWikilinkBrackets: true)
+                ContextRelationEdge(
+                    kind: .contains,
+                    rawTarget: "[[mod-core-runtime]]",
+                    resolvedNodeID: "module:runtime",
+                    isBroken: false,
+                    hasWikilinkBrackets: true
+                ),
+                ContextRelationEdge(
+                    kind: .contains,
+                    rawTarget: "[[mod-sibling]]",
+                    resolvedNodeID: "module:sibling",
+                    isBroken: false,
+                    hasWikilinkBrackets: true
+                )
             ]
         )
         let runtimeNode = makeTestNode(
-            id: "module:runtime", stem: "mod-core-runtime", kind: .module, layer: .infrastructure, title: "Core Runtime",
+            id: "module:runtime", stem: "mod-core-runtime", kind: .module, layer: .infrastructure,
+            title: "Core Runtime",
             depth: 2, parentID: "sys:engine",
             sources: ["Sources/Tools/AgentToolDispatcher.swift"], tests: ["Tests/Tools/AgentToolDispatcherTests.swift"],
-            boundary: ContextModuleBoundaryPassport(unit: "EngineRuntime", execution: "nonisolated", visibility: "package"),
-            relations: [ContextRelationEdge(kind: .uses, rawTarget: "mod-domain", resolvedNodeID: "module:domain", isBroken: false)],
+            boundary: ContextModuleBoundaryPassport(
+                unit: "EngineRuntime",
+                execution: "nonisolated",
+                visibility: "package"
+            ),
+            relations: [ContextRelationEdge(
+                kind: .uses,
+                rawTarget: "mod-domain",
+                resolvedNodeID: "module:domain",
+                isBroken: false
+            )],
             symbols: [symbol]
         )
         let siblingNode = makeTestNode(
@@ -279,13 +323,20 @@ struct CommandContextAndDispatcherToolsTests {
             id: "module:domain", stem: "mod-domain", kind: .module, layer: .domain, title: "Domain Layer", depth: 2
         )
         let secretNode = makeTestNode(
-            id: "contract:isolated", stem: "con-isolated", kind: .contract, layer: .features, title: "Isolated Contract", depth: 3
+            id: "contract:isolated", stem: "con-isolated", kind: .contract, layer: .features,
+            title: "Isolated Contract",
+            depth: 3
         )
         let allNodes = [systemHub, runtimeNode, siblingNode, domainNode, secretNode]
         let snapshot = ContextGraphSnapshot(
             nodesByID: Dictionary(uniqueKeysWithValues: allNodes.map { ($0.id, $0) }),
             orderedNodes: allNodes,
-            techStack: [TechStackItemDescriptor(id: "swift", name: "Swift 6", category: .language, evidenceSummary: "Package.swift")]
+            techStack: [TechStackItemDescriptor(
+                id: "swift",
+                name: "Swift 6",
+                category: .language,
+                evidenceSummary: "Package.swift"
+            )]
         )
 
         let executor = QueryContextToolExecutor()
@@ -325,8 +376,8 @@ struct CommandContextAndDispatcherToolsTests {
         #expect(siblingBlockedByParentHubGuard.isError)
     }
 
-    @Test("DelegateSubagentToolExecutor blocks recursive subagent calls and parses delimited arguments")
-    func delegateSubagentRecursionGuardAndParsing() async {
+    @Test
+    func `DelegateSubagentToolExecutor blocks recursive subagent calls and parses delimited arguments`() async {
         let tempRoot = FileManager.default.temporaryDirectory
         let executor = DelegateSubagentToolExecutor(orchestrator: MockSubagentOrchestrator())
 
@@ -345,12 +396,14 @@ struct CommandContextAndDispatcherToolsTests {
             context: mainContext
         )
         #expect(!delegated.isError)
-        #expect(delegated.content == "delegated:implementer|nodes=mod-a+mod-b+mod-c|paths=Sources/A.swift+Sources/B.swift|reset=true")
+        #expect(delegated
+            .content ==
+            "delegated:implementer|nodes=mod-a+mod-b+mod-c|paths=Sources/A.swift+Sources/B.swift|reset=true")
     }
 
-    @Test("BrowserToolExecutors append <browser_host_facts> and surface Human Handoff")
+    @Test
     @MainActor
-    func browserToolExecutorsEnvelopeAndHandoff() async {
+    func `BrowserToolExecutors append <browser_host_facts> and surface Human Handoff`() async {
         var createdSession: MockWebViewSession?
         let registry = BrowserSessionRegistry(
             sessionFactory: { _, _, mode, _, _ in
@@ -394,8 +447,9 @@ struct CommandContextAndDispatcherToolsTests {
         #expect(shotResult.content.contains(BrowserEnvelopeSyntaxTokens.hostFactsOpenTag))
     }
 
-    @Test("AgentToolDispatcher gates PreToolUse/PostToolUse hooks, disabled graph mode, and unknown tools")
-    func dispatcherHooksAndUnknownToolHandling() async throws {
+    @Test
+    func `AgentToolDispatcher gates PreToolUse/PostToolUse hooks, disabled graph mode, and unknown tools`(
+    ) async throws {
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("af-disp-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
@@ -432,7 +486,10 @@ struct CommandContextAndDispatcherToolsTests {
 
         let blockingEvents = MutexBox<[AgentHookEventKind]>([])
         let blockingDispatcher = AgentToolDispatcher(
-            hookDispatcher: MockHookDispatcher(blockPreToolReason: "Security policy block", recordedEvents: blockingEvents)
+            hookDispatcher: MockHookDispatcher(
+                blockPreToolReason: "Security policy block",
+                recordedEvents: blockingEvents
+            )
         )
         let blockedOutcome = await blockingDispatcher.dispatch(
             call: AgentToolCall(

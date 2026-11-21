@@ -37,7 +37,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
     package typealias InterventionLogger = @Sendable (AgentRuntimeLogRecord) async -> Void
 
     private let riskAnalyzer: any ShellCommandRiskAnalyzing
-    private let safetyClassifier: (any CommandSafetyClassifying)?
+    private let safetyClassifier: any CommandSafetyClassifying?
     private let permissionModeProvider: PermissionModeProvider?
     private let decisionChainProvider: DecisionChainProvider?
     private let stickyReadOnlyChecker: StickyReadOnlyChecker?
@@ -47,7 +47,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
 
     package init(
         riskAnalyzer: any ShellCommandRiskAnalyzing = ShellCommandRiskAnalyzer(),
-        safetyClassifier: (any CommandSafetyClassifying)? = nil,
+        safetyClassifier: any CommandSafetyClassifying? = nil,
         permissionModeProvider: PermissionModeProvider? = nil,
         decisionChainProvider: DecisionChainProvider? = nil,
         stickyReadOnlyChecker: StickyReadOnlyChecker? = nil,
@@ -77,11 +77,10 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             homeDirectoryURL: homeDirectoryURL
         )
 
-        let isStickyReadOnly: Bool
-        if context.blocksMutatingTools {
-            isStickyReadOnly = true
+        let isStickyReadOnly: Bool = if context.blocksMutatingTools {
+            true
         } else {
-            isStickyReadOnly = await stickyReadOnlyChecker?(context.actorTag) ?? false
+            await stickyReadOnlyChecker?(context.actorTag) ?? false
         }
         if isStickyReadOnly, assessment != .safeReadOrTest {
             let detail = Self.reasonsList(from: assessment).joined(separator: GateMessages.reasonJoinSeparator)
@@ -106,7 +105,11 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
                 return .allow
             case let .ambiguousMutationOrNetwork(reasons),
                  let .criticalDestructive(reasons):
-                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
+                return await requestUserConfirmation(
+                    commandLine: commandLine,
+                    reasons: reasons,
+                    actorTag: context.actorTag
+                )
             }
 
         case .autoApprove:
@@ -114,7 +117,11 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             case .safeReadOrTest:
                 return .allow
             case let .criticalDestructive(reasons):
-                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
+                return await requestUserConfirmation(
+                    commandLine: commandLine,
+                    reasons: reasons,
+                    actorTag: context.actorTag
+                )
             case let .ambiguousMutationOrNetwork(staticReasons):
                 return await evaluateAmbiguousInAutoMode(
                     commandLine: commandLine,
@@ -128,7 +135,11 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             case .safeReadOrTest, .ambiguousMutationOrNetwork:
                 return .allow
             case let .criticalDestructive(reasons):
-                return await requestUserConfirmation(commandLine: commandLine, reasons: reasons, actorTag: context.actorTag)
+                return await requestUserConfirmation(
+                    commandLine: commandLine,
+                    reasons: reasons,
+                    actorTag: context.actorTag
+                )
             }
         }
     }
@@ -139,7 +150,11 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         context: AgentToolExecutionContext
     ) async -> CommandPermissionGateDecision {
         guard let safetyClassifier else {
-            return await requestUserConfirmation(commandLine: commandLine, reasons: staticReasons, actorTag: context.actorTag)
+            return await requestUserConfirmation(
+                commandLine: commandLine,
+                reasons: staticReasons,
+                actorTag: context.actorTag
+            )
         }
 
         let decisionChain = await decisionChainProvider?(context.actorTag) ?? []
@@ -158,7 +173,11 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             if !classifierReason.isEmpty, !combinedReasons.contains(classifierReason) {
                 combinedReasons.append(classifierReason)
             }
-            return await requestUserConfirmation(commandLine: commandLine, reasons: combinedReasons, actorTag: context.actorTag)
+            return await requestUserConfirmation(
+                commandLine: commandLine,
+                reasons: combinedReasons,
+                actorTag: context.actorTag
+            )
         case let .block(classifierReason):
             let reason = "\(GateMessages.classifierBlockedPrefix)\(classifierReason)"
             if let interventionLogger {
@@ -219,10 +238,10 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
     private static func reasonsList(from assessment: ShellCommandRiskAssessment) -> [String] {
         switch assessment {
         case .safeReadOrTest:
-            return []
+            []
         case let .ambiguousMutationOrNetwork(reasons),
              let .criticalDestructive(reasons):
-            return reasons
+            reasons
         }
     }
 }

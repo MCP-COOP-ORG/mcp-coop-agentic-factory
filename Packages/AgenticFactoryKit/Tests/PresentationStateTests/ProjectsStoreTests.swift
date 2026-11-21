@@ -19,12 +19,13 @@ private enum ProjectsTestTokens {
 
 @Suite("ProjectsStore Catalog Grouping, Search & Promotion")
 struct ProjectsStoreTests {
-    @Test("ProjectsStore partitions pinned, standalone, project-scoped, and archived sessions with case-insensitive search")
-    func groupingAndCaseInsensitiveFiltering() {
+    @Test
+    func `ProjectsStore partitions pinned, standalone, project-scoped, and archived sessions with case-insensitive search`() {
         let store = ProjectsStore.previewMock()
 
         #expect(store.projects.count == 2)
-        // Во вкладке Conversations (pinnedSessions) отображаются только автономные Scratch-пины, а проектные пины остаются внутри своего проекта.
+        // Во вкладке Conversations (pinnedSessions) отображаются только автономные Scratch-пины, а проектные пины
+        // остаются внутри своего проекта.
         #expect(store.pinnedSessions.isEmpty)
         #expect(store.standaloneActiveSessions.map(\.sessionID) == [PresentationPreviewSeeds.scratchSessionID])
         #expect(store.archivedSessions.map(\.sessionID) == [PresentationPreviewSeeds.archivedSessionID])
@@ -54,8 +55,9 @@ struct ProjectsStoreTests {
         #expect(store.archivedSessions.isEmpty)
     }
 
-    @Test("ProjectsStore handles scratch creation, rename, Scratch -> Project promotion, deletion, and onSessionSelected")
-    func scratchLifecyclePromotionAndSelectionHook() async throws {
+    @Test
+    func `ProjectsStore handles scratch creation, rename, Scratch -> Project promotion, deletion, and onSessionSelected`(
+    ) async throws {
         let scratchID = UUID()
         let targetProject = PresentationPreviewSeeds.sampleProjects[1]
 
@@ -117,13 +119,13 @@ struct ProjectsStoreTests {
         #expect(selectedHistory == [scratchID, PresentationPreviewSeeds.projectSessionID])
     }
 
-    @Test("ProjectsStore sortedProjects, sortedProjectSessions, and sortedSessions order recent-first and filter accurately")
-    func sortedProjectionsOrderRecentFirstAndFilter() {
+    @Test
+    func `ProjectsStore sortedProjects, sortedProjectSessions, and sortedSessions order recent-first and filter accurately`() {
         let olderProjectID = UUID(uuidString: "00000000-0000-0000-0000-000000000101") ?? UUID()
         let newerProjectID = UUID(uuidString: "00000000-0000-0000-0000-000000000102") ?? UUID()
-        let t1 = Date(timeIntervalSince1970: 1_000)
-        let t2 = Date(timeIntervalSince1970: 2_000)
-        let t3 = Date(timeIntervalSince1970: 3_000)
+        let t1 = Date(timeIntervalSince1970: 1000)
+        let t2 = Date(timeIntervalSince1970: 2000)
+        let t3 = Date(timeIntervalSince1970: 3000)
 
         let alphaURL = URL(fileURLWithPath: "/tmp/alpha", isDirectory: true)
         let betaURL = URL(fileURLWithPath: "/tmp/beta", isDirectory: true)
@@ -147,7 +149,11 @@ struct ProjectsStoreTests {
             title: "Older Alpha Run",
             createdAt: t1,
             updatedAt: t1,
-            authority: WorkspaceAuthority(sessionID: olderSessionID, mode: .scratch(sessionID: olderSessionID), rootDirectoryURL: alphaURL),
+            authority: WorkspaceAuthority(
+                sessionID: olderSessionID,
+                mode: .scratch(sessionID: olderSessionID),
+                rootDirectoryURL: alphaURL
+            ),
             projectID: olderProjectID
         )
         let newerSession = AgentSessionManifest(
@@ -155,7 +161,11 @@ struct ProjectsStoreTests {
             title: "Fresh Beta Run",
             createdAt: t3,
             updatedAt: t3,
-            authority: WorkspaceAuthority(sessionID: newerSessionID, mode: .scratch(sessionID: newerSessionID), rootDirectoryURL: betaURL),
+            authority: WorkspaceAuthority(
+                sessionID: newerSessionID,
+                mode: .scratch(sessionID: newerSessionID),
+                rootDirectoryURL: betaURL
+            ),
             projectID: newerProjectID
         )
         let midSession = AgentSessionManifest(
@@ -163,7 +173,11 @@ struct ProjectsStoreTests {
             title: "Mid Beta Run",
             createdAt: t2,
             updatedAt: t2,
-            authority: WorkspaceAuthority(sessionID: midSessionID, mode: .scratch(sessionID: midSessionID), rootDirectoryURL: betaURL),
+            authority: WorkspaceAuthority(
+                sessionID: midSessionID,
+                mode: .scratch(sessionID: midSessionID),
+                rootDirectoryURL: betaURL
+            ),
             projectID: newerProjectID
         )
 
@@ -187,18 +201,23 @@ struct ProjectsStoreTests {
         )
     }
 
-    @Test("Single-project accordion, 3-char search threshold, pinning inside project, and archive auto-switch")
-    func accordionSearchThresholdPinningAndArchiveSwitch() async {
+    @Test
+    func `Single-project accordion, 3-char search threshold, pinning inside project, and archive auto-switch`() async {
         let projectAID = UUID(uuidString: "00000000-0000-0000-0000-000000000301") ?? UUID()
         let projectBID = UUID(uuidString: "00000000-0000-0000-0000-000000000302") ?? UUID()
         let urlA = URL(fileURLWithPath: "/tmp/proj-a", isDirectory: true)
         let urlB = URL(fileURLWithPath: "/tmp/proj-b", isDirectory: true)
-        let t1 = Date(timeIntervalSince1970: 1_000)
-        let t2 = Date(timeIntervalSince1970: 2_000)
-        let t3 = Date(timeIntervalSince1970: 3_000)
+        let t1 = Date(timeIntervalSince1970: 1000)
+        let t2 = Date(timeIntervalSince1970: 2000)
+        let t3 = Date(timeIntervalSince1970: 3000)
 
         let projectA = ProjectResourceConfig(id: projectAID, name: "Zulu App", rootDirectoryURL: urlA, updatedAt: t1)
-        let projectB = ProjectResourceConfig(id: projectBID, name: "Alpha Engine", rootDirectoryURL: urlB, updatedAt: t1)
+        let projectB = ProjectResourceConfig(
+            id: projectBID,
+            name: "Alpha Engine",
+            rootDirectoryURL: urlB,
+            updatedAt: t1
+        )
 
         let sessionA1ID = UUID(uuidString: "00000000-0000-0000-0000-000000000401") ?? UUID()
         let sessionA2ID = UUID(uuidString: "00000000-0000-0000-0000-000000000402") ?? UUID()
@@ -211,7 +230,11 @@ struct ProjectsStoreTests {
             title: "Pinned Older",
             createdAt: t1,
             updatedAt: t1,
-            authority: WorkspaceAuthority(sessionID: sessionA1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path), rootDirectoryURL: urlA),
+            authority: WorkspaceAuthority(
+                sessionID: sessionA1ID,
+                mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path),
+                rootDirectoryURL: urlA
+            ),
             projectID: projectAID,
             isPinned: true
         )
@@ -220,7 +243,11 @@ struct ProjectsStoreTests {
             title: "Latest Unpinned",
             createdAt: t3,
             updatedAt: t3,
-            authority: WorkspaceAuthority(sessionID: sessionA2ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path), rootDirectoryURL: urlA),
+            authority: WorkspaceAuthority(
+                sessionID: sessionA2ID,
+                mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path),
+                rootDirectoryURL: urlA
+            ),
             projectID: projectAID
         )
         // Не-Scratch сессия с projectID == nil для проверки fallback-матчинга по пути.
@@ -229,7 +256,11 @@ struct ProjectsStoreTests {
             title: "Fallback Matched",
             createdAt: t2,
             updatedAt: t2,
-            authority: WorkspaceAuthority(sessionID: sessionB1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path), rootDirectoryURL: urlB),
+            authority: WorkspaceAuthority(
+                sessionID: sessionB1ID,
+                mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path),
+                rootDirectoryURL: urlB
+            ),
             projectID: nil
         )
         let archivedB2 = AgentSessionManifest(
@@ -237,7 +268,11 @@ struct ProjectsStoreTests {
             title: "Hidden Archive Match",
             createdAt: t1,
             updatedAt: t1,
-            authority: WorkspaceAuthority(sessionID: archivedB2ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path), rootDirectoryURL: urlB),
+            authority: WorkspaceAuthority(
+                sessionID: archivedB2ID,
+                mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path),
+                rootDirectoryURL: urlB
+            ),
             projectID: projectBID,
             isArchived: true
         )
@@ -246,7 +281,11 @@ struct ProjectsStoreTests {
             title: "Scratch Pinned",
             createdAt: t2,
             updatedAt: t2,
-            authority: WorkspaceAuthority(sessionID: scratchPinnedID, mode: .scratch(sessionID: scratchPinnedID), rootDirectoryURL: urlA),
+            authority: WorkspaceAuthority(
+                sessionID: scratchPinnedID,
+                mode: .scratch(sessionID: scratchPinnedID),
+                rootDirectoryURL: urlA
+            ),
             projectID: nil,
             isPinned: true
         )
@@ -284,7 +323,8 @@ struct ProjectsStoreTests {
             port: port
         )
 
-        // 1. Аккордеон: при старте раскрыт только проект активной сессии; активный проект не схлопывается при хождении по другим.
+        // 1. Аккордеон: при старте раскрыт только проект активной сессии; активный проект не схлопывается при хождении
+        // по другим.
         #expect(store.expandedProjectID == projectAID)
         #expect(store.activeProjectID == projectAID)
         #expect(store.isProjectExpanded(projectAID))
@@ -338,8 +378,9 @@ struct ProjectsStoreTests {
         #expect(store.projects.first(where: { $0.id == projectAID })?.allowedNetworkDomains == ["api.openai.com"])
     }
 
-    @Test("Removing project removes its sessions without leaking to Conversations, and empty chats do not duplicate")
-    func removeProjectDropsSessionsAndEmptyChatsDoNotDuplicate() async {
+    @Test
+    func `Removing project removes its sessions without leaking to Conversations, and empty chats do not duplicate`(
+    ) async {
         let projectAID = UUID()
         let projectBID = UUID()
         let sessionA1ID = UUID()
@@ -352,13 +393,21 @@ struct ProjectsStoreTests {
         let sessionA1 = AgentSessionManifest(
             sessionID: sessionA1ID,
             title: "Alpha Session",
-            authority: WorkspaceAuthority(sessionID: sessionA1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path), rootDirectoryURL: urlA),
+            authority: WorkspaceAuthority(
+                sessionID: sessionA1ID,
+                mode: .projectFolder(bookmarkData: nil, displayPath: urlA.path),
+                rootDirectoryURL: urlA
+            ),
             projectID: projectAID
         )
         let sessionB1 = AgentSessionManifest(
             sessionID: sessionB1ID,
             title: "Beta Session",
-            authority: WorkspaceAuthority(sessionID: sessionB1ID, mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path), rootDirectoryURL: urlB),
+            authority: WorkspaceAuthority(
+                sessionID: sessionB1ID,
+                mode: .projectFolder(bookmarkData: nil, displayPath: urlB.path),
+                rootDirectoryURL: urlB
+            ),
             projectID: projectBID
         )
 
@@ -373,7 +422,11 @@ struct ProjectsStoreTests {
                 return AgentSessionManifest(
                     sessionID: newID,
                     title: "New Session",
-                    authority: WorkspaceAuthority(sessionID: newID, mode: .projectFolder(bookmarkData: nil, displayPath: root.path), rootDirectoryURL: root),
+                    authority: WorkspaceAuthority(
+                        sessionID: newID,
+                        mode: .projectFolder(bookmarkData: nil, displayPath: root.path),
+                        rootDirectoryURL: root
+                    ),
                     projectID: projectID
                 )
             },
@@ -384,7 +437,11 @@ struct ProjectsStoreTests {
                 return AgentSessionManifest(
                     sessionID: newID,
                     title: "New Scratch",
-                    authority: WorkspaceAuthority(sessionID: newID, mode: .scratch(sessionID: newID), rootDirectoryURL: URL(fileURLWithPath: "/tmp/scratch-\(newID.uuidString)", isDirectory: true))
+                    authority: WorkspaceAuthority(
+                        sessionID: newID,
+                        mode: .scratch(sessionID: newID),
+                        rootDirectoryURL: URL(fileURLWithPath: "/tmp/scratch-\(newID.uuidString)", isDirectory: true)
+                    )
                 )
             },
             isSessionEmpty: { sessionID in
@@ -401,7 +458,8 @@ struct ProjectsStoreTests {
             port: port
         )
 
-        // 1. Удаление проекта A удаляет его сессии и переключает выбор на оставшуюся сессию, не перенося A1 в Conversations.
+        // 1. Удаление проекта A удаляет его сессии и переключает выбор на оставшуюся сессию, не перенося A1 в
+        // Conversations.
         await store.removeProject(id: projectAID)
         #expect(store.projects.map(\.id) == [projectBID])
         #expect(store.sessions.map(\.sessionID) == [sessionB1ID])
@@ -415,7 +473,8 @@ struct ProjectsStoreTests {
         #expect(duplicateProjectChat?.sessionID == createdProjectChat?.sessionID)
         #expect(createCount == 1)
 
-        // 3. Создание нового пустого Scratch-чата очищает предыдущий пустой проектный чат и не плодит дубликаты в Conversations.
+        // 3. Создание нового пустого Scratch-чата очищает предыдущий пустой проектный чат и не плодит дубликаты в
+        // Conversations.
         let createdScratch = await store.createScratchSession()
         let duplicateScratch = await store.createScratchSession()
         #expect(createdScratch != nil)

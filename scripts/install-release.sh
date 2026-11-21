@@ -1,10 +1,8 @@
 #!/usr/bin/env zsh
 #
 #  install-release.sh
-#  MCP Coop: Agentic Factory
-#  scripts
-#  Локальная сборка Release-версии приложения и установка/обновление в /Applications.
-#  Без флагов собирает старый контур (MCP Coop Agentic Factory.app); с флагом --new собирает новый контур (MCP COOP.app).
+#  MCP COOP (AgenticFactoryApp)
+#  Сборка оптимизированной Release-версии модульного приложения (Swift 6.4) и установка в /Applications/MCP COOP.app.
 #
 
 set -euo pipefail
@@ -12,47 +10,36 @@ set -euo pipefail
 readonly SCRIPT_DIR="${0:A:h}"
 readonly PROJECT_ROOT="${SCRIPT_DIR:h}"
 readonly PROJECT_PATH="${PROJECT_ROOT}/agentic-factory.xcodeproj"
+readonly SCHEME_NAME="AgenticFactoryApp-Release"
 readonly BUILD_CONFIGURATION="Release"
+readonly DERIVED_DATA_PATH="/tmp/mcp-coop-release"
+readonly APP_BUNDLE_NAME="MCP COOP.app"
+readonly APP_PROCESS_NAME="MCP COOP"
+readonly BUILT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/${BUILD_CONFIGURATION}/${APP_BUNDLE_NAME}"
+readonly TARGET_APP_PATH="/Applications/${APP_BUNDLE_NAME}"
 
-BUILD_NEW=false
 OPEN_AFTER_INSTALL=false
 
 for arg in "$@"; do
   case "${arg}" in
     --new|--next)
-      BUILD_NEW=true
+      # Обратная совместимость со старыми вызовами install-new / run-new
       ;;
     --open)
       OPEN_AFTER_INSTALL=true
       ;;
     -h|--help)
-      echo "Использование: $0 [--new] [--open]"
-      echo "  (по умолчанию)  Собрать старую схему agentic-factory -> /Applications/MCP Coop Agentic Factory.app"
-      echo "  --new           Собрать новую схему AgenticFactoryApp -> /Applications/MCP COOP.app"
-      echo "  --open          Запустить приложение сразу после установки"
+      echo "Использование: $0 [--open]"
+      echo "  (по умолчанию)  Собрать Release-схему ${SCHEME_NAME} -> ${TARGET_APP_PATH}"
+      echo "  --open          Запустить ${APP_BUNDLE_NAME} сразу после установки"
       exit 0
       ;;
     *)
-      echo "✖ Неизвестный аргумент: ${arg} (ожидается --new и/или --open)" >&2
+      echo "✖ Неизвестный аргумент: ${arg} (ожидается --open)" >&2
       exit 1
       ;;
   esac
 done
-
-if [[ "${BUILD_NEW}" == "true" ]]; then
-  readonly SCHEME_NAME="AgenticFactoryApp"
-  readonly DERIVED_DATA_PATH="/tmp/mcp-coop-release"
-  readonly APP_BUNDLE_NAME="MCP COOP.app"
-  readonly APP_PROCESS_NAME="MCP COOP"
-else
-  readonly SCHEME_NAME="agentic-factory"
-  readonly DERIVED_DATA_PATH="/tmp/agentic-factory-release"
-  readonly APP_BUNDLE_NAME="MCP Coop Agentic Factory.app"
-  readonly APP_PROCESS_NAME="MCP Coop Agentic Factory"
-fi
-
-readonly BUILT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/${BUILD_CONFIGURATION}/${APP_BUNDLE_NAME}"
-readonly TARGET_APP_PATH="/Applications/${APP_BUNDLE_NAME}"
 
 echo "▸ Сборка ${APP_BUNDLE_NAME} (схема: ${SCHEME_NAME}, ${BUILD_CONFIGURATION})..."
 xcodebuild \

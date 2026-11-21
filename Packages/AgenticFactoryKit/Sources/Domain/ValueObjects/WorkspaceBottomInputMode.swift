@@ -10,6 +10,11 @@ package enum WorkspaceBottomInputMode: String, CaseIterable, Identifiable, Senda
     case prompt
     case terminal
 
-    package var id: String { rawValue }
-    package var isTerminal: Bool { self == .terminal }
+    package var id: String {
+        rawValue
+    }
+
+    package var isTerminal: Bool {
+        self == .terminal
+    }
 }

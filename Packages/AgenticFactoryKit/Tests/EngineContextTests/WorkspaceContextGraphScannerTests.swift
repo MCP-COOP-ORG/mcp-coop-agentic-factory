@@ -45,8 +45,9 @@ struct WorkspaceContextGraphScannerTests {
         """
     }
 
-    @Test("Honest Runtime: возвращает .empty для Scratch и невалидного frontmatter, поддерживает multi-root и не создаёт .obsidian с нуля")
-    func honestRuntimeMultiRootAndOptionalObsidian() throws {
+    @Test
+    func `Honest Runtime: возвращает .empty для Scratch и невалидного frontmatter, поддерживает multi-root и не создаёт .obsidian с нуля`(
+    ) throws {
         let scanner = WorkspaceContextGraphScanner()
         let fm = FileManager.default
 
@@ -67,7 +68,10 @@ struct WorkspaceContextGraphScannerTests {
 
         #expect(scanner.scanContextGraph(projectRootURL: tempDir).isEmpty)
 
-        let invalidContextDir = tempDir.appendingPathComponent(ContextGraphTokens.contextDirectoryName, isDirectory: true)
+        let invalidContextDir = tempDir.appendingPathComponent(
+            ContextGraphTokens.contextDirectoryName,
+            isDirectory: true
+        )
         try fm.createDirectory(at: invalidContextDir, withIntermediateDirectories: true)
         try TestTokens.invalidIndexMarkdown.write(
             to: invalidContextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
@@ -89,11 +93,13 @@ struct WorkspaceContextGraphScannerTests {
         #expect(!altSnapshot.isEmpty)
         #expect(altSnapshot.rootIndexNode?.id == ContextGraphTokens.indexNodeDefaultID)
         // Obsidian строго опционален: папка .obsidian не должна создаваться автоматически
-        #expect(!fm.fileExists(atPath: altContextDir.appendingPathComponent(ContextGraphTokens.obsidianFolderName).path))
+        #expect(!fm
+            .fileExists(atPath: altContextDir.appendingPathComponent(ContextGraphTokens.obsidianFolderName).path))
     }
 
-    @Test("Проверяет все 7 контуров валидации SCHEMA.md v3.0, скобки Tier A/B, запрет prose wikilinks и синхронизацию существующего .obsidian")
-    func sevenContourValidationAndOptionalObsidianSync() throws {
+    @Test
+    func `Проверяет все 7 контуров валидации SCHEMA.md v3.0, скобки Tier A/B, запрет prose wikilinks и синхронизацию существующего .obsidian`(
+    ) throws {
         let fm = FileManager.default
         let rootURL = fm.temporaryDirectory.appendingPathComponent(
             "\(TestTokens.tempPrefix)dirty-\(UUID().uuidString)",
@@ -231,12 +237,28 @@ struct WorkspaceContextGraphScannerTests {
         # Orphan Decision
         """
 
-        try indexMD.write(to: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName), atomically: true, encoding: .utf8)
+        try indexMD.write(
+            to: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
+            atomically: true,
+            encoding: .utf8
+        )
         try sysMD.write(to: systemsDir.appendingPathComponent("sys-core.md"), atomically: true, encoding: .utf8)
-        try parentHubWithFilesMD.write(to: modulesDir.appendingPathComponent("mod-parent.md"), atomically: true, encoding: .utf8)
+        try parentHubWithFilesMD.write(
+            to: modulesDir.appendingPathComponent("mod-parent.md"),
+            atomically: true,
+            encoding: .utf8
+        )
         try leafModMD.write(to: modulesDir.appendingPathComponent("mod-leaf.md"), atomically: true, encoding: .utf8)
-        try contractMD.write(to: contractsDir.appendingPathComponent("con-sample.md"), atomically: true, encoding: .utf8)
-        try orphanDecMD.write(to: decisionsDir.appendingPathComponent("dec-orphan.md"), atomically: true, encoding: .utf8)
+        try contractMD.write(
+            to: contractsDir.appendingPathComponent("con-sample.md"),
+            atomically: true,
+            encoding: .utf8
+        )
+        try orphanDecMD.write(
+            to: decisionsDir.appendingPathComponent("dec-orphan.md"),
+            atomically: true,
+            encoding: .utf8
+        )
 
         try "package struct SampleEntity: Sendable {}".write(
             to: rootURL.appendingPathComponent(TestTokens.sampleSourceFile),
@@ -262,7 +284,8 @@ struct WorkspaceContextGraphScannerTests {
 
         let parentNode = try #require(snapshot.resolveNode(matching: "mod-parent"))
         // Prose [[wikilink]], запрещённый тег "swift", непустой родительский хаб и дубликат владения Sample.swift
-        #expect(parentNode.validationIssues.contains { $0.kind == .forbiddenBodySyntaxOrBloat && $0.severity == .error })
+        #expect(parentNode.validationIssues
+            .contains { $0.kind == .forbiddenBodySyntaxOrBloat && $0.severity == .error })
         #expect(parentNode.validationIssues.contains { $0.kind == .fileOwnershipViolation && $0.severity == .error })
 
         let leafNode = try #require(snapshot.resolveNode(matching: "mod-leaf"))
@@ -299,9 +322,11 @@ struct WorkspaceContextGraphScannerTests {
         #expect(driftCheck.validatedNodes.first?.validationIssues.contains { $0.kind == .obsidianConfigDrift } == true)
     }
 
-    @Test("Интеграционная read-only проверка живого графа .context/ репозитория: 6 типов сущностей, 0 проблем, Stage-0 фильтр и эталонный срез")
-    func liveRepositoryContextGraphZeroIssuesAndReferenceVertical() throws {
-        // Packages/AgenticFactoryKit/Tests/EngineContextTests/WorkspaceContextGraphScannerTests.swift -> корень репозитория (5 уровней вверх)
+    @Test
+    func `Интеграционная read-only проверка живого графа .context/ репозитория: 6 типов сущностей, 0 проблем, Stage-0 фильтр и эталонный срез`(
+    ) throws {
+        // Packages/AgenticFactoryKit/Tests/EngineContextTests/WorkspaceContextGraphScannerTests.swift -> корень
+        // репозитория (5 уровней вверх)
         let repoRootURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -329,12 +354,19 @@ struct WorkspaceContextGraphScannerTests {
         #expect(!stageZeroXML.contains("id=\"flow:app.context-progressive-retrieval\""))
         #expect(!stageZeroXML.contains("id=\"dec:2026-11-17.modular-kit-architecture\""))
 
-        // Эталонная вертикаль: модуль mod-engine-context + контракт con-context-graph-v3 + воркфлоу flow-context-progressive-retrieval
+        // Эталонная вертикаль: модуль mod-engine-context + контракт con-context-graph-v3 + воркфлоу
+        // flow-context-progressive-retrieval
         let engineContextNode = try #require(snapshot.resolveNode(matching: "mod-engine-context"))
         #expect(engineContextNode.treeDepth == 2)
         #expect(engineContextNode.boundary?.unit == "EngineContext")
-        let modSlice = ContextGraphTokenEstimator.formatSliceXML(target: engineContextNode, snapshot: snapshot, depth: 1, includeAST: true)
-        #expect(modSlice.contains("<module_boundary unit=\"EngineContext\" execution=\"nonisolated\" visibility=\"package\""))
+        let modSlice = ContextGraphTokenEstimator.formatSliceXML(
+            target: engineContextNode,
+            snapshot: snapshot,
+            depth: 1,
+            includeAST: true
+        )
+        #expect(modSlice
+            .contains("<module_boundary unit=\"EngineContext\" execution=\"nonisolated\" visibility=\"package\""))
         #expect(modSlice.contains("<target_test_files>"))
         #expect(modSlice.contains("neighbor_node id=\"con:engine-context.graph-v3\""))
         // Parent-Hub Guard: sys:engine не попадает в соседи модуля
@@ -342,12 +374,22 @@ struct WorkspaceContextGraphScannerTests {
 
         let contractNode = try #require(snapshot.resolveNode(matching: "con-context-graph-v3"))
         #expect(contractNode.treeDepth == 3)
-        let conSlice = ContextGraphTokenEstimator.formatSliceXML(target: contractNode, snapshot: snapshot, depth: 1, includeAST: true)
+        let conSlice = ContextGraphTokenEstimator.formatSliceXML(
+            target: contractNode,
+            snapshot: snapshot,
+            depth: 1,
+            includeAST: true
+        )
         #expect(conSlice.contains("WorkspaceContextGraphScanner"))
 
         let flowNode = try #require(snapshot.resolveNode(matching: "flow-context-progressive-retrieval"))
         #expect(flowNode.treeDepth == 2)
-        let flowSlice = ContextGraphTokenEstimator.formatSliceXML(target: flowNode, snapshot: snapshot, depth: 1, includeAST: false)
+        let flowSlice = ContextGraphTokenEstimator.formatSliceXML(
+            target: flowNode,
+            snapshot: snapshot,
+            depth: 1,
+            includeAST: false
+        )
         #expect(flowSlice.contains("neighbor_node id=\"mod:engine-context\""))
         #expect(flowSlice.contains("neighbor_node id=\"mod:feature-orchestration\""))
         #expect(!flowSlice.contains(ContextGraphScannerTokens.astSymbolsOpen))

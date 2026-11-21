@@ -13,7 +13,6 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["pipeline-mission-control", "subagent-grid", "cognitive-slots"]
 source_files:
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/OrchestrationDeckWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineCognitiveModelsRowView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineMainOrchestratorCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Pipeline/PipelineStageWidget.swift"

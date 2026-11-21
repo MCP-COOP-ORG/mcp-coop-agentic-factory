@@ -64,8 +64,9 @@ struct WorkspaceHarnessScannerAndParsersTests {
         return dir
     }
 
-    @Test("Dual-scope discovery, Scratch isolation, canonical symlink deduplication, and plugin disabled filtering")
-    func dualScopeScratchIsolationAndDeduplication() throws {
+    @Test
+    func `Dual-scope discovery, Scratch isolation, canonical symlink deduplication, and plugin disabled filtering`(
+    ) throws {
         let fm = FileManager.default
         let homeURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: homeURL) }
@@ -88,7 +89,8 @@ struct WorkspaceHarnessScannerAndParsersTests {
         ---
         # Body
         """
-        try Data(globalSkillMD.utf8).write(to: globalSkillDir.appendingPathComponent(SandboxTokens.skillMarkdownFileName))
+        try Data(globalSkillMD.utf8)
+            .write(to: globalSkillDir.appendingPathComponent(SandboxTokens.skillMarkdownFileName))
 
         let globalHooksJSON = """
         {"hooks":{"PostToolUse":[{"command":"\(Tokens.globalHookCommand)","matcher":"\(Tokens.globalHookMatcher)"}]}}
@@ -188,8 +190,8 @@ struct WorkspaceHarnessScannerAndParsersTests {
         }
     }
 
-    @Test("Workspace Trust Gate blocks untrusted local harness until explicitly trusted")
-    func workspaceTrustGateBlocksUntrustedProject() throws {
+    @Test
+    func `Workspace Trust Gate blocks untrusted local harness until explicitly trusted`() throws {
         let fm = FileManager.default
         let homeURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: homeURL) }
@@ -225,8 +227,8 @@ struct WorkspaceHarnessScannerAndParsersTests {
         #expect(unlocked.mcpServers.contains { $0.title == Tokens.localMCPTitle })
     }
 
-    @Test("Rule fenced-code heading skip, AAIF skill policy parsing, and multi-format hooks filtering")
-    func ruleCodeFencesSkillPolicyAndHooksGranularity() throws {
+    @Test
+    func `Rule fenced-code heading skip, AAIF skill policy parsing, and multi-format hooks filtering`() throws {
         let fm = FileManager.default
         let rootURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: rootURL) }
@@ -305,8 +307,9 @@ struct WorkspaceHarnessScannerAndParsersTests {
         ])
     }
 
-    @Test("HarnessMCPConfigWriter upserts secret placeholders, parses round-trip via HarnessMCPConfigParser, and removes servers")
-    func mcpConfigWriterPlaceholderSafetyAndRoundTrip() throws {
+    @Test
+    func `HarnessMCPConfigWriter upserts secret placeholders, parses round-trip via HarnessMCPConfigParser, and removes servers`(
+    ) throws {
         let fm = FileManager.default
         let tempURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: tempURL) }

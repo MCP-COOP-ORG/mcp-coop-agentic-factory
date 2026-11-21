@@ -18,7 +18,10 @@ struct SubagentTestEnvironment {
     let tracker: SubagentWorkingContextTracker
 
     static func make() throws -> Self {
-        let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString,
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
 
         let sessionsDir = rootURL.appendingPathComponent("sessions", isDirectory: true)
@@ -34,7 +37,10 @@ struct SubagentTestEnvironment {
         let readCache = ToolOutputReadCacheStore()
         let kernel = AgentKernel(
             scratchProvider: scratchProvider,
-            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent("snapshots", isDirectory: true)),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent(
+                "snapshots",
+                isDirectory: true
+            )),
             sessionStore: sessionStore,
             projectConfigStore: projectStore,
             artifactStore: SessionArtifactStore(sessionsRootURL: sessionsDir),
@@ -107,7 +113,10 @@ final class ScriptedTestLLMClient: LLMStreamingClientProtocol, LLMDecisionsClien
         let events: [LLMStreamEvent] = scriptedStreams.withLock { queue in
             recordedRequests.withLock { $0.append(request) }
             guard !queue.isEmpty else {
-                return [.textDelta("Default scripted response"), .usage(LLMTokenUsage(inputTokens: 10, outputTokens: 5))]
+                return [
+                    .textDelta("Default scripted response"),
+                    .usage(LLMTokenUsage(inputTokens: 10, outputTokens: 5))
+                ]
             }
             return queue.removeFirst()
         }

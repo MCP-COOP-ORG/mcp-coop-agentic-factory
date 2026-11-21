@@ -157,15 +157,32 @@ package extension AppStrings {
         }
 
         package static func exitFocus(_ nodeTitle: String, hops: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.exitFocusFormat, default: Defaults.exitFocusFormat, manager: manager, nodeTitle, hops)
+            AppStrings.trFormat(
+                Keys.exitFocusFormat,
+                default: Defaults.exitFocusFormat,
+                manager: manager,
+                nodeTitle,
+                hops
+            )
         }
 
         package static func tokenBudget(turnZero: Int, total: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.tokenBudgetFormat, default: Defaults.tokenBudgetFormat, manager: manager, turnZero, total)
+            AppStrings.trFormat(
+                Keys.tokenBudgetFormat,
+                default: Defaults.tokenBudgetFormat,
+                manager: manager,
+                turnZero,
+                total
+            )
         }
 
         package static func untrackedPopoverTitle(_ count: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.untrackedPopoverTitle, default: Defaults.untrackedPopoverTitle, manager: manager, count)
+            AppStrings.trFormat(
+                Keys.untrackedPopoverTitle,
+                default: Defaults.untrackedPopoverTitle,
+                manager: manager,
+                count
+            )
         }
 
         package static func nodeFilesAndTests(_ count: Int, manager: LanguageManager = .shared) -> String {
@@ -189,7 +206,12 @@ package extension AppStrings {
         }
 
         package static func nodeQueryTokens(_ count: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.nodeQueryTokensFormat, default: Defaults.nodeQueryTokensFormat, manager: manager, count)
+            AppStrings.trFormat(
+                Keys.nodeQueryTokensFormat,
+                default: Defaults.nodeQueryTokensFormat,
+                manager: manager,
+                count
+            )
         }
 
         package static func nodeHits(_ count: Int, manager: LanguageManager = .shared) -> String {

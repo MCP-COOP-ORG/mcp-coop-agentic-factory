@@ -135,7 +135,7 @@ struct PipelineMainOrchestratorCardView: View {
             isPresented: Binding(
                 get: { activeHarnessPopover == category },
                 set: { isPresented in
-                    if !isPresented && activeHarnessPopover == category {
+                    if !isPresented, activeHarnessPopover == category {
                         activeHarnessPopover = nil
                     }
                 }
@@ -222,26 +222,26 @@ struct PipelineMainOrchestratorCardView: View {
     private func categoryTitle(for category: PipelineHarnessActivityCategory) -> String {
         switch category {
         case .skills:
-            return AppStrings.Orchestration.pipelineHarnessSkills(manager: languageManager)
+            AppStrings.Orchestration.pipelineHarnessSkills(manager: languageManager)
         case .rules:
-            return AppStrings.Orchestration.pipelineHarnessRules(manager: languageManager)
+            AppStrings.Orchestration.pipelineHarnessRules(manager: languageManager)
         case .hooks:
-            return AppStrings.Orchestration.pipelineHarnessHooks(manager: languageManager)
+            AppStrings.Orchestration.pipelineHarnessHooks(manager: languageManager)
         case .mcp:
-            return AppStrings.Orchestration.pipelineHarnessMCP(manager: languageManager)
+            AppStrings.Orchestration.pipelineHarnessMCP(manager: languageManager)
         }
     }
 
     private func categorySymbol(for category: PipelineHarnessActivityCategory) -> String {
         switch category {
         case .skills:
-            return AppSymbols.sparkles
+            AppSymbols.sparkles
         case .rules:
-            return AppSymbols.document
+            AppSymbols.document
         case .hooks:
-            return AppSymbols.hook
+            AppSymbols.hook
         case .mcp:
-            return AppSymbols.serverRack
+            AppSymbols.serverRack
         }
     }
 }

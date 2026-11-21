@@ -7,16 +7,16 @@ package import Foundation
 
 /// Числовые пороги и канонические суффиксы для форматирования метрик.
 package enum MetricFormattersTokens: Sendable {
-    package static let thousandThreshold = 1_000
+    package static let thousandThreshold = 1000
     package static let millionThreshold = 1_000_000
     package static let billionThreshold = 1_000_000_000
 
-    package static let byteUnitKibi: Int64 = 1_024
-    package static let byteUnitMebi: Int64 = 1_024 * 1_024
-    package static let byteUnitGibi: Int64 = 1_024 * 1_024 * 1_024
+    package static let byteUnitKibi: Int64 = 1024
+    package static let byteUnitMebi: Int64 = 1024 * 1024
+    package static let byteUnitGibi: Int64 = 1024 * 1024 * 1024
 
-    package static let millisecondsPerSecond = 1_000.0
-    package static let subSecondThresholdMilliseconds = 1_000
+    package static let millisecondsPerSecond = 1000.0
+    package static let subSecondThresholdMilliseconds = 1000
     package static let decimalScaleFactor = 10.0
     package static let percentageScaleFactor = 100.0
     package static let maxPercentage = 100
@@ -47,29 +47,55 @@ package enum MetricFormatters: Sendable {
     package static func formatByteCount(_ bytes: Int64) -> String {
         let safeBytes = max(0, bytes)
         if safeBytes < MetricFormattersTokens.byteUnitKibi {
-            return String(format: MetricFormattersTokens.byteIntegerFormat, locale: posixLocale, safeBytes, MetricFormattersTokens.byteUnitB)
+            return String(
+                format: MetricFormattersTokens.byteIntegerFormat,
+                locale: posixLocale,
+                safeBytes,
+                MetricFormattersTokens.byteUnitB
+            )
         }
         if safeBytes < MetricFormattersTokens.byteUnitMebi {
             let kb = Double(safeBytes) / Double(MetricFormattersTokens.byteUnitKibi)
-            return String(format: MetricFormattersTokens.byteDecimalFormat, locale: posixLocale, kb, MetricFormattersTokens.byteUnitKB)
+            return String(
+                format: MetricFormattersTokens.byteDecimalFormat,
+                locale: posixLocale,
+                kb,
+                MetricFormattersTokens.byteUnitKB
+            )
         }
         if safeBytes < MetricFormattersTokens.byteUnitGibi {
             let mb = Double(safeBytes) / Double(MetricFormattersTokens.byteUnitMebi)
-            return String(format: MetricFormattersTokens.byteDecimalFormat, locale: posixLocale, mb, MetricFormattersTokens.byteUnitMB)
+            return String(
+                format: MetricFormattersTokens.byteDecimalFormat,
+                locale: posixLocale,
+                mb,
+                MetricFormattersTokens.byteUnitMB
+            )
         }
         let gb = Double(safeBytes) / Double(MetricFormattersTokens.byteUnitGibi)
-        return String(format: MetricFormattersTokens.byteDecimalFormat, locale: posixLocale, gb, MetricFormattersTokens.byteUnitGB)
+        return String(
+            format: MetricFormattersTokens.byteDecimalFormat,
+            locale: posixLocale,
+            gb,
+            MetricFormattersTokens.byteUnitGB
+        )
     }
 
     /// Компактно форматирует количество токенов (например: `420`, `1.4K`, `24K`, `1.2M`).
     package static func formatCompactTokens(_ count: Int) -> String {
         let safeCount = max(0, count)
         if safeCount >= MetricFormattersTokens.millionThreshold {
-            let millions = (Double(safeCount) / (Double(MetricFormattersTokens.millionThreshold) / MetricFormattersTokens.decimalScaleFactor)).rounded() / MetricFormattersTokens.decimalScaleFactor
+            let millions =
+                (Double(safeCount) /
+                    (Double(MetricFormattersTokens.millionThreshold) / MetricFormattersTokens.decimalScaleFactor))
+                .rounded() / MetricFormattersTokens.decimalScaleFactor
             return String(format: MetricFormattersTokens.millionsFormat, locale: posixLocale, millions)
         }
         if safeCount >= MetricFormattersTokens.thousandThreshold {
-            let thousands = (Double(safeCount) / (Double(MetricFormattersTokens.thousandThreshold) / MetricFormattersTokens.decimalScaleFactor)).rounded() / MetricFormattersTokens.decimalScaleFactor
+            let thousands =
+                (Double(safeCount) /
+                    (Double(MetricFormattersTokens.thousandThreshold) / MetricFormattersTokens.decimalScaleFactor))
+                .rounded() / MetricFormattersTokens.decimalScaleFactor
             return String(format: MetricFormattersTokens.thousandsFormat, locale: posixLocale, thousands)
         }
         return "\(safeCount)"
@@ -79,11 +105,10 @@ package enum MetricFormatters: Sendable {
     package static func formatCachedTokens(cached: Int, totalInput: Int) -> String {
         let safeCached = max(0, cached)
         let safeTotal = max(0, totalInput)
-        let hitPercent: Int
-        if safeTotal > 0 {
-            hitPercent = Int(((Double(safeCached) / Double(safeTotal)) * MetricFormattersTokens.percentageScaleFactor).rounded())
+        let hitPercent = if safeTotal > 0 {
+            Int(((Double(safeCached) / Double(safeTotal)) * MetricFormattersTokens.percentageScaleFactor).rounded())
         } else {
-            hitPercent = 0
+            0
         }
         let clampedPercent = min(MetricFormattersTokens.maxPercentage, max(0, hitPercent))
         return "\(formatCompactTokens(safeCached)) (\(clampedPercent)\(MetricFormattersTokens.percentSuffix))"

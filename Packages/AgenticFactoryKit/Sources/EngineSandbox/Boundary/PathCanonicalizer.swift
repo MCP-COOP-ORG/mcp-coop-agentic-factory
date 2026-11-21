@@ -51,13 +51,12 @@ package struct PathCanonicalizer: WorkspaceBoundaryValidating, Sendable {
         guard targetPath != rootPath else {
             return ""
         }
-        let prefix: String
-        if rootPath == SandboxTokens.pathSeparator {
-            prefix = SandboxTokens.pathSeparator
+        let prefix: String = if rootPath == SandboxTokens.pathSeparator {
+            SandboxTokens.pathSeparator
         } else if rootPath.hasSuffix(SandboxTokens.pathSeparator) {
-            prefix = rootPath
+            rootPath
         } else {
-            prefix = "\(rootPath)\(SandboxTokens.pathSeparator)"
+            "\(rootPath)\(SandboxTokens.pathSeparator)"
         }
         guard targetPath.hasPrefix(prefix) else {
             return targetPath

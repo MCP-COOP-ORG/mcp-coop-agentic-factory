@@ -6,7 +6,7 @@
 package import Domain
 import Foundation
 
-extension OrchestrationStore {
+package extension OrchestrationStore {
     // MARK: - Кэшированный пересчёт проекции карты контекста
 
     /// Пересчитывает кэшированную детерминированную проекцию графа только при изменении входных данных.
@@ -34,28 +34,28 @@ extension OrchestrationStore {
     // MARK: - Управление линзой, фильтрами и локальным фокусом
 
     /// Переключает активную визуальную линзу карты контекста.
-    package func setContextGraphLens(_ lens: ContextGraphLensMode) {
+    func setContextGraphLens(_ lens: ContextGraphLensMode) {
         guard contextGraphLens != lens else { return }
         contextGraphLens = lens
         recomputeProjectedContextGraph()
     }
 
     /// Применяет обновлённые критерии фильтрации узлов и скоупа субагентов.
-    package func updateContextGraphFilter(_ filter: ContextGraphFilterCriteria) {
+    func updateContextGraphFilter(_ filter: ContextGraphFilterCriteria) {
         guard contextGraphFilter != filter else { return }
         contextGraphFilter = filter
         recomputeProjectedContextGraph()
     }
 
     /// Сбрасывает все фильтры карты контекста к значениям по умолчанию.
-    package func resetContextGraphFilters() {
+    func resetContextGraphFilters() {
         guard contextGraphFilter != .default else { return }
         contextGraphFilter = .default
         recomputeProjectedContextGraph()
     }
 
     /// Включает режим локального фокуса вокруг указанного узла на `1–2` хопа.
-    package func focusContextGraphLocally(
+    func focusContextGraphLocally(
         on nodeID: String,
         hops: Int = ContextGraphTokens.defaultQueryDepth
     ) {
@@ -66,7 +66,7 @@ extension OrchestrationStore {
     }
 
     /// Выходит из режима локального фокуса, возвращая полный граф с текущими фильтрами.
-    package func exitContextGraphLocalFocus() {
+    func exitContextGraphLocalFocus() {
         guard contextGraphLocalFocus != nil else { return }
         contextGraphLocalFocus = nil
         recomputeProjectedContextGraph()
@@ -75,13 +75,13 @@ extension OrchestrationStore {
     // MARK: - Интеграция с Obsidian и @-меншенами
 
     /// Открывает Markdown-файл узла в Obsidian (или в Finder при отсутствии Obsidian).
-    package func openContextNodeInObsidian(_ node: ContextGraphNodeDescriptor) {
+    func openContextNodeInObsidian(_ node: ContextGraphNodeDescriptor) {
         guard !node.canonicalFilePath.isEmpty else { return }
         port.openContextNodeInObsidian(node.canonicalFilePath)
     }
 
     /// Формирует дескриптор `@`-меншена для быстрой вставки узла графа в композер промпта.
-    package func makeAtMentionCandidate(for node: ContextGraphNodeDescriptor) -> AtMentionCandidateDescriptor {
+    func makeAtMentionCandidate(for node: ContextGraphNodeDescriptor) -> AtMentionCandidateDescriptor {
         AtMentionCandidateDescriptor(
             id: "ctx:\(node.id)",
             category: .contextGraph,
@@ -97,7 +97,7 @@ extension OrchestrationStore {
     // MARK: - Живой радар обращений query_context
 
     /// Фиксирует живое обращение агента к узлу графа, запуская импульс и наращивая тепловой след сессии.
-    package func recordContextGraphNodeAccess(
+    func recordContextGraphNodeAccess(
         nodeID: String,
         actorTag: AgentActorTag,
         fromSourceNodeID: String? = nil
@@ -111,13 +111,13 @@ extension OrchestrationStore {
     }
 
     /// Снимает активный импульс с узла по истечении таймера, сохраняя тепловой след за сессию.
-    package func clearActiveContextGraphPulse(nodeID: String) {
+    func clearActiveContextGraphPulse(nodeID: String) {
         contextGraphLiveActivity.clearActivePulse(nodeID: nodeID)
         recomputeProjectedContextGraph()
     }
 
     /// Полностью очищает состояние живого радара и тепловой след при сбросе сессии.
-    package func resetContextGraphLiveActivity() {
+    func resetContextGraphLiveActivity() {
         guard contextGraphLiveActivity != .idle else { return }
         contextGraphLiveActivity = .idle
         recomputeProjectedContextGraph()

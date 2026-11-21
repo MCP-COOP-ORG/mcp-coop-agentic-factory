@@ -44,7 +44,8 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
             return ModalRouterTokens.diffPrefix + sessionID.uuidString + ModalRouterTokens.separator + suffix
         case let .mcpConnectorEditor(descriptor):
             guard let descriptor else { return ModalRouterTokens.mcpEditorNewID }
-            return ModalRouterTokens.mcpEditorPrefix + descriptor.scope.rawValue + ModalRouterTokens.separator + descriptor.serverKey
+            return ModalRouterTokens.mcpEditorPrefix + descriptor.scope.rawValue + ModalRouterTokens
+                .separator + descriptor.serverKey
         case let .modelEditor(model):
             guard let model else { return ModalRouterTokens.modelEditorNewID }
             return ModalRouterTokens.modelEditorPrefix + model.id.uuidString

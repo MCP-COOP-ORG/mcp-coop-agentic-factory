@@ -76,7 +76,8 @@ package struct SubagentRuntimeUIBridge: Sendable {
         onStreamingPartialReset: @escaping @Sendable (AgentActorTag) async -> Void = { _ in },
         onStepStarted: @escaping @Sendable (AgentActorTag, ConversationAgentStepItem) async -> Void = { _, _ in },
         onStepCompleted: @escaping @Sendable (AgentActorTag, ConversationAgentStepItem) async -> Void = { _, _ in },
-        onStreamingFinished: @escaping @Sendable (AgentActorTag, String?, UUID, String) async -> Void = { _, _, _, _ in },
+        onStreamingFinished: @escaping @Sendable (AgentActorTag, String?, UUID, String) async -> Void = { _, _, _, _ in
+        },
         onTelemetryUpdated: @escaping @Sendable (AgentTelemetryTurnSummary?) async -> Void = { _ in },
         onSubagentFilesMutated: @escaping @Sendable () async -> Void = {}
     ) {

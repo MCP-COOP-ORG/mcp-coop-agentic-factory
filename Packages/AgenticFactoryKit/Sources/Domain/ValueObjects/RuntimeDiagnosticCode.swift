@@ -62,7 +62,7 @@ private enum RuntimeDiagnosticTokens {
     static let turnCompletedCommandsPrefix = " · "
     static let turnCompletedCommandsSuffix = " cmd"
     static let turnCompletedSecondsSuffix = "s"
-    static let millisecondsPerSecond: Double = 1_000.0
+    static let millisecondsPerSecond: Double = 1000.0
     static let turnFailedDefault = "Agent turn failed"
 }
 
@@ -99,7 +99,8 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
     case turnCompleted(commandCount: Int, durationMilliseconds: Int)
     case turnFailed
 
-    /// Возвращает детерминированное каноническое техническое сообщение на английском языке для JSONL-логов и headless-тестов.
+    /// Возвращает детерминированное каноническое техническое сообщение на английском языке для JSONL-логов и
+    /// headless-тестов.
     package var defaultTechnicalMessage: String {
         switch self {
         case .llmNoModelConfigured:
@@ -164,7 +165,10 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
             guard let host, !host.isEmpty else { return RuntimeDiagnosticTokens.browserTakeoverPrefix }
             return "\(RuntimeDiagnosticTokens.browserTakeoverPrefix)\(RuntimeDiagnosticTokens.browserTakeoverHostSeparator)\(host)"
         case let .turnCompleted(commandCount, durationMilliseconds):
-            let seconds = max(0, Int((Double(durationMilliseconds) / RuntimeDiagnosticTokens.millisecondsPerSecond).rounded()))
+            let seconds = max(
+                0,
+                Int((Double(durationMilliseconds) / RuntimeDiagnosticTokens.millisecondsPerSecond).rounded())
+            )
             if commandCount > 0 {
                 return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(commandCount)\(RuntimeDiagnosticTokens.turnCompletedCommandsSuffix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
             }

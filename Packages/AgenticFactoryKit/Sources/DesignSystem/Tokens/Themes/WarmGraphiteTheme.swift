@@ -46,7 +46,10 @@ package extension ThemePalette {
         surfaceElevated: Color(hex: WarmGraphiteTokens.surfaceElevatedHex),
         surfaceInput: Color(hex: WarmGraphiteTokens.surfaceInputHex),
         surfaceHover: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.surfaceHoverOpacity),
-        surfaceSelected: Color(hex: WarmGraphiteTokens.accentPrimaryHex, opacity: WarmGraphiteTokens.surfaceSelectedOpacity),
+        surfaceSelected: Color(
+            hex: WarmGraphiteTokens.accentPrimaryHex,
+            opacity: WarmGraphiteTokens.surfaceSelectedOpacity
+        ),
         textPrimary: Color(hex: WarmGraphiteTokens.whiteHex),
         textSecondary: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.textSecondaryOpacity),
         textMuted: Color(hex: WarmGraphiteTokens.whiteHex, opacity: WarmGraphiteTokens.textMutedOpacity),

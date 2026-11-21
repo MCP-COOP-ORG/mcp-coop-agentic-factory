@@ -17,11 +17,11 @@ package enum VoiceInputFailureReason: String, Equatable, Sendable, Error, Codabl
     package var errorDescription: String? {
         switch self {
         case .microphonePermissionDenied:
-            return "Microphone access is denied in macOS System Settings."
+            "Microphone access is denied in macOS System Settings."
         case .speechModelUnavailable:
-            return "On-device speech recognition model is unavailable."
+            "On-device speech recognition model is unavailable."
         case .audioCaptureFailed:
-            return "Audio capture failed on the active input device."
+            "Audio capture failed on the active input device."
         }
     }
 }

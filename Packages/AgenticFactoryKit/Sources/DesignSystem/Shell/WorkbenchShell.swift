@@ -11,7 +11,8 @@ private enum WorkbenchShellMetrics {
     static let sidebarAnimationBounce: Double = 0
 }
 
-/// Четырёхслотовый каркас главного верстака `MCP COOP` с верхней панелью `WorkbenchHeaderBar`, адаптивными сайдбарами и нижним слотом диалога.
+/// Четырёхслотовый каркас главного верстака `MCP COOP` с верхней панелью `WorkbenchHeaderBar`, адаптивными сайдбарами и
+/// нижним слотом диалога.
 package struct WorkbenchShell<
     HeaderCenter: View,
     LeadingSidebar: View,

@@ -7,7 +7,8 @@ package import Domain
 import Foundation
 
 /// Исполнитель второго контура изоляции (`SandboxTier.microVMContainer`), соблюдающий инвариант **fail-closed**:
-/// при отсутствии верифицированного локального образа в `MicroVMImageStore` немедленно выбрасывает `.microVMRuntimeUnavailable`.
+/// при отсутствии верифицированного локального образа в `MicroVMImageStore` немедленно выбрасывает
+/// `.microVMRuntimeUnavailable`.
 package struct MicroVMSandboxBackend: SandboxExecuting, Sendable {
     package static let runtimeUnavailableReason = "Micro-VM OCI container image is not attached on this host."
 
@@ -53,7 +54,8 @@ package struct MicroVMSandboxBackend: SandboxExecuting, Sendable {
         return outcome.executionResult
     }
 
-    /// Выполняет команду в прогретой `Micro-VM` и при `preserveUpperSnapshot == true` возвращает снимок `upperDir` для расчёта дельты.
+    /// Выполняет команду в прогретой `Micro-VM` и при `preserveUpperSnapshot == true` возвращает снимок `upperDir` для
+    /// расчёта дельты.
     package func executeWithOverlay(
         command: SandboxCommandSpec,
         authority: WorkspaceAuthority,
@@ -63,11 +65,10 @@ package struct MicroVMSandboxBackend: SandboxExecuting, Sendable {
         let status = await imageStore.currentStatus()
         guard case .ready = status,
               let installedImage = await imageStore.installedImage() else {
-            let unavailableMessage: String
-            if case let .failed(message) = status, !message.isEmpty {
-                unavailableMessage = message
+            let unavailableMessage: String = if case let .failed(message) = status, !message.isEmpty {
+                message
             } else {
-                unavailableMessage = Self.runtimeUnavailableReason
+                Self.runtimeUnavailableReason
             }
             throw .microVMRuntimeUnavailable(reason: unavailableMessage)
         }

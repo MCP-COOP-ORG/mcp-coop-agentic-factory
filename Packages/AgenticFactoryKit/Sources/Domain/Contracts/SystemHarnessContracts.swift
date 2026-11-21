@@ -80,7 +80,8 @@ package protocol SystemHarnessProviding: Sendable {
     var toolUseGuidelinesText: String { get }
     var maxReActIterationsReachedNotice: String { get }
     func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String
-    func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind, actorTag: AgentActorTag) -> String
+    func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind,
+                              actorTag: AgentActorTag) -> String
     func toolUseGuidelines(for mode: AgentEngineeringMode, module: AgentModelModuleKind) -> String
     func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition
     var builtInSlashCommands: [SlashCommandDescriptor] { get }
@@ -96,7 +97,8 @@ package extension SystemHarnessProviding {
         defaultSystemPrompt(for: actorTag)
     }
 
-    func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
+    func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind,
+                              actorTag: AgentActorTag) -> String {
         ""
     }
 

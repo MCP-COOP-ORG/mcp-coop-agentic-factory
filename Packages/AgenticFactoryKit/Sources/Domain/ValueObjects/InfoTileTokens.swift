@@ -98,11 +98,11 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     package var isPinned: Bool {
         switch self {
         case .none:
-            return false
+            false
         case .pinnedLocked:
-            return true
+            true
         case let .configurable(isPinned):
-            return isPinned
+            isPinned
         }
     }
 
@@ -126,9 +126,9 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     package var showsPinControl: Bool {
         switch self {
         case .none:
-            return false
+            false
         case .pinnedLocked, .configurable:
-            return true
+            true
         }
     }
 
@@ -136,9 +136,9 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     package func toggled() -> InfoTilePinMode {
         switch self {
         case .none, .pinnedLocked:
-            return self
+            self
         case let .configurable(isPinned):
-            return .configurable(isPinned: !isPinned)
+            .configurable(isPinned: !isPinned)
         }
     }
 }

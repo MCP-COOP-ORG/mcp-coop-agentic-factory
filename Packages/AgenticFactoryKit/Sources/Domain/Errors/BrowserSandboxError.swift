@@ -17,17 +17,17 @@ package enum BrowserSandboxError: Error, LocalizedError, Sendable, Equatable {
     package var errorDescription: String? {
         switch self {
         case let .blockedScheme(scheme):
-            return "Navigation blocked: URL scheme '\(scheme)' is prohibited by Hardened Browser policy."
+            "Navigation blocked: URL scheme '\(scheme)' is prohibited by Hardened Browser policy."
         case let .blockedHorizonOrigin(origin):
-            return "Navigation blocked: target '\(origin)' violates active Split-Horizon network policy."
+            "Navigation blocked: target '\(origin)' violates active Split-Horizon network policy."
         case let .downloadExceedsSizeLimit(byteCount):
-            return "Download cancelled: payload size (\(byteCount) bytes) exceeds the quarantine limit."
+            "Download cancelled: payload size (\(byteCount) bytes) exceeds the quarantine limit."
         case let .invalidElementReference(refIndex):
-            return "Browser action failed: element [ref=\(refIndex)] does not exist or is no longer visible."
+            "Browser action failed: element [ref=\(refIndex)] does not exist or is no longer visible."
         case let .navigationFailed(reason):
-            return "Browser navigation failed: \(reason)"
+            "Browser navigation failed: \(reason)"
         case let .humanHandoffRequired(handoff):
-            return "Human handoff required (\(handoff.reason.rawValue)) at '\(handoff.origin)' due to signal '\(handoff.detectedSignal)'."
+            "Human handoff required (\(handoff.reason.rawValue)) at '\(handoff.origin)' due to signal '\(handoff.detectedSignal)'."
         }
     }
 }

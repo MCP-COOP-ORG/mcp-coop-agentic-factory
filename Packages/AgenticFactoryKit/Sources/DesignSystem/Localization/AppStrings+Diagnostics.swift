@@ -84,7 +84,11 @@ package extension AppStrings {
         }
 
         package static func logsEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.logsEmptySubtitle, default: "Agent execution, tool calls, and sandbox events will stream here.", manager: manager)
+            tr(
+                Keys.logsEmptySubtitle,
+                default: "Agent execution, tool calls, and sandbox events will stream here.",
+                manager: manager
+            )
         }
 
         package static func logsErrorTitle(manager: LanguageManager? = nil) -> String {
@@ -100,7 +104,11 @@ package extension AppStrings {
         }
 
         package static func artifactsEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsEmptySubtitle, default: "Generated plans, walkthroughs, screenshots, and attachments appear here.", manager: manager)
+            tr(
+                Keys.artifactsEmptySubtitle,
+                default: "Generated plans, walkthroughs, screenshots, and attachments appear here.",
+                manager: manager
+            )
         }
 
         package static func artifactsRevealTooltip(manager: LanguageManager? = nil) -> String {
@@ -115,7 +123,8 @@ package extension AppStrings {
             tr(Keys.artifactsDeleteConfirmTitle, default: "Delete Artifact?", manager: manager)
         }
 
-        package static func artifactsDeleteConfirmMessage(_ fileName: String, manager: LanguageManager? = nil) -> String {
+        package static func artifactsDeleteConfirmMessage(_ fileName: String,
+                                                          manager: LanguageManager? = nil) -> String {
             trFormat(
                 Keys.artifactsDeleteConfirmMessage,
                 default: "Delete %@ permanently? This cannot be undone.",
@@ -201,11 +210,21 @@ package extension AppStrings {
         }
 
         package static func browserHostFactsDownloads(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.browserHostFactsDownloadsFormat, default: "Quarantined downloads: %d", manager: manager, count)
+            trFormat(
+                Keys.browserHostFactsDownloadsFormat,
+                default: "Quarantined downloads: %d",
+                manager: manager,
+                count
+            )
         }
 
         package static func browserHostFactsInjection(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.browserHostFactsInjectionFormat, default: "Injection signals blocked: %d", manager: manager, count)
+            trFormat(
+                Keys.browserHostFactsInjectionFormat,
+                default: "Injection signals blocked: %d",
+                manager: manager,
+                count
+            )
         }
 
         package static func browserHandoffBannerTitle(manager: LanguageManager? = nil) -> String {

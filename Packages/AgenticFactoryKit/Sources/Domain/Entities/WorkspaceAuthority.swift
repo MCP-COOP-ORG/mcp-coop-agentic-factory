@@ -13,9 +13,9 @@ package enum WorkspaceMode: Sendable, Equatable, Hashable, Codable {
     package var isScratch: Bool {
         switch self {
         case .scratch:
-            return true
+            true
         case .projectFolder:
-            return false
+            false
         }
     }
 }
@@ -58,13 +58,15 @@ package struct WorkspaceAuthority: Identifiable, Sendable, Equatable, Hashable, 
     package var checkoutContext: WorkspaceCheckoutContext?
     package var isWorkspaceTrusted: Bool {
         didSet {
-            if mode.isScratch && !isWorkspaceTrusted {
+            if mode.isScratch, !isWorkspaceTrusted {
                 isWorkspaceTrusted = true
             }
         }
     }
 
-    package var id: UUID { sessionID }
+    package var id: UUID {
+        sessionID
+    }
 
     package var rootDirectoryURL: URL {
         URL(fileURLWithPath: rootDirectoryPath, isDirectory: true)
@@ -75,7 +77,8 @@ package struct WorkspaceAuthority: Identifiable, Sendable, Equatable, Hashable, 
             return checkoutProjectPath
         }
         if case let .projectFolder(_, displayPath) = mode, !displayPath.isEmpty {
-            return URL(fileURLWithPath: displayPath, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL.path
+            return URL(fileURLWithPath: displayPath, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
+                .path
         }
         return rootDirectoryPath
     }

@@ -6,7 +6,7 @@
 package import SwiftUI
 
 /// Визуальный вариант кнопки `DSButton`.
-nonisolated package enum DSButtonVariant: String, CaseIterable, Sendable {
+package nonisolated enum DSButtonVariant: String, CaseIterable, Sendable {
     case primary
     case secondary
     case ghost
@@ -16,7 +16,7 @@ nonisolated package enum DSButtonVariant: String, CaseIterable, Sendable {
 }
 
 /// Стандартная размерная сетка интерактивных контролов `DesignSystem`.
-nonisolated package enum DSControlSize: String, CaseIterable, Sendable {
+package nonisolated enum DSControlSize: String, CaseIterable, Sendable {
     case compact
     case regular
     case large
@@ -63,7 +63,7 @@ nonisolated package enum DSControlSize: String, CaseIterable, Sendable {
 }
 
 /// Вариант иконочной кнопки `DSIconButton`.
-nonisolated package enum DSIconButtonVariant: Sendable, Equatable {
+package nonisolated enum DSIconButtonVariant: Sendable, Equatable {
     case ghost
     case outlined
     case chromeless
@@ -298,7 +298,8 @@ package struct DSIconButton: View {
     }
 }
 
-/// Компактная квадратная кнопка-меню с иконкой: `DSIconControlSlot` рендерится отдельно от `Menu`, чтобы SwiftUI-ховер на macOS стабильно обновлял цвет.
+/// Компактная квадратная кнопка-меню с иконкой: `DSIconControlSlot` рендерится отдельно от `Menu`, чтобы SwiftUI-ховер
+/// на macOS стабильно обновлял цвет.
 package struct DSIconMenuButton<MenuContent: View>: View {
     @State private var isHovered = false
 
@@ -407,7 +408,7 @@ private struct DSIconControlSlot: View {
     let size: DSControlSize
     let customIconSize: CGFloat?
     let variant: DSIconButtonVariant
-    var tone: DSTone? = nil
+    var tone: DSTone?
     let isHovered: Bool
     let isActive: Bool
     let rotationDegrees: Double
@@ -430,26 +431,37 @@ private struct DSIconControlSlot: View {
             return (isActive || isHovered) ? baseColor : baseColor.opacity(DSOpacity.inactiveIcon)
         }
         if variant == .chromeless {
-            if isHovered { return theme.textPrimary }
+            if isHovered {
+                return theme.textPrimary
+            }
             return isActive ? theme.tabActiveIcon : theme.textSecondary
         }
-        if isActive { return theme.accentPrimary }
+        if isActive {
+            return theme.accentPrimary
+        }
         return isHovered ? theme.textPrimary : theme.textSecondary
     }
 
     private var backgroundColor: Color {
-        if variant == .chromeless { return .clear }
-        if isActive { return theme.surfaceSelected }
-        if isHovered { return theme.surfaceHover }
+        if variant == .chromeless {
+            return .clear
+        }
+        if isActive {
+            return theme.surfaceSelected
+        }
+        if isHovered {
+            return theme.surfaceHover
+        }
         return variant == .outlined ? theme.surfaceElevated : .clear
     }
 
     @ViewBuilder
     private var borderOverlay: some View {
         let shape = RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-        if variant != .chromeless && (variant == .outlined || isActive) {
+        if variant != .chromeless, variant == .outlined || isActive {
             shape.strokeBorder(
-                isActive ? theme.accentPrimary.opacity(DSOpacity.borderTint) : (isHovered ? theme.borderHover : theme.borderSubtle),
+                isActive ? theme.accentPrimary
+                    .opacity(DSOpacity.borderTint) : (isHovered ? theme.borderHover : theme.borderSubtle),
                 lineWidth: DSStroke.subtle
             )
         }

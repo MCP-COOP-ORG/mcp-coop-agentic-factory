@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static architecture, hygiene, localization, and PMD CPD audit engine for AgenticFactoryKit."""
+"""Static architecture, Swift 6.4 hygiene, DesignSystem, l10n, and PMD CPD audit engine for MCP COOP."""
 import glob
 import json
 import os
@@ -71,7 +71,10 @@ PROTECTED_PREFIXES = (
     "agentic-factory/",
     "agentic-factoryTests/",
     "agentic-factoryUITests/",
+    "con-old/",
 )
+
+ENCAPSULATED_SDKS = {"MCP", "SwiftTerm", "STTextView", "Charts", "WebKit"}
 
 CONTEXT_NOISE_RE = re.compile(
     r"spec/phase-|\b(?:Phase|Фаза|Slice|Слайс|Раздел)\b", re.IGNORECASE
@@ -82,14 +85,29 @@ IMPORT_RE = re.compile(
 PUBLIC_DECL_RE = re.compile(
     r"^\s*(?:@[A-Za-z0-9_]+(?:\([^)]*\))?\s+)*(public|open)\s+(?!import\b)"
 )
+PACKAGE_TYPE_DECL_RE = re.compile(
+    r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:nonisolated\s+)?package\s+(?:final\s+|indirect\s+)?(?:struct|class|actor|enum|protocol)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+)
 LEGACY_SWIFTUI_RE = re.compile(
-    r"\b(?:ObservableObject|@Published|@StateObject|@ObservedObject|@EnvironmentObject|AnyView)\b"
+    r"\b(?:ObservableObject|@Published|@StateObject|@ObservedObject|@EnvironmentObject|AnyView|NavigationView|PreviewProvider)\b"
+)
+LEGACY_MODIFIER_RE = re.compile(
+    r"(?:\.foregroundColor\s*\(|\.cornerRadius\s*\(|\.id\s*\(\s*UUID\s*\(\s*\)\s*\))"
+)
+LEGACY_CONCURRENCY_RE = re.compile(
+    r"(?:\bDispatchQueue\.(?:main|global)\b|\bNSLock\b|\bos_unfair_lock\b|\bTask\.sleep\s*\(\s*nanoseconds:)"
+)
+XCTEST_BAN_RE = re.compile(
+    r"(?:\bimport\s+XCTest\b|\bXCTestCase\b|\bXCTAssert\w*\b|\bXCTFail\b|\bXCTUnwrap\b)"
 )
 RAW_SYMBOL_CALL_RE = re.compile(
     r'(?:Image\(\s*systemName:|Label\([^)]*systemImage:)\s*"[^"]+"'
 )
 BORDERED_STYLE_RE = re.compile(r"\.buttonStyle\(\s*\.(?:bordered|borderedProminent)\b")
 RAW_BW_COLOR_RE = re.compile(r"\bColor\.(?:black|white)\b")
+RAW_CUSTOM_COLOR_RE = re.compile(
+    r"(?:\bColor\s*\(\s*(?:hex|red|\.sRGB)\b|\bNSColor\s*\(|\#colorLiteral\s*\()"
+)
 
 CPD_WHITELIST_PAIR = {
     "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/AgentCognitiveGraphRunner.swift",
@@ -97,61 +115,86 @@ CPD_WHITELIST_PAIR = {
 }
 
 
-def _check_imports(rel, area, target, text, issues):
-    if area != "Sources":
+def _issue(issues, rel, line_no, tag, detail=""):
+    loc = f"{rel}:{line_no}" if line_no else rel
+    suffix = f" ({detail})" if detail else ""
+    issues.append((rel, line_no or 1, tag, f"[{tag}] {loc}{suffix}"))
+
+
+def _check_imports(rel, area, target, code_lines, issues):
+    if area not in ("App", "Sources"):
         return
-    for line in text.splitlines():
+    for idx, line in enumerate(code_lines, 1):
         m = IMPORT_RE.match(line)
         if not m:
             continue
         access, preconc, mod = m.group(1), m.group(2), m.group(3)
         if preconc:
-            issues.append(f"[FORBIDDEN_PRECONCURRENCY_IMPORT] {rel}: {mod}")
-        if mod == "MCP" and target != "EngineRuntime":
-            issues.append(f"[MCP_OUTSIDE_ENGINE_RUNTIME] {rel}")
-        if mod == "SwiftTerm" and target != "FeatureTerminal":
-            issues.append(f"[SWIFTTERM_OUTSIDE_TERMINAL] {rel}")
-        if mod == "STTextView" and target != "FeatureSourceControl":
-            issues.append(f"[STTEXTVIEW_OUTSIDE_SOURCE_CONTROL] {rel}")
+            _issue(issues, rel, idx, "FORBIDDEN_PRECONCURRENCY_IMPORT", mod)
+        if mod == "Combine":
+            _issue(issues, rel, idx, "FORBIDDEN_COMBINE_IMPORT")
 
-        if target == "CommonFoundation" and mod in (
-            {"Domain", "PresentationState", "DesignSystem", "AppComposition", "SwiftUI", "AppKit", "WebKit"}
-            | ENGINE_LAYERS
-            | FEATURE_TARGETS
-        ):
-            issues.append(f"[FORBIDDEN_IMPORT_IN_FOUNDATION:{mod}] {rel}")
-        elif target == "Domain" and mod in (
-            {"PresentationState", "DesignSystem", "AppComposition", "SwiftUI", "AppKit", "WebKit"}
-            | ENGINE_LAYERS
-            | FEATURE_TARGETS
-        ):
-            issues.append(f"[FORBIDDEN_IMPORT_IN_DOMAIN:{mod}] {rel}")
-        elif target in (ENGINE_LAYERS - {"EngineRuntime"}) and mod in (
-            {"EngineRuntime", "PresentationState", "DesignSystem", "AppComposition", "SwiftUI"}
-            | FEATURE_TARGETS
-        ):
-            issues.append(f"[FORBIDDEN_IMPORT_IN_ENGINE:{target}:{mod}] {rel}")
-        elif target == "EngineRuntime" and mod in (
-            {"PresentationState", "DesignSystem", "AppComposition", "SwiftUI", "AppKit", "WebKit"}
-            | FEATURE_TARGETS
-        ):
-            issues.append(f"[FORBIDDEN_IMPORT_IN_RUNTIME:{mod}] {rel}")
-        elif target == "PresentationState" and mod in (
-            {"SwiftUI", "AppKit", "WebKit", "DesignSystem", "AppComposition"}
-            | ENGINE_LAYERS
-            | FEATURE_TARGETS
-        ):
-            issues.append(f"[FORBIDDEN_IMPORT_IN_STATE:{mod}] {rel}")
-        elif target == "DesignSystem":
-            if mod in ({"PresentationState", "AppComposition"} | ENGINE_LAYERS | FEATURE_TARGETS):
-                issues.append(f"[FORBIDDEN_IMPORT_IN_DS:{mod}] {rel}")
-            if mod == "AppKit" and access in ("package", "public"):
-                issues.append(f"[LEAKED_APPKIT_IN_DS] {rel}")
-        elif target in FEATURE_TARGETS:
-            if mod in (ENGINE_LAYERS | {"AppComposition", "MCP"}):
-                issues.append(f"[FORBIDDEN_IMPORT_IN_FEATURE:{mod}] {rel}")
-            if mod in FEATURE_TARGETS and mod != target:
-                issues.append(f"[HORIZONTAL_FEATURE_IMPORT:{target}->{mod}] {rel}")
+        if area == "Sources":
+            if mod in ENCAPSULATED_SDKS and access != "internal":
+                _issue(issues, rel, idx, "MISSING_INTERNAL_IMPORT", f"use 'internal import {mod}'")
+            if mod == "MCP" and target != "EngineRuntime":
+                _issue(issues, rel, idx, "MCP_OUTSIDE_ENGINE_RUNTIME")
+            if mod == "SwiftTerm" and target != "FeatureTerminal":
+                _issue(issues, rel, idx, "SWIFTTERM_OUTSIDE_TERMINAL")
+            if mod == "STTextView" and target != "FeatureSourceControl":
+                _issue(issues, rel, idx, "STTEXTVIEW_OUTSIDE_SOURCE_CONTROL")
+            if mod == "Charts" and not rel.startswith(
+                "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/"
+            ):
+                _issue(issues, rel, idx, "CHARTS_OUTSIDE_TELEMETRY")
+            if mod == "WebKit" and not rel.startswith(
+                "Packages/AgenticFactoryKit/Sources/EngineSandbox/BrowserSandbox/"
+            ):
+                _issue(issues, rel, idx, "WEBKIT_OUTSIDE_BROWSER_SANDBOX")
+            if mod == "AppKit" and (
+                rel.startswith("Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/")
+                or rel.startswith("Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/")
+            ):
+                _issue(issues, rel, idx, "APPKIT_IN_FORBIDDEN_SUBMODULE")
+
+            if target == "CommonFoundation" and mod in (
+                {"Domain", "PresentationState", "DesignSystem", "AppComposition", "SwiftUI", "AppKit", "WebKit"}
+                | ENGINE_LAYERS
+                | FEATURE_TARGETS
+            ):
+                _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_FOUNDATION:{mod}")
+            elif target == "Domain" and mod in (
+                {"PresentationState", "DesignSystem", "AppComposition", "SwiftUI", "AppKit", "WebKit"}
+                | ENGINE_LAYERS
+                | FEATURE_TARGETS
+            ):
+                _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_DOMAIN:{mod}")
+            elif target in (ENGINE_LAYERS - {"EngineRuntime"}) and mod in (
+                {"EngineRuntime", "PresentationState", "DesignSystem", "AppComposition", "SwiftUI"}
+                | FEATURE_TARGETS
+            ):
+                _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_ENGINE:{target}:{mod}")
+            elif target == "EngineRuntime" and mod in (
+                {"PresentationState", "DesignSystem", "AppComposition", "SwiftUI", "AppKit", "WebKit"}
+                | FEATURE_TARGETS
+            ):
+                _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_RUNTIME:{mod}")
+            elif target == "PresentationState" and mod in (
+                {"SwiftUI", "AppKit", "WebKit", "DesignSystem", "AppComposition"}
+                | ENGINE_LAYERS
+                | FEATURE_TARGETS
+            ):
+                _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_STATE:{mod}")
+            elif target == "DesignSystem":
+                if mod in ({"PresentationState", "AppComposition"} | ENGINE_LAYERS | FEATURE_TARGETS):
+                    _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_DS:{mod}")
+                if mod == "AppKit" and access in ("package", "public"):
+                    _issue(issues, rel, idx, "LEAKED_APPKIT_IN_DS")
+            elif target in FEATURE_TARGETS:
+                if mod in (ENGINE_LAYERS | {"AppComposition", "MCP"}):
+                    _issue(issues, rel, idx, f"FORBIDDEN_IMPORT_IN_FEATURE:{mod}")
+                if mod in FEATURE_TARGETS and mod != target:
+                    _issue(issues, rel, idx, f"HORIZONTAL_FEATURE_IMPORT:{target}->{mod}")
 
 
 def _check_redundant_ext_access(rel, raw_lines, issues):
@@ -168,24 +211,27 @@ def _check_redundant_ext_access(rel, raw_lines, issues):
             if brace_depth == 1 and re.match(
                 rf"^\s*{in_ext}\s+(?:static\s+)?(?:func|var|let|subscript)\b", code
             ):
-                issues.append(f"[REDUNDANT_{in_ext.upper()}_IN_EXT] {rel}:{idx}")
+                _issue(issues, rel, idx, f"REDUNDANT_{in_ext.upper()}_IN_EXT")
             brace_depth += code.count("{") - code.count("}")
             if brace_depth <= 0:
                 in_ext = None
 
 
-def _audit_swift_file(fpath, area, target, issues):
+def _audit_swift_file(fpath, area, target, issues, near_ceiling):
     rel = os.path.relpath(fpath, ROOT)
     if os.path.basename(fpath).endswith("Module.swift"):
-        issues.append(f"[LEFTOVER_PLACEHOLDER] {rel}")
+        _issue(issues, rel, 1, "LEFTOVER_PLACEHOLDER")
         return False
 
     raw_lines = open(fpath, encoding="utf-8").read().splitlines()
     n = len(raw_lines)
     if n > 500:
-        issues.append(f"[LINE_CEILING >500] {rel}: {n} lines")
+        _issue(issues, rel, n, "LINE_CEILING >500", f"{n} lines")
+    elif n >= 450:
+        near_ceiling.append((n, rel))
+
     if rel == "App/Entry/AppRootView.swift" and n > 60:
-        issues.append(f"[APP_ROOT_VIEW_CEILING >60] {rel}: {n} lines")
+        _issue(issues, rel, n, "APP_ROOT_VIEW_CEILING >60", f"{n} lines")
 
     if area in ("Sources", "Tests"):
         if len(raw_lines) < 4 or not (
@@ -194,45 +240,51 @@ def _audit_swift_file(fpath, area, target, issues):
             and raw_lines[2].startswith("// BOUNDARIES: ")
             and raw_lines[3].startswith("// CONTEXT: ")
         ):
-            issues.append(f"[MISSING_ABOUTME] {rel}")
+            _issue(issues, rel, 1, "MISSING_ABOUTME")
         elif CONTEXT_NOISE_RE.search(raw_lines[3]):
-            issues.append(f"[PROCESS_NOISE_IN_CONTEXT] {rel}: {raw_lines[3].strip()}")
+            _issue(issues, rel, 4, "PROCESS_NOISE_IN_CONTEXT", raw_lines[3].strip())
 
     code_lines = [re.sub(r"//.*", "", ln) for ln in raw_lines]
-    text = "\n".join(code_lines)
+    _check_imports(rel, area, target, code_lines, issues)
 
-    _check_imports(rel, area, target, text, issues)
+    is_symbol_catalog = rel.startswith(
+        "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/AppSymbols"
+    )
 
-    if area == "Sources":
-        if re.search(r"\bBundle\.main\b", text):
-            issues.append(f"[FORBIDDEN_BUNDLE_MAIN] {rel}")
-        if re.search(r"\b(fatalError|print|NSLog)\s*\(", text):
-            issues.append(f"[FORBIDDEN_DEBUG_CALL] {rel}")
-        if target != "AppComposition":
-            for idx, ln in enumerate(code_lines, 1):
-                if PUBLIC_DECL_RE.match(ln):
-                    issues.append(f"[FORBIDDEN_PUBLIC_OUTSIDE_COMPOSITION] {rel}:{idx}")
+    for idx, ln in enumerate(code_lines, 1):
+        if area == "Sources":
+            if re.search(r"\bBundle\.main\b", ln):
+                _issue(issues, rel, idx, "FORBIDDEN_BUNDLE_MAIN")
+            if re.search(r"\b(fatalError|print|NSLog)\s*\(", ln):
+                _issue(issues, rel, idx, "FORBIDDEN_DEBUG_CALL")
+            if target != "AppComposition" and PUBLIC_DECL_RE.match(ln):
+                _issue(issues, rel, idx, "FORBIDDEN_PUBLIC_OUTSIDE_COMPOSITION")
+            if target != "DesignSystem" and RAW_CUSTOM_COLOR_RE.search(ln):
+                _issue(issues, rel, idx, "RAW_COLOR_OUTSIDE_DS")
 
-    if area in ("App", "Sources"):
-        if LEGACY_SWIFTUI_RE.search(text):
-            issues.append(f"[LEGACY_SWIFTUI_API] {rel}")
-        is_symbol_catalog = rel.startswith(
-            "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/AppSymbols"
-        )
-        if not is_symbol_catalog:
-            if re.search(r"\benum\s+Symbols\b", text):
-                issues.append(f"[LOCAL_ENUM_SYMBOLS] {rel}")
-            if RAW_SYMBOL_CALL_RE.search(text):
-                issues.append(f"[RAW_SF_SYMBOL_LITERAL] {rel}")
-        if BORDERED_STYLE_RE.search(text):
-            issues.append(f"[FORBIDDEN_BORDERED_BUTTON_STYLE] {rel}")
-        if target in FEATURE_TARGETS or target == "AppComposition":
-            if RAW_BW_COLOR_RE.search(text):
-                issues.append(f"[RAW_COLOR_BW_IN_UI] {rel}")
+        if area in ("App", "Sources"):
+            if LEGACY_SWIFTUI_RE.search(ln):
+                _issue(issues, rel, idx, "LEGACY_SWIFTUI_API")
+            if LEGACY_MODIFIER_RE.search(ln):
+                _issue(issues, rel, idx, "LEGACY_SWIFTUI_MODIFIER")
+            if LEGACY_CONCURRENCY_RE.search(ln):
+                _issue(issues, rel, idx, "LEGACY_CONCURRENCY_PRIMITIVE")
+            if not is_symbol_catalog:
+                if re.search(r"\benum\s+Symbols\b", ln):
+                    _issue(issues, rel, idx, "LOCAL_ENUM_SYMBOLS")
+                if RAW_SYMBOL_CALL_RE.search(ln):
+                    _issue(issues, rel, idx, "RAW_SF_SYMBOL_LITERAL")
+            if BORDERED_STYLE_RE.search(ln):
+                _issue(issues, rel, idx, "FORBIDDEN_BORDERED_BUTTON_STYLE")
+            if (target in FEATURE_TARGETS or target == "AppComposition") and RAW_BW_COLOR_RE.search(ln):
+                _issue(issues, rel, idx, "RAW_COLOR_BW_IN_UI")
+
+        if area == "Tests" and XCTEST_BAN_RE.search(ln):
+            _issue(issues, rel, idx, "FORBIDDEN_XCTEST_IN_UNIT_TESTS")
 
     for idx, ln in enumerate(raw_lines, 1):
         if ln.strip().startswith("//") and re.search(r"\b(TODO|FIXME|HACK|XXX)\b", ln):
-            issues.append(f"[COMMENT_MARKER] {rel}:{idx}")
+            _issue(issues, rel, idx, "COMMENT_MARKER")
 
     _check_redundant_ext_access(rel, raw_lines, issues)
     return True
@@ -241,23 +293,25 @@ def _audit_swift_file(fpath, area, target, issues):
 def audit_xcstrings():
     """Verify Localizable.xcstrings has 0 empty/temp keys and 100% en+ru parity."""
     issues = []
+    rel_xc = os.path.relpath(XCSTRINGS_PATH, ROOT)
     if not os.path.exists(XCSTRINGS_PATH):
-        return 0, [f"[MISSING_XCSTRINGS] {XCSTRINGS_PATH}"]
+        _issue(issues, rel_xc, 1, "MISSING_XCSTRINGS")
+        return 0, issues
     data = json.load(open(XCSTRINGS_PATH, encoding="utf-8"))
     strings = data.get("strings", {})
     for key, val in strings.items():
         if not key.strip():
-            issues.append("[XCSTRINGS_EMPTY_KEY] ''")
+            _issue(issues, rel_xc, 1, "XCSTRINGS_EMPTY_KEY")
             continue
         if key.startswith("smoke.") or key == "placeholder" or key.startswith("placeholder."):
-            issues.append(f"[XCSTRINGS_TEMP_KEY] {key}")
+            _issue(issues, rel_xc, 1, "XCSTRINGS_TEMP_KEY", key)
         locs = val.get("localizations", {})
         en_val = locs.get("en", {}).get("stringUnit", {}).get("value", "")
         ru_val = locs.get("ru", {}).get("stringUnit", {}).get("value", "")
         if not en_val:
-            issues.append(f"[XCSTRINGS_MISSING_EN] {key}")
+            _issue(issues, rel_xc, 1, "XCSTRINGS_MISSING_EN", key)
         if not ru_val:
-            issues.append(f"[XCSTRINGS_MISSING_RU] {key}")
+            _issue(issues, rel_xc, 1, "XCSTRINGS_MISSING_RU", key)
     return len(strings), issues
 
 
@@ -314,13 +368,51 @@ def run_pmd_cpd(cpd_tokens=100):
             loc_str = " <-> ".join(f"{p}#L{ln}" for ln, p in locs)
             summary.append(f"  - [{lines_cnt}L/{tokens_cnt}tok]{tag} {loc_str}")
             if not whitelisted:
-                issues.append(f"[PMD_CPD_CLONE:{label}:{tokens_cnt}tok] {loc_str}")
+                first_ln, first_rel = locs[0]
+                _issue(issues, first_rel, first_ln, f"PMD_CPD_CLONE:{label}:{tokens_cnt}tok", loc_str)
     return summary, issues
 
 
-def run_audit(targets=None, allow_cutover=False, skip_pmd=False, cpd_tokens=100):
+def _check_cross_target_package_visibility(issues):
+    """Flag top-level 'package' types in Sources/ never referenced outside their declaring target."""
+    target_texts = {}
+    decls = []
+    for t in ALL_SOURCE_TARGETS:
+        tdir = os.path.join(SOURCES_DIR, t)
+        chunks = []
+        for f in sorted(glob.glob(os.path.join(tdir, "**/*.swift"), recursive=True)):
+            rel = os.path.relpath(f, ROOT)
+            lines = [re.sub(r"//.*", "", ln) for ln in open(f, encoding="utf-8").read().splitlines()]
+            chunks.append("\n".join(lines))
+            for idx, ln in enumerate(lines, 1):
+                m = PACKAGE_TYPE_DECL_RE.match(ln)
+                if m:
+                    decls.append((t, rel, idx, m.group(1)))
+        target_texts[t] = "\n".join(chunks)
+
+    external_chunks = []
+    for f in sorted(
+        glob.glob(os.path.join(APP_DIR, "**/*.swift"), recursive=True)
+        + glob.glob(os.path.join(TESTS_DIR, "**/*.swift"), recursive=True)
+    ):
+        external_chunks.append(
+            "\n".join(re.sub(r"//.*", "", ln) for ln in open(f, encoding="utf-8").read().splitlines())
+        )
+    app_and_tests_text = "\n".join(external_chunks)
+
+    for decl_target, rel, idx, type_name in decls:
+        pat = re.compile(rf"\b{re.escape(type_name)}\b")
+        if pat.search(app_and_tests_text):
+            continue
+        if any(pat.search(txt) for t, txt in target_texts.items() if t != decl_target):
+            continue
+        _issue(issues, rel, idx, "REDUNDANT_PACKAGE_VISIBILITY", f"{type_name} only used inside {decl_target}")
+
+
+def run_audit(targets=None, allow_cutover=False, skip_pmd=False, cpd_tokens=100, xcode_format=False):
     """Run full or targeted architectural audit. Returns (exit_code, report_lines)."""
     issues = []
+    near_ceiling = []
     checked = 0
     full_mode = not targets
 
@@ -336,20 +428,23 @@ def run_audit(targets=None, allow_cutover=False, skip_pmd=False, cpd_tokens=100)
 
     if scan_app and os.path.isdir(APP_DIR):
         for f in sorted(glob.glob(os.path.join(APP_DIR, "**/*.swift"), recursive=True)):
-            if _audit_swift_file(f, "App", "App", issues):
+            if _audit_swift_file(f, "App", "App", issues, near_ceiling):
                 checked += 1
 
     for t in src_targets:
         tdir = os.path.join(SOURCES_DIR, t)
         for f in sorted(glob.glob(os.path.join(tdir, "**/*.swift"), recursive=True)):
-            if _audit_swift_file(f, "Sources", t, issues):
+            if _audit_swift_file(f, "Sources", t, issues, near_ceiling):
                 checked += 1
 
     for t in test_targets:
         tdir = os.path.join(TESTS_DIR, t)
         for f in sorted(glob.glob(os.path.join(tdir, "**/*.swift"), recursive=True)):
-            if _audit_swift_file(f, "Tests", t, issues):
+            if _audit_swift_file(f, "Tests", t, issues, near_ceiling):
                 checked += 1
+
+    if full_mode:
+        _check_cross_target_package_visibility(issues)
 
     xc_count = None
     if full_mode or (targets and "DesignSystem" in targets):
@@ -361,12 +456,16 @@ def run_audit(targets=None, allow_cutover=False, skip_pmd=False, cpd_tokens=100)
         for ln in st.splitlines():
             path = ln[3:]
             if path.startswith(PROTECTED_PREFIXES):
-                issues.append(f"[PROTECTED_PATH_MODIFIED] {ln}")
+                _issue(issues, path, 1, "PROTECTED_PATH_MODIFIED", ln)
 
     cpd_summary = []
     if not skip_pmd:
         cpd_summary, cpd_issues = run_pmd_cpd(cpd_tokens=cpd_tokens)
         issues.extend(cpd_issues)
+
+    if xcode_format:
+        out = [f"{os.path.join(ROOT, r)}:{ln}: error: {msg}" for r, ln, _, msg in issues]
+        return (1 if issues else 0), out
 
     scope_desc = (
         f"App + {len(src_targets)} Sources + {len(test_targets)} Tests"
@@ -374,13 +473,19 @@ def run_audit(targets=None, allow_cutover=False, skip_pmd=False, cpd_tokens=100)
         else ", ".join(targets)
     )
     lines = [f"Audited {checked} Swift files ({scope_desc})."]
+    if near_ceiling:
+        near_ceiling.sort(reverse=True)
+        lines.append(
+            f"Near-ceiling files (450..500L): {len(near_ceiling)} "
+            f"(top: {', '.join(f'{os.path.basename(p)}={c}L' for c, p in near_ceiling[:5])})"
+        )
     if xc_count is not None:
         lines.append(f"Localizable.xcstrings: {xc_count} keys checked (en/ru parity).")
     lines.extend(cpd_summary)
     if issues:
         lines.append(f"FOUND {len(issues)} ISSUES:")
-        for iss in issues:
-            lines.append(f"  - {iss}")
+        for _, _, _, msg in issues:
+            lines.append(f"  - {msg}")
         return 1, lines
     lines.append("STATIC AUDIT PASSED: 0 issues!")
     return 0, lines

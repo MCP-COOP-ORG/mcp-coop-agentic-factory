@@ -246,10 +246,14 @@ private extension DecisionsWireCodec {
         rawLegend: Any?,
         requestedPayload: LLMDecisionQuestionPayload?
     ) -> [String] {
-        if let arrayLegend = rawLegend as? [String] { return arrayLegend }
+        if let arrayLegend = rawLegend as? [String] {
+            return arrayLegend
+        }
         if let rawArray = rawLegend as? [Any] {
             let converted = rawArray.compactMap { $0 as? String }
-            if !converted.isEmpty { return converted }
+            if !converted.isEmpty {
+                return converted
+            }
         }
         if let dictLegend = rawLegend as? [String: Any] {
             return dictLegend
@@ -259,19 +263,25 @@ private extension DecisionsWireCodec {
                 .sorted { $0.index != $1.index ? $0.index < $1.index : $0.rawKey < $1.rawKey }
                 .map(\.label)
         }
-        if case let .score(_, criteria)? = requestedPayload { return criteria }
+        if case let .score(_, criteria)? = requestedPayload {
+            return criteria
+        }
         return []
     }
 
     static func parseProbabilitiesMap(_ rawValue: Any?) -> [String: Double] {
         if let dict = rawValue as? [String: Any] {
             return dict.reduce(into: [:]) { acc, entry in
-                if let numeric = doubleValue(entry.value) { acc[entry.key] = clampUnitInterval(numeric) }
+                if let numeric = doubleValue(entry.value) {
+                    acc[entry.key] = clampUnitInterval(numeric)
+                }
             }
         }
         if let array = rawValue as? [Any] {
             return array.enumerated().reduce(into: [:]) { acc, item in
-                if let numeric = doubleValue(item.element) { acc[String(item.offset)] = clampUnitInterval(numeric) }
+                if let numeric = doubleValue(item.element) {
+                    acc[String(item.offset)] = clampUnitInterval(numeric)
+                }
             }
         }
         return [:]
@@ -300,8 +310,12 @@ private extension DecisionsWireCodec {
             let doubleVal = number.doubleValue
             return doubleVal.isFinite ? doubleVal : nil
         }
-        if let doubleVal = value as? Double { return doubleVal.isFinite ? doubleVal : nil }
-        if let intVal = value as? Int { return Double(intVal) }
+        if let doubleVal = value as? Double {
+            return doubleVal.isFinite ? doubleVal : nil
+        }
+        if let intVal = value as? Int {
+            return Double(intVal)
+        }
         if let str = value as? String,
            let parsed = Double(str.trimmingCharacters(in: .whitespacesAndNewlines)),
            parsed.isFinite {

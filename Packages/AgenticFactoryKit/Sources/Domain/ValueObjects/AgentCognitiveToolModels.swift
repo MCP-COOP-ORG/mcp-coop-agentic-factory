@@ -10,15 +10,17 @@ package enum AgentCognitiveToolKind: String, Codable, Sendable, Equatable, Hasha
     case consultDecision = "consult_decision"
     case delegateExecution = "delegate_execution"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Целевой когнитивный модуль, в который передаётся управление.
     package var targetModule: AgentModelModuleKind {
         switch self {
         case .consultDecision:
-            return .decision
+            .decision
         case .delegateExecution:
-            return .execution
+            .execution
         }
     }
 }

@@ -12,8 +12,8 @@ import Testing
 @MainActor
 @Suite("TelemetryChartThemeMapper")
 struct TelemetryChartThemeMapperTests {
-    @Test("Maps ring health thresholds and module tones deterministically")
-    func ringHealthThresholdsAndModuleTones() {
+    @Test
+    func `Maps ring health thresholds and module tones deterministically`() {
         #expect(TelemetryRingHealthState.from(remainingRatio: 0.75) == .healthy)
         #expect(TelemetryRingHealthState.from(remainingRatio: 0.30) == .warning)
         #expect(TelemetryRingHealthState.from(remainingRatio: 0.15) == .warning)
@@ -29,8 +29,8 @@ struct TelemetryChartThemeMapperTests {
         #expect(TelemetryChartThemeMapper.moduleTone(for: .execution) == .teal)
     }
 
-    @Test("Produces deterministic series colors from ThemePalette and honest N/A cost formatting")
-    func seriesColorsAndCostFormatting() {
+    @Test
+    func `Produces deterministic series colors from ThemePalette and honest N/A cost formatting`() {
         let theme = ThemePalette.warmGraphite
         let maColor = TelemetryChartThemeMapper.seriesColor(for: .agent(.mainAgent), in: theme)
         #expect(maColor == theme.accentPrimary)
@@ -51,13 +51,13 @@ struct TelemetryChartThemeMapperTests {
                 seriesKey: "openrouter::google/gemini-3.1-flash-lite",
                 seriesKind: .model(modelKey: "openrouter::google/gemini-3.1-flash-lite", providerKind: "OpenRouter"),
                 displayName: "Gemini 3.1 Flash-Lite",
-                totalTokens: 2_000
+                totalTokens: 2000
             ),
             TelemetryLegendItem(
                 seriesKey: "openrouter::google/gemini-3.5-flash-lite",
                 seriesKind: .model(modelKey: "openrouter::google/gemini-3.5-flash-lite", providerKind: "OpenRouter"),
                 displayName: "Gemini 3.5 Flash-Lite",
-                totalTokens: 1_500
+                totalTokens: 1500
             )
         ]
         let colorMap = TelemetryChartThemeMapper.seriesColorMap(for: legend, in: theme)

@@ -4,9 +4,9 @@
 // CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
 package import Foundation
 internal import MCP
+import EngineSandbox
 import Synchronization
 
 /// Доменные ошибки выполнения операций пула MCP-сессий без утечки типов SDK `MCP`.
@@ -18,11 +18,11 @@ package enum MCPSessionPoolError: Error, LocalizedError, Sendable, Equatable {
     package var errorDescription: String? {
         switch self {
         case let .serverNotConnected(serverID):
-            return "\(MCPSessionPoolTokens.notConnectedPrefix)\(serverID)\(MCPSessionPoolTokens.notConnectedSuffix)"
+            "\(MCPSessionPoolTokens.notConnectedPrefix)\(serverID)\(MCPSessionPoolTokens.notConnectedSuffix)"
         case let .emptyResourceResponse(uri):
-            return "\(MCPSessionPoolTokens.emptyResourcePrefix)\(uri)\(MCPSessionPoolTokens.emptyResourceSuffix)"
+            "\(MCPSessionPoolTokens.emptyResourcePrefix)\(uri)\(MCPSessionPoolTokens.emptyResourceSuffix)"
         case let .operationTimedOut(message):
-            return message
+            message
         }
     }
 }
@@ -237,7 +237,7 @@ package actor MCPSessionPool: MCPSessionPooling {
             ) {
                 _ = try await client.connect(transport: transport)
                 let (listedTools, _) = try await client.listTools()
-                let (listedResources, _) = (try? await client.listResources()) ?? ([], nil)
+                let (listedResources, _) = await (try? client.listResources()) ?? ([], nil)
                 return (listedTools, listedResources)
             }
 
@@ -359,7 +359,10 @@ package actor MCPSessionPool: MCPSessionPooling {
                     "\(MCPSessionPoolTokens.imagePlaceholderPrefix)\(mimeType)\(MCPSessionPoolTokens.imageBase64CharsInfix)\(data.count)\(MCPSessionPoolTokens.imagePlaceholderSuffix)"
                 )
             case let .audio(_, mimeType, _, _):
-                textBlocks.append("\(MCPSessionPoolTokens.audioPlaceholderPrefix)\(mimeType)\(MCPSessionPoolTokens.bracketClose)")
+                textBlocks
+                    .append(
+                        "\(MCPSessionPoolTokens.audioPlaceholderPrefix)\(mimeType)\(MCPSessionPoolTokens.bracketClose)"
+                    )
             case let .resource(resource, _, _):
                 textBlocks.append(
                     resource.text
@@ -407,7 +410,8 @@ package actor MCPSessionPool: MCPSessionPooling {
         let parsedURL = URL(string: uri)
         let lastComponent = parsedURL?.lastPathComponent
         let hostComponent = parsedURL?.host
-        let suggestedName: String = if let lastComponent, !lastComponent.isEmpty, lastComponent != SandboxTokens.pathSeparator {
+        let suggestedName: String = if let lastComponent, !lastComponent.isEmpty,
+                                       lastComponent != SandboxTokens.pathSeparator {
             lastComponent
         } else if let hostComponent, !hostComponent.isEmpty {
             hostComponent

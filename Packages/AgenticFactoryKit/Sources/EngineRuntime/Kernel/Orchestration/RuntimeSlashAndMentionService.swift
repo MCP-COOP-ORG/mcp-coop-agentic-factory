@@ -33,7 +33,8 @@ package struct RuntimeLearnPersistOutcome: Sendable, Equatable {
     }
 }
 
-/// Результат резолвинга `@`-меншенов, прогрева `ToolOutputReadCacheStore` и сборки пользовательского дополнения контекста.
+/// Результат резолвинга `@`-меншенов, прогрева `ToolOutputReadCacheStore` и сборки пользовательского дополнения
+/// контекста.
 package struct RuntimeMentionPreparationResult: Sendable, Equatable {
     package let resolutionOutcome: AtMentionResolutionOutcome
     package let combinedContextSupplement: String
@@ -188,7 +189,8 @@ package struct RuntimeSlashAndMentionService: Sendable {
         return resolvedMode
     }
 
-    /// Исполняет сервисное сжатие `/compact` через `SessionContextCompacting`, фиксируя `.contextCompacted` в `AgentKernel`.
+    /// Исполняет сервисное сжатие `/compact` через `SessionContextCompacting`, фиксируя `.contextCompacted` в
+    /// `AgentKernel`.
     package func executeCompaction(
         sessionID: UUID,
         actorTag: AgentActorTag = .mainAgent,
@@ -198,7 +200,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         rateLimitMode: AgentAPIRateLimitMode = .unlimited,
         kernel: AgentKernel
     ) async -> RuntimeCompactionOutcome {
-        var activeMessages = (try? await kernel.catalogService.loadActiveLLMConversationMessages(
+        var activeMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
             sessionID: sessionID,
             actorTag: actorTag,
             artifactStore: kernel.artifactStore
@@ -270,7 +272,8 @@ package struct RuntimeSlashAndMentionService: Sendable {
         }
     }
 
-    /// Сохраняет утверждённое пользователем предложение `/learn` на диске через `HarnessLearningWriting` и пересканирует каталог.
+    /// Сохраняет утверждённое пользователем предложение `/learn` на диске через `HarnessLearningWriting` и
+    /// пересканирует каталог.
     package func persistLearnProposal(
         _ proposal: HarnessLearnProposal,
         targetScope: HarnessScope,
@@ -303,12 +306,13 @@ package struct RuntimeSlashAndMentionService: Sendable {
         atMentionCatalogService.buildCatalogSnapshot(input: input)
     }
 
-    /// Резолвит паспорта `@`-меншенов, прогревает `ToolOutputReadCacheStore` по `SHA-256` и объединяет контекст с артефактами.
+    /// Резолвит паспорта `@`-меншенов, прогревает `ToolOutputReadCacheStore` по `SHA-256` и объединяет контекст с
+    /// артефактами.
     package func resolveMentionsAndWarmReadCache(
         request: AtMentionResolutionRequest,
         readCacheStore: ToolOutputReadCacheStore,
         attachments: [AgentArtifactItem] = [],
-        artifactStore: (any SessionArtifactStoring)? = nil
+        artifactStore: any SessionArtifactStoring? = nil
     ) async -> RuntimeMentionPreparationResult {
         let outcome = await atMentionResolver.resolve(request)
         if let sessionID = request.sessionID {
@@ -326,13 +330,12 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
         let artifactSupplement = artifactStore?.buildPromptContextSupplement(for: attachments) ?? ""
         let mentionXML = outcome.renderedMentionedContextXML ?? ""
-        let combined: String
-        if !mentionXML.isEmpty, !artifactSupplement.isEmpty {
-            combined = "\(Tokens.newline)\(mentionXML)\(artifactSupplement)"
+        let combined: String = if !mentionXML.isEmpty, !artifactSupplement.isEmpty {
+            "\(Tokens.newline)\(mentionXML)\(artifactSupplement)"
         } else if !mentionXML.isEmpty {
-            combined = "\(Tokens.newline)\(mentionXML)"
+            "\(Tokens.newline)\(mentionXML)"
         } else {
-            combined = artifactSupplement
+            artifactSupplement
         }
 
         return RuntimeMentionPreparationResult(

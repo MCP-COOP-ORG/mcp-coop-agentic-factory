@@ -205,7 +205,8 @@ struct ChatInteractiveOverlayView: View {
                 leadingSymbol: AppSymbols.wandAndStars,
                 variant: .primary,
                 size: .compact,
-                accessibilityID: AppAccessibilityIDs.Chat.planProceedButton(chatSession.pendingPlanConfirmationMessageID ?? UUID())
+                accessibilityID: AppAccessibilityIDs.Chat
+                    .planProceedButton(chatSession.pendingPlanConfirmationMessageID ?? UUID())
             ) {
                 let prompt = AppStrings.Chat.planProceedPrompt(manager: languageManager)
                 Task {
@@ -217,32 +218,32 @@ struct ChatInteractiveOverlayView: View {
 
     private var badgeText: String {
         switch kind {
-        case .grill: return Tokens.grillBadge
-        case .learn: return Tokens.learnBadge
-        case .planProceed: return Tokens.planBadge
+        case .grill: Tokens.grillBadge
+        case .learn: Tokens.learnBadge
+        case .planProceed: Tokens.planBadge
         }
     }
 
     private var badgeTone: DSTone {
         switch kind {
-        case .grill: return .accent
-        case .learn: return .teal
-        case .planProceed: return .violet
+        case .grill: .accent
+        case .learn: .teal
+        case .planProceed: .violet
         }
     }
 
     private var headerTitle: String {
         switch kind {
         case .grill:
-            return AppStrings.Chat.grillHeader(manager: languageManager)
+            AppStrings.Chat.grillHeader(manager: languageManager)
         case let .learn(proposal):
-            return AppStrings.Chat.learnBannerTitle(
+            AppStrings.Chat.learnBannerTitle(
                 kind: proposal.kind,
                 slug: proposal.suggestedSlug,
                 manager: languageManager
             )
         case .planProceed:
-            return AppStrings.Chat.planProceedButton(manager: languageManager)
+            AppStrings.Chat.planProceedButton(manager: languageManager)
         }
     }
 }

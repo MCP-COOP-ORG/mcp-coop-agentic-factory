@@ -102,11 +102,13 @@ enum BrowserToolExecutionHelper {
         return appendHostFacts(detail, hostFacts: hostFacts)
     }
 
-    static func parseHorizonMode(from args: [String: Any]) throws(AgentToolValidationError) -> BrowserNetworkHorizonMode? {
+    static func parseHorizonMode(from args: [String: Any]) throws(AgentToolValidationError)
+        -> BrowserNetworkHorizonMode? {
         guard let rawMode = AgentToolArgumentDecoder.optionalString(AgentToolTokens.horizonModeParam, in: args)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased() else {
-            if let explicitPort = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.localPreviewPortParam, in: args) {
+            if let explicitPort = AgentToolArgumentDecoder
+                .optionalInt(AgentToolTokens.localPreviewPortParam, in: args) {
                 return try makeLocalPreviewMode(rawPort: explicitPort)
             }
             return nil
@@ -115,7 +117,8 @@ enum BrowserToolExecutionHelper {
             return .externalWeb
         }
         if rawMode == BrowserToolTokens.localDevPreviewModePrefix {
-            guard let rawPort = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.localPreviewPortParam, in: args) else {
+            guard let rawPort = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.localPreviewPortParam, in: args)
+            else {
                 throw AgentToolValidationError(
                     "\(BrowserToolTokens.missingLocalPortPrefix)\(AgentToolTokens.localPreviewPortParam)"
                         + "\(BrowserToolTokens.missingLocalPortInfix)\(AgentToolTokens.horizonModeParam)"
@@ -150,7 +153,8 @@ enum BrowserToolExecutionHelper {
             )
             let summary = try await operation(session)
             registry.notifyHostFactsChanged(sessionID: context.sessionID, session: session)
-            if checksPendingHandoff, let handoff = session.hostFacts.pendingHandoff, !session.isInteractiveTakeoverEnabled {
+            if checksPendingHandoff, let handoff = session.hostFacts.pendingHandoff,
+               !session.isInteractiveTakeoverEnabled {
                 registry.notifyHandoffTriggered(sessionID: context.sessionID, state: handoff, session: session)
                 return AgentToolResult(
                     toolCallID: callID,
@@ -174,7 +178,7 @@ enum BrowserToolExecutionHelper {
                 content: appendHostFacts(validationError.message, hostFacts: facts),
                 isError: true
             )
-        } catch BrowserSandboxError.humanHandoffRequired(let state) {
+        } catch let BrowserSandboxError.humanHandoffRequired(state) {
             let session = registry.session(for: context.sessionID)
             let facts = session?.hostFacts ?? BrowserHostFactsSnapshot(pendingHandoff: state)
             if let session {
@@ -201,8 +205,9 @@ enum BrowserToolExecutionHelper {
         }
     }
 
-    private static func makeLocalPreviewMode(rawPort: Int) throws(AgentToolValidationError) -> BrowserNetworkHorizonMode {
-        guard (BrowserToolTokens.minPort...BrowserToolTokens.maxPort).contains(rawPort) else {
+    private static func makeLocalPreviewMode(rawPort: Int) throws(AgentToolValidationError)
+        -> BrowserNetworkHorizonMode {
+        guard (BrowserToolTokens.minPort ... BrowserToolTokens.maxPort).contains(rawPort) else {
             throw AgentToolValidationError(
                 "\(BrowserToolTokens.missingLocalPortPrefix)\(AgentToolTokens.localPreviewPortParam)"
                     + "\(BrowserToolTokens.invalidPortRangeInfix)\(BrowserToolTokens.maxPort)."

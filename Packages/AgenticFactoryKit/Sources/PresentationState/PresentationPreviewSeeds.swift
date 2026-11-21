@@ -130,7 +130,7 @@ package enum PresentationPreviewSeeds {
             name: PreviewPathTokens.secondaryProjectName,
             rootDirectoryURL: URL(fileURLWithPath: PreviewPathTokens.secondaryProjectPath, isDirectory: true),
             isTrusted: false,
-            updatedAt: referenceTimestamp.addingTimeInterval(-3_600)
+            updatedAt: referenceTimestamp.addingTimeInterval(-3600)
         )
     ]
 
@@ -158,7 +158,7 @@ package enum PresentationPreviewSeeds {
         AgentSessionManifest(
             sessionID: projectSessionID,
             title: PreviewPathTokens.projectSessionTitle,
-            createdAt: referenceTimestamp.addingTimeInterval(-1_800),
+            createdAt: referenceTimestamp.addingTimeInterval(-1800),
             updatedAt: referenceTimestamp,
             authority: makeProjectAuthority(sessionID: projectSessionID, project: sampleProjects[0]),
             projectID: primaryProjectID,
@@ -174,8 +174,8 @@ package enum PresentationPreviewSeeds {
         AgentSessionManifest(
             sessionID: archivedSessionID,
             title: PreviewPathTokens.archivedSessionTitle,
-            createdAt: referenceTimestamp.addingTimeInterval(-86_400),
-            updatedAt: referenceTimestamp.addingTimeInterval(-43_200),
+            createdAt: referenceTimestamp.addingTimeInterval(-86400),
+            updatedAt: referenceTimestamp.addingTimeInterval(-43200),
             authority: makeScratchAuthority(sessionID: archivedSessionID),
             isArchived: true
         )
@@ -195,7 +195,7 @@ package enum PresentationPreviewSeeds {
             role: .agent,
             text: PreviewPathTokens.agentReplySample,
             timestamp: referenceTimestamp.addingTimeInterval(-60),
-            totalWorkedDurationMilliseconds: 1_420
+            totalWorkedDurationMilliseconds: 1420
         )
     ]
 
@@ -215,7 +215,7 @@ package enum PresentationPreviewSeeds {
             payload: .agentResponseEmitted(
                 responsePreview: PreviewPathTokens.agentReplySample,
                 blobReference: nil,
-                totalDurationMilliseconds: 1_420
+                totalDurationMilliseconds: 1420
             )
         )
     ]

@@ -3,14 +3,14 @@
 // BOUNDARIES: Запрещено обращаться к UI-бандлам, AppStrings, локализации и устаревшему XCTest.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
+import CommonFoundation
 import Foundation
 import Testing
-import CommonFoundation
 
 @Suite("SHA256Digest Verification & Determinism")
 struct SHA256DigestTests {
-    @Test("Совпадает с каноническими эталонными векторами SHA-256")
-    func canonicalVectors() {
+    @Test
+    func `Совпадает с каноническими эталонными векторами SHA-256`() {
         let emptyHex = SHA256Digest.hex(for: "")
         #expect(emptyHex == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
 
@@ -18,8 +18,8 @@ struct SHA256DigestTests {
         #expect(abcHex == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
 
-    @Test("Обеспечивает консистентность между перегрузками String, Data и [UInt8]")
-    func overloadsConsistency() {
+    @Test
+    func `Обеспечивает консистентность между перегрузками String, Data и [UInt8]`() {
         let text = "AgenticFactoryKit 2026 Core"
         let data = Data(text.utf8)
         let bytes = Array(data)
@@ -33,8 +33,8 @@ struct SHA256DigestTests {
         #expect(stringHex.count == SHA256DigestTokens.fullDigestLength)
     }
 
-    @Test("Генерирует префиксы shortHex с корректным усечением и защитой границ")
-    func shortHexPrefixAndLengths() {
+    @Test
+    func `Генерирует префиксы shortHex с корректным усечением и защитой границ`() {
         let text = "sample_test_string"
         let fullHex = SHA256Digest.hex(for: text)
 
@@ -56,19 +56,22 @@ struct SHA256DigestTests {
         #expect(dataShort == defaultShort)
     }
 
-    @Test("Верифицирует дайджесты без учёта регистра символов")
-    func verifyCaseInsensitive() {
+    @Test
+    func `Верифицирует дайджесты без учёта регистра символов`() {
         let data = Data("test_payload".utf8)
         let lowerHex = SHA256Digest.hex(for: data)
         let upperHex = lowerHex.uppercased()
 
         #expect(SHA256Digest.verify(data: data, expectedHex: lowerHex))
         #expect(SHA256Digest.verify(data: data, expectedHex: upperHex))
-        #expect(!SHA256Digest.verify(data: data, expectedHex: "0000000000000000000000000000000000000000000000000000000000000000"))
+        #expect(!SHA256Digest.verify(
+            data: data,
+            expectedHex: "0000000000000000000000000000000000000000000000000000000000000000"
+        ))
     }
 
-    @Test("Хеширует и верифицирует содержимое файла по URL")
-    func fileHashingAndVerification() throws {
+    @Test
+    func `Хеширует и верифицирует содержимое файла по URL`() throws {
         let tempDir = FileManager.default.temporaryDirectory
         let fileURL = tempDir.appendingPathComponent("sha256_test_\(UUID().uuidString).txt")
         let content = "File content to hash for verification."
@@ -89,8 +92,8 @@ struct SHA256DigestTests {
 
 @Suite("MetricFormatters Boundary & Pure Formatting")
 struct MetricFormattersTests {
-    @Test("Форматирует размер в байтах в человекочитаемые единицы B, KB, MB, GB")
-    func formatByteCount() {
+    @Test
+    func `Форматирует размер в байтах в человекочитаемые единицы B, KB, MB, GB`() {
         #expect(MetricFormatters.formatByteCount(0) == "0 B")
         #expect(MetricFormatters.formatByteCount(512) == "512 B")
         #expect(MetricFormatters.formatByteCount(1024) == "1.0 KB")
@@ -100,20 +103,20 @@ struct MetricFormattersTests {
         #expect(MetricFormatters.formatByteCount(-100) == "0 B")
     }
 
-    @Test("Форматирует число токенов в компактный вид (K, M)")
-    func formatCompactTokens() {
+    @Test
+    func `Форматирует число токенов в компактный вид (K, M)`() {
         #expect(MetricFormatters.formatCompactTokens(0) == "0")
         #expect(MetricFormatters.formatCompactTokens(420) == "420")
         #expect(MetricFormatters.formatCompactTokens(999) == "999")
         #expect(MetricFormatters.formatCompactTokens(1000) == "1.0K")
         #expect(MetricFormatters.formatCompactTokens(1450) == "1.5K")
-        #expect(MetricFormatters.formatCompactTokens(24_000) == "24.0K")
+        #expect(MetricFormatters.formatCompactTokens(24000) == "24.0K")
         #expect(MetricFormatters.formatCompactTokens(1_200_000) == "1.2M")
         #expect(MetricFormatters.formatCompactTokens(-10) == "0")
     }
 
-    @Test("Форматирует кэшированные токены с процентом попадания")
-    func formatCachedTokens() {
+    @Test
+    func `Форматирует кэшированные токены с процентом попадания`() {
         #expect(MetricFormatters.formatCachedTokens(cached: 0, totalInput: 0) == "0 (0%)")
         #expect(MetricFormatters.formatCachedTokens(cached: 760, totalInput: 1000) == "760 (76%)")
         #expect(MetricFormatters.formatCachedTokens(cached: 1500, totalInput: 2000) == "1.5K (75%)")
@@ -121,8 +124,8 @@ struct MetricFormattersTests {
         #expect(MetricFormatters.formatCachedTokens(cached: -10, totalInput: -20) == "0 (0%)")
     }
 
-    @Test("Форматирует длительность в миллисекундах и секундах")
-    func formatDuration() {
+    @Test
+    func `Форматирует длительность в миллисекундах и секундах`() {
         #expect(MetricFormatters.formatDuration(milliseconds: 0) == "0s")
         #expect(MetricFormatters.formatDuration(milliseconds: 420) == "420ms")
         #expect(MetricFormatters.formatDuration(milliseconds: 999) == "999ms")
@@ -131,17 +134,17 @@ struct MetricFormattersTests {
         #expect(MetricFormatters.formatDuration(milliseconds: -50) == "0s")
     }
 
-    @Test("Форматирует скорость генерации токенов в секунду")
-    func formatTokensPerSecond() {
+    @Test
+    func `Форматирует скорость генерации токенов в секунду`() {
         #expect(MetricFormatters.formatTokensPerSecond(outputTokens: 0, durationMilliseconds: 1000) == "0 tok/s")
         #expect(MetricFormatters.formatTokensPerSecond(outputTokens: 100, durationMilliseconds: 0) == "0 tok/s")
         #expect(MetricFormatters.formatTokensPerSecond(outputTokens: 100, durationMilliseconds: 2000) == "50.0 tok/s")
         #expect(MetricFormatters.formatTokensPerSecond(outputTokens: 75, durationMilliseconds: 1500) == "50.0 tok/s")
     }
 
-    @Test("Выполняет взаимно-однозначный round-trip для дат в формате ISO-8601")
-    func iso8601DateRoundTrip() throws {
-        let originalDate = Date(timeIntervalSince1970: 1700000000)
+    @Test
+    func `Выполняет взаимно-однозначный round-trip для дат в формате ISO-8601`() throws {
+        let originalDate = Date(timeIntervalSince1970: 1_700_000_000)
         let formattedString = MetricFormatters.formatISO8601Date(originalDate)
         let parsedDate = try #require(MetricFormatters.parseISO8601Date(formattedString))
         #expect(abs(parsedDate.timeIntervalSince(originalDate)) < 1.0)

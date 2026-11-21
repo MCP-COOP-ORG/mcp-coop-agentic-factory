@@ -40,60 +40,74 @@ package struct ProjectsActionPort {
     package var pickAndAddProject: @MainActor () async throws -> ProjectResourceConfig?
     package var addProjectAtURL: @MainActor (URL) async throws -> ProjectResourceConfig
     package var removeProject: @MainActor (UUID) async throws -> Void
-    package var setProjectTrusted: @MainActor (_ projectID: UUID, _ isTrusted: Bool) async throws -> ProjectResourceConfig
+    package var setProjectTrusted: @MainActor (_ projectID: UUID, _ isTrusted: Bool) async throws
+        -> ProjectResourceConfig
     package var createProjectSession: @MainActor (_ projectID: UUID) async throws -> AgentSessionManifest
     package var createScratchSession: @MainActor () async throws -> AgentSessionManifest
     package var renameSession: @MainActor (_ sessionID: UUID, _ newTitle: String) async throws -> AgentSessionManifest
     package var setSessionPinned: @MainActor (_ sessionID: UUID, _ isPinned: Bool) async throws -> AgentSessionManifest
-    package var setSessionArchived: @MainActor (_ sessionID: UUID, _ isArchived: Bool) async throws -> AgentSessionManifest
+    package var setSessionArchived: @MainActor (_ sessionID: UUID, _ isArchived: Bool) async throws
+        -> AgentSessionManifest
     package var markSessionRead: @MainActor (_ sessionID: UUID, _ isUnread: Bool) async throws -> AgentSessionManifest
     package var deleteSession: @MainActor (_ sessionID: UUID) async throws -> Void
     package var isSessionEmpty: @MainActor (_ sessionID: UUID) async -> Bool
-    package var promoteScratchToProject: @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws -> AgentSessionManifest
+    package var promoteScratchToProject: @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws
+        -> AgentSessionManifest
     package var revealProjectInFinder: @MainActor (_ rootDirectoryPath: String) -> Void
     package var copyToPasteboard: @MainActor (_ text: String) -> Void
-    package var addProjectAllowedDomain: @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig
-    package var removeProjectAllowedDomain: @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig
+    package var addProjectAllowedDomain: @MainActor (_ projectID: UUID, _ domain: String) async throws
+        -> ProjectResourceConfig
+    package var removeProjectAllowedDomain: @MainActor (_ projectID: UUID, _ domain: String) async throws
+        -> ProjectResourceConfig
 
     package init(
         loadCatalog: @escaping @MainActor () async throws -> ProjectsCatalogSnapshot = { .empty },
         pickAndAddProject: @escaping @MainActor () async throws -> ProjectResourceConfig? = { nil },
-        addProjectAtURL: @escaping @MainActor (URL) async throws -> ProjectResourceConfig = { ProjectResourceConfig(rootDirectoryURL: $0) },
+        addProjectAtURL: @escaping @MainActor (URL) async throws
+            -> ProjectResourceConfig = { ProjectResourceConfig(rootDirectoryURL: $0) },
         removeProject: @escaping @MainActor (UUID) async throws -> Void = { _ in },
-        setProjectTrusted: @escaping @MainActor (_ projectID: UUID, _ isTrusted: Bool) async throws -> ProjectResourceConfig = {
-            Self.makeStubProject(id: $0, isTrusted: $1)
-        },
+        setProjectTrusted: @escaping @MainActor (_ projectID: UUID, _ isTrusted: Bool) async throws
+            -> ProjectResourceConfig = {
+                Self.makeStubProject(id: $0, isTrusted: $1)
+            },
         createProjectSession: @escaping @MainActor (_ projectID: UUID) async throws -> AgentSessionManifest = {
             Self.makeStubProjectSession(sessionID: UUID(), projectID: $0)
         },
         createScratchSession: @escaping @MainActor () async throws -> AgentSessionManifest = {
             Self.makeStubScratchSession(sessionID: UUID())
         },
-        renameSession: @escaping @MainActor (_ sessionID: UUID, _ newTitle: String) async throws -> AgentSessionManifest = {
-            Self.makeStubScratchSession(sessionID: $0, title: $1, isCustomTitle: true)
-        },
-        setSessionPinned: @escaping @MainActor (_ sessionID: UUID, _ isPinned: Bool) async throws -> AgentSessionManifest = {
-            Self.makeStubScratchSession(sessionID: $0, isPinned: $1)
-        },
-        setSessionArchived: @escaping @MainActor (_ sessionID: UUID, _ isArchived: Bool) async throws -> AgentSessionManifest = {
-            Self.makeStubScratchSession(sessionID: $0, isArchived: $1)
-        },
-        markSessionRead: @escaping @MainActor (_ sessionID: UUID, _ isUnread: Bool) async throws -> AgentSessionManifest = {
-            Self.makeStubScratchSession(sessionID: $0, isUnread: $1)
-        },
+        renameSession: @escaping @MainActor (_ sessionID: UUID, _ newTitle: String) async throws
+            -> AgentSessionManifest = {
+                Self.makeStubScratchSession(sessionID: $0, title: $1, isCustomTitle: true)
+            },
+        setSessionPinned: @escaping @MainActor (_ sessionID: UUID, _ isPinned: Bool) async throws
+            -> AgentSessionManifest = {
+                Self.makeStubScratchSession(sessionID: $0, isPinned: $1)
+            },
+        setSessionArchived: @escaping @MainActor (_ sessionID: UUID, _ isArchived: Bool) async throws
+            -> AgentSessionManifest = {
+                Self.makeStubScratchSession(sessionID: $0, isArchived: $1)
+            },
+        markSessionRead: @escaping @MainActor (_ sessionID: UUID, _ isUnread: Bool) async throws
+            -> AgentSessionManifest = {
+                Self.makeStubScratchSession(sessionID: $0, isUnread: $1)
+            },
         deleteSession: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in },
         isSessionEmpty: @escaping @MainActor (_ sessionID: UUID) async -> Bool = { _ in false },
-        promoteScratchToProject: @escaping @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws -> AgentSessionManifest = {
-            Self.makeStubProjectSession(sessionID: $0, projectID: $1)
-        },
+        promoteScratchToProject: @escaping @MainActor (_ sessionID: UUID, _ projectID: UUID) async throws
+            -> AgentSessionManifest = {
+                Self.makeStubProjectSession(sessionID: $0, projectID: $1)
+            },
         revealProjectInFinder: @escaping @MainActor (_ rootDirectoryPath: String) -> Void = { _ in },
         copyToPasteboard: @escaping @MainActor (_ text: String) -> Void = { _ in },
-        addProjectAllowedDomain: @escaping @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig = {
-            Self.makeStubProject(id: $0, allowedNetworkDomains: [$1])
-        },
-        removeProjectAllowedDomain: @escaping @MainActor (_ projectID: UUID, _ domain: String) async throws -> ProjectResourceConfig = { projectID, _ in
-            Self.makeStubProject(id: projectID)
-        }
+        addProjectAllowedDomain: @escaping @MainActor (_ projectID: UUID, _ domain: String) async throws
+            -> ProjectResourceConfig = {
+                Self.makeStubProject(id: $0, allowedNetworkDomains: [$1])
+            },
+        removeProjectAllowedDomain: @escaping @MainActor (_ projectID: UUID, _ domain: String) async throws
+            -> ProjectResourceConfig = { projectID, _ in
+                Self.makeStubProject(id: projectID)
+            }
     ) {
         self.loadCatalog = loadCatalog
         self.pickAndAddProject = pickAndAddProject

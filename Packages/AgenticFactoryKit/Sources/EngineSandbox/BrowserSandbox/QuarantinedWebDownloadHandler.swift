@@ -3,13 +3,14 @@
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI и запись скачанных файлов в пользовательский каталог ~/Downloads.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
 internal import WebKit
+import Darwin
 
 /// Делегат карантинного приёма веб-загрузок `WKDownloadDelegate` без загрязнения `~/Downloads`.
-/// Контролирует лимит `10 MB` (`SandboxTokens.maxBrowserDownloadBytes`) на этапе заголовков, по `Progress` и через `lstat` перед записью в `SessionArtifactStore`.
+/// Контролирует лимит `10 MB` (`SandboxTokens.maxBrowserDownloadBytes`) на этапе заголовков, по `Progress` и через
+/// `lstat` перед записью в `SessionArtifactStore`.
 @MainActor
 package final class QuarantinedWebDownloadHandler: NSObject {
     private enum DownloadTokens {
@@ -79,7 +80,9 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         do {
             try SandboxTokens.ensureOwnerOnlyDirectory(at: stagingDirectoryURL)
         } catch {
-            recordFailure(.navigationFailed("\(DownloadTokens.stagingDirectoryFailurePrefix)\(error.localizedDescription)"))
+            recordFailure(
+                .navigationFailed("\(DownloadTokens.stagingDirectoryFailurePrefix)\(error.localizedDescription)")
+            )
             return nil
         }
 
@@ -90,7 +93,8 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         return destinationURL
     }
 
-    /// Проверяет завершённый временный файл через `lstat`, переносит его в `SessionArtifactStore` (`0o600` без `+x`) и удаляет временную копию.
+    /// Проверяет завершённый временный файл через `lstat`, переносит его в `SessionArtifactStore` (`0o600` без `+x`) и
+    /// удаляет временную копию.
     @discardableResult
     package func finalizeStagedDownload(
         at stagingFileURL: URL,
@@ -125,7 +129,8 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         do {
             data = try Data(contentsOf: stagingFileURL)
         } catch {
-            let err = BrowserSandboxError.navigationFailed("\(DownloadTokens.readStagingFailurePrefix)\(error.localizedDescription)")
+            let err = BrowserSandboxError
+                .navigationFailed("\(DownloadTokens.readStagingFailurePrefix)\(error.localizedDescription)")
             recordFailure(err)
             return .failure(err)
         }
@@ -151,17 +156,17 @@ package final class QuarantinedWebDownloadHandler: NSObject {
             onArtifactQuarantined(quarantinedItem)
             return .success(quarantinedItem)
         } catch let storeError as SessionArtifactStoreError {
-            let mappedError: BrowserSandboxError
-            switch storeError {
+            let mappedError: BrowserSandboxError = switch storeError {
             case let .fileTooLarge(byteCount, _):
-                mappedError = .downloadExceedsSizeLimit(Int64(byteCount))
+                .downloadExceedsSizeLimit(Int64(byteCount))
             case .emptySanitizedFileName:
-                mappedError = .navigationFailed(DownloadTokens.emptySanitizedNameMessage)
+                .navigationFailed(DownloadTokens.emptySanitizedNameMessage)
             }
             recordFailure(mappedError)
             return .failure(mappedError)
         } catch {
-            let err = BrowserSandboxError.navigationFailed("\(DownloadTokens.quarantineFailurePrefix)\(error.localizedDescription)")
+            let err = BrowserSandboxError
+                .navigationFailed("\(DownloadTokens.quarantineFailurePrefix)\(error.localizedDescription)")
             recordFailure(err)
             return .failure(err)
         }
@@ -216,7 +221,10 @@ extension QuarantinedWebDownloadHandler: WKDownloadDelegate {
 
         let key = ObjectIdentifier(download)
         let limit = maxDownloadBytes
-        let observation = download.progress.observe(\.completedUnitCount, options: [.new]) { [weak self, weak download] progress, _ in
+        let observation = download.progress.observe(\.completedUnitCount, options: [.new]) { [
+            weak self,
+            weak download
+        ] progress, _ in
             let completed = progress.completedUnitCount
             let total = progress.totalUnitCount
             let observedBytes = max(completed, total)

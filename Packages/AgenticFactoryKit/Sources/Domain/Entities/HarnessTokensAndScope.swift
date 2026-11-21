@@ -32,7 +32,7 @@ package enum HarnessTokens: Sendable {
 
     package static let charsPerTokenEstimate: Int = 4
     package static let minEstimatedTokens: Int = 1
-    package static let tokenThousandDivisor: Int = 1_000
+    package static let tokenThousandDivisor: Int = 1000
     package static let subThousandTokensText = "<1K"
     package static let tokenThousandSuffix = "K"
 
@@ -92,35 +92,37 @@ package enum HarnessTokens: Sendable {
 
 /// Источник обнаружения сущности харнеса: локальная папка проекта или глобальный профиль.
 package enum HarnessScope: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
-    case local = "local"
-    case global = "global"
+    case local
+    case global
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var displayBadgeText: String {
         switch self {
         case .local:
-            return HarnessTokens.localScopeBadgeText
+            HarnessTokens.localScopeBadgeText
         case .global:
-            return HarnessTokens.globalScopeBadgeText
+            HarnessTokens.globalScopeBadgeText
         }
     }
 
     package var tagCategory: InfoTileTagCategory {
         switch self {
         case .local:
-            return .scopeLocal
+            .scopeLocal
         case .global:
-            return .scopeGlobal
+            .scopeGlobal
         }
     }
 
     package var sortPriority: Int {
         switch self {
         case .local:
-            return 0
+            0
         case .global:
-            return 1
+            1
         }
     }
 
@@ -147,45 +149,47 @@ package enum HarnessScope: String, Codable, Sendable, Equatable, Hashable, CaseI
 
 /// Канонический тип сущности харнеса.
 package enum HarnessEntityKind: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
-    case rule = "rule"
-    case skill = "skill"
+    case rule
+    case skill
     case hookEvent = "hook"
     case mcpServer = "mcp"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var tileKind: InfoTileKind {
         switch self {
         case .rule, .skill:
-            return .skill
+            .skill
         case .hookEvent:
-            return .hook
+            .hook
         case .mcpServer:
-            return .mcp
+            .mcp
         }
     }
 
     package var codeBadge: String? {
         switch self {
         case .rule:
-            return HarnessTokens.ruleCodeBadge
+            HarnessTokens.ruleCodeBadge
         case .skill:
-            return HarnessTokens.skillCodeBadge
+            HarnessTokens.skillCodeBadge
         case .hookEvent, .mcpServer:
-            return nil
+            nil
         }
     }
 
     package var sortPriority: Int {
         switch self {
         case .rule:
-            return 0
+            0
         case .skill:
-            return 1
+            1
         case .hookEvent:
-            return 2
+            2
         case .mcpServer:
-            return 3
+            3
         }
     }
 }
@@ -200,24 +204,26 @@ package enum HarnessHookLifecycleEvent: String, Codable, Sendable, Equatable, Ha
     case postInvocation = "PostInvocation"
     case stop = "Stop"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var lifecycleSortOrder: Int {
         switch self {
         case .sessionStart:
-            return 0
+            0
         case .userPromptSubmit:
-            return 1
+            1
         case .preInvocation:
-            return 2
+            2
         case .preToolUse:
-            return 3
+            3
         case .postToolUse:
-            return 4
+            4
         case .postInvocation:
-            return 5
+            5
         case .stop:
-            return 6
+            6
         }
     }
 }
@@ -230,9 +236,9 @@ package enum HarnessMCPTransportKind: Codable, Sendable, Equatable, Hashable {
     package var shortLabel: String {
         switch self {
         case .stdio:
-            return HarnessTokens.stdioTransportLabel
+            HarnessTokens.stdioTransportLabel
         case .streamableHTTP:
-            return HarnessTokens.httpTransportLabel
+            HarnessTokens.httpTransportLabel
         }
     }
 

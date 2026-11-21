@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
 package import Darwin
-import Domain
 package import Foundation
+import Domain
 
 /// Типизированные ошибки анти-SSRF проверки сетевого назначения и разрешения DNS.
 package enum PrivateIPRangeGuardError: Error, LocalizedError, Sendable, Equatable {
@@ -18,15 +18,15 @@ package enum PrivateIPRangeGuardError: Error, LocalizedError, Sendable, Equatabl
     package var errorDescription: String? {
         switch self {
         case .emptyHost:
-            return "Target host must not be empty."
+            "Target host must not be empty."
         case let .invalidPort(port):
-            return "Target port \(port) is invalid."
+            "Target port \(port) is invalid."
         case let .unparseableIPAddress(ip):
-            return "Unable to parse IP address '\(ip)'."
+            "Unable to parse IP address '\(ip)'."
         case let .blockedIPAddress(host, resolvedIP, reason):
-            return "Outbound connection to '\(host)' (\(resolvedIP)) blocked by SSRF guard: \(reason)."
+            "Outbound connection to '\(host)' (\(resolvedIP)) blocked by SSRF guard: \(reason)."
         case let .dnsResolutionFailed(host, reason):
-            return "DNS resolution failed for '\(host)': \(reason)."
+            "DNS resolution failed for '\(host)': \(reason)."
         }
     }
 }
@@ -103,7 +103,8 @@ package enum PrivateIPRangeGuard: Sendable {
         }
     }
 
-    /// Проверяет строковое представление IPv4 или IPv6 адреса и выбрасывает ошибку при попадании в запрещённый диапазон.
+    /// Проверяет строковое представление IPv4 или IPv6 адреса и выбрасывает ошибку при попадании в запрещённый
+    /// диапазон.
     package static func validateIPAddress(
         _ ipString: String,
         host: String? = nil,
@@ -119,7 +120,11 @@ package enum PrivateIPRangeGuard: Sendable {
         var addr4 = in_addr()
         if cleaned.withCString({ inet_pton(AF_INET, $0, &addr4) }) == 1 {
             let hostOrderIPv4 = UInt32(bigEndian: addr4.s_addr)
-            if let blockReason = blockReasonForIPv4(hostOrderIPv4, port: port, allowedLoopbackPorts: allowedLoopbackPorts) {
+            if let blockReason = blockReasonForIPv4(
+                hostOrderIPv4,
+                port: port,
+                allowedLoopbackPorts: allowedLoopbackPorts
+            ) {
                 throw .blockedIPAddress(host: effectiveHost, resolvedIP: cleaned, reason: blockReason)
             }
             return
@@ -210,12 +215,22 @@ package enum PrivateIPRangeGuard: Sendable {
 
         var literalAddr4 = in_addr()
         if normalizedHost.withCString({ inet_pton(AF_INET, $0, &literalAddr4) }) == 1 {
-            try validateIPAddress(normalizedHost, host: normalizedHost, port: port, allowedLoopbackPorts: allowedLoopbackPorts)
+            try validateIPAddress(
+                normalizedHost,
+                host: normalizedHost,
+                port: port,
+                allowedLoopbackPorts: allowedLoopbackPorts
+            )
             return normalizedHost
         }
         var literalAddr6 = in6_addr()
         if normalizedHost.withCString({ inet_pton(AF_INET6, $0, &literalAddr6) }) == 1 {
-            try validateIPAddress(normalizedHost, host: normalizedHost, port: port, allowedLoopbackPorts: allowedLoopbackPorts)
+            try validateIPAddress(
+                normalizedHost,
+                host: normalizedHost,
+                port: port,
+                allowedLoopbackPorts: allowedLoopbackPorts
+            )
             return normalizedHost
         }
 
@@ -248,9 +263,9 @@ package enum PrivateIPRangeGuard: Sendable {
                 port: port,
                 allowedLoopbackPorts: allowedLoopbackPorts
             )
-            if family == AF_INET && firstValidatedIPv4 == nil {
+            if family == AF_INET, firstValidatedIPv4 == nil {
                 firstValidatedIPv4 = validatedIP
-            } else if family == AF_INET6 && firstValidatedIPv6 == nil {
+            } else if family == AF_INET6, firstValidatedIPv6 == nil {
                 firstValidatedIPv6 = validatedIP
             }
         }
@@ -272,7 +287,7 @@ package enum PrivateIPRangeGuard: Sendable {
         allowedLoopbackPorts: Set<UInt16>
     ) -> String? {
         if (ipv4 & Masks.slash8Mask) == Masks.loopbackNet {
-            if ipv4 == Masks.exactLoopbackHost && port > 0 && allowedLoopbackPorts.contains(port) {
+            if ipv4 == Masks.exactLoopbackHost, port > 0, allowedLoopbackPorts.contains(port) {
                 return nil
             }
             return Masks.reasonLoopbackRange
@@ -313,7 +328,7 @@ package enum PrivateIPRangeGuard: Sendable {
             return Masks.reasonMalformedIPv6
         }
 
-        let isIPv4Mapped = bytes[0..<Masks.ipv6MappedPrefixZeroCount].allSatisfy({ $0 == 0 })
+        let isIPv4Mapped = bytes[0 ..< Masks.ipv6MappedPrefixZeroCount].allSatisfy { $0 == 0 }
             && bytes[10] == Masks.ipv6MappedSentinelByte
             && bytes[11] == Masks.ipv6MappedSentinelByte
         if isIPv4Mapped {
@@ -321,15 +336,19 @@ package enum PrivateIPRangeGuard: Sendable {
                 | (UInt32(bytes[13]) << 16)
                 | (UInt32(bytes[14]) << 8)
                 | UInt32(bytes[15])
-            if let mappedReason = blockReasonForIPv4(mappedIPv4, port: port, allowedLoopbackPorts: allowedLoopbackPorts) {
+            if let mappedReason = blockReasonForIPv4(
+                mappedIPv4,
+                port: port,
+                allowedLoopbackPorts: allowedLoopbackPorts
+            ) {
                 return "IPv4-mapped IPv6 (\(mappedReason))"
             }
             return nil
         }
 
-        if bytes[0..<Masks.ipv6LoopbackZeroPrefixCount].allSatisfy({ $0 == 0 })
-            && bytes[Masks.ipv6LoopbackZeroPrefixCount] == Masks.ipv6LoopbackLastByte {
-            if port > 0 && allowedLoopbackPorts.contains(port) {
+        if bytes[0 ..< Masks.ipv6LoopbackZeroPrefixCount].allSatisfy({ $0 == 0 }),
+           bytes[Masks.ipv6LoopbackZeroPrefixCount] == Masks.ipv6LoopbackLastByte {
+            if port > 0, allowedLoopbackPorts.contains(port) {
                 return nil
             }
             return Masks.reasonIPv6Loopback
@@ -343,8 +362,8 @@ package enum PrivateIPRangeGuard: Sendable {
             return Masks.reasonIPv6ULA
         }
 
-        if bytes[0] == Masks.ipv6LinkLocalFirstByte
-            && (bytes[1] & Masks.ipv6LinkLocalSecondByteMask) == Masks.ipv6LinkLocalSecondBytePrefix {
+        if bytes[0] == Masks.ipv6LinkLocalFirstByte,
+           (bytes[1] & Masks.ipv6LinkLocalSecondByteMask) == Masks.ipv6LinkLocalSecondBytePrefix {
             return Masks.reasonIPv6LinkLocal
         }
 

@@ -31,14 +31,19 @@ struct FileAndSearchToolExecutorsTests {
         return (rootURL, context)
     }
 
-    @Test("ReadFileToolExecutor paginates line ranges and deduplicates unchanged reads via ETag Read-Cache")
-    func readFileLineRangesAndETagCacheHit() async throws {
+    @Test
+    func `ReadFileToolExecutor paginates line ranges and deduplicates unchanged reads via ETag Read-Cache`(
+    ) async throws {
         let (rootURL, context) = try makeIsolatedWorkspace()
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
         let sampleURL = rootURL.appendingPathComponent("Sources/Sample.swift")
-        try FileManager.default.createDirectory(at: sampleURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let lines = (1...30).map { "let configurationParameterValue_\($0) = \"default_endpoint_segment_\($0)\"" }.joined(separator: "\n")
+        try FileManager.default.createDirectory(
+            at: sampleURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let lines = (1 ... 30).map { "let configurationParameterValue_\($0) = \"default_endpoint_segment_\($0)\"" }
+            .joined(separator: "\n")
         try Data(lines.utf8).write(to: sampleURL)
 
         let cacheStore = ToolOutputReadCacheStore()
@@ -67,7 +72,7 @@ struct FileAndSearchToolExecutorsTests {
         #expect(!cachedRepeat.isError)
         #expect(cachedRepeat.content != fullFirstRead.content)
 
-        let updatedLines = (1...30).map { "let modifiedParameterValue_\($0) = \($0 * 10)" }.joined(separator: "\n")
+        let updatedLines = (1 ... 30).map { "let modifiedParameterValue_\($0) = \($0 * 10)" }.joined(separator: "\n")
         try Data(updatedLines.utf8).write(to: sampleURL)
 
         let bustedAfterDiskChange = await executor.execute(
@@ -79,8 +84,9 @@ struct FileAndSearchToolExecutorsTests {
         #expect(bustedAfterDiskChange.content.contains("5: let modifiedParameterValue_5 = 50"))
     }
 
-    @Test("WriteFileToolExecutor and EditFileToolExecutor block protected paths and invalidate Read-Cache")
-    func writeAndEditProtectedPathsAndCacheInvalidation() async throws {
+    @Test
+    func `WriteFileToolExecutor and EditFileToolExecutor block protected paths and invalidate Read-Cache`(
+    ) async throws {
         let (rootURL, context) = try makeIsolatedWorkspace()
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
@@ -98,7 +104,8 @@ struct FileAndSearchToolExecutorsTests {
             #expect(blocked.isError)
         }
 
-        let paddingLines = (1...25).map { "    let extraSettingLine_\($0) = \"service_configuration_value_\($0)\"" }.joined(separator: "\n")
+        let paddingLines = (1 ... 25).map { "    let extraSettingLine_\($0) = \"service_configuration_value_\($0)\"" }
+            .joined(separator: "\n")
         let initialConfigBody = "struct Config {\n    let port = 8080\n\(paddingLines)\n}"
         let encodedCreateArgs = try JSONSerialization.data(withJSONObject: [
             "path": "App/Config.swift",
@@ -154,15 +161,21 @@ struct FileAndSearchToolExecutorsTests {
         #expect(missingTarget.isError)
     }
 
-    @Test("SearchCodebaseToolExecutor supports grep and glob modes with file pattern filtering")
-    func searchCodebaseGrepAndGlobModes() async throws {
+    @Test
+    func `SearchCodebaseToolExecutor supports grep and glob modes with file pattern filtering`() async throws {
         let (rootURL, context) = try makeIsolatedWorkspace()
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
         let swiftFile = rootURL.appendingPathComponent("Sources/Engine/Router.swift")
         let mdFile = rootURL.appendingPathComponent("Docs/RouterGuide.md")
-        try FileManager.default.createDirectory(at: swiftFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: mdFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: swiftFile.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.createDirectory(
+            at: mdFile.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data("package struct SentinelRouter {\n    func routePacket() {}\n}".utf8).write(to: swiftFile)
         try Data("# SentinelRouter Documentation".utf8).write(to: mdFile)
 

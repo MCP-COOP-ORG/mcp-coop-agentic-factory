@@ -43,7 +43,8 @@ package enum HarnessEntityPayload: Codable, Sendable, Equatable, Hashable {
 
 // MARK: - Универсальный дескриптор сущности харнеса
 
-/// Единая иммутабельная доменная модель любой обнаруженной сущности харнеса (`Rule`, `Skill`, `HookEvent`, `MCPServer`).
+/// Единая иммутабельная доменная модель любой обнаруженной сущности харнеса (`Rule`, `Skill`, `HookEvent`,
+/// `MCPServer`).
 package struct HarnessEntityDescriptor: Identifiable, Codable, Sendable, Equatable, Hashable {
     package let id: String
     package let kind: HarnessEntityKind
@@ -291,13 +292,19 @@ package struct HarnessEntityDescriptor: Identifiable, Codable, Sendable, Equatab
                 lines.append("\(HarnessTokens.tooltipCompatibilityPrefix)\(compatibility)")
             }
             if !allowedTools.isEmpty {
-                lines.append("\(HarnessTokens.tooltipAllowedToolsPrefix)\(allowedTools.joined(separator: HarnessTokens.commaSeparator))")
+                lines
+                    .append(
+                        "\(HarnessTokens.tooltipAllowedToolsPrefix)\(allowedTools.joined(separator: HarnessTokens.commaSeparator))"
+                    )
             }
 
         case let .hookEvent(event, groupName, commands, matchers, timeouts):
             lines.append("\(HarnessTokens.tooltipGroupPrefix)\(groupName) (\(event.rawValue))")
             if !matchers.isEmpty {
-                lines.append("\(HarnessTokens.tooltipMatchersPrefix)\(matchers.joined(separator: HarnessTokens.commaSeparator))")
+                lines
+                    .append(
+                        "\(HarnessTokens.tooltipMatchersPrefix)\(matchers.joined(separator: HarnessTokens.commaSeparator))"
+                    )
             }
             if !timeouts.isEmpty {
                 let formattedTimeouts = timeouts.map(String.init).joined(separator: HarnessTokens.commaSeparator)
@@ -315,7 +322,10 @@ package struct HarnessEntityDescriptor: Identifiable, Codable, Sendable, Equatab
             lines.append("\(HarnessTokens.tooltipTransportPrefix)\(transport.shortLabel)")
             lines.append("\(HarnessTokens.tooltipEndpointPrefix)\(transport.endpointDescription)")
             if !envKeys.isEmpty {
-                lines.append("\(HarnessTokens.tooltipEnvironmentKeysPrefix)\(envKeys.joined(separator: HarnessTokens.commaSeparator))")
+                lines
+                    .append(
+                        "\(HarnessTokens.tooltipEnvironmentKeysPrefix)\(envKeys.joined(separator: HarnessTokens.commaSeparator))"
+                    )
             }
         }
 

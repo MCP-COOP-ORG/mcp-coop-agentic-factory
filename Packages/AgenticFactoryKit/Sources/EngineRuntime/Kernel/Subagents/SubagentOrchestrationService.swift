@@ -8,7 +8,8 @@ package import EngineSandbox
 import Foundation
 import SystemHarness
 
-/// Сервис оркестрации автономного `Loop`-цикла резидентных саб-агентов (`Explorer`, `Implementer`, `Reviewer`, `Browser`).
+/// Сервис оркестрации автономного `Loop`-цикла резидентных саб-агентов (`Explorer`, `Implementer`, `Reviewer`,
+/// `Browser`).
 package final class SubagentOrchestrationService: SubagentOrchestrating, Sendable {
     enum Tokens {
         static let mainAgentRejectedPrefix = "Cannot delegate to Orchestrator ([MA]). Available resident subagents: "
@@ -34,7 +35,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
     private let cancellationRegistry: AgentTurnCancellationRegistry
     let workingContextTracker: SubagentWorkingContextTracker
     let uiBridge: SubagentRuntimeUIBridge
-    private let permissionGate: (any CommandPermissionGating)?
+    private let permissionGate: any CommandPermissionGating?
     private let egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
     private let browserSessionRegistry: BrowserSessionRegistry?
 
@@ -51,7 +52,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         cancellationRegistry: AgentTurnCancellationRegistry,
         workingContextTracker: SubagentWorkingContextTracker,
         uiBridge: SubagentRuntimeUIBridge,
-        permissionGate: (any CommandPermissionGating)? = nil,
+        permissionGate: any CommandPermissionGating? = nil,
         egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil
     ) {
@@ -85,7 +86,9 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         guard let roleSpec = systemHarnessProvider.resolveSubagent(by: trimmedAgent) else {
             let rosterDescription = formatAvailableSubagentsRoster()
             let isMainAgentTarget = (AgentActorTag.parse(code: trimmedAgent) == .mainAgent)
-                || (trimmedAgent.caseInsensitiveCompare(SubagentOrchestrationTokens.orchestratorRoleSlug) == .orderedSame)
+                ||
+                (trimmedAgent
+                    .caseInsensitiveCompare(SubagentOrchestrationTokens.orchestratorRoleSlug) == .orderedSame)
             let message = isMainAgentTarget
                 ? "\(Tokens.mainAgentRejectedPrefix)\(rosterDescription)"
                 : "\(Tokens.unknownSubagentPrefix)\(trimmedAgent)\(Tokens.unknownSubagentInfix)\(rosterDescription)"
@@ -239,7 +242,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
             }
         )
 
-        let chatMessages = (try? await kernel.catalogService.loadActiveLLMConversationMessages(
+        let chatMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
             sessionID: sessionID,
             actorTag: targetAgent,
             artifactStore: kernel.artifactStore

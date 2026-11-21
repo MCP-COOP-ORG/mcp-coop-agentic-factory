@@ -120,13 +120,25 @@ package extension AppStrings {
     static func slashCategoryTitle(_ category: SlashCommandCategory, manager: LanguageManager? = nil) -> String {
         switch category {
         case .systemHarness:
-            return tr(SlashAtMentionTokens.slashSystemTitleKey, default: SlashAtMentionTokens.slashSystemTitleDefault, manager: manager)
-        case .skill(_, let scope, _):
+            tr(
+                SlashAtMentionTokens.slashSystemTitleKey,
+                default: SlashAtMentionTokens.slashSystemTitleDefault,
+                manager: manager
+            )
+        case let .skill(_, scope, _):
             switch scope {
             case .local:
-                return tr(SlashAtMentionTokens.slashSkillLocalTitleKey, default: SlashAtMentionTokens.slashSkillLocalTitleDefault, manager: manager)
+                tr(
+                    SlashAtMentionTokens.slashSkillLocalTitleKey,
+                    default: SlashAtMentionTokens.slashSkillLocalTitleDefault,
+                    manager: manager
+                )
             case .global:
-                return tr(SlashAtMentionTokens.slashSkillGlobalTitleKey, default: SlashAtMentionTokens.slashSkillGlobalTitleDefault, manager: manager)
+                tr(
+                    SlashAtMentionTokens.slashSkillGlobalTitleKey,
+                    default: SlashAtMentionTokens.slashSkillGlobalTitleDefault,
+                    manager: manager
+                )
             }
         }
     }
@@ -134,62 +146,132 @@ package extension AppStrings {
     static func slashCategoryBadge(_ category: SlashCommandCategory, manager: LanguageManager? = nil) -> String {
         switch category {
         case .systemHarness:
-            return tr(SlashAtMentionTokens.slashSystemBadgeKey, default: SlashAtMentionTokens.slashSystemBadgeDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.slashSystemBadgeKey,
+                default: SlashAtMentionTokens.slashSystemBadgeDefault,
+                manager: manager
+            )
         case .skill:
-            return tr(SlashAtMentionTokens.slashSkillBadgeKey, default: SlashAtMentionTokens.slashSkillBadgeDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.slashSkillBadgeKey,
+                default: SlashAtMentionTokens.slashSkillBadgeDefault,
+                manager: manager
+            )
         }
     }
 
     static func builtInSlashCommandTitle(_ kind: BuiltInSlashCommandKind, manager: LanguageManager? = nil) -> String {
         switch kind {
         case .plan:
-            return tr(SlashAtMentionTokens.builtinPlanTitleKey, default: SlashAtMentionTokens.builtinPlanTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinPlanTitleKey,
+                default: SlashAtMentionTokens.builtinPlanTitleDefault,
+                manager: manager
+            )
         case .grillMe:
-            return tr(SlashAtMentionTokens.builtinGrillTitleKey, default: SlashAtMentionTokens.builtinGrillTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinGrillTitleKey,
+                default: SlashAtMentionTokens.builtinGrillTitleDefault,
+                manager: manager
+            )
         case .goal:
-            return tr(SlashAtMentionTokens.builtinGoalTitleKey, default: SlashAtMentionTokens.builtinGoalTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinGoalTitleKey,
+                default: SlashAtMentionTokens.builtinGoalTitleDefault,
+                manager: manager
+            )
         case .compact:
-            return tr(SlashAtMentionTokens.builtinCompactTitleKey, default: SlashAtMentionTokens.builtinCompactTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinCompactTitleKey,
+                default: SlashAtMentionTokens.builtinCompactTitleDefault,
+                manager: manager
+            )
         case .learn:
-            return tr(SlashAtMentionTokens.builtinLearnTitleKey, default: SlashAtMentionTokens.builtinLearnTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinLearnTitleKey,
+                default: SlashAtMentionTokens.builtinLearnTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func builtInSlashCommandSummary(_ kind: BuiltInSlashCommandKind, manager: LanguageManager? = nil) -> String {
         switch kind {
         case .plan:
-            return tr(SlashAtMentionTokens.builtinPlanSummaryKey, default: SlashAtMentionTokens.builtinPlanSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinPlanSummaryKey,
+                default: SlashAtMentionTokens.builtinPlanSummaryDefault,
+                manager: manager
+            )
         case .grillMe:
-            return tr(SlashAtMentionTokens.builtinGrillSummaryKey, default: SlashAtMentionTokens.builtinGrillSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinGrillSummaryKey,
+                default: SlashAtMentionTokens.builtinGrillSummaryDefault,
+                manager: manager
+            )
         case .goal:
-            return tr(SlashAtMentionTokens.builtinGoalSummaryKey, default: SlashAtMentionTokens.builtinGoalSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinGoalSummaryKey,
+                default: SlashAtMentionTokens.builtinGoalSummaryDefault,
+                manager: manager
+            )
         case .compact:
-            return tr(SlashAtMentionTokens.builtinCompactSummaryKey, default: SlashAtMentionTokens.builtinCompactSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinCompactSummaryKey,
+                default: SlashAtMentionTokens.builtinCompactSummaryDefault,
+                manager: manager
+            )
         case .learn:
-            return tr(SlashAtMentionTokens.builtinLearnSummaryKey, default: SlashAtMentionTokens.builtinLearnSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.builtinLearnSummaryKey,
+                default: SlashAtMentionTokens.builtinLearnSummaryDefault,
+                manager: manager
+            )
         }
     }
 
-    static func slashExecutionBehaviorTitle(_ behavior: SlashCommandExecutionBehavior, manager: LanguageManager? = nil) -> String {
+    static func slashExecutionBehaviorTitle(_ behavior: SlashCommandExecutionBehavior,
+                                            manager: LanguageManager? = nil) -> String {
         switch behavior {
         case .kernelAction:
-            return tr(SlashAtMentionTokens.execKernelTitleKey, default: SlashAtMentionTokens.execKernelTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.execKernelTitleKey,
+                default: SlashAtMentionTokens.execKernelTitleDefault,
+                manager: manager
+            )
         case .workflowDirective:
-            return tr(SlashAtMentionTokens.execDirectiveTitleKey, default: SlashAtMentionTokens.execDirectiveTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.execDirectiveTitleKey,
+                default: SlashAtMentionTokens.execDirectiveTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func slashLifecycleModeTitle(_ mode: SlashCommandLifecycleMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .oneShot:
-            return tr(SlashAtMentionTokens.lifecycleOneShotKey, default: SlashAtMentionTokens.lifecycleOneShotDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.lifecycleOneShotKey,
+                default: SlashAtMentionTokens.lifecycleOneShotDefault,
+                manager: manager
+            )
         case .stickyReadOnly:
-            return tr(SlashAtMentionTokens.lifecycleStickyKey, default: SlashAtMentionTokens.lifecycleStickyDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.lifecycleStickyKey,
+                default: SlashAtMentionTokens.lifecycleStickyDefault,
+                manager: manager
+            )
         }
     }
 
     static func slashStickyModeBadge(commandSlug: String, manager: LanguageManager? = nil) -> String {
-        trFormat(SlashAtMentionTokens.stickyChipFormatKey, default: SlashAtMentionTokens.stickyChipFormatDefault, manager: manager, commandSlug)
+        trFormat(
+            SlashAtMentionTokens.stickyChipFormatKey,
+            default: SlashAtMentionTokens.stickyChipFormatDefault,
+            manager: manager,
+            commandSlug
+        )
     }
 
     // MARK: - @-Mentions (`7` Contours & Badges)
@@ -197,74 +279,158 @@ package extension AppStrings {
     static func atMentionContourTitle(_ contour: AtMentionContour, manager: LanguageManager? = nil) -> String {
         switch contour {
         case .filesAndFolders:
-            return tr(SlashAtMentionTokens.contourFilesTitleKey, default: SlashAtMentionTokens.contourFilesTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourFilesTitleKey,
+                default: SlashAtMentionTokens.contourFilesTitleDefault,
+                manager: manager
+            )
         case .astSymbols:
-            return tr(SlashAtMentionTokens.contourSymbolsTitleKey, default: SlashAtMentionTokens.contourSymbolsTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourSymbolsTitleKey,
+                default: SlashAtMentionTokens.contourSymbolsTitleDefault,
+                manager: manager
+            )
         case .contextGraph:
-            return tr(SlashAtMentionTokens.contourContextTitleKey, default: SlashAtMentionTokens.contourContextTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourContextTitleKey,
+                default: SlashAtMentionTokens.contourContextTitleDefault,
+                manager: manager
+            )
         case .git:
-            return tr(SlashAtMentionTokens.contourGitTitleKey, default: SlashAtMentionTokens.contourGitTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourGitTitleKey,
+                default: SlashAtMentionTokens.contourGitTitleDefault,
+                manager: manager
+            )
         case .subagents:
-            return tr(SlashAtMentionTokens.contourSubagentsTitleKey, default: SlashAtMentionTokens.contourSubagentsTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourSubagentsTitleKey,
+                default: SlashAtMentionTokens.contourSubagentsTitleDefault,
+                manager: manager
+            )
         case .artifacts:
-            return tr(SlashAtMentionTokens.contourArtifactsTitleKey, default: SlashAtMentionTokens.contourArtifactsTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourArtifactsTitleKey,
+                default: SlashAtMentionTokens.contourArtifactsTitleDefault,
+                manager: manager
+            )
         case .mcpResources:
-            return tr(SlashAtMentionTokens.contourMCPTitleKey, default: SlashAtMentionTokens.contourMCPTitleDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourMCPTitleKey,
+                default: SlashAtMentionTokens.contourMCPTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func atMentionContourSummary(_ contour: AtMentionContour, manager: LanguageManager? = nil) -> String {
         switch contour {
         case .filesAndFolders:
-            return tr(SlashAtMentionTokens.contourFilesSummaryKey, default: SlashAtMentionTokens.contourFilesSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourFilesSummaryKey,
+                default: SlashAtMentionTokens.contourFilesSummaryDefault,
+                manager: manager
+            )
         case .astSymbols:
-            return tr(SlashAtMentionTokens.contourSymbolsSummaryKey, default: SlashAtMentionTokens.contourSymbolsSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourSymbolsSummaryKey,
+                default: SlashAtMentionTokens.contourSymbolsSummaryDefault,
+                manager: manager
+            )
         case .contextGraph:
-            return tr(SlashAtMentionTokens.contourContextSummaryKey, default: SlashAtMentionTokens.contourContextSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourContextSummaryKey,
+                default: SlashAtMentionTokens.contourContextSummaryDefault,
+                manager: manager
+            )
         case .git:
-            return tr(SlashAtMentionTokens.contourGitSummaryKey, default: SlashAtMentionTokens.contourGitSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourGitSummaryKey,
+                default: SlashAtMentionTokens.contourGitSummaryDefault,
+                manager: manager
+            )
         case .subagents:
-            return tr(SlashAtMentionTokens.contourSubagentsSummaryKey, default: SlashAtMentionTokens.contourSubagentsSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourSubagentsSummaryKey,
+                default: SlashAtMentionTokens.contourSubagentsSummaryDefault,
+                manager: manager
+            )
         case .artifacts:
-            return tr(SlashAtMentionTokens.contourArtifactsSummaryKey, default: SlashAtMentionTokens.contourArtifactsSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourArtifactsSummaryKey,
+                default: SlashAtMentionTokens.contourArtifactsSummaryDefault,
+                manager: manager
+            )
         case .mcpResources:
-            return tr(SlashAtMentionTokens.contourMCPSummaryKey, default: SlashAtMentionTokens.contourMCPSummaryDefault, manager: manager)
+            tr(
+                SlashAtMentionTokens.contourMCPSummaryKey,
+                default: SlashAtMentionTokens.contourMCPSummaryDefault,
+                manager: manager
+            )
         }
     }
 
     static func atMentionBadgeLabel(_ badge: AtMentionBadgeKind, manager: LanguageManager? = nil) -> String {
         switch badge {
         case .file:
-            return tr(SlashAtMentionTokens.badgeFileKey, default: SlashAtMentionTokens.badgeFileDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeFileKey, default: SlashAtMentionTokens.badgeFileDefault, manager: manager)
         case .directory:
-            return tr(SlashAtMentionTokens.badgeDirKey, default: SlashAtMentionTokens.badgeDirDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeDirKey, default: SlashAtMentionTokens.badgeDirDefault, manager: manager)
         case .symbol:
-            return tr(SlashAtMentionTokens.badgeSymKey, default: SlashAtMentionTokens.badgeSymDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeSymKey, default: SlashAtMentionTokens.badgeSymDefault, manager: manager)
         case .contextNode:
-            return tr(SlashAtMentionTokens.badgeCtxKey, default: SlashAtMentionTokens.badgeCtxDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeCtxKey, default: SlashAtMentionTokens.badgeCtxDefault, manager: manager)
         case .git:
-            return tr(SlashAtMentionTokens.badgeGitKey, default: SlashAtMentionTokens.badgeGitDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeGitKey, default: SlashAtMentionTokens.badgeGitDefault, manager: manager)
         case .subagent:
-            return tr(SlashAtMentionTokens.badgeAgentKey, default: SlashAtMentionTokens.badgeAgentDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeAgentKey, default: SlashAtMentionTokens.badgeAgentDefault, manager: manager)
         case .artifact:
-            return tr(SlashAtMentionTokens.badgeArtKey, default: SlashAtMentionTokens.badgeArtDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeArtKey, default: SlashAtMentionTokens.badgeArtDefault, manager: manager)
         case .mcpResource:
-            return tr(SlashAtMentionTokens.badgeMCPKey, default: SlashAtMentionTokens.badgeMCPDefault, manager: manager)
+            tr(SlashAtMentionTokens.badgeMCPKey, default: SlashAtMentionTokens.badgeMCPDefault, manager: manager)
         }
     }
 
-    static func atMentionWarningMessage(_ warning: AtMentionSecurityWarningKind, manager: LanguageManager? = nil) -> String {
+    static func atMentionWarningMessage(_ warning: AtMentionSecurityWarningKind,
+                                        manager: LanguageManager? = nil) -> String {
         switch warning {
-        case .symlinkEscapeRejected(let path):
-            return trFormat(SlashAtMentionTokens.warnSymlinkKey, default: SlashAtMentionTokens.warnSymlinkDefault, manager: manager, path)
-        case .protectedPathBlocked(let path):
-            return trFormat(SlashAtMentionTokens.warnProtectedKey, default: SlashAtMentionTokens.warnProtectedDefault, manager: manager, path)
-        case .nonexistentTarget(let token):
-            return trFormat(SlashAtMentionTokens.warnNotFoundKey, default: SlashAtMentionTokens.warnNotFoundDefault, manager: manager, token)
-        case .readFailed(let path, let reason):
-            return trFormat(SlashAtMentionTokens.warnReadFailedKey, default: SlashAtMentionTokens.warnReadFailedDefault, manager: manager, path, reason)
-        case .tokenBudgetExceeded(let token, let estimatedTokens):
-            return trFormat(SlashAtMentionTokens.warnBudgetKey, default: SlashAtMentionTokens.warnBudgetDefault, manager: manager, token, Int64(estimatedTokens))
+        case let .symlinkEscapeRejected(path):
+            trFormat(
+                SlashAtMentionTokens.warnSymlinkKey,
+                default: SlashAtMentionTokens.warnSymlinkDefault,
+                manager: manager,
+                path
+            )
+        case let .protectedPathBlocked(path):
+            trFormat(
+                SlashAtMentionTokens.warnProtectedKey,
+                default: SlashAtMentionTokens.warnProtectedDefault,
+                manager: manager,
+                path
+            )
+        case let .nonexistentTarget(token):
+            trFormat(
+                SlashAtMentionTokens.warnNotFoundKey,
+                default: SlashAtMentionTokens.warnNotFoundDefault,
+                manager: manager,
+                token
+            )
+        case let .readFailed(path, reason):
+            trFormat(
+                SlashAtMentionTokens.warnReadFailedKey,
+                default: SlashAtMentionTokens.warnReadFailedDefault,
+                manager: manager,
+                path,
+                reason
+            )
+        case let .tokenBudgetExceeded(token, estimatedTokens):
+            trFormat(
+                SlashAtMentionTokens.warnBudgetKey,
+                default: SlashAtMentionTokens.warnBudgetDefault,
+                manager: manager,
+                token,
+                Int64(estimatedTokens)
+            )
         }
     }
 }

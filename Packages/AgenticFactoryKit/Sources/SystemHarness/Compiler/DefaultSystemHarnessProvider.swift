@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-import Foundation
 package import Domain
+import Foundation
 
 /// Главная реализация провайдера встроенного системного харнеса фабрики.
 package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
@@ -160,11 +160,11 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
     ) -> String {
         switch (mode, module) {
         case (.graph, .thinking):
-            return snapshot.graphThinkingToolUseGuidelines
+            snapshot.graphThinkingToolUseGuidelines
         case (.loop, _), (.graph, .execution):
-            return snapshot.toolUseGuidelines
+            snapshot.toolUseGuidelines
         case (.graph, .decision):
-            return SystemHarnessTokens.emptyString
+            SystemHarnessTokens.emptyString
         }
     }
 

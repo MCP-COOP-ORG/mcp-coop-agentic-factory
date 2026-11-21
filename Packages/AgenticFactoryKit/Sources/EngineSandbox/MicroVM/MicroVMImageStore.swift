@@ -15,7 +15,9 @@ package enum MicroVMRuntimeStatus: Sendable, Equatable, Hashable {
     case failed(message: String)
 
     package var isReady: Bool {
-        if case .ready = self { return true }
+        if case .ready = self {
+            return true
+        }
         return false
     }
 }
@@ -55,9 +57,21 @@ package struct MicroVMImageDescriptor: Sendable, Equatable, Hashable, Codable {
     /// Дефолтный курируемый дескриптор образа Linux Micro-VM (`arm64`) из реестра `SandboxTokens`.
     package static let defaultDescriptor = MicroVMImageDescriptor(
         version: SandboxTokens.microVMDefaultImageVersion,
-        kernel: MicroVMArtifactDescriptor(fileName: SandboxTokens.microVMKernelFileName, downloadURL: URL(string: SandboxTokens.microVMDefaultKernelDownloadURLString)!, expectedSHA256: SandboxTokens.microVMDefaultKernelExpectedSHA256),
-        initramfs: MicroVMArtifactDescriptor(fileName: SandboxTokens.microVMInitramfsFileName, downloadURL: URL(string: SandboxTokens.microVMDefaultInitramfsDownloadURLString)!, expectedSHA256: SandboxTokens.microVMDefaultInitramfsExpectedSHA256),
-        rootfs: MicroVMArtifactDescriptor(fileName: SandboxTokens.microVMRootfsFileName, downloadURL: URL(string: SandboxTokens.microVMDefaultRootfsDownloadURLString)!, expectedSHA256: SandboxTokens.microVMDefaultRootfsExpectedSHA256)
+        kernel: MicroVMArtifactDescriptor(
+            fileName: SandboxTokens.microVMKernelFileName,
+            downloadURL: URL(string: SandboxTokens.microVMDefaultKernelDownloadURLString)!,
+            expectedSHA256: SandboxTokens.microVMDefaultKernelExpectedSHA256
+        ),
+        initramfs: MicroVMArtifactDescriptor(
+            fileName: SandboxTokens.microVMInitramfsFileName,
+            downloadURL: URL(string: SandboxTokens.microVMDefaultInitramfsDownloadURLString)!,
+            expectedSHA256: SandboxTokens.microVMDefaultInitramfsExpectedSHA256
+        ),
+        rootfs: MicroVMArtifactDescriptor(
+            fileName: SandboxTokens.microVMRootfsFileName,
+            downloadURL: URL(string: SandboxTokens.microVMDefaultRootfsDownloadURLString)!,
+            expectedSHA256: SandboxTokens.microVMDefaultRootfsExpectedSHA256
+        )
     )
 }
 
@@ -150,7 +164,7 @@ package protocol MicroVMImageDownloading: Sendable {
 /// Потоковый загрузчик артефактов `Micro-VM` поверх `URLSession.bytes(from:)` без буферизации всего образа в RAM.
 package struct URLSessionMicroVMImageDownloader: MicroVMImageDownloading, Sendable {
     private enum DownloadTokens {
-        static let httpSuccessRange = 200..<300
+        static let httpSuccessRange = 200 ..< 300
         static let httpStatusPrefix = "HTTP "
         static let completedFraction = 1.0
     }
@@ -213,7 +227,8 @@ package protocol MicroVMImageStoring: Sendable {
     func currentStatus() async -> MicroVMRuntimeStatus
     func installedImage() async -> MicroVMInstalledImage?
     func observeStatus() async -> AsyncStream<MicroVMRuntimeStatus>
-    func installImage(descriptor: MicroVMImageDescriptor, onProgress: (@Sendable (Double) -> Void)?) async throws -> MicroVMInstalledImage
+    func installImage(descriptor: MicroVMImageDescriptor, onProgress: (@Sendable (Double) -> Void)?) async throws
+        -> MicroVMInstalledImage
     func removeInstalledImage() async throws
 }
 
@@ -225,7 +240,8 @@ package extension MicroVMImageStoring {
 
 // MARK: - Акторное хранилище образов ~/.mcp-coop/sandbox/vm/
 
-/// Управляет жизненным циклом, проверкой `SHA-256` и атомарной активацией `runtime-manifest.json` в `~/.mcp-coop/sandbox/vm/`.
+/// Управляет жизненным циклом, проверкой `SHA-256` и атомарной активацией `runtime-manifest.json` в
+/// `~/.mcp-coop/sandbox/vm/`.
 package actor MicroVMImageStore: MicroVMImageStoring {
     private enum StoreTokens {
         static let initialFraction = 0.0
@@ -235,7 +251,7 @@ package actor MicroVMImageStore: MicroVMImageStoring {
 
     package static let shared = MicroVMImageStore()
 
-    nonisolated package let vmDirectoryURL: URL
+    package nonisolated let vmDirectoryURL: URL
     private let downloader: any MicroVMImageDownloading
     private var status: MicroVMRuntimeStatus = .notInstalled
     private var cachedInstalledImage: MicroVMInstalledImage?
@@ -264,7 +280,9 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         hydrateFromDiskIfNeeded()
         guard verifiedFilesExistOnDisk() else {
             cachedInstalledImage = nil
-            if case .ready = status { status = .notInstalled }
+            if case .ready = status {
+                status = .notInstalled
+            }
             return nil
         }
         return cachedInstalledImage
@@ -304,7 +322,7 @@ package actor MicroVMImageStore: MicroVMImageStoring {
             broadcast(.downloading(progress: StoreTokens.initialFraction))
             onProgress?(StoreTokens.initialFraction)
 
-            let artifacts = [descriptor.kernel, descriptor.initramfs, descriptor.rootfs].compactMap { $0 }
+            let artifacts = [descriptor.kernel, descriptor.initramfs, descriptor.rootfs].compactMap(\.self)
             let totalCount = Double(artifacts.count)
             var sizesByName: [String: Int64] = [:]
 
@@ -314,15 +332,22 @@ package actor MicroVMImageStore: MicroVMImageStoring {
                 let sliceWeight = StoreTokens.completedFraction / totalCount
                 let sizeBytes: Int64
                 do {
-                    sizeBytes = try await downloader.downloadArtifact(from: artifact.downloadURL, to: stagedFileURL) { [weak self] part in
-                        let clamped = min(StoreTokens.completedFraction, max(StoreTokens.initialFraction, baseFraction + part * sliceWeight))
-                        onProgress?(clamped)
-                        Task { await self?.publishDownloadProgressIfActive(clamped) }
-                    }
+                    sizeBytes = try await downloader
+                        .downloadArtifact(from: artifact.downloadURL, to: stagedFileURL) { [weak self] part in
+                            let clamped = min(
+                                StoreTokens.completedFraction,
+                                max(StoreTokens.initialFraction, baseFraction + part * sliceWeight)
+                            )
+                            onProgress?(clamped)
+                            Task { await self?.publishDownloadProgressIfActive(clamped) }
+                        }
                 } catch let storeError as MicroVMImageStoreError {
                     throw storeError
                 } catch {
-                    throw MicroVMImageStoreError.downloadFailed(artifactName: artifact.fileName, reason: error.localizedDescription)
+                    throw MicroVMImageStoreError.downloadFailed(
+                        artifactName: artifact.fileName,
+                        reason: error.localizedDescription
+                    )
                 }
 
                 let actualDigest = try Self.computeFileSHA256Hex(at: stagedFileURL)
@@ -340,7 +365,10 @@ package actor MicroVMImageStore: MicroVMImageStoring {
             for artifact in artifacts {
                 let sourceURL = stagingURL.appendingPathComponent(artifact.fileName, isDirectory: false)
                 let targetURL = vmDirectoryURL.appendingPathComponent(artifact.fileName, isDirectory: false)
-                if FileManager.default.fileExists(atPath: targetURL.path) { try FileManager.default.removeItem(at: targetURL) }
+                if FileManager.default
+                    .fileExists(atPath: targetURL.path) {
+                    try FileManager.default.removeItem(at: targetURL)
+                }
                 try FileManager.default.moveItem(at: sourceURL, to: targetURL)
                 try SandboxTokens.ensureOwnerOnlyFilePermissions(at: targetURL)
             }
@@ -363,7 +391,10 @@ package actor MicroVMImageStore: MicroVMImageStoring {
                 totalBytes: kBytes + iBytes + rBytes,
                 installedAt: Date()
             )
-            let manifestURL = vmDirectoryURL.appendingPathComponent(SandboxTokens.microVMManifestFileName, isDirectory: false)
+            let manifestURL = vmDirectoryURL.appendingPathComponent(
+                SandboxTokens.microVMManifestFileName,
+                isDirectory: false
+            )
             try SandboxTokens.saveJSONConfig(manifest, to: manifestURL, inDirectory: vmDirectoryURL)
             try SandboxTokens.ensureOwnerOnlyFilePermissions(at: manifestURL)
 
@@ -382,8 +413,13 @@ package actor MicroVMImageStore: MicroVMImageStoring {
 
     package func removeInstalledImage() throws {
         let fileManager = FileManager.default
-        let manifestURL = vmDirectoryURL.appendingPathComponent(SandboxTokens.microVMManifestFileName, isDirectory: false)
-        if fileManager.fileExists(atPath: manifestURL.path) { try fileManager.removeItem(at: manifestURL) }
+        let manifestURL = vmDirectoryURL.appendingPathComponent(
+            SandboxTokens.microVMManifestFileName,
+            isDirectory: false
+        )
+        if fileManager.fileExists(atPath: manifestURL.path) {
+            try fileManager.removeItem(at: manifestURL)
+        }
         if fileManager.fileExists(atPath: vmDirectoryURL.path),
            let items = try? fileManager.contentsOfDirectory(at: vmDirectoryURL, includingPropertiesForKeys: nil) {
             for itemURL in items where itemURL.lastPathComponent != SandboxTokens.microVMOverlaysFolderName {
@@ -395,21 +431,30 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         broadcast(.notInstalled)
     }
 
-    private func removeContinuation(id: UUID) { continuations.removeValue(forKey: id) }
+    private func removeContinuation(id: UUID) {
+        continuations.removeValue(forKey: id)
+    }
 
     private func broadcast(_ newStatus: MicroVMRuntimeStatus) {
         status = newStatus
-        for continuation in continuations.values { continuation.yield(newStatus) }
+        for continuation in continuations.values {
+            continuation.yield(newStatus)
+        }
     }
 
     private func publishDownloadProgressIfActive(_ progress: Double) {
-        if isInstalling { broadcast(.downloading(progress: progress)) }
+        if isInstalling {
+            broadcast(.downloading(progress: progress))
+        }
     }
 
     private func hydrateFromDiskIfNeeded() {
         guard !didHydrateFromDisk, !isInstalling else { return }
         didHydrateFromDisk = true
-        let manifestURL = vmDirectoryURL.appendingPathComponent(SandboxTokens.microVMManifestFileName, isDirectory: false)
+        let manifestURL = vmDirectoryURL.appendingPathComponent(
+            SandboxTokens.microVMManifestFileName,
+            isDirectory: false
+        )
         guard FileManager.default.fileExists(atPath: manifestURL.path) else { status = .notInstalled; return }
         do {
             let decoder = JSONDecoder()
@@ -432,11 +477,16 @@ package actor MicroVMImageStore: MicroVMImageStoring {
     private func verifiedFilesExistOnDisk() -> Bool {
         guard let image = cachedInstalledImage else { return false }
         let fileManager = FileManager.default
-        let manifestURL = vmDirectoryURL.appendingPathComponent(SandboxTokens.microVMManifestFileName, isDirectory: false)
+        let manifestURL = vmDirectoryURL.appendingPathComponent(
+            SandboxTokens.microVMManifestFileName,
+            isDirectory: false
+        )
         guard fileManager.fileExists(atPath: manifestURL.path),
               fileManager.fileExists(atPath: image.kernelURL.path),
               fileManager.fileExists(atPath: image.rootfsURL.path) else { return false }
-        if let initramfsURL = image.initramfsURL, !fileManager.fileExists(atPath: initramfsURL.path) { return false }
+        if let initramfsURL = image.initramfsURL, !fileManager.fileExists(atPath: initramfsURL.path) {
+            return false
+        }
         return true
     }
 
@@ -444,7 +494,8 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         MicroVMInstalledImage(
             manifest: manifest,
             kernelURL: vmDirectoryURL.appendingPathComponent(manifest.kernelFileName, isDirectory: false),
-            initramfsURL: manifest.initramfsFileName.map { vmDirectoryURL.appendingPathComponent($0, isDirectory: false) },
+            initramfsURL: manifest.initramfsFileName
+                .map { vmDirectoryURL.appendingPathComponent($0, isDirectory: false) },
             rootfsURL: vmDirectoryURL.appendingPathComponent(manifest.rootfsFileName, isDirectory: false)
         )
     }
@@ -452,9 +503,10 @@ package actor MicroVMImageStore: MicroVMImageStoring {
     private static func verifyCandidateDigests(_ image: MicroVMInstalledImage) throws -> Bool {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: image.kernelURL.path),
-              fileManager.fileExists(atPath: image.rootfsURL.path) else { return false }
-        guard try computeFileSHA256Hex(at: image.kernelURL) == image.manifest.kernelSHA256.lowercased(),
-              try computeFileSHA256Hex(at: image.rootfsURL) == image.manifest.rootfsSHA256.lowercased() else { return false }
+              fileManager.fileExists(atPath: image.rootfsURL.path),
+              try computeFileSHA256Hex(at: image.kernelURL) == image.manifest.kernelSHA256.lowercased(),
+              try computeFileSHA256Hex(at: image.rootfsURL) == image.manifest.rootfsSHA256.lowercased()
+        else { return false }
         if let initramfsURL = image.initramfsURL, let expected = image.manifest.initramfsSHA256 {
             guard fileManager.fileExists(atPath: initramfsURL.path),
                   try computeFileSHA256Hex(at: initramfsURL) == expected.lowercased() else { return false }
@@ -463,6 +515,6 @@ package actor MicroVMImageStore: MicroVMImageStoring {
     }
 
     private static func computeFileSHA256Hex(at fileURL: URL) throws -> String {
-        SandboxTokens.sha256Hex(for: try Data(contentsOf: fileURL, options: .mappedIfSafe))
+        try SandboxTokens.sha256Hex(for: Data(contentsOf: fileURL, options: .mappedIfSafe))
     }
 }

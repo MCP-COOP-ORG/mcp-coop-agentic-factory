@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистый SwiftUI-виджет поверх SourceControlStore, ProjectsStore и ModalRouter; без импортов STTextView и AppKit.
 // CONTEXT: Монтируется во вкладку .changes правого сайдбара через AppComposition.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 private enum ChangesLayoutTokens {
     static let unpushedCommitsSectionHeight: CGFloat = 200
@@ -344,7 +344,6 @@ package struct SourceControlChangesWidget: View {
         }
     }
 
-    @ViewBuilder
     private var bannersSection: some View {
         VStack(spacing: DSSpacing.xs) {
             if let errorMessage = sourceControlStore.lastErrorMessage {

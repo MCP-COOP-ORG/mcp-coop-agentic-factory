@@ -13,13 +13,14 @@ package struct SettingsModalWidget: View {
         static let contentMaxHeight: CGFloat = 480
     }
 
-
     private enum SectionTab: String, CaseIterable, Identifiable, Sendable {
         case general
         case runtime
         case models
 
-        var id: String { rawValue }
+        var id: String {
+            rawValue
+        }
     }
 
     @Environment(SettingsStore.self) private var settingsStore

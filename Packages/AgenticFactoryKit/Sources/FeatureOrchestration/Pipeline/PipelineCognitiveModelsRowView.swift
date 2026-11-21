@@ -137,7 +137,7 @@ struct PipelineCognitiveModelsRowView: View {
             isPresented: Binding(
                 get: { activePopoverSlot == slot },
                 set: { isPresented in
-                    if !isPresented && activePopoverSlot == slot {
+                    if !isPresented, activePopoverSlot == slot {
                         activePopoverSlot = nil
                     }
                 }
@@ -253,7 +253,8 @@ struct PipelineCognitiveModelsRowView: View {
                             systemImage: AppSymbols.arrowUp,
                             variant: .ghost,
                             size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Orchestration.pipelineModelMoveUpButton(model.id.uuidString)
+                            accessibilityID: AppAccessibilityIDs.Orchestration
+                                .pipelineModelMoveUpButton(model.id.uuidString)
                         ) {
                             Task {
                                 await orchestrationStore.moveModelInSlot(
@@ -272,7 +273,8 @@ struct PipelineCognitiveModelsRowView: View {
                             systemImage: AppSymbols.arrowDown,
                             variant: .ghost,
                             size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Orchestration.pipelineModelMoveDownButton(model.id.uuidString)
+                            accessibilityID: AppAccessibilityIDs.Orchestration
+                                .pipelineModelMoveDownButton(model.id.uuidString)
                         ) {
                             Task {
                                 await orchestrationStore.moveModelInSlot(
@@ -294,11 +296,11 @@ struct PipelineCognitiveModelsRowView: View {
     private func degradationLabel(for kind: PipelineSlotDegradationKind) -> String {
         switch kind {
         case .decisionSkipped:
-            return AppStrings.Orchestration.pipelineSlotDecisionSkipped(manager: languageManager)
+            AppStrings.Orchestration.pipelineSlotDecisionSkipped(manager: languageManager)
         case .executionHandledByThinking:
-            return AppStrings.Orchestration.pipelineSlotExecutionHandledByThinking(manager: languageManager)
+            AppStrings.Orchestration.pipelineSlotExecutionHandledByThinking(manager: languageManager)
         case .thinkingDisconnected:
-            return AppStrings.Orchestration.pipelineSlotThinkingDisconnected(manager: languageManager)
+            AppStrings.Orchestration.pipelineSlotThinkingDisconnected(manager: languageManager)
         }
     }
 }

@@ -82,7 +82,9 @@ struct PromptPrimaryAutocompleteMenuView: View {
                 useSystemMenuHighlight: true,
                 accessibilityID: AppAccessibilityIDs.PromptComposer.slashPaletteOption(command.id),
                 onHoverChanged: { hovering in
-                    if hovering { composerStore.highlightPrimaryIndex(index) }
+                    if hovering {
+                        composerStore.highlightPrimaryIndex(index)
+                    }
                 }
             ) {
                 composerStore.applySlashCandidate(command)
@@ -119,15 +121,15 @@ struct PromptPrimaryAutocompleteMenuView: View {
         let priorityItems = composerStore.priorityAtMentionCandidates
         let estimatedHeight =
             CGFloat(categories.count) * PromptAutocompleteMenuMetrics.singleLineRowHeight
-            + (priorityItems.isEmpty ? 0 : PromptAutocompleteMenuMetrics.sectionHeaderHeight)
-            + CGFloat(priorityItems.count) * PromptAutocompleteMenuMetrics.twoLineRowHeight
+                + (priorityItems.isEmpty ? 0 : PromptAutocompleteMenuMetrics.sectionHeaderHeight)
+                + CGFloat(priorityItems.count) * PromptAutocompleteMenuMetrics.twoLineRowHeight
 
         return VStack(alignment: .leading, spacing: DSSpacing.xs) {
             PromptAutocompleteMenuHeader(
                 text: AppStrings.PromptComposer.atMentionPaletteHeaderHint(manager: languageManager)
             )
 
-            if categories.isEmpty && priorityItems.isEmpty {
+            if categories.isEmpty, priorityItems.isEmpty {
                 PromptAutocompleteEmptyLabel(languageManager: languageManager)
             } else {
                 PromptAutocompleteBoundedList(
@@ -328,7 +330,9 @@ private struct PromptAtMentionRowView: View {
                 useSystemMenuHighlight: true,
                 accessibilityID: AppAccessibilityIDs.PromptComposer.atMentionPaletteOption(candidate.id),
                 onHoverChanged: { hovering in
-                    if hovering { onHover() }
+                    if hovering {
+                        onHover()
+                    }
                 },
                 action: onSelect
             )

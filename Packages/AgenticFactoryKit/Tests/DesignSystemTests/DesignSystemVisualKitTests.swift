@@ -12,8 +12,8 @@ import Testing
 
 @Suite("DesignSystem Visual Kit")
 struct DesignSystemVisualKitTests {
-    @Test("LightTheme and WarmGraphiteTheme expose distinct palettes and valid contrast pairs")
-    func palettesAndContrastPairs() {
+    @Test
+    func `LightTheme and WarmGraphiteTheme expose distinct palettes and valid contrast pairs`() {
         let light = ThemePalette.light
         let dark = ThemePalette.warmGraphite
 
@@ -30,8 +30,8 @@ struct DesignSystemVisualKitTests {
         #expect(dark.borderStrong != dark.surfaceContent)
     }
 
-    @Test("ThemePalette resolves DSTone foreground, fill, and border colors")
-    func toneColorResolution() {
+    @Test
+    func `ThemePalette resolves DSTone foreground, fill, and border colors`() {
         let palette = ThemePalette.warmGraphite
 
         #expect(palette.foregroundColor(for: .neutral) == palette.textSecondary)
@@ -49,11 +49,12 @@ struct DesignSystemVisualKitTests {
         #expect(palette.subtleBorderColor(for: .danger) != palette.borderSubtle)
     }
 
-    @Test("ThemePalette maps Domain statuses, log levels, and @mention kinds to DSTone")
-    func domainToneMapping() {
+    @Test
+    func `ThemePalette maps Domain statuses, log levels, and @mention kinds to DSTone`() {
         let palette = ThemePalette.light
 
-        #expect(palette.tone(for: MCPServerRuntimeStatus.connected(toolsCount: 1, resourcesCount: 0, promptsCount: 0)) == .success)
+        #expect(palette
+            .tone(for: MCPServerRuntimeStatus.connected(toolsCount: 1, resourcesCount: 0, promptsCount: 0)) == .success)
         #expect(palette.tone(for: MCPServerRuntimeStatus.authRequired(reason: "OAuth")) == .warning)
         #expect(palette.tone(for: MCPServerRuntimeStatus.error(message: "Timeout")) == .danger)
         #expect(palette.tone(for: MCPServerRuntimeStatus.connecting) == .info)
@@ -78,8 +79,8 @@ struct DesignSystemVisualKitTests {
         }
     }
 
-    @Test("Scale tokens, symbols, and tooltip delay configuration are consistent")
-    func scalesSymbolsAndToolTipDefaults() throws {
+    @Test
+    func `Scale tokens, symbols, and tooltip delay configuration are consistent`() throws {
         #expect(DSSpacing.xxs < DSSpacing.xs)
         #expect(DSSpacing.xs < DSSpacing.sm)
         #expect(DSSpacing.sm < DSSpacing.md)
@@ -98,11 +99,12 @@ struct DesignSystemVisualKitTests {
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         AppSystemDefaults.configureToolTipDelay(in: defaults)
-        #expect(defaults.integer(forKey: AppSystemDefaults.initialToolTipDelayKey) == AppSystemDefaults.initialToolTipDelayMilliseconds)
+        #expect(defaults.integer(forKey: AppSystemDefaults.initialToolTipDelayKey) == AppSystemDefaults
+            .initialToolTipDelayMilliseconds)
     }
 
-    @Test("Bilingual EN/RU strings and accessibility IDs are deterministic")
-    func localizationAndAccessibilityIDs() {
+    @Test
+    func `Bilingual EN/RU strings and accessibility IDs are deterministic`() {
         let enManager = LanguageManager(defaultLanguage: .english)
         let ruManager = LanguageManager(defaultLanguage: .russian)
 
@@ -118,7 +120,8 @@ struct DesignSystemVisualKitTests {
         #expect(ruQueue.contains("2"))
         #expect(enQueue != ruQueue)
 
-        #expect(AppStrings.Modal.escalationAllowOnce(manager: enManager) != AppStrings.Modal.escalationAllowOnce(manager: ruManager))
+        #expect(AppStrings.Modal.escalationAllowOnce(manager: enManager) != AppStrings.Modal
+            .escalationAllowOnce(manager: ruManager))
 
         #expect(AppAccessibilityIDs.DesignSystem.modeSwitcher == "af.ds.modeSwitcher")
         #expect(AppAccessibilityIDs.DesignSystem.galleryRoot == "af.ds.galleryRoot")
@@ -126,9 +129,9 @@ struct DesignSystemVisualKitTests {
         #expect(AppAccessibilityIDs.Modal.escalationAllowOnceButton == "af.modal.escalationAllowOnceButton")
     }
 
-    @Test("DSInfoTileModel and DesignSystemGalleryView initialize cleanly")
+    @Test
     @MainActor
-    func infoTileAndGalleryInitialization() {
+    func `DSInfoTileModel and DesignSystemGalleryView initialize cleanly`() {
         let tag = DSInfoTileTag(id: "t1", label: "3 skills", systemImage: AppSymbols.cpu, tone: .violet)
         let model = DSInfoTileModel(
             id: "agent-1",
@@ -149,8 +152,8 @@ struct DesignSystemVisualKitTests {
         _ = gallery.body
     }
 
-    @Test("All registered AppSymbols resolve to valid SF Symbols via NSImage")
-    func allRegisteredAppSymbolsAreValidSystemIcons() {
+    @Test
+    func `All registered AppSymbols resolve to valid SF Symbols via NSImage`() {
         #expect(!AppSymbols.allRegisteredSymbols.isEmpty)
         for symbolName in AppSymbols.allRegisteredSymbols {
             #expect(

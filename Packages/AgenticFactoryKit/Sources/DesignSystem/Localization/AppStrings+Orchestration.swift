@@ -6,7 +6,8 @@
 import Foundation
 
 package extension AppStrings {
-    /// Localized copy for orchestration views: cognitive pipeline, subagents, harness, MCP, context graph, and telemetry.
+    /// Localized copy for orchestration views: cognitive pipeline, subagents, harness, MCP, context graph, and
+    /// telemetry.
     enum Orchestration {
         private enum Keys {
             static let pipelineSectionTitle = "orchestration.pipeline.sectionTitle"
@@ -111,7 +112,11 @@ package extension AppStrings {
         }
 
         package static func pipelineEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineEmptySubtitle, default: "Start or select a session to configure cognitive model slots.", manager: manager)
+            tr(
+                Keys.pipelineEmptySubtitle,
+                default: "Start or select a session to configure cognitive model slots.",
+                manager: manager
+            )
         }
 
         package static func modelsTagLabel(manager: LanguageManager? = nil) -> String {
@@ -211,7 +216,11 @@ package extension AppStrings {
         }
 
         package static func harnessEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessEmptySubtitle, default: "Rules, AAIF skills, and lifecycle hooks discovered in your workspace will appear here.", manager: manager)
+            tr(
+                Keys.harnessEmptySubtitle,
+                default: "Rules, AAIF skills, and lifecycle hooks discovered in your workspace will appear here.",
+                manager: manager
+            )
         }
 
         package static func mcpSectionTitle(manager: LanguageManager? = nil) -> String {
@@ -239,7 +248,11 @@ package extension AppStrings {
         }
 
         package static func mcpEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpEmptySubtitle, default: "Add an MCP server to expose external tools and resources to your agents.", manager: manager)
+            tr(
+                Keys.mcpEmptySubtitle,
+                default: "Add an MCP server to expose external tools and resources to your agents.",
+                manager: manager
+            )
         }
 
         package static func contextSectionTitle(manager: LanguageManager? = nil) -> String {
@@ -255,7 +268,11 @@ package extension AppStrings {
         }
 
         package static func contextEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.contextEmptySubtitle, default: "Refresh to scan .context/ nodes, relations, and AST symbols.", manager: manager)
+            tr(
+                Keys.contextEmptySubtitle,
+                default: "Refresh to scan .context/ nodes, relations, and AST symbols.",
+                manager: manager
+            )
         }
 
         package static func contextTokens(_ count: Int, manager: LanguageManager? = nil) -> String {
@@ -287,7 +304,11 @@ package extension AppStrings {
         }
 
         package static func telemetryEmptySubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryEmptySubtitle, default: "Run an agent turn to inspect token usage and KV-cache contour savings.", manager: manager)
+            tr(
+                Keys.telemetryEmptySubtitle,
+                default: "Run an agent turn to inspect token usage and KV-cache contour savings.",
+                manager: manager
+            )
         }
 
         package static func telemetryInputTokens(manager: LanguageManager? = nil) -> String {

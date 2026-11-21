@@ -25,23 +25,25 @@ package enum AgentHookEventKind: String, Sendable, Equatable, Hashable, Codable,
     /// Проверка после завершения вызова инструмента.
     case postToolUse = "post_tool_use"
     /// Завершение шага или сессии агента.
-    case stop = "stop"
+    case stop
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Каноническое название события хука для отображения в таймлайне и логах.
     package var displayName: String {
         switch self {
         case .sessionStart:
-            return AgentHookTokens.sessionStartDisplayName
+            AgentHookTokens.sessionStartDisplayName
         case .userPromptSubmit:
-            return AgentHookTokens.userPromptSubmitDisplayName
+            AgentHookTokens.userPromptSubmitDisplayName
         case .preToolUse:
-            return AgentHookTokens.preToolUseDisplayName
+            AgentHookTokens.preToolUseDisplayName
         case .postToolUse:
-            return AgentHookTokens.postToolUseDisplayName
+            AgentHookTokens.postToolUseDisplayName
         case .stop:
-            return AgentHookTokens.stopDisplayName
+            AgentHookTokens.stopDisplayName
         }
     }
 }

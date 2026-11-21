@@ -3,9 +3,9 @@
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без импортов AppKit, Engine* или DSTreeRow.
 // CONTEXT: Модуль FeatureProjects (Shared) пакета AgenticFactoryKit.
 
+package import PresentationState
 import DesignSystem
 import Domain
-package import PresentationState
 import SwiftUI
 
 /// Единые геометрические константы строк и раскрывающихся секций сайдбара.
@@ -50,12 +50,14 @@ struct CompactProjectRowView: View {
                     Image(systemName: AppSymbols.chevronRight)
                         .font(DSTypography.microBadge)
                         .foregroundStyle(theme.textMuted)
-                        .rotationEffect(.degrees(isExpanded ? SidebarRowMetrics.disclosureAngleExpanded : SidebarRowMetrics.disclosureAngleCollapsed))
+                        .rotationEffect(.degrees(isExpanded ? SidebarRowMetrics
+                                .disclosureAngleExpanded : SidebarRowMetrics.disclosureAngleCollapsed))
                         .frame(width: SidebarRowMetrics.chevronSlot, height: SidebarRowMetrics.chevronSlot)
 
                     Image(systemName: AppSymbols.folder)
                         .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                        .foregroundStyle(isActiveProject ? theme.tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
+                        .foregroundStyle(isActiveProject ? theme
+                            .tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
 
                     Text(project.name)
                         .font(DSTypography.bodyMedium)
@@ -142,7 +144,10 @@ struct CompactProjectRowView: View {
         Button {
             projectsStore.revealProjectInFinder(project)
         } label: {
-            Label(AppStrings.Projects.projectRevealInFinder(manager: languageManager), systemImage: AppSymbols.revealInFinder)
+            Label(
+                AppStrings.Projects.projectRevealInFinder(manager: languageManager),
+                systemImage: AppSymbols.revealInFinder
+            )
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Projects.projectRevealInFinderButton(project.id))
 
@@ -191,7 +196,8 @@ struct ArchivedSessionsDisclosureSection: View {
                     Image(systemName: AppSymbols.chevronRight)
                         .font(DSTypography.microBadge)
                         .foregroundStyle(theme.textMuted)
-                        .rotationEffect(.degrees(isExpanded ? SidebarRowMetrics.disclosureAngleExpanded : SidebarRowMetrics.disclosureAngleCollapsed))
+                        .rotationEffect(.degrees(isExpanded ? SidebarRowMetrics
+                                .disclosureAngleExpanded : SidebarRowMetrics.disclosureAngleCollapsed))
                         .frame(width: SidebarRowMetrics.chevronSlot, height: SidebarRowMetrics.chevronSlot)
 
                     Image(systemName: AppSymbols.archive)

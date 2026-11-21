@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены обход проверок симлинков/секретов и дублирование модификатора package внутри расширения.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Константы форматирования контекста вложений для промпта LLM.
 package enum SessionArtifactPromptSyntaxTokens: Sendable {
@@ -161,13 +161,13 @@ package extension SessionArtifactStore {
     private static func resolveImageMIMEType(forExtension ext: String) -> String {
         switch ext {
         case SessionArtifactPromptSyntaxTokens.extJPG, SessionArtifactPromptSyntaxTokens.extJPEG:
-            return SessionArtifactPromptSyntaxTokens.mimeTypeJPEG
+            SessionArtifactPromptSyntaxTokens.mimeTypeJPEG
         case SessionArtifactPromptSyntaxTokens.extWebP:
-            return SessionArtifactPromptSyntaxTokens.mimeTypeWebP
+            SessionArtifactPromptSyntaxTokens.mimeTypeWebP
         case SessionArtifactPromptSyntaxTokens.extGIF:
-            return SessionArtifactPromptSyntaxTokens.mimeTypeGIF
+            SessionArtifactPromptSyntaxTokens.mimeTypeGIF
         default:
-            return SessionArtifactPromptSyntaxTokens.mimeTypePNG
+            SessionArtifactPromptSyntaxTokens.mimeTypePNG
         }
     }
 }

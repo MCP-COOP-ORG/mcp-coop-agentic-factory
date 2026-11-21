@@ -103,7 +103,7 @@ struct PipelineSubagentsGridView: View {
             isPresented: Binding(
                 get: { inspectedActorCode == actorCode },
                 set: { isPresented in
-                    if !isPresented && inspectedActorCode == actorCode {
+                    if !isPresented, inspectedActorCode == actorCode {
                         inspectedActorCode = nil
                     }
                 }
@@ -227,7 +227,7 @@ private struct PipelineSubagentGridCellView: View, Equatable {
 
     private var hoverActionSlot: some View {
         Group {
-            if isHovered && entry.lifecycleState == .working {
+            if isHovered, entry.lifecycleState == .working {
                 DSIconButton(
                     systemImage: AppSymbols.stop,
                     variant: .ghost,
@@ -237,7 +237,7 @@ private struct PipelineSubagentGridCellView: View, Equatable {
                     action: onStop
                 )
                 .help(AppStrings.Orchestration.subagentStopButton(manager: languageManager))
-            } else if isHovered && (entry.lifecycleState == .standby || entry.lifecycleState == .stopped) {
+            } else if isHovered, entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
                 DSIconButton(
                     systemImage: AppSymbols.memoryChip,
                     variant: .ghost,

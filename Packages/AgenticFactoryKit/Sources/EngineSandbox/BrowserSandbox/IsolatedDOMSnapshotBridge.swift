@@ -3,12 +3,14 @@
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI, мутация атрибутов DOM страницы и доступ из WKContentWorld.page.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
+internal import WebKit
 import Domain
 import Foundation
-internal import WebKit
 
-/// Изолированный мост извлечения интерактивного DOM и выполнения `[ref=N]` действий внутри `WKContentWorld.world(name:)`.
-/// Хранит ссылки на живые DOM-элементы в `globalThis.__mcpCoopElementRefs` изолированного мира, оставаясь невидимым для `WKContentWorld.page`.
+/// Изолированный мост извлечения интерактивного DOM и выполнения `[ref=N]` действий внутри
+/// `WKContentWorld.world(name:)`.
+/// Хранит ссылки на живые DOM-элементы в `globalThis.__mcpCoopElementRefs` изолированного мира, оставаясь невидимым для
+/// `WKContentWorld.page`.
 @MainActor
 package final class IsolatedDOMSnapshotBridge: Sendable {
     private enum BridgeTokens {
@@ -34,7 +36,7 @@ package final class IsolatedDOMSnapshotBridge: Sendable {
         static let defaultActionFailureMessage = "Action execution failed."
     }
 
-    nonisolated private struct RawElementDTO: Decodable, Sendable {
+    private nonisolated struct RawElementDTO: Decodable, Sendable {
         let refIndex: Int
         let role: String
         let label: String
@@ -43,14 +45,14 @@ package final class IsolatedDOMSnapshotBridge: Sendable {
         let isDisabled: Bool
     }
 
-    nonisolated private struct RawSnapshotDTO: Decodable, Sendable {
+    private nonisolated struct RawSnapshotDTO: Decodable, Sendable {
         let url: String
         let title: String
         let elements: [RawElementDTO]
         let visibleText: String
     }
 
-    nonisolated private struct RawActionOutcomeDTO: Decodable, Sendable {
+    private nonisolated struct RawActionOutcomeDTO: Decodable, Sendable {
         let ok: Bool
         let invalidRef: Bool?
         let reason: String?
@@ -79,7 +81,8 @@ package final class IsolatedDOMSnapshotBridge: Sendable {
         self.maxVisibleTextCharacters = max(BridgeTokens.minimumVisibleTextCharacters, maxVisibleTextCharacters)
     }
 
-    /// Извлекает видимый текст и интерактивные элементы `[ref=N]` в изолированном `WKContentWorld`, отбрасывая скрытые узлы.
+    /// Извлекает видимый текст и интерактивные элементы `[ref=N]` в изолированном `WKContentWorld`, отбрасывая скрытые
+    /// узлы.
     func captureSnapshot(
         from webView: WKWebView,
         horizonMode: BrowserNetworkHorizonMode
@@ -135,7 +138,8 @@ package final class IsolatedDOMSnapshotBridge: Sendable {
         )
     }
 
-    /// Выполняет `click`, `fill`, `select` или `scroll` внутри изолированного `WKContentWorld` по сохранённому `refIndex`.
+    /// Выполняет `click`, `fill`, `select` или `scroll` внутри изолированного `WKContentWorld` по сохранённому
+    /// `refIndex`.
     func performAction(
         _ request: BrowserActionRequest,
         in webView: WKWebView

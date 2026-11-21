@@ -68,7 +68,8 @@ package struct CleanEnvironmentBuilder: Sendable {
 
     // MARK: - Формирование стерильного окружения
 
-    /// Собирает стерильный словарь переменных окружения с опциональной передачей `scopedServerSecrets` и `egressProxyEndpoint`.
+    /// Собирает стерильный словарь переменных окружения с опциональной передачей `scopedServerSecrets` и
+    /// `egressProxyEndpoint`.
     package func buildEnvironment(
         for authority: WorkspaceAuthority,
         actorTag: AgentActorTag = .mainAgent,

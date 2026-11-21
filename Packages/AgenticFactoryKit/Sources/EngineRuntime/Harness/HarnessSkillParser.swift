@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 /// Парсер директорий навыков `skills/<name>/SKILL.md` и метаданных YAML frontmatter по спецификации `agentskills.io`.
 package enum HarnessSkillParser: Sendable {
@@ -86,11 +86,7 @@ package enum HarnessSkillParser: Sendable {
             at: skillFileURL,
             kind: .skill,
             fileManager: fileManager
-        ) else {
-            return nil
-        }
-
-        guard let rawContent = try? String(contentsOf: skillFileURL, encoding: .utf8) else {
+        ), let rawContent = try? String(contentsOf: skillFileURL, encoding: .utf8) else {
             return nil
         }
         let trimmedContent = rawContent.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -163,7 +159,8 @@ package enum HarnessSkillParser: Sendable {
         )
     }
 
-    /// Извлекает поля YAML frontmatter (`name`, `description`, `compatibility`, `allowed-tools`, политику вызова) и первый абзац текста.
+    /// Извлекает поля YAML frontmatter (`name`, `description`, `compatibility`, `allowed-tools`, политику вызова) и
+    /// первый абзац текста.
     package static func parseSkillFrontmatterAndBody(from content: String) -> SkillFrontmatterResult {
         var result = SkillFrontmatterResult()
         let lines = content.components(separatedBy: .newlines)
@@ -172,7 +169,7 @@ package enum HarnessSkillParser: Sendable {
         if let firstLine = lines.first?.trimmingCharacters(in: .whitespaces),
            firstLine == HarnessParserTokens.yamlFrontmatterDelimiter {
             var closingIndex: Int?
-            for index in 1..<lines.count {
+            for index in 1 ..< lines.count {
                 let candidate = lines[index].trimmingCharacters(in: .whitespaces)
                 if candidate == HarnessParserTokens.yamlFrontmatterDelimiter {
                     closingIndex = index
@@ -182,7 +179,7 @@ package enum HarnessSkillParser: Sendable {
 
             if let closingIndex {
                 bodyStartIndex = closingIndex + 1
-                let frontmatterLines = Array(lines[1..<closingIndex])
+                let frontmatterLines = Array(lines[1 ..< closingIndex])
                 parseYAMLFrontmatterLines(frontmatterLines, into: &result)
             }
         }
@@ -317,7 +314,8 @@ package enum HarnessSkillParser: Sendable {
                 }
                 index += 1
 
-            case HarnessParserTokens.yamlKeyDisableModelInvocation, HarnessParserTokens.yamlKeyDisableModelInvocationSnake:
+            case HarnessParserTokens.yamlKeyDisableModelInvocation,
+                 HarnessParserTokens.yamlKeyDisableModelInvocationSnake:
                 if let parsedBool = parseYAMLBoolean(from: rawValue) {
                     result.isModelInvocationDisabled = parsedBool
                 }

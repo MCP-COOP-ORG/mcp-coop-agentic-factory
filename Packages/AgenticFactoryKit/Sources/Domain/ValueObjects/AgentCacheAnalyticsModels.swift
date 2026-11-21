@@ -20,13 +20,13 @@ package struct AgentBranchCacheKey: Hashable, Sendable, Codable {
 
 /// Состояние температурного окна серверного префиксного кэша Контура #1.
 package enum AgentCacheWindowState: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
-    case hot = "hot"
+    case hot
     case coldExpired = "cold_expired"
 }
 
 /// Причина сброса или обновления серверного префиксного кэша Контура #1.
 package enum AgentCacheBustReason: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
-    case none = "none"
+    case none
     case coldStart = "cold_start"
     case ttlExpired = "ttl_expired"
     case systemPromptRefreshed = "system_prompt_refreshed"

@@ -3,11 +3,11 @@
 // BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; точечный internal import AppKit только для NSPasteboard.
 // CONTEXT: Модуль FeatureDiagnostics (Logs) пакета AgenticFactoryKit.
 
+package import SwiftUI
 internal import AppKit
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Отображает фильтруемый поток активности агентов с плоской иконочной шапкой в стиле правого сайдбара.
 package struct DiagnosticsLogsWidget: View {
@@ -128,7 +128,7 @@ package struct DiagnosticsLogsWidget: View {
 /// Изолированная строка записи Activity Flow с Progressive Disclosure (раскрытие технических деталей и копирование).
 private struct DiagnosticsLogRowView: View {
     private enum Tokens {
-        static let copiedResetDelayMilliseconds = 1_400
+        static let copiedResetDelayMilliseconds = 1400
         static let detailsMaxLines = 12
         static let compactTitleLineLimit = 2
     }
@@ -175,7 +175,8 @@ private struct DiagnosticsLogRowView: View {
                 isExpanded.toggle()
             }
         }
-        .optionalHelp(entry.hasExpandableDetails ? AppStrings.activityLogToggleDetailsTooltip(manager: languageManager) : resolvedTitle)
+        .optionalHelp(entry.hasExpandableDetails ? AppStrings
+            .activityLogToggleDetailsTooltip(manager: languageManager) : resolvedTitle)
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryRow(entry.id.uuidString))
     }
 

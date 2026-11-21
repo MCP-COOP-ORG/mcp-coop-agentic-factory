@@ -9,7 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct ModelsCatalogSectionView: View {
-
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -150,11 +149,11 @@ struct ModelsCatalogSectionView: View {
     private func tagTone(for kind: AgentModelModuleKind) -> DSTone {
         switch kind {
         case .thinking:
-            return .violet
+            .violet
         case .decision:
-            return .teal
+            .teal
         case .execution:
-            return .accent
+            .accent
         }
     }
 }

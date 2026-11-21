@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 /// Результат синхронизации каталога Харнеса и живых сессий MCP-пула.
 package struct RuntimeMCPSyncOutcome: Sendable, Equatable {
@@ -114,7 +114,8 @@ package struct RuntimeMCPManagementService: Sendable {
         return await sessionPool.currentSnapshots()
     }
 
-    /// Сохраняет или обновляет конфигурацию MCP-сервера на диске, записывает секреты в `Keychain` и переподключает сервер.
+    /// Сохраняет или обновляет конфигурацию MCP-сервера на диске, записывает секреты в `Keychain` и переподключает
+    /// сервер.
     package func saveServerConfiguration(
         _ draft: MCPServerConfigurationDraft,
         secrets: [String: String] = [:],
@@ -221,18 +222,18 @@ package struct RuntimeMCPManagementService: Sendable {
         )
     }
 
-    /// Считывает ресурс `mcp://` через `MCPResourceAttaching`, помещает его в карантин сессии и фиксирует событие в `AgentKernel`.
+    /// Считывает ресурс `mcp://` через `MCPResourceAttaching`, помещает его в карантин сессии и фиксирует событие в
+    /// `AgentKernel`.
     package func attachResource(
         serverID: String,
         uri: String,
         actorTag: AgentActorTag = .mainAgent,
         kernel: AgentKernel
     ) async throws -> AgentArtifactItem {
-        let authority: WorkspaceAuthority
-        if let active = await kernel.state.activeAuthority {
-            authority = active
+        let authority: WorkspaceAuthority = if let active = await kernel.state.activeAuthority {
+            active
         } else {
-            authority = try await kernel.bootstrapSession()
+            try await kernel.bootstrapSession()
         }
 
         let item = try await resourceAttacher.attachResource(
@@ -246,7 +247,8 @@ package struct RuntimeMCPManagementService: Sendable {
         return item
     }
 
-    /// Разбирает канонический URI `mcp://<serverID>/<resourceURI>` и прикрепляет соответствующий ресурс в карантин сессии.
+    /// Разбирает канонический URI `mcp://<serverID>/<resourceURI>` и прикрепляет соответствующий ресурс в карантин
+    /// сессии.
     package func attachResourceFromCanonicalURI(
         _ canonicalMCPURI: String,
         actorTag: AgentActorTag = .mainAgent,

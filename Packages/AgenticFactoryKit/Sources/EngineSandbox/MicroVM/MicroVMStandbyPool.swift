@@ -3,14 +3,15 @@
 // BOUNDARIES: Строго запрещены импорты AppKit/SwiftUI; подписка на уведомление завершения создаётся только при переданном имени.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
+import Darwin
 import Synchronization
 
 // MARK: - Протокол тёплого пула Micro-VM
 
-/// Протокол пула прогретого гостевого инстанса `Micro-VM` с гарантией сбрасывания `OverlayFS` верхнего слоя между вызовами.
+/// Протокол пула прогретого гостевого инстанса `Micro-VM` с гарантией сбрасывания `OverlayFS` верхнего слоя между
+/// вызовами.
 package protocol MicroVMStandbyPooling: Sendable {
     func execute(
         command: SandboxCommandSpec,
@@ -63,8 +64,8 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
         let controller: any MicroVMInstanceControlling
     }
 
-    nonisolated package let idleTimeoutSeconds: TimeInterval
-    nonisolated package let overlaysRootURL: URL
+    package nonisolated let idleTimeoutSeconds: TimeInterval
+    package nonisolated let overlaysRootURL: URL
     private let instanceFactory: @Sendable (MicroVMInstanceSpec) -> any MicroVMInstanceControlling
     private let terminationObserverTask: Mutex<Task<Void, Never>?> = Mutex(nil)
 
@@ -140,11 +141,10 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
                 command: command,
                 environment: environment
             )
-            let returnedUpperURL: URL
-            if preserveUpperSnapshot {
-                returnedUpperURL = try captureUpperDirectorySnapshot(from: slot.upperDirectoryURL)
+            let returnedUpperURL: URL = if preserveUpperSnapshot {
+                try captureUpperDirectorySnapshot(from: slot.upperDirectoryURL)
             } else {
-                returnedUpperURL = slot.upperDirectoryURL
+                slot.upperDirectoryURL
             }
             try Self.scrubAndResetUpperDirectory(at: slot.upperDirectoryURL)
             return MicroVMCommandResult(
@@ -281,12 +281,16 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
         }
     }
 
-    /// Очищает содержимое эфемерного `upperDir` без разрыва смонтированного корневого inode `VirtioFS` и гарантирует права `0o700`.
+    /// Очищает содержимое эфемерного `upperDir` без разрыва смонтированного корневого inode `VirtioFS` и гарантирует
+    /// права `0o700`.
     private static func scrubAndResetUpperDirectory(at upperDirectoryURL: URL) throws(SandboxExecutionError) {
         let fileManager = FileManager.default
         do {
             if fileManager.fileExists(atPath: upperDirectoryURL.path) {
-                let children = try fileManager.contentsOfDirectory(at: upperDirectoryURL, includingPropertiesForKeys: nil)
+                let children = try fileManager.contentsOfDirectory(
+                    at: upperDirectoryURL,
+                    includingPropertiesForKeys: nil
+                )
                 for childURL in children {
                     try fileManager.removeItem(at: childURL)
                 }

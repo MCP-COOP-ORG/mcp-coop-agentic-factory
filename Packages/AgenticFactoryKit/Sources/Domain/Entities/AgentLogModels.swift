@@ -12,7 +12,9 @@ package enum AgentLogLevel: String, Sendable, Equatable, Hashable, Codable, Case
     case warning
     case error
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Семантическая категория записи в пользовательском потоке активности агентов.
@@ -27,22 +29,54 @@ package enum AgentLogCategory: String, Sendable, Equatable, Hashable, Codable, C
     case general
 }
 
-/// Доменная модель отдельной записи в потоке логов работы ИИ-агента, разделяющая единую схему с `AgentRuntimeLogRecord`.
+/// Доменная модель отдельной записи в потоке логов работы ИИ-агента, разделяющая единую схему с
+/// `AgentRuntimeLogRecord`.
 package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable {
     package let runtimeRecord: AgentRuntimeLogRecord
 
-    package var id: UUID { runtimeRecord.id }
-    package var level: AgentLogLevel { runtimeRecord.level }
-    package var actorTag: AgentActorTag { runtimeRecord.actorTag }
-    package var message: String { runtimeRecord.message }
-    package var timestamp: Date { runtimeRecord.timestamp }
-    package var turnID: UUID? { runtimeRecord.turnID }
-    package var category: AgentLogCategory { runtimeRecord.category }
-    package var diagnosticCode: RuntimeDiagnosticCode? { runtimeRecord.diagnosticCode }
-    package var details: String? { runtimeRecord.details }
-    package var durationMilliseconds: Int? { runtimeRecord.durationMilliseconds }
+    package var id: UUID {
+        runtimeRecord.id
+    }
 
-    package var criterion: AgentLogLevel { runtimeRecord.level }
+    package var level: AgentLogLevel {
+        runtimeRecord.level
+    }
+
+    package var actorTag: AgentActorTag {
+        runtimeRecord.actorTag
+    }
+
+    package var message: String {
+        runtimeRecord.message
+    }
+
+    package var timestamp: Date {
+        runtimeRecord.timestamp
+    }
+
+    package var turnID: UUID? {
+        runtimeRecord.turnID
+    }
+
+    package var category: AgentLogCategory {
+        runtimeRecord.category
+    }
+
+    package var diagnosticCode: RuntimeDiagnosticCode? {
+        runtimeRecord.diagnosticCode
+    }
+
+    package var details: String? {
+        runtimeRecord.details
+    }
+
+    package var durationMilliseconds: Int? {
+        runtimeRecord.durationMilliseconds
+    }
+
+    package var criterion: AgentLogLevel {
+        runtimeRecord.level
+    }
 
     /// Признак наличия раскрываемых технических подробностей для Progressive Disclosure.
     package var hasExpandableDetails: Bool {

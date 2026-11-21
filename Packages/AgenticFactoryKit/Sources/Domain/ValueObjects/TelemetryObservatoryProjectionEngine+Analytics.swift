@@ -13,7 +13,9 @@ extension TelemetryObservatoryProjectionEngine {
         modelTokens: Int,
         totalSessionTokens: Int,
         rateLimit: LLMProviderRateLimitSnapshot?
-    ) -> (ratio: Double, health: TelemetryRingHealthState, source: LLMQuotaMeasurementSource, primaryLabel: String, detailLabel: String) {
+    )
+        -> (ratio: Double, health: TelemetryRingHealthState, source: LLMQuotaMeasurementSource, primaryLabel: String,
+            detailLabel: String) {
         // Приоритет 1: живые HTTP-заголовки или локальное окно троттлера
         if let rateLimit,
            rateLimit.source == .providerHTTPHeaders || rateLimit.source == .localThrottleWindow,
@@ -91,7 +93,9 @@ extension TelemetryObservatoryProjectionEngine {
         let avgSysPrompt = averageSystemPromptTokens(for: steps)
         let avgInputTokens = steps.isEmpty ? 0 : totalUsage.inputTokens / steps.count
         let sysPromptSharePct: Int = avgInputTokens > 0
-            ? Int((min(1.0, Double(avgSysPrompt) / Double(avgInputTokens)) * TelemetryObservatoryTokens.percentageScale).rounded())
+            ?
+            Int((min(1.0, Double(avgSysPrompt) / Double(avgInputTokens)) * TelemetryObservatoryTokens
+                    .percentageScale).rounded())
             : 0
         let totalDeclared = steps.reduce(0) { $0 + $1.declaredToolCount }
         let totalEmitted = steps.reduce(0) { $0 + $1.toolCallsEmittedCount }
@@ -142,7 +146,7 @@ extension TelemetryObservatoryProjectionEngine {
     }
 
     static func buildFiveContourCache(steps: [AgentTelemetryStepRecord]) -> TelemetryFiveContourCacheProjection {
-        let pinned = steps.filter { $0.cacheAnalytics.isSystemPromptPinned }.count
+        let pinned = steps.filter(\.cacheAnalytics.isSystemPromptPinned).count
         let hot = steps.filter { $0.cacheAnalytics.windowState == .hot }.count
         let cold = steps.count - hot
         let branchSaved = steps.reduce(0) { $0 + $1.cacheAnalytics.branchIsolatedSavedTokens }
@@ -197,7 +201,8 @@ extension TelemetryObservatoryProjectionEngine {
         let measuredToolFailures = steps.compactMap(\.toolFailuresCount)
         let toolFailures: Int? = measuredToolFailures.isEmpty ? nil : measuredToolFailures.reduce(0, +)
         let toolSuccessRate: Int? = if let toolFailures, emitted > 0 {
-            Int((Double(max(0, emitted - toolFailures)) / Double(emitted) * TelemetryObservatoryTokens.percentageScale).rounded())
+            Int((Double(max(0, emitted - toolFailures)) / Double(emitted) * TelemetryObservatoryTokens.percentageScale)
+                .rounded())
         } else {
             nil
         }

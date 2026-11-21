@@ -109,7 +109,8 @@ extension LiveOrchestrationAndInspectorPorts {
             workspaceAuthority: authority,
             homeDirectoryURL: homeDirectoryURL
         )
-        let roleDefaultDisabledHarnessIDsByAgent = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
+        let roleDefaultDisabledHarnessIDsByAgent = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ??
+            [:]
         let disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .mainAgent,
             catalog: harnessCatalog,
@@ -300,12 +301,12 @@ extension LiveOrchestrationAndInspectorPorts {
         sessionEventStore: JSONLSessionEventStore,
         artifactStore: SessionArtifactStore
     ) async -> (logs: [AgentRuntimeLogRecord], artifacts: [AgentArtifactItem]) {
-        let clearedAfter = (try? await sessionEventStore.loadManifest(sessionID: sessionID))?.logsClearedAt
-        let logs = (try? await catalogService.loadSessionLogRecords(
+        let clearedAfter = await (try? sessionEventStore.loadManifest(sessionID: sessionID))?.logsClearedAt
+        let logs = await (try? catalogService.loadSessionLogRecords(
             sessionID: sessionID,
             clearedAfter: clearedAfter
         )) ?? []
-        let recordedArtifacts = (try? await catalogService.loadSessionArtifacts(sessionID: sessionID)) ?? []
+        let recordedArtifacts = await (try? catalogService.loadSessionArtifacts(sessionID: sessionID)) ?? []
         let scannedArtifacts = artifactStore.scanSessionArtifacts(
             sessionID: sessionID,
             workspaceAuthority: authority

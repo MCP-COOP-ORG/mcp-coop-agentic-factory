@@ -4,9 +4,9 @@
 // CONTEXT: Обеспечивает редактирование и добавление LLMModelDescriptor, а также переиспользуемые EditorFieldRow и EditorModalFooter.
 
 package import Domain
+package import PresentationState
 package import SwiftUI
 import DesignSystem
-package import PresentationState
 
 package struct ModelEditorModalWidget: View {
     private enum LayoutTokens {
@@ -98,7 +98,8 @@ package struct ModelEditorModalWidget: View {
                                 }
                             }
                             DSTextField(
-                                placeholder: AppStrings.Settings.modelFieldProviderPlaceholder(manager: languageManager),
+                                placeholder: AppStrings.Settings
+                                    .modelFieldProviderPlaceholder(manager: languageManager),
                                 text: $provider,
                                 accessibilityID: AppAccessibilityIDs.Settings.modelProviderField
                             )
@@ -162,7 +163,7 @@ package struct ModelEditorModalWidget: View {
         )
     }
 
-    private func fieldRow<Field: View>(label: String, @ViewBuilder field: () -> Field) -> some View {
+    private func fieldRow(label: String, @ViewBuilder field: () -> some View) -> some View {
         EditorFieldRow(label: label, content: field())
     }
 

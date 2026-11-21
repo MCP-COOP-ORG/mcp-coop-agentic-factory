@@ -45,6 +45,7 @@ package final class OrchestrationStore {
     package internal(set) var lastErrorMessage: String?
 
     // MARK: - Состояние 3-зонной обсерватории телеметрии
+
     package var telemetryGroupingMode: TelemetryChartGroupingMode = .byAgent
     package var selectedTelemetryTurnID: UUID?
     package var hoveredTelemetryTurnID: UUID?
@@ -74,7 +75,7 @@ package final class OrchestrationStore {
         self.subagentWorkingContexts = initialSnapshot.subagentWorkingContexts
         self.harnessCatalog = initialSnapshot.harnessCatalog
         var normalizedByAgent = initialSnapshot.disabledHarnessIDsByAgent
-        if normalizedByAgent[.mainAgent] == nil && !initialSnapshot.disabledHarnessIDs.isEmpty {
+        if normalizedByAgent[.mainAgent] == nil, !initialSnapshot.disabledHarnessIDs.isEmpty {
             normalizedByAgent[.mainAgent] = initialSnapshot.disabledHarnessIDs
         }
         self.disabledHarnessIDsByAgent = normalizedByAgent
@@ -153,7 +154,7 @@ package final class OrchestrationStore {
         subagentWorkingContexts = snapshot.subagentWorkingContexts
         harnessCatalog = snapshot.harnessCatalog
         var normalizedByAgent = snapshot.disabledHarnessIDsByAgent
-        if normalizedByAgent[.mainAgent] == nil && !snapshot.disabledHarnessIDs.isEmpty {
+        if normalizedByAgent[.mainAgent] == nil, !snapshot.disabledHarnessIDs.isEmpty {
             normalizedByAgent[.mainAgent] = snapshot.disabledHarnessIDs
         }
         disabledHarnessIDsByAgent = normalizedByAgent

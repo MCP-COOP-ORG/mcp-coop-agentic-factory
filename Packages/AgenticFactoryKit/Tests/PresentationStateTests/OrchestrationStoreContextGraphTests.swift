@@ -11,8 +11,8 @@ import Testing
 @Suite("OrchestrationStore Context Graph Mission Map")
 @MainActor
 struct OrchestrationStoreContextGraphTests {
-    @Test("Переключение линз, фильтров и Local Focus обновляет projectedContextGraph")
-    func lensesFiltersAndLocalFocus() {
+    @Test
+    func `Переключение линз, фильтров и Local Focus обновляет projectedContextGraph`() {
         let store = OrchestrationStore(
             activeSessionID: UUID(),
             initialSnapshot: .previewSample
@@ -39,8 +39,8 @@ struct OrchestrationStoreContextGraphTests {
         #expect(!store.contextGraphFilter.isActive)
     }
 
-    @Test("openContextNodeInObsidian делегирует путь в порт, а makeAtMentionCandidate формирует корректный @-меншен")
-    func obsidianAndAtMentionIntegration() {
+    @Test
+    func `openContextNodeInObsidian делегирует путь в порт, а makeAtMentionCandidate формирует корректный @-меншен`() {
         var openedPaths: [String] = []
         let port = OrchestrationActionPort(
             openContextNodeInObsidian: { path in
@@ -64,8 +64,8 @@ struct OrchestrationStoreContextGraphTests {
         }
     }
 
-    @Test("Живой радар накапливает visitedNodeHitCounts и сбрасывается при clearActiveSession")
-    func liveRadarAccumulationAndSessionReset() {
+    @Test
+    func `Живой радар накапливает visitedNodeHitCounts и сбрасывается при clearActiveSession`() {
         let store = OrchestrationStore(
             activeSessionID: UUID(),
             initialSnapshot: .previewSample

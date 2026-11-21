@@ -3,10 +3,10 @@
 // BOUNDARIES: Монтируется в leadingGutter TabbedCardContainer; не хранит бизнес-логику схлопывания (ChatAnchorRailFoldEngine).
 // CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Компактная полоса якорной навигации в левом гаттере `TabbedCardContainer`.
 package struct ChatPromptAnchorRailView: View {

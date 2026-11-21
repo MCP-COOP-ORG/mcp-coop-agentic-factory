@@ -31,7 +31,9 @@ package enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable, Codable
         .subAgent(index: 3)
     ]
 
-    package var id: String { code }
+    package var id: String {
+        code
+    }
 
     /// Признак роли саб-агента.
     package var isSubAgent: Bool {
@@ -45,9 +47,9 @@ package enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable, Codable
     package var code: String {
         switch self {
         case .mainAgent:
-            return Self.mainAgentCode
+            Self.mainAgentCode
         case let .subAgent(index):
-            return "\(Self.subAgentCodePrefix)\(Self.subAgentCodeSeparator)\(max(1, index))"
+            "\(Self.subAgentCodePrefix)\(Self.subAgentCodeSeparator)\(max(1, index))"
         }
     }
 
@@ -101,9 +103,9 @@ package enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable, Codable
     package var defaultPinMode: InfoTilePinMode {
         switch self {
         case .mainAgent:
-            return .pinnedLocked
+            .pinnedLocked
         case .subAgent:
-            return .configurable(isPinned: false)
+            .configurable(isPinned: false)
         }
     }
 
@@ -111,9 +113,9 @@ package enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable, Codable
     package var defaultRoleTitle: String {
         switch self {
         case .mainAgent:
-            return Self.defaultMainAgentRoleTitle
+            Self.defaultMainAgentRoleTitle
         case let .subAgent(index):
-            return "\(Self.defaultSubAgentFallbackRolePrefix) \(max(1, index))"
+            "\(Self.defaultSubAgentFallbackRolePrefix) \(max(1, index))"
         }
     }
 }

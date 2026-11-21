@@ -6,7 +6,8 @@
 package import Domain
 package import Foundation
 
-/// Лексический сканер объявлений Swift верхнего уровня, членов типов и `import`-модулей с фильтрацией комментариев и строковых литералов.
+/// Лексический сканер объявлений Swift верхнего уровня, членов типов и `import`-модулей с фильтрацией комментариев и
+/// строковых литералов.
 package struct SwiftASTSymbolScanner: Sendable {
     private enum Tokens {
         static let lineCommentPrefix = "//"
@@ -36,7 +37,8 @@ package struct SwiftASTSymbolScanner: Sendable {
         scanFileWithImports(at: fileURL, relativeFilePath: relativeFilePath).symbols
     }
 
-    /// Читает исходный файл и за единый лексический проход извлекает AST-символы вместе со списком импортированных модулей.
+    /// Читает исходный файл и за единый лексический проход извлекает AST-символы вместе со списком импортированных
+    /// модулей.
     package func scanFileWithImports(at fileURL: URL, relativeFilePath: String) -> SwiftFileASTScanResult {
         guard let source = try? String(contentsOf: fileURL, encoding: .utf8) else {
             return SwiftFileASTScanResult(symbols: [], importedModules: [])
@@ -110,7 +112,7 @@ package struct SwiftASTSymbolScanner: Sendable {
                 idx = line.index(idx, offsetBy: Tokens.multilineQuoteDelimiterLength)
             } else if line[idx] == Tokens.doubleQuoteChar {
                 idx = line.index(after: idx)
-                while idx < line.endIndex && line[idx] != Tokens.doubleQuoteChar {
+                while idx < line.endIndex, line[idx] != Tokens.doubleQuoteChar {
                     idx = (line[idx] == Tokens.escapeChar && line.index(after: idx) < line.endIndex)
                         ? line.index(idx, offsetBy: Tokens.escapedCharStep)
                         : line.index(after: idx)
@@ -141,7 +143,8 @@ package struct SwiftASTSymbolScanner: Sendable {
         return rootModule.isEmpty || rootModule.hasPrefix(Tokens.attributePrefix) ? nil : rootModule
     }
 
-    private func extractDeclaration(from line: String, line lineNumber: Int, path: String) -> SwiftASTSymbolDescriptor? {
+    private func extractDeclaration(from line: String, line lineNumber: Int,
+                                    path: String) -> SwiftASTSymbolDescriptor? {
         let tokens = line.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
         for (idx, token) in tokens.enumerated() {
             guard let kind = SwiftASTDeclarationKind(rawValue: token), idx + 1 < tokens.count else {

@@ -29,7 +29,7 @@ package extension AgentManifestDescriptor {
 package extension AgentCatalogConfiguration {
     /// Декларативная конфигурация главного оркестратора `[MA]` из `SystemHarnessProviding`.
     static func defaultOrchestratorConfiguration(
-        using harnessProvider: (any SystemHarnessProviding)? = nil
+        using harnessProvider: any SystemHarnessProviding? = nil
     ) -> AgentCatalogConfiguration {
         let manifest: AgentManifestDescriptor = if let harnessProvider {
             .defaultManifest(for: .mainAgent, using: harnessProvider)
@@ -46,11 +46,11 @@ package extension AgentCatalogConfiguration {
 /// Персистентное файловое хранилище манифестов агентов в `~/.mcp-coop/config/agents.json` с правами `0o700`.
 package struct AgentCatalogStore: AgentCatalogStoring, Sendable {
     private let homeDirectoryURL: URL
-    private let systemHarnessProvider: (any SystemHarnessProviding)?
+    private let systemHarnessProvider: any SystemHarnessProviding?
 
     package init(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
-        systemHarnessProvider: (any SystemHarnessProviding)? = nil
+        systemHarnessProvider: any SystemHarnessProviding? = nil
     ) {
         self.homeDirectoryURL = homeDirectoryURL
         self.systemHarnessProvider = systemHarnessProvider

@@ -21,7 +21,8 @@ struct InactiveFolderTabShape: Shape {
         let slant = min(TabbedCardMetrics.tabSlantWidth, rect.width * GeometryTokens.maxSlantWidthRatio)
         let radius = min(
             TabbedCardMetrics.tabTopCornerRadius,
-            (rect.width - TabbedCardMetrics.borderWidth - slant * GeometryTokens.halfDivisor) / GeometryTokens.halfDivisor,
+            (rect.width - TabbedCardMetrics.borderWidth - slant * GeometryTokens.halfDivisor) / GeometryTokens
+                .halfDivisor,
             rect.height - inset
         )
         let seamY = rect.maxY + inset
@@ -83,7 +84,8 @@ struct UnifiedFolderCardShape: Shape {
         let tRadius = hasActiveTab
             ? min(
                 TabbedCardMetrics.tabTopCornerRadius,
-                (activeTabRect.width - TabbedCardMetrics.borderWidth - slant * GeometryTokens.halfDivisor) / GeometryTokens.halfDivisor,
+                (activeTabRect.width - TabbedCardMetrics.borderWidth - slant * GeometryTokens.halfDivisor) /
+                    GeometryTokens.halfDivisor,
                 TabbedCardMetrics.tabHeight - inset
             )
             : .zero
@@ -97,7 +99,7 @@ struct UnifiedFolderCardShape: Shape {
         var path = Path()
         path.move(to: CGPoint(x: bodyLeft, y: (bodyTop + bodyBottom) / GeometryTokens.halfDivisor))
 
-        if hasActiveTab && tabLeft <= bodyLeft {
+        if hasActiveTab, tabLeft <= bodyLeft {
             path.addLine(to: CGPoint(x: bodyLeft, y: bodyTop))
         } else {
             path.addArc(
@@ -124,7 +126,7 @@ struct UnifiedFolderCardShape: Shape {
             path.addLine(to: CGPoint(x: tabRight, y: bodyTop))
         }
 
-        if hasActiveTab && tabRight >= bodyRight {
+        if hasActiveTab, tabRight >= bodyRight {
             path.addLine(to: CGPoint(x: bodyRight, y: bodyBottom - bodyRadius))
         } else {
             path.addArc(

@@ -35,11 +35,12 @@ package enum ProtectedPathPolicy: Sendable {
         keychainsSubpath
     ]
 
-    private static let lowercasedHostCredentialComponentSequences: [[String]] = hostCredentialHomeSubpaths.map { subpath in
-        subpath
-            .split(separator: pathSeparatorCharacter)
-            .map { $0.lowercased() }
-    }
+    private static let lowercasedHostCredentialComponentSequences: [[String]] = hostCredentialHomeSubpaths
+        .map { subpath in
+            subpath
+                .split(separator: pathSeparatorCharacter)
+                .map { $0.lowercased() }
+        }
 
     package static let gitDirectoryName = ".git"
     package static let protectedGitChildNames: Set<String> = [
@@ -145,8 +146,8 @@ package enum ProtectedPathPolicy: Sendable {
             return false
         }
         let maxStartIndex = components.count - sequence.count
-        for startIndex in 0...maxStartIndex {
-            if components[startIndex..<(startIndex + sequence.count)].elementsEqual(sequence) {
+        for startIndex in 0 ... maxStartIndex {
+            if components[startIndex ..< (startIndex + sequence.count)].elementsEqual(sequence) {
                 return true
             }
         }

@@ -6,10 +6,11 @@
 package import Domain
 package import Foundation
 
-/// Акторное персистентное хранилище телеметрии токенов с двойной записью (per-session и глобальный `token-ledger.jsonl`).
+/// Акторное персистентное хранилище телеметрии токенов с двойной записью (per-session и глобальный
+/// `token-ledger.jsonl`).
 package actor JSONLTelemetryStore: SessionTelemetryStoring {
-    nonisolated package let sessionsRootURL: URL
-    nonisolated package let telemetryRootURL: URL
+    package nonisolated let sessionsRootURL: URL
+    package nonisolated let telemetryRootURL: URL
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
@@ -31,13 +32,13 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
         self.decoder = configuredDecoder
     }
 
-    nonisolated package func sessionTelemetryFileURL(for sessionID: UUID, agentActor: AgentActorTag) -> URL {
+    package nonisolated func sessionTelemetryFileURL(for sessionID: UUID, agentActor: AgentActorTag) -> URL {
         sessionsRootURL
             .appendingPathComponent(sessionID.uuidString, isDirectory: true)
             .appendingPathComponent(SandboxTokens.sessionTelemetryFileName(for: agentActor), isDirectory: false)
     }
 
-    nonisolated package func globalTelemetryLedgerFileURL() -> URL {
+    package nonisolated func globalTelemetryLedgerFileURL() -> URL {
         telemetryRootURL
             .appendingPathComponent(SandboxTokens.telemetryGlobalLedgerFileName, isDirectory: false)
     }
@@ -141,12 +142,11 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
 
         for slice in slices {
             let lineData = Data(slice)
-            if let record = try? decoder.decode(AgentTelemetryStepRecord.self, from: lineData) {
-                if record.sessionID == sessionID
-                    && record.agentActor == agentActor
-                    && removingTurnIDs.contains(record.turnID) {
-                    continue
-                }
+            if let record = try? decoder.decode(AgentTelemetryStepRecord.self, from: lineData),
+               record.sessionID == sessionID,
+               record.agentActor == agentActor,
+               removingTurnIDs.contains(record.turnID) {
+                continue
             }
             retainedData.append(lineData)
             retainedData.append(SandboxTokens.newlineByte)

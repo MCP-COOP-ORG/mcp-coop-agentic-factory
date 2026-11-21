@@ -3,9 +3,9 @@
 // BOUNDARIES: Тестирует исключительно Domain без UI и файлового ввода-вывода.
 // CONTEXT: Гарантирует детерминированность и масштабируемость проекций карты контекста от 10 до 1000+ узлов.
 
+@testable import Domain
 import Foundation
 import Testing
-@testable import Domain
 
 @Suite("ContextGraphProjectionEngine")
 struct ContextGraphProjectionEngineTests {
@@ -48,7 +48,7 @@ struct ContextGraphProjectionEngineTests {
         var nodes: [ContextGraphNodeDescriptor] = []
         nodes.reserveCapacity(nodeCount)
 
-        let rootChildren = (1..<min(nodeCount, 4)).map { index in
+        let rootChildren = (1 ..< min(nodeCount, 4)).map { index in
             ContextRelationEdge(
                 kind: .contains,
                 rawTarget: "sys-\(index)",
@@ -66,7 +66,7 @@ struct ContextGraphProjectionEngineTests {
             )
         )
 
-        for index in 1..<nodeCount {
+        for index in 1 ..< nodeCount {
             let isSystem = index < 4
             let kind: ContextEntityKind = isSystem ? .system : (index % 5 == 0 ? .contract : .module)
             let depth = isSystem ? 1 : (index % 3 == 0 ? 3 : 2)
@@ -109,7 +109,7 @@ struct ContextGraphProjectionEngineTests {
             rootIndexNode: nodes.first,
             nodesByID: nodesByID,
             orderedNodes: nodes,
-            untrackedSwiftRelativePaths: (0..<untrackedCount).map { "Sources/File\($0).swift" },
+            untrackedSwiftRelativePaths: (0 ..< untrackedCount).map { "Sources/File\($0).swift" },
             systemPromptIndexTokens: turnZeroTokens,
             indexMarkdownTokens: 300,
             totalMarkdownTokens: totalTokens
@@ -118,14 +118,14 @@ struct ContextGraphProjectionEngineTests {
 
     // MARK: - Тесты
 
-    @Test("Пустой слепок даёт пустую проекцию")
-    func emptySnapshot() {
+    @Test
+    func `Пустой слепок даёт пустую проекцию`() {
         let scene = ContextGraphProjectionEngine.project(snapshot: .empty)
         #expect(scene == .empty)
     }
 
-    @Test("Малый (10), средний (66) и крупный (1050) графы корректно проецируются с LOD-флагом")
-    func multiScaleGraphs() {
+    @Test
+    func `Малый (10), средний (66) и крупный (1050) графы корректно проецируются с LOD-флагом`() {
         let small = ContextGraphProjectionEngine.project(snapshot: Self.makeSyntheticSnapshot(nodeCount: 10))
         #expect(small.visibleNodes.count == 10)
         #expect(!small.shouldFadeLabelsByDefault)
@@ -139,8 +139,8 @@ struct ContextGraphProjectionEngineTests {
         #expect(large.shouldFadeLabelsByDefault)
     }
 
-    @Test("Local Focus ограничивает подграф 1 и 2 хопами и вычисляет 1-е кольцо соседей")
-    func localFocusHops() {
+    @Test
+    func `Local Focus ограничивает подграф 1 и 2 хопами и вычисляет 1-е кольцо соседей`() {
         let n0 = Self.makeNode(
             id: "n0",
             relations: [ContextRelationEdge(kind: .uses, rawTarget: "n1", resolvedNodeID: "n1", isBroken: false)]
@@ -174,8 +174,8 @@ struct ContextGraphProjectionEngineTests {
         #expect(Set(twoHops.visibleNodes.map(\.id)) == ["n0", "n1", "n2"])
     }
 
-    @Test("Фильтры по поиску, типам, ошибкам и глубине дерева")
-    func filteringCriteria() {
+    @Test
+    func `Фильтры по поиску, типам, ошибкам и глубине дерева`() {
         let snapshot = Self.makeSyntheticSnapshot(nodeCount: 12, untrackedCount: 2)
 
         let issuesOnly = ContextGraphProjectionEngine.project(
@@ -202,8 +202,8 @@ struct ContextGraphProjectionEngineTests {
         #expect(searchContracts.visibleNodes.map(\.id) == ["node-10"])
     }
 
-    @Test("Скоуп субагента подсвечивает рекомендуемые/прочитанные узлы и затемняет остальные")
-    func subagentScopeDimming() {
+    @Test
+    func `Скоуп субагента подсвечивает рекомендуемые/прочитанные узлы и затемняет остальные`() {
         let snapshot = Self.makeSyntheticSnapshot(nodeCount: 10)
         let subagent = AgentActorTag.subAgent(index: 1)
         let workingContext = SubagentWorkingContextSnapshot(
@@ -237,8 +237,8 @@ struct ContextGraphProjectionEngineTests {
         #expect(dimmedIDs.contains("node-7"))
     }
 
-    @Test("Линза Tokens и живой радар query_context корректно считают веса и тепловой след")
-    func tokensLensAndLiveRadar() {
+    @Test
+    func `Линза Tokens и живой радар query_context корректно считают веса и тепловой след`() {
         let snapshot = Self.makeSyntheticSnapshot(nodeCount: 10, untrackedCount: 1)
         var live = ContextGraphLiveActivityState.idle
         live.recordAccess(nodeID: "node-4", actorTag: .mainAgent, fromSourceNodeID: "sys-1")

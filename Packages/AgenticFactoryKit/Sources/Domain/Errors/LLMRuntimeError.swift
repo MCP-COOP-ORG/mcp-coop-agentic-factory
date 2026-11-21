@@ -16,37 +16,38 @@ package enum LLMRuntimeError: Error, Sendable, Equatable, LocalizedError {
     case networkFailure(message: String)
 
     /// Флаг, определяющий допустимость автоматического переключения на следующую модель в цепочке фолбэка.
-    /// Для `.noModelConfigured` фолбэк невозможен (`false`), для сетевых, серверных и квотных ошибок — обязателен (`true`).
+    /// Для `.noModelConfigured` фолбэк невозможен (`false`), для сетевых, серверных и квотных ошибок — обязателен
+    /// (`true`).
     package var shouldTriggerFallback: Bool {
         switch self {
         case .noModelConfigured:
-            return false
+            false
         case .missingAPIKey,
              .invalidEndpoint,
              .authenticationFailed,
              .rateLimitedOrQuotaExhausted,
              .serverError,
              .networkFailure:
-            return true
+            true
         }
     }
 
     package var errorDescription: String? {
         switch self {
         case let .noModelConfigured(module):
-            return "No active model configured for module [\(module.rawValue)]."
+            "No active model configured for module [\(module.rawValue)]."
         case let .missingAPIKey(modelTitle):
-            return "API Key is missing in Keychain for model \"\(modelTitle)\"."
+            "API Key is missing in Keychain for model \"\(modelTitle)\"."
         case let .invalidEndpoint(provider):
-            return "Invalid or unsupported LLM endpoint provider: \"\(provider)\"."
+            "Invalid or unsupported LLM endpoint provider: \"\(provider)\"."
         case let .authenticationFailed(modelTitle, message):
-            return "Authentication failed for \"\(modelTitle)\": \(message)"
+            "Authentication failed for \"\(modelTitle)\": \(message)"
         case let .rateLimitedOrQuotaExhausted(statusCode, message):
-            return "Rate limited or quota exhausted (status \(statusCode)): \(message)"
+            "Rate limited or quota exhausted (status \(statusCode)): \(message)"
         case let .serverError(statusCode, message):
-            return "Provider server error (status \(statusCode)): \(message)"
+            "Provider server error (status \(statusCode)): \(message)"
         case let .networkFailure(message):
-            return "Network connection failed: \(message)"
+            "Network connection failed: \(message)"
         }
     }
 }

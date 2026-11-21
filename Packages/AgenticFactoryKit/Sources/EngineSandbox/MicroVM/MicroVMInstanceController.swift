@@ -3,10 +3,10 @@
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI, обращения к VZVirtualMachine вне vmQueue и мутации хостового воркспейса.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
 package import Virtualization
+import Darwin
 
 // MARK: - Спецификация, RPC-контракт и результат вызова Micro-VM
 
@@ -109,7 +109,7 @@ package enum MicroVMGuestFrameCodec: Sendable {
         static let pollErrnoPrefix = "vsock poll failed with errno "
     }
 
-    package static func encodeFrame<T: Encodable>(_ payload: T) throws(SandboxExecutionError) -> Data {
+    package static func encodeFrame(_ payload: some Encodable) throws(SandboxExecutionError) -> Data {
         do {
             let jsonBytes = try JSONEncoder().encode(payload)
             guard jsonBytes.count <= SandboxTokens.microVMMaxFramePayloadBytes else {
@@ -126,7 +126,8 @@ package enum MicroVMGuestFrameCodec: Sendable {
         }
     }
 
-    package static func decodeFrame<T: Decodable>(_ type: T.Type, from framedData: Data) throws(SandboxExecutionError) -> T {
+    package static func decodeFrame<T: Decodable>(_ type: T.Type,
+                                                  from framedData: Data) throws(SandboxExecutionError) -> T {
         guard framedData.count >= SandboxTokens.microVMFrameHeaderByteCount else {
             throw .processLaunchFailed(reason: CodecTokens.truncatedHeaderMessage)
         }
@@ -139,27 +140,45 @@ package enum MicroVMGuestFrameCodec: Sendable {
             throw .processLaunchFailed(reason: CodecTokens.incompletePayloadMessage)
         }
         do {
-            return try JSONDecoder().decode(type, from: framedData.subdata(in: start..<total))
+            return try JSONDecoder().decode(type, from: framedData.subdata(in: start ..< total))
         } catch {
             throw .processLaunchFailed(reason: error.localizedDescription)
         }
     }
 
-    /// Выполняет неблокирующий обмен фреймами по файловому дескриптору `vsock` с контролем дедлайна через `Darwin.poll`.
+    /// Выполняет неблокирующий обмен фреймами по файловому дескриптору `vsock` с контролем дедлайна через
+    /// `Darwin.poll`.
     package static func exchangeFrame(
         requestFrame: Data,
         overFileDescriptor fd: Int32,
         timeoutMilliseconds: Int
     ) throws(SandboxExecutionError) -> MicroVMGuestCommandResponse {
         let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .milliseconds(max(SandboxTokens.minimumDurationMilliseconds, timeoutMilliseconds)))
+        let deadline = clock.now.advanced(by: .milliseconds(max(
+            SandboxTokens.minimumDurationMilliseconds,
+            timeoutMilliseconds
+        )))
         try writeExactBytes(requestFrame, to: fd, deadline: deadline, clock: clock, timeoutMs: timeoutMilliseconds)
-        let headerData = try readExactBytes(count: SandboxTokens.microVMFrameHeaderByteCount, from: fd, deadline: deadline, clock: clock, timeoutMs: timeoutMilliseconds)
+        let headerData = try readExactBytes(
+            count: SandboxTokens.microVMFrameHeaderByteCount,
+            from: fd,
+            deadline: deadline,
+            clock: clock,
+            timeoutMs: timeoutMilliseconds
+        )
         let bodyLength = Int(headerData.reduce(UInt32(0)) { ($0 << CodecTokens.byteShiftBits) | UInt32($1) })
         guard bodyLength >= 0, bodyLength <= SandboxTokens.microVMMaxFramePayloadBytes else {
-            throw .processLaunchFailed(reason: "\(CodecTokens.oversizedResponsePrefix)\(bodyLength)\(CodecTokens.oversizedResponseSuffix)")
+            throw .processLaunchFailed(
+                reason: "\(CodecTokens.oversizedResponsePrefix)\(bodyLength)\(CodecTokens.oversizedResponseSuffix)"
+            )
         }
-        let bodyData = try readExactBytes(count: bodyLength, from: fd, deadline: deadline, clock: clock, timeoutMs: timeoutMilliseconds)
+        let bodyData = try readExactBytes(
+            count: bodyLength,
+            from: fd,
+            deadline: deadline,
+            clock: clock,
+            timeoutMs: timeoutMilliseconds
+        )
         return try decodeFrame(MicroVMGuestCommandResponse.self, from: headerData + bodyData)
     }
 
@@ -168,13 +187,21 @@ package enum MicroVMGuestFrameCodec: Sendable {
     ) throws(SandboxExecutionError) {
         var offset = 0
         while offset < data.count {
-            try waitForDescriptor(fd: fd, events: Int16(POLLOUT), deadline: deadline, clock: clock, timeoutMs: timeoutMs)
+            try waitForDescriptor(
+                fd: fd,
+                events: Int16(POLLOUT),
+                deadline: deadline,
+                clock: clock,
+                timeoutMs: timeoutMs
+            )
             let written = data.withUnsafeBytes { raw -> Int in
                 guard let base = raw.baseAddress else { return 0 }
                 return Darwin.write(fd, base.advanced(by: offset), data.count - offset)
             }
             if written < 0 {
-                if errno == EINTR || errno == EAGAIN { continue }
+                if errno == EINTR || errno == EAGAIN {
+                    continue
+                }
                 throw .processLaunchFailed(reason: "\(CodecTokens.writeErrnoPrefix)\(errno)")
             }
             offset += written
@@ -193,9 +220,13 @@ package enum MicroVMGuestFrameCodec: Sendable {
                 guard let base = raw.baseAddress else { return 0 }
                 return Darwin.read(fd, base.advanced(by: offset), count - offset)
             }
-            if bytesRead == 0 { throw .processLaunchFailed(reason: CodecTokens.socketClosedMessage) }
+            if bytesRead == 0 {
+                throw .processLaunchFailed(reason: CodecTokens.socketClosedMessage)
+            }
             if bytesRead < 0 {
-                if errno == EINTR || errno == EAGAIN { continue }
+                if errno == EINTR || errno == EAGAIN {
+                    continue
+                }
                 throw .processLaunchFailed(reason: "\(CodecTokens.readErrnoPrefix)\(errno)")
             }
             offset += bytesRead
@@ -210,26 +241,38 @@ package enum MicroVMGuestFrameCodec: Sendable {
             let remainingMs = SandboxTokens.elapsedMilliseconds(from: clock.now, to: deadline)
             guard clock.now < deadline, remainingMs > 0 else { throw .timedOut(milliseconds: timeoutMs) }
             var pfd = pollfd(fd: fd, events: events, revents: 0)
-            let ready = Darwin.poll(&pfd, CodecTokens.singlePollDescriptorCount, min(Int32(remainingMs), SandboxTokens.microVMSocketPollSliceMilliseconds))
-            if ready > 0 { return }
-            if ready < 0 && errno != EINTR { throw .processLaunchFailed(reason: "\(CodecTokens.pollErrnoPrefix)\(errno)") }
+            let ready = Darwin.poll(
+                &pfd,
+                CodecTokens.singlePollDescriptorCount,
+                min(Int32(remainingMs), SandboxTokens.microVMSocketPollSliceMilliseconds)
+            )
+            if ready > 0 {
+                return
+            }
+            if ready < 0,
+               errno != EINTR {
+                throw .processLaunchFailed(reason: "\(CodecTokens.pollErrnoPrefix)\(errno)")
+            }
         }
     }
 }
 
 // MARK: - Протокол и контроллер Virtualization.framework
 
-/// Протокол управления экземпляром `Micro-VM` для изоляции `Virtualization.framework` и детерминированного модульного тестирования.
+/// Протокол управления экземпляром `Micro-VM` для изоляции `Virtualization.framework` и детерминированного модульного
+/// тестирования.
 package protocol MicroVMInstanceControlling: Sendable {
     var workspaceRootURL: URL { get }
     var upperDirectoryURL: URL { get }
     func isRunning() async -> Bool
     func startIfNeeded() async throws(SandboxExecutionError)
-    func executeGuestCommand(command: SandboxCommandSpec, environment: [String: String]) async throws(SandboxExecutionError) -> MicroVMCommandResult
+    func executeGuestCommand(command: SandboxCommandSpec,
+                             environment: [String: String]) async throws(SandboxExecutionError) -> MicroVMCommandResult
     func shutdown() async
 }
 
-/// Продакшн-контроллер `VZVirtualMachine`, сериализующий все вызовы `Virtualization.framework` строго на выделенной `vmQueue`.
+/// Продакшн-контроллер `VZVirtualMachine`, сериализующий все вызовы `Virtualization.framework` строго на выделенной
+/// `vmQueue`.
 package final class VirtualizationMicroVMInstanceController: MicroVMInstanceControlling, Sendable {
     private enum ControllerTokens {
         static let invalidFileDescriptor: Int32 = -1
@@ -240,38 +283,62 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
     private final class QueueConfinedVMBox: @unchecked Sendable {
         let vmQueue: DispatchQueue
         var virtualMachine: VZVirtualMachine?
-        init(queueLabel: String) { self.vmQueue = DispatchQueue(label: queueLabel) }
+        init(queueLabel: String) {
+            self.vmQueue = DispatchQueue(label: queueLabel)
+        }
     }
 
     private final class ActiveConnectionBox: @unchecked Sendable {
         var connection: VZVirtioSocketConnection?
-        func closeAndClear() { connection?.close(); connection = nil }
+        func closeAndClear() {
+            connection?.close(); connection = nil
+        }
     }
 
     package let spec: MicroVMInstanceSpec
     private let vmBox: QueueConfinedVMBox
-    package var workspaceRootURL: URL { spec.workspaceRootURL }
-    package var upperDirectoryURL: URL { spec.upperDirectoryURL }
+    package var workspaceRootURL: URL {
+        spec.workspaceRootURL
+    }
+
+    package var upperDirectoryURL: URL {
+        spec.upperDirectoryURL
+    }
 
     package init(spec: MicroVMInstanceSpec) {
         self.spec = spec
-        self.vmBox = QueueConfinedVMBox(queueLabel: "\(SandboxTokens.microVMDispatchQueueLabelPrefix)\(UUID().uuidString)")
+        self
+            .vmBox =
+            QueueConfinedVMBox(queueLabel: "\(SandboxTokens.microVMDispatchQueueLabelPrefix)\(UUID().uuidString)")
     }
 
-    /// Собирает конфигурацию `VZVirtualMachineConfiguration` со строгим `readOnly: true` на воркспейсе хоста и `readOnly: false` на `upperDir`.
-    package static func buildVirtualMachineConfiguration(for spec: MicroVMInstanceSpec) throws(SandboxExecutionError) -> VZVirtualMachineConfiguration {
+    /// Собирает конфигурацию `VZVirtualMachineConfiguration` со строгим `readOnly: true` на воркспейсе хоста и
+    /// `readOnly: false` на `upperDir`.
+    package static func buildVirtualMachineConfiguration(for spec: MicroVMInstanceSpec) throws(SandboxExecutionError)
+        -> VZVirtualMachineConfiguration {
         let config = VZVirtualMachineConfiguration()
-        config.cpuCount = min(max(spec.cpuCount, VZVirtualMachineConfiguration.minimumAllowedCPUCount), VZVirtualMachineConfiguration.maximumAllowedCPUCount)
-        config.memorySize = min(max(spec.memoryBytes, VZVirtualMachineConfiguration.minimumAllowedMemorySize), VZVirtualMachineConfiguration.maximumAllowedMemorySize)
+        config.cpuCount = min(
+            max(spec.cpuCount, VZVirtualMachineConfiguration.minimumAllowedCPUCount),
+            VZVirtualMachineConfiguration.maximumAllowedCPUCount
+        )
+        config.memorySize = min(
+            max(spec.memoryBytes, VZVirtualMachineConfiguration.minimumAllowedMemorySize),
+            VZVirtualMachineConfiguration.maximumAllowedMemorySize
+        )
         config.platform = VZGenericPlatformConfiguration()
 
         let bootLoader = VZLinuxBootLoader(kernelURL: spec.installedImage.kernelURL)
         bootLoader.commandLine = SandboxTokens.microVMKernelCommandLine
-        if let initramfsURL = spec.installedImage.initramfsURL { bootLoader.initialRamdiskURL = initramfsURL }
+        if let initramfsURL = spec.installedImage.initramfsURL {
+            bootLoader.initialRamdiskURL = initramfsURL
+        }
         config.bootLoader = bootLoader
 
         do {
-            let rootfsAttachment = try VZDiskImageStorageDeviceAttachment(url: spec.installedImage.rootfsURL, readOnly: true)
+            let rootfsAttachment = try VZDiskImageStorageDeviceAttachment(
+                url: spec.installedImage.rootfsURL,
+                readOnly: true
+            )
             config.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: rootfsAttachment)]
         } catch {
             throw .microVMRuntimeUnavailable(reason: error.localizedDescription)
@@ -283,9 +350,15 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
         config.networkDevices = [networkDevice]
 
         let workspaceFS = VZVirtioFileSystemDeviceConfiguration(tag: SandboxTokens.microVMWorkspaceMountTag)
-        workspaceFS.share = VZSingleDirectoryShare(directory: VZSharedDirectory(url: spec.workspaceRootURL, readOnly: true))
+        workspaceFS.share = VZSingleDirectoryShare(directory: VZSharedDirectory(
+            url: spec.workspaceRootURL,
+            readOnly: true
+        ))
         let upperOverlayFS = VZVirtioFileSystemDeviceConfiguration(tag: SandboxTokens.microVMOverlayUpperMountTag)
-        upperOverlayFS.share = VZSingleDirectoryShare(directory: VZSharedDirectory(url: spec.upperDirectoryURL, readOnly: false))
+        upperOverlayFS.share = VZSingleDirectoryShare(directory: VZSharedDirectory(
+            url: spec.upperDirectoryURL,
+            readOnly: false
+        ))
         config.directorySharingDevices = [workspaceFS, upperOverlayFS]
         config.socketDevices = [VZVirtioSocketDeviceConfiguration()]
         return config
@@ -318,7 +391,9 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
         let box = vmBox
         let outcome: Result<Void, SandboxExecutionError> = await withCheckedContinuation { continuation in
             box.vmQueue.async {
-                if box.virtualMachine?.state == .running { continuation.resume(returning: .success(())); return }
+                if box.virtualMachine?.state == .running {
+                    continuation.resume(returning: .success(())); return
+                }
                 do {
                     try SandboxTokens.ensureOwnerOnlyDirectory(at: currentSpec.upperDirectoryURL)
                     let configuration = try Self.buildVirtualMachineConfiguration(for: currentSpec)
@@ -330,13 +405,15 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
                         case .success: continuation.resume(returning: .success(()))
                         case let .failure(error):
                             box.virtualMachine = nil
-                            continuation.resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
+                            continuation
+                                .resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
                         }
                     }
                 } catch let sandboxError as SandboxExecutionError {
                     continuation.resume(returning: .failure(sandboxError))
                 } catch {
-                    continuation.resume(returning: .failure(.microVMRuntimeUnavailable(reason: error.localizedDescription)))
+                    continuation
+                        .resume(returning: .failure(.microVMRuntimeUnavailable(reason: error.localizedDescription)))
                 }
             }
         }
@@ -363,9 +440,14 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
         let requestFrame = try MicroVMGuestFrameCodec.encodeFrame(request)
         let clock = ContinuousClock()
         let startInstant = clock.now
-        let response = try await sendFrameOverVirtioSocket(requestFrame, timeoutMilliseconds: command.timeoutMilliseconds)
+        let response = try await sendFrameOverVirtioSocket(
+            requestFrame,
+            timeoutMilliseconds: command.timeoutMilliseconds
+        )
         let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
-        if response.wasTimedOut { throw .timedOut(milliseconds: command.timeoutMilliseconds) }
+        if response.wasTimedOut {
+            throw .timedOut(milliseconds: command.timeoutMilliseconds)
+        }
         let executionResult = SandboxExecutionResult(
             exitCode: response.exitCode,
             stdout: Data(base64Encoded: response.stdoutBase64) ?? Data(),
@@ -384,7 +466,9 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
                 if vm.canStop {
                     vm.stop { _ in box.virtualMachine = nil; continuation.resume() }
                 } else {
-                    if vm.canRequestStop { try? vm.requestStop() }
+                    if vm.canRequestStop {
+                        try? vm.requestStop()
+                    }
                     box.virtualMachine = nil
                     continuation.resume()
                 }
@@ -392,12 +476,17 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
         }
     }
 
-    private func sendFrameOverVirtioSocket(_ requestFrame: Data, timeoutMilliseconds: Int) async throws(SandboxExecutionError) -> MicroVMGuestCommandResponse {
+    private func sendFrameOverVirtioSocket(_ requestFrame: Data,
+                                           timeoutMilliseconds: Int) async throws(SandboxExecutionError)
+        -> MicroVMGuestCommandResponse {
         let box = vmBox, port = spec.guestAgentPort, connectionBox = ActiveConnectionBox()
         let duplicatedFDResult: Result<Int32, SandboxExecutionError> = await withCheckedContinuation { continuation in
             box.vmQueue.async {
-                guard let vm = box.virtualMachine, vm.state == .running, let socketDevice = vm.socketDevices.first as? VZVirtioSocketDevice else {
-                    continuation.resume(returning: .failure(.microVMRuntimeUnavailable(reason: ControllerTokens.socketDeviceNotRunningMessage)))
+                guard let vm = box.virtualMachine, vm.state == .running,
+                      let socketDevice = vm.socketDevices.first as? VZVirtioSocketDevice else {
+                    continuation
+                        .resume(returning: .failure(.microVMRuntimeUnavailable(reason: ControllerTokens
+                                .socketDeviceNotRunningMessage)))
                     return
                 }
                 socketDevice.connect(toPort: port) { result in
@@ -407,13 +496,16 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
                         let dupFD = rawFD >= 0 ? Darwin.dup(rawFD) : ControllerTokens.invalidFileDescriptor
                         guard dupFD >= 0 else {
                             connection.close()
-                            continuation.resume(returning: .failure(.processLaunchFailed(reason: ControllerTokens.duplicateFDMessage)))
+                            continuation
+                                .resume(returning: .failure(.processLaunchFailed(reason: ControllerTokens
+                                        .duplicateFDMessage)))
                             return
                         }
                         connectionBox.connection = connection
                         continuation.resume(returning: .success(dupFD))
                     case let .failure(error):
-                        continuation.resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
+                        continuation
+                            .resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
                     }
                 }
             }
@@ -423,13 +515,21 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
             _ = Darwin.close(dupFD)
             box.vmQueue.async { connectionBox.closeAndClear() }
         }
-        return try await runBlockingSocketExchange(requestFrame: requestFrame, fd: dupFD, timeoutMilliseconds: timeoutMilliseconds)
+        return try await runBlockingSocketExchange(
+            requestFrame: requestFrame,
+            fd: dupFD,
+            timeoutMilliseconds: timeoutMilliseconds
+        )
     }
 
     @concurrent
     private func runBlockingSocketExchange(
         requestFrame: Data, fd: Int32, timeoutMilliseconds: Int
     ) async throws(SandboxExecutionError) -> MicroVMGuestCommandResponse {
-        try MicroVMGuestFrameCodec.exchangeFrame(requestFrame: requestFrame, overFileDescriptor: fd, timeoutMilliseconds: timeoutMilliseconds)
+        try MicroVMGuestFrameCodec.exchangeFrame(
+            requestFrame: requestFrame,
+            overFileDescriptor: fd,
+            timeoutMilliseconds: timeoutMilliseconds
+        )
     }
 }

@@ -3,12 +3,12 @@
 // BOUNDARIES: Использует чистый in-memory стаб на Synchronization.Mutex без обращения к UserDefaults или сети.
 // CONTEXT: Тестовый сьют DesignSystemTests пакета AgenticFactoryKit.
 
+@testable import DesignSystem
 import Domain
 import Foundation
 import Observation
 import Synchronization
 import Testing
-@testable import DesignSystem
 
 private final class InMemoryProfileStoreStub: AppProfileStoring {
     private struct State {
@@ -108,7 +108,11 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
 
         #expect(!enValue.isEmpty, sourceLocation: sourceLocation)
         #expect(!ruValue.isEmpty, sourceLocation: sourceLocation)
-        #expect(enValue != ruValue, "Expected distinct EN and RU strings, got: \(enValue)", sourceLocation: sourceLocation)
+        #expect(
+            enValue != ruValue,
+            "Expected distinct EN and RU strings, got: \(enValue)",
+            sourceLocation: sourceLocation
+        )
         #expect(
             ruValue.range(of: Self.cyrillicRegex, options: .regularExpression) != nil,
             "Expected Cyrillic characters in RU string: \(ruValue)",
@@ -116,8 +120,8 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
         )
     }
 
-    @Test("LanguageManager switches reactively across english, russian, and system with profile persistence")
-    func languageManagerSwitchingAndPersistence() {
+    @Test
+    func `LanguageManager switches reactively across english, russian, and system with profile persistence`() {
         let profile = InMemoryProfileStoreStub(initialLanguage: .system)
         let manager = LanguageManager(
             profileStore: profile,
@@ -158,8 +162,8 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
         #expect(fallbackSystemManager.resolvedLanguageCode == "en")
     }
 
-    @Test("All 19 RuntimeDiagnosticCode cases localize into distinct EN and RU messages")
-    func allRuntimeDiagnosticCodesLocalize() {
+    @Test
+    func `All 19 RuntimeDiagnosticCode cases localize into distinct EN and RU messages`() {
         let codes: [RuntimeDiagnosticCode] = [
             .llmNoModelConfigured,
             .llmRateLimitChainRotated(throttledModel: "Model-A", readyModel: "Model-B"),
@@ -198,8 +202,8 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
         #expect(enFallback.contains("429"))
     }
 
-    @Test("All Domain/Errors types localize exhaustively across EN and RU")
-    func allDomainErrorsLocalize() {
+    @Test
+    func `All Domain/Errors types localize exhaustively across EN and RU`() {
         let handoffState = BrowserHumanHandoffState(
             reason: .botDetectionOrCaptcha,
             origin: "https://example.com",
@@ -238,7 +242,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             VoiceInputFailureReason.audioCaptureFailed,
             AgentArtifactSecurityWarning.symlinkRejected(path: "bad-link"),
             AgentArtifactSecurityWarning.protectedOrSecretFileBlocked(path: ".env"),
-            AgentArtifactSecurityWarning.fileTooLarge(path: "dump.bin", byteCount: 20_000, maxBytes: 10_000),
+            AgentArtifactSecurityWarning.fileTooLarge(path: "dump.bin", byteCount: 20000, maxBytes: 10000),
             AgentArtifactSecurityWarning.invalidFileType(path: "fifo.pipe")
         ]
 
@@ -249,8 +253,8 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
         }
     }
 
-    @Test("Subagents, Sandbox, Models, MCP, Slash, and @-Mention localizers produce distinct EN and RU output")
-    func domainContoursLocalize() {
+    @Test
+    func `Subagents, Sandbox, Models, MCP, Slash, and @-Mention localizers produce distinct EN and RU output`() {
         for actor in [AgentActorTag.mainAgent, .subAgent(index: 2)] {
             #expect(!AppStrings.actorBadge(actor).isEmpty)
             assertBilingualDistinct { AppStrings.actorRoleTitle(actor, manager: $0) }
@@ -365,15 +369,15 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             .protectedPathBlocked(path: ".env"),
             .nonexistentTarget(token: "missing.swift"),
             .readFailed(path: "file.swift", reason: "EIO"),
-            .tokenBudgetExceeded(token: "huge.swift", estimatedTokens: 64_000)
+            .tokenBudgetExceeded(token: "huge.swift", estimatedTokens: 64000)
         ]
         for warning in mentionWarnings {
             assertBilingualDistinct { AppStrings.atMentionWarningMessage(warning, manager: $0) }
         }
     }
 
-    @Test("Workspace and settings core domain enums localize across EN and RU")
-    func workspaceAndSettingsDomainEnumsLocalize() {
+    @Test
+    func `Workspace and settings core domain enums localize across EN and RU`() {
         for theme in [AppThemeMode.system, .light, .dark] {
             assertBilingualDistinct { AppStrings.themeTitle(theme, manager: $0) }
         }

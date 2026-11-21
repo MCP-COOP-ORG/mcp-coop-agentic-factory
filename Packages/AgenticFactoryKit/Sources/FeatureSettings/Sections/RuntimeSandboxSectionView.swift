@@ -179,9 +179,12 @@ struct RuntimeSandboxSectionView: View {
                         size: .regular,
                         accessibilityID: AppAccessibilityIDs.Settings.sandboxRoutingPolicyControl
                     )
-                    Text(AppStrings.sandboxRoutingDescription(settingsStore.sandboxRoutingPolicy, manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
+                    Text(AppStrings.sandboxRoutingDescription(
+                        settingsStore.sandboxRoutingPolicy,
+                        manager: languageManager
+                    ))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textMuted)
                 }
             }
         }

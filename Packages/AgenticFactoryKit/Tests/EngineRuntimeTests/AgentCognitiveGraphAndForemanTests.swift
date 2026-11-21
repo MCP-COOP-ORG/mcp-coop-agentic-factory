@@ -61,7 +61,8 @@ struct AgentCognitiveGraphAndForemanTests {
 
         func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
             capturedRequests.withLock { $0.append(request) }
-            return responses.withLock { $0.isEmpty ? LLMDecisionsResponse(answers: [:], usage: .zero) : $0.removeFirst() }
+            return responses
+                .withLock { $0.isEmpty ? LLMDecisionsResponse(answers: [:], usage: .zero) : $0.removeFirst() }
         }
     }
 
@@ -139,8 +140,8 @@ struct AgentCognitiveGraphAndForemanTests {
         return (rootURL, context)
     }
 
-    @Test("CognitiveBranchContextStore guarantees 0 history in [DEC] and tracks isolated branch token savings")
-    func branchContextIsolationAndZeroDecisionMemory() {
+    @Test
+    func `CognitiveBranchContextStore guarantees 0 history in [DEC] and tracks isolated branch token savings`() {
         var store = CognitiveBranchContextStore(
             thinkingMessages: [LLMChatMessage(role: .user, content: "Design modular architecture")],
             priorBranchHistories: [
@@ -165,8 +166,9 @@ struct AgentCognitiveGraphAndForemanTests {
         return String(decoding: data, as: UTF8.self)
     }
 
-    @Test("Short-Circuits consult_decision directly to user when calibrated confidence falls below threshold")
-    func shortCircuitEscalationStopsTurnWithoutExtraThinkingStep() async throws {
+    @Test
+    func `Short-Circuits consult_decision directly to user when calibrated confidence falls below threshold`(
+    ) async throws {
         let thkModel = Self.makeModel(title: "Thinking", modelID: "gemini-thk")
         let decModel = Self.makeModel(title: "Decision", modelID: "gemini-decision-1")
         let keychain = InMemoryKeychainStore([
@@ -185,10 +187,10 @@ struct AgentCognitiveGraphAndForemanTests {
             questionOrder: ["storage_engine"],
             escalationQuestion: "Should we use SQLite or append-only JSONL for session storage?"
         )
-        let consultCall = AgentToolCall(
+        let consultCall = try AgentToolCall(
             id: "consult-1",
             toolName: AgentToolTokens.consultDecisionToolName,
-            argumentsJSON: try Self.encodeDecisionCallJSON(consultArgs)
+            argumentsJSON: Self.encodeDecisionCallJSON(consultArgs)
         )
 
         // Второй шаг [THK] не должен быть вызван благодаря Short-Circuit!
@@ -242,13 +244,14 @@ struct AgentCognitiveGraphAndForemanTests {
         #expect(decRequest.questions[DecisionsAPITokens.systemCanResolveQuestionKey] != nil)
         #expect(
             outcome.accumulatedResponse ==
-            "Checking architecture rules.\n\nShould we use SQLite or append-only JSONL for session storage?"
+                "Checking architecture rules.\n\nShould we use SQLite or append-only JSONL for session storage?"
         )
         #expect(outcome.executedSteps.first?.status == .warning)
     }
 
-    @Test("Executes full [THK] -> [DEC] -> [EXC] -> [THK] graph, blocks direct write_file in [THK], and records branch turns")
-    func fullCognitiveGraphTraversalAndThinkingMutationGuard() async throws {
+    @Test
+    func `Executes full [THK] -> [DEC] -> [EXC] -> [THK] graph, blocks direct write_file in [THK], and records branch turns`(
+    ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
@@ -276,10 +279,10 @@ struct AgentCognitiveGraphAndForemanTests {
             ],
             questionOrder: ["visibility"]
         )
-        let consultCall = AgentToolCall(
+        let consultCall = try AgentToolCall(
             id: "dec-ok",
             toolName: AgentToolTokens.consultDecisionToolName,
-            argumentsJSON: try Self.encodeDecisionCallJSON(consultArgs)
+            argumentsJSON: Self.encodeDecisionCallJSON(consultArgs)
         )
         let delegateExecCall = AgentToolCall(
             id: "del-exc-1",
@@ -350,7 +353,8 @@ struct AgentCognitiveGraphAndForemanTests {
         #expect(decisionsClient.capturedRequests.value.count == 1)
         #expect(outcome.modifiedRelativePaths == ["Sources/EngineService.swift"])
         #expect(!FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent("Direct.swift").path))
-        #expect(FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent("Sources/EngineService.swift").path))
+        #expect(FileManager.default
+            .fileExists(atPath: workspaceURL.appendingPathComponent("Sources/EngineService.swift").path))
 
         #expect(recordedBranches.value.count == 1)
         #expect(recordedBranches.value[0].0 == .execution)
@@ -362,8 +366,9 @@ struct AgentCognitiveGraphAndForemanTests {
         #expect(firstExecRequest.messages[0].content.contains("Create EngineService.swift"))
     }
 
-    @Test("SubagentFanOut runs distinct subagents concurrently, serializes same-agent lane, and preserves call order")
-    func subagentFanOutParallelismLaneSerializationAndOrdering() async throws {
+    @Test
+    func `SubagentFanOut runs distinct subagents concurrently, serializes same-agent lane, and preserves call order`(
+    ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 

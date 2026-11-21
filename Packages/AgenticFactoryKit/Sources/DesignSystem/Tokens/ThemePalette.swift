@@ -13,7 +13,7 @@ package enum AppBackgroundAssetTokens {
 }
 
 /// Семантический тон компонента дизайн-системы, транслируемый в цвета текущей `ThemePalette`.
-nonisolated package enum DSTone: String, CaseIterable, Sendable {
+package nonisolated enum DSTone: String, CaseIterable, Sendable {
     case neutral
     case accent
     case success

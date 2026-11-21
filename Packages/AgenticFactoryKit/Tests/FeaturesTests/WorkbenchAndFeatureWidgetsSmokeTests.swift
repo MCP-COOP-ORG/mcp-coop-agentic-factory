@@ -22,8 +22,8 @@ import Testing
 @Suite("Workbench and Feature Widgets Smoke Tests")
 @MainActor
 struct WorkbenchAndFeatureWidgetsSmokeTests {
-    @Test("All 7 feature widgets and 6 modal widgets initialize cleanly against previewMock stores")
-    func allFeatureWidgetsAndModalsInitialize() {
+    @Test
+    func `All 7 feature widgets and 6 modal widgets initialize cleanly against previewMock stores`() {
         let state = WorkbenchStateContainer.previewMock()
         let sessionID = UUID()
 
@@ -91,8 +91,8 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         #expect(state.promptComposer.localPermissionMode == .defaultValue)
     }
 
-    @Test("WorkbenchRootView mounts cleanly with an isolated AppEnvironmentContainer")
-    func workbenchRootViewMountsWithIsolatedContainer() throws {
+    @Test
+    func `WorkbenchRootView mounts cleanly with an isolated AppEnvironmentContainer`() throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("af-features-smoke-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -115,8 +115,8 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         #expect(AppAccessibilityIDs.Shell.workbenchRoot == "af.shell.workbenchRoot")
     }
 
-    @Test("Reactive store projections for FeatureProjects, FeatureOrchestration, and FeatureDiagnostics remain consistent")
-    func reactiveStoreProjectionsForWidgets() {
+    @Test
+    func `Reactive store projections for FeatureProjects, FeatureOrchestration, and FeatureDiagnostics remain consistent`() {
         let state = WorkbenchStateContainer.previewMock()
 
         let sortedProjects = state.projects.sortedProjects(matching: "")
@@ -131,8 +131,8 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         #expect(state.diagnostics.filteredLogs.allSatisfy { $0.level == .error })
     }
 
-    @Test("PipelineStageWidget renders cleanly with 4 and 40 subagents in Light and Dark themes")
-    func pipelineStageWidgetScalesInLightAndDarkThemes() {
+    @Test
+    func `PipelineStageWidget renders cleanly with 4 and 40 subagents in Light and Dark themes`() {
         let stateFour = WorkbenchStateContainer.previewMock()
         #expect(stateFour.orchestration.orderedSubagentEntries.count == 4)
         renderInHost(PipelineStageWidget(), state: stateFour, palette: .light)
@@ -140,7 +140,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
 
         var fortyStates: [AgentActorTag: SubagentLifecycleState] = [:]
         var fortyRoleSpecs: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:]
-        for index in 1...40 {
+        for index in 1 ... 40 {
             let tag = AgentActorTag.subAgent(index: index)
             fortyStates[tag] = (index % 5 == 0) ? .working : .sleeping
             fortyRoleSpecs[tag] = SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: tag)
@@ -157,8 +157,8 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         renderInHost(PipelineStageWidget(), state: stateForty, palette: .warmGraphite)
     }
 
-    @Test("ContextGraphWidget рендерит empty state и заполненный граф во всех 3 линзах и темах")
-    func contextGraphWidgetEmptyAndPopulatedRendering() {
+    @Test
+    func `ContextGraphWidget рендерит empty state и заполненный граф во всех 3 линзах и темах`() {
         let emptyState = WorkbenchStateContainer()
         emptyState.orchestration.applyOrchestrationSnapshot(.empty)
         renderInHost(ContextGraphWidget(), state: emptyState, palette: .light)

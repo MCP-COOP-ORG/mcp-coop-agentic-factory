@@ -17,6 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "AF0000000000000000000006"
                BuildableName = "MCP COOP.app"
+               BlueprintName = "AgenticFactoryApp"
                ReferencedContainer = "container:agentic-factory.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -29,49 +30,35 @@
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
       <Testables>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "DesignSystemTests"
-               BuildableName = "DesignSystemTests"
-               BlueprintName = "DesignSystemTests"
-               ReferencedContainer = "container:Packages/AgenticFactoryKit">
-            </BuildableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "CommonFoundationTests" BuildableName = "CommonFoundationTests" BlueprintName = "CommonFoundationTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
          </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "PresentationStateTests"
-               BuildableName = "PresentationStateTests"
-               BlueprintName = "PresentationStateTests"
-               ReferencedContainer = "container:Packages/AgenticFactoryKit">
-            </BuildableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "DomainTests" BuildableName = "DomainTests" BlueprintName = "DomainTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
          </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "AppCompositionTests"
-               BuildableName = "AppCompositionTests"
-               BlueprintName = "AppCompositionTests"
-               ReferencedContainer = "container:Packages/AgenticFactoryKit">
-            </BuildableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "PlatformServicesTests" BuildableName = "PlatformServicesTests" BlueprintName = "PlatformServicesTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
          </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FeaturesTests"
-               BuildableName = "FeaturesTests"
-               BlueprintName = "FeaturesTests"
-               ReferencedContainer = "container:Packages/AgenticFactoryKit">
-            </BuildableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "EngineSandboxTests" BuildableName = "EngineSandboxTests" BlueprintName = "EngineSandboxTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "EngineContextTests" BuildableName = "EngineContextTests" BlueprintName = "EngineContextTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "EngineRuntimeTests" BuildableName = "EngineRuntimeTests" BlueprintName = "EngineRuntimeTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "PresentationStateTests" BuildableName = "PresentationStateTests" BlueprintName = "PresentationStateTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "DesignSystemTests" BuildableName = "DesignSystemTests" BlueprintName = "DesignSystemTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "FeaturesTests" BuildableName = "FeaturesTests" BlueprintName = "FeaturesTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
+         </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AppCompositionTests" BuildableName = "AppCompositionTests" BlueprintName = "AppCompositionTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
          </TestableReference>
       </Testables>
    </TestAction>
@@ -92,9 +79,17 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AF0000000000000000000006"
             BuildableName = "MCP COOP.app"
+            BlueprintName = "AgenticFactoryApp"
             ReferencedContainer = "container:agentic-factory.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <EnvironmentVariables>
+         <EnvironmentVariable
+            key = "MCP_COOP_DISABLE_KEYCHAIN"
+            value = "1"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+      </EnvironmentVariables>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -108,6 +103,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AF0000000000000000000006"
             BuildableName = "MCP COOP.app"
+            BlueprintName = "AgenticFactoryApp"
             ReferencedContainer = "container:agentic-factory.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

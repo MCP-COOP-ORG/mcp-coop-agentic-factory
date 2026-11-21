@@ -18,28 +18,37 @@ package enum AgentReActLoopOutcome: Sendable, Equatable {
     case failed(errorMessage: String)
 
     package var accumulatedResponse: String? {
-        if case let .succeeded(resp, _, _, _) = self { return resp }
+        if case let .succeeded(resp, _, _, _) = self {
+            return resp
+        }
         return nil
     }
 
     package var modifiedRelativePaths: [String]? {
-        if case let .succeeded(_, paths, _, _) = self { return paths }
+        if case let .succeeded(_, paths, _, _) = self {
+            return paths
+        }
         return nil
     }
 
     package var executedSteps: [ConversationAgentStepItem] {
-        if case let .succeeded(_, _, steps, _) = self { return steps }
+        if case let .succeeded(_, _, steps, _) = self {
+            return steps
+        }
         return []
     }
 
     package var totalDurationMilliseconds: Int {
-        if case let .succeeded(_, _, _, dur) = self { return dur }
+        if case let .succeeded(_, _, _, dur) = self {
+            return dur
+        }
         return 0
     }
 }
 
 /// Изолированный сервис выполнения линейного многошагового цикла `ReAct` (`Loop Engineering`).
-/// Переиспользует `CognitiveNodeChainExecutor`, `DecisionConsultationCoordinator` и `CognitiveLoopForemanEvaluator` (`100% DRY`).
+/// Переиспользует `CognitiveNodeChainExecutor`, `DecisionConsultationCoordinator` и `CognitiveLoopForemanEvaluator`
+/// (`100% DRY`).
 package struct AgentReActLoopRunner: Sendable {
     private let chainExecutor: CognitiveNodeChainExecutor
     private let consultationCoordinator: DecisionConsultationCoordinator
@@ -85,7 +94,8 @@ package struct AgentReActLoopRunner: Sendable {
         self.maxIterationsOverride = maxIterations
     }
 
-    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]`, шагов `2+` через `[EXC]` и поддержкой `consult_decision` / `Foreman`.
+    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]`, шагов `2+`
+    /// через `[EXC]` и поддержкой `consult_decision` / `Foreman`.
     package func run(
         actorTag: AgentActorTag,
         initialMessages: [LLMChatMessage],
@@ -122,7 +132,8 @@ package struct AgentReActLoopRunner: Sendable {
         var allModifiedRelativePaths: [String] = []
         var executedSteps: [ConversationAgentStepItem] = []
         var foremanState = ForemanTrackerState()
-        let userObjectiveSummary = initialMessages.last(where: { $0.role == .user && $0.toolCallID == nil })?.content ?? ""
+        let userObjectiveSummary = initialMessages.last(where: { $0.role == .user && $0.toolCallID == nil })?
+            .content ?? ""
 
         let blueprint = systemHarnessProvider.blueprint(for: actorTag)
         let routePolicy = blueprint.routePolicy
@@ -144,7 +155,7 @@ package struct AgentReActLoopRunner: Sendable {
         let resolvedSessionID = toolContext?.sessionID ?? UUID()
         var liveContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
-        for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex...effectiveMaxIterations {
+        for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex ... effectiveMaxIterations {
             let (activeModule, activeChain) = resolveStepModuleAndChain(
                 for: iteration,
                 routePolicy: routePolicy,
@@ -170,7 +181,8 @@ package struct AgentReActLoopRunner: Sendable {
                 tools: activeTools,
                 contextGraph: liveContextGraph,
                 priorAccumulatedResponse: priorResponseSnapshot,
-                canResetEntireMessageOnFailure: (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty),
+                canResetEntireMessageOnFailure: iteration == SystemHarnessCognitiveRoutePolicy
+                    .initialStepIndex && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty,
                 emitChunksToChat: true,
                 onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset,
@@ -208,7 +220,10 @@ package struct AgentReActLoopRunner: Sendable {
                     addition: stepText
                 )
 
-                let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+                let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(
+                    from: loopStartTime,
+                    using: loopClock
+                )
                 if !totalAccumulatedResponse.isEmpty || !executedSteps.isEmpty {
                     await onTurnCheckpointUpdated?(
                         totalAccumulatedResponse,
@@ -229,7 +244,8 @@ package struct AgentReActLoopRunner: Sendable {
                     )
                 }
 
-                let hasDecisionConsultationCall = toolCalls.contains { $0.toolName == AgentToolTokens.consultDecisionToolName }
+                let hasDecisionConsultationCall = toolCalls
+                    .contains { $0.toolName == AgentToolTokens.consultDecisionToolName }
                 if toolContext == nil, !hasDecisionConsultationCall, !blocksMutatingTools {
                     return .succeeded(
                         accumulatedResponse: totalAccumulatedResponse,
@@ -296,7 +312,10 @@ package struct AgentReActLoopRunner: Sendable {
                         switch consultationOutcome {
                         case let .shortCircuitEscalateToUser(escalationText, completedStep):
                             executedSteps.append(completedStep)
-                            let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
+                            let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(
+                                from: loopStartTime,
+                                using: loopClock
+                            )
                             return await DecisionConsultationCoordinator.applyShortCircuitEscalation(
                                 escalationText: escalationText,
                                 priorAccumulatedResponse: totalAccumulatedResponse,
@@ -338,12 +357,12 @@ package struct AgentReActLoopRunner: Sendable {
                         systemHarnessProvider: systemHarnessProvider,
                         canIncludeInSubagentBatch: { candidate in
                             candidate.toolName != AgentToolTokens.consultDecisionToolName &&
-                            SlashCommandExecutionGate.interceptToolCallIfNeeded(
-                                candidate,
-                                blocksMutatingTools: blocksMutatingTools,
-                                allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
-                                systemHarnessProvider: systemHarnessProvider
-                            ) == nil
+                                SlashCommandExecutionGate.interceptToolCallIfNeeded(
+                                    candidate,
+                                    blocksMutatingTools: blocksMutatingTools,
+                                    allowedReadOnlyMCPToolNames: readOnlyMCPToolNames,
+                                    systemHarnessProvider: systemHarnessProvider
+                                ) == nil
                         },
                         onStepStarted: onStepStarted,
                         onStepCompleted: onStepCompleted,
@@ -399,7 +418,8 @@ package struct AgentReActLoopRunner: Sendable {
                     }
                     if let lastToolIndex = conversationMessages.lastIndex(where: { $0.toolCallID != nil }) {
                         let trailingToolMessage = conversationMessages[lastToolIndex]
-                        let resetDirective = CognitiveLoopForemanEvaluator.formatLoopStrategyResetDirective(reason: reason)
+                        let resetDirective = CognitiveLoopForemanEvaluator
+                            .formatLoopStrategyResetDirective(reason: reason)
                         conversationMessages[lastToolIndex] = trailingToolMessage.replacingContent(
                             trailingToolMessage.content + resetDirective
                         )

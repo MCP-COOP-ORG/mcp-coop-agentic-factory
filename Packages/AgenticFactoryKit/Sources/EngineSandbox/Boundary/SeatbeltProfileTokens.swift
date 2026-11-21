@@ -3,18 +3,17 @@
 // BOUNDARIES: Запрещены генерация динамических SBPL-строк, запуск процессов и дублирование модификатора package внутри расширения.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Domain
 package import Foundation
+import Domain
 
 extension SandboxTokens {
-    /// Изолированная временная директория профиля для процесса модульных тестов, исключающая модификацию боевого `~/.mcp-coop`.
-    static let unitTestProcessProfileRootURL: URL = {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "\(unitTestDefaultProfileFolderPrefix)\(ProcessInfo.processInfo.processIdentifier)",
-                isDirectory: true
-            )
-    }()
+    /// Изолированная временная директория профиля для процесса модульных тестов, исключающая модификацию боевого
+    /// `~/.mcp-coop`.
+    static let unitTestProcessProfileRootURL: URL = FileManager.default.temporaryDirectory
+        .appendingPathComponent(
+            "\(unitTestDefaultProfileFolderPrefix)\(ProcessInfo.processInfo.processIdentifier)",
+            isDirectory: true
+        )
 }
 
 package extension SandboxTokens {
@@ -42,7 +41,8 @@ package extension SandboxTokens {
         "/dev"
     ]
 
-    /// Курируемый минимальный белый список системных Mach-сервисов для работы `zsh`, `git`, `swift`, `xcodebuild` и DNS внутри Seatbelt.
+    /// Курируемый минимальный белый список системных Mach-сервисов для работы `zsh`, `git`, `swift`, `xcodebuild` и DNS
+    /// внутри Seatbelt.
     static let seatbeltAllowedMachServiceNames: [String] = [
         "com.apple.system.logger",
         "com.apple.system.notification_center",
@@ -60,7 +60,8 @@ package extension SandboxTokens {
         "com.apple.dnssd.service"
     ]
 
-    /// Явно заблокированные высокорисковые XPC и Mach-сервисы macOS (буфер обмена, LaunchServices, AppleEvents, связка ключей).
+    /// Явно заблокированные высокорисковые XPC и Mach-сервисы macOS (буфер обмена, LaunchServices, AppleEvents, связка
+    /// ключей).
     static let seatbeltDeniedMachServiceNames: [String] = [
         "com.apple.pasteboard.1",
         "com.apple.coreservices.launchservicesd",
@@ -111,16 +112,16 @@ package extension SandboxTokens {
 
     static let defaultProcessTimeoutMilliseconds: Int = SandboxCommandSpec.defaultTimeoutMilliseconds
     static let mcpEagerToolsLimit: Int = 20
-    static let mcpHandshakeTimeoutMilliseconds: Int = 15_000
-    static let mcpToolCallTimeoutMilliseconds: Int = 30_000
+    static let mcpHandshakeTimeoutMilliseconds: Int = 15000
+    static let mcpToolCallTimeoutMilliseconds: Int = 30000
     static let mcpStderrRingBufferMaxLines: Int = 40
     static let mcpProcessShutdownGraceMilliseconds: Int = 400
     static let mcpProcessTerminationPollMilliseconds: Int = 25
     static let wildcardHostname = "*"
 
-    static let millisecondsPerSecondCount: Int = 1_000
-    static let millisecondsPerMinuteCount: Int = 60_000
-    static let fractionalDurationThresholdMilliseconds: Int = 10_000
+    static let millisecondsPerSecondCount: Int = 1000
+    static let millisecondsPerMinuteCount: Int = 60000
+    static let fractionalDurationThresholdMilliseconds: Int = 10000
     static let millisecondsPerTenthOfSecond: Int = 100
     static let minimumDurationMilliseconds: Int = 1
     static let secondsPerMinute: Int = 60
@@ -128,7 +129,7 @@ package extension SandboxTokens {
     static let hoursPerDay: Int = 24
     static let daysPerWeek: Int = 7
 
-    private static let millisecondsPerSecondInt64: Int64 = 1_000
+    private static let millisecondsPerSecondInt64: Int64 = 1000
     private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
 
     /// Показывает, запущен ли текущий процесс внутри бандла модульных тестов (`XCTest` / `Swift Testing`).
@@ -168,7 +169,8 @@ package extension SandboxTokens {
         )
     }
 
-    /// Десериализует JSON-конфигурацию из файла либо возвращает `defaultValue()` (при необходимости сохраняя его на диск).
+    /// Десериализует JSON-конфигурацию из файла либо возвращает `defaultValue()` (при необходимости сохраняя его на
+    /// диск).
     static func loadJSONConfig<T: Codable>(
         from fileURL: URL,
         defaultValue: @autoclosure () -> T,
@@ -188,8 +190,8 @@ package extension SandboxTokens {
     }
 
     /// Атомарно сериализует JSON-конфигурацию в файл с гарантией прав `0o700` на родительскую папку.
-    static func saveJSONConfig<T: Encodable>(
-        _ value: T,
+    static func saveJSONConfig(
+        _ value: some Encodable,
         to fileURL: URL,
         inDirectory directoryURL: URL? = nil
     ) throws {

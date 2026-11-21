@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 /// Ошибки атомарной записи конфигураций MCP-серверов.
 package enum HarnessMCPConfigWriterError: LocalizedError, Sendable, Equatable {
@@ -15,9 +15,9 @@ package enum HarnessMCPConfigWriterError: LocalizedError, Sendable, Equatable {
     package var errorDescription: String? {
         switch self {
         case .missingWorkspaceRoot:
-            return "Workspace root URL is required for local (.mcp.json) configuration scope."
+            "Workspace root URL is required for local (.mcp.json) configuration scope."
         case let .serializationFailed(details):
-            return "Failed to serialize MCP configuration JSON: \(details)"
+            "Failed to serialize MCP configuration JSON: \(details)"
         }
     }
 }
@@ -26,7 +26,8 @@ package enum HarnessMCPConfigWriterError: LocalizedError, Sendable, Equatable {
 package struct HarnessMCPConfigWriter: MCPConnectorConfigWriting, Sendable {
     package init() {}
 
-    /// Добавляет или обновляет конфигурацию сервера в `mcp_config.json` или `.mcp.json`, записывая плейсхолдеры `${KEY}` вместо секретов.
+    /// Добавляет или обновляет конфигурацию сервера в `mcp_config.json` или `.mcp.json`, записывая плейсхолдеры
+    /// `${KEY}` вместо секретов.
     package func upsertServer(
         _ draft: MCPServerConfigurationDraft,
         workspaceRootURL: URL?,

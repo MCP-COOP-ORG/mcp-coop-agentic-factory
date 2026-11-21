@@ -140,7 +140,10 @@ package enum OpenAIToolWireCodec: Sendable {
             AgentToolTokens.wireMessagesKey: messagesArray
         ]
 
-        if LLMPromptCacheWirePolicy.shouldInjectOpenAIPromptCacheKey(for: request.model, cacheHints: request.cacheHints) {
+        if LLMPromptCacheWirePolicy.shouldInjectOpenAIPromptCacheKey(
+            for: request.model,
+            cacheHints: request.cacheHints
+        ) {
             body[AgentCacheTokens.promptCacheKeyField] = request.cacheHints?.promptCacheKey
         }
 
@@ -152,7 +155,8 @@ package enum OpenAIToolWireCodec: Sendable {
         return try LLMPromptCacheWirePolicy.serializeCanonicalJSON(body)
     }
 
-    /// Проверяет принадлежность модели к семейству Google Gemini, где обязателен `extra_content.google.thought_signature`.
+    /// Проверяет принадлежность модели к семейству Google Gemini, где обязателен
+    /// `extra_content.google.thought_signature`.
     package static func isGoogleGeminiModel(_ model: LLMModelDescriptor) -> Bool {
         let providerLower = model.provider.lowercased()
         let idLower = model.modelIdentifier.lowercased()
@@ -177,7 +181,7 @@ package enum OpenAIToolWireCodec: Sendable {
         from rawCall: [String: Any],
         fallbackContainer: [String: Any]? = nil
     ) -> String? {
-        for container in [rawCall, fallbackContainer].compactMap({ $0 }) {
+        for container in [rawCall, fallbackContainer].compactMap(\.self) {
             if let extra = container[AgentToolTokens.wireExtraContentKey] as? [String: Any],
                let google = extra[AgentToolTokens.wireGoogleVendorKey] as? [String: Any] {
                 if let sig = (google[AgentToolTokens.wireThoughtSignatureSnakeKey] as? String)?.trimmedNonEmpty {
@@ -210,7 +214,8 @@ package enum OpenAIToolWireCodec: Sendable {
 
         package init() {}
 
-        /// Обрабатывает JSON-объект одной строки `data:` и возвращает текстовые дельты, метрики расхода или завершённые вызовы.
+        /// Обрабатывает JSON-объект одной строки `data:` и возвращает текстовые дельты, метрики расхода или завершённые
+        /// вызовы.
         package mutating func consume(json: [String: Any]) -> [LLMStreamEvent] {
             var events: [LLMStreamEvent] = []
 
@@ -277,7 +282,10 @@ package enum OpenAIToolWireCodec: Sendable {
                                 entry.arguments += args
                             }
                         }
-                        if let signature = OpenAIToolWireCodec.extractThoughtSignature(from: rawCall, fallbackContainer: delta) {
+                        if let signature = OpenAIToolWireCodec.extractThoughtSignature(
+                            from: rawCall,
+                            fallbackContainer: delta
+                        ) {
                             entry.thoughtSignature = signature
                         }
                         partialCallsByIndex[idx] = entry
@@ -291,9 +299,14 @@ package enum OpenAIToolWireCodec: Sendable {
                     for (pos, rawCall) in toolCalls.enumerated() {
                         if let fn = rawCall[Keys.function] as? [String: Any],
                            let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
-                            let id = (rawCall[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
+                            let id = (rawCall[
+                                AgentToolTokens.wireIDKey
+                            ] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
                             let args = (fn[Keys.arguments] as? String) ?? AgentToolTokens.emptyJSONObject
-                            let signature = OpenAIToolWireCodec.extractThoughtSignature(from: rawCall, fallbackContainer: message)
+                            let signature = OpenAIToolWireCodec.extractThoughtSignature(
+                                from: rawCall,
+                                fallbackContainer: message
+                            )
                             events.append(
                                 .toolCall(
                                     AgentToolCall(
@@ -312,7 +325,8 @@ package enum OpenAIToolWireCodec: Sendable {
             return events
         }
 
-        /// Разрешает целевой индекс буфера `partialCallsByIndex`, не склеивая параллельные вызовы Gemini с одинаковым/отсутствующим `index`.
+        /// Разрешает целевой индекс буфера `partialCallsByIndex`, не склеивая параллельные вызовы Gemini с
+        /// одинаковым/отсутствующим `index`.
         private func resolveTargetIndex(
             rawIndex: Int?,
             fallbackPosition: Int,

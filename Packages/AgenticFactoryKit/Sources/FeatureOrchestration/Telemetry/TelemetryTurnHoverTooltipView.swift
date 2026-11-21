@@ -213,9 +213,11 @@ struct TelemetryTurnHoverTooltipView: View {
 
     private var timingRow: some View {
         HStack(spacing: DSSpacing.sm) {
-            Text("\(AppStrings.Telemetry.tooltipTTFT(manager: languageManager)): \(AgentTelemetryTokens.formatDuration(milliseconds: payload.averageTTFTMilliseconds))")
-                .font(DSTypography.monoCaption)
-                .foregroundStyle(theme.textSecondary)
+            Text(
+                "\(AppStrings.Telemetry.tooltipTTFT(manager: languageManager)): \(AgentTelemetryTokens.formatDuration(milliseconds: payload.averageTTFTMilliseconds))"
+            )
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.textSecondary)
             Spacer(minLength: DSSpacing.xs)
             Text(TelemetryChartThemeMapper.formatSpeed(payload.tokensPerSecond))
                 .font(DSTypography.monoCaption)
@@ -234,7 +236,11 @@ struct TelemetryTurnHoverTooltipView: View {
             ForEach(payload.segments.prefix(Tokens.maxSegmentsShown)) { segment in
                 HStack(spacing: DSSpacing.xs) {
                     Circle()
-                        .fill(TelemetryChartThemeMapper.seriesColor(for: segment.seriesKind, colorMap: colorMap, in: theme))
+                        .fill(TelemetryChartThemeMapper.seriesColor(
+                            for: segment.seriesKind,
+                            colorMap: colorMap,
+                            in: theme
+                        ))
                         .frame(width: Tokens.seriesDotSize, height: Tokens.seriesDotSize)
                     Text(segment.displayName)
                         .font(DSTypography.caption)

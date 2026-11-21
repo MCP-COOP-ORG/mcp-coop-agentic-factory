@@ -52,18 +52,17 @@ package struct WorkspaceFileDiffProvider: WorkspaceFileDiffProviding, Sendable {
         )
 
         let isBinary = oldContent.isBinary || newContent.isBinary
-        let gitLineEdits: (removedOld: Set<Int>, insertedNew: Set<Int>)?
-        if !isBinary,
-           isGitRepo,
-           fileItem.kind == .modified,
-           !oldContent.lines.isEmpty,
-           !newContent.lines.isEmpty {
-            gitLineEdits = collectGitModifiedLineNumbers(
+        let gitLineEdits: (removedOld: Set<Int>, insertedNew: Set<Int>)? = if !isBinary,
+                                                                              isGitRepo,
+                                                                              fileItem.kind == .modified,
+                                                                              !oldContent.lines.isEmpty,
+                                                                              !newContent.lines.isEmpty {
+            collectGitModifiedLineNumbers(
                 relativePath: fileItem.relativePath,
                 in: rootURL
             )
         } else {
-            gitLineEdits = nil
+            nil
         }
 
         return AgentFileDiffDocument.build(

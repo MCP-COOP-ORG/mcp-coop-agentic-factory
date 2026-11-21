@@ -114,8 +114,12 @@ package struct ContextGraphNodeDescriptor: Codable, Sendable, Equatable, Hashabl
     }
 
     package var worstValidationStatus: InfoTileStatus? {
-        if validationIssues.contains(where: { $0.severity == .error }) { return .error }
-        if validationIssues.contains(where: { $0.severity == .warning }) { return .warning }
+        if validationIssues.contains(where: { $0.severity == .error }) {
+            return .error
+        }
+        if validationIssues.contains(where: { $0.severity == .warning }) {
+            return .warning
+        }
         return nil
     }
 }
@@ -156,17 +160,26 @@ package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
         self.totalMarkdownTokens = max(0, totalMarkdownTokens)
     }
 
-    package var isEmpty: Bool { rootIndexNode == nil && orderedNodes.isEmpty }
-    package var totalASTSymbolCount: Int { orderedNodes.reduce(0) { $0 + $1.astSymbols.count } }
+    package var isEmpty: Bool {
+        rootIndexNode == nil && orderedNodes.isEmpty
+    }
+
+    package var totalASTSymbolCount: Int {
+        orderedNodes.reduce(0) { $0 + $1.astSymbols.count }
+    }
 
     package func resolveNode(matching query: String) -> ContextGraphNodeDescriptor? {
         let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return rootIndexNode }
-        if let direct = nodesByID[cleaned] { return direct }
-        if let root = rootIndexNode, root.id == cleaned || root.fileStem == cleaned { return root }
+        if let direct = nodesByID[cleaned] {
+            return direct
+        }
+        if let root = rootIndexNode, root.id == cleaned || root.fileStem == cleaned {
+            return root
+        }
         return orderedNodes.first {
             $0.fileStem.caseInsensitiveCompare(cleaned) == .orderedSame ||
-            $0.id.caseInsensitiveCompare(cleaned) == .orderedSame
+                $0.id.caseInsensitiveCompare(cleaned) == .orderedSame
         }
     }
 
@@ -184,7 +197,8 @@ package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
         static let selfClosingSuffix = "\" />"
     }
 
-    /// Строит компактную карту Хода 0 (`Stage 0`, только `treeDepth <= 2` для `GraphIndex`, `System` и верхних `Module`).
+    /// Строит компактную карту Хода 0 (`Stage 0`, только `treeDepth <= 2` для `GraphIndex`, `System` и верхних
+    /// `Module`).
     package func systemPromptIndexXMLBlock(tocInstruction: String) -> String {
         guard !isEmpty else { return "" }
         var lines: [String] = [
@@ -195,9 +209,13 @@ package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
             let names = techStack
                 .map { HarnessTokens.escapeXML($0.name) }
                 .joined(separator: TechStackTokens.commaSeparator)
-            lines.append("\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)")
+            lines
+                .append(
+                    "\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)"
+                )
         }
-        for node in orderedNodes where node.treeDepth <= ContextGraphTokens.maxTurnZeroTreeDepth && node.kind.isTurnZeroIndexEligible {
+        for node in orderedNodes
+            where node.treeDepth <= ContextGraphTokens.maxTurnZeroTreeDepth && node.kind.isTurnZeroIndexEligible {
             let status: String = switch node.worstValidationStatus {
             case .error: IndexXMLTokens.statusError
             case .warning: IndexXMLTokens.statusWarn

@@ -57,11 +57,10 @@ package final class SourceControlStore {
     // MARK: - Вычисляемые проекции дерева изменений
 
     package var filteredChangedFiles: [AgentChangedFileItem] {
-        let filtered: [AgentChangedFileItem]
-        if let filter = selectedChangeKindFilter {
-            filtered = changedFiles.filter { $0.kind == filter }
+        let filtered: [AgentChangedFileItem] = if let filter = selectedChangeKindFilter {
+            changedFiles.filter { $0.kind == filter }
         } else {
-            filtered = changedFiles
+            changedFiles
         }
 
         switch sortOrder {

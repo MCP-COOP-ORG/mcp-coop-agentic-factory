@@ -6,7 +6,8 @@
 package import Domain
 package import Foundation
 
-/// Сопоставляет структуру файлов, импорты и прямые манифесты проекта с каталогом `TechStackSignatureRule`, отсекая скрытые папки и скрипты `< 2%`.
+/// Сопоставляет структуру файлов, импорты и прямые манифесты проекта с каталогом `TechStackSignatureRule`, отсекая
+/// скрытые папки и скрипты `< 2%`.
 package struct WorkspaceTechStackScanner: Sendable {
     private let signatures: [TechStackSignatureRule]
 
@@ -118,20 +119,21 @@ package struct WorkspaceTechStackScanner: Sendable {
             }
         }
         for keyword in rule.packageKeywords {
-            if inventory.directManifestContents.values.contains(where: { $0.localizedCaseInsensitiveContains(keyword) }) {
+            if inventory.directManifestContents.values
+                .contains(where: { $0.localizedCaseInsensitiveContains(keyword) }) {
                 return "\(TechStackTokens.manifestEvidencePrefix)\(keyword)"
             }
         }
         let extCount = rule.extensions.reduce(0) { $0 + (inventory.extensionCounts[$1.lowercased()] ?? 0) }
         if extCount > 0 {
-            if rule.category == .language && extCount * TechStackTokens.minLanguageShareReciprocal < totalLanguageFiles {
+            if rule.category == .language, extCount * TechStackTokens.minLanguageShareReciprocal < totalLanguageFiles {
                 return nil
             }
             let suffix = extCount == 1 ? TechStackTokens.singleFileEvidenceSuffix : TechStackTokens.filesEvidenceSuffix
             return "\(extCount)\(suffix)"
         }
         if let matchedFile = rule.filenames.first(where: { inventory.filenames.contains($0) }) {
-            if rule.category == .language && TechStackTokens.minLanguageShareReciprocal < totalLanguageFiles {
+            if rule.category == .language, TechStackTokens.minLanguageShareReciprocal < totalLanguageFiles {
                 return nil
             }
             return matchedFile

@@ -16,7 +16,8 @@ package enum DecisionsChainEvaluationOutcome: Sendable, Equatable {
     case failure(errorMessage: String)
 }
 
-/// Единый `Sendable`-сервис обращения к цепочке моделей `[DEC]` по протоколу `Decisions API` поверх `LLMModelFailoverChainRunner`.
+/// Единый `Sendable`-сервис обращения к цепочке моделей `[DEC]` по протоколу `Decisions API` поверх
+/// `LLMModelFailoverChainRunner`.
 package struct DecisionsChainExecutor: Sendable {
     package static let timeoutErrorMarker = DecisionsWireTokens.timeoutErrorMarker
 
@@ -91,7 +92,8 @@ package struct DecisionsChainExecutor: Sendable {
         )
     }
 
-    /// Выполняет оценку `questions` на цепочке моделей `chain` через `LLMModelFailoverChainRunner` с инвариантом `outputTokens == 0`.
+    /// Выполняет оценку `questions` на цепочке моделей `chain` через `LLMModelFailoverChainRunner` с инвариантом
+    /// `outputTokens == 0`.
     package func evaluateWithFallback(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag = .mainAgent,
@@ -215,9 +217,9 @@ package struct DecisionsChainExecutor: Sendable {
         let blocksTokens = inputBlocks.reduce(0) { sum, block in
             switch block {
             case let .text(content):
-                return sum + HarnessTokens.estimateTokens(for: content)
+                sum + HarnessTokens.estimateTokens(for: content)
             case .image:
-                return sum + Tokens.fallbackImageEstimatedTokens
+                sum + Tokens.fallbackImageEstimatedTokens
             }
         }
 

@@ -53,7 +53,8 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
             return errorResult(callID: callID, content: Tokens.nestedSubagentForbiddenError)
         }
 
-        return await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        return await withDecodedArguments(callID: callID,
+                                          argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let rawAgent = try AgentToolArgumentDecoder.requireString(AgentToolTokens.agentParam, in: args)
             let objective = try AgentToolArgumentDecoder.requireString(AgentToolTokens.objectiveParam, in: args)
             let rawNodes = AgentToolArgumentDecoder.optionalString(AgentToolTokens.targetContextNodesParam, in: args)
@@ -79,7 +80,8 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
         }
     }
 
-    /// Разбирает строку идентификаторов узлов или относительных путей, разделённых запятыми, точками с запятой или переводами строк.
+    /// Разбирает строку идентификаторов узлов или относительных путей, разделённых запятыми, точками с запятой или
+    /// переводами строк.
     package static func parseDelimitedItems(_ rawValue: String?) -> [String] {
         guard let rawValue else { return [] }
         let delimiterSet = CharacterSet(charactersIn: Tokens.listDelimiters)

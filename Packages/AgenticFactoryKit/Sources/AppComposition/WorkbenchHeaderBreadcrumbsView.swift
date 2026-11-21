@@ -131,7 +131,8 @@ struct WorkbenchHeaderBreadcrumbsView: View {
                     isSelected: sourceControlStore.isolationMode == .isolatedSnapshot,
                     tone: .teal,
                     useSystemMenuHighlight: true,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.checkoutOption(WorkspaceIsolationMode.isolatedSnapshot.rawValue)
+                    accessibilityID: AppAccessibilityIDs.SourceControl
+                        .checkoutOption(WorkspaceIsolationMode.isolatedSnapshot.rawValue)
                 ) {
                     isBranchPopoverPresented = false
                     let targetMode: WorkspaceIsolationMode =

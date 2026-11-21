@@ -79,11 +79,23 @@ package extension AppStrings {
     static func themeTitle(_ mode: AppThemeMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .system:
-            return tr(WorkspaceSettingsDomainTokens.themeSystemKey, default: WorkspaceSettingsDomainTokens.themeSystemDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.themeSystemKey,
+                default: WorkspaceSettingsDomainTokens.themeSystemDefault,
+                manager: manager
+            )
         case .light:
-            return tr(WorkspaceSettingsDomainTokens.themeLightKey, default: WorkspaceSettingsDomainTokens.themeLightDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.themeLightKey,
+                default: WorkspaceSettingsDomainTokens.themeLightDefault,
+                manager: manager
+            )
         case .dark:
-            return tr(WorkspaceSettingsDomainTokens.themeDarkKey, default: WorkspaceSettingsDomainTokens.themeDarkDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.themeDarkKey,
+                default: WorkspaceSettingsDomainTokens.themeDarkDefault,
+                manager: manager
+            )
         }
     }
 
@@ -92,27 +104,51 @@ package extension AppStrings {
     static func isolationModeTitle(_ mode: WorkspaceIsolationMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .directCheckout:
-            return tr(WorkspaceSettingsDomainTokens.isolationDirectTitleKey, default: WorkspaceSettingsDomainTokens.isolationDirectTitleDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.isolationDirectTitleKey,
+                default: WorkspaceSettingsDomainTokens.isolationDirectTitleDefault,
+                manager: manager
+            )
         case .isolatedSnapshot:
-            return tr(WorkspaceSettingsDomainTokens.isolationSnapshotTitleKey, default: WorkspaceSettingsDomainTokens.isolationSnapshotTitleDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.isolationSnapshotTitleKey,
+                default: WorkspaceSettingsDomainTokens.isolationSnapshotTitleDefault,
+                manager: manager
+            )
         }
     }
 
     static func isolationModeBadge(_ mode: WorkspaceIsolationMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .directCheckout:
-            return tr(WorkspaceSettingsDomainTokens.isolationDirectBadgeKey, default: WorkspaceSettingsDomainTokens.isolationDirectBadgeDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.isolationDirectBadgeKey,
+                default: WorkspaceSettingsDomainTokens.isolationDirectBadgeDefault,
+                manager: manager
+            )
         case .isolatedSnapshot:
-            return tr(WorkspaceSettingsDomainTokens.isolationSnapshotBadgeKey, default: WorkspaceSettingsDomainTokens.isolationSnapshotBadgeDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.isolationSnapshotBadgeKey,
+                default: WorkspaceSettingsDomainTokens.isolationSnapshotBadgeDefault,
+                manager: manager
+            )
         }
     }
 
     static func isolationModeDescription(_ mode: WorkspaceIsolationMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .directCheckout:
-            return tr(WorkspaceSettingsDomainTokens.isolationDirectDescKey, default: WorkspaceSettingsDomainTokens.isolationDirectDescDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.isolationDirectDescKey,
+                default: WorkspaceSettingsDomainTokens.isolationDirectDescDefault,
+                manager: manager
+            )
         case .isolatedSnapshot:
-            return tr(WorkspaceSettingsDomainTokens.isolationSnapshotDescKey, default: WorkspaceSettingsDomainTokens.isolationSnapshotDescDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.isolationSnapshotDescKey,
+                default: WorkspaceSettingsDomainTokens.isolationSnapshotDescDefault,
+                manager: manager
+            )
         }
     }
 
@@ -121,20 +157,40 @@ package extension AppStrings {
     static func bottomInputModeTitle(_ mode: WorkspaceBottomInputMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .prompt:
-            return tr(WorkspaceSettingsDomainTokens.bottomPromptKey, default: WorkspaceSettingsDomainTokens.bottomPromptDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.bottomPromptKey,
+                default: WorkspaceSettingsDomainTokens.bottomPromptDefault,
+                manager: manager
+            )
         case .terminal:
-            return tr(WorkspaceSettingsDomainTokens.bottomTerminalKey, default: WorkspaceSettingsDomainTokens.bottomTerminalDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.bottomTerminalKey,
+                default: WorkspaceSettingsDomainTokens.bottomTerminalDefault,
+                manager: manager
+            )
         }
     }
 
     static func attachmentModeTitle(_ mode: PromptContextAttachmentMode, manager: LanguageManager? = nil) -> String {
         switch mode {
         case .files:
-            return tr(WorkspaceSettingsDomainTokens.attachmentFilesKey, default: WorkspaceSettingsDomainTokens.attachmentFilesDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.attachmentFilesKey,
+                default: WorkspaceSettingsDomainTokens.attachmentFilesDefault,
+                manager: manager
+            )
         case .images:
-            return tr(WorkspaceSettingsDomainTokens.attachmentImagesKey, default: WorkspaceSettingsDomainTokens.attachmentImagesDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.attachmentImagesKey,
+                default: WorkspaceSettingsDomainTokens.attachmentImagesDefault,
+                manager: manager
+            )
         case .connectors:
-            return tr(WorkspaceSettingsDomainTokens.attachmentConnectorsKey, default: WorkspaceSettingsDomainTokens.attachmentConnectorsDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.attachmentConnectorsKey,
+                default: WorkspaceSettingsDomainTokens.attachmentConnectorsDefault,
+                manager: manager
+            )
         }
     }
 
@@ -143,26 +199,58 @@ package extension AppStrings {
     static func artifactKindTitle(_ kind: AgentArtifactKind, manager: LanguageManager? = nil) -> String {
         switch kind {
         case .plan:
-            return tr(WorkspaceSettingsDomainTokens.artifactPlanKey, default: WorkspaceSettingsDomainTokens.artifactPlanDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.artifactPlanKey,
+                default: WorkspaceSettingsDomainTokens.artifactPlanDefault,
+                manager: manager
+            )
         case .walkthrough:
-            return tr(WorkspaceSettingsDomainTokens.artifactWalkthroughKey, default: WorkspaceSettingsDomainTokens.artifactWalkthroughDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.artifactWalkthroughKey,
+                default: WorkspaceSettingsDomainTokens.artifactWalkthroughDefault,
+                manager: manager
+            )
         case .image:
-            return tr(WorkspaceSettingsDomainTokens.artifactImageKey, default: WorkspaceSettingsDomainTokens.artifactImageDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.artifactImageKey,
+                default: WorkspaceSettingsDomainTokens.artifactImageDefault,
+                manager: manager
+            )
         case .attachment:
-            return tr(WorkspaceSettingsDomainTokens.artifactAttachmentKey, default: WorkspaceSettingsDomainTokens.artifactAttachmentDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.artifactAttachmentKey,
+                default: WorkspaceSettingsDomainTokens.artifactAttachmentDefault,
+                manager: manager
+            )
         }
     }
 
     static func logLevelTitle(_ level: AgentLogLevel, manager: LanguageManager? = nil) -> String {
         switch level {
         case .success:
-            return tr(WorkspaceSettingsDomainTokens.logSuccessKey, default: WorkspaceSettingsDomainTokens.logSuccessDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.logSuccessKey,
+                default: WorkspaceSettingsDomainTokens.logSuccessDefault,
+                manager: manager
+            )
         case .info:
-            return tr(WorkspaceSettingsDomainTokens.logInfoKey, default: WorkspaceSettingsDomainTokens.logInfoDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.logInfoKey,
+                default: WorkspaceSettingsDomainTokens.logInfoDefault,
+                manager: manager
+            )
         case .warning:
-            return tr(WorkspaceSettingsDomainTokens.logWarningKey, default: WorkspaceSettingsDomainTokens.logWarningDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.logWarningKey,
+                default: WorkspaceSettingsDomainTokens.logWarningDefault,
+                manager: manager
+            )
         case .error:
-            return tr(WorkspaceSettingsDomainTokens.logErrorKey, default: WorkspaceSettingsDomainTokens.logErrorDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.logErrorKey,
+                default: WorkspaceSettingsDomainTokens.logErrorDefault,
+                manager: manager
+            )
         }
     }
 
@@ -171,21 +259,49 @@ package extension AppStrings {
     static func externalIDETitle(_ ide: KnownExternalIDE, manager: LanguageManager? = nil) -> String {
         switch ide {
         case .xcode:
-            return tr(WorkspaceSettingsDomainTokens.ideXcodeKey, default: WorkspaceSettingsDomainTokens.ideXcodeDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.ideXcodeKey,
+                default: WorkspaceSettingsDomainTokens.ideXcodeDefault,
+                manager: manager
+            )
         case .cursor:
-            return tr(WorkspaceSettingsDomainTokens.ideCursorKey, default: WorkspaceSettingsDomainTokens.ideCursorDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.ideCursorKey,
+                default: WorkspaceSettingsDomainTokens.ideCursorDefault,
+                manager: manager
+            )
         case .vsCode:
-            return tr(WorkspaceSettingsDomainTokens.ideVSCodeKey, default: WorkspaceSettingsDomainTokens.ideVSCodeDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.ideVSCodeKey,
+                default: WorkspaceSettingsDomainTokens.ideVSCodeDefault,
+                manager: manager
+            )
         case .windsurf:
-            return tr(WorkspaceSettingsDomainTokens.ideWindsurfKey, default: WorkspaceSettingsDomainTokens.ideWindsurfDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.ideWindsurfKey,
+                default: WorkspaceSettingsDomainTokens.ideWindsurfDefault,
+                manager: manager
+            )
         case .zed:
-            return tr(WorkspaceSettingsDomainTokens.ideZedKey, default: WorkspaceSettingsDomainTokens.ideZedDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.ideZedKey,
+                default: WorkspaceSettingsDomainTokens.ideZedDefault,
+                manager: manager
+            )
         case .antigravity:
-            return tr(WorkspaceSettingsDomainTokens.ideAntigravityKey, default: WorkspaceSettingsDomainTokens.ideAntigravityDefault, manager: manager)
+            tr(
+                WorkspaceSettingsDomainTokens.ideAntigravityKey,
+                default: WorkspaceSettingsDomainTokens.ideAntigravityDefault,
+                manager: manager
+            )
         }
     }
 
     static func customExternalIDELabel(manager: LanguageManager? = nil) -> String {
-        tr(WorkspaceSettingsDomainTokens.ideCustomAppKey, default: WorkspaceSettingsDomainTokens.ideCustomAppDefault, manager: manager)
+        tr(
+            WorkspaceSettingsDomainTokens.ideCustomAppKey,
+            default: WorkspaceSettingsDomainTokens.ideCustomAppDefault,
+            manager: manager
+        )
     }
 }

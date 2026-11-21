@@ -41,7 +41,7 @@ extension TelemetryTurnsSplitChartView {
             }
         }
         .padding(.top, Tokens.chartTopPadding)
-        .chartYScale(domain: 0...summaryYMax)
+        .chartYScale(domain: 0 ... summaryYMax)
         .chartYAxis {
             AxisMarks(position: .trailing) { value in
                 if let intVal = value.as(Int.self) {
@@ -104,8 +104,14 @@ extension TelemetryTurnsSplitChartView {
     @ViewBuilder
     func miniHoverTooltipOverlay(colorMap: [String: Color]) -> some View {
         if let hoveredSegment, let anchorX = hoveredAnchorX, let anchorTopY = hoveredAnchorTopY {
-            let maxOffsetX = max(Tokens.tooltipEdgeMargin, splitContainerWidth - miniTooltipWidth - Tokens.tooltipEdgeMargin)
-            let clampedX = min(maxOffsetX, max(Tokens.tooltipEdgeMargin, anchorX - miniTooltipWidth * Tokens.halfMultiplier))
+            let maxOffsetX = max(
+                Tokens.tooltipEdgeMargin,
+                splitContainerWidth - miniTooltipWidth - Tokens.tooltipEdgeMargin
+            )
+            let clampedX = min(
+                maxOffsetX,
+                max(Tokens.tooltipEdgeMargin, anchorX - miniTooltipWidth * Tokens.halfMultiplier)
+            )
             let offsetY = max(Tokens.miniTooltipMinY, anchorTopY - miniTooltipHeight - Tokens.miniTooltipClearance)
             TelemetrySegmentHoverTooltipView(payload: hoveredSegment, colorMap: colorMap)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
@@ -122,7 +128,7 @@ extension TelemetryTurnsSplitChartView {
         var cumulative: Double = 0
         for segment in segments {
             let next = cumulative + Double(segment.tokens)
-            if yValue >= cumulative && yValue <= next {
+            if yValue >= cumulative, yValue <= next {
                 return segment
             }
             cumulative = next

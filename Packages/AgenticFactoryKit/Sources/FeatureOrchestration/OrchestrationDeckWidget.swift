@@ -4,8 +4,8 @@
 // CONTEXT: Связывает OrchestrationStore с автономными виджетами FeatureOrchestration, сохраняя прозрачный фон для Pipeline.
 
 package import DesignSystem
-import PresentationState
 package import SwiftUI
+import PresentationState
 
 /// Routes the active orchestration tab to its independent widget and surfaces store-level errors.
 package struct OrchestrationDeckWidget: View {

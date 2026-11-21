@@ -25,7 +25,7 @@ package struct HarnessSystemPromptBuilder: Sendable {
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
         includeToolGuidelines: Bool = false,
-        blueprintOverride: (any SystemHarnessBlueprintProtocol)? = nil,
+        blueprintOverride: any SystemHarnessBlueprintProtocol? = nil,
         contextGraph: ContextGraphSnapshot = .empty,
         contextGraphMode: AgentContextGraphMode = .enabled,
         moduleKind: AgentModelModuleKind = .thinking,

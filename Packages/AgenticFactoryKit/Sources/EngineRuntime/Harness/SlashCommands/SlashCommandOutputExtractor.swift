@@ -36,7 +36,8 @@ package struct SlashCommandExtractedOutput: Sendable, Equatable {
     }
 }
 
-/// Парсер ответов модели для извлечения `<grill_me_question>` и `<harness_learn_proposal>` с очисткой видимого Markdown.
+/// Парсер ответов модели для извлечения `<grill_me_question>` и `<harness_learn_proposal>` с очисткой видимого
+/// Markdown.
 package struct SlashCommandOutputExtractor: Sendable {
     package init() {}
 
@@ -54,7 +55,8 @@ package struct SlashCommandOutputExtractor: Sendable {
         )
     }
 
-    /// Декодирует служебные XML-блоки, гарантирует наличие рекомендованной опции `/grill-me` и проверяет готовность плана.
+    /// Декодирует служебные XML-блоки, гарантирует наличие рекомендованной опции `/grill-me` и проверяет готовность
+    /// плана.
     package static func extract(
         from rawAssistantText: String,
         activeStickyMode: SessionStickySlashMode? = nil,
@@ -127,13 +129,13 @@ package struct SlashCommandOutputExtractor: Sendable {
         from text: String
     ) -> (payload: String, textWithoutBlock: String)? {
         guard let openRange = text.range(of: openTag),
-              let closeRange = text.range(of: closeTag, range: openRange.upperBound..<text.endIndex) else {
+              let closeRange = text.range(of: closeTag, range: openRange.upperBound ..< text.endIndex) else {
             return nil
         }
 
-        let payload = String(text[openRange.upperBound..<closeRange.lowerBound])
+        let payload = String(text[openRange.upperBound ..< closeRange.lowerBound])
         var updatedText = text
-        updatedText.removeSubrange(openRange.lowerBound..<closeRange.upperBound)
+        updatedText.removeSubrange(openRange.lowerBound ..< closeRange.upperBound)
         return (payload, updatedText)
     }
 

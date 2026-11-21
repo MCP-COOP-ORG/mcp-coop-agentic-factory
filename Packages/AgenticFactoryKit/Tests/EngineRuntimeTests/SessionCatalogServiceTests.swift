@@ -45,8 +45,8 @@ struct SessionCatalogServiceTests {
         }
     }
 
-    @Test("Registers, updates trust, manages allowed domains, lists, and deletes project configs safely")
-    func projectCatalogLifecycle() throws {
+    @Test
+    func `Registers, updates trust, manages allowed domains, lists, and deletes project configs safely`() throws {
         let harness = try IsolatedCatalogHarness.make()
         defer { harness.cleanup() }
 
@@ -87,8 +87,9 @@ struct SessionCatalogServiceTests {
         #expect(FileManager.default.fileExists(atPath: readmeURL.path))
     }
 
-    @Test("Creates Scratch session with default diagnostic title, promotes Scratch -> Project, and cleans up safely")
-    func scratchCreationAndPromotionToProject() async throws {
+    @Test
+    func `Creates Scratch session with default diagnostic title, promotes Scratch -> Project, and cleans up safely`(
+    ) async throws {
         let harness = try IsolatedCatalogHarness.make()
         defer { harness.cleanup() }
 
@@ -142,8 +143,9 @@ struct SessionCatalogServiceTests {
         #expect(!FileManager.default.fileExists(atPath: disposableDir.path))
     }
 
-    @Test("Replays JSONL conversation history, grill selection, compaction checkpoints, and subagent memory resets")
-    func jsonlHistoryReplayAndCompactionWindow() async throws {
+    @Test
+    func `Replays JSONL conversation history, grill selection, compaction checkpoints, and subagent memory resets`(
+    ) async throws {
         let harness = try IsolatedCatalogHarness.make()
         defer { harness.cleanup() }
 

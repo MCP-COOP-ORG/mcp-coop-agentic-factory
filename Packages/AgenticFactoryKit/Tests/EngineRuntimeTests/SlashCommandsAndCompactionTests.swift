@@ -38,8 +38,8 @@ struct SlashCommandsAndCompactionTests {
         )
     }
 
-    @Test("Merges built-in [SYS] commands with AAIF skills honoring priority and invocation policy")
-    func catalogMergingAndPolicyFiltering() {
+    @Test
+    func `Merges built-in [SYS] commands with AAIF skills honoring priority and invocation policy`() {
         let catalogService = SlashCommandCatalogService()
         let localReviewSkill = makeSkillDescriptor(
             id: "skill:local:code-review",
@@ -97,8 +97,9 @@ struct SlashCommandsAndCompactionTests {
         #expect(!commands.contains { $0.slug == "disabled-audit" })
     }
 
-    @Test("Parses /commands, strips YAML frontmatter, interpolates $ARGUMENTS, and transitions Sticky Read-Only")
-    func inputParserAndStickyLifecycle() throws {
+    @Test
+    func `Parses /commands, strips YAML frontmatter, interpolates $ARGUMENTS, and transitions Sticky Read-Only`(
+    ) throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("slash-parser-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -192,17 +193,22 @@ struct SlashCommandsAndCompactionTests {
         #expect(compactParsed.renderedDirectiveXML == nil)
     }
 
-    @Test("Execution gate blocks mutating tools in Sticky Read-Only while permitting inspection and read-only subagents")
-    func executionGateInterceptionAndScaling() {
+    @Test
+    func `Execution gate blocks mutating tools in Sticky Read-Only while permitting inspection and read-only subagents`() {
         let writeCall = AgentToolCall(
             id: "call_1",
             toolName: AgentToolKind.writeFile.rawValue,
             argumentsJSON: #"{"path":"a.swift","content":"x"}"#
         )
-        #expect(SlashCommandExecutionGate.interceptToolCallIfNeeded(writeCall, blocksMutatingTools: true)?.isError == true)
+        #expect(SlashCommandExecutionGate.interceptToolCallIfNeeded(writeCall, blocksMutatingTools: true)?
+            .isError == true)
         #expect(SlashCommandExecutionGate.interceptToolCallIfNeeded(writeCall, blocksMutatingTools: false) == nil)
 
-        let readCall = AgentToolCall(id: "call_2", toolName: AgentToolKind.readFile.rawValue, argumentsJSON: #"{"path":"a.swift"}"#)
+        let readCall = AgentToolCall(
+            id: "call_2",
+            toolName: AgentToolKind.readFile.rawValue,
+            argumentsJSON: #"{"path":"a.swift"}"#
+        )
         #expect(SlashCommandExecutionGate.interceptToolCallIfNeeded(readCall, blocksMutatingTools: true) == nil)
 
         let mcpReadCall = AgentToolCall(id: "call_3", toolName: "mcp__docs__search", argumentsJSON: "{}")
@@ -226,14 +232,15 @@ struct SlashCommandsAndCompactionTests {
             toolName: AgentToolTokens.delegateSubagentToolName,
             argumentsJSON: #"{"agent":"implementer","objective":"Modify files"}"#
         )
-        #expect(SlashCommandExecutionGate.interceptToolCallIfNeeded(implementerCall, blocksMutatingTools: true)?.isError == true)
+        #expect(SlashCommandExecutionGate.interceptToolCallIfNeeded(implementerCall, blocksMutatingTools: true)?
+            .isError == true)
 
         #expect(SlashCommandExecutionGate.scaledLimit(12, multiplier: 3) == 36)
         #expect(SlashCommandExecutionGate.scaledLimit(30, multiplier: 5) == SlashCommandExecutionGate.maxCapIterations)
     }
 
-    @Test("Extracts /grill-me cards, /learn proposals, actionable /plan flags, and verifies mock support")
-    func outputExtractorAndMockSupport() async throws {
+    @Test
+    func `Extracts /grill-me cards, /learn proposals, actionable /plan flags, and verifies mock support`() async throws {
         let rawResponse = """
         Here is our architectural trade-off summary before implementation.
 
@@ -294,10 +301,18 @@ struct SlashCommandsAndCompactionTests {
         #expect(SlashCommandOutputExtractor.extract(from: streamed).grillQuestion?.options.count == 2)
     }
 
-    @Test("Compacts session context with model failover and rate-limit accounting")
-    func sessionContextCompactionWithFailover() async throws {
-        let primaryModel = LLMModelDescriptor(title: "Primary THK", provider: "OpenRouter", modelIdentifier: "primary/thk")
-        let fallbackModel = LLMModelDescriptor(title: "Fallback THK", provider: "OpenRouter", modelIdentifier: "fallback/thk")
+    @Test
+    func `Compacts session context with model failover and rate-limit accounting`() async throws {
+        let primaryModel = LLMModelDescriptor(
+            title: "Primary THK",
+            provider: "OpenRouter",
+            modelIdentifier: "primary/thk"
+        )
+        let fallbackModel = LLMModelDescriptor(
+            title: "Fallback THK",
+            provider: "OpenRouter",
+            modelIdentifier: "fallback/thk"
+        )
 
         let attemptedModels = MutexBox<[UUID]>([])
         let stubClient = StubCompactionStreamingClient { request in
@@ -355,7 +370,9 @@ private struct StubCompactionStreamingClient: LLMStreamingClientProtocol {
         AsyncThrowingStream { continuation in
             do {
                 for event in try handler(request) {
-                    if case let .textDelta(chunk) = event { continuation.yield(chunk) }
+                    if case let .textDelta(chunk) = event {
+                        continuation.yield(chunk)
+                    }
                 }
                 continuation.finish()
             } catch {
@@ -367,7 +384,9 @@ private struct StubCompactionStreamingClient: LLMStreamingClientProtocol {
     func streamChatEvents(request: LLMChatRequest) -> AsyncThrowingStream<LLMStreamEvent, any Error> {
         AsyncThrowingStream { continuation in
             do {
-                for event in try handler(request) { continuation.yield(event) }
+                for event in try handler(request) {
+                    continuation.yield(event)
+                }
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)

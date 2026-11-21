@@ -55,7 +55,8 @@ package struct WorkspaceChangesRevertService: WorkspaceChangesReverting, Sendabl
         )
     }
 
-    /// Откатывает все незакоммиченные изменения переданного списка файлов и возвращает число успешно откаченных элементов.
+    /// Откатывает все незакоммиченные изменения переданного списка файлов и возвращает число успешно откаченных
+    /// элементов.
     @discardableResult
     package func revertAllFiles(
         _ files: [AgentChangedFileItem],
@@ -155,11 +156,11 @@ package struct WorkspaceChangesRevertService: WorkspaceChangesReverting, Sendabl
             let baseFileURL = projectRootURL.appendingPathComponent(relativePath)
             let baseAuthority = authority.replacingRootDirectory(projectRootURL, preserveCheckoutContext: false)
             guard let validatedBaseURL = try? canonicalizer.validatePath(
-                baseFileURL,
-                intent: .read,
-                authority: baseAuthority
-            ),
-            let baseData = try? Data(contentsOf: validatedBaseURL) else {
+                      baseFileURL,
+                      intent: .read,
+                      authority: baseAuthority
+                  ),
+                  let baseData = try? Data(contentsOf: validatedBaseURL) else {
                 return false
             }
 

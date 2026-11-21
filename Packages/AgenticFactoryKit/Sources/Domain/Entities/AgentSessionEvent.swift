@@ -239,8 +239,21 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
                 try nested.encode(mentions, forKey: .mentions)
             }
 
-        case let .agentResponseEmitted(responsePreview, blobReference, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome):
-            var nested = container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)
+        case let .agentResponseEmitted(
+            responsePreview,
+            blobReference,
+            steps,
+            totalDurationMilliseconds,
+            hasFileChangesInTurn,
+            grillQuestion,
+            hasActionablePlan,
+            actorRoleTitle,
+            interactiveOutcome
+        ):
+            var nested = container.nestedContainer(
+                keyedBy: AgentResponseEmittedKeys.self,
+                forKey: .agentResponseEmitted
+            )
             try nested.encode(responsePreview, forKey: .responsePreview)
             try nested.encodeIfPresent(blobReference, forKey: .blobReference)
             if !steps.isEmpty {
@@ -262,7 +275,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             try nested.encode(contextSlice, forKey: .contextSlice)
 
         case let .subagentStateChanged(state, resetMemory):
-            var nested = container.nestedContainer(keyedBy: SubagentStateChangedKeys.self, forKey: .subagentStateChanged)
+            var nested = container.nestedContainer(
+                keyedBy: SubagentStateChangedKeys.self,
+                forKey: .subagentStateChanged
+            )
             try nested.encode(state, forKey: .state)
             if resetMemory {
                 try nested.encode(resetMemory, forKey: .resetMemory)
@@ -294,7 +310,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             try nested.encode(kind, forKey: .kind)
 
         case let .cognitiveBranchTurnRecorded(module, requestPreview, requestBlobRef, responsePreview, responseBlobRef):
-            var nested = container.nestedContainer(keyedBy: CognitiveBranchTurnRecordedKeys.self, forKey: .cognitiveBranchTurnRecorded)
+            var nested = container.nestedContainer(
+                keyedBy: CognitiveBranchTurnRecordedKeys.self,
+                forKey: .cognitiveBranchTurnRecorded
+            )
             try nested.encode(module, forKey: .module)
             try nested.encode(requestPreview, forKey: .requestPreview)
             try nested.encodeIfPresent(requestBlobRef, forKey: .requestBlobReference)
@@ -325,7 +344,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let duration = try nested.decode(Int.self, forKey: .durationMilliseconds)
             self = .hookExecuted(decision: decision, durationMilliseconds: duration)
         } else if container.contains(.userPromptSubmitted) {
-            let nested = try container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
+            let nested = try container.nestedContainer(
+                keyedBy: UserPromptSubmittedKeys.self,
+                forKey: .userPromptSubmitted
+            )
             let promptPreview = try nested.decode(String.self, forKey: .promptPreview)
             let blobReference = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
             let attachments = try nested.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
@@ -339,7 +361,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
                 mentions: mentions
             )
         } else if container.contains(.agentResponseEmitted) {
-            let nested = try container.nestedContainer(keyedBy: AgentResponseEmittedKeys.self, forKey: .agentResponseEmitted)
+            let nested = try container.nestedContainer(
+                keyedBy: AgentResponseEmittedKeys.self,
+                forKey: .agentResponseEmitted
+            )
             let responsePreview = try nested.decode(String.self, forKey: .responsePreview)
             let blobReference = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
             let steps = try nested.decodeIfPresent([ConversationAgentStepItem].self, forKey: .steps) ?? []
@@ -348,7 +373,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let grillQuestion = try nested.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestion)
             let hasActionablePlan = try nested.decodeIfPresent(Bool.self, forKey: .hasActionablePlan) ?? false
             let actorRoleTitle = try nested.decodeIfPresent(String.self, forKey: .actorRoleTitle)
-            let interactiveOutcome = try nested.decodeIfPresent(ConversationInteractiveOutcome.self, forKey: .interactiveOutcome)
+            let interactiveOutcome = try nested.decodeIfPresent(
+                ConversationInteractiveOutcome.self,
+                forKey: .interactiveOutcome
+            )
             self = .agentResponseEmitted(
                 responsePreview: responsePreview,
                 blobReference: blobReference,
@@ -365,7 +393,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let contextSlice = try nested.decode(SubagentContextSlice.self, forKey: .contextSlice)
             self = .subagentSpawned(contextSlice: contextSlice)
         } else if container.contains(.subagentStateChanged) {
-            let nested = try container.nestedContainer(keyedBy: SubagentStateChangedKeys.self, forKey: .subagentStateChanged)
+            let nested = try container.nestedContainer(
+                keyedBy: SubagentStateChangedKeys.self,
+                forKey: .subagentStateChanged
+            )
             let state = try nested.decode(SubagentLifecycleState.self, forKey: .state)
             let resetMemory = try nested.decodeIfPresent(Bool.self, forKey: .resetMemory) ?? false
             self = .subagentStateChanged(state: state, resetMemory: resetMemory)
@@ -380,7 +411,13 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let kind = try nested.decode(AgentChangeKind.self, forKey: .kind)
             let addedLines = try nested.decode(Int.self, forKey: .addedLines)
             let deletedLines = try nested.decode(Int.self, forKey: .deletedLines)
-            self = .fileChanged(directoryPath: directoryPath, fileName: fileName, kind: kind, addedLines: addedLines, deletedLines: deletedLines)
+            self = .fileChanged(
+                directoryPath: directoryPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: addedLines,
+                deletedLines: deletedLines
+            )
         } else if container.contains(.artifactProduced) {
             let nested = try container.nestedContainer(keyedBy: ArtifactProducedKeys.self, forKey: .artifactProduced)
             let fileName = try nested.decode(String.self, forKey: .fileName)
@@ -388,14 +425,23 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             let artifactFilePath = try nested.decodeIfPresent(String.self, forKey: .artifactFilePath)
             let byteCount = try nested.decodeIfPresent(Int.self, forKey: .byteCount) ?? 0
             let sha256Hex = try nested.decodeIfPresent(String.self, forKey: .sha256Hex)
-            self = .artifactProduced(fileName: fileName, kind: kind, artifactFilePath: artifactFilePath, byteCount: byteCount, sha256Hex: sha256Hex)
+            self = .artifactProduced(
+                fileName: fileName,
+                kind: kind,
+                artifactFilePath: artifactFilePath,
+                byteCount: byteCount,
+                sha256Hex: sha256Hex
+            )
         } else if container.contains(.artifactRemoved) {
             let nested = try container.nestedContainer(keyedBy: ArtifactRemovedKeys.self, forKey: .artifactRemoved)
             let fileName = try nested.decode(String.self, forKey: .fileName)
             let kind = try nested.decode(AgentArtifactKind.self, forKey: .kind)
             self = .artifactRemoved(fileName: fileName, kind: kind)
         } else if container.contains(.cognitiveBranchTurnRecorded) {
-            let nested = try container.nestedContainer(keyedBy: CognitiveBranchTurnRecordedKeys.self, forKey: .cognitiveBranchTurnRecorded)
+            let nested = try container.nestedContainer(
+                keyedBy: CognitiveBranchTurnRecordedKeys.self,
+                forKey: .cognitiveBranchTurnRecorded
+            )
             let module = try nested.decode(AgentModelModuleKind.self, forKey: .module)
             let requestPreview = try nested.decode(String.self, forKey: .requestPreview)
             let requestBlobRef = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .requestBlobReference)

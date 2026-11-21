@@ -15,7 +15,7 @@ package enum SandboxTier: String, Sendable, Equatable, Hashable, Codable, CaseIt
 
 /// Неизменяемая спецификация команды для запуска внутри песочницы.
 package struct SandboxCommandSpec: Sendable, Equatable, Hashable, Codable {
-    package static let defaultTimeoutMilliseconds: Int = 10_000
+    package static let defaultTimeoutMilliseconds: Int = 10000
 
     /// Абсолютный путь к исполняемому файлу.
     package let executablePath: String

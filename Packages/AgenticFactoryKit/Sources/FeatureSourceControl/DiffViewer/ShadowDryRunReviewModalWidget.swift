@@ -3,17 +3,16 @@
 // BOUNDARIES: Pure SwiftUI view reading SourceControlStore and ModalRouter from @Environment.
 // CONTEXT: Presented by ModalRouter for .shadowDryRunReview(sessionID:) destination.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 private enum Metrics {
     static let modalWidth: CGFloat = 780
     static let bodyHeight: CGFloat = 460
     static let outputMaxHeight: CGFloat = 140
 }
-
 
 package struct ShadowDryRunReviewModalWidget: View {
     private let sessionID: UUID
@@ -160,7 +159,6 @@ package struct ShadowDryRunReviewModalWidget: View {
         }
     }
 
-    @ViewBuilder
     private func pathSection(paths: [String], prefix: String, tone: DSTone) -> some View {
         ForEach(paths, id: \.self) { path in
             HStack(spacing: DSSpacing.xs) {

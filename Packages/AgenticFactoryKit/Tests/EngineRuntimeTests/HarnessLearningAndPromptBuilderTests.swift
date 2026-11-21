@@ -43,8 +43,9 @@ struct HarnessLearningAndPromptBuilderTests {
         return dir
     }
 
-    @Test("HarnessLearningWriter persists skills/rules to local and global scopes, routes worktree to project root, and sanitizes traversal")
-    func learningWriterPersistenceWorktreeRoutingAndTraversalProtection() throws {
+    @Test
+    func `HarnessLearningWriter persists skills/rules to local and global scopes, routes worktree to project root, and sanitizes traversal`(
+    ) throws {
         let fm = FileManager.default
         let tempURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: tempURL) }
@@ -147,8 +148,9 @@ struct HarnessLearningAndPromptBuilderTests {
         #expect(catalog.rules.contains { $0.scope == .global })
     }
 
-    @Test("HarnessSystemPromptBuilder injects active rules/skills, respects disabled IDs and AAIF hidden skills, and isolates Context Graph mode")
-    func systemPromptBuilderRulesSkillsWorkflowsAndContextGraphIsolation() throws {
+    @Test
+    func `HarnessSystemPromptBuilder injects active rules/skills, respects disabled IDs and AAIF hidden skills, and isolates Context Graph mode`(
+    ) throws {
         let fm = FileManager.default
         let tempURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: tempURL) }

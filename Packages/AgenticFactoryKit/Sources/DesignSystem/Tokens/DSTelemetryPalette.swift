@@ -22,7 +22,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
             0x5AC8FA, // Sky Cyan
             0x30D158, // Emerald
             0x7D7AFF, // Indigo
-            0xFFD60A  // Gold
+            0xFFD60A // Gold
         ]
     }
 
@@ -41,7 +41,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
             0x0284C7, // Sky Cyan
             0x16A34A, // Emerald
             0x4F46E5, // Indigo
-            0xCA8A04  // Gold
+            0xCA8A04 // Gold
         ]
     }
 

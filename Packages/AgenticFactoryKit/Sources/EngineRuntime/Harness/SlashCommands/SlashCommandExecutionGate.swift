@@ -29,7 +29,8 @@ package enum SlashCommandExecutionGate: Sendable {
         AgentCognitiveToolKind.consultDecision.rawValue
     ]
 
-    /// Блокирует мутирующие вызовы синтетическим `AgentToolResult(isError: true)`, пропуская чтение и read-only сабагентов.
+    /// Блокирует мутирующие вызовы синтетическим `AgentToolResult(isError: true)`, пропуская чтение и read-only
+    /// сабагентов.
     package static func interceptToolCallIfNeeded(
         _ call: AgentToolCall,
         blocksMutatingTools: Bool,
@@ -64,7 +65,8 @@ package enum SlashCommandExecutionGate: Sendable {
         )
     }
 
-    /// Масштабирует базовый лимит шагов цикла `ReAct` или когнитивного графа с верхним предохранителем `maxCapIterations`.
+    /// Масштабирует базовый лимит шагов цикла `ReAct` или когнитивного графа с верхним предохранителем
+    /// `maxCapIterations`.
     package static func scaledLimit(_ baseLimit: Int, multiplier: Int) -> Int {
         let safeBase = max(SlashCommandExecutionGateTokens.minIterationFloor, baseLimit)
         let safeMultiplier = max(SlashCommandTokens.defaultStandardIterationMultiplier, multiplier)

@@ -99,7 +99,9 @@ package struct DSInfoTile: View {
     }
 
     private var borderColor: Color {
-        if isSelected { return accentColor }
+        if isSelected {
+            return accentColor
+        }
         return isHovered ? theme.borderHover : theme.borderSubtle
     }
 

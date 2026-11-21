@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit, XCTest и сетевого или дискового ввода-вывода.
 // CONTEXT: Верифицирует детерминированность PipelineSubagentGridOrderEngine и PipelineSlotResolutionSummary на граничных случаях.
 
+import Domain
 import Foundation
 import Testing
-import Domain
 
 @Suite("Pipeline Mission Control Models")
 struct PipelineMissionControlModelsTests {
@@ -25,27 +25,35 @@ struct PipelineMissionControlModelsTests {
         )
     }
 
-    @Test("Упорядочивание сетки корректно работает для 0, 4 и 40 субагентов и игнорирует MA")
-    func gridOrderHandlesZeroFourAndFortySubagents() {
+    @Test
+    func `Упорядочивание сетки корректно работает для 0, 4 и 40 субагентов и игнорирует MA`() {
         #expect(PipelineSubagentGridOrderEngine.orderedTags(catalogTags: [.mainAgent], snapshot: nil).isEmpty)
 
-        let fourTags: [AgentActorTag] = [.mainAgent] + (1...4).map { .subAgent(index: $0) }
+        let fourTags: [AgentActorTag] = [.mainAgent] + (1 ... 4).map { .subAgent(index: $0) }
         let orderedFour = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: fourTags, snapshot: nil)
         #expect(orderedFour.map(\.code) == ["SA-1", "SA-2", "SA-3", "SA-4"])
 
-        let fortyTags = (1...40).map { AgentActorTag.subAgent(index: $0) }
+        let fortyTags = (1 ... 40).map { AgentActorTag.subAgent(index: $0) }
         let orderedForty = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: fortyTags, snapshot: nil)
         #expect(orderedForty.count == 40)
         #expect(orderedForty.first == .subAgent(index: 1))
         #expect(orderedForty.last == .subAgent(index: 40))
     }
 
-    @Test("Pin перемещает субагента в начало, Unpin возвращает в группу Unpinned, новые роли добавляются в конец")
-    func pinUnpinAndAppendNewRoles() {
-        let initialCatalog: [AgentActorTag] = (1...4).map { .subAgent(index: $0) }
+    @Test
+    func `Pin перемещает субагента в начало, Unpin возвращает в группу Unpinned, новые роли добавляются в конец`() {
+        let initialCatalog: [AgentActorTag] = (1 ... 4).map { .subAgent(index: $0) }
 
-        var snapshot = PipelineSubagentGridOrderEngine.togglePin(.subAgent(index: 3), in: nil, catalogTags: initialCatalog)
-        snapshot = PipelineSubagentGridOrderEngine.togglePin(.subAgent(index: 1), in: snapshot, catalogTags: initialCatalog)
+        var snapshot = PipelineSubagentGridOrderEngine.togglePin(
+            .subAgent(index: 3),
+            in: nil,
+            catalogTags: initialCatalog
+        )
+        snapshot = PipelineSubagentGridOrderEngine.togglePin(
+            .subAgent(index: 1),
+            in: snapshot,
+            catalogTags: initialCatalog
+        )
 
         let afterTwoPins = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: initialCatalog, snapshot: snapshot)
         #expect(afterTwoPins.map(\.code) == ["SA-3", "SA-1", "SA-2", "SA-4"])
@@ -55,15 +63,22 @@ struct PipelineMissionControlModelsTests {
         let withNewRole = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: extendedCatalog, snapshot: snapshot)
         #expect(withNewRole.map(\.code) == ["SA-3", "SA-1", "SA-2", "SA-4", "SA-5"])
 
-        let afterUnpin = PipelineSubagentGridOrderEngine.togglePin(.subAgent(index: 3), in: snapshot, catalogTags: extendedCatalog)
-        let orderedAfterUnpin = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: extendedCatalog, snapshot: afterUnpin)
+        let afterUnpin = PipelineSubagentGridOrderEngine.togglePin(
+            .subAgent(index: 3),
+            in: snapshot,
+            catalogTags: extendedCatalog
+        )
+        let orderedAfterUnpin = PipelineSubagentGridOrderEngine.orderedTags(
+            catalogTags: extendedCatalog,
+            snapshot: afterUnpin
+        )
         #expect(orderedAfterUnpin.map(\.code) == ["SA-1", "SA-3", "SA-2", "SA-4", "SA-5"])
         #expect(afterUnpin.pinnedTileIDs == ["SA-1"])
     }
 
-    @Test("Drag and Drop меняет порядок внутри Pinned и Unpinned, но игнорирует кросс-групповой перенос")
-    func reorderRespectsGroupBoundaries() {
-        let catalog: [AgentActorTag] = (1...4).map { .subAgent(index: $0) }
+    @Test
+    func `Drag and Drop меняет порядок внутри Pinned и Unpinned, но игнорирует кросс-групповой перенос`() {
+        let catalog: [AgentActorTag] = (1 ... 4).map { .subAgent(index: $0) }
         let initial = SessionTileListSnapshot(
             orderedTileIDs: ["SA-1", "SA-2", "SA-3", "SA-4"],
             pinnedTileIDs: ["SA-1", "SA-2"]
@@ -95,8 +110,8 @@ struct PipelineMissionControlModelsTests {
         #expect(crossGroupIgnored == unpinnedMoved)
     }
 
-    @Test("Резолюция слота изолирует DEC и показывает Default-бейдж только при отсутствии профильных моделей")
-    func slotResolutionIsolatesDecisionAndDefaultBadge() {
+    @Test
+    func `Резолюция слота изолирует DEC и показывает Default-бейдж только при отсутствии профильных моделей`() {
         let thkDefault = makeModel(title: "Default THK", tag: .thinking, isDefault: true)
         let catalog = LLMModelCatalogConfiguration(models: [thkDefault])
 
@@ -144,8 +159,8 @@ struct PipelineMissionControlModelsTests {
         #expect(excProfileSummary.showsDefaultFallbackBadge == false)
     }
 
-    @Test("Честный пустой массив моделей формирует корректные подсказки деградации")
-    func explicitEmptyChainProducesHonestDegradationHints() {
+    @Test
+    func `Честный пустой массив моделей формирует корректные подсказки деградации`() {
         let thkModel = makeModel(title: "THK", tag: .thinking, isDefault: true)
         let catalog = LLMModelCatalogConfiguration(models: [thkModel])
 
@@ -171,8 +186,8 @@ struct PipelineMissionControlModelsTests {
         #expect(emptyExc.degradationHint == .executionHandledByThinking)
     }
 
-    @Test("PipelineLiveActivityState хранит ровно один активный модуль на агента и поддерживает параллельность")
-    func liveActivityTracksSingleModulePerActorAndSupportsParallelSubagents() {
+    @Test
+    func `PipelineLiveActivityState хранит ровно один активный модуль на агента и поддерживает параллельность`() {
         var activity = PipelineLiveActivityState(isMainAgentWorking: true)
         activity.setActiveModule(.thinking, for: .mainAgent)
         #expect(activity.activeCognitiveModules == [.thinking])

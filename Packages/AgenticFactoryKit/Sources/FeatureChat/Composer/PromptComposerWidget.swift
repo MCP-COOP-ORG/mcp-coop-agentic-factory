@@ -3,10 +3,10 @@
 // BOUNDARIES: Потребляет PromptComposerStore и ChatSessionStore; инжектирует LeadingControlAccessory без связи с FeatureSourceControl.
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
-import DesignSystem
 package import Domain
-import PresentationState
 package import SwiftUI
+import DesignSystem
+import PresentationState
 
 package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
     private let showsControlBar: Bool
@@ -33,7 +33,7 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
     }
 
     private var primaryMenuWidth: CGFloat {
-        if composerStore.activeAtMentionMatch != nil && composerStore.isAtMentionQueryEmpty {
+        if composerStore.activeAtMentionMatch != nil, composerStore.isAtMentionQueryEmpty {
             return PromptAutocompleteMenuMetrics.primaryWidth
         }
         return PromptAutocompleteMenuMetrics.fuzzyPrimaryWidth
@@ -45,7 +45,8 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
             && composerStore.openSubmenuCategory != nil
     }
 
-    /// Стабильная подпись геометрии панелей: пересчитывает размер NSPanel только при смене режима, списка или открытого подменю.
+    /// Стабильная подпись геометрии панелей: пересчитывает размер NSPanel только при смене режима, списка или открытого
+    /// подменю.
     private var panelLayoutSignature: Int {
         var hasher = Hasher()
         hasher.combine(composerStore.activeSlashMatch != nil)

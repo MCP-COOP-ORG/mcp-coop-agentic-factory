@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены мутации системного промпта/недавней рабочей памяти, сетевой I/O и зависимость от UI.
 // CONTEXT: Модуль EngineRuntime (Caching) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
+import CommonFoundation
 import Foundation
 
 /// Результат применения детерминированного маскирования контекста Контура #5.
@@ -27,7 +27,8 @@ package struct ContextCompactionResult: Sendable, Equatable {
     }
 }
 
-/// Чистый компонент детерминированного маскирования старых выводов инструментов Контура #5 с использованием `SHA256Digest` и `LLMRateLimitTokens`.
+/// Чистый компонент детерминированного маскирования старых выводов инструментов Контура #5 с использованием
+/// `SHA256Digest` и `LLMRateLimitTokens`.
 package struct CacheAwareContextCompactor: Sendable {
     package init() {}
 
@@ -46,7 +47,8 @@ package struct CacheAwareContextCompactor: Sendable {
         return total
     }
 
-    /// Выполняет детерминированное маскирование старых `tool_result` при остывшем кеше, переполнении окна или в `Rate-Limit Mode`.
+    /// Выполняет детерминированное маскирование старых `tool_result` при остывшем кеше, переполнении окна или в
+    /// `Rate-Limit Mode`.
     package static func compactIfNeeded(
         messages: [LLMChatMessage],
         systemPrompt: String?,

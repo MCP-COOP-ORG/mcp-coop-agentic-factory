@@ -13,9 +13,9 @@ import Testing
 
 @Suite("AppComposition Header Breadcrumbs Tests")
 struct HeaderBreadcrumbsTests {
-    @Test("WorkbenchHeaderBreadcrumbsView renders inside WorkbenchShell with mock environment")
+    @Test
     @MainActor
-    func breadcrumbsRenderInWorkbenchShell() {
+    func `WorkbenchHeaderBreadcrumbsView renders inside WorkbenchShell with mock environment`() {
         let container = WorkbenchStateContainer.makePreviewMock()
         let layout = WorkbenchLayoutState()
 
@@ -36,9 +36,9 @@ struct HeaderBreadcrumbsTests {
         #expect(container.sourceControl.availableBranches.first == PresentationPreviewSeeds.sampleBranchName)
     }
 
-    @Test("Project and chat selection updates active session across stores")
+    @Test
     @MainActor
-    func projectAndChatSelectionFlow() async {
+    func `Project and chat selection updates active session across stores`() async {
         let container = WorkbenchStateContainer.makePreviewMock()
         let projects = container.projects
         let secondProject = PresentationPreviewSeeds.sampleProjects[1]

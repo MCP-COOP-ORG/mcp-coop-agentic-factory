@@ -39,9 +39,9 @@ package struct ChatUserTurnBubbleView: View, Equatable {
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message &&
-        lhs.hasFileChangesFromTurnOnward == rhs.hasFileChangesFromTurnOnward &&
-        lhs.containerWidth == rhs.containerWidth &&
-        lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+            lhs.hasFileChangesFromTurnOnward == rhs.hasFileChangesFromTurnOnward &&
+            lhs.containerWidth == rhs.containerWidth &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
     private var targetBubbleWidth: CGFloat? {
@@ -225,13 +225,13 @@ package struct ChatUserTurnBubbleView: View, Equatable {
     private func mentionFilePath(_ target: AtMentionTarget) -> String? {
         switch target {
         case let .workspaceFile(relativePath), let .workspaceDirectory(relativePath):
-            return relativePath
+            relativePath
         case let .astSymbol(relativeFilePath, _, _, _):
-            return relativeFilePath
+            relativeFilePath
         case let .sessionArtifact(_, _, _, artifactFilePath):
-            return artifactFilePath
+            artifactFilePath
         default:
-            return nil
+            nil
         }
     }
 }

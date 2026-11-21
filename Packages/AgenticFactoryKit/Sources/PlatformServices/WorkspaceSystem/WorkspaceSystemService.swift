@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены импорты SwiftUI, обращения к AppStrings и утечка типов AppKit в package-сигнатуры.
 // CONTEXT: Реализует системные файловые операции рабочей области и открытие конфигураций харнесса для UI-портов AppComposition.
 
-internal import AppKit
 package import Domain
 package import Foundation
+internal import AppKit
 import UniformTypeIdentifiers
 
 /// Константы переменных окружения тестовых переопределений и стандартных английских заголовков диалогов.
@@ -102,22 +102,20 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
     }
 
     package func copyToPasteboard(_ text: String) {
-        let pasteboard: NSPasteboard
-        if let pasteboardName {
-            pasteboard = NSPasteboard(name: NSPasteboard.Name(pasteboardName))
+        let pasteboard: NSPasteboard = if let pasteboardName {
+            NSPasteboard(name: NSPasteboard.Name(pasteboardName))
         } else {
-            pasteboard = .general
+            .general
         }
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
     }
 
     package func readFromPasteboard() -> String? {
-        let pasteboard: NSPasteboard
-        if let pasteboardName {
-            pasteboard = NSPasteboard(name: NSPasteboard.Name(pasteboardName))
+        let pasteboard: NSPasteboard = if let pasteboardName {
+            NSPasteboard(name: NSPasteboard.Name(pasteboardName))
         } else {
-            pasteboard = .general
+            .general
         }
         return pasteboard.string(forType: .string)
     }
@@ -130,7 +128,8 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
                FileManager.default.fileExists(atPath: appURL.path) {
                 resolvedPath = appURL.path
             } else {
-                for candidatePath in known.defaultApplicationPaths where FileManager.default.fileExists(atPath: candidatePath) {
+                for candidatePath in known.defaultApplicationPaths
+                    where FileManager.default.fileExists(atPath: candidatePath) {
                     resolvedPath = candidatePath
                     break
                 }
@@ -172,7 +171,12 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
         }
         let appURL = URL(fileURLWithPath: ide.applicationPath, isDirectory: true)
         let configuration = NSWorkspace.OpenConfiguration()
-        NSWorkspace.shared.open([targetURL], withApplicationAt: appURL, configuration: configuration, completionHandler: nil)
+        NSWorkspace.shared.open(
+            [targetURL],
+            withApplicationAt: appURL,
+            configuration: configuration,
+            completionHandler: nil
+        )
         return true
     }
 

@@ -19,14 +19,11 @@ package enum HarnessMCPParser: Sendable {
         fileManager: FileManager = .default
     ) -> [HarnessEntityDescriptor] {
         guard let canonicalPath = assembler.claimUniqueReadableFile(
-            at: fileURL,
-            kind: .mcpServer,
-            fileManager: fileManager
-        ) else {
-            return []
-        }
-
-        guard let data = try? Data(contentsOf: fileURL),
+                  at: fileURL,
+                  kind: .mcpServer,
+                  fileManager: fileManager
+              ),
+              let data = try? Data(contentsOf: fileURL),
               let rootJSON = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             return []
         }

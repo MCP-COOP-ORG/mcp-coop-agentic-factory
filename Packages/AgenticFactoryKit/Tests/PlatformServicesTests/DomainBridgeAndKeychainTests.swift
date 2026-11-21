@@ -75,8 +75,8 @@ struct DomainBridgeAndKeychainTests {
         }
     }
 
-    @Test("AppThemeMode и AppLanguageCode сохраняют 100% совместимость rawValue с профилем UserDefaults")
-    func themeAndLanguageRawValueParity() throws {
+    @Test
+    func `AppThemeMode и AppLanguageCode сохраняют 100% совместимость rawValue с профилем UserDefaults`() throws {
         #expect(AppThemeMode.system.rawValue == "system")
         #expect(AppThemeMode.light.rawValue == "light")
         #expect(AppThemeMode.dark.rawValue == TestTokens.legacyDarkRaw)
@@ -103,8 +103,8 @@ struct DomainBridgeAndKeychainTests {
         #expect(AppLanguageCode.russian.localeIdentifier == "ru")
     }
 
-    @Test("RuntimeDiagnosticCode генерирует детерминированные английские сообщения и сериализуется в Codable")
-    func runtimeDiagnosticDeterministicMessagesAndCodable() throws {
+    @Test
+    func `RuntimeDiagnosticCode генерирует детерминированные английские сообщения и сериализуется в Codable`() throws {
         let samples: [RuntimeDiagnosticCode] = [
             .llmNoModelConfigured,
             .llmRateLimitChainRotated(throttledModel: "Gemini Pro", readyModel: "Claude Sonnet"),
@@ -150,8 +150,9 @@ struct DomainBridgeAndKeychainTests {
         )
     }
 
-    @Test("AppProfileStoring позволяет проверять доверие SHA-256 дайджестов из фоновой задачи без прыжка на MainActor")
-    func profileStoreSendableBackgroundHookCheck() async {
+    @Test
+    func `AppProfileStoring позволяет проверять доверие SHA-256 дайджестов из фоновой задачи без прыжка на MainActor`(
+    ) async {
         let store = MockProfileStore()
         store.trustHookDigest(TestTokens.sampleTrustedDigest)
         store.themeType = .dark
@@ -171,8 +172,8 @@ struct DomainBridgeAndKeychainTests {
         #expect(trustedResult)
     }
 
-    @Test("InMemoryKeychainStore изолированно хранит и очищает ключи LLM и секреты MCP")
-    func inMemoryKeychainStoreLifecycle() throws {
+    @Test
+    func `InMemoryKeychainStore изолированно хранит и очищает ключи LLM и секреты MCP`() throws {
         let store = InMemoryKeychainStore()
         let modelID = UUID()
 
@@ -194,11 +195,13 @@ struct DomainBridgeAndKeychainTests {
         #expect(try store.loadAPIKey(forModelID: modelID) == nil)
 
         store.reset()
-        #expect(try store.loadServerSecret(serverID: TestTokens.sampleServerID, keyName: TestTokens.sampleEnvKey) == nil)
+        #expect(try store
+            .loadServerSecret(serverID: TestTokens.sampleServerID, keyName: TestTokens.sampleEnvKey) == nil)
     }
 
-    @Test("MacOSKeychainService хранит все секреты в едином JSON-сейфе с RAM-кэшем и обработкой ошибок OSStatus")
-    func macOSKeychainServiceUnifiedVaultAndErrorHandling() throws {
+    @Test
+    func `MacOSKeychainService хранит все секреты в едином JSON-сейфе с RAM-кэшем и обработкой ошибок OSStatus`(
+    ) throws {
         MacOSKeychainService.clearRuntimeCache()
         defer { MacOSKeychainService.clearRuntimeCache() }
 

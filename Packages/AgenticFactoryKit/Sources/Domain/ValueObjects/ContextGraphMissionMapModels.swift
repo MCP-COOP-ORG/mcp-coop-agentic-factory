@@ -13,7 +13,9 @@ package enum ContextGraphLensMode: String, CaseIterable, Identifiable, Sendable,
     case tokens
     case healthAndLive
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 // MARK: - Критерии фильтрации и локального фокуса
@@ -150,7 +152,9 @@ package struct ContextGraphProjectedNode: Sendable, Equatable, Identifiable {
     package let lastAccessedBy: AgentActorTag?
     package let hasUntrackedWarning: Bool
 
-    package var id: String { node.id }
+    package var id: String {
+        node.id
+    }
 
     package init(
         node: ContextGraphNodeDescriptor,
@@ -257,4 +261,3 @@ package struct ContextGraphProjectedScene: Sendable, Equatable {
         return neighbors
     }
 }
-

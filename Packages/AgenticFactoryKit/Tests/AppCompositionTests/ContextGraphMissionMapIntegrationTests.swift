@@ -42,8 +42,8 @@ struct ContextGraphMissionMapIntegrationTests {
         )
     }
 
-    @Test("Эфемерный импульс query_context активирует радар в OrchestrationStore для активной сессии")
-    func liveQueryContextPulseUpdatesStore() async throws {
+    @Test
+    func `Эфемерный импульс query_context активирует радар в OrchestrationStore для активной сессии`() async throws {
         let (container, cleanup) = try makeIsolatedContainer()
         defer { cleanup() }
 
@@ -65,8 +65,8 @@ struct ContextGraphMissionMapIntegrationTests {
         #expect(container.workbench.orchestration.contextGraphLiveActivity.visitedNodeHitCounts["graph:index"] == 1)
     }
 
-    @Test("Событие .fileChanged запускает дебаунсированный фоновый рескан графа контекста")
-    func fileChangedTriggersDebouncedContextGraphRefresh() async throws {
+    @Test
+    func `Событие .fileChanged запускает дебаунсированный фоновый рескан графа контекста`() async throws {
         let (container, cleanup) = try makeIsolatedContainer()
         defer { cleanup() }
 
@@ -119,7 +119,7 @@ struct ContextGraphMissionMapIntegrationTests {
             )
         )
         await container.services.eventBus.publish(fileEvent)
-        for _ in 0..<25 {
+        for _ in 0 ..< 25 {
             if (container.workbench.orchestration.contextGraph?.orderedNodes.count ?? 0) >= 1 {
                 break
             }

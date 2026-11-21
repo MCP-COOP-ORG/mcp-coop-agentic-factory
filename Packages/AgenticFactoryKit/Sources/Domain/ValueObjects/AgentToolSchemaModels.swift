@@ -231,7 +231,10 @@ package struct AgentToolSchemaItems: Codable, Sendable, Equatable, Hashable {
 
 /// Универсальная декларация инструмента для сериализации в tools (OpenAI / Anthropic).
 package struct AgentToolDefinition: Codable, Sendable, Equatable, Hashable, Identifiable {
-    package var id: String { name }
+    package var id: String {
+        name
+    }
+
     package let name: String
     package let description: String
     package let properties: [AgentToolParameterProperty]

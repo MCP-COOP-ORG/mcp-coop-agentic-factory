@@ -100,7 +100,8 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
             of: Tokens.parentTraversalSegment,
             with: Tokens.replacementUnderscore
         )
-        let withoutControls = String(withoutTraversal.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) })
+        let withoutControls = String(withoutTraversal.unicodeScalars
+            .filter { !CharacterSet.controlCharacters.contains($0) })
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if withoutControls.isEmpty || withoutControls == "." {
             return ""

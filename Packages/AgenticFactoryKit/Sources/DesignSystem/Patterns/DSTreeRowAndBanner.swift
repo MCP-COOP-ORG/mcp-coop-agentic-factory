@@ -217,7 +217,9 @@ package struct DSBanner<ActionsContent: View, DetailContent: View>: View {
     }
 
     private var effectiveSymbol: String {
-        if let leadingSymbol { return leadingSymbol }
+        if let leadingSymbol {
+            return leadingSymbol
+        }
         switch tone {
         case .success:
             return AppSymbols.statusSuccess

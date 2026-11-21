@@ -39,15 +39,15 @@ package enum AtMentionTokens: Sendable {
 
     package static let maxFuzzyResults: Int = 30
     package static let maxPriorityItems: Int = 5
-    package static let maxFullFileBytes: Int = 32_768
+    package static let maxFullFileBytes: Int = 32768
     package static let maxFullFileLines: Int = 400
     package static let oversizedFilePreviewLines: Int = 60
     package static let symbolContextLeadingLines: Int = 10
     package static let symbolContextTrailingLines: Int = 45
     package static let maxDirectoryPassportEntries: Int = 60
-    package static let maxFullGitDiffBytes: Int = 24_576
-    package static let maxGitPassportHunkBytes: Int = 16_384
-    package static let maxArtifactInlineBytes: Int = 32_768
+    package static let maxFullGitDiffBytes: Int = 24576
+    package static let maxGitPassportHunkBytes: Int = 16384
+    package static let maxArtifactInlineBytes: Int = 32768
 
     /// Проверяет, допустим ли символ внутри поискового запроса автодополнения `@`.
     package static func isValidAutocompleteQueryCharacter(_ character: Character) -> Bool {
@@ -119,28 +119,30 @@ package enum AtMentionCategoryKind: String, Codable, CaseIterable, Sendable, Equ
     case filesAndFolders = "files_folders"
     case astSymbols = "ast_symbols"
     case contextGraph = "context_graph"
-    case git = "git"
-    case subagents = "subagents"
-    case artifacts = "artifacts"
+    case git
+    case subagents
+    case artifacts
     case mcpResources = "mcp_resources"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var requiresProjectWorkspace: Bool {
         switch self {
         case .filesAndFolders, .astSymbols, .contextGraph, .git:
-            return true
+            true
         case .subagents, .artifacts, .mcpResources:
-            return false
+            false
         }
     }
 
     package var requiresEnabledContextGraph: Bool {
         switch self {
         case .contextGraph:
-            return true
+            true
         case .filesAndFolders, .astSymbols, .git, .subagents, .artifacts, .mcpResources:
-            return false
+            false
         }
     }
 
@@ -180,7 +182,12 @@ package enum AtMentionTarget: Codable, Sendable, Equatable, Hashable {
     case gitWorkingDiff
     case gitCommit(shortSHA: String, fullSHA: String, subject: String)
     case subagent(actorTag: AgentActorTag, roleSlug: String, displayName: String, allowsFilesystemWrite: Bool)
-    case sessionArtifact(runtimeIdentityKey: String, fileName: String, kind: AgentArtifactKind, artifactFilePath: String?)
+    case sessionArtifact(
+        runtimeIdentityKey: String,
+        fileName: String,
+        kind: AgentArtifactKind,
+        artifactFilePath: String?
+    )
     case mcpResource(serverID: String, serverName: String, uri: String, name: String, mimeType: String?)
 
     /// Детерминированный канонический строковый ключ цели для дедупликации чипов.
@@ -315,7 +322,7 @@ package struct AtMentionAttachment: Identifiable, Codable, Sendable, Equatable, 
 
 /// Режим внедрения полезной нагрузки меншена в `<mentioned_context>`.
 package enum AtMentionInjectionMode: String, Codable, Sendable, Equatable, Hashable {
-    case full = "full"
+    case full
     case symbolSlice = "symbol_slice"
     case structuralPassport = "structural_passport"
     case gitDiff = "git_diff"

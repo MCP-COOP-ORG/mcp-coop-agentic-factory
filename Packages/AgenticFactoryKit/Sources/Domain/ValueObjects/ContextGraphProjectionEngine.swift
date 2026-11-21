@@ -56,7 +56,7 @@ package enum ContextGraphProjectionEngine: Sendable {
             if let maxDepth = filter.maxTreeDepth, node.treeDepth > maxDepth {
                 return false
             }
-            if !normalizedQuery.isEmpty && !matchesSearch(node: node, query: normalizedQuery) {
+            if !normalizedQuery.isEmpty, !matchesSearch(node: node, query: normalizedQuery) {
                 return false
             }
             return true
@@ -138,10 +138,18 @@ package enum ContextGraphProjectionEngine: Sendable {
     // MARK: - Внутренние хелперы проекции
 
     private static func matchesSearch(node: ContextGraphNodeDescriptor, query: String) -> Bool {
-        if node.title.lowercased().contains(query) { return true }
-        if node.id.lowercased().contains(query) { return true }
-        if node.fileStem.lowercased().contains(query) { return true }
-        if node.summaryText.lowercased().contains(query) { return true }
+        if node.title.lowercased().contains(query) {
+            return true
+        }
+        if node.id.lowercased().contains(query) {
+            return true
+        }
+        if node.fileStem.lowercased().contains(query) {
+            return true
+        }
+        if node.summaryText.lowercased().contains(query) {
+            return true
+        }
         return node.tags.contains { $0.lowercased().contains(query) }
     }
 
@@ -200,7 +208,7 @@ package enum ContextGraphProjectionEngine: Sendable {
 
         var visited: Set<String> = [centerNodeID]
         var frontier: Set<String> = [centerNodeID]
-        for _ in 0..<hops {
+        for _ in 0 ..< hops {
             var nextFrontier: Set<String> = []
             for current in frontier {
                 for neighbor in adjacency[current, default: []] where !visited.contains(neighbor) {
@@ -209,7 +217,9 @@ package enum ContextGraphProjectionEngine: Sendable {
                 }
             }
             frontier = nextFrontier
-            if frontier.isEmpty { break }
+            if frontier.isEmpty {
+                break
+            }
         }
         return visited
     }
@@ -228,7 +238,7 @@ package enum ContextGraphProjectionEngine: Sendable {
         case .mainAgent:
             let maxDepth = roleSpec?.maxContextGraphDepth ?? ContextGraphTokens.maxTurnZeroTreeDepth
             for node in snapshot.orderedNodes
-            where node.treeDepth <= maxDepth && node.kind.isTurnZeroIndexEligible {
+                where node.treeDepth <= maxDepth && node.kind.isTurnZeroIndexEligible {
                 scoped.insert(node.id)
             }
         case .subAgent:
@@ -238,7 +248,7 @@ package enum ContextGraphProjectionEngine: Sendable {
             }
             if let roleSpec, roleSpec.includesContextGraphIndex {
                 for node in snapshot.orderedNodes
-                where node.treeDepth <= roleSpec.maxContextGraphDepth && node.kind.isTurnZeroIndexEligible {
+                    where node.treeDepth <= roleSpec.maxContextGraphDepth && node.kind.isTurnZeroIndexEligible {
                     scoped.insert(node.id)
                 }
             }
@@ -260,17 +270,24 @@ package enum ContextGraphProjectionEngine: Sendable {
         case .architecture:
             let base = node.kind == .index ? Tokens.architectureIndexBaseWeight : Tokens.architectureMinWeight
             let degreeRatio = Double(degree) / Double(maxDegree)
-            return min(1.0, max(base, Tokens.architectureMinWeight + Tokens.architectureDegreeWeightScale * degreeRatio))
+            return min(
+                1.0,
+                max(base, Tokens.architectureMinWeight + Tokens.architectureDegreeWeightScale * degreeRatio)
+            )
         case .tokens:
             let tokenRatio = Double(node.markdownTokens) / Double(maxTokens)
             return min(1.0, max(Tokens.tokensMinWeight, tokenRatio))
         case .healthAndLive:
-            if isPulsing { return 1.0 }
+            if isPulsing {
+                return 1.0
+            }
             switch node.worstValidationStatus {
             case .error: return max(Tokens.brokenIssueWeight, heatLevel)
             case .warning: return max(Tokens.warningIssueWeight, heatLevel)
             case .none:
-                if hasUntracked { return max(Tokens.warningIssueWeight, heatLevel) }
+                if hasUntracked {
+                    return max(Tokens.warningIssueWeight, heatLevel)
+                }
                 return max(Tokens.healthyWeight, heatLevel)
             }
         }

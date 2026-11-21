@@ -5,7 +5,7 @@
 
 import Foundation
 
-nonisolated package extension AppSymbols {
+package nonisolated extension AppSymbols {
     // Вложения, директивы и действия чата
     static let paperclip = "paperclip"
     static let photo = "photo"

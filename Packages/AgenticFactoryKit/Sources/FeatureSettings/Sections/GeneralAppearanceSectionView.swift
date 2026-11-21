@@ -9,7 +9,6 @@ import PresentationState
 import SwiftUI
 
 struct GeneralAppearanceSectionView: View {
-
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -47,14 +46,13 @@ struct GeneralAppearanceSectionView: View {
 
     private var themeItems: [DSSegmentItem<AppThemeMode>] {
         AppThemeMode.pickerOrder.map { mode in
-            let symbol: String
-            switch mode {
+            let symbol: String = switch mode {
             case .system:
-                symbol = AppSymbols.themeSystem
+                AppSymbols.themeSystem
             case .light:
-                symbol = AppSymbols.themeLight
+                AppSymbols.themeLight
             case .dark:
-                symbol = AppSymbols.themeDark
+                AppSymbols.themeDark
             }
             return DSSegmentItem(
                 id: mode,
@@ -197,8 +195,7 @@ struct GeneralAppearanceSectionView: View {
     private var displayedIDEs: [ExternalIDESelection] {
         var result = settingsStore.installedIDEs
         if let current = settingsStore.externalIDE,
-           !result.contains(where: { $0.id == current.id })
-        {
+           !result.contains(where: { $0.id == current.id }) {
             result.append(current)
         }
         return result

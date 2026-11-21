@@ -3,11 +3,11 @@
 // BOUNDARIES: Запрещены обращения к Bundle.main и сетевым/файловым сайд-эффектам вне Bundle.module.
 // CONTEXT: Тестовый сьют DesignSystemTests пакета AgenticFactoryKit.
 
+@testable import DesignSystem
 import Domain
 import Foundation
 import SwiftUI
 import Testing
-@testable import DesignSystem
 
 @Suite("DesignSystem String Catalog & Accessibility Contracts")
 struct StringCatalogParityTests {
@@ -40,8 +40,8 @@ struct StringCatalogParityTests {
         ]
     }
 
-    @Test("Bundle.module exposes non-empty compiled en.lproj and ru.lproj catalogs with full key parity")
-    func bundleModuleExposesBilingualCatalogParity() throws {
+    @Test
+    func `Bundle.module exposes non-empty compiled en.lproj and ru.lproj catalogs with full key parity`() throws {
         let enManager = LanguageManager(defaultLanguage: .english)
         let ruManager = LanguageManager(defaultLanguage: .russian)
 
@@ -77,8 +77,8 @@ struct StringCatalogParityTests {
         }
     }
 
-    @Test("AppStrings.Smoke and language titles resolve distinct EN and Cyrillic RU strings")
-    func smokeAndLanguageStringsParity() {
+    @Test
+    func `AppStrings.Smoke and language titles resolve distinct EN and Cyrillic RU strings`() {
         let en = LanguageManager(defaultLanguage: .english)
         let ru = LanguageManager(defaultLanguage: .russian)
 
@@ -110,8 +110,8 @@ struct StringCatalogParityTests {
         }
     }
 
-    @Test("AppAccessibilityIDs, AppShortcuts, and FocusedValues responder contracts remain deterministic")
-    func accessibilityAndFocusContracts() {
+    @Test
+    func `AppAccessibilityIDs, AppShortcuts, and FocusedValues responder contracts remain deterministic`() {
         #expect(AppAccessibilityIDs.Shell.workbenchRoot == "af.shell.workbenchRoot")
         #expect(AppAccessibilityIDs.Shell.search == "af.shell.search")
         #expect(AppAccessibilityIDs.Shell.settings == "af.shell.settings")
@@ -132,14 +132,23 @@ struct StringCatalogParityTests {
             var didUnfocus = false
             var didToggleDock = false
 
-            func focusSearch() { didFocus = true }
-            func unfocusSearch() { didUnfocus = true }
-            func toggleBottomInputMode() { didToggleDock = true }
+            func focusSearch() {
+                didFocus = true
+            }
+
+            func unfocusSearch() {
+                didUnfocus = true
+            }
+
+            func toggleBottomInputMode() {
+                didToggleDock = true
+            }
         }
 
         let spy = ResponderSpy()
-        let searchKeyPath: WritableKeyPath<FocusedValues, (any NavigationSearchCommandHandling)?> = \.navigationSearchHandler
-        let dockKeyPath: WritableKeyPath<FocusedValues, (any BottomDockCommandHandling)?> = \.bottomDockHandler
+        let searchKeyPath: WritableKeyPath<FocusedValues, any NavigationSearchCommandHandling?> =
+            \.navigationSearchHandler
+        let dockKeyPath: WritableKeyPath<FocusedValues, any BottomDockCommandHandling?> = \.bottomDockHandler
         _ = EmptyView()
             .focusedSceneValue(searchKeyPath, spy)
             .focusedSceneValue(dockKeyPath, spy)

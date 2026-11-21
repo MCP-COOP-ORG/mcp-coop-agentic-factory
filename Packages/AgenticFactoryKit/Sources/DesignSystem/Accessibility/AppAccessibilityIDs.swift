@@ -14,7 +14,8 @@ package enum AppAccessibilityIDs {
         static let fallbackComponent = "item"
     }
 
-    /// Преобразует произвольную строку в детерминированный ASCII-слаг (`a-z0-9-`) для параметризованных идентификаторов.
+    /// Преобразует произвольную строку в детерминированный ASCII-слаг (`a-z0-9-`) для параметризованных
+    /// идентификаторов.
     package static func sanitizedComponent(_ raw: String) -> String {
         var result = String()
         result.reserveCapacity(raw.utf8.count)
@@ -27,7 +28,7 @@ package enum AppAccessibilityIDs {
             if isASCIIAlphaNumeric {
                 result.unicodeScalars.append(scalar)
                 previousWasHyphen = false
-            } else if !result.isEmpty && !previousWasHyphen {
+            } else if !result.isEmpty, !previousWasHyphen {
                 result.append(Tokens.slugHyphen)
                 previousWasHyphen = true
             }

@@ -24,7 +24,11 @@ package extension HarnessEntityDescriptor {
                 + allowedTools.joined(separator: " ").count
                 + scriptNames.joined(separator: " ").count
                 + referenceNames.joined(separator: " ").count
-            return max(1, (charCount + HarnessControlDeckTokens.approxCharsPerToken - 1) / HarnessControlDeckTokens.approxCharsPerToken)
+            return max(
+                1,
+                (charCount + HarnessControlDeckTokens.approxCharsPerToken - 1) / HarnessControlDeckTokens
+                    .approxCharsPerToken
+            )
         case .hookEvent, .mcpServer:
             return 0
         }

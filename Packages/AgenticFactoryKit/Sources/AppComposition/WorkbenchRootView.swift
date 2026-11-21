@@ -3,6 +3,7 @@
 // BOUNDARIES: Узкая public-граница без утечки package-типов; все сторы и локаль инжектируются через @Environment после хоста модалок.
 // CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
+public import SwiftUI
 import DesignSystem
 import Domain
 import FeatureChat
@@ -14,7 +15,6 @@ import FeatureSourceControl
 import FeatureTerminal
 import PlatformServices
 import PresentationState
-public import SwiftUI
 
 /// Корневое представление главного окна `MCP COOP` поверх `WorkbenchShell` и `AppEnvironmentContainer`.
 public struct WorkbenchRootView: View {

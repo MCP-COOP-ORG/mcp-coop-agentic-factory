@@ -101,8 +101,9 @@ struct AgentReActLoopRunnerTests {
         return (rootURL, context)
     }
 
-    @Test("Routes Step 1 via [THK] and Step 2+ via [EXC], captures file checkpoints, and computes diff stats")
-    func multiStepReActRoutingAndWorkspaceMutation() async throws {
+    @Test
+    func `Routes Step 1 via [THK] and Step 2+ via [EXC], captures file checkpoints, and computes diff stats`(
+    ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
@@ -180,8 +181,8 @@ struct AgentReActLoopRunnerTests {
         #expect(written.contains("hello"))
     }
 
-    @Test("Scales iteration budget via /goal multiplier and enforces Sticky Read-Only gate")
-    func goalBudgetScalingAndStickyReadOnlyGate() async throws {
+    @Test
+    func `Scales iteration budget via /goal multiplier and enforces Sticky Read-Only gate`() async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
@@ -207,7 +208,8 @@ struct AgentReActLoopRunnerTests {
             argumentsJSON: #"{"path":"README.md"}"#
         )
 
-        // Базовый лимит = 2, но с множителем /goal (x2) доступно 4 итерации, поэтому 3-шаговая траектория завершается штатно.
+        // Базовый лимит = 2, но с множителем /goal (x2) доступно 4 итерации, поэтому 3-шаговая траектория завершается
+        // штатно.
         let streamingClient = ScriptedStreamingClient([
             .events([.toolCall(readCall)]),
             .events([.toolCall(blockedWriteCall)]),
@@ -248,8 +250,9 @@ struct AgentReActLoopRunnerTests {
         #expect(warningGateSteps[0].targetLabel == AgentToolTokens.writeFileToolName)
     }
 
-    @Test("Fails over to secondary model on primary error and injects KV-cache-safe Foreman reset directive")
-    func modelChainFailoverAndForemanLoopStrategyReset() async throws {
+    @Test
+    func `Fails over to secondary model on primary error and injects KV-cache-safe Foreman reset directive`(
+    ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
@@ -330,7 +333,8 @@ struct AgentReActLoopRunnerTests {
         }
         #expect(foremanSteps.count == 1)
 
-        // Проверяем, что директива Foreman дописана строго в последний tool_result без мутации ранних сообщений префикса
+        // Проверяем, что директива Foreman дописана строго в последний tool_result без мутации ранних сообщений
+        // префикса
         let thirdStepRequest = try #require(streamingClient.capturedRequests.value.last)
         let toolMessages = thirdStepRequest.messages.filter { $0.toolCallID != nil }
         #expect(toolMessages.count == 2)

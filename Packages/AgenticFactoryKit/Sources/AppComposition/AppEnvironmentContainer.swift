@@ -3,10 +3,10 @@
 // BOUNDARIES: Запрещена утечка внутренних package-типов домена, рантайма и PresentationState в public-сигнатуры этого класса.
 // CONTEXT: Корневой Composition Root приложения, связывающий фоновые сервисы, хранилища и реактивные сторы.
 
-package import DesignSystem
-package import Domain
 public import Foundation
 public import Observation
+package import DesignSystem
+package import Domain
 package import PresentationState
 
 /// Корневой контейнер окружения приложения, связывающий фоновые сервисы и реактивные сторы.
@@ -32,8 +32,8 @@ public final class AppEnvironmentContainer {
     package init(
         profileRootURL: URL? = nil,
         userDefaults: UserDefaults = .standard,
-        llmKeychainStore: (any LLMKeychainStoring)? = nil,
-        mcpKeychainStore: (any MCPKeychainStoring)? = nil,
+        llmKeychainStore: any LLMKeychainStoring? = nil,
+        mcpKeychainStore: any MCPKeychainStoring? = nil,
         environmentOverride: [String: String]? = nil
     ) {
         AppSystemDefaults.configureToolTipDelay(in: userDefaults)
@@ -114,7 +114,8 @@ public final class AppEnvironmentContainer {
         )
     }
 
-    /// Выполняет двухфазный запуск: быстрый подъём каталога проектов и настроек профиля, затем фоновая догрузка прошлой сессии без блокировки UI.
+    /// Выполняет двухфазный запуск: быстрый подъём каталога проектов и настроек профиля, затем фоновая догрузка прошлой
+    /// сессии без блокировки UI.
     public func bootstrap(awaitSessionHydration: Bool = true) async {
         guard !isBootstrapped else { return }
 
@@ -182,8 +183,12 @@ public final class AppEnvironmentContainer {
         return availableSessions
             .filter { !$0.isArchived }
             .sorted { lhs, rhs in
-                if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
-                if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+                if lhs.isPinned != rhs.isPinned {
+                    return lhs.isPinned && !rhs.isPinned
+                }
+                if lhs.updatedAt != rhs.updatedAt {
+                    return lhs.updatedAt > rhs.updatedAt
+                }
                 return lhs.sessionID.uuidString < rhs.sessionID.uuidString
             }
             .first?

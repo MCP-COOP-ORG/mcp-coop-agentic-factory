@@ -80,7 +80,7 @@ package struct DSTextField: View {
             }
             .optionalAccessibilityIdentifier(accessibilityID)
 
-            if isSearch && !text.isEmpty {
+            if isSearch, !text.isEmpty {
                 DSIconButton(
                     systemImage: AppSymbols.clearText,
                     tooltip: clearTooltip,
@@ -109,7 +109,9 @@ package struct DSTextField: View {
     }
 
     private var borderColor: Color {
-        if isFocused { return theme.accentPrimary }
+        if isFocused {
+            return theme.accentPrimary
+        }
         return isHovered ? theme.borderHover : theme.borderSubtle
     }
 }
@@ -262,7 +264,10 @@ package struct DSSegmentedControl<ID: Hashable & Sendable>: View {
                     }
                     .foregroundStyle(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
                     .padding(.horizontal, size.horizontalPadding)
-                    .frame(height: max(DSControlMetrics.compactHeight - SegmentedControlTokens.trackPadding * 2, size.height - SegmentedControlTokens.trackPadding * 2))
+                    .frame(height: max(
+                        DSControlMetrics.compactHeight - SegmentedControlTokens.trackPadding * 2,
+                        size.height - SegmentedControlTokens.trackPadding * 2
+                    ))
                     .background(
                         RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
                             .fill(isSelected ? theme.surfaceContent : (isHovered ? theme.surfaceHover : .clear))

@@ -8,7 +8,8 @@ package import Foundation
 
 // MARK: - Протокол гибридной маршрутизации контура песочницы
 
-/// Контракт выбора контура изоляции (`Seatbelt` vs `Micro-VM`) и плана теневого прогона (`Shadow CoW`) для shell-команды.
+/// Контракт выбора контура изоляции (`Seatbelt` vs `Micro-VM`) и плана теневого прогона (`Shadow CoW`) для
+/// shell-команды.
 package protocol SandboxTierRouting: Sendable {
     func selectTier(
         for commandLine: String,
@@ -41,7 +42,8 @@ package extension SandboxTierRouting {
 
 // MARK: - Реализация SandboxTierRouter
 
-/// Детерминированный маршрутизатор команд между `Seatbelt` и `Micro-VM` поверх `ShellCommandLexer` и `ShellCommandRiskAnalyzer`.
+/// Детерминированный маршрутизатор команд между `Seatbelt` и `Micro-VM` поверх `ShellCommandLexer` и
+/// `ShellCommandRiskAnalyzer`.
 /// Сохраняет нативную скорость macOS SDK (`swift`, `xcodebuild`, `git` всегда остаются в `Seatbelt`)
 /// и изолирует внешние интерпретаторы, пакетные менеджеры и сетевые пайплайны в `Micro-VM`.
 package struct SandboxTierRouter: SandboxTierRouting, Sendable {
@@ -81,7 +83,8 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         static let scriptFileExtensions: Set<String> = ["sh", "bash", "py", "js", "mjs", "cjs", "ts", "rb", "pl"]
 
         static let directGitSubcommands: Set<String> = [
-            "add", "commit", "push", "pull", "fetch", "branch", "tag", "stash", "remote", "status", "diff", "log", "show"
+            "add", "commit", "push", "pull", "fetch", "branch", "tag", "stash", "remote", "status", "diff", "log",
+            "show"
         ]
         static let directBuildToolchains: Set<String> = ["swift", "swiftc", "xcodebuild", "xcrun", "codesign"]
     }
@@ -118,7 +121,8 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
             return .seatbeltProcess
         }
 
-        let isUntrustedInterpreterOrScript = summary.executables.contains(where: { Catalog.microVMInterpreterWorkloads.contains($0) })
+        let isUntrustedInterpreterOrScript = summary.executables
+            .contains(where: { Catalog.microVMInterpreterWorkloads.contains($0) })
             || summary.hasScriptExecution
             || (summary.hasNetworkFetcher && (summary.hasPipe || summary.executables.count > 1))
             || summary.executables.contains(where: { Catalog.networkPipelineBinaries.contains($0) })
@@ -164,7 +168,9 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
     private func hasRecursiveDeletionSegment(_ commandLine: String) -> Bool {
         let tokens = ShellCommandLexer.tokenize(commandLine)
         let words = tokens.compactMap { token -> String? in
-            if case let .word(word) = token { return word }
+            if case let .word(word) = token {
+                return word
+            }
             return nil
         }
         guard let first = Self.dropLeadingAssignments(from: words).first else { return false }
@@ -232,12 +238,16 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
 
         if binary == Catalog.envBinary {
             let unwrapped = Self.unwrapEnv(args)
-            if !unwrapped.isEmpty { inspectWords(unwrapped, into: &summary, depth: depth + 1) }
+            if !unwrapped.isEmpty {
+                inspectWords(unwrapped, into: &summary, depth: depth + 1)
+            }
             return
         }
         if binary == Catalog.commandBinary || binary == Catalog.nohupBinary || binary == Catalog.xargsBinary {
             let unwrapped = Array(args.drop { $0.hasPrefix(Catalog.optionPrefix) })
-            if !unwrapped.isEmpty { inspectWords(unwrapped, into: &summary, depth: depth + 1) }
+            if !unwrapped.isEmpty {
+                inspectWords(unwrapped, into: &summary, depth: depth + 1)
+            }
             return
         }
 
@@ -247,7 +257,9 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         if Catalog.allUnwrappableShells.contains(binary), let dashC = Self.extractDashC(from: args) {
             let nested = inspectCommandLine(dashC, depth: depth + 1)
             merge(nested, into: &summary)
-            if !Catalog.scriptShellBinaries.contains(binary) { return }
+            if !Catalog.scriptShellBinaries.contains(binary) {
+                return
+            }
         }
 
         let ext = (first as NSString).pathExtension.lowercased()
@@ -263,7 +275,9 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
     private func isDirectToolchainOrGitMetadataCommand(_ commandLine: String) -> Bool {
         let tokens = ShellCommandLexer.tokenize(commandLine)
         for token in tokens {
-            if case let .redirection(kind, _) = token, kind.isMutatingFileRedirect { return false }
+            if case let .redirection(kind, _) = token, kind.isMutatingFileRedirect {
+                return false
+            }
         }
         let summary = inspectCommandLine(commandLine, depth: 0)
         guard !summary.executables.isEmpty else { return false }
@@ -272,10 +286,13 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         }
         if summary.executables == [Catalog.gitBinary] {
             let words = Self.dropLeadingAssignments(from: tokens.compactMap { token in
-                if case let .word(word) = token { return word }
+                if case let .word(word) = token {
+                    return word
+                }
                 return nil
             })
-            let sub = words.dropFirst().first { !$0.hasPrefix(Catalog.optionPrefix) } ?? SandboxTokens.emptyEnvironmentValue
+            let sub = words.dropFirst().first { !$0.hasPrefix(Catalog.optionPrefix) } ?? SandboxTokens
+                .emptyEnvironmentValue
             return Catalog.directGitSubcommands.contains(sub)
         }
         return false
@@ -283,9 +300,15 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
 
     private func merge(_ other: SegmentSummary, into target: inout SegmentSummary) {
         target.executables.append(contentsOf: other.executables)
-        if other.hasPipe { target.hasPipe = true }
-        if other.hasNetworkFetcher { target.hasNetworkFetcher = true }
-        if other.hasScriptExecution { target.hasScriptExecution = true }
+        if other.hasPipe {
+            target.hasPipe = true
+        }
+        if other.hasNetworkFetcher {
+            target.hasNetworkFetcher = true
+        }
+        if other.hasScriptExecution {
+            target.hasScriptExecution = true
+        }
     }
 
     private static func dropLeadingAssignments(from words: [String]) -> [String] {
@@ -303,9 +326,15 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         var idx = 0
         while idx < args.count {
             let item = args[idx]
-            if item == Catalog.longOptionPrefix { idx += 1; break }
-            if Catalog.envFlagsWithArgument.contains(item) { idx += 2; continue }
-            if item.hasPrefix(Catalog.optionPrefix) || item.contains(Catalog.assignmentSeparator) { idx += 1; continue }
+            if item == Catalog.longOptionPrefix {
+                idx += 1; break
+            }
+            if Catalog.envFlagsWithArgument.contains(item) {
+                idx += 2; continue
+            }
+            if item.hasPrefix(Catalog.optionPrefix) || item.contains(Catalog.assignmentSeparator) {
+                idx += 1; continue
+            }
             break
         }
         return idx < args.count ? Array(args[idx...]) : []

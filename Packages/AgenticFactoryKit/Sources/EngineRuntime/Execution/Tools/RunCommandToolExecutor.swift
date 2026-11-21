@@ -25,17 +25,20 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
     }
 
     package typealias EgressProxyEndpointProvider = @Sendable () async -> SandboxEgressProxyEndpoint?
-    package typealias RoutingContextProvider = @Sendable () async -> (policy: SandboxRoutingPolicy, isMicroVMReady: Bool)
+    package typealias RoutingContextProvider = @Sendable () async -> (
+        policy: SandboxRoutingPolicy,
+        isMicroVMReady: Bool
+    )
     package typealias ShadowDeltaHandler = @Sendable (ShadowExecutionDelta) async -> Void
 
     package let kind: AgentToolKind = .runCommand
     private let sandboxExecutor: any SandboxExecuting
     private let boundaryValidator: any WorkspaceBoundaryValidating
-    private let permissionGate: (any CommandPermissionGating)?
+    private let permissionGate: any CommandPermissionGating?
     private let egressProxyEndpointProvider: EgressProxyEndpointProvider?
-    private let tierRouter: (any SandboxTierRouting)?
+    private let tierRouter: any SandboxTierRouting?
     private let routingContextProvider: RoutingContextProvider?
-    private let shadowDryRunService: (any ShadowWorkspaceDryRunning)?
+    private let shadowDryRunService: any ShadowWorkspaceDryRunning?
     private let onShadowDeltaStaged: ShadowDeltaHandler?
     private let onShadowDeltaAutoCommitted: ShadowDeltaHandler?
     private let readCacheStore: ToolOutputReadCacheStore?
@@ -43,11 +46,11 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
     package init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
-        permissionGate: (any CommandPermissionGating)? = nil,
+        permissionGate: any CommandPermissionGating? = nil,
         egressProxyEndpointProvider: EgressProxyEndpointProvider? = nil,
-        tierRouter: (any SandboxTierRouting)? = nil,
+        tierRouter: any SandboxTierRouting? = nil,
         routingContextProvider: RoutingContextProvider? = nil,
-        shadowDryRunService: (any ShadowWorkspaceDryRunning)? = nil,
+        shadowDryRunService: any ShadowWorkspaceDryRunning? = nil,
         onShadowDeltaStaged: ShadowDeltaHandler? = nil,
         onShadowDeltaAutoCommitted: ShadowDeltaHandler? = nil,
         readCacheStore: ToolOutputReadCacheStore? = nil
@@ -69,7 +72,8 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID, argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(callID: callID,
+                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
             let command = try AgentToolArgumentDecoder.requireString(AgentToolTokens.commandParam, in: args)
             let rawWorkdir = AgentToolArgumentDecoder.optionalString(
                 AgentToolTokens.workingDirectoryParam,

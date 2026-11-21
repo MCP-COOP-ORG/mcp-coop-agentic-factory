@@ -137,7 +137,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
         copy(contextGraphSnapshot: updatedGraph)
     }
 
-    /// Возвращает отфильтрованный список схем базовых инструментов рабочей области с учётом `allowedToolKinds` и `contextGraphMode`.
+    /// Возвращает отфильтрованный список схем базовых инструментов рабочей области с учётом `allowedToolKinds` и
+    /// `contextGraphMode`.
     package func activeWorkspaceTools(
         from registeredDefinitions: [AgentToolDefinition],
         blueprint: any SystemHarnessBlueprintProtocol
@@ -235,7 +236,8 @@ package struct AgentToolDispatchOutcome: Sendable, Equatable {
     }
 }
 
-/// Контракт диспетчера инструментов, координирующего проверку хуков `PreToolUse` / `PostToolUse` и вызов `AgentToolExecuting`.
+/// Контракт диспетчера инструментов, координирующего проверку хуков `PreToolUse` / `PostToolUse` и вызов
+/// `AgentToolExecuting`.
 package protocol AgentToolDispatching: Sendable {
     var registeredDefinitions: [AgentToolDefinition] { get }
 

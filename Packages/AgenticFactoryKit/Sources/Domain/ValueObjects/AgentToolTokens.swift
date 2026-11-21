@@ -133,10 +133,10 @@ package enum AgentToolTokens: Sendable {
 
     // Лимиты безопасности и пагинации
     package static let maxReadLines: Int = 800
-    package static let maxOutputBytes: Int = 46_080
+    package static let maxOutputBytes: Int = 46080
     package static let maxSearchMatches: Int = 100
     package static let maxSearchLinePreviewLength: Int = 240
-    package static let defaultCommandTimeoutMs: Int = 30_000
+    package static let defaultCommandTimeoutMs: Int = 30000
     package static let minCommandTimeoutMs: Int = 500
     package static let maxCommandTimeoutMs: Int = 120_000
     package static let maxReActIterations: Int = 15
@@ -218,14 +218,16 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
     case browserAct = "browser_act"
     case browserScreenshot = "browser_screenshot"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var isBrowserTool: Bool {
         switch self {
         case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
-            return true
+            true
         case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext, .delegateSubagent:
-            return false
+            false
         }
     }
 
@@ -240,18 +242,19 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
     package var isReadOnlyDiscovery: Bool {
         switch self {
         case .readFile, .searchCodebase, .queryContext, .browserSnapshot, .browserScreenshot:
-            return true
+            true
         case .writeFile, .editFile, .runCommand, .delegateSubagent, .browserNavigate, .browserAct:
-            return false
+            false
         }
     }
 
     package var isAllowedInThinkingWhenExecutionActive: Bool {
         switch self {
-        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent, .browserSnapshot, .browserScreenshot:
-            return true
+        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent, .browserSnapshot,
+             .browserScreenshot:
+            true
         case .writeFile, .runCommand, .browserNavigate, .browserAct:
-            return false
+            false
         }
     }
 }

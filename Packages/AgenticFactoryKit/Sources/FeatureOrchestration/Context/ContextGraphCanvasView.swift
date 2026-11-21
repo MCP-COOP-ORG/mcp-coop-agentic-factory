@@ -158,7 +158,9 @@ struct ContextGraphCanvasView: View {
                     updateSelectedScreenPoint()
                     return
                 }
-                if value.translation.width == 0 && value.translation.height == 0 { return }
+                if value.translation.width == 0, value.translation.height == 0 {
+                    return
+                }
                 if abs(value.translation.width) < Tokens.dragActivationThreshold,
                    abs(value.translation.height) < Tokens.dragActivationThreshold,
                    let hit = hitTestNode(at: value.startLocation) {
@@ -206,7 +208,7 @@ struct ContextGraphCanvasView: View {
             pendingHoverNodeID = nil
             hoveredTarget = nil
             updatePointerCursor(isHoveringNode: false)
-        case .active(let location):
+        case let .active(location):
             let hit = hitTestNode(at: location)
             updatePointerCursor(isHoveringNode: hit != nil && draggedNodeID == nil)
 
@@ -252,7 +254,7 @@ struct ContextGraphCanvasView: View {
 
     private func applyCameraCommand(_ action: ContextGraphCameraAction) {
         switch action {
-        case .togglePin(let nodeID):
+        case let .togglePin(nodeID):
             layout.togglePin(nodeID: nodeID)
             pinnedNodeIDs = layout.pinnedNodeIDs
             return
@@ -270,7 +272,7 @@ struct ContextGraphCanvasView: View {
                 gestureBaseZoom = zoom
             case .fitToScreen:
                 fitGraphToViewport()
-            case .flyToNode(let nodeID):
+            case let .flyToNode(nodeID):
                 flyCamera(to: nodeID)
             case .togglePin:
                 break

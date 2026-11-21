@@ -125,12 +125,23 @@ struct TelemetryTurnsSplitChartView: View {
 
     private var groupingModeSwitcher: some View {
         HStack(spacing: DSSpacing.xxs) {
-            groupingButton(mode: .byAgent, title: AppStrings.Telemetry.groupingByAgent(manager: languageManager), systemImage: AppSymbols.telemetryAgents)
-            groupingButton(mode: .byModel, title: AppStrings.Telemetry.groupingByModel(manager: languageManager), systemImage: AppSymbols.cpu)
+            groupingButton(
+                mode: .byAgent,
+                title: AppStrings.Telemetry.groupingByAgent(manager: languageManager),
+                systemImage: AppSymbols.telemetryAgents
+            )
+            groupingButton(
+                mode: .byModel,
+                title: AppStrings.Telemetry.groupingByModel(manager: languageManager),
+                systemImage: AppSymbols.cpu
+            )
         }
         .padding(DSSpacing.xxs)
         .background(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous).fill(theme.surfaceInput))
-        .overlay(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous).strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle))
+        .overlay(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous).strokeBorder(
+            theme.borderSubtle,
+            lineWidth: DSStroke.subtle
+        ))
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryGroupingPicker)
     }
 
@@ -148,7 +159,8 @@ struct TelemetryTurnsSplitChartView: View {
             .padding(.horizontal, DSSpacing.sm)
             .padding(.vertical, DSSpacing.xs)
             .background(RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous).fill(
-                isSelected ? theme.accentPrimary.opacity(DSOpacity.tintSubtle) : (isHovered ? theme.surfaceHover : Color.clear)
+                isSelected ? theme.accentPrimary
+                    .opacity(DSOpacity.tintSubtle) : (isHovered ? theme.surfaceHover : Color.clear)
             ))
             .overlay(RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous).strokeBorder(
                 isSelected ? theme.accentPrimary.opacity(DSOpacity.borderTint) : Color.clear, lineWidth: DSStroke.subtle
@@ -157,7 +169,9 @@ struct TelemetryTurnsSplitChartView: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .pointingHandCursor()
-        .onHover { hovering in hoveredModeButton = hovering ? mode : (hoveredModeButton == mode ? nil : hoveredModeButton) }
+        .onHover { hovering in
+            hoveredModeButton = hovering ? mode : (hoveredModeButton == mode ? nil : hoveredModeButton)
+        }
     }
 
     // MARK: - Legend
@@ -173,7 +187,11 @@ struct TelemetryTurnsSplitChartView: View {
                     ForEach(snapshot.legendItems) { item in
                         HStack(spacing: DSSpacing.xs) {
                             Circle()
-                                .fill(TelemetryChartThemeMapper.seriesColor(for: item.seriesKind, colorMap: colorMap, in: theme))
+                                .fill(TelemetryChartThemeMapper.seriesColor(
+                                    for: item.seriesKind,
+                                    colorMap: colorMap,
+                                    in: theme
+                                ))
                                 .frame(width: Tokens.legendDotSize, height: Tokens.legendDotSize)
                             Text(item.displayName)
                                 .font(DSTypography.caption)
@@ -207,12 +225,24 @@ struct TelemetryTurnsSplitChartView: View {
         .overlay(alignment: .topLeading) {
             miniHoverTooltipOverlay(colorMap: colorMap)
         }
-        .popover(item: $clickedTurnPopover, attachmentAnchor: .rect(.rect(clickedTurnAnchorRect)), arrowEdge: clickedTurnAnchorRect.maxX > (splitContainerWidth - Tokens.trailingEdgePopoverThreshold) ? .trailing : .leading) { turn in
+        .popover(
+            item: $clickedTurnPopover,
+            attachmentAnchor: .rect(.rect(clickedTurnAnchorRect)),
+            arrowEdge: clickedTurnAnchorRect
+                .maxX > (splitContainerWidth - Tokens.trailingEdgePopoverThreshold) ? .trailing : .leading
+        ) { turn in
             TelemetryTurnHoverTooltipView(payload: .from(turn: turn), colorMap: colorMap)
         }
-        .popover(isPresented: $isSummaryPopoverPresented, attachmentAnchor: .rect(.rect(summaryAnchorRect)), arrowEdge: .trailing) {
+        .popover(
+            isPresented: $isSummaryPopoverPresented,
+            attachmentAnchor: .rect(.rect(summaryAnchorRect)),
+            arrowEdge: .trailing
+        ) {
             TelemetryTurnHoverTooltipView(
-                payload: .from(summary: snapshot.summary, title: AppStrings.Telemetry.summaryLabel(manager: languageManager)),
+                payload: .from(
+                    summary: snapshot.summary,
+                    title: AppStrings.Telemetry.summaryLabel(manager: languageManager)
+                ),
                 colorMap: colorMap
             )
         }
@@ -254,7 +284,7 @@ struct TelemetryTurnsSplitChartView: View {
         let yMax = Int(ceil(Double(maxTurnTokens) * Tokens.yScaleHeadroomMultiplier))
         let usablePlotWidth = max(Tokens.barSlotWidth, chartWidth - Tokens.plotTrailingAllowance)
         let minVisibleSlots = max(snapshot.turns.count, Int(floor(usablePlotWidth / Tokens.barSlotWidth)))
-        let xIndices = snapshot.turns.indices.map { $0 }
+        let xIndices = snapshot.turns.indices.map(\.self)
 
         return Chart {
             ForEach(Array(snapshot.turns.enumerated()), id: \.element.id) { idx, turn in
@@ -284,7 +314,7 @@ struct TelemetryTurnsSplitChartView: View {
         }
         .padding(.top, Tokens.chartTopPadding)
         .chartXScale(domain: -Tokens.slotHalfExtent ... (Double(max(1, minVisibleSlots)) - Tokens.slotHalfExtent))
-        .chartYScale(domain: 0...yMax)
+        .chartYScale(domain: 0 ... yMax)
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: DSStroke.subtle))

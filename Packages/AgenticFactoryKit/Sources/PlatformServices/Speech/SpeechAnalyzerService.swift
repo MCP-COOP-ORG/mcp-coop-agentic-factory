@@ -3,11 +3,11 @@
 // BOUNDARIES: Запрещены импорты SwiftUI, обращения к AppStrings и UI-моделям представления.
 // CONTEXT: Модуль PlatformServices (Speech) пакета AgenticFactoryKit.
 
+package import Domain
+package import Foundation
 internal import AppKit
 import AVFoundation
 import CoreMedia
-package import Domain
-package import Foundation
 import Speech
 
 private enum SpeechAnalyzerTokens {
@@ -15,7 +15,8 @@ private enum SpeechAnalyzerTokens {
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
 }
 
-/// Инфраструктурная реализация `SpeechTranscribing` с каскадным выбором до двух системных локалей и билингвальным слиянием.
+/// Инфраструктурная реализация `SpeechTranscribing` с каскадным выбором до двух системных локалей и билингвальным
+/// слиянием.
 @MainActor
 package final class SpeechAnalyzerService: SpeechTranscribing {
     package static let shared = SpeechAnalyzerService()
@@ -102,8 +103,11 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
                     if let secondaryTranscriber {
                         self.activeSecondaryTask = Task { @MainActor [weak self] in
                             do {
-                                for try await secondaryResult in secondaryTranscriber.results where secondaryResult.isFinal {
-                                    if Task.isCancelled { break }
+                                for try await secondaryResult in secondaryTranscriber.results
+                                    where secondaryResult.isFinal {
+                                    if Task.isCancelled {
+                                        break
+                                    }
                                     guard let self else { break }
                                     let runs = Self.extractTimedRuns(
                                         from: secondaryResult.text,
@@ -120,10 +124,12 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
                     captureSession.startRunning()
 
                     for try await result in primaryTranscriber.results {
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
 
                         let resolvedText: String
-                        if result.isFinal && !self.secondaryFinalizedRuns.isEmpty {
+                        if result.isFinal, !self.secondaryFinalizedRuns.isEmpty {
                             let primaryRuns = Self.extractTimedRuns(
                                 from: result.text,
                                 fallbackRange: result.range
@@ -183,7 +189,8 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
 
     // MARK: - Чистый алгоритм каскадного выбора локалей диктовки
 
-    /// Выбирает до `BilingualTranscriptMerger.maxParallelLocalesCount` установленных локалей в порядке предпочтения пользователя.
+    /// Выбирает до `BilingualTranscriptMerger.maxParallelLocalesCount` установленных локалей в порядке предпочтения
+    /// пользователя.
     package nonisolated static func selectCascadeLocales(
         preferredLocale: Locale,
         preferredLanguageIdentifiers: [String],
@@ -273,7 +280,8 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         )
     }
 
-    private static func resolveActiveDictationLocales(preferredLocale: Locale) async throws(VoiceInputFailureReason) -> [Locale] {
+    private static func resolveActiveDictationLocales(preferredLocale: Locale) async throws(VoiceInputFailureReason)
+        -> [Locale] {
         let installedLocales = await DictationTranscriber.installedLocales
         return try await selectCascadeLocales(
             preferredLocale: preferredLocale,

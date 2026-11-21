@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены зависимости от UI, @MainActor, AppStrings и неблокируемых NSLock/@unchecked Sendable.
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Потокобезопасный неблокирующий счётчик шагов хода (`1, 2, 3...`), делегирующий атомарное приращение `AtomicCounter`.
 package final class NonisolatedStepIndexCounter: Sendable {
@@ -280,8 +280,10 @@ package final class AgentTurnCancellationRegistry: Sendable {
             self.cancelAgent(sessionID: sessionID, actorTag: actorTag)
         }
 
-        let cancelledFlag = isTurnCancelled(sessionID: sessionID, actorTag: actorTag, tokenID: tokenID) || Task.isCancelled
-        let cascadedFlag = wasCascadedFromMain(sessionID: sessionID, actorTag: actorTag, tokenID: tokenID) || Task.isCancelled
+        let cancelledFlag = isTurnCancelled(sessionID: sessionID, actorTag: actorTag, tokenID: tokenID) || Task
+            .isCancelled
+        let cascadedFlag = wasCascadedFromMain(sessionID: sessionID, actorTag: actorTag, tokenID: tokenID) || Task
+            .isCancelled
         unregisterTurn(sessionID: sessionID, actorTag: actorTag, tokenID: tokenID)
 
         switch raceResult {

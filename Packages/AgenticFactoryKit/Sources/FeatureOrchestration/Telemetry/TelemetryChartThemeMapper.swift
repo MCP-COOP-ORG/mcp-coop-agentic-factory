@@ -37,9 +37,9 @@ enum TelemetryChartThemeMapper {
     ) -> Color {
         switch kind {
         case let .agent(actor):
-            return colorMap[actor.code] ?? actorColor(for: actor, in: theme)
+            colorMap[actor.code] ?? actorColor(for: actor, in: theme)
         case let .model(modelKey, _):
-            return colorMap[modelKey] ?? modelColor(for: modelKey, in: theme)
+            colorMap[modelKey] ?? modelColor(for: modelKey, in: theme)
         }
     }
 
@@ -55,7 +55,7 @@ enum TelemetryChartThemeMapper {
     }
 
     private enum HashTokens {
-        static let djb2Seed = 5_381
+        static let djb2Seed = 5381
         static let djb2Shift = 5
     }
 
@@ -86,11 +86,11 @@ enum TelemetryChartThemeMapper {
     static func ringTone(for health: TelemetryRingHealthState) -> DSTone {
         switch health {
         case .healthy:
-            return .success
+            .success
         case .warning:
-            return .warning
+            .warning
         case .critical:
-            return .danger
+            .danger
         }
     }
 
@@ -98,11 +98,11 @@ enum TelemetryChartThemeMapper {
     static func moduleTone(for kind: AgentModelModuleKind) -> DSTone {
         switch kind {
         case .thinking:
-            return .info
+            .info
         case .decision:
-            return .violet
+            .violet
         case .execution:
-            return .teal
+            .teal
         }
     }
 
@@ -110,13 +110,13 @@ enum TelemetryChartThemeMapper {
     static func finishStatusTone(for status: AgentTelemetryStepFinishStatus) -> DSTone {
         switch status {
         case .completed:
-            return .success
+            .success
         case .toolCalls:
-            return .info
+            .info
         case .failed:
-            return .danger
+            .danger
         case .cancelled:
-            return .warning
+            .warning
         }
     }
 
@@ -151,13 +151,13 @@ enum TelemetryChartThemeMapper {
     static func quotaSourceLabel(for source: LLMQuotaMeasurementSource, manager: LanguageManager) -> String {
         switch source {
         case .providerHTTPHeaders:
-            return AppStrings.Telemetry.ringsSourceHTTP(manager: manager)
+            AppStrings.Telemetry.ringsSourceHTTP(manager: manager)
         case .localThrottleWindow:
-            return AppStrings.Telemetry.ringsSourceThrottle(manager: manager)
+            AppStrings.Telemetry.ringsSourceThrottle(manager: manager)
         case .contextWindowMetadata:
-            return AppStrings.Telemetry.ringsSourceContext(manager: manager)
+            AppStrings.Telemetry.ringsSourceContext(manager: manager)
         case .sessionShareFallback:
-            return AppStrings.Telemetry.ringsSourceShare(manager: manager)
+            AppStrings.Telemetry.ringsSourceShare(manager: manager)
         }
     }
 

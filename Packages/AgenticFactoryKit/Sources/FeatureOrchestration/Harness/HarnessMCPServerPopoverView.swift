@@ -135,7 +135,9 @@ struct HarnessMCPServerPopoverView: View {
     private var authAndSecretsSection: some View {
         let configuredKeys = orchestrationStore.configuredMCPSecretKeysByServerID[snapshot.serverID] ?? []
         let supportsOAuth: Bool = {
-            if case .streamableHTTP = snapshot.transport { return true }
+            if case .streamableHTTP = snapshot.transport {
+                return true
+            }
             return false
         }()
 
@@ -240,9 +242,11 @@ struct HarnessMCPServerPopoverView: View {
     private var toolsSection: some View {
         if !snapshot.discoveredTools.isEmpty {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                Text("\(AppStrings.HarnessDeck.mcpToolsTitle(manager: languageManager)) (\(snapshot.discoveredTools.count))")
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textPrimary)
+                Text(
+                    "\(AppStrings.HarnessDeck.mcpToolsTitle(manager: languageManager)) (\(snapshot.discoveredTools.count))"
+                )
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
 
                 ForEach(snapshot.discoveredTools) { tool in
                     HStack(spacing: DSSpacing.xs) {
@@ -252,10 +256,16 @@ struct HarnessMCPServerPopoverView: View {
                             .lineLimit(1)
                         Spacer(minLength: DSSpacing.xxs)
                         if tool.annotations.readOnlyHint {
-                            DSBadge(text: AppStrings.HarnessDeck.mcpBadgeReadOnly(manager: languageManager), tone: .info)
+                            DSBadge(
+                                text: AppStrings.HarnessDeck.mcpBadgeReadOnly(manager: languageManager),
+                                tone: .info
+                            )
                         }
                         if tool.annotations.destructiveHint {
-                            DSBadge(text: AppStrings.HarnessDeck.mcpBadgeDestructive(manager: languageManager), tone: .danger)
+                            DSBadge(
+                                text: AppStrings.HarnessDeck.mcpBadgeDestructive(manager: languageManager),
+                                tone: .danger
+                            )
                         }
                     }
                 }
@@ -267,9 +277,11 @@ struct HarnessMCPServerPopoverView: View {
     private var resourcesSection: some View {
         if !snapshot.discoveredResources.isEmpty {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                Text("\(AppStrings.HarnessDeck.mcpResourcesTitle(manager: languageManager)) (\(snapshot.discoveredResources.count))")
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textPrimary)
+                Text(
+                    "\(AppStrings.HarnessDeck.mcpResourcesTitle(manager: languageManager)) (\(snapshot.discoveredResources.count))"
+                )
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
 
                 ForEach(snapshot.discoveredResources) { resource in
                     Text(resource.name)

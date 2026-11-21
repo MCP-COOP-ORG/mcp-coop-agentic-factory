@@ -12,7 +12,7 @@ package enum ForemanEvaluatorTokens: Sendable {
     package static let maxSnippetCharacters = 600
     package static let toolErrorSeparator = " | "
 
-    package static let maxObjectiveCharacters = 1_000
+    package static let maxObjectiveCharacters = 1000
     package static let unspecifiedObjectivePlaceholder = "(unspecified objective)"
     package static let noTouchedFilesPlaceholder = "(none)"
     package static let fileListSeparator = ", "
@@ -43,7 +43,8 @@ package enum ForemanEvaluatorTokens: Sendable {
     package static let loopResetSuffix = " Stop repeating the failing command/edit and reformulate your approach or inspect the root cause first."
 }
 
-/// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph [EXC]` или `Loop`).
+/// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph [EXC]` или
+/// `Loop`).
 package struct ForemanTrackerState: Sendable, Equatable {
     package private(set) var consecutiveErrorIterations: Int = 0
     package private(set) var recentErrorSnippets: [String] = []
@@ -91,7 +92,8 @@ package enum ForemanEvaluationDirective: Sendable, Equatable {
     case abortTrajectory(reason: String, completedStep: ConversationAgentStepItem?)
 }
 
-/// Единый `Sendable`-аудитор регрессионных циклов (`Foreman`), разделяемый между `CognitiveExecutionNodeRunner` и `AgentReActLoopRunner` (`100% DRY`).
+/// Единый `Sendable`-аудитор регрессионных циклов (`Foreman`), разделяемый между `CognitiveExecutionNodeRunner` и
+/// `AgentReActLoopRunner` (`100% DRY`).
 package struct CognitiveLoopForemanEvaluator: Sendable {
     private let decisionsExecutor: DecisionsChainExecutor
 
@@ -99,7 +101,8 @@ package struct CognitiveLoopForemanEvaluator: Sendable {
         self.decisionsExecutor = decisionsExecutor
     }
 
-    /// Проверяет порог последовательных ошибок и при необходимости выполняет оценку траектории через `DecisionsChainExecutor`.
+    /// Проверяет порог последовательных ошибок и при необходимости выполняет оценку траектории через
+    /// `DecisionsChainExecutor`.
     package func evaluateIfNeeded(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
@@ -159,13 +162,17 @@ package struct CognitiveLoopForemanEvaluator: Sendable {
             return .continueExecution
         }
 
-        let progressProbability: Double = if case let .noul(prob, _) = response.answers[DecisionsAPITokens.foremanProgressQuestionKey] {
+        let progressProbability: Double = if case let .noul(prob, _) = response
+            .answers[DecisionsAPITokens.foremanProgressQuestionKey] {
             prob
         } else {
             ForemanEvaluatorTokens.defaultNeutralProbability
         }
 
-        let (selectedAction, actionConfidence): (String, Double) = if case let .choice(selected, _, confidence) = response.answers[DecisionsAPITokens.foremanActionQuestionKey] {
+        let (selectedAction, actionConfidence): (String, Double) = if case let .choice(selected, _,
+                                                                                       confidence) = response.answers[
+            DecisionsAPITokens.foremanActionQuestionKey
+        ] {
             (selected.trimmingCharacters(in: .whitespacesAndNewlines), confidence)
         } else {
             (DecisionsAPITokens.foremanOptionContinueFixing, 0.0)
@@ -194,7 +201,8 @@ package struct CognitiveLoopForemanEvaluator: Sendable {
         return .abortTrajectory(reason: reason, completedStep: completedStep)
     }
 
-    /// Формирует директиву сброса стратегии для дозаписи в завершающий `tool_result` линейного цикла `Loop` с сохранением префиксного KV-кэша.
+    /// Формирует директиву сброса стратегии для дозаписи в завершающий `tool_result` линейного цикла `Loop` с
+    /// сохранением префиксного KV-кэша.
     package static func formatLoopStrategyResetDirective(reason: String) -> String {
         "\(ForemanEvaluatorTokens.loopResetPrefix)\(reason)\(ForemanEvaluatorTokens.loopResetSuffix)"
     }

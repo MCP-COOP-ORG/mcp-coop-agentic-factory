@@ -24,7 +24,8 @@ package extension String {
     }
 }
 
-/// Кнопка элемента хлебных крошек в `WorkbenchHeaderBar` с иконкой слева, эллипсисом по лимиту символов и hover-подсветкой без подложки.
+/// Кнопка элемента хлебных крошек в `WorkbenchHeaderBar` с иконкой слева, эллипсисом по лимиту символов и
+/// hover-подсветкой без подложки.
 package struct WorkbenchBreadcrumbButton: View {
     @Environment(\.theme) private var theme
     @State private var isHovered = false

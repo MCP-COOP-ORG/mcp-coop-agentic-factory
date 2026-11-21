@@ -191,7 +191,8 @@ package struct DSPopoverOptionRow: View {
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(DSTypography.caption)
-                            .foregroundStyle(isAccentHighlighted ? theme.textOnAccent.opacity(Tokens.accentSubtitleOpacity) : theme.textSecondary)
+                            .foregroundStyle(isAccentHighlighted ? theme.textOnAccent
+                                .opacity(Tokens.accentSubtitleOpacity) : theme.textSecondary)
                             .lineLimit(1)
                     }
                 }

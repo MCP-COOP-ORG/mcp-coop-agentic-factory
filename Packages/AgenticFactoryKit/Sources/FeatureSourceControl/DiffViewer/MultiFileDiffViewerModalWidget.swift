@@ -3,17 +3,16 @@
 // BOUNDARIES: Pure SwiftUI entry point; delegates TextKit 2 rendering to STUnifiedDiffTextViewBridge.
 // CONTEXT: Presented by ModalRouter for .diffViewer(sessionID:initialFilePath:) destination.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 private enum Metrics {
     static let modalWidth: CGFloat = 920
     static let sidebarWidth: CGFloat = 240
     static let bodyHeight: CGFloat = 520
 }
-
 
 package struct MultiFileDiffViewerModalWidget: View {
     private let sessionID: UUID
@@ -129,7 +128,6 @@ package struct MultiFileDiffViewerModalWidget: View {
         .background(theme.surfaceElevated)
     }
 
-    @ViewBuilder
     private var diffDetailPane: some View {
         VStack(spacing: 0) {
             if let file = selectedFile {
@@ -267,12 +265,12 @@ package struct MultiFileDiffViewerModalWidget: View {
     }
 
     private func loadInitialFileIfNeeded() async {
-        let target: AgentChangedFileItem?
-        if let initialFilePath,
-           let matched = sourceControlStore.changedFiles.first(where: { $0.relativePath == initialFilePath }) {
-            target = matched
+        let target: AgentChangedFileItem? = if let initialFilePath,
+                                               let matched = sourceControlStore.changedFiles
+                                                   .first(where: { $0.relativePath == initialFilePath }) {
+            matched
         } else {
-            target = sourceControlStore.changedFiles.first
+            sourceControlStore.changedFiles.first
         }
 
         guard let target else { return }

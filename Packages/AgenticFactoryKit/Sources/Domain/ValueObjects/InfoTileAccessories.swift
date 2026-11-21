@@ -37,7 +37,9 @@ package struct InfoTileTagItem: Identifiable, Sendable, Equatable, Hashable {
     package let valueText: String?
     package let detailItems: [String]
 
-    package var id: String { category.rawValue }
+    package var id: String {
+        category.rawValue
+    }
 
     package init(
         category: InfoTileTagCategory,

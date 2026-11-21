@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-package import Foundation
 package import Domain
+package import Foundation
 
 // MARK: - Интеграция AgentToolKind со схемами системного харнеса
 
@@ -77,7 +77,10 @@ package extension AgentCatalogConfiguration {
     static func defaultOrchestratorConfiguration() -> AgentCatalogConfiguration {
         AgentCatalogConfiguration(
             schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
-            agents: [AgentManifestDescriptor.defaultManifest(for: .mainAgent, using: DefaultSystemHarnessProvider.shared)]
+            agents: [AgentManifestDescriptor.defaultManifest(
+                for: .mainAgent,
+                using: DefaultSystemHarnessProvider.shared
+            )]
         )
     }
 

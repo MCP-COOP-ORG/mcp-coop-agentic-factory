@@ -83,19 +83,35 @@ package extension AppStrings {
         }
 
         package static func searchPlaceholder(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.searchPlaceholderKey, default: DesignSystemKeys.searchPlaceholderDefault, manager: manager)
+            tr(
+                DesignSystemKeys.searchPlaceholderKey,
+                default: DesignSystemKeys.searchPlaceholderDefault,
+                manager: manager
+            )
         }
 
         package static func clearInputTooltip(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.clearInputTooltipKey, default: DesignSystemKeys.clearInputTooltipDefault, manager: manager)
+            tr(
+                DesignSystemKeys.clearInputTooltipKey,
+                default: DesignSystemKeys.clearInputTooltipDefault,
+                manager: manager
+            )
         }
 
         package static func demoBannerButton(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.demoBannerButtonKey, default: DesignSystemKeys.demoBannerButtonDefault, manager: manager)
+            tr(
+                DesignSystemKeys.demoBannerButtonKey,
+                default: DesignSystemKeys.demoBannerButtonDefault,
+                manager: manager
+            )
         }
 
         package static func demoEscalationButton(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.demoEscalationButtonKey, default: DesignSystemKeys.demoEscalationButtonDefault, manager: manager)
+            tr(
+                DesignSystemKeys.demoEscalationButtonKey,
+                default: DesignSystemKeys.demoEscalationButtonDefault,
+                manager: manager
+            )
         }
 
         package static func demoModalButton(manager: LanguageManager? = nil) -> String {
@@ -103,7 +119,11 @@ package extension AppStrings {
         }
 
         package static func demoPopoverButton(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.demoPopoverButtonKey, default: DesignSystemKeys.demoPopoverButtonDefault, manager: manager)
+            tr(
+                DesignSystemKeys.demoPopoverButtonKey,
+                default: DesignSystemKeys.demoPopoverButtonDefault,
+                manager: manager
+            )
         }
     }
 

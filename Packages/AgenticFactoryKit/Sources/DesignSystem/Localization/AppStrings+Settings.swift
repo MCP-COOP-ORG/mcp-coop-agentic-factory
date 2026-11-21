@@ -94,7 +94,11 @@ package extension AppStrings {
         }
 
         package static func generalSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.generalSubtitle, default: "Configure agent execution, queued message delivery, and permissions.", manager: manager)
+            AppStrings.tr(
+                Keys.generalSubtitle,
+                default: "Configure agent execution, queued message delivery, and permissions.",
+                manager: manager
+            )
         }
 
         package static func appearanceTitle(manager: LanguageManager? = nil) -> String {
@@ -102,7 +106,11 @@ package extension AppStrings {
         }
 
         package static func appearanceSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.appearanceSubtitle, default: "Configure the agent's visual theme and display preferences.", manager: manager)
+            AppStrings.tr(
+                Keys.appearanceSubtitle,
+                default: "Configure the agent's visual theme and display preferences.",
+                manager: manager
+            )
         }
 
         package static func themeLabel(manager: LanguageManager? = nil) -> String {
@@ -130,11 +138,19 @@ package extension AppStrings {
         }
 
         package static func autoCleanScratchTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("settings.conversations.autoCleanTitle", default: "Auto-clean empty scratch conversations", manager: manager)
+            AppStrings.tr(
+                "settings.conversations.autoCleanTitle",
+                default: "Auto-clean empty scratch conversations",
+                manager: manager
+            )
         }
 
         package static func conversationsSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationsSubtitle, default: "Configure standalone conversation defaults and history retention.", manager: manager)
+            AppStrings.tr(
+                Keys.conversationsSubtitle,
+                default: "Configure standalone conversation defaults and history retention.",
+                manager: manager
+            )
         }
 
         package static func engineeringSectionTitle(manager: LanguageManager? = nil) -> String {
@@ -166,7 +182,11 @@ package extension AppStrings {
         }
 
         package static func sandboxCardSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.sandboxCardSubtitle, default: "Hybrid command isolation across native macOS Seatbelt and hardware-isolated Linux Micro-VM with APFS Copy-on-Write shadow dry-runs.", manager: manager)
+            AppStrings.tr(
+                Keys.sandboxCardSubtitle,
+                default: "Hybrid command isolation across native macOS Seatbelt and hardware-isolated Linux Micro-VM with APFS Copy-on-Write shadow dry-runs.",
+                manager: manager
+            )
         }
 
         package static func sandboxRoutingLabel(manager: LanguageManager? = nil) -> String {
@@ -174,7 +194,11 @@ package extension AppStrings {
         }
 
         package static func modelsSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.modelsSubtitle, default: "Manage LLM providers, API keys, default model, and module recommendations.", manager: manager)
+            AppStrings.tr(
+                Keys.modelsSubtitle,
+                default: "Manage LLM providers, API keys, default model, and module recommendations.",
+                manager: manager
+            )
         }
 
         package static func modelsSectionAdd(manager: LanguageManager? = nil) -> String {
@@ -186,7 +210,11 @@ package extension AppStrings {
         }
 
         package static func modelsEmpty(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.modelsEmpty, default: "No models added yet. Add a model below to connect live chat.", manager: manager)
+            AppStrings.tr(
+                Keys.modelsEmpty,
+                default: "No models added yet. Add a model below to connect live chat.",
+                manager: manager
+            )
         }
 
         package static func modelsDefaultBadge(manager: LanguageManager? = nil) -> String {
@@ -238,7 +266,11 @@ package extension AppStrings {
         }
 
         package static func modelFieldProviderPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.modelFieldProviderPlaceholder, default: "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek or URL", manager: manager)
+            AppStrings.tr(
+                Keys.modelFieldProviderPlaceholder,
+                default: "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek or URL",
+                manager: manager
+            )
         }
 
         package static func modelFieldModelID(manager: LanguageManager? = nil) -> String {
@@ -246,7 +278,11 @@ package extension AppStrings {
         }
 
         package static func modelFieldModelIDPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.modelFieldModelIDPlaceholder, default: "e.g. anthropic/claude-sonnet-4.5 or gpt-4o", manager: manager)
+            AppStrings.tr(
+                Keys.modelFieldModelIDPlaceholder,
+                default: "e.g. anthropic/claude-sonnet-4.5 or gpt-4o",
+                manager: manager
+            )
         }
 
         package static func modelFieldTag(manager: LanguageManager? = nil) -> String {
@@ -294,7 +330,11 @@ package extension AppStrings {
         }
 
         package static func connectorFieldEndpointPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorFieldEndpointPlaceholder, default: "npx or https://mcp.example.com/mcp", manager: manager)
+            AppStrings.tr(
+                Keys.connectorFieldEndpointPlaceholder,
+                default: "npx or https://mcp.example.com/mcp",
+                manager: manager
+            )
         }
 
         package static func connectorFieldArgs(manager: LanguageManager? = nil) -> String {
@@ -302,7 +342,11 @@ package extension AppStrings {
         }
 
         package static func connectorFieldArgsPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorFieldArgsPlaceholder, default: "-y @modelcontextprotocol/server-github", manager: manager)
+            AppStrings.tr(
+                Keys.connectorFieldArgsPlaceholder,
+                default: "-y @modelcontextprotocol/server-github",
+                manager: manager
+            )
         }
 
         package static func connectorFieldEnvKeys(manager: LanguageManager? = nil) -> String {
@@ -310,15 +354,27 @@ package extension AppStrings {
         }
 
         package static func connectorFieldEnvKeysPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorFieldEnvKeysPlaceholder, default: "GITHUB_PERSONAL_ACCESS_TOKEN", manager: manager)
+            AppStrings.tr(
+                Keys.connectorFieldEnvKeysPlaceholder,
+                default: "GITHUB_PERSONAL_ACCESS_TOKEN",
+                manager: manager
+            )
         }
 
         package static func connectorFieldSecretValue(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorFieldSecretValue, default: "Secret / API Token (Saved in Keychain)", manager: manager)
+            AppStrings.tr(
+                Keys.connectorFieldSecretValue,
+                default: "Secret / API Token (Saved in Keychain)",
+                manager: manager
+            )
         }
 
         package static func connectorFieldSecretPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorFieldSecretPlaceholder, default: "Stored securely in macOS Keychain (never written to disk)", manager: manager)
+            AppStrings.tr(
+                Keys.connectorFieldSecretPlaceholder,
+                default: "Stored securely in macOS Keychain (never written to disk)",
+                manager: manager
+            )
         }
 
         package static func cancelButton(manager: LanguageManager? = nil) -> String {
@@ -338,7 +394,11 @@ package extension AppStrings {
         }
 
         package static func projectSettingsTrustSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectSettingsTrustSubtitle, default: "Allow project tool execution without extra confirmation prompts.", manager: manager)
+            AppStrings.tr(
+                Keys.projectSettingsTrustSubtitle,
+                default: "Allow project tool execution without extra confirmation prompts.",
+                manager: manager
+            )
         }
 
         package static func projectSettingsNetworkSectionTitle(manager: LanguageManager? = nil) -> String {
@@ -346,7 +406,11 @@ package extension AppStrings {
         }
 
         package static func projectSettingsNetworkSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectSettingsNetworkSubtitle, default: "Domains whitelisted for outbound requests in this project sandbox.", manager: manager)
+            AppStrings.tr(
+                Keys.projectSettingsNetworkSubtitle,
+                default: "Domains whitelisted for outbound requests in this project sandbox.",
+                manager: manager
+            )
         }
 
         package static func projectSettingsDomainPlaceholder(manager: LanguageManager? = nil) -> String {

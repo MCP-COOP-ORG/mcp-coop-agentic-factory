@@ -3,12 +3,12 @@
 // BOUNDARIES: Внутренний адаптер транспорта SDK MCP; запрещено экспортировать типы MCP наружу модуля.
 // CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
+internal import Logging
+internal import MCP
 import Darwin
 import Domain
 import EngineSandbox
 import Foundation
-internal import Logging
-internal import MCP
 import System
 
 private enum MCPSandboxStdioTransportTokens: Sendable {

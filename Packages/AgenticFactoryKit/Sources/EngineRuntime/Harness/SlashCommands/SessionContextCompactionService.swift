@@ -50,7 +50,7 @@ package final class SessionContextCompactionService: SessionContextCompacting, S
             focusInstruction: request.focusInstruction
         )
 
-        var lastEncounteredError: (any Error)?
+        var lastEncounteredError: any Error?
         var generatedSummary: String?
 
         for (index, model) in request.candidateModels.enumerated() {

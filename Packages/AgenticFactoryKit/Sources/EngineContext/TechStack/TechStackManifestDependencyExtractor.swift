@@ -113,8 +113,9 @@ package enum TechStackManifestDependencyExtractor: Sendable {
     }
 
     private static func extractRepoDisplayName(from location: String, fallbackIdentity: String) -> String {
-        guard let lastComponent = location.split(separator: ManifestDependencyTokens.urlPathSeparator).last.map(String.init),
-              !lastComponent.isEmpty else {
+        guard let lastComponent = location.split(separator: ManifestDependencyTokens.urlPathSeparator).last
+            .map(String.init),
+            !lastComponent.isEmpty else {
             return fallbackIdentity
         }
         if lastComponent.lowercased().hasSuffix(TechStackTokens.gitSuffix) {

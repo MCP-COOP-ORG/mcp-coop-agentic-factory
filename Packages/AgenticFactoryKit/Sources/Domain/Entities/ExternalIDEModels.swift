@@ -18,32 +18,37 @@ package enum KnownExternalIDE: String, CaseIterable, Identifiable, Sendable, Equ
     case zed = "dev.zed.Zed"
     case antigravity = "com.google.antigravity"
 
-    package var id: String { rawValue }
-    package var bundleIdentifier: String { rawValue }
+    package var id: String {
+        rawValue
+    }
+
+    package var bundleIdentifier: String {
+        rawValue
+    }
 
     package var displayName: String {
         switch self {
         case .xcode:
-            return "Xcode"
+            "Xcode"
         case .cursor:
-            return "Cursor"
+            "Cursor"
         case .vsCode:
-            return "VS Code"
+            "VS Code"
         case .windsurf:
-            return "Windsurf"
+            "Windsurf"
         case .zed:
-            return "Zed"
+            "Zed"
         case .antigravity:
-            return "Antigravity"
+            "Antigravity"
         }
     }
 
     private var applicationBundleBaseName: String {
         switch self {
         case .vsCode:
-            return Self.visualStudioCodeBundleName
+            Self.visualStudioCodeBundleName
         case .xcode, .cursor, .windsurf, .zed, .antigravity:
-            return displayName
+            displayName
         }
     }
 
@@ -56,7 +61,10 @@ package enum KnownExternalIDE: String, CaseIterable, Identifiable, Sendable, Equ
 
 /// Неизменяемая запись выбранной внешней среды разработки.
 package struct ExternalIDESelection: Identifiable, Sendable, Equatable, Hashable, Codable {
-    package var id: String { applicationPath }
+    package var id: String {
+        applicationPath
+    }
+
     package let bundleIdentifier: String?
     package let applicationPath: String
     package let displayName: String

@@ -121,10 +121,20 @@ package extension SandboxTokens {
         ]
         package static let allowedDevPseudoPaths: Set<String> = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/fd"]
         package static let dangerousEnvPrefixes: [String] = ["DYLD_", "LD_", "GIT_SSH_COMMAND", "PATH="]
-        package static let findForbiddenFlags: Set<String> = ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls"]
+        package static let findForbiddenFlags: Set<String> = [
+            "-delete",
+            "-exec",
+            "-execdir",
+            "-ok",
+            "-okdir",
+            "-fprint",
+            "-fprintf",
+            "-fls"
+        ]
         package static let gitSafeSubcommands: Set<String> = ["status", "diff", "log", "show"]
         package static let gitBranchMutatingFlags: Set<String> = [
-            "-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-u", "--set-upstream-to", "-f", "--force"
+            "-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-u", "--set-upstream-to", "-f",
+            "--force"
         ]
         package static let dangerousRootTargets: Set<String> = [
             "/", "/*", ".", "./", "..", "*", "./*", "~", "$HOME", "${HOME}", "$PWD", "${PWD}"
@@ -136,8 +146,8 @@ package extension SandboxTokens {
         package static let queueLabel = "com.mcp-coop.agentic-factory.egress-proxy"
         package static let headerTerminator = Data([0x0D, 0x0A, 0x0D, 0x0A])
         package static let crlf = "\r\n"
-        package static let maxHeaderBytes: Int = 65_536
-        package static let relayChunkBytes: Int = 65_536
+        package static let maxHeaderBytes: Int = 65536
+        package static let relayChunkBytes: Int = 65536
         package static let authTokenEntropyBytes: Int = 32
         package static let authTokenHexLength: Int = 32
         package static let connectMethod = "CONNECT"
@@ -150,17 +160,22 @@ package extension SandboxTokens {
         package static let basicPrefixLower = "basic "
         package static let wildcardDomainPrefix = "*."
         package static let response200Established = Data("HTTP/1.1 200 Connection Established\r\n\r\n".utf8)
-        package static let response400BadRequest = Data("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8)
-        package static let response403Forbidden = Data("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8)
+        package static let response400BadRequest = Data("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+            .utf8)
+        package static let response403Forbidden = Data("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+            .utf8)
         package static let response407AuthRequired = Data(
-            "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"MCP Coop Sandbox Proxy\"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8
+            "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"MCP Coop Sandbox Proxy\"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+                .utf8
         )
-        package static let response502BadGateway = Data("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8)
+        package static let response502BadGateway = Data("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+            .utf8)
     }
 
     // MARK: - Инспектор текстовых файлов и парсер Git Unified Diff
 
-    /// Результат безопасной проверки и построчного чтения файла рабочей области (`<= 1 MB`, детекция бинарности по `NUL`-байту).
+    /// Результат безопасной проверки и построчного чтения файла рабочей области (`<= 1 MB`, детекция бинарности по
+    /// `NUL`-байту).
     struct TextFileInspectionResult: Sendable, Equatable {
         package let lines: [String]
         package let isBinary: Bool
@@ -245,7 +260,7 @@ package extension SandboxTokens {
             if oldSpec.first == gitUnifiedOldRangePrefix,
                let (start, count) = parseUnifiedRangeSpec(oldSpec.dropFirst()),
                count > 0 {
-                for lineNum in start..<(start + count) {
+                for lineNum in start ..< (start + count) {
                     removedOld.insert(lineNum)
                 }
             }
@@ -253,7 +268,7 @@ package extension SandboxTokens {
             if newSpec.first == gitUnifiedNewRangePrefix,
                let (start, count) = parseUnifiedRangeSpec(newSpec.dropFirst()),
                count > 0 {
-                for lineNum in start..<(start + count) {
+                for lineNum in start ..< (start + count) {
                     insertedNew.insert(lineNum)
                 }
             }

@@ -109,8 +109,8 @@ private actor MockMCPSessionPool: MCPSessionPooling {
 
 @Suite("MCP Schema, Progressive Disclosure & Session Pool")
 struct MCPSchemaAndSessionPoolTests {
-    @Test("Preset catalog resolves case-insensitively and substitutes working directory")
-    func presetCatalogDescriptors() throws {
+    @Test
+    func `Preset catalog resolves case-insensitively and substitutes working directory`() throws {
         #expect(MCPConnectorPresetCatalog.allPresets.count == 11)
         let fsPreset = try #require(MCPConnectorPresetCatalog.preset(id: "FILESYSTEM"))
         let localDesc = MCPConnectorPresetCatalog.makeDescriptor(
@@ -137,8 +137,8 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(globalDesc.id != localDesc.id)
     }
 
-    @Test("Schema adapter namespaces tool names, classifies AAIF hints, and parses JSON schema")
-    func schemaAdapterConversionAndHints() {
+    @Test
+    func `Schema adapter namespaces tool names, classifies AAIF hints, and parses JSON schema`() {
         let adapter = MCPToolSchemaAdapter()
         let namespaced = MCPToolSchemaAdapter.namespacedToolName(serverID: "github", toolName: "get__issue")
         let parsed = MCPToolSchemaAdapter.parseNamespacedToolName(namespaced)
@@ -148,7 +148,8 @@ struct MCPSchemaAndSessionPoolTests {
 
         #expect(MCPToolSchemaAdapter.classifySafetyProfile(readOnlyHint: true, destructiveHint: false) == .readOnlySafe)
         #expect(MCPToolSchemaAdapter.classifySafetyProfile(readOnlyHint: true, destructiveHint: true) == .destructive)
-        #expect(MCPToolSchemaAdapter.classifySafetyProfile(readOnlyHint: false, destructiveHint: false) == .writeMutating)
+        #expect(MCPToolSchemaAdapter
+            .classifySafetyProfile(readOnlyHint: false, destructiveHint: false) == .writeMutating)
 
         let schemaJSON = """
         {"type":"object","properties":{"repo":{"type":"string","description":"Repository slug"},"state":{"type":"string","enum":["open","closed"]}},"required":["repo"]}
@@ -169,8 +170,8 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(converted.properties.first(where: { $0.name == "state" })?.enumValues == ["open", "closed"])
     }
 
-    @Test("Progressive disclosure enforces cognitive node gates and Eager vs Lazy threshold")
-    func progressiveDisclosureModesAndCognitiveRouting() {
+    @Test
+    func `Progressive disclosure enforces cognitive node gates and Eager vs Lazy threshold`() {
         let compiler = MCPProgressiveDisclosureCompiler(eagerToolsLimit: 2)
         let readTool = MCPDiscoveredToolDescriptor(
             serverID: "srv",
@@ -230,7 +231,10 @@ struct MCPSchemaAndSessionPoolTests {
             isExecutionModuleActive: true
         )
         #expect(executionLazy.isLazyMode)
-        #expect(executionLazy.tools.map(\.name) == [MCPDomainTokens.lazyBridgeToolName, MCPDomainTokens.searchToolsName])
+        #expect(executionLazy.tools.map(\.name) == [
+            MCPDomainTokens.lazyBridgeToolName,
+            MCPDomainTokens.searchToolsName
+        ])
         #expect(executionLazy.availableToolsXML?.contains("&lt;safe&gt; &amp; fast") == true)
 
         let searchJSON = compiler.executeSearchMCPToolsJSON(query: "search", serverID: "srv", in: [snapshot])
@@ -238,8 +242,8 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(!searchJSON.contains("mutate_data"))
     }
 
-    @Test("Keychain OAuth token storage saves, loads, and clears token records")
-    func keychainOAuthStorageLifecycle() {
+    @Test
+    func `Keychain OAuth token storage saves, loads, and clears token records`() {
         let keychain = MockMCPKeychainStore()
         let storage = MCPKeychainTokenStorage(serverID: "linear", keychain: keychain)
         #expect(!storage.hasStoredToken)
@@ -259,10 +263,15 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(storage.loadTokenRecord() == nil)
     }
 
-    @Test("Session pool validates server preconditions and ResourceAttachmentService quarantines payloads")
-    func sessionPoolBoundariesAndResourceQuarantine() async throws {
+    @Test
+    func `Session pool validates server preconditions and ResourceAttachmentService quarantines payloads`(
+    ) async throws {
         let keychain = MockMCPKeychainStore()
-        let pool = MCPSessionPool(keychain: keychain, handshakeTimeoutMilliseconds: 200, toolCallTimeoutMilliseconds: 200)
+        let pool = MCPSessionPool(
+            keychain: keychain,
+            handshakeTimeoutMilliseconds: 200,
+            toolCallTimeoutMilliseconds: 200
+        )
 
         let missingSecretServer = HarnessEntityDescriptor(
             id: "gh-1",
@@ -281,11 +290,17 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(noAuthoritySnap.status.isFailed)
 
         await #expect(throws: MCPSessionPoolError.serverNotConnected(serverID: "gh-1")) {
-            _ = try await pool.callTool(serverID: "gh-1", toolName: "ping", argumentsJSON: "{}", workspaceAuthority: nil)
+            _ = try await pool.callTool(
+                serverID: "gh-1",
+                toolName: "ping",
+                argumentsJSON: "{}",
+                workspaceAuthority: nil
+            )
         }
 
         #expect(MCPResourceAttachmentService.parseMCPURI("mcp://github/repos/readme.md")?.serverID == "github")
-        #expect(MCPResourceAttachmentService.parseMCPURI("mcp://github/repos/readme.md")?.resourceURI == "repos/readme.md")
+        #expect(MCPResourceAttachmentService.parseMCPURI("mcp://github/repos/readme.md")?
+            .resourceURI == "repos/readme.md")
         #expect(MCPResourceAttachmentService.parseMCPURI("https://example.com/a") == nil)
 
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-art-\(UUID().uuidString)")
@@ -313,8 +328,8 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(saved.byteCount == 6)
     }
 
-    @Test("MCPToolCallExecutor enforces SubagentMCPAccessPolicy and [THK] cognitive gate")
-    func mcpToolCallExecutorPolicies() async {
+    @Test
+    func `MCPToolCallExecutor enforces SubagentMCPAccessPolicy and [THK] cognitive gate`() async {
         let readTool = MCPDiscoveredToolDescriptor(
             serverID: "db",
             serverTitle: "Postgres",

@@ -15,14 +15,16 @@ package enum WorkbenchLeadingSidebarTab: String, CaseIterable, Identifiable, Sen
     case projects
     case conversations
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var systemImage: String {
         switch self {
         case .conversations:
-            return Tokens.conversationsSymbol
+            Tokens.conversationsSymbol
         case .projects:
-            return Tokens.projectsSymbol
+            Tokens.projectsSymbol
         }
     }
 
@@ -54,16 +56,18 @@ package enum WorkbenchTrailingSidebarTab: String, CaseIterable, Identifiable, Se
     case changes
     case artifacts
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var systemImage: String {
         switch self {
         case .logs:
-            return Tokens.logsSymbol
+            Tokens.logsSymbol
         case .changes:
-            return Tokens.changesSymbol
+            Tokens.changesSymbol
         case .artifacts:
-            return Tokens.artifactsSymbol
+            Tokens.artifactsSymbol
         }
     }
 
@@ -99,20 +103,22 @@ package enum WorkbenchCenterMainTab: String, CaseIterable, Identifiable, Sendabl
     case context
     case telemetry
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var systemImage: String {
         switch self {
         case .chat:
-            return Tokens.chatSymbol
+            Tokens.chatSymbol
         case .pipeline:
-            return Tokens.pipelineSymbol
+            Tokens.pipelineSymbol
         case .harness:
-            return Tokens.harnessSymbol
+            Tokens.harnessSymbol
         case .context:
-            return Tokens.contextSymbol
+            Tokens.contextSymbol
         case .telemetry:
-            return Tokens.telemetrySymbol
+            Tokens.telemetrySymbol
         }
     }
 
@@ -143,14 +149,16 @@ package enum WorkbenchCenterBottomTab: String, CaseIterable, Identifiable, Senda
     case terminal
     case prompt
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     package var systemImage: String {
         switch self {
         case .prompt:
-            return Tokens.promptSymbol
+            Tokens.promptSymbol
         case .terminal:
-            return Tokens.terminalSymbol
+            Tokens.terminalSymbol
         }
     }
 

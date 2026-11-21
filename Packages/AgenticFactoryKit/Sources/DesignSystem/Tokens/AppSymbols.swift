@@ -6,7 +6,7 @@
 package import Foundation
 
 /// Централизованный каталог имён SF Symbols дизайн-системы и фич-модулей.
-nonisolated package enum AppSymbols {
+package nonisolated enum AppSymbols {
     // Навигация, поиск и общие действия
     package static let search = "magnifyingglass"
     package static let clearText = "xmark.circle.fill"
@@ -58,7 +58,7 @@ nonisolated package enum AppSymbols {
 }
 
 /// Системные параметры `UserDefaults` для отзывчивости нативных подсказок macOS.
-nonisolated package enum AppSystemDefaults {
+package nonisolated enum AppSystemDefaults {
     package static let initialToolTipDelayKey = "NSInitialToolTipDelay"
     package static let initialToolTipDelayMilliseconds = 120
 

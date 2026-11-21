@@ -3,14 +3,14 @@
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой ввод-вывод.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
+import Domain
 import Foundation
 import Testing
-import Domain
 
 @Suite("ConversationContentParser Markdown & Tool Steps")
 struct ConversationContentParserTests {
-    @Test("Парсит закрытые markdown-блоки и подсвечиваемые блоки кода")
-    func parsesClosedMarkdownBlocks() {
+    @Test
+    func `Парсит закрытые markdown-блоки и подсвечиваемые блоки кода`() {
         let input = """
         Here is the planned solution:
         ```swift
@@ -44,8 +44,8 @@ struct ConversationContentParserTests {
         }
     }
 
-    @Test("Парсит незакрытый блок кода во время стриминга ответа LLM")
-    func parsesUnclosedStreamingCodeBlock() {
+    @Test
+    func `Парсит незакрытый блок кода во время стриминга ответа LLM`() {
         let streamingInput = "```bash\necho 'running build...'"
         let blocks = ConversationContentParser.parseMarkdownBlocks(from: streamingInput)
         #expect(blocks.count == 1)
@@ -57,8 +57,8 @@ struct ConversationContentParserTests {
         }
     }
 
-    @Test("Извлекает легаси инлайн-шаги инструментов и очищает текст ответа")
-    func extractsLegacyToolSteps() {
+    @Test
+    func `Извлекает легаси инлайн-шаги инструментов и очищает текст ответа`() {
         let raw = """
         Thinking finished.
         ▸ [TOOL] read_file(Sources/App/main.swift)
@@ -73,8 +73,8 @@ struct ConversationContentParserTests {
         #expect(steps[0].filePath == "Sources/App/main.swift")
     }
 
-    @Test("Детерминированно считает дифф строк между версиями текста")
-    func computesLineDiffStat() {
+    @Test
+    func `Детерминированно считает дифф строк между версиями текста`() {
         let identical = ConversationContentParser.computeLineDiffStat(oldText: "ABC\nDEF", newText: "ABC\nDEF")
         #expect(identical.addedLines == 0)
         #expect(identical.deletedLines == 0)
@@ -87,8 +87,8 @@ struct ConversationContentParserTests {
 
 @Suite("ComposerTriggerScanner & Boundary Parsing")
 struct ComposerTriggerScannerTests {
-    @Test("Обнаруживает активный триггер слэш-команды в начале строки и после пробела")
-    func detectsSlashTriggerAtBoundary() {
+    @Test
+    func `Обнаруживает активный триггер слэш-команды в начале строки и после пробела`() {
         let text1 = "/pla"
         let match1 = ComposerTriggerScanner.activeMatch(
             in: text1,
@@ -110,8 +110,8 @@ struct ComposerTriggerScannerTests {
         #expect(match2?.query == "comp")
     }
 
-    @Test("Игнорирует триггеры внутри обратных кавычек (кода)")
-    func ignoresTriggersInsideBackticks() {
+    @Test
+    func `Игнорирует триггеры внутри обратных кавычек (кода)`() {
         let text = "Use `/plan` in prompt"
         let match = ComposerTriggerScanner.activeMatch(
             in: text,
@@ -122,8 +122,8 @@ struct ComposerTriggerScannerTests {
         #expect(match == nil)
     }
 
-    @Test("Игнорирует триггеры внутри слов без разделителя границы")
-    func ignoresTriggersEmbeddedInWords() {
+    @Test
+    func `Игнорирует триггеры внутри слов без разделителя границы`() {
         let text = "https://example.com/api"
         let match = ComposerTriggerScanner.activeMatch(
             in: text,
@@ -134,8 +134,8 @@ struct ComposerTriggerScannerTests {
         #expect(match == nil)
     }
 
-    @Test("Извлекает все самостоятельные токены триггеров из предложения")
-    func extractsStandaloneTokens() {
+    @Test
+    func `Извлекает все самостоятельные токены триггеров из предложения`() {
         let text = "Look at @Sources/App and @README.md for details, ignore `@ignored`."
         let matches = ComposerTriggerScanner.extractStandaloneTokens(
             in: text,
@@ -150,19 +150,19 @@ struct ComposerTriggerScannerTests {
 
 @Suite("SlashCommandDescriptor & SlashCommandTokens")
 struct SlashCommandDescriptorTests {
-    @Test("Нормализует произвольные названия команд в валидный kebab-case slug", arguments: [
+    @Test(arguments: [
         ("Grill Me!", "grill-me"),
         ("Plan 2026", "plan-2026"),
         ("compact_now", "compact-now"),
         ("LEARN", "learn"),
         ("---", "learned-item")
     ])
-    func sanitizesSlugsCorrectly(input: String, expected: String) {
+    func `Нормализует произвольные названия команд в валидный kebab-case slug`(input: String, expected: String) {
         #expect(SlashCommandTokens.sanitizeSlug(input) == expected)
     }
 
-    @Test("Формирует открывающий тег директивы с атрибутами")
-    func makesDirectiveOpenTag() {
+    @Test
+    func `Формирует открывающий тег директивы с атрибутами`() {
         let tag = SlashCommandTokens.makeDirectiveOpenTag(
             slug: "plan",
             sourceAttribute: SlashCommandTokens.directiveSourceSystem,
@@ -173,8 +173,8 @@ struct SlashCommandDescriptorTests {
         #expect(tag.contains("read_only=\"true\""))
     }
 
-    @Test("Содержит все 5 встроенных видов слэш-команд")
-    func builtInSlashCommandKinds() {
+    @Test
+    func `Содержит все 5 встроенных видов слэш-команд`() {
         let allKinds = BuiltInSlashCommandKind.allCases
         #expect(allKinds.count == 5)
         #expect(allKinds.contains(.plan))
@@ -187,8 +187,8 @@ struct SlashCommandDescriptorTests {
 
 @Suite("AtMentionDomainModels & Ranked Search")
 struct AtMentionDomainModelsTests {
-    @Test("Проверяет валидность символов поискового запроса автодополнения @")
-    func autocompleteCharacterValidation() {
+    @Test
+    func `Проверяет валидность символов поискового запроса автодополнения @`() {
         #expect(AtMentionTokens.isValidAutocompleteQueryCharacter("a"))
         #expect(AtMentionTokens.isValidAutocompleteQueryCharacter("1"))
         #expect(AtMentionTokens.isValidAutocompleteQueryCharacter("/"))
@@ -198,8 +198,8 @@ struct AtMentionDomainModelsTests {
         #expect(!AtMentionTokens.isValidAutocompleteQueryCharacter("@"))
     }
 
-    @Test("Ранжирует кандидатов в AtMentionCatalogSnapshot по весам и точности совпадения")
-    func rankedSearchInCatalogSnapshot() {
+    @Test
+    func `Ранжирует кандидатов в AtMentionCatalogSnapshot по весам и точности совпадения`() {
         let candidateExact = AtMentionCandidateDescriptor(
             id: "1",
             category: .filesAndFolders,
@@ -239,18 +239,18 @@ struct AtMentionDomainModelsTests {
 
 @Suite("MCPDomainTokens Sanitization & Namespacing")
 struct MCPDomainTokensTests {
-    @Test("Нормализует имя сервера в безопасный слаг неймспейса", arguments: [
+    @Test(arguments: [
         ("PostgreSQL (Production)", "postgresql_production"),
         ("Filesystem - Local", "filesystem_local"),
         ("my-cool-server", "my_cool_server"),
         ("   ", "server")
     ])
-    func sanitizesServerSlugs(raw: String, expected: String) {
+    func `Нормализует имя сервера в безопасный слаг неймспейса`(raw: String, expected: String) {
         #expect(MCPDomainTokens.sanitizeServerSlug(raw) == expected)
     }
 
-    @Test("Формирует каноническое неймспейсированное имя инструмента")
-    func makesNamespacedToolNames() {
+    @Test
+    func `Формирует каноническое неймспейсированное имя инструмента`() {
         let toolName = MCPDomainTokens.makeNamespacedToolName(
             serverSlug: "SQLite DB",
             toolName: "execute_query"

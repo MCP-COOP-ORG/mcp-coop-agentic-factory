@@ -7,7 +7,8 @@ package import Domain
 package import Foundation
 
 package extension OrchestrationStore {
-    /// Снимок 3-зонной обсерватории телеметрии без внешнего каталога моделей (использует только модели из записей шагов).
+    /// Снимок 3-зонной обсерватории телеметрии без внешнего каталога моделей (использует только модели из записей
+    /// шагов).
     var telemetryObservatory: TelemetryObservatorySnapshot {
         telemetryObservatory(models: [])
     }

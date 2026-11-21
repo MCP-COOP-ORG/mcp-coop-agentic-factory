@@ -5,9 +5,9 @@
 
 import CommonFoundation
 import Domain
+@testable import EngineRuntime
 import Foundation
 import Testing
-@testable import EngineRuntime
 
 @Suite("LLM Wire Codecs, Prompt Cache Policy & HTTP Error Mapper")
 struct LLMToolAndDecisionsWireCodecsTests {
@@ -37,9 +37,9 @@ struct LLMToolAndDecisionsWireCodecsTests {
         requiredParameters: ["path"]
     )
 
-    @Test("Prompt cache wire policy produces deterministic SHA-256 keys and canonical tool signatures")
-    func promptCachePolicyDeterminism() {
-        let sessionID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+    @Test
+    func `Prompt cache wire policy produces deterministic SHA-256 keys and canonical tool signatures`() throws {
+        let sessionID = try #require(UUID(uuidString: "11111111-2222-3333-4444-555555555555"))
         let keyMainThk = LLMPromptCacheWirePolicy.makePromptCacheKey(
             sessionID: sessionID,
             actorTag: .mainAgent,
@@ -85,8 +85,8 @@ struct LLMToolAndDecisionsWireCodecsTests {
         #expect(!LLMPromptCacheWirePolicy.shouldInjectOpenRouterCacheControl(for: openRouterDeepSeek))
     }
 
-    @Test("OpenAI wire codec injects prompt_cache_key, sorts tools, and preserves Gemini thought_signature")
-    func openAIRequestEncodingAndStreamAccumulation() throws {
+    @Test
+    func `OpenAI wire codec injects prompt_cache_key, sorts tools, and preserves Gemini thought_signature`() throws {
         let geminiModel = LLMModelDescriptor(
             title: "Gemini Pro",
             provider: "OpenRouter",
@@ -208,8 +208,8 @@ struct LLMToolAndDecisionsWireCodecsTests {
         )
     }
 
-    @Test("Anthropic wire codec injects 3-contour cache_control breakpoints and accumulates input_json_delta")
-    func anthropicRequestEncodingAndStreamAccumulation() throws {
+    @Test
+    func `Anthropic wire codec injects 3-contour cache_control breakpoints and accumulates input_json_delta`() throws {
         let claudeModel = LLMModelDescriptor(
             title: "Claude Sonnet",
             provider: "Anthropic",
@@ -260,7 +260,11 @@ struct LLMToolAndDecisionsWireCodecsTests {
         let stopBlockEvents = accumulator.consume(json: ["type": "content_block_stop", "index": 1])
         #expect(
             stopBlockEvents == [
-                .toolCall(AgentToolCall(id: "toolu_7", toolName: "a_read_file", argumentsJSON: "{\"path\":\"Main.swift\"}"))
+                .toolCall(AgentToolCall(
+                    id: "toolu_7",
+                    toolName: "a_read_file",
+                    argumentsJSON: "{\"path\":\"Main.swift\"}"
+                ))
             ]
         )
 
@@ -284,8 +288,8 @@ struct LLMToolAndDecisionsWireCodecsTests {
         )
     }
 
-    @Test("Decisions wire request and response codecs handle both dialects and enforce 0 output tokens")
-    func decisionsWireRequestAndResponseCodecs() throws {
+    @Test
+    func `Decisions wire request and response codecs handle both dialects and enforce 0 output tokens`() throws {
         #expect(DecisionsWireCodec.isValidQuestionKey("safety_verdict-1"))
         #expect(!DecisionsWireCodec.isValidQuestionKey(""))
         #expect(!DecisionsWireCodec.isValidQuestionKey("invalid space"))
@@ -367,9 +371,9 @@ struct LLMToolAndDecisionsWireCodecsTests {
         }
     }
 
-    @Test("LLMHTTPErrorMapper and SSE line validator classify provider errors and Retry-After headers")
-    func httpErrorMapperAndSSEValidation() throws {
-        let url = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
+    @Test
+    func `LLMHTTPErrorMapper and SSE line validator classify provider errors and Retry-After headers`() throws {
+        let url = try #require(URL(string: "https://openrouter.ai/api/v1/chat/completions"))
         let rateLimitHTTP = try #require(
             HTTPURLResponse(
                 url: url,

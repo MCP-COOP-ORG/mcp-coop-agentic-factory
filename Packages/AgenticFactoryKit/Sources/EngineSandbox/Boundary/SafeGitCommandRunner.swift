@@ -3,17 +3,17 @@
 // BOUNDARIES: Запрещены shell-интерполяция команд, чтение пользовательских git-конфигов хоста при сканировании и UI-зависимости.
 // CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
 
+package import Foundation
 import CommonFoundation
 import Darwin
-package import Foundation
 
 /// Типизированные константы кодов завершения и таймаутов стерильного раннера `/usr/bin/git`.
 package enum SafeGitCommandTokens: Sendable {
     package static let successExitCode: Int32 = 0
     package static let failedLaunchExitCode: Int32 = -1
     package static let timedOutExitCode: Int32 = -2
-    package static let defaultTimeoutMilliseconds: Int = 15_000
-    package static let pushTimeoutMilliseconds: Int = 60_000
+    package static let defaultTimeoutMilliseconds: Int = 15000
+    package static let pushTimeoutMilliseconds: Int = 60000
     package static let minimumTimeoutMilliseconds: Int = 50
     package static let terminationGraceMilliseconds: Int = 50
     package static let pipeReaderQueueLabel = "com.mcp-coop.agentic-factory.safe-git-pipe"
@@ -26,8 +26,10 @@ package enum SafeGitCommandTokens: Sendable {
 }
 
 /// Единый безопасный исполнитель команд `/usr/bin/git` без shell-интерполяции.
-/// Запускает `git` напрямую через `Process` со стерильным словарём окружения (`GIT_TERMINAL_PROMPT=0`, `GIT_CONFIG_NOSYSTEM=1`),
-/// отключением внешних диффов, пейджеров, фонового `fsmonitor`, индексных блокировок и защитой от зависаний по таймауту.
+/// Запускает `git` напрямую через `Process` со стерильным словарём окружения (`GIT_TERMINAL_PROMPT=0`,
+/// `GIT_CONFIG_NOSYSTEM=1`),
+/// отключением внешних диффов, пейджеров, фонового `fsmonitor`, индексных блокировок и защитой от зависаний по
+/// таймауту.
 package struct SafeGitCommandRunner: Sendable {
     /// Детерминированный результат выполнения подкоманды `/usr/bin/git`.
     package struct CommandOutput: Sendable, Equatable {
@@ -72,13 +74,15 @@ package struct SafeGitCommandRunner: Sendable {
         )
     }
 
-    /// Проверяет, содержит ли директория маркер Git-репозитория или связанного `git worktree` (`.git` как папка или файл `gitdir:`).
+    /// Проверяет, содержит ли директория маркер Git-репозитория или связанного `git worktree` (`.git` как папка или
+    /// файл `gitdir:`).
     package func isGitRepository(at directoryURL: URL) -> Bool {
         let gitEntryURL = directoryURL.appendingPathComponent(SandboxTokens.gitDirectoryName)
         return FileManager.default.fileExists(atPath: gitEntryURL.path)
     }
 
-    /// Определяет имя текущей активной ветки Git-репозитория с резервным чтением `symbolic-ref` и фоллбэком на `main` для `detached HEAD`.
+    /// Определяет имя текущей активной ветки Git-репозитория с резервным чтением `symbolic-ref` и фоллбэком на `main`
+    /// для `detached HEAD`.
     package func detectCurrentBranch(in directoryURL: URL) -> String? {
         guard isGitRepository(at: directoryURL) else {
             return nil
@@ -228,7 +232,8 @@ package struct SafeGitCommandRunner: Sendable {
         )
     }
 
-    /// Выполняет подкоманду `/usr/bin/git` в целевой директории `repositoryDirectoryURL` со стерильным окружением и таймаутом.
+    /// Выполняет подкоманду `/usr/bin/git` в целевой директории `repositoryDirectoryURL` со стерильным окружением и
+    /// таймаутом.
     package func runGit(
         subcommandArguments: [String],
         in repositoryDirectoryURL: URL,
@@ -273,14 +278,13 @@ package struct SafeGitCommandRunner: Sendable {
         )
         let hasUpstream = upstreamCheck.isSuccess && !upstreamCheck.stdoutUTF8.isEmpty
 
-        let pushSubcommandArguments: [String]
-        if hasUpstream {
-            pushSubcommandArguments = [
+        let pushSubcommandArguments: [String] = if hasUpstream {
+            [
                 SandboxTokens.gitSubcommandPush,
                 SandboxTokens.gitFlagPorcelain
             ]
         } else {
-            pushSubcommandArguments = [
+            [
                 SandboxTokens.gitSubcommandPush,
                 SandboxTokens.gitFlagPorcelain,
                 SandboxTokens.gitFlagSetUpstream,

@@ -28,7 +28,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message &&
-        lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
     package var body: some View {
@@ -88,7 +88,8 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
     private func codeBlockCard(blockID: Int, language: String?, code: String) -> some View {
         VStack(alignment: .leading, spacing: .zero) {
             HStack(spacing: DSSpacing.xs) {
-                Text(verbatim: language?.trimmedNonEmpty ?? AppStrings.Chat.defaultCodeLanguage(manager: languageManager))
+                Text(verbatim: language?.trimmedNonEmpty ?? AppStrings.Chat
+                    .defaultCodeLanguage(manager: languageManager))
                     .font(DSTypography.monoMicro)
                     .foregroundStyle(theme.textMuted)
                 Spacer(minLength: 0)

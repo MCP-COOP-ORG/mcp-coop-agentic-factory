@@ -3,27 +3,28 @@
 // BOUNDARIES: Запрещены реальный sleep внутри координатора, сетевые вызовы и зависимость от UI/MainActor.
 // CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
+import CommonFoundation
 import Foundation
 
 /// Типизированный каталог констант защиты квот, пейсинга и экономной компакции в режиме `Rate-Limit Mode`.
 package enum LLMRateLimitTokens: Sendable {
     package static let slidingWindowSeconds = 60
     package static let defaultSafeRequestsPerMinute = 12
-    package static let defaultSafeTokensPerMinute = 24_000
-    package static let minimumInterRequestPacingMilliseconds = 1_500
+    package static let defaultSafeTokensPerMinute = 24000
+    package static let minimumInterRequestPacingMilliseconds = 1500
     package static let minPacingWaitSecondsForLog = 2
     package static let maxCooldownRetriesPerStep = 3
     package static let retryCooldownScheduleSeconds: [Int] = [15, 30, 60]
     package static let modelKeySeparator = "::"
 
-    package static let rateLimitedCompactionTokenThreshold = 8_000
+    package static let rateLimitedCompactionTokenThreshold = 8000
     package static let rateLimitedProtectedRecentMessagesCount = 4
     package static let rateLimitedMinMaskingContentCharacters = 256
 }
 
-/// Потокобезопасный координатор защиты квот запросов к API провайдеров LLM на базе `MutexBox` и монотонных часов `ContinuousClock`.
+/// Потокобезопасный координатор защиты квот запросов к API провайдеров LLM на базе `MutexBox` и монотонных часов
+/// `ContinuousClock`.
 package final class LLMRateLimitThrottleCoordinator: Sendable {
     private struct RequestEntry: Sendable {
         var timestamp: ContinuousClock.Instant
@@ -86,7 +87,8 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         }
     }
 
-    /// Приоритезирует модели цепочки фолбэка с подъёмом готовых моделей (`wait == .zero`) при занятости первичной модели.
+    /// Приоритезирует модели цепочки фолбэка с подъёмом готовых моделей (`wait == .zero`) при занятости первичной
+    /// модели.
     package func prioritizeChainForRateLimit(
         _ chain: [LLMModelDescriptor],
         estimatedInputTokens: Int,
@@ -97,7 +99,11 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         }
 
         let primaryModel = chain[0]
-        let primaryWait = requiredWaitDuration(for: primaryModel, estimatedInputTokens: estimatedInputTokens, mode: mode)
+        let primaryWait = requiredWaitDuration(
+            for: primaryModel,
+            estimatedInputTokens: estimatedInputTokens,
+            mode: mode
+        )
         guard primaryWait > .zero else {
             return (chain, nil)
         }
@@ -290,7 +296,7 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
 
         let safeEstimatedTokens = max(1, estimatedInputTokens)
         let currentWindowTokens = modelState.entries.reduce(0) { $0 + $1.tokens }
-        if !modelState.entries.isEmpty && currentWindowTokens + safeEstimatedTokens > maxTokensPerMinute {
+        if !modelState.entries.isEmpty, currentWindowTokens + safeEstimatedTokens > maxTokensPerMinute {
             var remainingTokens = currentWindowTokens
             var neededFreeInstant: ContinuousClock.Instant?
             for entry in modelState.entries {

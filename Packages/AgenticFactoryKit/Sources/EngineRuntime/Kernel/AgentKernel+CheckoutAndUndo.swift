@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 package extension AgentKernel {
     /// Повышает текущую активную `Scratch`-сессию до полноценной проектной директории.
@@ -76,7 +76,8 @@ package extension AgentKernel {
         return promoted
     }
 
-    /// Переключает режим изоляции активной проектной сессии между `.directCheckout` и `.isolatedSnapshot` (`git worktree` / APFS CoW).
+    /// Переключает режим изоляции активной проектной сессии между `.directCheckout` и `.isolatedSnapshot` (`git
+    /// worktree` / APFS CoW).
     @discardableResult
     func setSessionIsolationMode(_ mode: WorkspaceIsolationMode) async throws -> WorkspaceAuthority {
         guard case let .ready(currentAuthority) = state, !currentAuthority.mode.isScratch else {
@@ -161,7 +162,10 @@ package extension AgentKernel {
             .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
             .appendingPathComponent(userEventID.uuidString, isDirectory: true)
         try? SandboxTokens.ensureOwnerOnlyDirectory(at: turnCheckpointsDir)
-        let manifestURL = turnCheckpointsDir.appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
+        let manifestURL = turnCheckpointsDir.appendingPathComponent(
+            SandboxTokens.checkpointsManifestFileName,
+            isDirectory: false
+        )
         if let allEntries = turnFileCheckpoints[userEventID] {
             let data = try? JSONEncoder().encode(Array(allEntries.values))
             try? data?.write(to: manifestURL, options: .atomic)
@@ -190,7 +194,8 @@ package extension AgentKernel {
         return trimmed
     }
 
-    /// Откатывает сессию до указанного хода пользователя, усекая журнал событий, телеметрию и опционально восстанавливая файлы из чекпоинтов.
+    /// Откатывает сессию до указанного хода пользователя, усекая журнал событий, телеметрию и опционально
+    /// восстанавливая файлы из чекпоинтов.
     func rollbackToUserPrompt(
         eventID: UUID,
         actorTag: AgentActorTag = .mainAgent,
@@ -255,7 +260,10 @@ package extension AgentKernel {
             for (path, entry) in earliestByPath {
                 let fileURL = rootURL.appendingPathComponent(path).standardizedFileURL
                 if entry.existedBeforeTurn, let data = entry.originalData {
-                    try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try? FileManager.default.createDirectory(
+                        at: fileURL.deletingLastPathComponent(),
+                        withIntermediateDirectories: true
+                    )
                     try? data.write(to: fileURL, options: .atomic)
                 } else if FileManager.default.fileExists(atPath: fileURL.path) {
                     try? FileManager.default.removeItem(at: fileURL)
@@ -264,7 +272,10 @@ package extension AgentKernel {
 
             for turnID in rolledBackTurnIDs {
                 _ = turnFileCheckpoints.removeValue(forKey: turnID)
-                try? FileManager.default.removeItem(at: checkpointsBaseDir.appendingPathComponent(turnID.uuidString, isDirectory: true))
+                try? FileManager.default.removeItem(at: checkpointsBaseDir.appendingPathComponent(
+                    turnID.uuidString,
+                    isDirectory: true
+                ))
             }
         }
 
@@ -273,7 +284,8 @@ package extension AgentKernel {
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
     }
 
-    /// Записывает событие изменения файла `.fileChanged` в `events-<agentCode>.jsonl` и транслирует его в `AgentEventBus`.
+    /// Записывает событие изменения файла `.fileChanged` в `events-<agentCode>.jsonl` и транслирует его в
+    /// `AgentEventBus`.
     func recordFileChange(
         directoryPath: String, fileName: String, kind: AgentChangeKind,
         addedLines: Int = 0, deletedLines: Int = 0, actorTag: AgentActorTag = .mainAgent
@@ -301,13 +313,18 @@ package extension AgentKernel {
     }
 
     /// Копирует внешние файлы в карантин `SessionArtifactStore` и фиксирует `.artifactProduced`.
-    func attachContextFiles(_ fileURLs: [URL], actorTag: AgentActorTag = .mainAgent) async throws -> SessionArtifactIngestResult {
+    func attachContextFiles(_ fileURLs: [URL],
+                            actorTag: AgentActorTag = .mainAgent) async throws -> SessionArtifactIngestResult {
         let authority: WorkspaceAuthority = if let active = state.activeAuthority {
             active
         } else {
             try await bootstrapSession()
         }
-        let ingestResult = artifactStore.ingestExternalFiles(fileURLs, sessionID: authority.sessionID, actorTag: actorTag)
+        let ingestResult = artifactStore.ingestExternalFiles(
+            fileURLs,
+            sessionID: authority.sessionID,
+            actorTag: actorTag
+        )
         for item in ingestResult.acceptedArtifacts {
             try await recordArtifact(item, actorTag: actorTag)
         }
@@ -316,18 +333,33 @@ package extension AgentKernel {
 
     /// Удаляет прикреплённый артефакт из карантина сессии и фиксирует `.artifactRemoved` в `JSONL`.
     @discardableResult
-    func removeAttachedArtifact(fileName: String, kind: AgentArtifactKind, actorTag: AgentActorTag = .mainAgent) async throws -> Bool {
+    func removeAttachedArtifact(fileName: String, kind: AgentArtifactKind,
+                                actorTag: AgentActorTag = .mainAgent) async throws -> Bool {
         guard let authority = state.activeAuthority else { return false }
-        let removedFromDisk = artifactStore.removeArtifact(fileName: fileName, kind: kind, sessionID: authority.sessionID)
-        try await recordAndPublish(sessionID: authority.sessionID, actorTag: actorTag, payload: .artifactRemoved(fileName: fileName, kind: kind))
+        let removedFromDisk = artifactStore.removeArtifact(
+            fileName: fileName,
+            kind: kind,
+            sessionID: authority.sessionID
+        )
+        try await recordAndPublish(
+            sessionID: authority.sessionID,
+            actorTag: actorTag,
+            payload: .artifactRemoved(fileName: fileName, kind: kind)
+        )
         return removedFromDisk
     }
 
-    /// Извлекает выходные артефакты (`Plans`, `Walkthroughs`) из ответа модели, сохраняет в карантин и фиксирует `.artifactProduced`.
+    /// Извлекает выходные артефакты (`Plans`, `Walkthroughs`) из ответа модели, сохраняет в карантин и фиксирует
+    /// `.artifactProduced`.
     @discardableResult
-    func extractAndRecordResponseArtifacts(from responseText: String, actorTag: AgentActorTag = .mainAgent) async throws -> [AgentArtifactItem] {
+    func extractAndRecordResponseArtifacts(from responseText: String,
+                                           actorTag: AgentActorTag = .mainAgent) async throws -> [AgentArtifactItem] {
         guard let authority = state.activeAuthority else { return [] }
-        let extracted = artifactStore.extractAndStoreResponseArtifacts(from: responseText, sessionID: authority.sessionID, actorTag: actorTag)
+        let extracted = artifactStore.extractAndStoreResponseArtifacts(
+            from: responseText,
+            sessionID: authority.sessionID,
+            actorTag: actorTag
+        )
         for item in extracted {
             try await recordArtifact(item, actorTag: actorTag)
         }
@@ -335,7 +367,8 @@ package extension AgentKernel {
     }
 
     /// Сканирует актуальные файловые изменения и непушнутые коммиты активной рабочей области.
-    func scanActiveWorkspaceChanges(using scanner: any WorkspaceChangesScanning = WorkspaceChangesScanner()) async -> WorkspaceChangesScanResult {
+    func scanActiveWorkspaceChanges(using scanner: any WorkspaceChangesScanning = WorkspaceChangesScanner()) async
+        -> WorkspaceChangesScanResult {
         guard let authority = state.activeAuthority else { return WorkspaceChangesScanResult() }
         return await scanner.scanChanges(for: authority)
     }
@@ -343,6 +376,10 @@ package extension AgentKernel {
     /// Сканирует карантинные артефакты активной сессии без побочных мутаций состояния UI.
     func scanActiveSessionArtifacts(actorTag: AgentActorTag = .mainAgent) -> SessionArtifactIngestResult {
         guard let authority = state.activeAuthority else { return SessionArtifactIngestResult() }
-        return artifactStore.scanSessionArtifacts(sessionID: authority.sessionID, workspaceAuthority: authority, actorTag: actorTag)
+        return artifactStore.scanSessionArtifacts(
+            sessionID: authority.sessionID,
+            workspaceAuthority: authority,
+            actorTag: actorTag
+        )
     }
 }

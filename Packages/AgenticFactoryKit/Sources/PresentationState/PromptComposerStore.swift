@@ -57,7 +57,8 @@ package struct ComposerAttachmentDraft: Identifiable, Equatable {
 
 /// Порт загрузки справочников автодополнения, выбора вложений и голосовой диктовки (`Struct Witness`).
 package struct PromptComposerActionPort {
-    package typealias VoiceStartHandler = @MainActor (_ onSegment: @escaping (SpeechTranscriptionSegment) -> Void) async throws -> Void
+    package typealias VoiceStartHandler =
+        @MainActor (_ onSegment: @escaping (SpeechTranscriptionSegment) -> Void) async throws -> Void
 
     package var loadAutocompleteCatalogs: @MainActor (_ sessionID: UUID?) async throws -> PromptAutocompleteCatalogs
     package var pickAttachmentFiles: @MainActor (_ mode: PromptContextAttachmentMode) async -> [ComposerAttachmentDraft]
@@ -65,8 +66,10 @@ package struct PromptComposerActionPort {
     package var stopVoiceRecording: @MainActor () async -> Void
 
     package init(
-        loadAutocompleteCatalogs: @escaping @MainActor (_ sessionID: UUID?) async throws -> PromptAutocompleteCatalogs = { _ in .empty },
-        pickAttachmentFiles: @escaping @MainActor (_ mode: PromptContextAttachmentMode) async -> [ComposerAttachmentDraft] = { _ in [] },
+        loadAutocompleteCatalogs: @escaping @MainActor (_ sessionID: UUID?) async throws
+            -> PromptAutocompleteCatalogs = { _ in .empty },
+        pickAttachmentFiles: @escaping @MainActor (_ mode: PromptContextAttachmentMode) async
+            -> [ComposerAttachmentDraft] = { _ in [] },
         startVoiceRecording: @escaping VoiceStartHandler = { _ in },
         stopVoiceRecording: @escaping @MainActor () async -> Void = {}
     ) {
@@ -85,13 +88,14 @@ package struct PromptComposerActionPort {
                 fileURL: PresentationPreviewSeeds.sampleAttachmentURL,
                 mode: mode,
                 displayName: PresentationPreviewSeeds.sampleAttachmentFileName,
-                byteCount: 2_048
+                byteCount: 2048
             )]
         }
     )
 }
 
-/// Реактивный стор черновика промпта, изолирующий посимвольные обновления от `ChatSessionStore` и `AttributeGraph` таймлайна.
+/// Реактивный стор черновика промпта, изолирующий посимвольные обновления от `ChatSessionStore` и `AttributeGraph`
+/// таймлайна.
 @Observable
 package final class PromptComposerStore {
     package private(set) var draftText: String
@@ -116,7 +120,7 @@ package final class PromptComposerStore {
     @ObservationIgnored private let port: PromptComposerActionPort
     @ObservationIgnored private var speechAccumulator = PromptSpeechTranscriptAccumulator()
     @ObservationIgnored private var inlineInsertedMentionIDs: Set<String> = []
-    @ObservationIgnored internal var dismissedTriggerSignature: String?
+    @ObservationIgnored var dismissedTriggerSignature: String?
 
     package var canSubmit: Bool {
         draftText.trimmedNonEmpty != nil || !attachments.isEmpty
@@ -185,7 +189,7 @@ package final class PromptComposerStore {
             draftText.replaceSubrange(match.tokenRange, with: replacement)
             cursorUTF16Offset = match.atUTF16Location + replacement.utf16.count
         } else {
-            if !draftText.isEmpty && !draftText.hasSuffix(PromptComposerTokens.trailingInsertionSpace) {
+            if !draftText.isEmpty, !draftText.hasSuffix(PromptComposerTokens.trailingInsertionSpace) {
                 draftText.append(PromptComposerTokens.trailingInsertionSpace)
             }
             draftText.append(replacement)
@@ -201,7 +205,8 @@ package final class PromptComposerStore {
     }
 
     package func addMention(_ attachment: AtMentionAttachment) {
-        guard !selectedMentions.contains(where: { $0.target.canonicalTargetKey == attachment.target.canonicalTargetKey }) else {
+        guard !selectedMentions
+            .contains(where: { $0.target.canonicalTargetKey == attachment.target.canonicalTargetKey }) else {
             return
         }
         selectedMentions.append(attachment)

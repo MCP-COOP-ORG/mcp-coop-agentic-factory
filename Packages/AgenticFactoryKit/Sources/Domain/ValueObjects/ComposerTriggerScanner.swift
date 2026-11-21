@@ -97,16 +97,16 @@ package enum ComposerTriggerScanner: Sendable {
         }
 
         let afterTriggerStart = text.index(after: wordStart)
-        let fullAfterTrigger = text[afterTriggerStart..<wordEnd]
+        let fullAfterTrigger = text[afterTriggerStart ..< wordEnd]
         guard fullAfterTrigger.allSatisfy(isValidQueryCharacter) else {
             return nil
         }
 
-        let querySlice = text[afterTriggerStart..<caretIndex]
+        let querySlice = text[afterTriggerStart ..< caretIndex]
         let triggerUTF16Location = wordStart.utf16Offset(in: text)
         return ActiveComposerTriggerMatch(
             triggerCharacter: triggerCharacter,
-            tokenRange: wordStart..<wordEnd,
+            tokenRange: wordStart ..< wordEnd,
             query: String(querySlice),
             triggerUTF16Location: triggerUTF16Location
         )
@@ -158,11 +158,11 @@ package enum ComposerTriggerScanner: Sendable {
                     }
 
                     if wordEnd > afterTrigger {
-                        let candidateQuery = text[afterTrigger..<wordEnd]
+                        let candidateQuery = text[afterTrigger ..< wordEnd]
                         if candidateQuery.allSatisfy(isValidQueryCharacter) {
                             let match = ActiveComposerTriggerMatch(
                                 triggerCharacter: triggerCharacter,
-                                tokenRange: wordStart..<wordEnd,
+                                tokenRange: wordStart ..< wordEnd,
                                 query: String(candidateQuery),
                                 triggerUTF16Location: wordStart.utf16Offset(in: text)
                             )

@@ -14,8 +14,9 @@ import Testing
 
 @Suite("At-Mentions 7-Contour Catalog, Passports & Zero-Trust Context Resolver")
 struct AtMentionsCatalogAndResolverTests {
-    @Test("Builds 7-contour catalog snapshot in Project mode and adapts honestly in Scratch or Graph-disabled mode")
-    func catalogAcrossSevenContoursAndScratchMode() throws {
+    @Test
+    func `Builds 7-contour catalog snapshot in Project mode and adapts honestly in Scratch or Graph-disabled mode`(
+    ) throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("at-catalog-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -103,7 +104,8 @@ struct AtMentionsCatalogAndResolverTests {
 
         #expect(projectCatalog.categories.count == 7)
         #expect(projectCatalog.priorityCandidates.first?.target == .gitWorkingDiff)
-        #expect(projectCatalog.allCandidates.contains { $0.badge == .file && $0.insertionToken == "Sources/Alpha.swift" })
+        #expect(projectCatalog.allCandidates
+            .contains { $0.badge == .file && $0.insertionToken == "Sources/Alpha.swift" })
         #expect(projectCatalog.allCandidates.contains { $0.badge == .directory && $0.insertionToken == "Sources" })
         #expect(projectCatalog.allCandidates.contains { $0.badge == .contextNode && $0.insertionToken == "mod-alpha" })
         #expect(
@@ -113,10 +115,13 @@ struct AtMentionsCatalogAndResolverTests {
         )
         #expect(projectCatalog.allCandidates.contains { $0.badge == .subagent && $0.insertionToken == "explorer" })
         #expect(!projectCatalog.allCandidates.contains {
-            if case .subagent(.mainAgent, _, _, _) = $0.target { return true }
+            if case .subagent(.mainAgent, _, _, _) = $0.target {
+                return true
+            }
             return false
         })
-        #expect(projectCatalog.allCandidates.contains { $0.badge == .artifact && $0.insertionToken == "implementation-plan.md" })
+        #expect(projectCatalog.allCandidates
+            .contains { $0.badge == .artifact && $0.insertionToken == "implementation-plan.md" })
         #expect(projectCatalog.allCandidates.contains { $0.badge == .mcpResource })
 
         // При коллизии имён символов токен вставки дополняется относительным путём файла
@@ -142,15 +147,15 @@ struct AtMentionsCatalogAndResolverTests {
         #expect(scratchCatalog.categories == [.subagents, .artifacts, .mcpResources])
     }
 
-    @Test("Builds oversized Swift structural passport, symbol slice, image metadata, and subagent directives")
-    func passportBuildersProgressiveDisclosure() throws {
+    @Test
+    func `Builds oversized Swift structural passport, symbol slice, image metadata, and subagent directives`() throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("at-passports-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
-        var manyLines: [String] = ["package struct GiantService {"]
-        for idx in 1...420 {
+        var manyLines = ["package struct GiantService {"]
+        for idx in 1 ... 420 {
             manyLines.append("    func helper\(idx)() -> Int { \(idx) }")
         }
         manyLines.append("}")
@@ -211,8 +216,9 @@ struct AtMentionsCatalogAndResolverTests {
         #expect(readOnlyDirective.contains("Sticky Read-Only"))
     }
 
-    @Test("Enforces Zero-Trust symlink/secret blocks, resolves MCP resources, and pre-warms ToolOutputReadCacheStore")
-    func resolverSecurityBlocksAndReadCachePrewarming() async throws {
+    @Test
+    func `Enforces Zero-Trust symlink/secret blocks, resolves MCP resources, and pre-warms ToolOutputReadCacheStore`(
+    ) async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("at-resolver-\(UUID().uuidString)", isDirectory: true)
         let outsideDir = FileManager.default.temporaryDirectory
@@ -226,7 +232,7 @@ struct AtMentionsCatalogAndResolverTests {
 
         // 1. Валидный файл в рабочей области (достаточного объёма выше порога маскирования Read-Cache)
         let cleanURL = tempRoot.appendingPathComponent("Clean.swift")
-        let cleanSource = (1...20)
+        let cleanSource = (1 ... 20)
             .map { "let metricValue\($0) = \"deterministic-read-cache-payload-line-\($0)\"" }
             .joined(separator: "\n")
         try cleanSource.write(to: cleanURL, atomically: true, encoding: .utf8)

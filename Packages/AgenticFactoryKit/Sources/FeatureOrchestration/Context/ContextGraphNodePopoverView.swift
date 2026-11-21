@@ -202,51 +202,54 @@ struct ContextGraphNodePopoverView: View {
 
         if !node.validationIssues.isEmpty || totalFiles > 0 || !node.relations.isEmpty {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    if !node.validationIssues.isEmpty {
-                        collapsibleSection(
-                            title: AppStrings.Orchestration.contextIssues(node.validationIssues.count, manager: languageManager),
-                            titleColor: node.worstValidationStatus == .error ? theme.statusError : theme.statusWarning,
-                            isExpanded: $isIssuesExpanded
-                        ) {
-                            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                                ForEach(Array(node.validationIssues.enumerated()), id: \.offset) { _, issue in
-                                    Text(issue.message)
-                                        .font(DSTypography.caption)
-                                        .foregroundStyle(issue.severity == .error ? theme.statusError : theme.statusWarning)
-                                }
+                if !node.validationIssues.isEmpty {
+                    collapsibleSection(
+                        title: AppStrings.Orchestration.contextIssues(
+                            node.validationIssues.count,
+                            manager: languageManager
+                        ),
+                        titleColor: node.worstValidationStatus == .error ? theme.statusError : theme.statusWarning,
+                        isExpanded: $isIssuesExpanded
+                    ) {
+                        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                            ForEach(Array(node.validationIssues.enumerated()), id: \.offset) { _, issue in
+                                Text(issue.message)
+                                    .font(DSTypography.caption)
+                                    .foregroundStyle(issue.severity == .error ? theme.statusError : theme.statusWarning)
                             }
-                            .padding(.top, DSSpacing.xxs)
                         }
+                        .padding(.top, DSSpacing.xxs)
                     }
+                }
 
-                    if totalFiles > 0 {
-                        collapsibleSection(
-                            title: AppStrings.ContextGraph.nodeFilesAndTests(totalFiles, manager: languageManager),
-                            titleColor: theme.textPrimary,
-                            isExpanded: $isFilesExpanded
-                        ) {
-                            filesListContent(groupedFiles: groupedFiles, missingFiles: missingFiles)
-                        }
+                if totalFiles > 0 {
+                    collapsibleSection(
+                        title: AppStrings.ContextGraph.nodeFilesAndTests(totalFiles, manager: languageManager),
+                        titleColor: theme.textPrimary,
+                        isExpanded: $isFilesExpanded
+                    ) {
+                        filesListContent(groupedFiles: groupedFiles, missingFiles: missingFiles)
                     }
+                }
 
-                    if !node.relations.isEmpty {
-                        collapsibleSection(
-                            title: AppStrings.Orchestration.contextRelationsHeader(manager: languageManager),
-                            titleColor: theme.textPrimary,
-                            isExpanded: $isRelationsExpanded
-                        ) {
-                            relationsListContent
-                        }
+                if !node.relations.isEmpty {
+                    collapsibleSection(
+                        title: AppStrings.Orchestration.contextRelationsHeader(manager: languageManager),
+                        titleColor: theme.textPrimary,
+                        isExpanded: $isRelationsExpanded
+                    ) {
+                        relationsListContent
                     }
+                }
             }
         }
     }
 
-    private func collapsibleSection<Content: View>(
+    private func collapsibleSection(
         title: String,
         titleColor: Color,
         isExpanded: Binding<Bool>,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {

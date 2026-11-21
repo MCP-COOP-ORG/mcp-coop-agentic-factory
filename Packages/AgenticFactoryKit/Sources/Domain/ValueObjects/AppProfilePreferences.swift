@@ -15,8 +15,8 @@ private enum AppProfilePreferenceTokens {
 
 /// Режим цветовой темы приложения с сохранением бинарной совместимости rawValue с унаследованным профилем UserDefaults.
 package enum AppThemeMode: String, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
-    case system = "system"
-    case light = "light"
+    case system
+    case light
     case dark = "warmGraphite"
 
     /// Канонический псевдоним тёмной графитовой палитры для обратной совместимости.
@@ -25,7 +25,9 @@ package enum AppThemeMode: String, Sendable, Equatable, Hashable, CaseIterable, 
     /// Детерминированный порядок отображения режимов в переключателе настроек.
     package static let pickerOrder: [Self] = [.system, .light, .dark]
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 extension AppThemeMode: Codable {
@@ -50,21 +52,24 @@ extension AppThemeMode: Codable {
     }
 }
 
-/// Выбранный языковой режим приложения с сохранением совместимости кодов BCP-47 (`en`, `ru`) и системного режима (`system`).
+/// Выбранный языковой режим приложения с сохранением совместимости кодов BCP-47 (`en`, `ru`) и системного режима
+/// (`system`).
 package enum AppLanguageCode: String, Sendable, Equatable, Hashable, Codable, CaseIterable, Identifiable {
-    case system = "system"
+    case system
     case english = "en"
     case russian = "ru"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Возвращает явный идентификатор локали BCP-47 либо `nil`, если выбран автоматический системный язык macOS.
     package var localeIdentifier: String? {
         switch self {
         case .system:
-            return nil
+            nil
         case .english, .russian:
-            return rawValue
+            rawValue
         }
     }
 }

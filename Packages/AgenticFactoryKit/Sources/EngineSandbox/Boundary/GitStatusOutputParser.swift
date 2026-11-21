@@ -38,7 +38,8 @@ package enum GitStatusOutputParser: Sendable {
             .map { String(decoding: $0, as: UTF8.self) }
     }
 
-    /// Парсит NUL-терминированный вывод `git status --porcelain=v1 -z -uall`, пропуская исходные пути при `R`/`C`, `!!` и служебные записи.
+    /// Парсит NUL-терминированный вывод `git status --porcelain=v1 -z -uall`, пропуская исходные пути при `R`/`C`, `!!`
+    /// и служебные записи.
     package static func parsePorcelainV1Status(_ data: Data) -> [GitPorcelainStatusEntry] {
         let rawTokens = splitNullTerminatedUTF8(data)
         var entries: [GitPorcelainStatusEntry] = []
@@ -142,7 +143,8 @@ package enum GitStatusOutputParser: Sendable {
         }
     }
 
-    /// Парсит форматированный лог локальных незапушенных коммитов (`\x1e` между записями, `\x1f` между полями шапки + `--numstat`).
+    /// Парсит форматированный лог локальных незапушенных коммитов (`\x1e` между записями, `\x1f` между полями шапки +
+    /// `--numstat`).
     package static func parseUnpushedCommitsLog(_ rawLog: String) -> [AgentUnpushedCommitItem] {
         let records = rawLog.split(
             separator: SandboxTokens.gitLogRecordSeparator,
@@ -222,7 +224,8 @@ package enum GitStatusOutputParser: Sendable {
 
     /// Определяет, следует ли игнорировать служебную файловую запись (`.DS_Store`, `.sandbox-home`, `.git`).
     package static func shouldSkipInternalEntry(relativePath: String) -> Bool {
-        let components = relativePath.split(separator: InspectorFileSyntaxTokens.pathSeparatorCharacter).map(String.init)
+        let components = relativePath.split(separator: InspectorFileSyntaxTokens.pathSeparatorCharacter)
+            .map(String.init)
         guard let first = components.first, let last = components.last else {
             return true
         }
@@ -231,7 +234,8 @@ package enum GitStatusOutputParser: Sendable {
             || first == SandboxTokens.gitDirectoryName
     }
 
-    /// Безопасно считает число строк текстового файла (`<= 1 MB`, не бинарный), возвращая `0` для бинарных и крупных файлов.
+    /// Безопасно считает число строк текстового файла (`<= 1 MB`, не бинарный), возвращая `0` для бинарных и крупных
+    /// файлов.
     package static func countLinesInTextFileIfSafe(at fileURL: URL) -> Int {
         let inspected = SandboxTokens.inspectTextFile(at: fileURL)
         return inspected.isBinary ? 0 : inspected.lines.count

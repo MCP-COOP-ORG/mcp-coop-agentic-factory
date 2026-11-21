@@ -4,9 +4,9 @@
 // CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
+internal import MCP
 import EngineSandbox
 import Foundation
-internal import MCP
 
 package enum MCPKeychainTokenTokens: Sendable {
     package static let defaultTokenType = "Bearer"
@@ -29,7 +29,7 @@ package struct StoredOAuthTokenRecord: Codable, Sendable, Equatable, Hashable {
         case accessToken = "access_token"
         case tokenType = "token_type"
         case expiresIn = "expires_in"
-        case scope = "scope"
+        case scope
         case refreshToken = "refresh_token"
     }
 
@@ -72,10 +72,10 @@ package final class MCPKeychainTokenStorage: Sendable {
 
     package func loadTokenRecord() -> StoredOAuthTokenRecord? {
         guard let json = try? keychain.loadServerSecret(
-            serverID: serverID,
-            keyName: SandboxTokens.oauthAccessTokenSecretKey
-        ),
-        let data = json.data(using: .utf8) else {
+                  serverID: serverID,
+                  keyName: SandboxTokens.oauthAccessTokenSecretKey
+              ),
+              let data = json.data(using: .utf8) else {
             return nil
         }
         return try? decoder.decode(StoredOAuthTokenRecord.self, from: data)
@@ -104,10 +104,10 @@ package final class MCPKeychainTokenStorage: Sendable {
 
     func loadSDKToken() -> OAuthAccessToken? {
         guard let json = try? keychain.loadServerSecret(
-            serverID: serverID,
-            keyName: SandboxTokens.oauthAccessTokenSecretKey
-        ),
-        let data = json.data(using: .utf8) else {
+                  serverID: serverID,
+                  keyName: SandboxTokens.oauthAccessTokenSecretKey
+              ),
+              let data = json.data(using: .utf8) else {
             return nil
         }
         return try? decoder.decode(OAuthAccessToken.self, from: data)

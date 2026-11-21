@@ -69,30 +69,39 @@ package extension AppAccessibilityIDs {
         package static func agentCard(_ agentCode: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentCard, item: agentCode)
         }
+
         package static func agentPin(_ agentCode: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentPin, item: agentCode)
         }
+
         package static func agentSaveDefault(_ agentCode: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentSaveDefault, item: agentCode)
         }
+
         package static func agentResetDefault(_ agentCode: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentResetDefault, item: agentCode)
         }
+
         package static func entityTile(_ entityID: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.entityTile, item: entityID)
         }
+
         package static func entityToggle(_ entityID: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.entityToggle, item: entityID)
         }
+
         package static func mcpCard(_ serverID: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpCard, item: serverID)
         }
+
         package static func mcpPin(_ serverID: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpPin, item: serverID)
         }
+
         package static func mcpToggle(_ serverID: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpToggle, item: serverID)
         }
+
         package static func mcpPresetChip(_ presetID: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpPresetChip, item: presetID)
         }

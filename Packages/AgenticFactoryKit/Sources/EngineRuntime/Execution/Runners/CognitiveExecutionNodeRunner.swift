@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещено эскалировать вопросы напрямую в пользовательский чат в обход [THK] или добавлять UI-зависимости (@MainActor, AppStrings).
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 import SystemHarness
 
 /// Результат работы автономного кодинг-субграфа `[EXC]` при обработке `delegate_execution`.
@@ -25,7 +25,8 @@ package enum CognitiveExecutionNodeTokens: Sendable {
 }
 
 /// Специализированный раннер когнитивного узла исполнения `[EXC]`.
-/// Запускает вложенный цикл кодинг-инструментов внутри изолированной ветки `.execution`, отслеживает регрессионные петли через
+/// Запускает вложенный цикл кодинг-инструментов внутри изолированной ветки `.execution`, отслеживает регрессионные
+/// петли через
 /// `CognitiveLoopForemanEvaluator` и возвращает в `[THK]` компактный отчёт `DelegateExecutionReport`.
 package struct CognitiveExecutionNodeRunner: Sendable {
     private let chainExecutor: CognitiveNodeChainExecutor
@@ -45,7 +46,8 @@ package struct CognitiveExecutionNodeRunner: Sendable {
         self.maxIterations = max(1, maxIterations)
     }
 
-    /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)`, вложенных файловых шагов и контролем `Foreman`.
+    /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)`,
+    /// вложенных файловых шагов и контролем `Foreman`.
     package func runExecutionNode(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
@@ -69,7 +71,8 @@ package struct CognitiveExecutionNodeRunner: Sendable {
         branchMessages.append(LLMChatMessage(role: .user, content: promptText))
 
         let nodeStepID = UUID()
-        let targetLabel = String((arguments.targetFiles.trimmedNonEmpty ?? arguments.taskSpecification).prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
+        let targetLabel = String((arguments.targetFiles.trimmedNonEmpty ?? arguments.taskSpecification)
+            .prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
         let runningNodeStep = ConversationAgentStepItem.makeCognitiveNodeStep(
             id: nodeStepID,
             module: .execution,
@@ -90,7 +93,7 @@ package struct CognitiveExecutionNodeRunner: Sendable {
         let resolvedSessionID = toolContext?.sessionID ?? sessionID
         var resolvedContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
-        for _ in 1...maxIterations {
+        for _ in 1 ... maxIterations {
             let stepOutcome = await chainExecutor.executeStepWithFallback(
                 sessionID: resolvedSessionID,
                 actorTag: actorTag,
@@ -211,7 +214,10 @@ package struct CognitiveExecutionNodeRunner: Sendable {
                         if let completedForemanStep {
                             nodeExecutedSteps.append(completedForemanStep)
                         }
-                        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: nodeClock)
+                        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(
+                            from: startTime,
+                            using: nodeClock
+                        )
                         let report = DelegateExecutionReport(
                             status: .architecturalBlocker,
                             summary: reason,

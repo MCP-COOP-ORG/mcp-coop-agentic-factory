@@ -8,15 +8,17 @@ import Foundation
 /// Состояние жизненного цикла резидентного саб-агента в рамках сессии диалога.
 package enum SubagentLifecycleState: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
     /// Холодный старт чата или состояние после ручного/декларативного сброса памяти.
-    case sleeping = "sleeping"
+    case sleeping
     /// Саб-агент активно выполняет делегированную задачу в изолированном цикле.
-    case working = "working"
+    case working
     /// Саб-агент завершил ход и удерживает тёплую изолированную память и серверный KV-кэш.
-    case standby = "standby"
+    case standby
     /// Выполнение саб-агента было принудительно остановлено пользователем.
-    case stopped = "stopped"
+    case stopped
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Признак активного выполнения задачи в данный момент.
     package var isWorking: Bool {
@@ -27,9 +29,9 @@ package enum SubagentLifecycleState: String, Codable, Sendable, Equatable, Hasha
     package var hasWarmMemory: Bool {
         switch self {
         case .sleeping:
-            return false
+            false
         case .working, .standby, .stopped:
-            return true
+            true
         }
     }
 }

@@ -3,9 +3,9 @@
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без дублирования проектных чатов и боковых отступов.
 // CONTEXT: Модуль FeatureProjects (Conversations) пакета AgenticFactoryKit.
 
+package import PresentationState
 import DesignSystem
 import Domain
-package import PresentationState
 import SwiftUI
 
 /// Список автономных разговоров: `Pinned`, `Scratch` и сохраняемый блок `Archived`.
@@ -24,7 +24,7 @@ struct ConversationsListView: View {
         let archived = projectsStore.archivedSessions
         let showsArchived = !archived.isEmpty && (projectsStore.showArchived || projectsStore.isSearchActive)
 
-        if pinned.isEmpty && scratch.isEmpty && !showsArchived {
+        if pinned.isEmpty, scratch.isEmpty, !showsArchived {
             DSEmptyState(
                 systemImage: AppSymbols.chatBubble,
                 title: AppStrings.Projects.emptyConversations(manager: languageManager),

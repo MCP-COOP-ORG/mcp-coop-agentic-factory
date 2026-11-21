@@ -27,9 +27,9 @@ package enum AgentHookExecutionSource: Sendable, Equatable, Hashable, Codable {
     package var scriptURL: URL? {
         switch self {
         case .builtInSwift:
-            return nil
+            nil
         case let .externalScript(scriptPath, _):
-            return URL(fileURLWithPath: scriptPath)
+            URL(fileURLWithPath: scriptPath)
         }
     }
 }

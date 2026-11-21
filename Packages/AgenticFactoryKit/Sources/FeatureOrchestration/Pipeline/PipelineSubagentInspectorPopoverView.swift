@@ -215,11 +215,11 @@ struct PipelineSubagentInspectorPopoverView: View {
     private func mcpPolicyLabel(for policy: SubagentMCPAccessPolicy) -> String {
         switch policy {
         case .inherited:
-            return AppStrings.Orchestration.pipelineSubagentMCPInherited(manager: languageManager)
+            AppStrings.Orchestration.pipelineSubagentMCPInherited(manager: languageManager)
         case .readOnly:
-            return AppStrings.Orchestration.pipelineSubagentMCPReadOnly(manager: languageManager)
+            AppStrings.Orchestration.pipelineSubagentMCPReadOnly(manager: languageManager)
         case .none:
-            return AppStrings.Orchestration.pipelineSubagentMCPDisabled(manager: languageManager)
+            AppStrings.Orchestration.pipelineSubagentMCPDisabled(manager: languageManager)
         }
     }
 }
@@ -229,13 +229,13 @@ extension SubagentLifecycleState {
     var pipelineStatusTone: DSTone {
         switch self {
         case .working:
-            return .accent
+            .accent
         case .standby:
-            return .success
+            .success
         case .stopped:
-            return .warning
+            .warning
         case .sleeping:
-            return .neutral
+            .neutral
         }
     }
 }

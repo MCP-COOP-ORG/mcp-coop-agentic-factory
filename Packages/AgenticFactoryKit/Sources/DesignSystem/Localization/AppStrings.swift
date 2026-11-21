@@ -36,11 +36,11 @@ package enum AppStrings {
     package static func languageTitle(_ code: AppLanguageCode, manager: LanguageManager? = nil) -> String {
         switch code {
         case .system:
-            return tr(Tokens.languageSystemKey, default: Tokens.languageSystemDefault, manager: manager)
+            tr(Tokens.languageSystemKey, default: Tokens.languageSystemDefault, manager: manager)
         case .english:
-            return tr(Tokens.languageEnglishKey, default: Tokens.languageEnglishDefault, manager: manager)
+            tr(Tokens.languageEnglishKey, default: Tokens.languageEnglishDefault, manager: manager)
         case .russian:
-            return tr(Tokens.languageRussianKey, default: Tokens.languageRussianDefault, manager: manager)
+            tr(Tokens.languageRussianKey, default: Tokens.languageRussianDefault, manager: manager)
         }
     }
 }

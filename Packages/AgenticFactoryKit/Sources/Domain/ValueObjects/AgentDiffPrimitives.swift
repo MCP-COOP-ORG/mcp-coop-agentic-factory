@@ -14,11 +14,11 @@ package enum AgentDiffLineKind: String, Sendable, Equatable, Hashable, Codable {
     package var prefixSymbol: String {
         switch self {
         case .context:
-            return " "
+            " "
         case .added:
-            return "+"
+            "+"
         case .deleted:
-            return "-"
+            "-"
         }
     }
 }
@@ -81,27 +81,27 @@ package enum AgentDiffSegment: Identifiable, Sendable, Equatable, Hashable, Coda
     package var id: UUID {
         switch self {
         case let .hunk(id, _):
-            return id
+            id
         case let .collapsed(range):
-            return range.id
+            range.id
         }
     }
 
     package var isHunk: Bool {
         switch self {
         case .hunk:
-            return true
+            true
         case .collapsed:
-            return false
+            false
         }
     }
 
     package var lines: [AgentDiffLine] {
         switch self {
         case let .hunk(_, lines):
-            return lines
+            lines
         case .collapsed:
-            return []
+            []
         }
     }
 }

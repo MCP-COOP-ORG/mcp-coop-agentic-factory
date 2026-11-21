@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-import Foundation
 package import Domain
+import Foundation
 
 /// Декларативный граф топологии системного харнеса, собираемый из `SystemHarnessAgentRoleSpec`.
 package struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sendable, Equatable {
@@ -33,9 +33,9 @@ package struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sen
     package static func defaultGraphID(for spec: SystemHarnessAgentRoleSpec) -> String {
         switch spec.actorTag {
         case .mainAgent:
-            return SystemHarnessTokens.defaultOrchestratorGraphID
+            SystemHarnessTokens.defaultOrchestratorGraphID
         case .subAgent:
-            return "\(SystemHarnessTokens.declarativeGraphIDPrefix)\(spec.roleSlug)"
+            "\(SystemHarnessTokens.declarativeGraphIDPrefix)\(spec.roleSlug)"
         }
     }
 

@@ -72,37 +72,45 @@ package enum MCPServerRuntimeStatus: Codable, Sendable, Equatable, Hashable {
     case error(message: String)
 
     package var isConnected: Bool {
-        if case .connected = self { return true }
+        if case .connected = self {
+            return true
+        }
         return false
     }
 
     package var isFailed: Bool {
-        if case .error = self { return true }
+        if case .error = self {
+            return true
+        }
         return false
     }
 
     package var errorMessage: String? {
-        if case let .error(message) = self { return message }
+        if case let .error(message) = self {
+            return message
+        }
         return nil
     }
 
     package var requiresAuthentication: Bool {
-        if case .authRequired = self { return true }
+        if case .authRequired = self {
+            return true
+        }
         return false
     }
 
     package var shortBadgeText: String {
         switch self {
         case .disconnected:
-            return MCPDomainTokens.statusDisconnectedBadge
+            MCPDomainTokens.statusDisconnectedBadge
         case .connecting:
-            return MCPDomainTokens.statusConnectingBadge
+            MCPDomainTokens.statusConnectingBadge
         case .connected:
-            return MCPDomainTokens.statusConnectedBadge
+            MCPDomainTokens.statusConnectedBadge
         case .authRequired:
-            return MCPDomainTokens.statusAuthRequiredBadge
+            MCPDomainTokens.statusAuthRequiredBadge
         case .error:
-            return MCPDomainTokens.statusErrorBadge
+            MCPDomainTokens.statusErrorBadge
         }
     }
 }
@@ -119,7 +127,9 @@ package struct MCPDiscoveredToolDescriptor: Identifiable, Codable, Sendable, Equ
     package let inputSchemaJSON: String
     package let annotations: MCPToolAnnotationHints
 
-    package var id: String { namespacedToolName }
+    package var id: String {
+        namespacedToolName
+    }
 
     package init(
         serverID: String,
@@ -152,7 +162,9 @@ package struct MCPDiscoveredResourceDescriptor: Identifiable, Codable, Sendable,
     package let description: String?
     package let mimeType: String?
 
-    package var id: String { "\(serverID):\(uri)" }
+    package var id: String {
+        "\(serverID):\(uri)"
+    }
 
     package init(
         serverID: String,
@@ -276,7 +288,9 @@ package struct MCPServerSessionSnapshot: Identifiable, Codable, Sendable, Equata
     package let discoveredResources: [MCPDiscoveredResourceDescriptor]
     package let recentStderrLines: [String]
 
-    package var id: String { serverID }
+    package var id: String {
+        serverID
+    }
 
     package init(
         serverID: String,

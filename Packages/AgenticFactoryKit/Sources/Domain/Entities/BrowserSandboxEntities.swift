@@ -33,14 +33,16 @@ package enum BrowserNetworkHorizonMode: Sendable, Codable, Equatable, Hashable {
     package var canonicalIdentifier: String {
         switch self {
         case .externalWeb:
-            return BrowserEnvelopeSyntaxTokens.externalWebLabel
+            BrowserEnvelopeSyntaxTokens.externalWebLabel
         case let .localDevPreview(port):
-            return "\(BrowserEnvelopeSyntaxTokens.localDevPreviewPrefix)\(port)"
+            "\(BrowserEnvelopeSyntaxTokens.localDevPreviewPrefix)\(port)"
         }
     }
 
     package var localPreviewPort: UInt16? {
-        if case let .localDevPreview(port) = self { return port }
+        if case let .localDevPreview(port) = self {
+            return port
+        }
         return nil
     }
 }
@@ -125,7 +127,9 @@ package struct BrowserDOMElementRef: Sendable, Codable, Equatable, Hashable, Ide
     package let valuePreview: String?
     package let isDisabled: Bool
 
-    package var id: Int { refIndex }
+    package var id: Int {
+        refIndex
+    }
 
     package init(
         refIndex: Int,
@@ -147,11 +151,13 @@ package struct BrowserDOMElementRef: Sendable, Codable, Equatable, Hashable, Ide
     package func formattedReferenceLine() -> String {
         let safeRole = BrowserDOMSnapshot.neutralizeEnvelopeBreakout(role)
         let safeLabel = BrowserDOMSnapshot.neutralizeEnvelopeBreakout(label)
-        var parts: [String] = ["[ref=\(refIndex)] \(safeRole) \"\(safeLabel)\""]
+        var parts = ["[ref=\(refIndex)] \(safeRole) \"\(safeLabel)\""]
         if let valuePreview, !valuePreview.isEmpty {
             parts.append("value=\"\(BrowserDOMSnapshot.neutralizeEnvelopeBreakout(valuePreview))\"")
         }
-        if isDisabled { parts.append("[disabled]") }
+        if isDisabled {
+            parts.append("[disabled]")
+        }
         return parts.joined(separator: " ")
     }
 }
@@ -281,6 +287,7 @@ package struct BrowserHostFactsSnapshot: Sendable, Codable, Equatable, Hashable 
     }
 
     private static func formatList(_ values: [String]) -> String {
-        values.isEmpty ? BrowserEnvelopeSyntaxTokens.noneLiteral : values.joined(separator: BrowserEnvelopeSyntaxTokens.listSeparator)
+        values.isEmpty ? BrowserEnvelopeSyntaxTokens.noneLiteral : values
+            .joined(separator: BrowserEnvelopeSyntaxTokens.listSeparator)
     }
 }

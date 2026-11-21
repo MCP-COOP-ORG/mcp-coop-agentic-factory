@@ -102,11 +102,10 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
 
-        let pool: [AtMentionCandidateDescriptor]
-        if let selectedCategory {
-            pool = allCandidates.filter { $0.category == selectedCategory }
+        let pool: [AtMentionCandidateDescriptor] = if let selectedCategory {
+            allCandidates.filter { $0.category == selectedCategory }
         } else {
-            pool = allCandidates
+            allCandidates
         }
 
         if cleanedQuery.isEmpty {
@@ -141,7 +140,7 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
             if tokenLower == cleanedQuery || titleLower == cleanedQuery || basenameLower == cleanedQuery {
                 score = RankingScore.exactMatch
             } else if Self.matchesWordBoundary(in: candidate.title, query: cleanedQuery) ||
-                        Self.matchesWordBoundary(in: candidate.insertionToken, query: cleanedQuery) {
+                Self.matchesWordBoundary(in: candidate.insertionToken, query: cleanedQuery) {
                 score = RankingScore.boundaryMatch
             } else if basenameLower.hasPrefix(cleanedQuery) || titleLower.hasPrefix(cleanedQuery) {
                 score = RankingScore.prefixMatch
@@ -185,7 +184,7 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
 
         return allCandidates.first { candidate in
             candidate.insertionToken.caseInsensitiveCompare(cleaned) == .orderedSame ||
-            candidate.title.caseInsensitiveCompare(cleaned) == .orderedSame
+                candidate.title.caseInsensitiveCompare(cleaned) == .orderedSame
         }
     }
 }

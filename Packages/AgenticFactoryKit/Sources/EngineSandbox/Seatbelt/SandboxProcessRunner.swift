@@ -3,12 +3,13 @@
 // BOUNDARIES: Запрещены UI-зависимости, прямые сетевые подключения и исполнение вне корня WorkspaceAuthority.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
+import Darwin
 import Foundation
 import Synchronization
 
-/// Основной исполнитель команд внутри `Seatbelt`-песочницы со стерильным `Clean ENV` и маршрутизацией во второй контур `Micro-VM`.
+/// Основной исполнитель команд внутри `Seatbelt`-песочницы со стерильным `Clean ENV` и маршрутизацией во второй контур
+/// `Micro-VM`.
 package struct SandboxProcessRunner: SandboxExecuting, Sendable {
     private struct CaptureState {
         var stdout = Data()
@@ -150,11 +151,18 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             process.terminationHandler = { terminated in
                 stdoutHandle.readabilityHandler = nil
                 stderrHandle.readabilityHandler = nil
-                let cont = state.withLock { locked -> CheckedContinuation<Result<Int32, SandboxExecutionError>, Never>? in
+                let cont = state.withLock { locked -> CheckedContinuation<
+                    Result<Int32, SandboxExecutionError>,
+                    Never
+                >? in
                     if !locked.isClosed {
                         locked.isClosed = true
-                        if let outTail = try? stdoutHandle.readToEnd() { locked.stdout.append(outTail) }
-                        if let errTail = try? stderrHandle.readToEnd() { locked.stderr.append(errTail) }
+                        if let outTail = try? stdoutHandle.readToEnd() {
+                            locked.stdout.append(outTail)
+                        }
+                        if let errTail = try? stderrHandle.readToEnd() {
+                            locked.stderr.append(errTail)
+                        }
                     }
                     defer { locked.continuation = nil }
                     return locked.continuation
@@ -170,7 +178,10 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             } catch {
                 stdoutHandle.readabilityHandler = nil
                 stderrHandle.readabilityHandler = nil
-                let cont = state.withLock { locked -> CheckedContinuation<Result<Int32, SandboxExecutionError>, Never>? in
+                let cont = state.withLock { locked -> CheckedContinuation<
+                    Result<Int32, SandboxExecutionError>,
+                    Never
+                >? in
                     locked.isClosed = true
                     defer { locked.continuation = nil }
                     return locked.continuation
@@ -183,7 +194,7 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
         let exitCode = try outcome.get()
         let (stdoutData, stderrData, wasTimedOut) = state.withLock { ($0.stdout, $0.stderr, $0.didTimeout) }
-        if wasTimedOut && throwOnTimeout {
+        if wasTimedOut, throwOnTimeout {
             throw .timedOut(milliseconds: command.timeoutMilliseconds)
         }
         return SandboxExecutionResult(

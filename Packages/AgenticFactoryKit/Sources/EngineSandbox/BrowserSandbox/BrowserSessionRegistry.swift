@@ -20,7 +20,7 @@ package final class BrowserSessionRegistry: Sendable {
     ) -> any HardenedWebViewSessionControlling
 
     private var sessionsByID: [UUID: any HardenedWebViewSessionControlling] = [:]
-    private let egressProxyService: (any SandboxEgressProxying)?
+    private let egressProxyService: any SandboxEgressProxying?
     private let egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
     private let artifactStore: any SessionArtifactStoring
     private let sessionFactory: SessionFactory
@@ -30,7 +30,7 @@ package final class BrowserSessionRegistry: Sendable {
     package var onHostFactsUpdated: ((UUID, BrowserHostFactsSnapshot) -> Void)?
 
     package init(
-        egressProxyService: (any SandboxEgressProxying)? = nil,
+        egressProxyService: any SandboxEgressProxying? = nil,
         egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
         sessionFactory: SessionFactory? = nil
@@ -67,7 +67,8 @@ package final class BrowserSessionRegistry: Sendable {
         sessionsByID[sessionID]?.hostFacts
     }
 
-    /// Создаёт или возвращает сессию браузера с применением актуального сетевого горизонта и `SandboxEgressProxyEndpoint`.
+    /// Создаёт или возвращает сессию браузера с применением актуального сетевого горизонта и
+    /// `SandboxEgressProxyEndpoint`.
     package func prepareSession(
         sessionID: UUID,
         actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),

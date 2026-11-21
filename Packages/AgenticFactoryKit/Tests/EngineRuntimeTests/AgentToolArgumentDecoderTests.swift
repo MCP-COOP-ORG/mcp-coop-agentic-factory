@@ -32,8 +32,9 @@ struct AgentToolArgumentDecoderTests {
         return dir
     }
 
-    @Test("Decodes JSON objects, primitive types, arrays, and parameter aliases while rejecting malformed payloads")
-    func decodesPrimitivesArraysAndAliases() throws {
+    @Test
+    func `Decodes JSON objects, primitive types, arrays, and parameter aliases while rejecting malformed payloads`(
+    ) throws {
         let emptyObj = try AgentToolArgumentDecoder.decodeObject(from: "   \n ")
         #expect(emptyObj.isEmpty)
 
@@ -73,11 +74,13 @@ struct AgentToolArgumentDecoderTests {
         #expect(allowedEmpty.isEmpty)
 
         // optionalString & NSNull handling
-        #expect(AgentToolArgumentDecoder.optionalString("missing", aliases: ["file_path"], in: dict) == "Sources/Main.swift")
+        #expect(AgentToolArgumentDecoder
+            .optionalString("missing", aliases: ["file_path"], in: dict) == "Sources/Main.swift")
         #expect(AgentToolArgumentDecoder.optionalString("null_field", in: dict) == nil)
 
         // optionalInt parses numeric strings via alias and rejects JSON Bool as Int
-        #expect(AgentToolArgumentDecoder.optionalInt(AgentToolTokens.startLineParam, aliases: ["startLine"], in: dict) == 42)
+        #expect(AgentToolArgumentDecoder
+            .optionalInt(AgentToolTokens.startLineParam, aliases: ["startLine"], in: dict) == 42)
         #expect(AgentToolArgumentDecoder.optionalInt("bool_as_int", in: dict) == nil)
 
         // optionalBool parses string literal and returns default when absent
@@ -94,8 +97,9 @@ struct AgentToolArgumentDecoderTests {
         #expect(AgentToolArgumentDecoder.optionalStringArray("absent_array", in: dict) == nil)
     }
 
-    @Test("Resolves Smart Subpaths for read and new-file write when unambiguous, and avoids guessing on ambiguity")
-    func smartSubpathResolutionForExistingAndNewFiles() throws {
+    @Test
+    func `Resolves Smart Subpaths for read and new-file write when unambiguous, and avoids guessing on ambiguity`(
+    ) throws {
         let fm = FileManager.default
         let workspaceRoot = try Self.makeTempDir()
         defer { try? fm.removeItem(at: workspaceRoot) }
@@ -128,9 +132,11 @@ struct AgentToolArgumentDecoderTests {
             context: context
         )
         #expect(readResolved.canonicalURL.path == existingFile.resolvingSymlinksInPath().standardizedFileURL.path)
-        #expect(readResolved.relativeWorkspacePath == "\(Tokens.targetDirName)/\(Tokens.domainSubdir)/\(Tokens.existingFileName)")
+        #expect(readResolved
+            .relativeWorkspacePath == "\(Tokens.targetDirName)/\(Tokens.domainSubdir)/\(Tokens.existingFileName)")
 
-        // 2. Model omits top-level folder on write of a NEW file inside existing "Domain/Entities" -> Parent Fallback resolves uniquely!
+        // 2. Model omits top-level folder on write of a NEW file inside existing "Domain/Entities" -> Parent Fallback
+        // resolves uniquely!
         let writeResolved = try AgentToolArgumentDecoder.resolveValidatedURL(
             rawPath: "\(Tokens.domainSubdir)/\(Tokens.newFileName)",
             intent: .write,
@@ -139,7 +145,8 @@ struct AgentToolArgumentDecoderTests {
         let expectedNewPath = targetDomainDir.appendingPathComponent(Tokens.newFileName)
             .resolvingSymlinksInPath().standardizedFileURL.path
         #expect(writeResolved.canonicalURL.path == expectedNewPath)
-        #expect(writeResolved.relativeWorkspacePath == "\(Tokens.targetDirName)/\(Tokens.domainSubdir)/\(Tokens.newFileName)")
+        #expect(writeResolved
+            .relativeWorkspacePath == "\(Tokens.targetDirName)/\(Tokens.domainSubdir)/\(Tokens.newFileName)")
 
         // 3. When two visible top-level targets have the same subpath, Smart Subpath refuses to guess
         let secondDomainDir = workspaceRoot
@@ -166,8 +173,9 @@ struct AgentToolArgumentDecoderTests {
         #expect(!hint.contains(".build"))
     }
 
-    @Test("Enforces read-only Progressive Skill Disclosure directories and blocks boundary escapes & protected paths")
-    func enforcesBoundaryErrorsAndReadOnlySkillDirectories() throws {
+    @Test
+    func `Enforces read-only Progressive Skill Disclosure directories and blocks boundary escapes & protected paths`(
+    ) throws {
         let fm = FileManager.default
         let containerDir = try Self.makeTempDir()
         defer { try? fm.removeItem(at: containerDir) }

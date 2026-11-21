@@ -3,14 +3,14 @@
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и файловые I/O операции.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
+import Domain
 import Foundation
 import Testing
-import Domain
 
 @Suite("AnchoredMyersDiff Algorithm Verification")
 struct AnchoredMyersDiffTests {
-    @Test("Возвращает пустые множества для идентичных списков строк")
-    func identicalLinesYieldZeroDiff() {
+    @Test
+    func `Возвращает пустые множества для идентичных списков строк`() {
         let lines = ["import Foundation", "let a = 1", "let b = 2"]
         let (removed, inserted) = AnchoredMyersDiff.computeModifiedLineNumberSets(
             oldLines: lines,
@@ -20,8 +20,8 @@ struct AnchoredMyersDiffTests {
         #expect(inserted.isEmpty)
     }
 
-    @Test("Корректно определяет добавления строк в пустой или существующий файл")
-    func pureInsertions() {
+    @Test
+    func `Корректно определяет добавления строк в пустой или существующий файл`() {
         let oldLines: [String] = []
         let newLines = ["line 1", "line 2", "line 3"]
         let (removed, inserted) = AnchoredMyersDiff.computeModifiedLineNumberSets(
@@ -32,8 +32,8 @@ struct AnchoredMyersDiffTests {
         #expect(inserted == Set([1, 2, 3]))
     }
 
-    @Test("Корректно определяет удаления всех строк")
-    func pureDeletions() {
+    @Test
+    func `Корректно определяет удаления всех строк`() {
         let oldLines = ["line 1", "line 2"]
         let newLines: [String] = []
         let (removed, inserted) = AnchoredMyersDiff.computeModifiedLineNumberSets(
@@ -44,8 +44,8 @@ struct AnchoredMyersDiffTests {
         #expect(inserted.isEmpty)
     }
 
-    @Test("Точно находит модифицированные, вставленные и удалённые строки в смешанных изменениях")
-    func mixedEditsWithAnchors() {
+    @Test
+    func `Точно находит модифицированные, вставленные и удалённые строки в смешанных изменениях`() {
         let oldLines = [
             "header",
             "function alpha() {",
@@ -92,8 +92,8 @@ struct AgentFileDiffDocumentTests {
         )
     }
 
-    @Test("Вычисляет точное число добавленных и удалённых строк через computeLineDiffCounts")
-    func diffCountsCalculation() {
+    @Test
+    func `Вычисляет точное число добавленных и удалённых строк через computeLineDiffCounts`() {
         let oldLines = ["A", "B", "C"]
         let newLines = ["A", "B_mod", "C", "D"]
         let counts = AgentFileDiffDocument.computeLineDiffCounts(oldLines: oldLines, newLines: newLines)
@@ -101,8 +101,8 @@ struct AgentFileDiffDocumentTests {
         #expect(counts.deleted == 1)
     }
 
-    @Test("Создаёт документ для добавленного файла с ханком добавленных строк")
-    func buildAddedFileDocument() {
+    @Test
+    func `Создаёт документ для добавленного файла с ханком добавленных строк`() {
         let item = makeFileItem(kind: .added)
         let newLines = ["line 1", "line 2", "line 3"]
         let doc = AgentFileDiffDocument.build(
@@ -121,8 +121,8 @@ struct AgentFileDiffDocumentTests {
         }
     }
 
-    @Test("Создаёт пустой документ с флагом isBinary для бинарных файлов")
-    func buildBinaryFileDocument() {
+    @Test
+    func `Создаёт пустой документ с флагом isBinary для бинарных файлов`() {
         let item = makeFileItem(fileName: "icon.png")
         let doc = AgentFileDiffDocument.build(
             for: item,
@@ -134,11 +134,11 @@ struct AgentFileDiffDocumentTests {
         #expect(doc.segments.isEmpty)
     }
 
-    @Test("Корректно схлопывает отдалённые контекстные строки и динамически раскрывает их")
-    func contextCollapsingAndExpansion() {
+    @Test
+    func `Корректно схлопывает отдалённые контекстные строки и динамически раскрывает их`() {
         var oldLines: [String] = []
         var newLines: [String] = []
-        for i in 1...60 {
+        for i in 1 ... 60 {
             oldLines.append("line \(i)")
             newLines.append(i == 10 ? "modified 10" : (i == 50 ? "modified 50" : "line \(i)"))
         }
@@ -152,19 +152,25 @@ struct AgentFileDiffDocumentTests {
         )
 
         let collapsedSegments = doc.segments.compactMap { segment -> AgentDiffCollapsedRange? in
-            if case let .collapsed(range) = segment { return range }
+            if case let .collapsed(range) = segment {
+                return range
+            }
             return nil
         }
         #expect(!collapsedSegments.isEmpty)
 
         if let firstCollapsed = collapsedSegments.first {
             let initialVisibleLines = doc.segments.reduce(0) { acc, seg in
-                if case let .hunk(_, lines) = seg { return acc + lines.count }
+                if case let .hunk(_, lines) = seg {
+                    return acc + lines.count
+                }
                 return acc
             }
             let expandedDoc = doc.expandingCollapsedRange(id: firstCollapsed.id, maxExpandLines: 10)
             let expandedVisibleLines = expandedDoc.segments.reduce(0) { acc, seg in
-                if case let .hunk(_, lines) = seg { return acc + lines.count }
+                if case let .hunk(_, lines) = seg {
+                    return acc + lines.count
+                }
                 return acc
             }
             #expect(expandedVisibleLines > initialVisibleLines)
@@ -174,14 +180,14 @@ struct AgentFileDiffDocumentTests {
 
 @Suite("AgentChangeDirectoryTreeNode Trie Compaction")
 struct AgentChangeDirectoryTreeTests {
-    @Test("Возвращает пустой список узлов для пустого списка файлов")
-    func emptyFilesListYieldsEmptyTree() {
+    @Test
+    func `Возвращает пустой список узлов для пустого списка файлов`() {
         let nodes = AgentChangeDirectoryTreeNode.buildTree(from: [])
         #expect(nodes.isEmpty)
     }
 
-    @Test("Схлопывает промежуточные одиночные директории в компактный путь")
-    func singleChildTrieCompaction() {
+    @Test
+    func `Схлопывает промежуточные одиночные директории в компактный путь`() {
         let file1 = AgentChangedFileItem(
             directoryPath: "Packages/AgenticFactoryKit/Sources/Domain",
             fileName: "CoreEngine.swift",
@@ -208,8 +214,8 @@ struct AgentChangeDirectoryTreeTests {
         #expect(rootNode.totalFileCount == 2)
     }
 
-    @Test("Корректно разветвляет узлы при наличии нескольких подпапок")
-    func branchingDirectories() {
+    @Test
+    func `Корректно разветвляет узлы при наличии нескольких подпапок`() {
         let fileA = AgentChangedFileItem(
             directoryPath: "Sources/Alpha",
             fileName: "A.swift",
@@ -236,15 +242,15 @@ struct AgentChangeDirectoryTreeTests {
 
 @Suite("AgentArtifactKind Classification & Identification")
 struct AgentArtifactClassificationTests {
-    @Test("Классифицирует расширения картинок как .image")
-    func classifiesImages() {
+    @Test
+    func `Классифицирует расширения картинок как .image`() {
         #expect(AgentArtifactKind.classifyFileName("diagram.png") == .image)
         #expect(AgentArtifactKind.classifyFileName("photo.jpeg") == .image)
         #expect(AgentArtifactKind.classifyFileName("screenshot.webp") == .image)
     }
 
-    @Test("Классифицирует файлы планов и отчётов проверки по ключевым словам")
-    func classifiesPlansAndWalkthroughs() {
+    @Test
+    func `Классифицирует файлы планов и отчётов проверки по ключевым словам`() {
         #expect(AgentArtifactKind.classifyFileName("implementation_plan.md") == .plan)
         #expect(AgentArtifactKind.classifyFileName("feature_spec.md") == .plan)
         #expect(AgentArtifactKind.classifyFileName("walkthrough.md") == .walkthrough)
@@ -252,13 +258,13 @@ struct AgentArtifactClassificationTests {
         #expect(AgentArtifactKind.classifyFileName("notes.txt") == .attachment)
     }
 
-    @Test("Принудительно помечает файлы пользователя как .attachment при forUserAttachment: true")
-    func respectsUserAttachmentOverride() {
+    @Test
+    func `Принудительно помечает файлы пользователя как .attachment при forUserAttachment: true`() {
         #expect(AgentArtifactKind.classifyFileName("implementation_plan.md", forUserAttachment: true) == .attachment)
     }
 
-    @Test("Формирует детерминированный нечувствительный к регистру runtimeIdentityKey")
-    func runtimeIdentityKeyIsDeterministic() {
+    @Test
+    func `Формирует детерминированный нечувствительный к регистру runtimeIdentityKey`() {
         let key1 = AgentArtifactItem.runtimeIdentityKey(kind: .plan, fileName: "Plan.md")
         let key2 = AgentArtifactItem.runtimeIdentityKey(kind: .plan, fileName: "plan.md")
         #expect(key1 == key2)

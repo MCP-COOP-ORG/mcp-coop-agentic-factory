@@ -3,12 +3,13 @@
 // BOUNDARIES: Инкапсулирует internal import AppKit без бизнес-моделей, AnyView и утечки типов AppKit наружу.
 // CONTEXT: Переиспользуемый AppKit-мост DesignSystem для автодополнения и контекстных меню поверх произвольного якоря.
 
-internal import AppKit
 package import SwiftUI
+internal import AppKit
 
 package extension View {
-    /// Привязывает неактивируемое всплывающее окно меню в стиле Liquid Glass (и опциональное каскадное подменю справа по верхнему краю).
-    func dsFloatingMenuPanel<PrimaryContent: View, SubmenuContent: View>(
+    /// Привязывает неактивируемое всплывающее окно меню в стиле Liquid Glass (и опциональное каскадное подменю справа
+    /// по верхнему краю).
+    func dsFloatingMenuPanel(
         isPresented: Bool,
         hasSubmenu: Bool = false,
         primaryWidth: CGFloat = FloatingMenuPanelTokens.defaultPrimaryWidth,
@@ -16,8 +17,8 @@ package extension View {
         anchorOffsetY: CGFloat = FloatingMenuPanelTokens.anchorGapY,
         layoutSignature: Int = 0,
         onWindowDismiss: (() -> Void)? = nil,
-        @ViewBuilder primaryContent: @escaping () -> PrimaryContent,
-        @ViewBuilder submenuContent: @escaping () -> SubmenuContent
+        @ViewBuilder primaryContent: @escaping () -> some View,
+        @ViewBuilder submenuContent: @escaping () -> some View
     ) -> some View {
         background(
             DSFloatingMenuAnchorRepresentable(
@@ -101,8 +102,13 @@ private final class FloatingMenuAnchorNSView: NSView {
 }
 
 private final class NonActivatingMenuPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
+    override var canBecomeKey: Bool {
+        false
+    }
+
+    override var canBecomeMain: Bool {
+        false
+    }
 
     init() {
         super.init(
@@ -209,7 +215,7 @@ private final class FloatingMenuPanelSlot<Content: View> {
 
     func setFrame(_ frame: NSRect, animated: Bool) {
         guard let panel else { return }
-        if animated && panel.isVisible && panel.alphaValue > 0 {
+        if animated, panel.isVisible, panel.alphaValue > 0 {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = FloatingMenuPanelTokens.morphDuration
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)

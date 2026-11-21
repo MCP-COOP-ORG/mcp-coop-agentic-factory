@@ -3,8 +3,8 @@
 // BOUNDARIES: Запрещены импорты AppKit/NSWorkspace, создание папки .obsidian с нуля и обращения к UI-слою.
 // CONTEXT: .context/entities/modules/mod-engine-context.md
 
-import Domain
 package import Foundation
+import Domain
 
 /// Канонические константы схемы `.obsidian/graph.json` (`SCHEMA.md v3.0`, разделяется между мостом и валидатором).
 package enum ObsidianGraphConfigSpec: Sendable {
@@ -41,10 +41,8 @@ package enum ObsidianGraphConfigSpec: Sendable {
     package static func isCompliantGraphConfig(at configFileURL: URL, fileManager: FileManager) -> Bool {
         guard fileManager.fileExists(atPath: configFileURL.path),
               let data = try? Data(contentsOf: configFileURL),
-              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            return false
-        }
-        guard json[showArrowKey] as? Bool == true,
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              json[showArrowKey] as? Bool == true,
               json[showTagsKey] as? Bool == false,
               json[showOrphansKey] as? Bool == false,
               let groups = json[colorGroupsKey] as? [[String: Any]] else {

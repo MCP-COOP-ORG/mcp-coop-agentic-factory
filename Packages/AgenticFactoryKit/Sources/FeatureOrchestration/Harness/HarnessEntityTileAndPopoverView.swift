@@ -136,17 +136,25 @@ struct HarnessEntityTileAndPopoverView: View {
     private var metricsSummaryLine: some View {
         switch entity.payload {
         case let .rule(sectionCount, estimatedTokens, _):
-            Text("\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))")
-                .font(DSTypography.caption.monospacedDigit())
-                .foregroundStyle(theme.textSecondary)
-                .lineLimit(1)
+            Text(
+                "\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))"
+            )
+            .font(DSTypography.caption.monospacedDigit())
+            .foregroundStyle(theme.textSecondary)
+            .lineLimit(1)
 
         case let .skill(_, scriptNames, referenceNames, _, _):
             let parts = [
                 AppStrings.HarnessDeck.tokensShort(entity.estimatedDeckTokens, manager: languageManager),
-                scriptNames.isEmpty ? nil : AppStrings.HarnessDeck.scriptsCount(scriptNames.count, manager: languageManager),
-                referenceNames.isEmpty ? nil : AppStrings.HarnessDeck.referencesCount(referenceNames.count, manager: languageManager)
-            ].compactMap { $0 }
+                scriptNames.isEmpty ? nil : AppStrings.HarnessDeck.scriptsCount(
+                    scriptNames.count,
+                    manager: languageManager
+                ),
+                referenceNames.isEmpty ? nil : AppStrings.HarnessDeck.referencesCount(
+                    referenceNames.count,
+                    manager: languageManager
+                )
+            ].compactMap(\.self)
             Text(parts.joined(separator: " · "))
                 .font(DSTypography.caption.monospacedDigit())
                 .foregroundStyle(theme.textSecondary)
@@ -240,7 +248,10 @@ struct HarnessEntityTileAndPopoverView: View {
                 isMonospaced: true
             )
             if !sectionHeadings.isEmpty {
-                detailSection(title: AppStrings.HarnessDeck.popoverHeadingsTitle(manager: languageManager), items: sectionHeadings)
+                detailSection(
+                    title: AppStrings.HarnessDeck.popoverHeadingsTitle(manager: languageManager),
+                    items: sectionHeadings
+                )
             }
 
         case let .skill(description, scriptNames, referenceNames, compatibility, allowedTools):
@@ -261,13 +272,22 @@ struct HarnessEntityTileAndPopoverView: View {
                 }
             }
             if !allowedTools.isEmpty {
-                detailSection(title: AppStrings.HarnessDeck.popoverAllowedToolsTitle(manager: languageManager), items: allowedTools)
+                detailSection(
+                    title: AppStrings.HarnessDeck.popoverAllowedToolsTitle(manager: languageManager),
+                    items: allowedTools
+                )
             }
             if !scriptNames.isEmpty {
-                detailSection(title: AppStrings.HarnessDeck.popoverScriptsTitle(manager: languageManager), items: scriptNames)
+                detailSection(
+                    title: AppStrings.HarnessDeck.popoverScriptsTitle(manager: languageManager),
+                    items: scriptNames
+                )
             }
             if !referenceNames.isEmpty {
-                detailSection(title: AppStrings.HarnessDeck.popoverReferencesTitle(manager: languageManager), items: referenceNames)
+                detailSection(
+                    title: AppStrings.HarnessDeck.popoverReferencesTitle(manager: languageManager),
+                    items: referenceNames
+                )
             }
 
         case let .hookEvent(_, groupName, commands, matchers, _):
@@ -275,10 +295,16 @@ struct HarnessEntityTileAndPopoverView: View {
                 DSChip(text: groupName, tone: .accent)
             }
             if !matchers.isEmpty {
-                detailSection(title: AppStrings.HarnessDeck.popoverMatchersTitle(manager: languageManager), items: matchers)
+                detailSection(
+                    title: AppStrings.HarnessDeck.popoverMatchersTitle(manager: languageManager),
+                    items: matchers
+                )
             }
             if !commands.isEmpty {
-                detailSection(title: AppStrings.HarnessDeck.popoverCommandsTitle(manager: languageManager), items: commands)
+                detailSection(
+                    title: AppStrings.HarnessDeck.popoverCommandsTitle(manager: languageManager),
+                    items: commands
+                )
             }
             Text(AppStrings.HarnessDeck.popoverHookTrustHint(manager: languageManager))
                 .font(DSTypography.caption)

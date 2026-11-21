@@ -7,11 +7,11 @@ package import Foundation
 
 /// Форматтер относительного времени сообщений и длительности операций (`EN`/`RU`).
 package enum DSRelativeTimeFormatter {
-    nonisolated private enum Constants {
+    private nonisolated enum Constants {
         static let secondsPerMinute = 60
-        static let secondsPerHour = 3_600
-        static let secondsPerDay = 86_400
-        static let millisecondsPerSecond = 1_000
+        static let secondsPerHour = 3600
+        static let secondsPerDay = 86400
+        static let millisecondsPerSecond = 1000
         static let millisecondsSuffix = "ms"
         static let secondsFormat = "%.1fs"
         static let minutesUnit = "m"
@@ -44,7 +44,7 @@ package enum DSRelativeTimeFormatter {
     }
 
     /// Возвращает компактную строку длительности операции (`420ms`, `3.2s`, `1m 12s`).
-    nonisolated package static func duration(milliseconds: Int) -> String {
+    package nonisolated static func duration(milliseconds: Int) -> String {
         let clamped = max(0, milliseconds)
         if clamped < Constants.millisecondsPerSecond {
             return "\(clamped)\(Constants.millisecondsSuffix)"

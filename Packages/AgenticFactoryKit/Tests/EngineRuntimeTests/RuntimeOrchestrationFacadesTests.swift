@@ -29,8 +29,9 @@ struct RuntimeOrchestrationFacadesTests {
         static let mentionedFileContent = "struct CoreFeature { let id = 42 }\n"
     }
 
-    @Test("RuntimeTurnOrchestrator проводит оффлайн-фоллбэк, полный онлайн-пайплайн с делегацией, Sleep саб-агента и mcpAccessPolicy")
-    func runtimeTurnOrchestratorFullPipelineAndSquadManagement() async throws {
+    @Test
+    func `RuntimeTurnOrchestrator проводит оффлайн-фоллбэк, полный онлайн-пайплайн с делегацией, Sleep саб-агента и mcpAccessPolicy`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -125,7 +126,8 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(estimatedPreTurnTokens > 0)
         #expect(turnResult.wasCancelled == false)
         let sa1 = AgentActorTag.subAgent(index: 1)
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == SubagentLifecycleState.standby)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == SubagentLifecycleState
+            .standby)
 
         // 3. Перевод SA-1 в Sleep очищает его рабочий контекст и фиксирует resetMemory: true.
         let sleepingSquad = await orchestrator.putSubagentToSleep(
@@ -143,8 +145,9 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(reconstructedSquad.lifecycleStates[sa1] == SubagentLifecycleState.sleeping)
     }
 
-    @Test("RuntimeMCPManagementService сохраняет конфиг и секреты, синхронизирует пул, прикрепляет mcp:// ресурс и удаляет сервер")
-    func runtimeMCPManagementServiceLifecycle() async throws {
+    @Test
+    func `RuntimeMCPManagementService сохраняет конфиг и секреты, синхронизирует пул, прикрепляет mcp:// ресурс и удаляет сервер`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -177,8 +180,10 @@ struct RuntimeOrchestrationFacadesTests {
             secrets: [Fixtures.mcpTokenKey: Fixtures.mcpTokenValue],
             workspaceAuthority: promotedAuthority
         )
-        let savedServer = try #require(saved.updatedHarnessCatalog.mcpServers.first { $0.title == Fixtures.mcpServerKey })
-        #expect(try mcpKeychain.loadServerSecret(serverID: savedServer.id, keyName: Fixtures.mcpTokenKey) == Fixtures.mcpTokenValue)
+        let savedServer = try #require(saved.updatedHarnessCatalog.mcpServers
+            .first { $0.title == Fixtures.mcpServerKey })
+        #expect(try mcpKeychain.loadServerSecret(serverID: savedServer.id, keyName: Fixtures.mcpTokenKey) == Fixtures
+            .mcpTokenValue)
         #expect(saved.reconnectedSnapshot?.status.isConnected == true)
 
         // Прикрепление ресурса напрямую и по каноническому URI mcp://<host>/<path>
@@ -202,14 +207,18 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(try mcpKeychain.loadServerSecret(serverID: savedServer.id, keyName: Fixtures.mcpTokenKey) == nil)
     }
 
-    @Test("RuntimeSlashAndMentionService управляет Sticky-режимами, исполняет /compact, сохраняет /learn и прогревает Read-Cache по @-меншенам")
-    func runtimeSlashAndMentionServiceEndToEnd() async throws {
+    @Test
+    func `RuntimeSlashAndMentionService управляет Sticky-режимами, исполняет /compact, сохраняет /learn и прогревает Read-Cache по @-меншенам`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
         let authority = try await env.kernel.bootstrapSession()
         let fileURL = authority.rootDirectoryURL.appendingPathComponent(Fixtures.mentionedFilePath)
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data(Fixtures.mentionedFileContent.utf8).write(to: fileURL)
 
         let service = RuntimeSlashAndMentionService(
@@ -224,8 +233,16 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(sticky?.commandKind == BuiltInSlashCommandKind.plan)
         #expect(sticky?.blocksMutatingTools == true)
 
-        let goalInvocation = service.parseSlashInput(prompt: "/goal Ship feature", harnessCatalog: .empty, activeStickyMode: sticky)
-        let clearedSticky = service.updatedStickyMode(after: goalInvocation, turnMessageID: UUID(), currentStickyMode: sticky)
+        let goalInvocation = service.parseSlashInput(
+            prompt: "/goal Ship feature",
+            harnessCatalog: .empty,
+            activeStickyMode: sticky
+        )
+        let clearedSticky = service.updatedStickyMode(
+            after: goalInvocation,
+            turnMessageID: UUID(),
+            currentStickyMode: sticky
+        )
         #expect(clearedSticky == nil)
 
         // 2. Исполнение /compact записывает .contextCompacted в AgentKernel
@@ -304,8 +321,9 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(prep.combinedContextSupplement.contains("CoreFeature"))
     }
 
-    @Test("RuntimeSandboxPolicyService управляет правилами разрешений, доменами проекта, Shadow CoW и откатами файлов")
-    func runtimeSandboxPolicyServicePermissionsDomainsShadowAndRevert() async throws {
+    @Test
+    func `RuntimeSandboxPolicyService управляет правилами разрешений, доменами проекта, Shadow CoW и откатами файлов`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -355,11 +373,18 @@ struct RuntimeOrchestrationFacadesTests {
         service.upsertPermissionRule(sessionRule)
         service.upsertPermissionRule(projectRule)
 
-        #expect(service.matchingPermissionResolution(for: .commandPrefix("swift test --parallel"), projectID: projectID) == AgentEscalationResolution.approveOnce)
-        #expect(service.matchingPermissionResolution(for: .networkDomain("api.github.com"), projectID: projectID) == AgentEscalationResolution.allowForProject)
+        #expect(service.matchingPermissionResolution(
+            for: .commandPrefix("swift test --parallel"),
+            projectID: projectID
+        ) == AgentEscalationResolution.approveOnce)
+        #expect(service
+            .matchingPermissionResolution(for: .networkDomain("api.github.com"), projectID: projectID) ==
+            AgentEscalationResolution.allowForProject)
         service.clearSessionPermissionRules()
         #expect(service.matchingPermissionResolution(for: .commandPrefix("swift test"), projectID: projectID) == nil)
-        #expect(service.matchingPermissionResolution(for: .networkDomain("api.github.com"), projectID: projectID) == AgentEscalationResolution.allowForProject)
+        #expect(service
+            .matchingPermissionResolution(for: .networkDomain("api.github.com"), projectID: projectID) ==
+            AgentEscalationResolution.allowForProject)
 
         // 2. Белый список сетевых доменов паспорта проекта
         let updatedProject = try await service.addAllowedNetworkDomain(
@@ -392,7 +417,11 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(vmSnap.warmInstanceCount == 0)
 
         let changedItem = AgentChangedFileItem(directoryPath: "", fileName: "App.swift", kind: .modified)
-        let revertOutcome = await service.revertChangedFile(changedItem, authority: promotedAuthority, kernel: env.kernel)
+        let revertOutcome = await service.revertChangedFile(
+            changedItem,
+            authority: promotedAuthority,
+            kernel: env.kernel
+        )
         #expect(revertOutcome == RuntimeChangesRevertOutcome(
             revertedCount: 1,
             diagnosticCode: .changesFileReverted(relativePath: "App.swift")
@@ -404,7 +433,9 @@ struct RuntimeOrchestrationFacadesTests {
 
 private extension RuntimeTurnOrchestrationOutcome {
     var extractedPromptEventID: UUID? {
-        if case let .acknowledgedOffline(id, _, _) = self { return id }
+        if case let .acknowledgedOffline(id, _, _) = self {
+            return id
+        }
         return nil
     }
 }
@@ -426,11 +457,12 @@ private final class InMemoryTestMCPKeychainStore: MCPKeychainStoring, Sendable {
 }
 
 private struct StubCompactionService: SessionContextCompacting {
-    func compactSessionContext(request: SessionContextCompactionRequest) async throws -> ContextCompactionSummaryMetadata {
+    func compactSessionContext(request: SessionContextCompactionRequest) async throws
+        -> ContextCompactionSummaryMetadata {
         ContextCompactionSummaryMetadata(
             summaryMarkdown: "### Compacted Summary\nPreserved architectural invariants.",
             focusInstruction: request.focusInstruction,
-            estimatedTokensBefore: 1_200,
+            estimatedTokensBefore: 1200,
             estimatedTokensAfter: 240,
             compactedTurnCount: request.compactedTurnCount
         )
@@ -438,6 +470,11 @@ private struct StubCompactionService: SessionContextCompacting {
 }
 
 private struct StubWorkspaceRevertService: WorkspaceChangesReverting {
-    func revertFile(_ fileItem: AgentChangedFileItem, authority: WorkspaceAuthority) -> Bool { true }
-    func revertAllFiles(_ files: [AgentChangedFileItem], authority: WorkspaceAuthority) -> Int { files.count }
+    func revertFile(_ fileItem: AgentChangedFileItem, authority: WorkspaceAuthority) -> Bool {
+        true
+    }
+
+    func revertAllFiles(_ files: [AgentChangedFileItem], authority: WorkspaceAuthority) -> Int {
+        files.count
+    }
 }

@@ -45,31 +45,33 @@ package enum TechStackTokens: Sendable {
 
     /// Низкоуровневые графические модули Apple SDK, не являющиеся отдельным UI-фреймворком.
     package static let lowLevelGraphicsRuleIDs: Set<String> = [
-        "coregraphics", "coreimage", "coretext", "quartzcore", "apple-coregraphics", "apple-coreimage", "apple-coretext", "apple-quartzcore"
+        "coregraphics", "coreimage", "coretext", "quartzcore", "apple-coregraphics", "apple-coreimage",
+        "apple-coretext",
+        "apple-quartzcore"
     ]
 }
 
 /// Канонические категории технологического стека.
 package enum TechStackCategory: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
-    case language = "language"
+    case language
     case uiFramework = "ui_framework"
     case systemFramework = "system_framework"
-    case dependency = "dependency"
-    case testing = "testing"
-    case database = "database"
+    case dependency
+    case testing
+    case database
     case infraTool = "infra_tool"
     case agenticRuntime = "agentic_runtime"
 
     package var sortOrder: Int {
         switch self {
-        case .language: return 0
-        case .uiFramework: return 1
-        case .systemFramework: return 2
-        case .dependency: return 3
-        case .database: return 4
-        case .testing: return 5
-        case .infraTool: return 6
-        case .agenticRuntime: return 7
+        case .language: 0
+        case .uiFramework: 1
+        case .systemFramework: 2
+        case .dependency: 3
+        case .database: 4
+        case .testing: 5
+        case .infraTool: 6
+        case .agenticRuntime: 7
         }
     }
 
@@ -77,9 +79,9 @@ package enum TechStackCategory: String, Codable, Sendable, Equatable, Hashable, 
     package var isPrimaryStackCategory: Bool {
         switch self {
         case .language, .uiFramework, .dependency, .database, .testing:
-            return true
+            true
         case .systemFramework, .infraTool, .agenticRuntime:
-            return false
+            false
         }
     }
 }

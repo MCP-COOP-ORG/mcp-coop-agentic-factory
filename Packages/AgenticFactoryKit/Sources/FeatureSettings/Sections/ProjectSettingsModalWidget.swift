@@ -5,8 +5,8 @@
 
 package import DesignSystem
 package import Domain
-import PresentationState
 package import SwiftUI
+import PresentationState
 
 /// Модальное окно настроек проекта: статус доверия и разрешённые исходящие домены.
 package struct ProjectSettingsModalWidget: View {

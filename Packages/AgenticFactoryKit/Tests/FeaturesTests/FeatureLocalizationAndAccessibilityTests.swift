@@ -16,15 +16,18 @@ struct FeatureLocalizationAndAccessibilityTests {
         static let missingSentinel = "__AF_MISSING_KEY__"
     }
 
-    @Test("All 8 feature AppStrings namespaces provide distinct non-empty EN and Cyrillic RU translations")
-    func allFeatureLocalizationNamespacesHaveParity() {
+    @Test
+    func `All 8 feature AppStrings namespaces provide distinct non-empty EN and Cyrillic RU translations`() {
         let en = LanguageManager(defaultLanguage: .english)
         let ru = LanguageManager(defaultLanguage: .russian)
 
         let pairs: [(String, String)] = [
             (AppStrings.Projects.newProjectTooltip(manager: en), AppStrings.Projects.newProjectTooltip(manager: ru)),
             (AppStrings.Settings.modalTitle(manager: en), AppStrings.Settings.modalTitle(manager: ru)),
-            (AppStrings.Orchestration.pipelineSectionTitle(manager: en), AppStrings.Orchestration.pipelineSectionTitle(manager: ru)),
+            (
+                AppStrings.Orchestration.pipelineSectionTitle(manager: en),
+                AppStrings.Orchestration.pipelineSectionTitle(manager: ru)
+            ),
             (AppStrings.Diagnostics.allTitle(manager: en), AppStrings.Diagnostics.allTitle(manager: ru)),
             (AppStrings.Chat.emptyPlaceholder(manager: en), AppStrings.Chat.emptyPlaceholder(manager: ru)),
             (AppStrings.PromptComposer.placeholder(manager: en), AppStrings.PromptComposer.placeholder(manager: ru)),
@@ -40,8 +43,8 @@ struct FeatureLocalizationAndAccessibilityTests {
         }
     }
 
-    @Test("All 8 feature AppAccessibilityIDs namespaces produce deterministic af.* identifiers")
-    func allFeatureAccessibilityIDsAreDeterministic() {
+    @Test
+    func `All 8 feature AppAccessibilityIDs namespaces produce deterministic af.* identifiers`() {
         let sampleUUID = UUID(uuidString: "11111111-2222-3333-4444-555555555555") ?? UUID()
         let ids = [
             AppAccessibilityIDs.Projects.root,
@@ -62,8 +65,8 @@ struct FeatureLocalizationAndAccessibilityTests {
         #expect(Set(ids).count == ids.count)
     }
 
-    @Test("Temporary smoke.*, ds.mode.*, and ds.modal.placeholder.* keys are absent from Localizable.xcstrings")
-    func temporarySmokeAndPlaceholderKeysArePurged() {
+    @Test
+    func `Temporary smoke.*, ds.mode.*, and ds.modal.placeholder.* keys are absent from Localizable.xcstrings`() {
         let en = LanguageManager(defaultLanguage: .english)
         let purgedKeys = [
             "smoke.title",

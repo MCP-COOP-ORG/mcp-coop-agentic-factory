@@ -4,11 +4,12 @@
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 package extension SubagentWorkingContextTracker {
-    /// Восстанавливает состояния жизненного цикла и слепки `SubagentWorkingContextSnapshot` саб-агентов сессии из их `events-SA-N.jsonl`.
+    /// Восстанавливает состояния жизненного цикла и слепки `SubagentWorkingContextSnapshot` саб-агентов сессии из их
+    /// `events-SA-N.jsonl`.
     func reconstructSession(
         sessionID: UUID,
         declaredAgents: [AgentActorTag],

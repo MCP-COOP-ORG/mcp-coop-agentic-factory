@@ -13,7 +13,8 @@ package enum SlashCommandParserTokens: Sendable {
 }
 
 /// Детерминированный парсер пользовательского ввода для обнаружения `/команд`,
-/// рендеринга хвостового конверта `<slash_command_directive>` и удержания `Sticky Read-Only` без сброса серверного KV-кэша.
+/// рендеринга хвостового конверта `<slash_command_directive>` и удержания `Sticky Read-Only` без сброса серверного
+/// KV-кэша.
 package struct SlashCommandInputParser: Sendable {
     package init() {}
 
@@ -51,11 +52,10 @@ package struct SlashCommandInputParser: Sendable {
             rawArguments = trimmedPrompt
         }
 
-        let outboundUserMessageBody: String
-        if let explicit = explicitDescriptor {
-            outboundUserMessageBody = rawArguments.isEmpty ? explicit.displayCommand : rawArguments
+        let outboundUserMessageBody: String = if let explicit = explicitDescriptor {
+            rawArguments.isEmpty ? explicit.displayCommand : rawArguments
         } else {
-            outboundUserMessageBody = prompt
+            prompt
         }
 
         if explicitDescriptor?.executionStyle == .kernelAction {
@@ -131,7 +131,8 @@ package struct SlashCommandInputParser: Sendable {
         )
     }
 
-    /// Вычисляет следующее персистентное состояние `Sticky Read-Only` после завершения хода (`/goal` снимает блокировку).
+    /// Вычисляет следующее персистентное состояние `Sticky Read-Only` после завершения хода (`/goal` снимает
+    /// блокировку).
     package static func nextStickyModeAfterTurn(
         currentStickyMode: SessionStickySlashMode?,
         parsedInvocation: ParsedSlashCommandInvocation,
@@ -209,7 +210,7 @@ package struct SlashCommandInputParser: Sendable {
                     }
 
                     let afterSlashStart = prompt.index(after: index)
-                    let candidateSlug = String(prompt[afterSlashStart..<tokenEnd])
+                    let candidateSlug = String(prompt[afterSlashStart ..< tokenEnd])
                     if !candidateSlug.isEmpty,
                        candidateSlug.allSatisfy(SlashCommandTokens.isValidAutocompleteQueryCharacter),
                        let matched = catalog.first(where: { descriptor in
@@ -224,7 +225,7 @@ package struct SlashCommandInputParser: Sendable {
                         }
 
                         var updatedPrompt = prompt
-                        updatedPrompt.removeSubrange(index..<removalEnd)
+                        updatedPrompt.removeSubrange(index ..< removalEnd)
                         let cleanedArguments = updatedPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
                         return (matched, cleanedArguments)
                     }
@@ -245,9 +246,9 @@ package struct SlashCommandInputParser: Sendable {
         harnessProvider: any SystemHarnessProviding
     ) -> String {
         switch descriptor.source {
-        case .systemHarness(let builtInKind):
+        case let .systemHarness(builtInKind):
             return harnessProvider.slashCommandTemplate(for: builtInKind)
-        case .skill(_, _, let canonicalFilePath):
+        case let .skill(_, _, canonicalFilePath):
             guard let data = FileManager.default.contents(atPath: canonicalFilePath),
                   let text = String(data: data, encoding: .utf8) else {
                 return descriptor.summary

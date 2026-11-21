@@ -6,7 +6,8 @@
 package import Domain
 package import Foundation
 
-/// Парсер файлов `hooks.json`, поддерживающий массивы групп, вложенный словарь `hooks` и корневые ключи стадий жизненного цикла.
+/// Парсер файлов `hooks.json`, поддерживающий массивы групп, вложенный словарь `hooks` и корневые ключи стадий
+/// жизненного цикла.
 package enum HarnessHooksParser: Sendable {
     private struct AccumulatedHookEvent {
         var groupNames: [String] = []
@@ -15,7 +16,8 @@ package enum HarnessHooksParser: Sendable {
         var timeouts: [Int] = []
     }
 
-    /// Парсит файл `hooks.json` и возвращает дескрипторы только тех стадий `HarnessHookLifecycleEvent`, для которых есть активные команды.
+    /// Парсит файл `hooks.json` и возвращает дескрипторы только тех стадий `HarnessHookLifecycleEvent`, для которых
+    /// есть активные команды.
     package static func parseHooksFileIfValid(
         at fileURL: URL,
         scope: HarnessScope,
@@ -26,14 +28,11 @@ package enum HarnessHooksParser: Sendable {
         fileManager: FileManager = .default
     ) -> [HarnessEntityDescriptor] {
         guard let canonicalPath = assembler.claimUniqueReadableFile(
-            at: fileURL,
-            kind: .hookEvent,
-            fileManager: fileManager
-        ) else {
-            return []
-        }
-
-        guard let data = try? Data(contentsOf: fileURL),
+                  at: fileURL,
+                  kind: .hookEvent,
+                  fileManager: fileManager
+              ),
+              let data = try? Data(contentsOf: fileURL),
               let rootJSON = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               !WorkspaceHarnessCatalogAssembler.isJSONEntryDisabled(rootJSON) else {
             return []

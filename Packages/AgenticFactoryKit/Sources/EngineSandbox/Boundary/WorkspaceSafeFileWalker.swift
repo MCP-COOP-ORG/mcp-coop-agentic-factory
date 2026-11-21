@@ -18,7 +18,10 @@ enum WorkspaceFileWalkerTokens: Sendable {
 
 /// Неизменяемое описание безопасного файла или каталога, обнаруженного внутри рабочей области.
 package struct WorkspaceIndexedEntry: Identifiable, Sendable, Equatable, Hashable {
-    package var id: String { relativePath }
+    package var id: String {
+        relativePath
+    }
+
     package let url: URL
     package let relativePath: String
     package let isDirectory: Bool
@@ -103,15 +106,12 @@ package enum WorkspaceSafeFileWalker: Sendable {
         let canonicalDirectory = directoryURL.resolvingSymlinksInPath().standardizedFileURL
         let canonicalRoot = workspaceAuthority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL.path
 
-        guard SandboxTokens.isSubpath(canonicalDirectory.path, withinRoot: canonicalRoot) else {
-            return []
-        }
-
-        guard let contents = try? fileManager.contentsOfDirectory(
-            at: canonicalDirectory,
-            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
-            options: [.skipsHiddenFiles]
-        ) else {
+        guard SandboxTokens.isSubpath(canonicalDirectory.path, withinRoot: canonicalRoot),
+              let contents = try? fileManager.contentsOfDirectory(
+                  at: canonicalDirectory,
+                  includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
+                  options: [.skipsHiddenFiles]
+              ) else {
             return []
         }
 
@@ -121,7 +121,9 @@ package enum WorkspaceSafeFileWalker: Sendable {
         }
 
         for itemURL in sortedContents {
-            if results.count >= maxEntries { break }
+            if results.count >= maxEntries {
+                break
+            }
 
             let name = itemURL.lastPathComponent
             if AgentToolTokens.ignoredSearchDirectories.contains(name) {
@@ -133,7 +135,9 @@ package enum WorkspaceSafeFileWalker: Sendable {
             ) else {
                 continue
             }
-            if values.isSymbolicLink == true { continue }
+            if values.isSymbolicLink == true {
+                continue
+            }
 
             let isDir = values.isDirectory == true
             let isFile = values.isRegularFile == true
@@ -237,16 +241,25 @@ package enum WorkspaceSafeFileWalker: Sendable {
             let isDirectory = values.isDirectory == true
             let isFile = values.isRegularFile == true
 
-            if isDirectory && !includeDirectories { continue }
-            if isFile && !includeFiles { continue }
-            if !isDirectory && !isFile { continue }
+            if isDirectory && !includeDirectories {
+                continue
+            }
+            if isFile && !includeFiles {
+                continue
+            }
+            if !isDirectory && !isFile {
+                continue
+            }
 
             let canonicalItem = itemURL.resolvingSymlinksInPath().standardizedFileURL
             guard SandboxTokens.isSubpath(canonicalItem.path, withinRoot: workspaceRootPath) else {
                 continue
             }
 
-            let relPath = PathCanonicalizer.relativePath(fromRootPath: workspaceRootPath, toTargetPath: canonicalItem.path)
+            let relPath = PathCanonicalizer.relativePath(
+                fromRootPath: workspaceRootPath,
+                toTargetPath: canonicalItem.path
+            )
             guard !relPath.isEmpty else { continue }
 
             if ProtectedPathPolicy.isSecretOrProtectedAttachment(url: canonicalItem, relativePath: relPath) {
@@ -289,7 +302,7 @@ package enum WorkspaceSafeFileWalker: Sendable {
                 continue
             }
             let cleaned = trimmed.trimmingCharacters(in: slashSet)
-            if !cleaned.contains(WorkspaceFileWalkerTokens.slashCharacter) && !cleaned.isEmpty {
+            if !cleaned.contains(WorkspaceFileWalkerTokens.slashCharacter), !cleaned.isEmpty {
                 patterns.insert(cleaned)
             }
         }

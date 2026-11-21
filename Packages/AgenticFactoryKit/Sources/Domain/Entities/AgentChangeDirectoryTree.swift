@@ -7,7 +7,10 @@ import Foundation
 
 /// Группа изменённых файлов, объединённых общей папкой рабочей области.
 package struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Hashable, Codable {
-    package var id: String { directoryPath }
+    package var id: String {
+        directoryPath
+    }
+
     package let directoryPath: String
     package let files: [AgentChangedFileItem]
 
@@ -51,7 +54,10 @@ package struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Has
 
 /// Иерархический узел компактного префиксного дерева папок с изменёнными файлами.
 package struct AgentChangeDirectoryTreeNode: Identifiable, Sendable, Equatable, Hashable, Codable {
-    package var id: String { directoryPath }
+    package var id: String {
+        directoryPath
+    }
+
     package let directoryPath: String
     package let displayTitle: String
     package let children: [AgentChangeDirectoryTreeNode]

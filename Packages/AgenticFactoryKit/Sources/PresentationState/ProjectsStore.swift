@@ -8,7 +8,7 @@ package import Foundation
 package import Observation
 
 /// Режим сортировки проектов в навигационной панели.
-nonisolated package enum ProjectSortOrder: String, CaseIterable, Sendable {
+package nonisolated enum ProjectSortOrder: String, CaseIterable, Sendable {
     case recent
     case name
 }
@@ -311,7 +311,7 @@ package final class ProjectsStore {
         do {
             let updated = try await port.setSessionArchived(id, isArchived)
             upsertSessionManifest(updated)
-            if isArchived && selectedSessionID == id {
+            if isArchived, selectedSessionID == id {
                 selectSession(nextActiveSessionID(preferringProjectID: previousProjectID, excluding: id))
             }
         } catch {

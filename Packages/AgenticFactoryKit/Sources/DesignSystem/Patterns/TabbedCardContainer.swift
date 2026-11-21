@@ -6,7 +6,7 @@
 package import SwiftUI
 
 /// Расположение ряда папочных вкладок относительно тела карточки `TabbedCardContainer`.
-nonisolated package enum TabbedCardTabPlacement: Sendable, Equatable {
+package nonisolated enum TabbedCardTabPlacement: Sendable, Equatable {
     case topLeading
     case topTrailing
     case bottomLeading
@@ -22,7 +22,7 @@ nonisolated package enum TabbedCardTabPlacement: Sendable, Equatable {
 }
 
 /// Токены геометрии и тени универсального паттерна `TabbedCardContainer`.
-nonisolated package enum TabbedCardMetrics {
+package nonisolated enum TabbedCardMetrics {
     package static let bodyPadding: CGFloat = 10
     package static let accessoryBarPadding: CGFloat = 5
     package static let innerContentPadding: CGFloat = 5.5
@@ -75,7 +75,9 @@ private struct TabbedCardBoundsValue<ID: Hashable & Sendable> {
 }
 
 private struct TabbedCardBoundsPreferenceKey<ID: Hashable & Sendable>: PreferenceKey {
-    static var defaultValue: TabbedCardBoundsValue<ID> { TabbedCardBoundsValue() }
+    static var defaultValue: TabbedCardBoundsValue<ID> {
+        TabbedCardBoundsValue()
+    }
 
     static func reduce(value: inout TabbedCardBoundsValue<ID>, nextValue: () -> TabbedCardBoundsValue<ID>) {
         let next = nextValue()
@@ -86,7 +88,8 @@ private struct TabbedCardBoundsPreferenceKey<ID: Hashable & Sendable>: Preferenc
     }
 }
 
-/// Универсальный составной паттерн с папочными вкладками (сверху или снизу), управляемый как через внешний `Binding`, так и автономно.
+/// Универсальный составной паттерн с папочными вкладками (сверху или снизу), управляемый как через внешний `Binding`,
+/// так и автономно.
 package struct TabbedCardContainer<
     ID: Hashable & Sendable,
     Content: View,
@@ -225,7 +228,9 @@ package struct TabbedCardContainer<
         let showsBottomBar = barVisibility.showsBottom(currentTab, BottomBar.self != EmptyView.self)
 
         VStack(spacing: .zero) {
-            if !tabPlacement.isBottom { interactiveTabRow(currentTab: currentTab) }
+            if !tabPlacement.isBottom {
+                interactiveTabRow(currentTab: currentTab)
+            }
 
             VStack(spacing: TabbedCardMetrics.accessoryBarPadding) {
                 if showsTopBar {
@@ -270,7 +275,9 @@ package struct TabbedCardContainer<
                 showsBottomBar ? TabbedCardMetrics.accessoryBarPadding : TabbedCardMetrics.bodyPadding
             )
 
-            if tabPlacement.isBottom { interactiveTabRow(currentTab: currentTab) }
+            if tabPlacement.isBottom {
+                interactiveTabRow(currentTab: currentTab)
+            }
         }
         .backgroundPreferenceValue(TabbedCardBoundsPreferenceKey<ID>.self) { bounds in
             GeometryReader { proxy in

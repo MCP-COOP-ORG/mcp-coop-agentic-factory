@@ -136,7 +136,8 @@ package struct WorkspaceContextGraphScanner: WorkspaceContextGraphScanning, Send
         let entitiesURL = contextDirURL.appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
         for folder in ContextGraphTokens.entitySubfolders {
             let folderURL = entitiesURL.appendingPathComponent(folder, isDirectory: true)
-            guard let files = try? fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil) else {
+            guard let files = try? fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)
+            else {
                 continue
             }
             let sortedFiles = files

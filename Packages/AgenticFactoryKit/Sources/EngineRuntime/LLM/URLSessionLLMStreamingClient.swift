@@ -116,12 +116,11 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
                             continue
                         }
 
-                        let events: [LLMStreamEvent]
-                        switch resolved.wireProtocol {
+                        let events: [LLMStreamEvent] = switch resolved.wireProtocol {
                         case .openAICompatible:
-                            events = openAIAccumulator.consume(json: json)
+                            openAIAccumulator.consume(json: json)
                         case .anthropicMessages:
-                            events = anthropicAccumulator.consume(json: json)
+                            anthropicAccumulator.consume(json: json)
                         }
 
                         for event in events {
@@ -129,12 +128,11 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
                         }
                     }
 
-                    let trailingEvents: [LLMStreamEvent]
-                    switch resolved.wireProtocol {
+                    let trailingEvents: [LLMStreamEvent] = switch resolved.wireProtocol {
                     case .openAICompatible:
-                        trailingEvents = openAIAccumulator.flushFinishedToolCalls()
+                        openAIAccumulator.flushFinishedToolCalls()
                     case .anthropicMessages:
-                        trailingEvents = anthropicAccumulator.flushFinishedToolCalls()
+                        anthropicAccumulator.flushFinishedToolCalls()
                     }
 
                     for event in trailingEvents {
@@ -237,7 +235,10 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
     ) throws -> URLRequest {
         var urlRequest = URLRequest(url: resolved.endpointURL, timeoutInterval: requestTimeoutInterval)
         urlRequest.httpMethod = LLMHTTPWireTokens.httpPostMethod
-        urlRequest.setValue(LLMHTTPWireTokens.applicationJsonValue, forHTTPHeaderField: LLMHTTPWireTokens.contentTypeHeader)
+        urlRequest.setValue(
+            LLMHTTPWireTokens.applicationJsonValue,
+            forHTTPHeaderField: LLMHTTPWireTokens.contentTypeHeader
+        )
         urlRequest.setValue(LLMHTTPWireTokens.textEventStreamValue, forHTTPHeaderField: LLMHTTPWireTokens.acceptHeader)
 
         switch resolved.wireProtocol {
@@ -247,14 +248,23 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
                 forHTTPHeaderField: LLMHTTPWireTokens.authorizationHeader
             )
             if request.model.provider.localizedCaseInsensitiveContains(LLMHTTPWireTokens.openRouterProviderKeyword) {
-                urlRequest.setValue(LLMHTTPWireTokens.openRouterRefererValue, forHTTPHeaderField: LLMHTTPWireTokens.refererHeader)
-                urlRequest.setValue(LLMHTTPWireTokens.openRouterTitleValue, forHTTPHeaderField: LLMHTTPWireTokens.titleHeader)
+                urlRequest.setValue(
+                    LLMHTTPWireTokens.openRouterRefererValue,
+                    forHTTPHeaderField: LLMHTTPWireTokens.refererHeader
+                )
+                urlRequest.setValue(
+                    LLMHTTPWireTokens.openRouterTitleValue,
+                    forHTTPHeaderField: LLMHTTPWireTokens.titleHeader
+                )
             }
             urlRequest.httpBody = try OpenAIToolWireCodec.encodeRequestBody(for: request)
 
         case .anthropicMessages:
             urlRequest.setValue(apiKey, forHTTPHeaderField: LLMHTTPWireTokens.anthropicAPIKeyHeader)
-            urlRequest.setValue(LLMHTTPWireTokens.anthropicVersionValue, forHTTPHeaderField: LLMHTTPWireTokens.anthropicVersionHeader)
+            urlRequest.setValue(
+                LLMHTTPWireTokens.anthropicVersionValue,
+                forHTTPHeaderField: LLMHTTPWireTokens.anthropicVersionHeader
+            )
             urlRequest.httpBody = try AnthropicToolWireCodec.encodeRequestBody(
                 for: request,
                 maxTokens: Tokens.anthropicMaxTokens

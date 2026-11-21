@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены прямая модификация живого воркспейса во время dry-run, дублирование SHA-256 и платформенные UI-фреймворки.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
+import Darwin
 
 /// Константы спекулятивного теневого прогона APFS Copy-on-Write.
 enum ShadowDryRunTokens: Sendable {
@@ -58,12 +58,13 @@ package extension ShadowWorkspaceDryRunning {
     }
 }
 
-/// Выполняет команды в эфемерном клоне `~/.mcp-coop/sandbox/shadow/<UUID>` (`0o700`), сверяет `SHA-256` снимки до и после,
+/// Выполняет команды в эфемерном клоне `~/.mcp-coop/sandbox/shadow/<UUID>` (`0o700`), сверяет `SHA-256` снимки до и
+/// после,
 /// блокирует мутации `ProtectedPathPolicy` и поддерживает атомарный перенос дельты в живой воркспейс.
 package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
     package static let shared = ShadowWorkspaceDryRunService()
 
-    nonisolated package let shadowWorkspacesRootURL: URL
+    package nonisolated let shadowWorkspacesRootURL: URL
     private let canonicalizer: PathCanonicalizer
 
     package init(
@@ -95,7 +96,10 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
 
         do {
             let beforeDigests = try Self.captureFileDigests(in: shadowRootURL)
-            let relativeWorkDir = PathCanonicalizer.relativePath(fromRootPath: liveRootURL.path, toTargetPath: workDirURL.path)
+            let relativeWorkDir = PathCanonicalizer.relativePath(
+                fromRootPath: liveRootURL.path,
+                toTargetPath: workDirURL.path
+            )
             let shadowWorkDirURL = relativeWorkDir.isEmpty
                 ? shadowRootURL
                 : shadowRootURL.appendingPathComponent(relativeWorkDir, isDirectory: true)
@@ -118,7 +122,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
             let afterDigests = try Self.captureFileDigests(in: shadowRootURL)
             let (created, modified, deleted) = Self.diffDigests(before: beforeDigests, after: afterDigests)
 
-            for changedPath in (created + modified + deleted) {
+            for changedPath in created + modified + deleted {
                 if ProtectedPathPolicy.isWriteProtected(relativePath: changedPath) {
                     try? FileManager.default.removeItem(at: shadowRootURL)
                     throw PathBoundaryError.protectedPathMutationAttempt(relativePath: changedPath)
@@ -164,7 +168,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         )
 
         let writes = delta.createdRelativePaths + delta.modifiedRelativePaths
-        if !writes.isEmpty && !fm.fileExists(atPath: shadowRootURL.path) {
+        if !writes.isEmpty, !fm.fileExists(atPath: shadowRootURL.path) {
             throw .snapshotCreationFailed(
                 reason: "\(ShadowDryRunTokens.missingShadowRootMessagePrefix)\(shadowRootURL.path)\(ShadowDryRunTokens.missingShadowRootMessageSuffix)"
             )
@@ -204,7 +208,10 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
 
         do {
             for (sourceURL, destinationURL) in validatedWritePairs {
-                try fm.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.createDirectory(
+                    at: destinationURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 let data = try Data(contentsOf: sourceURL)
                 try data.write(to: destinationURL, options: .atomic)
                 if let perms = (try? fm.attributesOfItem(atPath: sourceURL.path))?[.posixPermissions] as? NSNumber {
@@ -253,15 +260,14 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
                 : SandboxTokens.inspectTextFile(at: shadowRootURL.appendingPathComponent(relPath))
             let isBinary = oldSpec.isBinary || newSpec.isBinary
 
-            let counts: (added: Int, deleted: Int)
-            if isBinary {
-                counts = (0, 0)
+            let counts: (added: Int, deleted: Int) = if isBinary {
+                (0, 0)
             } else if kind == .added {
-                counts = (newSpec.lines.count, 0)
+                (newSpec.lines.count, 0)
             } else if kind == .deleted {
-                counts = (0, oldSpec.lines.count)
+                (0, oldSpec.lines.count)
             } else {
-                counts = AgentFileDiffDocument.computeLineDiffCounts(oldLines: oldSpec.lines, newLines: newSpec.lines)
+                AgentFileDiffDocument.computeLineDiffCounts(oldLines: oldSpec.lines, newLines: newSpec.lines)
             }
 
             let nsRel = relPath as NSString
@@ -328,9 +334,12 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
             if name == ShadowDryRunTokens.dsStoreFileName {
                 continue
             }
-            let rawRel = PathCanonicalizer.relativePath(fromRootPath: rootPath, toTargetPath: itemURL.standardizedFileURL.path)
+            let rawRel = PathCanonicalizer.relativePath(
+                fromRootPath: rootPath,
+                toTargetPath: itemURL.standardizedFileURL.path
+            )
             if ShadowDryRunTokens.skippedGitInternalPrefixes.contains(where: {
-                rawRel.hasPrefix($0) || "\(rawRel)\(SandboxTokens.pathSeparator)" == $0
+                rawRel.hasPrefix($0) || $0 == "\(rawRel)\(SandboxTokens.pathSeparator)"
             }) {
                 enumerator.skipDescendants()
                 continue
@@ -383,7 +392,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         let fm = FileManager.default
         var current = startURL.standardizedFileURL
         let rootPath = rootURL.standardizedFileURL.path
-        while current.path != rootPath && SandboxTokens.isSubpath(current.path, withinRoot: rootPath) {
+        while current.path != rootPath, SandboxTokens.isSubpath(current.path, withinRoot: rootPath) {
             guard let items = try? fm.contentsOfDirectory(atPath: current.path), items.isEmpty else {
                 break
             }

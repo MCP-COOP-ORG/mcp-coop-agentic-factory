@@ -23,7 +23,8 @@ package extension SubagentOrchestrationService {
         return result
     }
 
-    /// Форматирует диагностику провала саб-агента, явно помечая инфраструктурные сбои/таймауты провайдера, чтобы `[MA]` не зацикливал повторный спавн.
+    /// Форматирует диагностику провала саб-агента, явно помечая инфраструктурные сбои/таймауты провайдера, чтобы `[MA]`
+    /// не зацикливал повторный спавн.
     static func formatSubagentFailureDiagnostic(
         roleSpec: SystemHarnessAgentRoleSpec,
         errorMessage: String

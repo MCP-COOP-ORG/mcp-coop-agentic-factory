@@ -121,83 +121,225 @@ package extension AppStrings {
     /// Локализует все кейсы ошибки клиентского и сетевого контура LLM (`LLMRuntimeError`).
     static func errorMessage(_ error: LLMRuntimeError, manager: LanguageManager? = nil) -> String {
         switch error {
-        case .noModelConfigured(let module):
-            return trFormat(DomainErrorTokens.llmNoModelKey, default: DomainErrorTokens.llmNoModelDefault, manager: manager, module.bracketedBadge)
-        case .missingAPIKey(let modelTitle):
-            return trFormat(DomainErrorTokens.llmMissingKeyKey, default: DomainErrorTokens.llmMissingKeyDefault, manager: manager, modelTitle)
-        case .invalidEndpoint(let provider):
-            return trFormat(DomainErrorTokens.llmInvalidEndpointKey, default: DomainErrorTokens.llmInvalidEndpointDefault, manager: manager, provider)
-        case .authenticationFailed(let modelTitle, let message):
-            return trFormat(DomainErrorTokens.llmAuthFailedKey, default: DomainErrorTokens.llmAuthFailedDefault, manager: manager, modelTitle, message)
-        case .rateLimitedOrQuotaExhausted(let statusCode, let message):
-            return trFormat(DomainErrorTokens.llmRateLimitedKey, default: DomainErrorTokens.llmRateLimitedDefault, manager: manager, statusCode, message)
-        case .serverError(let statusCode, let message):
-            return trFormat(DomainErrorTokens.llmServerErrorKey, default: DomainErrorTokens.llmServerErrorDefault, manager: manager, statusCode, message)
-        case .networkFailure(let message):
-            return trFormat(DomainErrorTokens.llmNetworkFailureKey, default: DomainErrorTokens.llmNetworkFailureDefault, manager: manager, message)
+        case let .noModelConfigured(module):
+            trFormat(
+                DomainErrorTokens.llmNoModelKey,
+                default: DomainErrorTokens.llmNoModelDefault,
+                manager: manager,
+                module.bracketedBadge
+            )
+        case let .missingAPIKey(modelTitle):
+            trFormat(
+                DomainErrorTokens.llmMissingKeyKey,
+                default: DomainErrorTokens.llmMissingKeyDefault,
+                manager: manager,
+                modelTitle
+            )
+        case let .invalidEndpoint(provider):
+            trFormat(
+                DomainErrorTokens.llmInvalidEndpointKey,
+                default: DomainErrorTokens.llmInvalidEndpointDefault,
+                manager: manager,
+                provider
+            )
+        case let .authenticationFailed(modelTitle, message):
+            trFormat(
+                DomainErrorTokens.llmAuthFailedKey,
+                default: DomainErrorTokens.llmAuthFailedDefault,
+                manager: manager,
+                modelTitle,
+                message
+            )
+        case let .rateLimitedOrQuotaExhausted(statusCode, message):
+            trFormat(
+                DomainErrorTokens.llmRateLimitedKey,
+                default: DomainErrorTokens.llmRateLimitedDefault,
+                manager: manager,
+                statusCode,
+                message
+            )
+        case let .serverError(statusCode, message):
+            trFormat(
+                DomainErrorTokens.llmServerErrorKey,
+                default: DomainErrorTokens.llmServerErrorDefault,
+                manager: manager,
+                statusCode,
+                message
+            )
+        case let .networkFailure(message):
+            trFormat(
+                DomainErrorTokens.llmNetworkFailureKey,
+                default: DomainErrorTokens.llmNetworkFailureDefault,
+                manager: manager,
+                message
+            )
         }
     }
 
     /// Локализует все кейсы ошибки песочницы и изоляции процессов (`SandboxExecutionError`).
     static func errorMessage(_ error: SandboxExecutionError, manager: LanguageManager? = nil) -> String {
         switch error {
-        case .pathOutsideBoundary(let path, let rootPath):
-            return trFormat(DomainErrorTokens.sandboxOutsideBoundaryKey, default: DomainErrorTokens.sandboxOutsideBoundaryDefault, manager: manager, path, rootPath)
-        case .symlinkEscapeDetected(let symlinkPath, let resolvedTarget):
-            return trFormat(DomainErrorTokens.sandboxSymlinkEscapeKey, default: DomainErrorTokens.sandboxSymlinkEscapeDefault, manager: manager, symlinkPath, resolvedTarget)
-        case .protectedPathMutationAttempt(let relativePath):
-            return trFormat(DomainErrorTokens.sandboxProtectedPathKey, default: DomainErrorTokens.sandboxProtectedPathDefault, manager: manager, relativePath)
-        case .capabilityDenied(let required):
+        case let .pathOutsideBoundary(path, rootPath):
+            return trFormat(
+                DomainErrorTokens.sandboxOutsideBoundaryKey,
+                default: DomainErrorTokens.sandboxOutsideBoundaryDefault,
+                manager: manager,
+                path,
+                rootPath
+            )
+        case let .symlinkEscapeDetected(symlinkPath, resolvedTarget):
+            return trFormat(
+                DomainErrorTokens.sandboxSymlinkEscapeKey,
+                default: DomainErrorTokens.sandboxSymlinkEscapeDefault,
+                manager: manager,
+                symlinkPath,
+                resolvedTarget
+            )
+        case let .protectedPathMutationAttempt(relativePath):
+            return trFormat(
+                DomainErrorTokens.sandboxProtectedPathKey,
+                default: DomainErrorTokens.sandboxProtectedPathDefault,
+                manager: manager,
+                relativePath
+            )
+        case let .capabilityDenied(required):
             let capabilityHex = DomainErrorTokens.hexPrefix + String(required.rawValue, radix: 16, uppercase: true)
-            return trFormat(DomainErrorTokens.sandboxCapabilityDeniedKey, default: DomainErrorTokens.sandboxCapabilityDeniedDefault, manager: manager, capabilityHex)
-        case .scratchDirectoryCreationFailed(let reason):
-            return trFormat(DomainErrorTokens.sandboxScratchFailedKey, default: DomainErrorTokens.sandboxScratchFailedDefault, manager: manager, reason)
-        case .snapshotCreationFailed(let reason):
-            return trFormat(DomainErrorTokens.sandboxSnapshotFailedKey, default: DomainErrorTokens.sandboxSnapshotFailedDefault, manager: manager, reason)
-        case .executableNotFound(let path):
-            return trFormat(DomainErrorTokens.sandboxExecutableNotFoundKey, default: DomainErrorTokens.sandboxExecutableNotFoundDefault, manager: manager, path)
-        case .untrustedHookScriptDigest(let scriptPath, let actualSHA256):
-            return trFormat(DomainErrorTokens.sandboxUntrustedHookKey, default: DomainErrorTokens.sandboxUntrustedHookDefault, manager: manager, scriptPath, actualSHA256)
-        case .timedOut(let milliseconds):
-            return trFormat(DomainErrorTokens.sandboxTimedOutKey, default: DomainErrorTokens.sandboxTimedOutDefault, manager: manager, milliseconds)
-        case .processLaunchFailed(let reason):
-            return trFormat(DomainErrorTokens.sandboxProcessLaunchFailedKey, default: DomainErrorTokens.sandboxProcessLaunchFailedDefault, manager: manager, reason)
-        case .microVMRuntimeUnavailable(let reason):
-            return trFormat(DomainErrorTokens.sandboxMicroVMUnavailableKey, default: DomainErrorTokens.sandboxMicroVMUnavailableDefault, manager: manager, reason)
+            return trFormat(
+                DomainErrorTokens.sandboxCapabilityDeniedKey,
+                default: DomainErrorTokens.sandboxCapabilityDeniedDefault,
+                manager: manager,
+                capabilityHex
+            )
+        case let .scratchDirectoryCreationFailed(reason):
+            return trFormat(
+                DomainErrorTokens.sandboxScratchFailedKey,
+                default: DomainErrorTokens.sandboxScratchFailedDefault,
+                manager: manager,
+                reason
+            )
+        case let .snapshotCreationFailed(reason):
+            return trFormat(
+                DomainErrorTokens.sandboxSnapshotFailedKey,
+                default: DomainErrorTokens.sandboxSnapshotFailedDefault,
+                manager: manager,
+                reason
+            )
+        case let .executableNotFound(path):
+            return trFormat(
+                DomainErrorTokens.sandboxExecutableNotFoundKey,
+                default: DomainErrorTokens.sandboxExecutableNotFoundDefault,
+                manager: manager,
+                path
+            )
+        case let .untrustedHookScriptDigest(scriptPath, actualSHA256):
+            return trFormat(
+                DomainErrorTokens.sandboxUntrustedHookKey,
+                default: DomainErrorTokens.sandboxUntrustedHookDefault,
+                manager: manager,
+                scriptPath,
+                actualSHA256
+            )
+        case let .timedOut(milliseconds):
+            return trFormat(
+                DomainErrorTokens.sandboxTimedOutKey,
+                default: DomainErrorTokens.sandboxTimedOutDefault,
+                manager: manager,
+                milliseconds
+            )
+        case let .processLaunchFailed(reason):
+            return trFormat(
+                DomainErrorTokens.sandboxProcessLaunchFailedKey,
+                default: DomainErrorTokens.sandboxProcessLaunchFailedDefault,
+                manager: manager,
+                reason
+            )
+        case let .microVMRuntimeUnavailable(reason):
+            return trFormat(
+                DomainErrorTokens.sandboxMicroVMUnavailableKey,
+                default: DomainErrorTokens.sandboxMicroVMUnavailableDefault,
+                manager: manager,
+                reason
+            )
         }
     }
 
     /// Локализует ошибку валидации аргументов вызова инструмента (`AgentToolValidationError`).
     static func errorMessage(_ error: AgentToolValidationError, manager: LanguageManager? = nil) -> String {
-        trFormat(DomainErrorTokens.toolValidationKey, default: DomainErrorTokens.toolValidationDefault, manager: manager, error.message)
+        trFormat(
+            DomainErrorTokens.toolValidationKey,
+            default: DomainErrorTokens.toolValidationDefault,
+            manager: manager,
+            error.message
+        )
     }
 
     /// Локализует ошибки защищённого браузерного контура (`BrowserSandboxError`).
     static func errorMessage(_ error: BrowserSandboxError, manager: LanguageManager? = nil) -> String {
         switch error {
-        case .blockedScheme(let scheme):
-            return trFormat(DomainErrorTokens.browserBlockedSchemeKey, default: DomainErrorTokens.browserBlockedSchemeDefault, manager: manager, scheme)
-        case .blockedHorizonOrigin(let origin):
-            return trFormat(DomainErrorTokens.browserBlockedHorizonKey, default: DomainErrorTokens.browserBlockedHorizonDefault, manager: manager, origin)
-        case .downloadExceedsSizeLimit(let byteCount):
-            return trFormat(DomainErrorTokens.browserDownloadLimitKey, default: DomainErrorTokens.browserDownloadLimitDefault, manager: manager, byteCount)
-        case .invalidElementReference(let refIndex):
-            return trFormat(DomainErrorTokens.browserInvalidRefKey, default: DomainErrorTokens.browserInvalidRefDefault, manager: manager, refIndex)
-        case .navigationFailed(let reason):
-            return trFormat(DomainErrorTokens.browserNavigationFailedKey, default: DomainErrorTokens.browserNavigationFailedDefault, manager: manager, reason)
-        case .humanHandoffRequired(let state):
+        case let .blockedScheme(scheme):
+            return trFormat(
+                DomainErrorTokens.browserBlockedSchemeKey,
+                default: DomainErrorTokens.browserBlockedSchemeDefault,
+                manager: manager,
+                scheme
+            )
+        case let .blockedHorizonOrigin(origin):
+            return trFormat(
+                DomainErrorTokens.browserBlockedHorizonKey,
+                default: DomainErrorTokens.browserBlockedHorizonDefault,
+                manager: manager,
+                origin
+            )
+        case let .downloadExceedsSizeLimit(byteCount):
+            return trFormat(
+                DomainErrorTokens.browserDownloadLimitKey,
+                default: DomainErrorTokens.browserDownloadLimitDefault,
+                manager: manager,
+                byteCount
+            )
+        case let .invalidElementReference(refIndex):
+            return trFormat(
+                DomainErrorTokens.browserInvalidRefKey,
+                default: DomainErrorTokens.browserInvalidRefDefault,
+                manager: manager,
+                refIndex
+            )
+        case let .navigationFailed(reason):
+            return trFormat(
+                DomainErrorTokens.browserNavigationFailedKey,
+                default: DomainErrorTokens.browserNavigationFailedDefault,
+                manager: manager,
+                reason
+            )
+        case let .humanHandoffRequired(state):
             let reasonLabel = browserHandoffReasonTitle(state.reason, manager: manager)
-            return trFormat(DomainErrorTokens.browserHumanHandoffKey, default: DomainErrorTokens.browserHumanHandoffDefault, manager: manager, state.origin, reasonLabel)
+            return trFormat(
+                DomainErrorTokens.browserHumanHandoffKey,
+                default: DomainErrorTokens.browserHumanHandoffDefault,
+                manager: manager,
+                state.origin,
+                reasonLabel
+            )
         }
     }
 
     /// Локализует ошибки загрузчика встроенного набора `SystemHarness` (`SystemHarnessDatasetLoaderError`).
     static func errorMessage(_ error: SystemHarnessDatasetLoaderError, manager: LanguageManager? = nil) -> String {
         switch error {
-        case .missingResource(let name):
-            return trFormat(DomainErrorTokens.harnessMissingResourceKey, default: DomainErrorTokens.harnessMissingResourceDefault, manager: manager, name)
-        case .invalidJSON(let details):
-            return trFormat(DomainErrorTokens.harnessInvalidJSONKey, default: DomainErrorTokens.harnessInvalidJSONDefault, manager: manager, details)
+        case let .missingResource(name):
+            trFormat(
+                DomainErrorTokens.harnessMissingResourceKey,
+                default: DomainErrorTokens.harnessMissingResourceDefault,
+                manager: manager,
+                name
+            )
+        case let .invalidJSON(details):
+            trFormat(
+                DomainErrorTokens.harnessInvalidJSONKey,
+                default: DomainErrorTokens.harnessInvalidJSONDefault,
+                manager: manager,
+                details
+            )
         }
     }
 
@@ -205,25 +347,55 @@ package extension AppStrings {
     static func errorMessage(_ reason: VoiceInputFailureReason, manager: LanguageManager? = nil) -> String {
         switch reason {
         case .microphonePermissionDenied:
-            return tr(DomainErrorTokens.voiceMicDeniedKey, default: DomainErrorTokens.voiceMicDeniedDefault, manager: manager)
+            tr(DomainErrorTokens.voiceMicDeniedKey, default: DomainErrorTokens.voiceMicDeniedDefault, manager: manager)
         case .speechModelUnavailable:
-            return tr(DomainErrorTokens.voiceModelUnavailableKey, default: DomainErrorTokens.voiceModelUnavailableDefault, manager: manager)
+            tr(
+                DomainErrorTokens.voiceModelUnavailableKey,
+                default: DomainErrorTokens.voiceModelUnavailableDefault,
+                manager: manager
+            )
         case .audioCaptureFailed:
-            return tr(DomainErrorTokens.voiceCaptureFailedKey, default: DomainErrorTokens.voiceCaptureFailedDefault, manager: manager)
+            tr(
+                DomainErrorTokens.voiceCaptureFailedKey,
+                default: DomainErrorTokens.voiceCaptureFailedDefault,
+                manager: manager
+            )
         }
     }
 
     /// Локализует предупреждения карантина сессионных артефактов (`AgentArtifactSecurityWarning`).
     static func errorMessage(_ warning: AgentArtifactSecurityWarning, manager: LanguageManager? = nil) -> String {
         switch warning {
-        case .symlinkRejected(let path):
-            return trFormat(DomainErrorTokens.artifactSymlinkKey, default: DomainErrorTokens.artifactSymlinkDefault, manager: manager, path)
-        case .protectedOrSecretFileBlocked(let path):
-            return trFormat(DomainErrorTokens.artifactSecretKey, default: DomainErrorTokens.artifactSecretDefault, manager: manager, path)
-        case .fileTooLarge(let path, let byteCount, let maxBytes):
-            return trFormat(DomainErrorTokens.artifactTooLargeKey, default: DomainErrorTokens.artifactTooLargeDefault, manager: manager, path, Int64(byteCount), Int64(maxBytes))
-        case .invalidFileType(let path):
-            return trFormat(DomainErrorTokens.artifactInvalidTypeKey, default: DomainErrorTokens.artifactInvalidTypeDefault, manager: manager, path)
+        case let .symlinkRejected(path):
+            trFormat(
+                DomainErrorTokens.artifactSymlinkKey,
+                default: DomainErrorTokens.artifactSymlinkDefault,
+                manager: manager,
+                path
+            )
+        case let .protectedOrSecretFileBlocked(path):
+            trFormat(
+                DomainErrorTokens.artifactSecretKey,
+                default: DomainErrorTokens.artifactSecretDefault,
+                manager: manager,
+                path
+            )
+        case let .fileTooLarge(path, byteCount, maxBytes):
+            trFormat(
+                DomainErrorTokens.artifactTooLargeKey,
+                default: DomainErrorTokens.artifactTooLargeDefault,
+                manager: manager,
+                path,
+                Int64(byteCount),
+                Int64(maxBytes)
+            )
+        case let .invalidFileType(path):
+            trFormat(
+                DomainErrorTokens.artifactInvalidTypeKey,
+                default: DomainErrorTokens.artifactInvalidTypeDefault,
+                manager: manager,
+                path
+            )
         }
     }
 
@@ -231,29 +403,33 @@ package extension AppStrings {
     static func domainErrorMessage(_ error: any Error, manager: LanguageManager? = nil) -> String {
         switch error {
         case let typed as LLMRuntimeError:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let typed as SandboxExecutionError:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let typed as AgentToolValidationError:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let typed as BrowserSandboxError:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let typed as SystemHarnessDatasetLoaderError:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let typed as VoiceInputFailureReason:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let typed as AgentArtifactSecurityWarning:
-            return errorMessage(typed, manager: manager)
+            errorMessage(typed, manager: manager)
         case let describable as any DomainErrorDescribable:
-            return errorMessage(describable.userFacingCategory, manager: manager)
+            errorMessage(describable.userFacingCategory, manager: manager)
         case is CancellationError:
-            return tr(DomainErrorTokens.operationCancelledKey, default: DomainErrorTokens.operationCancelledDefault, manager: manager)
+            tr(
+                DomainErrorTokens.operationCancelledKey,
+                default: DomainErrorTokens.operationCancelledDefault,
+                manager: manager
+            )
         case let urlError as URLError:
-            return errorMessage(urlError, manager: manager)
+            errorMessage(urlError, manager: manager)
         case let cocoaError as CocoaError:
-            return errorMessage(cocoaError, manager: manager)
+            errorMessage(cocoaError, manager: manager)
         default:
-            return compactUserFacingFallback(error.localizedDescription, manager: manager)
+            compactUserFacingFallback(error.localizedDescription, manager: manager)
         }
     }
 
@@ -274,51 +450,107 @@ package extension AppStrings {
     ) -> String {
         switch category {
         case .keychainAccessFailed:
-            return tr(DomainErrorTokens.keychainAccessFailedKey, default: DomainErrorTokens.keychainAccessFailedDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.keychainAccessFailedKey,
+                default: DomainErrorTokens.keychainAccessFailedDefault,
+                manager: manager
+            )
         case .keychainDataCorrupted:
-            return tr(DomainErrorTokens.keychainCorruptedKey, default: DomainErrorTokens.keychainCorruptedDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.keychainCorruptedKey,
+                default: DomainErrorTokens.keychainCorruptedDefault,
+                manager: manager
+            )
         case let .gitOperationFailed(detail):
             if let compact = sanitizeInlineDetail(detail) {
-                return trFormat(DomainErrorTokens.gitOperationFailedDetailKey, default: DomainErrorTokens.gitOperationFailedDetailDefault, manager: manager, compact)
+                return trFormat(
+                    DomainErrorTokens.gitOperationFailedDetailKey,
+                    default: DomainErrorTokens.gitOperationFailedDetailDefault,
+                    manager: manager,
+                    compact
+                )
             }
-            return tr(DomainErrorTokens.gitOperationFailedKey, default: DomainErrorTokens.gitOperationFailedDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.gitOperationFailedKey,
+                default: DomainErrorTokens.gitOperationFailedDefault,
+                manager: manager
+            )
         case .sessionNotFound:
-            return tr(DomainErrorTokens.sessionNotFoundKey, default: DomainErrorTokens.sessionNotFoundDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.sessionNotFoundKey,
+                default: DomainErrorTokens.sessionNotFoundDefault,
+                manager: manager
+            )
         case .workspaceUnavailable:
-            return tr(DomainErrorTokens.workspaceUnavailableKey, default: DomainErrorTokens.workspaceUnavailableDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.workspaceUnavailableKey,
+                default: DomainErrorTokens.workspaceUnavailableDefault,
+                manager: manager
+            )
         case let .operationFailed(detail):
             if let compact = sanitizeInlineDetail(detail) {
-                return trFormat(DomainErrorTokens.operationFailedDetailKey, default: DomainErrorTokens.operationFailedDetailDefault, manager: manager, compact)
+                return trFormat(
+                    DomainErrorTokens.operationFailedDetailKey,
+                    default: DomainErrorTokens.operationFailedDetailDefault,
+                    manager: manager,
+                    compact
+                )
             }
-            return tr(DomainErrorTokens.operationFailedKey, default: DomainErrorTokens.operationFailedDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.operationFailedKey,
+                default: DomainErrorTokens.operationFailedDefault,
+                manager: manager
+            )
         }
     }
 
     private static func errorMessage(_ error: URLError, manager: LanguageManager?) -> String {
         switch error.code {
         case .cancelled:
-            return tr(DomainErrorTokens.operationCancelledKey, default: DomainErrorTokens.operationCancelledDefault, manager: manager)
+            tr(
+                DomainErrorTokens.operationCancelledKey,
+                default: DomainErrorTokens.operationCancelledDefault,
+                manager: manager
+            )
         case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
-            return tr(DomainErrorTokens.networkOfflineKey, default: DomainErrorTokens.networkOfflineDefault, manager: manager)
+            tr(DomainErrorTokens.networkOfflineKey, default: DomainErrorTokens.networkOfflineDefault, manager: manager)
         case .timedOut:
-            return tr(DomainErrorTokens.networkTimeoutKey, default: DomainErrorTokens.networkTimeoutDefault, manager: manager)
+            tr(DomainErrorTokens.networkTimeoutKey, default: DomainErrorTokens.networkTimeoutDefault, manager: manager)
         case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
-            return tr(DomainErrorTokens.networkHostUnreachableKey, default: DomainErrorTokens.networkHostUnreachableDefault, manager: manager)
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate:
-            return tr(DomainErrorTokens.networkTLSFailedKey, default: DomainErrorTokens.networkTLSFailedDefault, manager: manager)
+            tr(
+                DomainErrorTokens.networkHostUnreachableKey,
+                default: DomainErrorTokens.networkHostUnreachableDefault,
+                manager: manager
+            )
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+             .serverCertificateHasBadDate:
+            tr(
+                DomainErrorTokens.networkTLSFailedKey,
+                default: DomainErrorTokens.networkTLSFailedDefault,
+                manager: manager
+            )
         default:
-            return trFormat(DomainErrorTokens.llmNetworkFailureKey, default: DomainErrorTokens.llmNetworkFailureDefault, manager: manager, error.localizedDescription)
+            trFormat(
+                DomainErrorTokens.llmNetworkFailureKey,
+                default: DomainErrorTokens.llmNetworkFailureDefault,
+                manager: manager,
+                error.localizedDescription
+            )
         }
     }
 
     private static func errorMessage(_ error: CocoaError, manager: LanguageManager?) -> String {
         switch error.code {
         case .fileReadNoPermission, .fileWriteNoPermission:
-            return tr(DomainErrorTokens.filePermissionDeniedKey, default: DomainErrorTokens.filePermissionDeniedDefault, manager: manager)
+            tr(
+                DomainErrorTokens.filePermissionDeniedKey,
+                default: DomainErrorTokens.filePermissionDeniedDefault,
+                manager: manager
+            )
         case .fileNoSuchFile, .fileReadNoSuchFile:
-            return tr(DomainErrorTokens.fileNotFoundKey, default: DomainErrorTokens.fileNotFoundDefault, manager: manager)
+            tr(DomainErrorTokens.fileNotFoundKey, default: DomainErrorTokens.fileNotFoundDefault, manager: manager)
         default:
-            return compactUserFacingFallback(error.localizedDescription, manager: manager)
+            compactUserFacingFallback(error.localizedDescription, manager: manager)
         }
     }
 
@@ -336,7 +568,11 @@ package extension AppStrings {
 
     private static func compactUserFacingFallback(_ raw: String, manager: LanguageManager?) -> String {
         guard let compact = sanitizeInlineDetail(raw) else {
-            return tr(DomainErrorTokens.operationFailedKey, default: DomainErrorTokens.operationFailedDefault, manager: manager)
+            return tr(
+                DomainErrorTokens.operationFailedKey,
+                default: DomainErrorTokens.operationFailedDefault,
+                manager: manager
+            )
         }
         return compact
     }

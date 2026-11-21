@@ -134,7 +134,8 @@ struct TelemetrySessionAnalyticsDeckView: View {
                         let width = max(0, proxy.size.width * (CGFloat(item.tokens) / CGFloat(total)))
                         if width > 0 {
                             RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous)
-                                .fill(theme.foregroundColor(for: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind)))
+                                .fill(theme
+                                    .foregroundColor(for: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind)))
                                 .frame(width: width)
                         }
                     }
@@ -168,7 +169,8 @@ struct TelemetrySessionAnalyticsDeckView: View {
                     contourRow(
                         label: AppStrings.Orchestration.telemetryContourPinnedPrompt(manager: languageManager),
                         value: "\(cache.pinnedStepsCount)/\(cache.totalStepsCount)",
-                        ratio: cache.totalStepsCount > 0 ? Double(cache.pinnedStepsCount) / Double(cache.totalStepsCount) : 0,
+                        ratio: cache
+                            .totalStepsCount > 0 ? Double(cache.pinnedStepsCount) / Double(cache.totalStepsCount) : 0,
                         barColor: contourBarColor(.pinnedPrompt, in: palette)
                     )
                     contourRow(
@@ -271,7 +273,8 @@ struct TelemetrySessionAnalyticsDeckView: View {
     private var executionAndReliabilityCard: some View {
         let perf = snapshot.performanceAndReliability
         let dash = AppStrings.Telemetry.dashPlaceholder(manager: languageManager)
-        let toolDurationText = perf.toolDurationMilliseconds.map { AgentTelemetryTokens.formatDuration(milliseconds: $0) } ?? dash
+        let toolDurationText = perf.toolDurationMilliseconds
+            .map { AgentTelemetryTokens.formatDuration(milliseconds: $0) } ?? dash
         let toolSuccessText = perf.toolSuccessRatePercentage.map { "\($0)%" } ?? dash
 
         return DSSurfaceCard(padding: DSSpacing.sm) {

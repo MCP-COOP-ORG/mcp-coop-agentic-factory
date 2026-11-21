@@ -3,10 +3,10 @@
 // BOUNDARIES: Чистый SwiftUI-композитор дочерних представлений без прямой бизнес-логики и импортов Engine*.
 // CONTEXT: Точка сборки вкладки Pipeline в модуле FeatureOrchestration пакета AgenticFactoryKit.
 
+package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-package import SwiftUI
 
 /// Фиксированный трёхуровневый пульт управления оркестратором, субагентами и когнитивными слотами.
 package struct PipelineStageWidget: View {

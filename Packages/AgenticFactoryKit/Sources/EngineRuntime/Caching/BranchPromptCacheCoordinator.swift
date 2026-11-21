@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены сетевой I/O, обращение к Kernel/Graph и зависимость от UI/AppStrings.
 // CONTEXT: Модуль EngineRuntime (Caching) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Результат подготовки шага и разрешения эффективного префикса системного промпта Контура #1.
 package struct BranchPrefixPreparationResult: Sendable, Equatable {
@@ -277,7 +277,8 @@ package final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
-    /// Дописывает инкрементальную дельту графа контекста и/или хвостовую XML-директиву Slash-команды в хвост последнего сообщения.
+    /// Дописывает инкрементальную дельту графа контекста и/или хвостовую XML-директиву Slash-команды в хвост последнего
+    /// сообщения.
     package static func appendingContextDeltaIfNeeded(
         _ deltaBlock: String?,
         slashCommandDirectiveBlock: String? = nil,
@@ -291,7 +292,8 @@ package final class BranchPromptCacheCoordinator: Sendable {
         if let delta = deltaBlock?.trimmingCharacters(in: .whitespacesAndNewlines), !delta.isEmpty {
             blocksToAppend.append(delta)
         }
-        if let directive = slashCommandDirectiveBlock?.trimmingCharacters(in: .whitespacesAndNewlines), !directive.isEmpty {
+        if let directive = slashCommandDirectiveBlock?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !directive.isEmpty {
             blocksToAppend.append(directive)
         }
 
@@ -351,13 +353,21 @@ package final class BranchPromptCacheCoordinator: Sendable {
 
         for id in currentIDs.subtracting(pinnedIDs).sorted() {
             if let info = currentNodeInfo[id] {
-                summaryLines.append(AgentCacheTokens.formatDeltaAddedNode(id: id, updatedAt: info.updatedAt, tokens: info.markdownTokens))
+                summaryLines.append(AgentCacheTokens.formatDeltaAddedNode(
+                    id: id,
+                    updatedAt: info.updatedAt,
+                    tokens: info.markdownTokens
+                ))
             }
         }
 
         for id in currentIDs.intersection(pinnedIDs).sorted() {
             if let currentInfo = currentNodeInfo[id], let pinnedInfo = pinnedNodeInfo[id], currentInfo != pinnedInfo {
-                summaryLines.append(AgentCacheTokens.formatDeltaModifiedNode(id: id, updatedAt: currentInfo.updatedAt, tokens: currentInfo.markdownTokens))
+                summaryLines.append(AgentCacheTokens.formatDeltaModifiedNode(
+                    id: id,
+                    updatedAt: currentInfo.updatedAt,
+                    tokens: currentInfo.markdownTokens
+                ))
             }
         }
 

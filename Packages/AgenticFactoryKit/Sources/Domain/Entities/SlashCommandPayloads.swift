@@ -88,8 +88,8 @@ package struct InteractiveGrillQuestionPayload: Codable, Sendable, Equatable, Ha
 
 /// Тип артефакта харнеса, предлагаемого командой `/learn` к сохранению.
 package enum HarnessLearnArtifactKind: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
-    case skill = "skill"
-    case rule = "rule"
+    case skill
+    case rule
 }
 
 /// Декодированный черновик `<harness_learn_proposal>` для баннера подтверждения хоста.

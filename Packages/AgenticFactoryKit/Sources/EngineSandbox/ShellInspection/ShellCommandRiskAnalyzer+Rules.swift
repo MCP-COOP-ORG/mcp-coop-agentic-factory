@@ -19,24 +19,46 @@ extension ShellCommandRiskAnalyzer {
         switch executable {
         case "env":
             let unwrapped = Self.unwrapEnvArguments(args)
-            return unwrapped.isEmpty ? .safeReadOrTest : evaluateCommandWords(unwrapped, context: context, depth: depth + 1)
+            return unwrapped.isEmpty ? .safeReadOrTest : evaluateCommandWords(
+                unwrapped,
+                context: context,
+                depth: depth + 1
+            )
         case "command":
-            if let first = args.first, (first == "-v" || first == "-V") { return .safeReadOrTest }
+            if let first = args.first, first == "-v" || first == "-V" {
+                return .safeReadOrTest
+            }
             let unwrapped = Array(args.drop { $0 == "-p" || $0 == "--" })
-            return unwrapped.isEmpty ? .safeReadOrTest : evaluateCommandWords(unwrapped, context: context, depth: depth + 1)
+            return unwrapped.isEmpty ? .safeReadOrTest : evaluateCommandWords(
+                unwrapped,
+                context: context,
+                depth: depth + 1
+            )
         case "nohup":
-            if !args.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(args, context: context, depth: depth + 1) {
+            if !args.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(
+                args,
+                context: context,
+                depth: depth + 1
+            ) {
                 return .criticalDestructive(reasons: reasons)
             }
             return .ambiguousMutationOrNetwork(reasons: ["'nohup' detaches background process and writes output"])
         case "xargs":
             let unwrapped = Self.unwrapXargsTarget(args)
-            if !unwrapped.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(unwrapped, context: context, depth: depth + 1) {
+            if !unwrapped.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(
+                unwrapped,
+                context: context,
+                depth: depth + 1
+            ) {
                 return .criticalDestructive(reasons: reasons)
             }
             return .ambiguousMutationOrNetwork(reasons: ["'xargs' dynamic argument execution"])
         case "eval":
-            if case let .criticalDestructive(reasons) = evaluateExpression(args.joined(separator: " "), context: context, depth: depth + 1) {
+            if case let .criticalDestructive(reasons) = evaluateExpression(
+                args.joined(separator: " "),
+                context: context,
+                depth: depth + 1
+            ) {
                 return .criticalDestructive(reasons: reasons)
             }
             return .ambiguousMutationOrNetwork(reasons: ["Dynamic 'eval' shell evaluation"])
@@ -74,16 +96,24 @@ extension ShellCommandRiskAnalyzer {
         var hasRecursive = false, hasForce = false, parsingFlags = true
         var targets: [String] = []
         for arg in args {
-            if parsingFlags && arg == SandboxTokens.gitPathspecSeparator {
+            if parsingFlags, arg == SandboxTokens.gitPathspecSeparator {
                 parsingFlags = false
                 continue
             }
-            if parsingFlags && arg.hasPrefix("-") && arg.count > 1 {
-                if arg == "--recursive" { hasRecursive = true; continue }
-                if arg == SandboxTokens.gitWorktreeFlagForce { hasForce = true; continue }
+            if parsingFlags, arg.hasPrefix("-"), arg.count > 1 {
+                if arg == "--recursive" {
+                    hasRecursive = true; continue
+                }
+                if arg == SandboxTokens.gitWorktreeFlagForce {
+                    hasForce = true; continue
+                }
                 if !arg.hasPrefix("--") {
-                    if arg.dropFirst().contains(where: { $0 == "r" || $0 == "R" }) { hasRecursive = true }
-                    if arg.dropFirst().contains("f") { hasForce = true }
+                    if arg.dropFirst().contains(where: { $0 == "r" || $0 == "R" }) {
+                        hasRecursive = true
+                    }
+                    if arg.dropFirst().contains("f") {
+                        hasForce = true
+                    }
                     continue
                 }
             }
@@ -98,14 +128,21 @@ extension ShellCommandRiskAnalyzer {
                     || Rules.dangerousRootTargets.contains(trimmed)
                     || target.hasPrefix("$")
                     || target.contains("*") {
-                    return .criticalDestructive(reasons: ["Recursive 'rm' targets root, workspace root, or wildcard '\(target)'"])
+                    return .criticalDestructive(
+                        reasons: ["Recursive 'rm' targets root, workspace root, or wildcard '\(target)'"]
+                    )
                 }
                 let resolved = Self.resolveLexicalPath(trimmed, context: context)
-                if resolved == context.workspaceRootPath || !SandboxTokens.isSubpath(resolved, withinRoot: context.workspaceRootPath) {
-                    return .criticalDestructive(reasons: ["Recursive 'rm' targets workspace root or external path '\(target)'"])
+                if resolved == context.workspaceRootPath || !SandboxTokens.isSubpath(
+                    resolved,
+                    withinRoot: context.workspaceRootPath
+                ) {
+                    return .criticalDestructive(
+                        reasons: ["Recursive 'rm' targets workspace root or external path '\(target)'"]
+                    )
                 }
             }
-            if hasForce && targets.isEmpty {
+            if hasForce, targets.isEmpty {
                 return .criticalDestructive(reasons: ["Forced recursive 'rm' without bounded target"])
             }
         }
@@ -115,7 +152,7 @@ extension ShellCommandRiskAnalyzer {
     private func evaluateChmod(args: [String]) -> ShellCommandRiskAssessment {
         let recursive = args.contains("-R") || args.contains("--recursive")
         let worldWritable = args.contains("777") || args.contains("666") || args.contains("a+rwx")
-        if recursive && worldWritable {
+        if recursive, worldWritable {
             return .criticalDestructive(reasons: ["Recursive world-writable permission change 'chmod -R 777'"])
         }
         return .ambiguousMutationOrNetwork(reasons: ["Permission modification via 'chmod'"])
@@ -128,7 +165,9 @@ extension ShellCommandRiskAnalyzer {
             if token == "--no-pager" || token == SandboxTokens.gitFlagNoOptionalLocks {
                 idx += 1
             } else if token == SandboxTokens.gitFlagRepositoryPath || token == SandboxTokens.gitFlagConfigOverride {
-                if token == SandboxTokens.gitFlagConfigOverride { hasConfigOverride = true }
+                if token == SandboxTokens.gitFlagConfigOverride {
+                    hasConfigOverride = true
+                }
                 idx += 2
             } else if token == "--version" || token == "-v" {
                 return .safeReadOrTest
@@ -142,18 +181,20 @@ extension ShellCommandRiskAnalyzer {
         let sub = args[idx]
         let subArgs = Array(args[(idx + 1)...])
 
-        if sub == "reset" && subArgs.contains("--hard") {
+        if sub == "reset", subArgs.contains("--hard") {
             return .criticalDestructive(reasons: ["Destructive 'git reset --hard' discards uncommitted work"])
         }
-        if sub == "clean" && subArgs.contains(where: { $0 == "--force" || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("f")) }) {
+        if sub == "clean",
+           subArgs
+               .contains(where: { $0 == "--force" || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("f")) }) {
             return .criticalDestructive(reasons: ["Destructive 'git clean -f' permanently removes untracked files"])
         }
-        if sub == SandboxTokens.gitSubcommandPush && subArgs.contains(where: {
+        if sub == SandboxTokens.gitSubcommandPush, subArgs.contains(where: {
             $0 == "--force" || $0 == "-f" || $0.hasPrefix("--force-with-lease") || ($0.hasPrefix("+") && $0.count > 1)
         }) {
             return .criticalDestructive(reasons: ["Destructive 'git push --force' rewrites remote history"])
         }
-        if sub == SandboxTokens.gitSubcommandCheckout && (subArgs == ["--", "."] || subArgs == ["."]) {
+        if sub == SandboxTokens.gitSubcommandCheckout, subArgs == ["--", "."] || subArgs == ["."] {
             return .criticalDestructive(reasons: ["Destructive 'git checkout -- .' discards all working tree changes"])
         }
         if Rules.gitSafeSubcommands.contains(sub) {
@@ -166,17 +207,26 @@ extension ShellCommandRiskAnalyzer {
             if hasConfigOverride
                 || subArgs.contains(where: { Rules.gitBranchMutatingFlags.contains($0) })
                 || subArgs.contains(where: { !$0.hasPrefix("-") }) {
-                return .ambiguousMutationOrNetwork(reasons: ["'git branch' creates, modifies, or deletes branch references"])
+                return .ambiguousMutationOrNetwork(
+                    reasons: ["'git branch' creates, modifies, or deletes branch references"]
+                )
             }
             return .safeReadOrTest
         }
-        return .ambiguousMutationOrNetwork(reasons: ["Git subcommand 'git \(sub)' mutates repository or accesses remote"])
+        return .ambiguousMutationOrNetwork(
+            reasons: ["Git subcommand 'git \(sub)' mutates repository or accesses remote"]
+        )
     }
 
     private func evaluateFind(args: [String], context: AnalysisContext, depth: Int) -> ShellCommandRiskAssessment {
-        if let execIdx = args.firstIndex(where: { $0 == "-exec" || $0 == "-execdir" || $0 == "-ok" || $0 == "-okdir" }) {
+        if let execIdx = args
+            .firstIndex(where: { $0 == "-exec" || $0 == "-execdir" || $0 == "-ok" || $0 == "-okdir" }) {
             let tail = Array(args[(execIdx + 1)...].prefix { $0 != ";" && $0 != "+" })
-            if !tail.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(tail, context: context, depth: depth + 1) {
+            if !tail.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(
+                tail,
+                context: context,
+                depth: depth + 1
+            ) {
                 return .criticalDestructive(reasons: reasons)
             }
             return .ambiguousMutationOrNetwork(reasons: ["'find' executes external command per match"])
@@ -194,7 +244,9 @@ extension ShellCommandRiskAnalyzer {
               !candidate.contains(LexLiterals.schemeDelimiter),
               !candidate.hasPrefix(LexLiterals.sshGitPrefix),
               !Rules.allowedDevPseudoPaths.contains(candidate) else { return }
-        if isExec && Rules.safeSystemExecPrefixes.contains(where: { candidate.hasPrefix($0) }) { return }
+        if isExec, Rules.safeSystemExecPrefixes.contains(where: { candidate.hasPrefix($0) }) {
+            return
+        }
 
         let looksLikePath = candidate.hasPrefix(SandboxTokens.pathSeparator)
             || candidate.hasPrefix(LexLiterals.tilde)
@@ -226,9 +278,15 @@ extension ShellCommandRiskAnalyzer {
         var idx = 0
         while idx < args.count {
             let arg = args[idx]
-            if arg == "--" { idx += 1; break }
-            if arg == "-u" || arg == "--unset" || arg == "-C" || arg == "--chdir" { idx += 2; continue }
-            if arg.hasPrefix("-") || isShellAssignment(arg) { idx += 1; continue }
+            if arg == "--" {
+                idx += 1; break
+            }
+            if arg == "-u" || arg == "--unset" || arg == "-C" || arg == "--chdir" {
+                idx += 2; continue
+            }
+            if arg.hasPrefix("-") || isShellAssignment(arg) {
+                idx += 1; continue
+            }
             break
         }
         return idx < args.count ? Array(args[idx...]) : []
@@ -238,9 +296,15 @@ extension ShellCommandRiskAnalyzer {
         var idx = 0
         while idx < args.count {
             let arg = args[idx]
-            if arg == "--" { idx += 1; break }
-            if Rules.xargsValuedFlags.contains(arg) { idx += 2; continue }
-            if arg.hasPrefix("-") { idx += 1; continue }
+            if arg == "--" {
+                idx += 1; break
+            }
+            if Rules.xargsValuedFlags.contains(arg) {
+                idx += 2; continue
+            }
+            if arg.hasPrefix("-") {
+                idx += 1; continue
+            }
             break
         }
         return idx < args.count ? Array(args[idx...]) : []
@@ -249,28 +313,29 @@ extension ShellCommandRiskAnalyzer {
     private static func extractShellDashCExpression(from args: [String]) -> String? {
         for idx in args.indices where args[idx] == "-c"
             || (args[idx].hasPrefix("-") && !args[idx].hasPrefix("--") && args[idx].dropFirst().contains("c")) {
-            if idx + 1 < args.count { return args[idx + 1] }
+            if idx + 1 < args.count {
+                return args[idx + 1]
+            }
         }
         return nil
     }
 
     private static func extractPathCandidate(from token: String) -> String {
-        if (token.hasPrefix("-") || isShellAssignment(token)), let eq = token.firstIndex(of: "=") {
+        if token.hasPrefix("-") || isShellAssignment(token), let eq = token.firstIndex(of: "=") {
             return String(token[token.index(after: eq)...])
         }
         return token.hasPrefix("-") ? "" : token
     }
 
     static func resolveLexicalPath(_ rawPath: String, context: AnalysisContext) -> String {
-        let expanded: String
-        if rawPath == LexLiterals.tilde {
-            expanded = context.homeDirectoryPath
+        let expanded: String = if rawPath == LexLiterals.tilde {
+            context.homeDirectoryPath
         } else if rawPath.hasPrefix(LexLiterals.tildeSlash) {
-            expanded = "\(context.homeDirectoryPath)/\(rawPath.dropFirst(2))"
+            "\(context.homeDirectoryPath)/\(rawPath.dropFirst(2))"
         } else if rawPath.hasPrefix(SandboxTokens.pathSeparator) {
-            expanded = rawPath
+            rawPath
         } else {
-            expanded = "\(context.workingDirectoryPath)/\(rawPath)"
+            "\(context.workingDirectoryPath)/\(rawPath)"
         }
         return normalizeAliasPath(URL(fileURLWithPath: expanded).standardizedFileURL.path)
     }

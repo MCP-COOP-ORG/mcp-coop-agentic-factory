@@ -220,7 +220,7 @@ final class ContextGraphLayoutEngine {
             ? Tokens.largeGraphWarmupTicks
             : Tokens.smallGraphWarmupTicks
         let warmupIterations = min(Tokens.maxBatchTicks, warmupTarget)
-        for tick in 0..<warmupIterations where !Task.isCancelled && alpha >= Tokens.minAlpha {
+        for tick in 0 ..< warmupIterations where !Task.isCancelled && alpha >= Tokens.minAlpha {
             stepSimulation(publish: false)
             if nodeIDs.count > Tokens.largeGraphThreshold, (tick + 1).isMultiple(of: Tokens.warmupYieldInterval) {
                 await Task.yield()
@@ -232,7 +232,7 @@ final class ContextGraphLayoutEngine {
         }
         publishPositions()
 
-        while !Task.isCancelled && alpha >= Tokens.minAlpha {
+        while !Task.isCancelled, alpha >= Tokens.minAlpha {
             stepSimulation(publish: true)
             try? await Task.sleep(for: Tokens.tickInterval)
         }
@@ -257,8 +257,8 @@ final class ContextGraphLayoutEngine {
 
     private func applyRepulsion(count: Int) {
         if count <= Tokens.barnesHutThreshold {
-            for i in 0..<count {
-                for j in (i + 1)..<count {
+            for i in 0 ..< count {
+                for j in (i + 1) ..< count {
                     let delta = points[j] - points[i]
                     let distSq = max(Tokens.minDistanceSq, simd_length_squared(delta))
                     let force = (Tokens.repulsionStrength * alpha) / distSq
@@ -286,8 +286,8 @@ final class ContextGraphLayoutEngine {
 
     private func applyCollideForce(count: Int) {
         guard count <= Tokens.collidePairwiseLimit else { return }
-        for i in 0..<count {
-            for j in (i + 1)..<count {
+        for i in 0 ..< count {
+            for j in (i + 1) ..< count {
                 let delta = points[j] - points[i]
                 let minDist = radii[i] + radii[j] + Tokens.collidePadding
                 let distSq = simd_length_squared(delta)
@@ -302,7 +302,7 @@ final class ContextGraphLayoutEngine {
     }
 
     private func applyRadialAndIntegrate(count: Int) {
-        for i in 0..<count {
+        for i in 0 ..< count {
             let id = nodeIDs[i]
             if id == draggedNodeID || pinnedNodeIDs.contains(id) {
                 velocities[i] = .zero
@@ -378,13 +378,13 @@ private final class QuadNode {
         centerOfMass = (centerOfMass * Double(mass) + point) / Double(nextMass)
         mass = nextMass
 
-        if children == nil && occupantIndex == nil {
+        if children == nil, occupantIndex == nil {
             occupantIndex = index
             occupantPoint = point
             return
         }
 
-        if children == nil && halfSize > minHalfSize {
+        if children == nil, halfSize > minHalfSize {
             subdivide()
             if let existingIdx = occupantIndex {
                 let existingPt = occupantPoint
@@ -407,7 +407,9 @@ private final class QuadNode {
         velocity: inout SIMD2<Double>
     ) {
         guard mass > 0 else { return }
-        if children == nil && occupantIndex == index && mass == 1 { return }
+        if children == nil, occupantIndex == index, mass == 1 {
+            return
+        }
 
         let delta = centerOfMass - point
         let distSq = max(minDistanceSq, simd_length_squared(delta))

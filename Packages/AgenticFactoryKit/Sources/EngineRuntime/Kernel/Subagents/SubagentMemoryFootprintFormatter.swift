@@ -56,7 +56,8 @@ package enum SubagentMemoryFootprintFormatter: Sendable {
         ].joined(separator: AgentToolTokens.newlineString)
     }
 
-    /// Присоединяет блок `<subagent_memory_footprint>` к основному тексту отчёта саб-агента через двойной перенос строки.
+    /// Присоединяет блок `<subagent_memory_footprint>` к основному тексту отчёта саб-агента через двойной перенос
+    /// строки.
     package static func appendFootprint(
         _ footprintBlock: String,
         to responseBody: String

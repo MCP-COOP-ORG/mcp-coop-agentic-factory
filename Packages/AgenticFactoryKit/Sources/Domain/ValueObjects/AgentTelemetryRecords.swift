@@ -7,10 +7,10 @@ package import Foundation
 
 /// Статус завершения шага LLM.
 package enum AgentTelemetryStepFinishStatus: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
-    case completed = "completed"
+    case completed
     case toolCalls = "tool_calls"
-    case failed = "failed"
-    case cancelled = "cancelled"
+    case failed
+    case cancelled
 }
 
 /// Плоская каноническая запись одного вызова LLM для сериализации в JSONL (OpenTelemetry GenAI).
@@ -133,16 +133,20 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
 
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.schemaVersion = try container.decodeIfPresent(String.self, forKey: .schemaVersion) ?? AgentTelemetryTokens.schemaVersion
+        self.schemaVersion = try container.decodeIfPresent(String.self, forKey: .schemaVersion) ?? AgentTelemetryTokens
+            .schemaVersion
         self.id = try container.decode(UUID.self, forKey: .id)
         self.timestamp = try container.decode(Date.self, forKey: .timestamp)
         self.projectID = try container.decodeIfPresent(UUID.self, forKey: .projectID)
         self.projectName = try container.decode(String.self, forKey: .projectName)
         self.sessionID = try container.decode(UUID.self, forKey: .sessionID)
         self.turnID = try container.decode(UUID.self, forKey: .turnID)
-        self.turnIndex = max(1, try container.decode(Int.self, forKey: .turnIndex))
-        self.promptPreview = AgentTelemetryTokens.makePromptPreview(try container.decode(String.self, forKey: .promptPreview))
-        self.stepIndex = max(1, try container.decode(Int.self, forKey: .stepIndex))
+        self.turnIndex = try max(1, container.decode(Int.self, forKey: .turnIndex))
+        self.promptPreview = try AgentTelemetryTokens.makePromptPreview(container.decode(
+            String.self,
+            forKey: .promptPreview
+        ))
+        self.stepIndex = try max(1, container.decode(Int.self, forKey: .stepIndex))
         self.agentActor = try container.decode(AgentActorTag.self, forKey: .agentActor)
         self.engineeringMode = try container.decode(AgentEngineeringMode.self, forKey: .engineeringMode)
         self.moduleKind = try container.decode(AgentModelModuleKind.self, forKey: .moduleKind)
@@ -150,15 +154,19 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
         self.modelID = try container.decode(String.self, forKey: .modelID)
         self.modelDisplayName = try container.decode(String.self, forKey: .modelDisplayName)
         self.usage = try container.decode(LLMTokenUsage.self, forKey: .usage)
-        self.systemPromptTokens = max(0, try container.decode(Int.self, forKey: .systemPromptTokens))
-        self.declaredToolCount = max(0, try container.decode(Int.self, forKey: .declaredToolCount))
-        self.toolCallsEmittedCount = max(0, try container.decode(Int.self, forKey: .toolCallsEmittedCount))
-        self.ttftMilliseconds = max(0, try container.decode(Int.self, forKey: .ttftMilliseconds))
-        self.durationMilliseconds = max(0, try container.decode(Int.self, forKey: .durationMilliseconds))
+        self.systemPromptTokens = try max(0, container.decode(Int.self, forKey: .systemPromptTokens))
+        self.declaredToolCount = try max(0, container.decode(Int.self, forKey: .declaredToolCount))
+        self.toolCallsEmittedCount = try max(0, container.decode(Int.self, forKey: .toolCallsEmittedCount))
+        self.ttftMilliseconds = try max(0, container.decode(Int.self, forKey: .ttftMilliseconds))
+        self.durationMilliseconds = try max(0, container.decode(Int.self, forKey: .durationMilliseconds))
         self.finishStatus = try container.decode(AgentTelemetryStepFinishStatus.self, forKey: .finishStatus)
-        self.cacheAnalytics = try container.decodeIfPresent(AgentStepCacheAnalytics.self, forKey: .cacheAnalytics) ?? .zero
-        self.toolExecutionDurationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .toolExecutionDurationMilliseconds)
-            .map { max(0, $0) }
+        self.cacheAnalytics = try container
+            .decodeIfPresent(AgentStepCacheAnalytics.self, forKey: .cacheAnalytics) ?? .zero
+        self.toolExecutionDurationMilliseconds = try container.decodeIfPresent(
+            Int.self,
+            forKey: .toolExecutionDurationMilliseconds
+        )
+        .map { max(0, $0) }
         self.toolFailuresCount = try container.decodeIfPresent(Int.self, forKey: .toolFailuresCount)
             .map { max(0, $0) }
         self.wasFailoverAttempt = try container.decodeIfPresent(Bool.self, forKey: .wasFailoverAttempt)
@@ -233,7 +241,8 @@ package struct AgentSessionTelemetrySnapshot: Codable, Sendable, Equatable, Hash
         self.turns = turns
     }
 
-    package static func empty(sessionID: UUID = UUID(), agentActor: AgentActorTag = .mainAgent) -> AgentSessionTelemetrySnapshot {
+    package static func empty(sessionID: UUID = UUID(),
+                              agentActor: AgentActorTag = .mainAgent) -> AgentSessionTelemetrySnapshot {
         AgentSessionTelemetrySnapshot(sessionID: sessionID, agentActor: agentActor, turns: [])
     }
 

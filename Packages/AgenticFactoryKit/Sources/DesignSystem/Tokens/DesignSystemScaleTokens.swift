@@ -6,7 +6,7 @@
 package import SwiftUI
 
 /// Шкала отступов дизайн-системы (шаг сетки `2pt`/`4pt`).
-nonisolated package enum DSSpacing {
+package nonisolated enum DSSpacing {
     package static let xxs: CGFloat = 2
     package static let xs: CGFloat = 4
     package static let sm: CGFloat = 6
@@ -18,7 +18,7 @@ nonisolated package enum DSSpacing {
 }
 
 /// Шкала скруглений углов для контролов, карточек и модальных окон.
-nonisolated package enum DSRadius {
+package nonisolated enum DSRadius {
     package static let xs: CGFloat = 4
     package static let sm: CGFloat = 6
     package static let md: CGFloat = 8
@@ -27,14 +27,14 @@ nonisolated package enum DSRadius {
 }
 
 /// Шкала толщин контуров (`1pt` для вложенных контролов, `2pt` для папочных карточек и модалок).
-nonisolated package enum DSStroke {
+package nonisolated enum DSStroke {
     package static let subtle: CGFloat = 1
     package static let focused: CGFloat = 1.5
     package static let strong: CGFloat = 2
 }
 
 /// Шкала прозрачностей для заливок тонов, отключённых состояний и теней оверлеев.
-nonisolated package enum DSOpacity {
+package nonisolated enum DSOpacity {
     package static let tintSubtle: Double = 0.12
     package static let tintHover: Double = 0.20
     package static let borderTint: Double = 0.38
@@ -46,7 +46,7 @@ nonisolated package enum DSOpacity {
 }
 
 /// Фиксированные геометрические метрики интерактивных контролов, плиток, деревьев и модальных окон.
-nonisolated package enum DSControlMetrics {
+package nonisolated enum DSControlMetrics {
     package static let compactHeight: CGFloat = 24
     package static let regularHeight: CGFloat = 28
     package static let largeHeight: CGFloat = 32

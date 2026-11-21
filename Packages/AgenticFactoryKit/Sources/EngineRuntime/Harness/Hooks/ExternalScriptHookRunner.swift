@@ -3,14 +3,15 @@
 // BOUNDARIES: Запрещены обращения к AppStrings, @MainActor, прямой импорт CryptoKit (используется SHA256Digest) и обход песочницы.
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
-import CommonFoundation
 package import Domain
-import EngineSandbox
 package import Foundation
+import CommonFoundation
+import EngineSandbox
 
 /// Исполнитель внешних пользовательских и проектных скриптов хуков:
 /// 1. Канонизирует путь скрипта через `WorkspaceBoundaryValidating` (`intent: .execute`).
-/// 2. Вычисляет `SHA-256` через `SHA256Digest` и сверяет его с доверенным реестром `AppProfileStore` и `expectedSHA256`.
+/// 2. Вычисляет `SHA-256` через `SHA256Digest` и сверяет его с доверенным реестром `AppProfileStore` и
+/// `expectedSHA256`.
 /// 3. Запускает скрипт внутри изолированной песочницы со входом `AgentHookPayload` в `stdin`.
 package struct ExternalScriptHookRunner: Sendable {
     private let sandboxExecutor: any SandboxExecuting
@@ -29,7 +30,8 @@ package struct ExternalScriptHookRunner: Sendable {
         self.trustedDigestsProvider = trustedDigestsProvider
     }
 
-    /// Инициализатор с фиксированным набором доверенных `SHA-256` дайджестов для детерминированного модульного тестирования.
+    /// Инициализатор с фиксированным набором доверенных `SHA-256` дайджестов для детерминированного модульного
+    /// тестирования.
     package init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
@@ -45,7 +47,8 @@ package struct ExternalScriptHookRunner: Sendable {
 
     // MARK: - Криптографическая верификация SHA-256
 
-    /// Вычисляет 64-символьный шестнадцатеричный `SHA-256` дайджест файла скрипта в нижнем регистре через `SHA256Digest`.
+    /// Вычисляет 64-символьный шестнадцатеричный `SHA-256` дайджест файла скрипта в нижнем регистре через
+    /// `SHA256Digest`.
     package static func computeSHA256Hex(of fileURL: URL) throws(SandboxExecutionError) -> String {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory),
@@ -56,7 +59,8 @@ package struct ExternalScriptHookRunner: Sendable {
         return digest
     }
 
-    /// Проверяет, что `SHA-256` дайджест скрипта совпадает с `expectedSHA256` (если задан) и входит в реестр доверенных дайджестов.
+    /// Проверяет, что `SHA-256` дайджест скрипта совпадает с `expectedSHA256` (если задан) и входит в реестр доверенных
+    /// дайджестов.
     package func verifyScriptDigest(
         at scriptURL: URL,
         expectedSHA256: String? = nil
@@ -84,7 +88,8 @@ package struct ExternalScriptHookRunner: Sendable {
     // MARK: - Исполнение внешнего хука в песочнице
 
     /// Проверяет подпись скрипта и исполняет его в песочнице со входом `AgentHookPayload` в `stdin`.
-    /// При `throwOnUntrustedDigest == false` недоверенный скрипт безопасно блокируется решением `.block` с логом `RuntimeDiagnosticCode`.
+    /// При `throwOnUntrustedDigest == false` недоверенный скрипт безопасно блокируется решением `.block` с логом
+    /// `RuntimeDiagnosticCode`.
     package func execute(
         descriptor: AgentHookDescriptor,
         payload: AgentHookPayload,

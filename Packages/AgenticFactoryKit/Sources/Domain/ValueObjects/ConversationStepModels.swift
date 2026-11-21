@@ -136,9 +136,9 @@ package enum ConversationMarkdownBlock: Identifiable, Sendable, Equatable, Hasha
     package var id: Int {
         switch self {
         case let .textParagraph(id, _):
-            return id
+            id
         case let .codeBlock(id, _, _):
-            return id
+            id
         }
     }
 }

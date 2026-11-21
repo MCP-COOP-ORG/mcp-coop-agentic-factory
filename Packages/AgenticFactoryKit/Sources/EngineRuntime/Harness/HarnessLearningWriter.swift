@@ -4,8 +4,8 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
 package import Foundation
+import EngineSandbox
 
 /// Ошибки атомарной записи артефактов команды `/learn` на стороне хоста.
 package enum HarnessLearningWriteError: LocalizedError, Sendable, Equatable {
@@ -16,20 +16,22 @@ package enum HarnessLearningWriteError: LocalizedError, Sendable, Equatable {
     package var errorDescription: String? {
         switch self {
         case .missingLocalWorkspace:
-            return "Local workspace authority is required to persist learning proposals to .agents/."
+            "Local workspace authority is required to persist learning proposals to .agents/."
         case .invalidContentEncoding:
-            return "Failed to encode proposal markdown content as UTF-8 data."
+            "Failed to encode proposal markdown content as UTF-8 data."
         case let .writeFailed(reason):
-            return "Failed to atomically write harness artifact to disk: \(reason)"
+            "Failed to atomically write harness artifact to disk: \(reason)"
         }
     }
 }
 
-/// Атомарный хост-писатель артефактов харнеса (`SKILL.md` и `rules/*.md`), реализующий Zero-Trust сохранение для `/learn`.
+/// Атомарный хост-писатель артефактов харнеса (`SKILL.md` и `rules/*.md`), реализующий Zero-Trust сохранение для
+/// `/learn`.
 package struct HarnessLearningWriter: HarnessLearningWriting, Sendable {
     package init() {}
 
-    /// Сохраняет подтверждённое пользователем предложение `/learn` в локальную (`.agents/`) или глобальную (`~/.mcp-coop/config/`) директорию.
+    /// Сохраняет подтверждённое пользователем предложение `/learn` в локальную (`.agents/`) или глобальную
+    /// (`~/.mcp-coop/config/`) директорию.
     package func persistProposal(
         _ proposal: HarnessLearnProposal,
         targetScope: HarnessScope,

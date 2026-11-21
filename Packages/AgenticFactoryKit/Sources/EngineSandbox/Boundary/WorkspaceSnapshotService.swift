@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены модификация исходных файлов проекта, сетевые вызовы и платформенные UI-фреймворки.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import Darwin
 package import Domain
 package import Foundation
+import Darwin
 
 /// Константы системных вызовов клонирования снапшотов рабочей области.
 enum WorkspaceSnapshotTokens: Sendable {

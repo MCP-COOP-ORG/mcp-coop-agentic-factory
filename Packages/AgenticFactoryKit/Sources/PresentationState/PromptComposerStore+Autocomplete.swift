@@ -30,7 +30,8 @@ package extension PromptComposerStore {
         activeAtMentionMatch?.query.trimmedNonEmpty == nil
     }
 
-    /// Только реально доступные в текущем каталоге категории `@` (скрывает пустые контуры в `Scratch` и при отключённом графе).
+    /// Только реально доступные в текущем каталоге категории `@` (скрывает пустые контуры в `Scratch` и при отключённом
+    /// графе).
     var availableAtMentionCategories: [AtMentionCategoryKind] {
         let present = Set(atMentionCatalog.map(\.category))
         return AtMentionCategoryKind.allCases.filter { present.contains($0) }

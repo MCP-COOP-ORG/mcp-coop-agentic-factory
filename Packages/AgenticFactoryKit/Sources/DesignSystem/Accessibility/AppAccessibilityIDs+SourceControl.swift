@@ -10,9 +10,18 @@ package extension AppAccessibilityIDs {
         package static let filterMenuButton = AppAccessibilityIDs.scopedID("sourceControl", "filterMenuButton")
         package static let refreshButton = AppAccessibilityIDs.scopedID("sourceControl", "refreshButton")
         package static let revertAllButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllButton")
-        package static let revertAllConfirmPopover = AppAccessibilityIDs.scopedID("sourceControl", "revertAllConfirmPopover")
-        package static let revertAllConfirmButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllConfirmButton")
-        package static let revertAllCancelButton = AppAccessibilityIDs.scopedID("sourceControl", "revertAllCancelButton")
+        package static let revertAllConfirmPopover = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "revertAllConfirmPopover"
+        )
+        package static let revertAllConfirmButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "revertAllConfirmButton"
+        )
+        package static let revertAllCancelButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "revertAllCancelButton"
+        )
         package static let emptyState = AppAccessibilityIDs.scopedID("sourceControl", "emptyState")
 
         package static let checkoutSelectorButton = AppAccessibilityIDs.scopedID("sourceControl", "checkoutSelector")
@@ -33,14 +42,23 @@ package extension AppAccessibilityIDs {
         package static let diffViewerModal = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerModal")
         package static let diffViewerCloseButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerClose")
         package static let diffViewerTextView = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerTextView")
-        package static let diffViewerRevertFileButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerRevertFile")
-        package static let diffViewerRevertAllButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerRevertAll")
+        package static let diffViewerRevertFileButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffViewerRevertFile"
+        )
+        package static let diffViewerRevertAllButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffViewerRevertAll"
+        )
         package static let diffViewerOpenIDEButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerOpenIDE")
 
         package static let shadowReviewModal = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewModal")
         package static let shadowReviewCloseButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewClose")
         package static let shadowReviewApplyButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewApply")
-        package static let shadowReviewDiscardButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewDiscard")
+        package static let shadowReviewDiscardButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "shadowReviewDiscard"
+        )
 
         package static func filterKind(_ kind: String) -> String {
             AppAccessibilityIDs.scopedID("sourceControl", "filterKind", item: kind)

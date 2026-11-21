@@ -3,18 +3,18 @@
 // BOUNDARIES: Запрещены сетевой I/O, UI-зависимости, AppStrings и дублирование криптографии поверх CommonFoundation.
 // CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Канонические семейства эндпоинтов провайдеров LLM для политик префиксного кеширования.
 package enum LLMProviderEndpointKind: String, Sendable, Equatable, Hashable, CaseIterable {
     case openRouter = "openrouter"
     case openAI = "openai"
-    case anthropic = "anthropic"
+    case anthropic
     case googleGemini = "google gemini"
     case deepSeek = "deepseek"
-    case custom = "custom"
+    case custom
 
     private enum Tokens {
         static let openRouter = "openrouter"
@@ -47,16 +47,19 @@ package enum LLMProviderEndpointKind: String, Sendable, Equatable, Hashable, Cas
     }
 }
 
-/// Политика канонической сериализации префикса промптов, вычисления дайджестов через `SHA256Digest` и инъекции точек останова KV-кеша.
+/// Политика канонической сериализации префикса промптов, вычисления дайджестов через `SHA256Digest` и инъекции точек
+/// останова KV-кеша.
 package struct LLMPromptCacheWirePolicy: Sendable {
     package init() {}
 
-    /// Вычисляет полный 64-символьный шестнадцатеричный `SHA-256` дайджест строки в нижнем регистре через `CommonFoundation`.
+    /// Вычисляет полный 64-символьный шестнадцатеричный `SHA-256` дайджест строки в нижнем регистре через
+    /// `CommonFoundation`.
     package static func sha256Hex(_ text: String) -> String {
         SHA256Digest.hex(for: text)
     }
 
-    /// Возвращает короткий префикс `SHA-256` длиной `AgentCacheTokens.shortHashPrefixLength` символов для паспортов и телеметрии.
+    /// Возвращает короткий префикс `SHA-256` длиной `AgentCacheTokens.shortHashPrefixLength` символов для паспортов и
+    /// телеметрии.
     package static func shortSHA256Hex(_ text: String) -> String {
         SHA256Digest.shortHex(for: text, length: AgentCacheTokens.shortHashPrefixLength)
     }
@@ -145,7 +148,8 @@ package struct LLMPromptCacheWirePolicy: Sendable {
         [AgentCacheTokens.cacheControlTypeKey: AgentCacheTokens.cacheControlEphemeralValue]
     }
 
-    /// Оборачивает строку в массив из одного текстового контент-блока с маркером `cache_control: {"type": "ephemeral"}`.
+    /// Оборачивает строку в массив из одного текстового контент-блока с маркером `cache_control: {"type":
+    /// "ephemeral"}`.
     package static func makeEphemeralTextBlocks(_ text: String) -> [[String: Any]] {
         [
             [
@@ -173,7 +177,8 @@ package struct LLMPromptCacheWirePolicy: Sendable {
         if let text = lastMessage[AgentToolTokens.wireContentKey] as? String, !text.isEmpty {
             lastMessage[AgentToolTokens.wireContentKey] = makeEphemeralTextBlocks(text)
             messagesArray[lastIndex] = lastMessage
-        } else if var contentBlocks = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]], !contentBlocks.isEmpty {
+        } else if var contentBlocks = lastMessage[AgentToolTokens.wireContentKey] as? [[String: Any]],
+                  !contentBlocks.isEmpty {
             let lastBlockIndex = contentBlocks.count - 1
             var lastBlock = contentBlocks[lastBlockIndex]
             lastBlock[AgentCacheTokens.cacheControlKey] = ephemeralCacheControlBlock
@@ -204,7 +209,8 @@ package struct LLMPromptCacheWirePolicy: Sendable {
             || lowercasedID.contains(AgentCacheTokens.openRouterGeminiSubstring)
     }
 
-    /// Сериализует JSON-объект с гарантированной сортировкой ключей (`.sortedKeys`) для детерминизма байтового префикса.
+    /// Сериализует JSON-объект с гарантированной сортировкой ключей (`.sortedKeys`) для детерминизма байтового
+    /// префикса.
     package static func serializeCanonicalJSON(_ object: Any) throws -> Data {
         try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }

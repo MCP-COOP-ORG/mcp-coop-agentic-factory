@@ -3,22 +3,55 @@
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, обращения к Bundle.main и AppStrings.
 // CONTEXT: .context/entities/modules/mod-system-harness.md
 
-package import Foundation
 package import Domain
+package import Foundation
 
 /// Сервис загрузки и валидации неизменяемого снимка системного харнеса из бандла модуля.
 package enum BundledSystemHarnessDatasetLoader: Sendable {
     /// Загружает снимок датасета системного харнеса из указанной директории.
-    package static func loadSnapshot(fromDirectory directoryURL: URL) throws(SystemHarnessDatasetLoaderError) -> SystemHarnessDatasetSnapshot {
+    package static func loadSnapshot(fromDirectory directoryURL: URL) throws(SystemHarnessDatasetLoaderError)
+        -> SystemHarnessDatasetSnapshot {
         let mdExt = SystemHarnessTokens.markdownExtension
-        let orchestratorPrompt = try readText(named: SystemHarnessTokens.orchestratorPromptResourceName, ext: mdExt, in: directoryURL)
-        let loopWorkflow = (try? readText(named: SystemHarnessTokens.loopWorkflowResourceName, ext: mdExt, in: directoryURL)) ?? SystemHarnessTokens.emptyString
-        let graphWorkflow = (try? readText(named: SystemHarnessTokens.graphWorkflowResourceName, ext: mdExt, in: directoryURL)) ?? SystemHarnessTokens.emptyString
-        let subagentPromptTemplate = try readText(named: SystemHarnessTokens.subagentPromptResourceName, ext: mdExt, in: directoryURL)
-        let decisionPrompt = try readText(named: SystemHarnessTokens.decisionPromptResourceName, ext: mdExt, in: directoryURL)
-        let executionPrompt = try readText(named: SystemHarnessTokens.executionPromptResourceName, ext: mdExt, in: directoryURL)
-        let toolGuidelines = try readText(named: SystemHarnessTokens.toolGuidelinesResourceName, ext: mdExt, in: directoryURL)
-        let graphToolGuidelines = (try? readText(named: SystemHarnessTokens.graphToolGuidelinesResourceName, ext: mdExt, in: directoryURL)) ?? toolGuidelines
+        let orchestratorPrompt = try readText(
+            named: SystemHarnessTokens.orchestratorPromptResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )
+        let loopWorkflow = (try? readText(
+            named: SystemHarnessTokens.loopWorkflowResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )) ?? SystemHarnessTokens.emptyString
+        let graphWorkflow = (try? readText(
+            named: SystemHarnessTokens.graphWorkflowResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )) ?? SystemHarnessTokens.emptyString
+        let subagentPromptTemplate = try readText(
+            named: SystemHarnessTokens.subagentPromptResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )
+        let decisionPrompt = try readText(
+            named: SystemHarnessTokens.decisionPromptResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )
+        let executionPrompt = try readText(
+            named: SystemHarnessTokens.executionPromptResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )
+        let toolGuidelines = try readText(
+            named: SystemHarnessTokens.toolGuidelinesResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )
+        let graphToolGuidelines = (try? readText(
+            named: SystemHarnessTokens.graphToolGuidelinesResourceName,
+            ext: mdExt,
+            in: directoryURL
+        )) ?? toolGuidelines
         let skillsIntro = try readText(named: SystemHarnessTokens.skillsIntroResourceName, ext: mdExt, in: directoryURL)
 
         let catalogURL = directoryURL
@@ -96,7 +129,8 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
             toolUseGuidelines: SystemHarnessTemplateRenderer.render(toolGuidelines),
             graphThinkingToolUseGuidelines: SystemHarnessTemplateRenderer.render(graphToolGuidelines),
             skillsIntroInstruction: SystemHarnessTemplateRenderer.render(skillsIntro),
-            maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer.render(catalog.notices.maxReActIterationsReached),
+            maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer
+                .render(catalog.notices.maxReActIterationsReached),
             toolDefinitionsByKind: toolsByKind,
             commandSummariesByKind: summariesByKind,
             decisionSystemPrompt: SystemHarnessTemplateRenderer.render(decisionPrompt),
@@ -113,14 +147,21 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
         allowSourceFallback: Bool? = nil
     ) throws(SystemHarnessDatasetLoaderError) -> SystemHarnessDatasetSnapshot {
         var candidateURLs: [URL] = []
-        if let catalogURL = bundle.url(forResource: SystemHarnessTokens.catalogJSONResourceName, withExtension: SystemHarnessTokens.jsonExtension) {
+        if let catalogURL = bundle.url(
+            forResource: SystemHarnessTokens.catalogJSONResourceName,
+            withExtension: SystemHarnessTokens.jsonExtension
+        ) {
             candidateURLs.append(catalogURL.deletingLastPathComponent())
         }
-        if let bundleDataset = bundle.url(forResource: SystemHarnessTokens.datasetSubdirectoryName, withExtension: nil) {
+        if let bundleDataset = bundle
+            .url(forResource: SystemHarnessTokens.datasetSubdirectoryName, withExtension: nil) {
             candidateURLs.append(bundleDataset)
         }
         if let resourceURL = bundle.resourceURL {
-            candidateURLs.append(resourceURL.appendingPathComponent(SystemHarnessTokens.datasetSubdirectoryName, isDirectory: true))
+            candidateURLs.append(resourceURL.appendingPathComponent(
+                SystemHarnessTokens.datasetSubdirectoryName,
+                isDirectory: true
+            ))
             candidateURLs.append(resourceURL)
         }
 
@@ -160,11 +201,10 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
                 throw .invalidJSON(entry.actorCode)
             }
             let allowedTools = entry.allowedTools.compactMap(AgentToolKind.init(rawValue:))
-            let enabledCommands: [AgentHarnessCommandKind]
-            if let rawCommands = entry.enabledCommands {
-                enabledCommands = rawCommands.compactMap(AgentHarnessCommandKind.init(rawValue:))
+            let enabledCommands: [AgentHarnessCommandKind] = if let rawCommands = entry.enabledCommands {
+                rawCommands.compactMap(AgentHarnessCommandKind.init(rawValue:))
             } else {
-                enabledCommands = entry.allowedTools.compactMap(AgentHarnessCommandKind.init(rawValue:))
+                entry.allowedTools.compactMap(AgentHarnessCommandKind.init(rawValue:))
             }
             let mcpPolicy = SubagentMCPAccessPolicy(rawValue: entry.mcpAccessPolicy) ?? .readOnly
             let renderedDescription = SystemHarnessTemplateRenderer.render(entry.description)

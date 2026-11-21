@@ -13,8 +13,8 @@ import Testing
 @Suite("ModalHost and Showcase Integration")
 @MainActor
 struct ModalHostAndShowcaseTests {
-    @Test("AppEnvironmentContainer configures tooltip delay in injected UserDefaults")
-    func configuresToolTipDelay() throws {
+    @Test
+    func `AppEnvironmentContainer configures tooltip delay in injected UserDefaults`() throws {
         let suiteName = "ModalHostAndShowcaseTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -24,11 +24,12 @@ struct ModalHostAndShowcaseTests {
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
         _ = AppEnvironmentContainer(profileRootURL: tempRoot, userDefaults: defaults)
-        #expect(defaults.integer(forKey: AppSystemDefaults.initialToolTipDelayKey) == AppSystemDefaults.initialToolTipDelayMilliseconds)
+        #expect(defaults.integer(forKey: AppSystemDefaults.initialToolTipDelayKey) == AppSystemDefaults
+            .initialToolTipDelayMilliseconds)
     }
 
-    @Test("ModalRouter handles banner lifecycle, FIFO escalation queue, and modal sheets")
-    func modalRouterLifecycle() throws {
+    @Test
+    func `ModalRouter handles banner lifecycle, FIFO escalation queue, and modal sheets`() {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("af-modal-router-tests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }

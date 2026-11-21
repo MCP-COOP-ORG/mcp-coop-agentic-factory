@@ -11,8 +11,8 @@ import Testing
 
 @Suite("AgentActivityLogger 4-Level Contract & Clear Watermark")
 struct AgentActivityLoggerAndClearWatermarkTests {
-    @Test("AgentActivityLogger распределяет уровни: tool -> info/error, approval -> warning, [MA] finish -> success, [SA] finish -> info")
-    func activityLoggerFourLevelRules() {
+    @Test
+    func `AgentActivityLogger распределяет уровни: tool -> info/error, approval -> warning, [MA] finish -> success, [SA] finish -> info`() {
         let logger = AgentActivityLogger()
         let turnID = UUID()
 
@@ -56,7 +56,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
             actorTag: .mainAgent,
             turnID: turnID,
             commandCount: 6,
-            durationMilliseconds: 3_400
+            durationMilliseconds: 3400
         )
         #expect(mainFinish.level == .success)
         #expect(mainFinish.category == .turnCompleted)
@@ -65,14 +65,14 @@ struct AgentActivityLoggerAndClearWatermarkTests {
             actorTag: .subAgent(index: 2),
             turnID: turnID,
             commandCount: 3,
-            durationMilliseconds: 1_200
+            durationMilliseconds: 1200
         )
         #expect(subagentFinish.level == .info)
         #expect(subagentFinish.category == .subagent)
     }
 
-    @Test("Встроенные хуки подавляются, а внешние пользовательские хуки логируются как info или warning")
-    func externalHookFilteringRules() {
+    @Test
+    func `Встроенные хуки подавляются, а внешние пользовательские хуки логируются как info или warning`() {
         let logger = AgentActivityLogger()
         let builtInDescriptor = AgentHookDescriptor(
             id: AgentHookTokens.builtInSessionStartID,
@@ -85,7 +85,11 @@ struct AgentActivityLoggerAndClearWatermarkTests {
             hookID: builtInDescriptor.id,
             eventKind: .sessionStart
         )
-        #expect(logger.makeExternalHookRecord(actorTag: .mainAgent, descriptor: builtInDescriptor, decision: builtInDecision) == nil)
+        #expect(logger.makeExternalHookRecord(
+            actorTag: .mainAgent,
+            descriptor: builtInDescriptor,
+            decision: builtInDecision
+        ) == nil)
 
         let externalDescriptor = AgentHookDescriptor(
             id: "custom-lint",
@@ -112,8 +116,8 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(blockedRecord?.details == "Lint failed")
     }
 
-    @Test("BuiltInSessionStartHook не эмитит шумные пользовательские логи")
-    func builtInSessionStartHookEmitsZeroLogs() async throws {
+    @Test
+    func `BuiltInSessionStartHook не эмитит шумные пользовательские логи`() async throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("session-start-hook-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -137,8 +141,8 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(decision.emittedLogs.isEmpty)
     }
 
-    @Test("SessionCatalogService.loadSessionLogRecords фильтрует записи до отметки clearedAfter")
-    func sessionCatalogRespectsLogsClearedWatermark() async throws {
+    @Test
+    func `SessionCatalogService.loadSessionLogRecords фильтрует записи до отметки clearedAfter`() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("catalog-logs-clear-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -150,14 +154,34 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         let watermark = Date(timeIntervalSince1970: 1_700_000_200)
         let newTime = Date(timeIntervalSince1970: 1_700_000_300)
 
-        let oldRecord = AgentRuntimeLogRecord(level: .info, actorTag: .mainAgent, message: "Old step", timestamp: oldTime)
-        let newRecord = AgentRuntimeLogRecord(level: .success, actorTag: .mainAgent, message: "New finish", timestamp: newTime)
+        let oldRecord = AgentRuntimeLogRecord(
+            level: .info,
+            actorTag: .mainAgent,
+            message: "Old step",
+            timestamp: oldTime
+        )
+        let newRecord = AgentRuntimeLogRecord(
+            level: .success,
+            actorTag: .mainAgent,
+            message: "New finish",
+            timestamp: newTime
+        )
 
         try await store.appendEvent(
-            AgentSessionEvent(sessionID: sessionID, actorTag: .mainAgent, timestamp: oldTime, payload: .logEmitted(record: oldRecord))
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .mainAgent,
+                timestamp: oldTime,
+                payload: .logEmitted(record: oldRecord)
+            )
         )
         try await store.appendEvent(
-            AgentSessionEvent(sessionID: sessionID, actorTag: .mainAgent, timestamp: newTime, payload: .logEmitted(record: newRecord))
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .mainAgent,
+                timestamp: newTime,
+                payload: .logEmitted(record: newRecord)
+            )
         )
 
         let catalog = SessionCatalogService(sessionStore: store)
@@ -173,8 +197,8 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(filteredLogs.first?.id == newRecord.id)
     }
 
-    @Test("AgentKernel.bootstrapSession сохраняет logsClearedAt при повторном открытии сессии")
-    func kernelBootstrapPreservesLogsClearedAtWatermark() async throws {
+    @Test
+    func `AgentKernel.bootstrapSession сохраняет logsClearedAt при повторном открытии сессии`() async throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("kernel-logs-clear-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
@@ -184,11 +208,20 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsDir)
         let kernel = AgentKernel(
             scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL),
-            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent("snapshots", isDirectory: true)),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent(
+                "snapshots",
+                isDirectory: true
+            )),
             sessionStore: sessionStore,
-            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent("projects", isDirectory: true)),
+            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent(
+                "projects",
+                isDirectory: true
+            )),
             artifactStore: SessionArtifactStore(sessionsRootURL: sessionsDir),
-            telemetryStore: JSONLTelemetryStore(sessionsRootURL: sessionsDir, telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true))
+            telemetryStore: JSONLTelemetryStore(
+                sessionsRootURL: sessionsDir,
+                telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true)
+            )
         )
 
         let authority = try await kernel.bootstrapSession()

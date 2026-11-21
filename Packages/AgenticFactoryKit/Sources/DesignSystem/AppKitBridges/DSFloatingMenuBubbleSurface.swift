@@ -35,19 +35,39 @@ struct FloatingMenuBubbleShape: Shape {
     let tailLeadingInset: CGFloat
 
     nonisolated func path(in rect: CGRect) -> Path {
-        let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: max(rect.height - tailHeight, cornerRadius * 2))
+        let body = CGRect(
+            x: rect.minX,
+            y: rect.minY,
+            width: rect.width,
+            height: max(rect.height - tailHeight, cornerRadius * 2)
+        )
         let r = min(cornerRadius, body.width / 2, body.height / 2)
         let halfTail = tailWidth / 2
-        let tailMidX = min(max(body.minX + tailLeadingInset + halfTail, body.minX + r + halfTail), body.maxX - r - halfTail)
+        let tailMidX = min(
+            max(body.minX + tailLeadingInset + halfTail, body.minX + r + halfTail),
+            body.maxX - r - halfTail
+        )
         let baseCurveOffset = tailWidth * FloatingMenuPanelTokens.tailCurveControlRatio
         let tipCurveOffset = tailWidth * FloatingMenuPanelTokens.tailTipCurveRatio
 
         var path = Path()
         path.move(to: CGPoint(x: body.minX + r, y: body.minY))
         path.addLine(to: CGPoint(x: body.maxX - r, y: body.minY))
-        path.addArc(center: CGPoint(x: body.maxX - r, y: body.minY + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+        path.addArc(
+            center: CGPoint(x: body.maxX - r, y: body.minY + r),
+            radius: r,
+            startAngle: .degrees(-90),
+            endAngle: .degrees(0),
+            clockwise: false
+        )
         path.addLine(to: CGPoint(x: body.maxX, y: body.maxY - r))
-        path.addArc(center: CGPoint(x: body.maxX - r, y: body.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
+        path.addArc(
+            center: CGPoint(x: body.maxX - r, y: body.maxY - r),
+            radius: r,
+            startAngle: .degrees(0),
+            endAngle: .degrees(90),
+            clockwise: false
+        )
         if tailHeight > 0 {
             path.addLine(to: CGPoint(x: tailMidX + halfTail, y: body.maxY))
             path.addCurve(
@@ -62,9 +82,21 @@ struct FloatingMenuBubbleShape: Shape {
             )
         }
         path.addLine(to: CGPoint(x: body.minX + r, y: body.maxY))
-        path.addArc(center: CGPoint(x: body.minX + r, y: body.maxY - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+        path.addArc(
+            center: CGPoint(x: body.minX + r, y: body.maxY - r),
+            radius: r,
+            startAngle: .degrees(90),
+            endAngle: .degrees(180),
+            clockwise: false
+        )
         path.addLine(to: CGPoint(x: body.minX, y: body.minY + r))
-        path.addArc(center: CGPoint(x: body.minX + r, y: body.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        path.addArc(
+            center: CGPoint(x: body.minX + r, y: body.minY + r),
+            radius: r,
+            startAngle: .degrees(180),
+            endAngle: .degrees(270),
+            clockwise: false
+        )
         path.closeSubpath()
         return path
     }
@@ -96,13 +128,17 @@ struct FloatingMenuPanelSurface<Content: View>: View {
             .background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
             .contentShape(shape)
             .glassEffect(.regular.tint(theme.surfaceContent.opacity(tintOpacity)), in: shape)
-            .overlay(shape.stroke(theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha), lineWidth: DSStroke.subtle))
+            .overlay(shape.stroke(
+                theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha),
+                lineWidth: DSStroke.subtle
+            ))
             .appAppearanceEnvironment(palette: theme, locale: locale)
             .environment(languageManager)
     }
 }
 
-/// Переиспользуемая оболочка тултипа Liquid Glass с центрированным нижним хвостиком Безье (как у нативных поповеров macOS 26).
+/// Переиспользуемая оболочка тултипа Liquid Glass с центрированным нижним хвостиком Безье (как у нативных поповеров
+/// macOS 26).
 package struct DSBubbleTooltipSurface<Content: View>: View {
     @Environment(\.theme) private var theme
 
@@ -133,6 +169,9 @@ package struct DSBubbleTooltipSurface<Content: View>: View {
             .padding(.bottom, tailHeight)
             .background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
             .glassEffect(.regular.tint(theme.surfaceContent.opacity(tintOpacity)), in: shape)
-            .overlay(shape.stroke(theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha), lineWidth: DSStroke.subtle))
+            .overlay(shape.stroke(
+                theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha),
+                lineWidth: DSStroke.subtle
+            ))
     }
 }

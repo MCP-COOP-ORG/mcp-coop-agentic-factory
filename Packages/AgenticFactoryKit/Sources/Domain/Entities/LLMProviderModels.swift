@@ -13,7 +13,9 @@ package enum LLMProviderPreset: String, CaseIterable, Identifiable, Sendable, Eq
     case googleGemini = "Google Gemini"
     case deepSeek = "DeepSeek"
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Протокол сетевого обмена с эндпоинтом LLM.
@@ -67,7 +69,8 @@ package enum LLMProviderEndpointResolver: Sendable {
     ]
 
     /// Разрешает эндпоинт и протокол по имени провайдера или прямому HTTP(S) URL.
-    package static func resolve(provider: String) throws(LLMRuntimeError) -> (endpointURL: URL, wireProtocol: LLMWireProtocolKind) {
+    package static func resolve(provider: String) throws(LLMRuntimeError)
+        -> (endpointURL: URL, wireProtocol: LLMWireProtocolKind) {
         guard let trimmed = provider.trimmedNonEmpty else {
             throw .invalidEndpoint(provider: provider)
         }
@@ -78,7 +81,8 @@ package enum LLMProviderEndpointResolver: Sendable {
             guard var components = URLComponents(string: trimmed), let host = components.host, !host.isEmpty else {
                 throw .invalidEndpoint(provider: provider)
             }
-            let isAnthropic = host.contains(Tokens.anthropicKeyword) || components.path.contains(Tokens.anthropicKeyword)
+            let isAnthropic = host.contains(Tokens.anthropicKeyword) || components.path
+                .contains(Tokens.anthropicKeyword)
             if components.path.isEmpty || components.path == Tokens.rootPath {
                 components.path = isAnthropic ? Tokens.anthropicMessagesPath : Tokens.defaultChatCompletionsPath
             }
@@ -133,8 +137,8 @@ package enum LLMProviderEndpointResolver: Sendable {
                     ? DecisionsAPITokens.googleDecisionsPath
                     : DecisionsAPITokens.openRouterDecisionsPath
             } else if pathLower.hasSuffix(DecisionsAPITokens.v1BetaPathSuffix)
-                        || pathLower.hasSuffix(DecisionsAPITokens.apiAlphaPathSuffix)
-                        || pathLower.hasSuffix(DecisionsAPITokens.v1PathSuffix) {
+                || pathLower.hasSuffix(DecisionsAPITokens.apiAlphaPathSuffix)
+                || pathLower.hasSuffix(DecisionsAPITokens.v1PathSuffix) {
                 components.path = normalizedPath + DecisionsAPITokens.decisionsPathSuffix
             } else {
                 components.path = normalizedPath
@@ -228,6 +232,9 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         self.isDefault = try container.decode(Bool.self, forKey: .isDefault)
         self.createdAt = try container.decode(Date.self, forKey: .createdAt)
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-        self.telemetryMetadata = try container.decodeIfPresent(LLMModelTelemetryMetadata.self, forKey: .telemetryMetadata)
+        self.telemetryMetadata = try container.decodeIfPresent(
+            LLMModelTelemetryMetadata.self,
+            forKey: .telemetryMetadata
+        )
     }
 }

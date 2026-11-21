@@ -24,16 +24,17 @@ struct NetworkAndShellInspectionTests {
         static let deniedTestDomain = "denied.example.test"
         static let publicIPv4 = "93.184.216.34"
         static let publicIPv6 = "2606:2800:220:1:248:1893:25c8:1946"
-        static let previewLoopbackPort: UInt16 = 3_000
-        static let blockedLoopbackPort: UInt16 = 8_080
+        static let previewLoopbackPort: UInt16 = 3000
+        static let blockedLoopbackPort: UInt16 = 8080
         static let httpsPort: UInt16 = 443
         static let permissionMask: mode_t = 0o777
     }
 
     // MARK: - 1. SandboxTokens & Diff/Text Inspection
 
-    @Test("SandboxTokens bootstraps 0o700 hierarchy, delegates SHA-256 to CommonFoundation, and parses unified-zero diffs")
-    func sandboxTokensHierarchyDigestAndDiffHelpers() throws {
+    @Test
+    func `SandboxTokens bootstraps 0o700 hierarchy, delegates SHA-256 to CommonFoundation, and parses unified-zero diffs`(
+    ) throws {
         let tempHomeURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(Fixtures.tempPrefix)\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempHomeURL) }
@@ -68,8 +69,9 @@ struct NetworkAndShellInspectionTests {
 
     // MARK: - 2. PrivateIPRangeGuard
 
-    @Test("PrivateIPRangeGuard blocks loopback, RFC1918, CGNAT, metadata, IPv6 private/mapped ranges, and honors allowedLoopbackPorts")
-    func privateIPRangeGuardValidation() throws {
+    @Test
+    func `PrivateIPRangeGuard blocks loopback, RFC1918, CGNAT, metadata, IPv6 private/mapped ranges, and honors allowedLoopbackPorts`(
+    ) throws {
         let blockedIPs = [
             "127.0.0.1",
             "0.0.0.0",
@@ -94,16 +96,39 @@ struct NetworkAndShellInspectionTests {
         }
 
         let allowedPorts: Set<UInt16> = [Fixtures.previewLoopbackPort]
-        #expect(PrivateIPRangeGuard.isAddressAllowed("127.0.0.1", port: Fixtures.previewLoopbackPort, allowedLoopbackPorts: allowedPorts))
-        #expect(PrivateIPRangeGuard.isAddressAllowed("::1", port: Fixtures.previewLoopbackPort, allowedLoopbackPorts: allowedPorts))
-        #expect(PrivateIPRangeGuard.isAddressAllowed("::ffff:127.0.0.1", port: Fixtures.previewLoopbackPort, allowedLoopbackPorts: allowedPorts))
-        #expect(!PrivateIPRangeGuard.isAddressAllowed("127.0.0.1", port: Fixtures.blockedLoopbackPort, allowedLoopbackPorts: allowedPorts))
-        #expect(!PrivateIPRangeGuard.isAddressAllowed("127.0.0.2", port: Fixtures.previewLoopbackPort, allowedLoopbackPorts: allowedPorts))
+        #expect(PrivateIPRangeGuard.isAddressAllowed(
+            "127.0.0.1",
+            port: Fixtures.previewLoopbackPort,
+            allowedLoopbackPorts: allowedPorts
+        ))
+        #expect(PrivateIPRangeGuard.isAddressAllowed(
+            "::1",
+            port: Fixtures.previewLoopbackPort,
+            allowedLoopbackPorts: allowedPorts
+        ))
+        #expect(PrivateIPRangeGuard.isAddressAllowed(
+            "::ffff:127.0.0.1",
+            port: Fixtures.previewLoopbackPort,
+            allowedLoopbackPorts: allowedPorts
+        ))
+        #expect(!PrivateIPRangeGuard.isAddressAllowed(
+            "127.0.0.1",
+            port: Fixtures.blockedLoopbackPort,
+            allowedLoopbackPorts: allowedPorts
+        ))
+        #expect(!PrivateIPRangeGuard.isAddressAllowed(
+            "127.0.0.2",
+            port: Fixtures.previewLoopbackPort,
+            allowedLoopbackPorts: allowedPorts
+        ))
 
         #expect(PrivateIPRangeGuard.isAddressAllowed(Fixtures.publicIPv4, port: Fixtures.httpsPort))
         #expect(PrivateIPRangeGuard.isAddressAllowed(Fixtures.publicIPv6, port: Fixtures.httpsPort))
 
-        let resolvedPublic = try PrivateIPRangeGuard.resolveAndValidateHost(Fixtures.publicIPv4, port: Fixtures.httpsPort)
+        let resolvedPublic = try PrivateIPRangeGuard.resolveAndValidateHost(
+            Fixtures.publicIPv4,
+            port: Fixtures.httpsPort
+        )
         #expect(resolvedPublic == Fixtures.publicIPv4)
 
         #expect(throws: PrivateIPRangeGuardError.invalidPort(0)) {
@@ -116,8 +141,9 @@ struct NetworkAndShellInspectionTests {
 
     // MARK: - 3. SandboxEgressProxyService
 
-    @Test("SandboxEgressProxyService enforces 407 auth, 403 domain/SSRF policy, wildcard matching, and 200 CONNECT tunnel relay")
-    func egressProxyAuthPolicyAndConnectRelay() async throws {
+    @Test
+    func `SandboxEgressProxyService enforces 407 auth, 403 domain/SSRF policy, wildcard matching, and 200 CONNECT tunnel relay`(
+    ) async throws {
         let proxy = SandboxEgressProxyService(
             initialAllowedDomains: [Fixtures.wildcardPattern],
             domainAuthorizationHandler: { @Sendable domain, _ in
@@ -188,8 +214,8 @@ struct NetworkAndShellInspectionTests {
 
     // MARK: - 4. ShellCommandLexer & ShellCommandRiskAnalyzer
 
-    @Test("ShellCommandLexer tokenizes quotes, descriptor redirects, subshells, and flags unterminated constructs")
-    func shellCommandLexerDeterminism() {
+    @Test
+    func `ShellCommandLexer tokenizes quotes, descriptor redirects, subshells, and flags unterminated constructs`() {
         let valid = ShellCommandLexer.lex("echo \"a | b > c\" 2>&1 && cat file.txt | wc -l $(git status)")
         #expect(!valid.hasUnterminatedConstruct)
         #expect(valid.tokens.contains(.word("a | b > c")))
@@ -202,8 +228,8 @@ struct NetworkAndShellInspectionTests {
         #expect(unterminated.hasUnterminatedConstruct)
     }
 
-    @Test("ShellCommandRiskAnalyzer classifies safe reads, ambiguous mutations, and critical destructive/escape commands")
-    func shellCommandRiskAnalyzerClassification() {
+    @Test
+    func `ShellCommandRiskAnalyzer classifies safe reads, ambiguous mutations, and critical destructive/escape commands`() {
         let analyzer = ShellCommandRiskAnalyzer()
         let workspaceURL = URL(fileURLWithPath: Fixtures.workspacePath, isDirectory: true)
         let homeURL = URL(fileURLWithPath: Fixtures.homePath, isDirectory: true)
@@ -285,7 +311,7 @@ private enum LoopbackTCPHarness {
     }
 
     private static let ioQueue = DispatchQueue(label: "com.mcp-coop.tests.afkit-egress-proxy")
-    private static let maxReadBytes = 8_192
+    private static let maxReadBytes = 8192
 
     static func startSingleShotEchoServer() async throws -> EchoServerHandle {
         let params = NWParameters.tcp
@@ -296,9 +322,14 @@ private enum LoopbackTCPHarness {
             connection.receive(minimumIncompleteLength: 1, maximumLength: maxReadBytes) { data, _, _, _ in
                 let incoming = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
                 let reply = Data("ECHO:\(incoming)".utf8)
-                connection.send(content: reply, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
-                    connection.cancel()
-                })
+                connection.send(
+                    content: reply,
+                    contentContext: .finalMessage,
+                    isComplete: true,
+                    completion: .contentProcessed { _ in
+                        connection.cancel()
+                    }
+                )
             }
         }
         let assignedPort: UInt16 = try await withCheckedThrowingContinuation { continuation in
@@ -370,7 +401,11 @@ private enum LoopbackTCPHarness {
     private static func send(_ data: Data, on connection: NWConnection) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             connection.send(content: data, completion: .contentProcessed { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
             })
         }
     }
@@ -378,7 +413,11 @@ private enum LoopbackTCPHarness {
     private static func receiveOnce(on connection: NWConnection) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in
             connection.receive(minimumIncompleteLength: 1, maximumLength: maxReadBytes) { data, _, _, error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: data ?? Data()) }
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: data ?? Data())
+                }
             }
         }
     }

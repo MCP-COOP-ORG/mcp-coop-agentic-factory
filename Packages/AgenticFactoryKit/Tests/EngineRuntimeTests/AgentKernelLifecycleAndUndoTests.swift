@@ -28,9 +28,13 @@ struct AgentKernelLifecycleAndUndoTests {
         static let extraCode = "let extra = true\n"
     }
 
-    @Test("Bootstrap сессии, блокировка UserPromptSubmit-хуком и оффлайн-подтверждение с RuntimeDiagnosticCode")
-    func sessionBootstrapHookGateAndOfflineAcknowledgement() async throws {
-        let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    @Test
+    func `Bootstrap сессии, блокировка UserPromptSubmit-хуком и оффлайн-подтверждение с RuntimeDiagnosticCode`(
+    ) async throws {
+        let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString,
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
@@ -38,13 +42,25 @@ struct AgentKernelLifecycleAndUndoTests {
         let sessionsDir = rootURL.appendingPathComponent("sessions", isDirectory: true)
         let sessionStore = JSONLSessionEventStore(sessionsRootURL: sessionsDir)
         let kernel = AgentKernel(
-            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL.appendingPathComponent("scratch", isDirectory: true)),
-            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent("snapshots", isDirectory: true)),
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL.appendingPathComponent(
+                "scratch",
+                isDirectory: true
+            )),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent(
+                "snapshots",
+                isDirectory: true
+            )),
             hookDispatcher: hookDispatcher,
             sessionStore: sessionStore,
-            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent("projects", isDirectory: true)),
+            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent(
+                "projects",
+                isDirectory: true
+            )),
             artifactStore: SessionArtifactStore(sessionsRootURL: sessionsDir),
-            telemetryStore: JSONLTelemetryStore(sessionsRootURL: sessionsDir, telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true))
+            telemetryStore: JSONLTelemetryStore(
+                sessionsRootURL: sessionsDir,
+                telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true)
+            )
         )
 
         let authority = try await kernel.bootstrapSession()
@@ -63,22 +79,38 @@ struct AgentKernelLifecycleAndUndoTests {
         #expect(blocked.eventID == nil)
         #expect(blocked.decisions.contains { !$0.isAllowed })
 
-        // Проверка идемпотентного restoreOrBootstrapSession на новом экземпляре AgentKernel с реальным HookPipelineDispatcher.
+        // Проверка идемпотентного restoreOrBootstrapSession на новом экземпляре AgentKernel с реальным
+        // HookPipelineDispatcher.
         await kernel.shutdown(autoCleanEmptyScratch: false)
         let restartedKernel = AgentKernel(
-            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL.appendingPathComponent("scratch", isDirectory: true)),
-            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent("snapshots", isDirectory: true)),
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL.appendingPathComponent(
+                "scratch",
+                isDirectory: true
+            )),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent(
+                "snapshots",
+                isDirectory: true
+            )),
             sessionStore: sessionStore,
-            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent("projects", isDirectory: true)),
+            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent(
+                "projects",
+                isDirectory: true
+            )),
             artifactStore: SessionArtifactStore(sessionsRootURL: sessionsDir),
-            telemetryStore: JSONLTelemetryStore(sessionsRootURL: sessionsDir, telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true))
+            telemetryStore: JSONLTelemetryStore(
+                sessionsRootURL: sessionsDir,
+                telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true)
+            )
         )
-        let restoredAuthority = try await restartedKernel.restoreOrBootstrapSession(preferredSessionID: authority.sessionID)
+        let restoredAuthority = try await restartedKernel
+            .restoreOrBootstrapSession(preferredSessionID: authority.sessionID)
         #expect(restoredAuthority.sessionID == authority.sessionID)
 
         let storedEvents = try await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .mainAgent)
         let logMessages = storedEvents.compactMap { event -> String? in
-            if case let .logEmitted(record) = event.payload { return record.message }
+            if case let .logEmitted(record) = event.payload {
+                return record.message
+            }
             return nil
         }
         #expect(!logMessages.contains(RuntimeDiagnosticCode.sessionStartScratchVerified.defaultTechnicalMessage))
@@ -87,9 +119,13 @@ struct AgentKernelLifecycleAndUndoTests {
         #expect(hookDispatcher.dispatchedKinds.contains(.userPromptSubmit))
     }
 
-    @Test("executeOnlineTurn исполняет режимы .loop и .graph, стримит чанки, пишет телеметрию и детерминированно вызывает Stop-хуки")
-    func executeOnlineTurnLoopAndGraphWithDeterministicStopHooks() async throws {
-        let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    @Test
+    func `executeOnlineTurn исполняет режимы .loop и .graph, стримит чанки, пишет телеметрию и детерминированно вызывает Stop-хуки`(
+    ) async throws {
+        let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString,
+            isDirectory: true
+        )
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
@@ -101,11 +137,20 @@ struct AgentKernelLifecycleAndUndoTests {
             telemetryRootURL: rootURL.appendingPathComponent("telemetry", isDirectory: true)
         )
         let kernel = AgentKernel(
-            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL.appendingPathComponent("scratch", isDirectory: true)),
-            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent("snapshots", isDirectory: true)),
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: rootURL.appendingPathComponent(
+                "scratch",
+                isDirectory: true
+            )),
+            snapshotService: WorkspaceSnapshotService(worktreesRootURL: rootURL.appendingPathComponent(
+                "snapshots",
+                isDirectory: true
+            )),
             hookDispatcher: hookDispatcher,
             sessionStore: sessionStore,
-            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent("projects", isDirectory: true)),
+            projectConfigStore: ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent(
+                "projects",
+                isDirectory: true
+            )),
             artifactStore: SessionArtifactStore(sessionsRootURL: sessionsDir),
             telemetryStore: telemetryStore
         )
@@ -204,15 +249,19 @@ struct AgentKernelLifecycleAndUndoTests {
         #expect(maTelemetry.turns.count == 2)
     }
 
-    @Test("Чекпоинты файлов и rollbackToUserPrompt восстанавливают диск, усекают JSONL, телеметрию и каскадно события саб-агентов")
-    func fileCheckpointsAndRollbackToUserPrompt() async throws {
+    @Test
+    func `Чекпоинты файлов и rollbackToUserPrompt восстанавливают диск, усекают JSONL, телеметрию и каскадно события саб-агентов`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
         let authority = try await env.kernel.bootstrapSession()
         let trackedURL = authority.rootDirectoryURL.appendingPathComponent(Fixtures.trackedFile)
         let extraURL = authority.rootDirectoryURL.appendingPathComponent(Fixtures.newlyCreatedFile)
-        try FileManager.default.createDirectory(at: trackedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: trackedURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try Data(Fixtures.originalCode.utf8).write(to: trackedURL)
 
         // Ход 1 (останется в истории)
@@ -224,8 +273,14 @@ struct AgentKernelLifecycleAndUndoTests {
         let turn2 = try await env.kernel.submitUserPrompt(Fixtures.secondPrompt, emitOfflineAcknowledgementLog: false)
         let turn2ID = try #require(turn2.eventID)
 
-        try await env.kernel.captureFileCheckpointIfNeeded(forTurnUserEventID: turn2ID, relativePath: Fixtures.trackedFile)
-        try await env.kernel.captureFileCheckpointIfNeeded(forTurnUserEventID: turn2ID, relativePath: Fixtures.newlyCreatedFile)
+        try await env.kernel.captureFileCheckpointIfNeeded(
+            forTurnUserEventID: turn2ID,
+            relativePath: Fixtures.trackedFile
+        )
+        try await env.kernel.captureFileCheckpointIfNeeded(
+            forTurnUserEventID: turn2ID,
+            relativePath: Fixtures.newlyCreatedFile
+        )
         try Data(Fixtures.mutatedCode.utf8).write(to: trackedURL)
         try Data(Fixtures.extraCode.utf8).write(to: extraURL)
 
@@ -234,7 +289,10 @@ struct AgentKernelLifecycleAndUndoTests {
             roleSlug: "implementer",
             objective: "Subagent work during turn 2"
         )
-        _ = try await env.kernel.recordSubagentDelegationStart(request: delegation, formattedPrompt: delegation.objective)
+        _ = try await env.kernel.recordSubagentDelegationStart(
+            request: delegation,
+            formattedPrompt: delegation.objective
+        )
         try await env.kernel.recordTelemetryStep(AgentTelemetryStepRecord(
             projectID: nil,
             projectName: "Scratch",
@@ -286,8 +344,9 @@ struct AgentKernelLifecycleAndUndoTests {
         #expect(telemetryAfterUndo[.mainAgent]?.turns.isEmpty == true)
     }
 
-    @Test("Продвижение Scratch -> Project и переключение Direct Checkout <-> Isolated Snapshot эмитируют RuntimeDiagnosticCode")
-    func promoteScratchToProjectAndSwitchIsolationMode() async throws {
+    @Test
+    func `Продвижение Scratch -> Project и переключение Direct Checkout <-> Isolated Snapshot эмитируют RuntimeDiagnosticCode`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -317,11 +376,17 @@ struct AgentKernelLifecycleAndUndoTests {
             actorTag: .mainAgent
         )
         let logs = events.compactMap { event -> String? in
-            if case let .logEmitted(record) = event.payload { return record.message }
+            if case let .logEmitted(record) = event.payload {
+                return record.message
+            }
             return nil
         }
-        #expect(logs.contains(RuntimeDiagnosticCode.worktreeIsolationActivated(path: isolatedAuthority.rootDirectoryPath).defaultTechnicalMessage))
-        #expect(logs.contains(RuntimeDiagnosticCode.directCheckoutRestored(path: directAuthority.rootDirectoryPath).defaultTechnicalMessage))
+        #expect(logs
+            .contains(RuntimeDiagnosticCode.worktreeIsolationActivated(path: isolatedAuthority.rootDirectoryPath)
+                .defaultTechnicalMessage))
+        #expect(logs
+            .contains(RuntimeDiagnosticCode.directCheckoutRestored(path: directAuthority.rootDirectoryPath)
+                .defaultTechnicalMessage))
     }
 }
 
@@ -351,7 +416,12 @@ private final class ScriptedHookDispatcher: AgentHookDispatching, Sendable {
             return nil
         }
         if let blockReason {
-            return [AgentHookDecision(hookID: "test-blocker", eventKind: payload.eventKind, verdict: .block, reason: blockReason)]
+            return [AgentHookDecision(
+                hookID: "test-blocker",
+                eventKind: payload.eventKind,
+                verdict: .block,
+                reason: blockReason
+            )]
         }
         return [AgentHookDecision(hookID: "test-allow", eventKind: payload.eventKind, verdict: .allow)]
     }

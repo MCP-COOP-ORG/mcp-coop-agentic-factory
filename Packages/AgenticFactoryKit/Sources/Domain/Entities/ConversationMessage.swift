@@ -160,17 +160,34 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         self.timestamp = try container.decode(Date.self, forKey: .timestamp)
         self.attachments = try container.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
         self.mentions = try container.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
-        self.externalHookSteps = try container.decodeIfPresent([ConversationAgentStepItem].self, forKey: .externalHookSteps) ?? []
-        self.executionSteps = try container.decodeIfPresent([ConversationAgentStepItem].self, forKey: .executionSteps) ?? []
-        self.totalWorkedDurationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .totalWorkedDurationMilliseconds)
+        self.externalHookSteps = try container.decodeIfPresent(
+            [ConversationAgentStepItem].self,
+            forKey: .externalHookSteps
+        ) ?? []
+        self.executionSteps = try container
+            .decodeIfPresent([ConversationAgentStepItem].self, forKey: .executionSteps) ?? []
+        self.totalWorkedDurationMilliseconds = try container.decodeIfPresent(
+            Int.self,
+            forKey: .totalWorkedDurationMilliseconds
+        )
         self.hasFileChangesInTurn = try container.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false
         self.invokedSlashCommandSlug = try container.decodeIfPresent(String.self, forKey: .invokedSlashCommandSlug)
-        self.grillQuestionPayload = try container.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestionPayload)
-        self.hasActionablePlanArtifact = try container.decodeIfPresent(Bool.self, forKey: .hasActionablePlanArtifact) ?? false
-        self.compactionSummary = try container.decodeIfPresent(ContextCompactionSummaryMetadata.self, forKey: .compactionSummary)
+        self.grillQuestionPayload = try container.decodeIfPresent(
+            InteractiveGrillQuestionPayload.self,
+            forKey: .grillQuestionPayload
+        )
+        self.hasActionablePlanArtifact = try container
+            .decodeIfPresent(Bool.self, forKey: .hasActionablePlanArtifact) ?? false
+        self.compactionSummary = try container.decodeIfPresent(
+            ContextCompactionSummaryMetadata.self,
+            forKey: .compactionSummary
+        )
         self.actorTag = try container.decodeIfPresent(AgentActorTag.self, forKey: .actorTag) ?? .mainAgent
         self.actorRoleTitle = try container.decodeIfPresent(String.self, forKey: .actorRoleTitle)
-        self.interactiveOutcome = try container.decodeIfPresent(ConversationInteractiveOutcome.self, forKey: .interactiveOutcome)
+        self.interactiveOutcome = try container.decodeIfPresent(
+            ConversationInteractiveOutcome.self,
+            forKey: .interactiveOutcome
+        )
         self.taskRating = try container.decodeIfPresent(AgentTurnTaskRating.self, forKey: .taskRating)
     }
 
@@ -220,7 +237,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
             return true
         }
         let newlineCount = text.reduce(into: 0) { count, char in
-            if char == "\n" { count += 1 }
+            if char == "\n" {
+                count += 1
+            }
         }
         return newlineCount >= Self.longPromptMaxNewlines
     }

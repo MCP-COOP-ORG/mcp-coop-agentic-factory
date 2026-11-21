@@ -3,9 +3,9 @@
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit, обращение к AppStrings и изоляция @MainActor.
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
 /// Потокобезопасное хранилище настроек профиля приложения поверх `UserDefaults` и `MutexBox`.
 package final class AppProfileStore: AppProfileStoring {
@@ -26,8 +26,8 @@ package final class AppProfileStore: AppProfileStoring {
         case externalIDE = "app.profile.externalIDE"
     }
 
-    // Доказательство безопасности: системный класс Foundation.UserDefaults потокобезопасен на уровне ОС,
-    // а все составные операции чтения-модификации-записи дополнительно сериализуются через `lock` (MutexBox).
+    /// Доказательство безопасности: системный класс Foundation.UserDefaults потокобезопасен на уровне ОС,
+    /// а все составные операции чтения-модификации-записи дополнительно сериализуются через `lock` (MutexBox).
     private struct SendableDefaultsHandle: @unchecked Sendable {
         let defaults: UserDefaults
     }

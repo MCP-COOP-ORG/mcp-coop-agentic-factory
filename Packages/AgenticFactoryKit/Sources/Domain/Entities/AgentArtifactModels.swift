@@ -11,7 +11,9 @@ package enum PromptContextAttachmentMode: String, CaseIterable, Identifiable, Se
     case images
     case connectors
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Синтаксические правила и токены классификации файлов-артефактов по категориям.
@@ -77,7 +79,9 @@ package enum AgentArtifactKind: String, CaseIterable, Identifiable, Sendable, Eq
     case image
     case attachment
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 
     /// Детерминированно определяет категорию артефакта по имени файла и расширению.
     package static func classifyFileName(
@@ -94,11 +98,11 @@ package enum AgentArtifactKind: String, CaseIterable, Identifiable, Sendable, Eq
 
         if !forUserAttachment, AgentArtifactClassificationTokens.markdownExtensions.contains(ext) {
             if AgentArtifactClassificationTokens.canonicalWalkthroughFileNames.contains(normalized) ||
-               AgentArtifactClassificationTokens.walkthroughStemKeywords.contains(where: { stem.contains($0) }) {
+                AgentArtifactClassificationTokens.walkthroughStemKeywords.contains(where: { stem.contains($0) }) {
                 return .walkthrough
             }
             if AgentArtifactClassificationTokens.canonicalPlanFileNames.contains(normalized) ||
-               AgentArtifactClassificationTokens.planStemKeywords.contains(where: { stem.contains($0) }) {
+                AgentArtifactClassificationTokens.planStemKeywords.contains(where: { stem.contains($0) }) {
                 return .plan
             }
         }
@@ -118,7 +122,9 @@ package struct AgentArtifactItem: InspectorRuntimeSyncableItem, Sendable, Equata
     package let byteCount: Int
     package let sha256Hex: String?
 
-    package var criterion: AgentArtifactKind { kind }
+    package var criterion: AgentArtifactKind {
+        kind
+    }
 
     package var runtimeIdentityKey: String {
         Self.runtimeIdentityKey(kind: kind, fileName: fileName)
@@ -186,11 +192,16 @@ package struct AgentArtifactItem: InspectorRuntimeSyncableItem, Sendable, Equata
 
 /// Группа файлов-артефактов, объединённых общей категорией сортировки.
 package struct AgentArtifactCategoryGroup: InspectorCriterionAssociable, Sendable, Equatable, Hashable, Codable {
-    package var id: AgentArtifactKind { kind }
+    package var id: AgentArtifactKind {
+        kind
+    }
+
     package let kind: AgentArtifactKind
     package let items: [AgentArtifactItem]
 
-    package var criterion: AgentArtifactKind { kind }
+    package var criterion: AgentArtifactKind {
+        kind
+    }
 
     package init(
         kind: AgentArtifactKind,

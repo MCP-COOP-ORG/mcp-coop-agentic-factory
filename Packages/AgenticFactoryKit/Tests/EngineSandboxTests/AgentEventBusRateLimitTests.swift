@@ -10,8 +10,8 @@ import Testing
 
 @Suite("AgentEventBus Model Rate-Limit Stream")
 struct AgentEventBusRateLimitTests {
-    @Test("Delivers ephemeral rate-limit snapshots to multiple subscribers and cleans up on cancellation")
-    func multiSubscriberDeliveryAndCancellation() async throws {
+    @Test
+    func `Delivers ephemeral rate-limit snapshots to multiple subscribers and cleans up on cancellation`() async {
         let bus = AgentEventBus()
         let streamA = bus.subscribeModelRateLimits()
         let streamB = bus.subscribeModelRateLimits()

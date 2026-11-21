@@ -3,11 +3,12 @@
 // BOUNDARIES: Запрещены зависимости от UI, @MainActor, @Observable и сетевых клиентов LLM.
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
-import CommonFoundation
 package import Domain
 package import Foundation
+import CommonFoundation
 
-/// Потокобезопасный сервис отслеживания активной памяти и состояния жизненного цикла резидентных саб-агентов по ключу `(sessionID, actorTag)`.
+/// Потокобезопасный сервис отслеживания активной памяти и состояния жизненного цикла резидентных саб-агентов по ключу
+/// `(sessionID, actorTag)`.
 package final class SubagentWorkingContextTracker: Sendable {
     struct SessionAgentKey: Hashable, Sendable {
         let sessionID: UUID
@@ -170,7 +171,8 @@ package final class SubagentWorkingContextTracker: Sendable {
         }
     }
 
-    /// Регистрирует пробуждение саб-агента (`sleeping | standby | stopped -> working`), обновляя бриф и рекомендованные узлы `.context/`.
+    /// Регистрирует пробуждение саб-агента (`sleeping | standby | stopped -> working`), обновляя бриф и рекомендованные
+    /// узлы `.context/`.
     @discardableResult
     package func recordDelegationStarted(
         sessionID: UUID,
@@ -179,7 +181,8 @@ package final class SubagentWorkingContextTracker: Sendable {
         estimatedInitialTokens: Int = 0
     ) -> SubagentWorkingContextSnapshot {
         let key = SessionAgentKey(sessionID: sessionID, actorTag: request.targetAgent)
-        let effectiveNodes = resolvedRecommendedNodeIDs.isEmpty ? request.targetContextNodeIDs : resolvedRecommendedNodeIDs
+        let effectiveNodes = resolvedRecommendedNodeIDs.isEmpty ? request
+            .targetContextNodeIDs : resolvedRecommendedNodeIDs
         return storage.withLock { map in
             var entry = map[key] ?? MutableAgentContextState()
             if request.resetContext {
@@ -196,7 +199,8 @@ package final class SubagentWorkingContextTracker: Sendable {
         }
     }
 
-    /// Обновляет рабочий контекст саб-агента по результату выполненного инструмента (`query_context`, `read_file`, `write_file`, `edit_file`).
+    /// Обновляет рабочий контекст саб-агента по результату выполненного инструмента (`query_context`, `read_file`,
+    /// `write_file`, `edit_file`).
     @discardableResult
     package func recordToolCallCompleted(
         sessionID: UUID,
@@ -221,7 +225,8 @@ package final class SubagentWorkingContextTracker: Sendable {
 
             switch toolKind {
             case .queryContext:
-                if let rawNodeID = (args[AgentToolTokens.nodeIDParam] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                if let rawNodeID = (args[AgentToolTokens.nodeIDParam] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
                    !rawNodeID.isEmpty {
                     let canonicalID = contextGraph.resolveNode(matching: rawNodeID)?.id ?? rawNodeID
                     entry.appendUniqueQueried([canonicalID])

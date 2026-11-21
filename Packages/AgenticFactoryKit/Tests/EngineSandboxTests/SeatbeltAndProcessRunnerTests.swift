@@ -21,14 +21,15 @@ struct SeatbeltAndProcessRunnerTests {
         static let pbpastePath = "/usr/bin/pbpaste"
         static let missingBinaryPath = "/nonexistent/mcp-coop-missing-binary"
         static let loopbackHost = "127.0.0.1"
-        static let testProxyPort: UInt16 = 59_123
+        static let testProxyPort: UInt16 = 59123
         static let testProxyToken = "proxy-secret-token"
     }
 
     // MARK: - CleanEnvironmentBuilder
 
-    @Test("CleanEnvironmentBuilder strips host secrets, blocks DYLD/PATH overrides, and injects proxy & placeholders")
-    func cleanEnvironmentStripsSecretsAndInjectsProxy() throws {
+    @Test
+    func `CleanEnvironmentBuilder strips host secrets, blocks DYLD/PATH overrides, and injects proxy & placeholders`(
+    ) throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -106,8 +107,9 @@ struct SeatbeltAndProcessRunnerTests {
 
     // MARK: - SeatbeltProfileBuilder
 
-    @Test("SeatbeltProfileBuilder enforces deny-default, role permissions, credential blocks, and proxy port rule")
-    func seatbeltProfileBuilderGeneratesLeastPrivilegeRules() throws {
+    @Test
+    func `SeatbeltProfileBuilder enforces deny-default, role permissions, credential blocks, and proxy port rule`(
+    ) throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -164,8 +166,8 @@ struct SeatbeltAndProcessRunnerTests {
 
     // MARK: - SandboxTierRouter
 
-    @Test("SandboxTierRouter keeps native Apple SDK & Git in Seatbelt and routes untrusted scripts & dry-run plans")
-    func sandboxTierRouterSelectsTiersAndShadowPlans() {
+    @Test
+    func `SandboxTierRouter keeps native Apple SDK & Git in Seatbelt and routes untrusted scripts & dry-run plans`() {
         let router = SandboxTierRouter()
         let workspaceURL = URL(fileURLWithPath: "/tmp/router-workspace", isDirectory: true)
 
@@ -176,7 +178,9 @@ struct SeatbeltAndProcessRunnerTests {
             router.selectTier(for: "/usr/bin/git status", policy: .autoHybrid, isMicroVMReady: true) == .seatbeltProcess
         )
         #expect(
-            router.selectTier(for: "python3 -c 'print(1)'", policy: .autoHybrid, isMicroVMReady: true) == .microVMContainer
+            router
+                .selectTier(for: "python3 -c 'print(1)'", policy: .autoHybrid, isMicroVMReady: true) ==
+                .microVMContainer
         )
         #expect(
             router.selectTier(
@@ -186,7 +190,9 @@ struct SeatbeltAndProcessRunnerTests {
             ) == .microVMContainer
         )
         #expect(
-            router.selectTier(for: "./scripts/bootstrap.sh", policy: .autoHybrid, isMicroVMReady: true) == .microVMContainer
+            router
+                .selectTier(for: "./scripts/bootstrap.sh", policy: .autoHybrid, isMicroVMReady: true) ==
+                .microVMContainer
         )
         #expect(
             router.selectTier(for: "node index.js", policy: .seatbeltOnly, isMicroVMReady: true) == .seatbeltProcess
@@ -207,8 +213,9 @@ struct SeatbeltAndProcessRunnerTests {
 
     // MARK: - Kernel-Level SandboxProcessRunner & Streaming Channel
 
-    @Test("SandboxProcessRunner enforces Clean ENV, timeouts, ProtectedPathPolicy write locks, and Mach IPC blocks")
-    func sandboxProcessRunnerEnforcesKernelInvariants() async throws {
+    @Test
+    func `SandboxProcessRunner enforces Clean ENV, timeouts, ProtectedPathPolicy write locks, and Mach IPC blocks`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -217,7 +224,10 @@ struct SeatbeltAndProcessRunnerTests {
         try initGitRepo(at: workspaceURL)
 
         let authority = makeProjectAuthority(rootURL: workspaceURL, readOnly: false)
-        let emptyStore = MicroVMImageStore(vmDirectoryURL: rootURL.appendingPathComponent("empty-vm", isDirectory: true))
+        let emptyStore = MicroVMImageStore(vmDirectoryURL: rootURL.appendingPathComponent(
+            "empty-vm",
+            isDirectory: true
+        ))
         let runner = SandboxProcessRunner(
             environmentBuilder: CleanEnvironmentBuilder(
                 userHomeDirectoryURL: rootURL.appendingPathComponent("empty-host-home", isDirectory: true)
@@ -235,7 +245,7 @@ struct SeatbeltAndProcessRunnerTests {
             workingDirectoryURL: workspaceURL,
             additionalEnvironment: ["GITHUB_TOKEN": "should-not-leak"],
             stdinPayload: Data("hello".utf8),
-            timeoutMilliseconds: 5_000,
+            timeoutMilliseconds: 5000,
             tier: .seatbeltProcess
         )
         let echoResult = try await runner.execute(command: echoSpec, authority: authority)
@@ -274,7 +284,10 @@ struct SeatbeltAndProcessRunnerTests {
         }
         await #expect(throws: SandboxExecutionError.executableNotFound(path: Fixtures.missingBinaryPath)) {
             _ = try await runner.execute(
-                command: SandboxCommandSpec(executablePath: Fixtures.missingBinaryPath, workingDirectoryURL: workspaceURL),
+                command: SandboxCommandSpec(
+                    executablePath: Fixtures.missingBinaryPath,
+                    workingDirectoryURL: workspaceURL
+                ),
                 authority: authority
             )
         }
@@ -332,8 +345,9 @@ struct SeatbeltAndProcessRunnerTests {
         }
     }
 
-    @Test("SandboxStreamingProcessChannel streams stdio descriptors, buffers stderr lines, and terminates cleanly")
-    func streamingProcessChannelStreamsAndTerminates() async throws {
+    @Test
+    func `SandboxStreamingProcessChannel streams stdio descriptors, buffers stderr lines, and terminates cleanly`(
+    ) async throws {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
@@ -359,7 +373,7 @@ struct SeatbeltAndProcessRunnerTests {
         let echoed = String(decoding: readBuffer.prefix(bytesRead), as: UTF8.self)
         #expect(echoed == "{\"jsonrpc\":\"2.0\",\"id\":1}\n")
 
-        for _ in 0..<20 where channel.recentStderrLines().count < 2 {
+        for _ in 0 ..< 20 where channel.recentStderrLines().count < 2 {
             try await Task.sleep(for: .milliseconds(25))
         }
         #expect(channel.recentStderrLines().contains("boot-err-1"))

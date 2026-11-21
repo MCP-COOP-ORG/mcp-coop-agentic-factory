@@ -39,7 +39,8 @@ package struct DSIconView: View {
     }
 }
 
-/// Векторная иконка Git-ветки (вертикальный ствол с тремя полыми кружками-узлами и изогнутым ответвлением вправо-вверх).
+/// Векторная иконка Git-ветки (вертикальный ствол с тремя полыми кружками-узлами и изогнутым ответвлением
+/// вправо-вверх).
 package struct DSGitBranchIcon: View {
     private enum GeometryTokens {
         static let nodeRadiusRatio: CGFloat = 0.128
@@ -90,7 +91,10 @@ package struct DSGitBranchIcon: View {
             lines.addCurve(
                 to: CGPoint(x: topRight.x, y: topRight.y + radius),
                 control1: CGPoint(x: topLeft.x, y: branchStart.y - side * GeometryTokens.curveControlYOffsetRatio),
-                control2: CGPoint(x: topRight.x, y: topRight.y + radius + side * GeometryTokens.curveControlYOffsetRatio)
+                control2: CGPoint(
+                    x: topRight.x,
+                    y: topRight.y + radius + side * GeometryTokens.curveControlYOffsetRatio
+                )
             )
 
             let strokeStyle = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)

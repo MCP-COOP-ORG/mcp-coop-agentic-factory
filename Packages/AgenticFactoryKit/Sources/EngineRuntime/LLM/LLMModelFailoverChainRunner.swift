@@ -6,7 +6,8 @@
 package import Domain
 import Foundation
 
-/// Атомарный отчёт телеметрии одного завершённого обращения к LLM (общий контракт между `DecisionsChainExecutor` и `CognitiveNodeChainExecutor`).
+/// Атомарный отчёт телеметрии одного завершённого обращения к LLM (общий контракт между `DecisionsChainExecutor` и
+/// `CognitiveNodeChainExecutor`).
 package struct CognitiveStepTelemetryReport: Sendable, Equatable {
     package let actorTag: AgentActorTag
     package let moduleKind: AgentModelModuleKind
@@ -151,10 +152,11 @@ package enum LLMChainExecutionOutcome<Value: Sendable>: Sendable {
     )
 }
 
-/// Переиспользуемый `Sendable`-движок исполнения запроса по цепочке моделей с умной ротацией квот, межзапросным пейсингом, ступенчатым 429-кулдауном и фолбэком.
+/// Переиспользуемый `Sendable`-движок исполнения запроса по цепочке моделей с умной ротацией квот, межзапросным
+/// пейсингом, ступенчатым 429-кулдауном и фолбэком.
 package struct LLMModelFailoverChainRunner: Sendable {
     private enum Tokens {
-        static let millisecondsPerSecond: Int64 = 1_000
+        static let millisecondsPerSecond: Int64 = 1000
         static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
         static let minDisplayedWaitSeconds = 1
         static let defaultCancelledMessage = "LLM request was cancelled."
@@ -174,7 +176,8 @@ package struct LLMModelFailoverChainRunner: Sendable {
         self.sleepProvider = sleepProvider
     }
 
-    /// Выполняет операцию по приоритезированной цепочке `chain` с эмиссией типизированных логов `RuntimeDiagnosticCode`.
+    /// Выполняет операцию по приоритезированной цепочке `chain` с эмиссией типизированных логов
+    /// `RuntimeDiagnosticCode`.
     package func execute<Value: Sendable>(
         actorTag: AgentActorTag,
         chain: [LLMModelDescriptor],
@@ -289,7 +292,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
                     let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
                     let isCancelled = Task.isCancelled || Self.isCancellationError(error)
                     let reason = Self.describeError(error)
-                    let isRateLimitError: Bool = if case .rateLimitedOrQuotaExhausted = error as? LLMRuntimeError {
+                    let isRateLimitError = if case .rateLimitedOrQuotaExhausted = error as? LLMRuntimeError {
                         true
                     } else {
                         false

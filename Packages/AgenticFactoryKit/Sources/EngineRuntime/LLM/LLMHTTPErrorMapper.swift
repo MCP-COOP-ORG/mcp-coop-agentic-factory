@@ -69,12 +69,12 @@ package enum LLMHTTPErrorMapper: Sendable {
     }
 
     private enum HTTPStatus {
-        static let successRange = 200...299
+        static let successRange = 200 ... 299
         static let unauthorized = 401
         static let paymentRequired = 402
         static let forbidden = 403
         static let tooManyRequests = 429
-        static let serverErrorRange = 500...599
+        static let serverErrorRange = 500 ... 599
     }
 
     private enum Formatting {
@@ -175,17 +175,20 @@ package enum LLMHTTPErrorMapper: Sendable {
     ) -> LLMRuntimeError {
         switch statusCode {
         case HTTPStatus.unauthorized, HTTPStatus.forbidden:
-            return .authenticationFailed(modelTitle: modelTitle, message: message)
+            .authenticationFailed(modelTitle: modelTitle, message: message)
         case HTTPStatus.paymentRequired, HTTPStatus.tooManyRequests:
-            return .rateLimitedOrQuotaExhausted(statusCode: statusCode, message: message)
+            .rateLimitedOrQuotaExhausted(statusCode: statusCode, message: message)
         case HTTPStatus.serverErrorRange:
-            return .serverError(statusCode: statusCode, message: message)
+            .serverError(statusCode: statusCode, message: message)
         default:
-            return .networkFailure(message: "\(Formatting.genericHTTPPrefix)\(statusCode)\(Formatting.genericHTTPSeparator)\(message)")
+            .networkFailure(
+                message: "\(Formatting.genericHTTPPrefix)\(statusCode)\(Formatting.genericHTTPSeparator)\(message)"
+            )
         }
     }
 
-    /// Извлекает структурированное описание ошибки (`error.message`, `error.detail`, `error.code` или массив ошибок Google API).
+    /// Извлекает структурированное описание ошибки (`error.message`, `error.detail`, `error.code` или массив ошибок
+    /// Google API).
     package static func extractErrorMessage(from body: String) -> String? {
         guard let data = body.data(using: .utf8),
               let jsonObject = try? JSONSerialization.jsonObject(with: data) else {
@@ -211,8 +214,8 @@ package enum LLMHTTPErrorMapper: Sendable {
     package static func extractRetryAfterSeconds(from httpResponse: HTTPURLResponse) -> Int? {
         guard let rawValue = httpResponse.value(forHTTPHeaderField: LLMHTTPWireTokens.retryAfterHeader)?
             .trimmingCharacters(in: .whitespacesAndNewlines),
-              let seconds = Int(rawValue),
-              seconds > 0 else {
+            let seconds = Int(rawValue),
+            seconds > 0 else {
             return nil
         }
         return seconds
@@ -230,7 +233,10 @@ package enum LLMHTTPErrorMapper: Sendable {
         )
         let requestsRemaining = firstIntHeader(
             in: httpResponse,
-            fields: [LLMRateLimitHeaderTokens.xRateLimitRequestsRemaining, LLMRateLimitHeaderTokens.anthropicRequestsRemaining]
+            fields: [
+                LLMRateLimitHeaderTokens.xRateLimitRequestsRemaining,
+                LLMRateLimitHeaderTokens.anthropicRequestsRemaining
+            ]
         )
         let requestsResetAt = firstResetDateHeader(
             in: httpResponse,
@@ -243,7 +249,10 @@ package enum LLMHTTPErrorMapper: Sendable {
         )
         let tokensRemaining = firstIntHeader(
             in: httpResponse,
-            fields: [LLMRateLimitHeaderTokens.xRateLimitTokensRemaining, LLMRateLimitHeaderTokens.anthropicTokensRemaining]
+            fields: [
+                LLMRateLimitHeaderTokens.xRateLimitTokensRemaining,
+                LLMRateLimitHeaderTokens.anthropicTokensRemaining
+            ]
         )
         let tokensResetAt = firstResetDateHeader(
             in: httpResponse,

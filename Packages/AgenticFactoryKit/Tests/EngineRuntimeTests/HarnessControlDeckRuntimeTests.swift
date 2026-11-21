@@ -11,9 +11,10 @@ import Testing
 
 @Suite("Harness Control Deck Runtime & Persistence")
 struct HarnessControlDeckRuntimeTests {
-    @Test("AgentCatalogStore saves and reads hasCustomHarnessDefaults per agent")
-    func agentCatalogStoreRoleDefaultsPersistence() throws {
-        let tempHome = FileManager.default.temporaryDirectory.appendingPathComponent("harness-store-\(UUID().uuidString)")
+    @Test
+    func `AgentCatalogStore saves and reads hasCustomHarnessDefaults per agent`() throws {
+        let tempHome = FileManager.default.temporaryDirectory
+            .appendingPathComponent("harness-store-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tempHome) }
 
         let store = AgentCatalogStore(homeDirectoryURL: tempHome)
@@ -28,12 +29,20 @@ struct HarnessControlDeckRuntimeTests {
         #expect(reloaded[sa1] == ["local:rule:a"])
     }
 
-    @Test("RuntimeTurnOrchestrator resolves per-agent disabledHarnessIDs independently of MA")
-    func runtimePerAgentDisabledResolution() {
+    @Test
+    func `RuntimeTurnOrchestrator resolves per-agent disabledHarnessIDs independently of MA`() {
         let sa1 = AgentActorTag.subAgent(index: 1)
         let catalog = AgentCatalogConfiguration(agents: [
             AgentManifestDescriptor(id: "ma", actorTag: .mainAgent, name: "MA", description: "", systemPrompt: ""),
-            AgentManifestDescriptor(id: "sa-1", actorTag: sa1, name: "SA1", description: "", systemPrompt: "", disabledHarnessIDs: [], hasCustomHarnessDefaults: false)
+            AgentManifestDescriptor(
+                id: "sa-1",
+                actorTag: sa1,
+                name: "SA1",
+                description: "",
+                systemPrompt: "",
+                disabledHarnessIDs: [],
+                hasCustomHarnessDefaults: false
+            )
         ])
         let harness = HarnessCatalogSnapshot(items: [
             HarnessEntityDescriptor(

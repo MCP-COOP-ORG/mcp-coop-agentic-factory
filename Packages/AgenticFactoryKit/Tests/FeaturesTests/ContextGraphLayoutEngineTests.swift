@@ -73,16 +73,18 @@ struct ContextGraphLayoutEngineTests {
     }
 
     private static func waitUntilSettled(_ engine: ContextGraphLayoutEngine) async {
-        for _ in 0..<250 {
-            if engine.isSettled { return }
+        for _ in 0 ..< 250 {
+            if engine.isSettled {
+                return
+            }
             try? await Task.sleep(for: .milliseconds(20))
         }
     }
 
     // MARK: - Тесты
 
-    @Test("Симуляция инициализирует позиции, вычисляет boundingRect и засыпает (0% CPU)")
-    func settlesAndComputesBoundingRect() async {
+    @Test
+    func `Симуляция инициализирует позиции, вычисляет boundingRect и засыпает (0% CPU)`() async {
         let engine = ContextGraphLayoutEngine()
         defer { engine.stop() }
 
@@ -115,8 +117,8 @@ struct ContextGraphLayoutEngineTests {
         #expect(engine.isSettled)
     }
 
-    @Test("Pin/Unpin фиксирует позицию узла во время симуляции и очищается при удалении узла")
-    func pinFixationAndPruning() async {
+    @Test
+    func `Pin/Unpin фиксирует позицию узла во время симуляции и очищается при удалении узла`() async {
         let engine = ContextGraphLayoutEngine()
         defer { engine.stop() }
 
@@ -158,12 +160,12 @@ struct ContextGraphLayoutEngineTests {
         #expect(!engine.isPinned("n0"))
     }
 
-    @Test("CollideForce разводит узлы без наложения кружков и реагирует на смену состава рёбер")
-    func collideSeparationAndEdgeTopologyChange() async {
+    @Test
+    func `CollideForce разводит узлы без наложения кружков и реагирует на смену состава рёбер`() async {
         let engine = ContextGraphLayoutEngine()
         defer { engine.stop() }
 
-        let nodes = (0..<6).map { index in
+        let nodes = (0 ..< 6).map { index in
             Self.makeProjectedNode(id: "m-\(index)", treeDepth: 1, normalizedRadius: 0.8)
         }
         let sceneA = ContextGraphProjectedScene(
@@ -180,8 +182,8 @@ struct ContextGraphLayoutEngineTests {
         await Self.waitUntilSettled(engine)
 
         let minExpectedDistance = ContextGraphCanvasRenderer.nodeRadius(for: nodes[0]) * 2
-        for i in 0..<nodes.count {
-            for j in (i + 1)..<nodes.count {
+        for i in 0 ..< nodes.count {
+            for j in (i + 1) ..< nodes.count {
                 guard let p1 = engine.positions[nodes[i].id],
                       let p2 = engine.positions[nodes[j].id] else { continue }
                 let distance = hypot(p2.x - p1.x, p2.y - p1.y)
@@ -203,12 +205,12 @@ struct ContextGraphLayoutEngineTests {
         #expect(!engine.isSettled)
     }
 
-    @Test("Barnes-Hut путь корректно работает на графе > 150 узлов без NaN-координат")
-    func barnesHutLargeGraphProducesFiniteCoordinates() async {
+    @Test
+    func `Barnes-Hut путь корректно работает на графе > 150 узлов без NaN-координат`() async {
         let engine = ContextGraphLayoutEngine()
         defer { engine.stop() }
 
-        let nodes = (0..<170).map { index in
+        let nodes = (0 ..< 170).map { index in
             Self.makeProjectedNode(
                 id: "node-\(index)",
                 kind: index == 0 ? .index : .module,
@@ -216,14 +218,14 @@ struct ContextGraphLayoutEngineTests {
                 normalizedRadius: 0.3
             )
         }
-        let edges = (1..<170).map { index in
+        let edges = (1 ..< 170).map { index in
             Self.makeEdge(sourceID: "node-\(index / 4)", targetID: "node-\(index)")
         }
         let scene = ContextGraphProjectedScene(
             visibleNodes: nodes,
             visibleEdges: edges,
-            turnZeroTokenBudget: 17_000,
-            totalTokenBudget: 17_000,
+            turnZeroTokenBudget: 17000,
+            totalTokenBudget: 17000,
             untrackedFileCount: 0,
             totalIssueCount: 0,
             shouldFadeLabelsByDefault: true

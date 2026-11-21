@@ -3,13 +3,13 @@
 // BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и прямое хранение состояния вне сервисов.
 // CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
+package import PresentationState
 import DesignSystem
 import Domain
 import EngineRuntime
 import EngineSandbox
 import Foundation
 import PlatformServices
-package import PresentationState
 
 /// Слабая ссылка на `WorkbenchStateContainer`, устраняющая циклическую зависимость при сборке портов.
 package final class WorkbenchCoordinatorBox {
@@ -232,14 +232,13 @@ package enum LiveProjectsAndSettingsPorts {
                 guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
                     throw LiveCompositionError.projectNotFound(projectID)
                 }
-                let promoted: AgentSessionManifest?
-                if services.activeKernelSessionID == sessionID {
-                    promoted = try await services.kernel.promoteSessionToProject(
+                let promoted: AgentSessionManifest? = if services.activeKernelSessionID == sessionID {
+                    try await services.kernel.promoteSessionToProject(
                         sessionID: sessionID,
                         targetProject: project
                     )
                 } else {
-                    promoted = try await services.catalogService.promoteStoredSessionToProject(
+                    try await services.catalogService.promoteStoredSessionToProject(
                         sessionID: sessionID,
                         targetProject: project
                     )
@@ -287,7 +286,7 @@ package enum LiveProjectsAndSettingsPorts {
         projectID: UUID
     ) async -> [UUID] {
         let project = try? projectConfigStore.loadProjectConfig(id: projectID)
-        let allManifests = (try? await sessionEventStore.loadAllManifests()) ?? []
+        let allManifests = await (try? sessionEventStore.loadAllManifests()) ?? []
         return allManifests
             .filter { $0.belongsToProject(id: projectID, rootDirectoryPath: project?.rootDirectoryPath) }
             .map(\.sessionID)
@@ -321,14 +320,13 @@ package enum LiveProjectsAndSettingsPorts {
         sessionID: UUID,
         mutate: @escaping @Sendable (inout AgentSessionManifest) -> Void
     ) async throws -> AgentSessionManifest {
-        let updated: AgentSessionManifest?
-        if services.activeKernelSessionID == sessionID {
-            updated = try await services.kernel.updateSessionManifest(
+        let updated: AgentSessionManifest? = if services.activeKernelSessionID == sessionID {
+            try await services.kernel.updateSessionManifest(
                 sessionID: sessionID,
                 mutate: mutate
             )
         } else {
-            updated = try await services.catalogService.updateSessionManifest(
+            try await services.catalogService.updateSessionManifest(
                 sessionID: sessionID,
                 mutate: mutate
             )

@@ -12,8 +12,8 @@ package enum AgentDiffLineStatKind: String, Sendable, Equatable, Hashable, Codab
 
     package var prefix: String {
         switch self {
-        case .added: return AgentChangeSyntaxTokens.addedLinesPrefix
-        case .deleted: return AgentChangeSyntaxTokens.deletedLinesPrefix
+        case .added: AgentChangeSyntaxTokens.addedLinesPrefix
+        case .deleted: AgentChangeSyntaxTokens.deletedLinesPrefix
         }
     }
 }
@@ -64,7 +64,7 @@ package struct AgentDiffLineStat: AgentDiffLineMetricsItem, Sendable, Equatable,
         let clampedDeleted = max(0, deletedLines)
         self.addedLines = clampedAdded
         self.deletedLines = clampedDeleted
-        if clampedDeleted > 0 && clampedAdded == 0 {
+        if clampedDeleted > 0, clampedAdded == 0 {
             self.kind = .deleted
             self.count = clampedDeleted
         } else {

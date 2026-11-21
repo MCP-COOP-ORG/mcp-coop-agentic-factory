@@ -63,8 +63,8 @@ struct BoundaryAndCanonicalizerTests {
 
     // MARK: - PathCanonicalizer
 
-    @Test("PathCanonicalizer rejects lexical traversal (../../) and enforces WorkspaceCapability bitmask")
-    func rejectsPathTraversalAndMissingCapabilities() throws {
+    @Test
+    func `PathCanonicalizer rejects lexical traversal (../../) and enforces WorkspaceCapability bitmask`() throws {
         let workspaceURL = try Self.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
@@ -103,8 +103,8 @@ struct BoundaryAndCanonicalizerTests {
         }
     }
 
-    @Test("PathCanonicalizer detects and blocks direct and parent-directory symlink escapes")
-    func blocksSymlinkEscapesOutsideWorkspace() throws {
+    @Test
+    func `PathCanonicalizer detects and blocks direct and parent-directory symlink escapes`() throws {
         let workspaceURL = try Self.makeTempDirectory()
         let outsideDirURL = try Self.makeTempDirectory()
         defer {
@@ -144,8 +144,9 @@ struct BoundaryAndCanonicalizerTests {
         }
     }
 
-    @Test("PathCanonicalizer blocks write mutations to ProtectedPathPolicy paths while permitting read and source writes")
-    func blocksProtectedPathMutationsAndAllowsSafeAccess() throws {
+    @Test
+    func `PathCanonicalizer blocks write mutations to ProtectedPathPolicy paths while permitting read and source writes`(
+    ) throws {
         let workspaceURL = try Self.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
@@ -187,13 +188,15 @@ struct BoundaryAndCanonicalizerTests {
             PathCanonicalizer.relativePath(fromRootPath: workspaceURL.path, toTargetPath: writeSourceURL.path)
                 == Fixtures.validSourceRelativePath
         )
-        #expect(PathCanonicalizer.relativePath(fromRootPath: workspaceURL.path, toTargetPath: workspaceURL.path).isEmpty)
+        #expect(PathCanonicalizer.relativePath(fromRootPath: workspaceURL.path, toTargetPath: workspaceURL.path)
+            .isEmpty)
     }
 
     // MARK: - ScratchWorkspaceProvider
 
-    @Test("ScratchWorkspaceProvider provisions 0o700 scratch directory, promotes to project, and cleans up empty sessions")
-    func scratchWorkspaceProvisionPromoteAndCleanup() throws {
+    @Test
+    func `ScratchWorkspaceProvider provisions 0o700 scratch directory, promotes to project, and cleans up empty sessions`(
+    ) throws {
         let scratchBaseURL = try Self.makeTempDirectory()
         let projectTargetURL = try Self.makeTempDirectory()
         defer {
@@ -251,8 +254,9 @@ struct BoundaryAndCanonicalizerTests {
 
     // MARK: - WorkspaceSafeFileWalker
 
-    @Test("WorkspaceSafeFileWalker enumerates safe files while skipping symlinks, secrets, ignored folders, and .gitignore")
-    func safeFileWalkerFiltersSecretsSymlinksAndIgnoredDirs() throws {
+    @Test
+    func `WorkspaceSafeFileWalker enumerates safe files while skipping symlinks, secrets, ignored folders, and .gitignore`(
+    ) throws {
         let workspaceURL = try Self.makeTempDirectory()
         let outsideURL = try Self.makeTempDirectory()
         defer {
@@ -316,8 +320,9 @@ struct BoundaryAndCanonicalizerTests {
 
     // MARK: - WorkspaceSnapshotService
 
-    @Test("WorkspaceSnapshotService creates isolated APFS CoW and detached git worktree snapshots and enforces createWorktree capability")
-    func snapshotServiceIsolatesAPFSAndGitWorktree() async throws {
+    @Test
+    func `WorkspaceSnapshotService creates isolated APFS CoW and detached git worktree snapshots and enforces createWorktree capability`(
+    ) async throws {
         let nonGitURL = try Self.makeTempDirectory()
         let gitRepoURL = try Self.makeTempDirectory()
         let worktreesRootURL = try Self.makeTempDirectory()

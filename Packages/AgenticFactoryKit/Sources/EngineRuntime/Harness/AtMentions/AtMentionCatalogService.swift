@@ -31,7 +31,8 @@ package enum AtMentionCatalogTokens: Sendable {
 package struct AtMentionCatalogService: AtMentionCatalogProviding, Sendable {
     package init() {}
 
-    /// Формирует иммутабельный снимок каталога `@`-меншенов с учётом режима рабочей области и активности графа `.context/`.
+    /// Формирует иммутабельный снимок каталога `@`-меншенов с учётом режима рабочей области и активности графа
+    /// `.context/`.
     package func buildCatalogSnapshot(input: AtMentionCatalogInput) -> AtMentionCatalogSnapshot {
         let isScratch = (input.workspaceAuthority == nil || input.workspaceAuthority?.mode.isScratch == true)
         let isContextGraphActive = (input.contextGraphMode == .enabled && !input.contextGraphSnapshot.isEmpty)
@@ -75,7 +76,7 @@ package struct AtMentionCatalogService: AtMentionCatalogProviding, Sendable {
                     isPrioritySessionItem: isDirty
                 )
                 allCandidates.append(descriptor)
-                if isDirty && !entry.isDirectory {
+                if isDirty, !entry.isDirectory {
                     priorityItems.append(descriptor)
                 }
             }

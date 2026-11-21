@@ -31,7 +31,8 @@ package enum KeychainServiceTokens: Sendable {
     fileprivate static let unexpectedDataFormatMessage = "Unexpected data format returned from Keychain vault."
     fileprivate static let fallbackStatusPrefix = "OSStatus "
 
-    /// Определяет запуск внутри изолированного процесса модульных или UI-тестов, чтобы не трогать реальные ключи пользователя.
+    /// Определяет запуск внутри изолированного процесса модульных или UI-тестов, чтобы не трогать реальные ключи
+    /// пользователя.
     package static var isRunningInIsolatedTestEnvironment: Bool {
         let env = ProcessInfo.processInfo.environment
         if let overridePath = env[envKeyProfileRootOverride], !overridePath.isEmpty {
@@ -59,9 +60,9 @@ package enum KeychainError: Error, LocalizedError, DomainErrorDescribable, Senda
     package var userFacingCategory: UserFacingErrorCategory {
         switch self {
         case .osStatusError:
-            return .keychainAccessFailed
+            .keychainAccessFailed
         case .unexpectedDataFormat:
-            return .keychainDataCorrupted
+            .keychainDataCorrupted
         }
     }
 
@@ -106,7 +107,8 @@ package struct KeychainSecretsVaultPayload: Codable, Sendable, Equatable {
 
 // MARK: - Инъектируемый бэкенд SecItem (Struct Witness)
 
-/// Абстракция системных вызовов `SecItem*` для детерминированного модульного тестирования веток ошибок без диалогов macOS.
+/// Абстракция системных вызовов `SecItem*` для детерминированного модульного тестирования веток ошибок без диалогов
+/// macOS.
 package struct KeychainSecItemBackend: Sendable {
     package var exists: @Sendable (_ query: [String: String]) -> OSStatus
     package var update: @Sendable (_ query: [String: String], _ attributesData: Data) -> OSStatus
@@ -218,7 +220,8 @@ package final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStorin
 
 // MARK: - Продакшн-адаптер единого сейфа macOS Keychain
 
-/// Хранилище всех API-ключей моделей и секретов MCP-серверов в единой JSON-записи связки ключей macOS с локальным read-through кэшем.
+/// Хранилище всех API-ключей моделей и секретов MCP-серверов в единой JSON-записи связки ключей macOS с локальным
+/// read-through кэшем.
 package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sendable {
     private static let coordinatorLock = NSLock()
     private static let unlockedVaultCache = Mutex<[String: KeychainSecretsVaultPayload]>([:])

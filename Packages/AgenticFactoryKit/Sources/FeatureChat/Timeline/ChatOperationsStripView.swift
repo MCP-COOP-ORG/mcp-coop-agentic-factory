@@ -51,12 +51,12 @@ package struct ChatOperationsStripView: View, Equatable {
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.messageID == rhs.messageID &&
-        lhs.steps == rhs.steps &&
-        lhs.totalDurationMilliseconds == rhs.totalDurationMilliseconds &&
-        lhs.isStreaming == rhs.isStreaming &&
-        lhs.isGroupExpanded == rhs.isGroupExpanded &&
-        lhs.expandedStepIDs == rhs.expandedStepIDs &&
-        lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+            lhs.steps == rhs.steps &&
+            lhs.totalDurationMilliseconds == rhs.totalDurationMilliseconds &&
+            lhs.isStreaming == rhs.isStreaming &&
+            lhs.isGroupExpanded == rhs.isGroupExpanded &&
+            lhs.expandedStepIDs == rhs.expandedStepIDs &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
     package var body: some View {
@@ -155,7 +155,7 @@ package struct ChatOperationsStripView: View, Equatable {
 
                     Spacer(minLength: 0)
 
-                    if let diff = step.diffStat, (diff.addedLines > 0 || diff.deletedLines > 0) {
+                    if let diff = step.diffStat, diff.addedLines > 0 || diff.deletedLines > 0 {
                         HStack(spacing: DSSpacing.xxs) {
                             if diff.addedLines > 0 {
                                 Text(verbatim: "+\(diff.addedLines)")
@@ -215,7 +215,10 @@ package struct ChatOperationsStripView: View, Equatable {
                     .scaleEffect(DSChatMetrics.liveProgressIndicatorScale)
                 if let startedAt = step.startedAt {
                     TimelineView(.periodic(from: startedAt, by: DSChatMetrics.liveTimerTickSeconds)) { context in
-                        let elapsedMs = max(0, Int(context.date.timeIntervalSince(startedAt) * DSChatMetrics.millisecondsPerSecond))
+                        let elapsedMs = max(
+                            0,
+                            Int(context.date.timeIntervalSince(startedAt) * DSChatMetrics.millisecondsPerSecond)
+                        )
                         Text(verbatim: DSRelativeTimeFormatter.duration(milliseconds: elapsedMs))
                             .font(DSTypography.monoMicro)
                             .foregroundStyle(theme.textMuted)
@@ -232,32 +235,32 @@ package struct ChatOperationsStripView: View, Equatable {
     private func isBrowserStep(_ kind: ConversationProcessKind) -> Bool {
         switch kind {
         case .tool(.browserNavigate), .tool(.browserSnapshot), .tool(.browserAct), .tool(.browserScreenshot):
-            return true
+            true
         default:
-            return false
+            false
         }
     }
 
     private func iconSymbol(for kind: ConversationProcessKind) -> String {
         switch kind {
-        case .thinking: return AppSymbols.sparkles
+        case .thinking: AppSymbols.sparkles
         case .tool(.browserNavigate), .tool(.browserSnapshot), .tool(.browserAct), .tool(.browserScreenshot):
-            return AppSymbols.globe
-        case .tool(.runCommand): return AppSymbols.terminal
-        case .tool: return AppSymbols.wrench
-        case .externalHook: return AppSymbols.hook
-        case .subagentSpawn: return AppSymbols.cpu
-        case .cognitiveNode: return AppSymbols.contextGraph
-        case .custom: return AppSymbols.bolt
+            AppSymbols.globe
+        case .tool(.runCommand): AppSymbols.terminal
+        case .tool: AppSymbols.wrench
+        case .externalHook: AppSymbols.hook
+        case .subagentSpawn: AppSymbols.cpu
+        case .cognitiveNode: AppSymbols.contextGraph
+        case .custom: AppSymbols.bolt
         }
     }
 
     private func statusColor(for status: ConversationStepExecutionStatus) -> Color {
         switch status {
-        case .running: return theme.accentPrimary
-        case .succeeded: return theme.statusSuccess
-        case .warning: return theme.statusWarning
-        case .failed: return theme.statusError
+        case .running: theme.accentPrimary
+        case .succeeded: theme.statusSuccess
+        case .warning: theme.statusWarning
+        case .failed: theme.statusError
         }
     }
 }

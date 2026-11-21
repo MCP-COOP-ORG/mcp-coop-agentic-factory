@@ -47,7 +47,8 @@ package enum CognitiveGraphRunnerTokens: Sendable {
 }
 
 /// Главный оркестратор когнитивного графа состояний агента (`[THK] ⇄ [DEC] → [EXC]`).
-/// Управляет переходами между узлами `[THK]`, `[DEC]` и `[EXC]`, изолирует диалоговые ветки `[THK]`/`[EXC]` (`0` истории в `[DEC]`)
+/// Управляет переходами между узлами `[THK]`, `[DEC]` и `[EXC]`, изолирует диалоговые ветки `[THK]`/`[EXC]` (`0`
+/// истории в `[DEC]`)
 /// и поддерживает `Short-Circuit` эскалацию пользователю.
 package struct AgentCognitiveGraphRunner: Sendable {
     private let chainExecutor: CognitiveNodeChainExecutor
@@ -134,12 +135,18 @@ package struct AgentCognitiveGraphRunner: Sendable {
         var allModifiedRelativePaths: [String] = []
         var executedSteps: [ConversationAgentStepItem] = []
 
-        let effectiveMaxTransitions = SlashCommandExecutionGate.scaledLimit(maxGraphTransitions, multiplier: iterationMultiplier)
+        let effectiveMaxTransitions = SlashCommandExecutionGate.scaledLimit(
+            maxGraphTransitions,
+            multiplier: iterationMultiplier
+        )
         let effectiveExecutionRunner = (iterationMultiplier > SlashCommandTokens.defaultStandardIterationMultiplier)
             ? CognitiveExecutionNodeRunner(
                 chainExecutor: chainExecutor, foremanEvaluator: foremanEvaluator,
                 systemHarnessProvider: systemHarnessProvider,
-                maxIterations: SlashCommandExecutionGate.scaledLimit(maxExecutionNodeIterations, multiplier: iterationMultiplier)
+                maxIterations: SlashCommandExecutionGate.scaledLimit(
+                    maxExecutionNodeIterations,
+                    multiplier: iterationMultiplier
+                )
             )
             : executionRunner
 
@@ -149,7 +156,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
         let resolvedSessionID = toolContext?.sessionID ?? UUID()
         var liveContextGraph = toolContext?.contextGraphSnapshot ?? .empty
 
-        for transitionIndex in 1...effectiveMaxTransitions {
+        for transitionIndex in 1 ... effectiveMaxTransitions {
             await onActiveModuleChanged?(.thinking)
 
             let priorResponseSnapshot = totalAccumulatedResponse
@@ -163,7 +170,8 @@ package struct AgentCognitiveGraphRunner: Sendable {
                 contextGraph: liveContextGraph,
                 branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .thinking),
                 priorAccumulatedResponse: priorResponseSnapshot,
-                canResetEntireMessageOnFailure: (transitionIndex == 1 && totalAccumulatedResponse.isEmpty && executedSteps.isEmpty),
+                canResetEntireMessageOnFailure: transitionIndex == 1 && totalAccumulatedResponse
+                    .isEmpty && executedSteps.isEmpty,
                 emitChunksToChat: true, onChunkEmitted: onChunkEmitted,
                 onPartialStepReset: onPartialStepReset, onLogEmitted: onLogEmitted,
                 onStreamingCheckpoint: { partialCombined in
@@ -194,7 +202,10 @@ package struct AgentCognitiveGraphRunner: Sendable {
                 totalAccumulatedResponse = CognitiveNodeChainExecutor.combineStepTexts(
                     prior: totalAccumulatedResponse, addition: stepText
                 )
-                let currentDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock)
+                let currentDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(
+                    from: startTime,
+                    using: graphClock
+                )
                 if !totalAccumulatedResponse.isEmpty || !executedSteps.isEmpty {
                     await onTurnCheckpointUpdated?(
                         totalAccumulatedResponse, executedSteps, currentDurationMs, !allModifiedRelativePaths.isEmpty
@@ -254,7 +265,10 @@ package struct AgentCognitiveGraphRunner: Sendable {
                             switch consultationOutcome {
                             case let .shortCircuitEscalateToUser(escalationText, completedStep):
                                 executedSteps.append(completedStep)
-                                let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock)
+                                let finalDuration = CognitiveNodeChainExecutor.elapsedMilliseconds(
+                                    from: startTime,
+                                    using: graphClock
+                                )
                                 return await DecisionConsultationCoordinator.applyShortCircuitEscalation(
                                     escalationText: escalationText,
                                     priorAccumulatedResponse: totalAccumulatedResponse,
@@ -270,7 +284,8 @@ package struct AgentCognitiveGraphRunner: Sendable {
                             }
 
                         case .delegateExecution:
-                            let execArgs = CognitiveBranchContextStore.decodeExecutionArguments(from: call.argumentsJSON)
+                            let execArgs = CognitiveBranchContextStore
+                                .decodeExecutionArguments(from: call.argumentsJSON)
                             let activeExecChain = configuration.executionChain.isEmpty
                                 ? configuration.thinkingChain : configuration.executionChain
 
@@ -278,10 +293,14 @@ package struct AgentCognitiveGraphRunner: Sendable {
                             let execOutcome = await effectiveExecutionRunner.runExecutionNode(
                                 sessionID: resolvedSessionID, actorTag: actorTag, arguments: execArgs,
                                 priorExecutionHistory: branchStore.messages(for: .execution),
-                                executionSystemPrompt: configuration.executionSystemPrompt ?? configuration.thinkingSystemPrompt,
+                                executionSystemPrompt: configuration.executionSystemPrompt ?? configuration
+                                    .thinkingSystemPrompt,
                                 executionChain: activeExecChain, decisionChain: configuration.decisionChain,
                                 workspaceTools: executionNodeTools,
-                                toolContext: toolContext?.withCognitiveRouting(moduleKind: .execution, isExecutionModuleActive: true),
+                                toolContext: toolContext?.withCognitiveRouting(
+                                    moduleKind: .execution,
+                                    isExecutionModuleActive: true
+                                ),
                                 branchIsolatedSavedTokens: branchStore.isolatedSavedTokens(excluding: .execution),
                                 onActiveModuleChanged: onActiveModuleChanged,
                                 onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
@@ -318,7 +337,8 @@ package struct AgentCognitiveGraphRunner: Sendable {
                                 )
                                 await onBranchTurnRecorded?(.execution, promptText, rawResponseText)
 
-                                let summaryForThinking = CognitiveBranchContextStore.formatExecutionReportForThinking(report)
+                                let summaryForThinking = CognitiveBranchContextStore
+                                    .formatExecutionReportForThinking(report)
                                 let resultPayload = AgentToolResult(
                                     toolCallID: call.id, toolName: call.toolName,
                                     content: summaryForThinking,
@@ -342,7 +362,12 @@ package struct AgentCognitiveGraphRunner: Sendable {
                             executedSteps.append(blockedStep)
                             branchStore.append(
                                 LLMChatMessage.toolResult(
-                                    AgentToolResult(toolCallID: call.id, toolName: call.toolName, content: blockedMessage, isError: true)
+                                    AgentToolResult(
+                                        toolCallID: call.id,
+                                        toolName: call.toolName,
+                                        content: blockedMessage,
+                                        isError: true
+                                    )
                                 ),
                                 to: .thinking
                             )

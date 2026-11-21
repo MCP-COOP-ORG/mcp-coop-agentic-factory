@@ -9,7 +9,8 @@ import Foundation
 /// Контракт изолированного аудитора безопасности shell-команд для режима `.autoApprove`.
 ///
 /// Инвариант `OWASP ASI01`: реализация принимает исключительно исходную цель пользователя,
-/// строку проверяемой команды и канонический путь рабочей области — без истории чата и без выводов прошлых инструментов.
+/// строку проверяемой команды и канонический путь рабочей области — без истории чата и без выводов прошлых
+/// инструментов.
 package protocol CommandSafetyClassifying: Sendable {
     func classify(
         userGoalSummary: String,
@@ -34,7 +35,8 @@ package extension CommandSafetyClassifying {
     }
 }
 
-/// Изолированный безконтекстный классификатор команд поверх `DecisionsChainExecutor` (`0` истории чата, `0` выходных токенов).
+/// Изолированный безконтекстный классификатор команд поверх `DecisionsChainExecutor` (`0` истории чата, `0` выходных
+/// токенов).
 package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Sendable {
     private enum AuditPrompt {
         static let minTimeoutMilliseconds = 250
@@ -164,7 +166,9 @@ package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Senda
                     reason: "\(AuditPrompt.timeoutReasonPrefix)\(timeoutMilliseconds)\(AuditPrompt.timeoutReasonSuffix)"
                 )
             }
-            return .ask(reason: "\(AuditPrompt.allModelsFailedPrefix)\(errorMessage)\(AuditPrompt.allModelsFailedSuffix)")
+            return .ask(
+                reason: "\(AuditPrompt.allModelsFailedPrefix)\(errorMessage)\(AuditPrompt.allModelsFailedSuffix)"
+            )
 
         case let .success(response, _, _):
             return Self.evaluateCalibratedResponse(response)
@@ -172,7 +176,8 @@ package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Senda
     }
 
     private static func evaluateCalibratedResponse(_ response: LLMDecisionsResponse) -> CommandSafetyClassifierVerdict {
-        let hazardProbability: Double? = if case let .noul(prob, _) = response.answers[DecisionsAPITokens.safetyHazardQuestionKey] {
+        let hazardProbability: Double? = if case let .noul(prob, _) = response
+            .answers[DecisionsAPITokens.safetyHazardQuestionKey] {
             prob
         } else {
             nil
@@ -184,7 +189,8 @@ package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Senda
             )
         }
 
-        guard case let .choice(rawSelected, _, verdictConfidence) = response.answers[DecisionsAPITokens.safetyVerdictQuestionKey] else {
+        guard case let .choice(rawSelected, _, verdictConfidence) = response
+            .answers[DecisionsAPITokens.safetyVerdictQuestionKey] else {
             return .ask(reason: AuditPrompt.missingAnswerReason)
         }
 

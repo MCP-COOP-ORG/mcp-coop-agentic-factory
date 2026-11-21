@@ -3,14 +3,14 @@
 // BOUNDARIES: Проверяет только чистую доменную логику без UI и файлового ввода-вывода.
 // CONTEXT: Покрывает обратную совместимость Codable, безопасный дефолт отката и скользящее окно якорей.
 
+@testable import Domain
 import Foundation
 import Testing
-@testable import Domain
 
 @Suite("Chat Timeline Domain Models & Anchor Rail")
 struct ChatTimelineDomainTests {
-    @Test("ConversationMessage decodes legacy JSON without actorTag, actorRoleTitle, interactiveOutcome")
-    func legacyMessageDecoding() throws {
+    @Test
+    func `ConversationMessage decodes legacy JSON without actorTag, actorRoleTitle, interactiveOutcome`() throws {
         let legacyID = UUID()
         let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
         let encoder = JSONEncoder()
@@ -34,8 +34,8 @@ struct ChatTimelineDomainTests {
         #expect(decoded.interactiveOutcome == nil)
     }
 
-    @Test("ConversationMessage round-trips subagent metadata and interactiveOutcome")
-    func messageRoundTripWithOutcome() throws {
+    @Test
+    func `ConversationMessage round-trips subagent metadata and interactiveOutcome`() throws {
         let outcome = ConversationInteractiveOutcome.grillSummary(rows: [
             ConversationGrillAnswerRow(question: "Target scope?", selectedAnswer: "FeatureChat")
         ])
@@ -55,8 +55,8 @@ struct ChatTimelineDomainTests {
         #expect(decoded.interactiveOutcome == outcome)
     }
 
-    @Test("ConversationAgentStepItem decodes legacy JSON and round-trips telemetry timestamps")
-    func stepItemBackwardCompatibilityAndTelemetry() throws {
+    @Test
+    func `ConversationAgentStepItem decodes legacy JSON and round-trips telemetry timestamps`() throws {
         let stepID = UUID()
         let legacyJSON = """
         {
@@ -93,8 +93,8 @@ struct ChatTimelineDomainTests {
         #expect(decoded.diffStat == AgentDiffLineStat(addedLines: 12, deletedLines: 3))
     }
 
-    @Test("Undo confirmation always defaults revertFileChanges to false even with file changes")
-    func undoConfirmationSafeDefault() {
+    @Test
+    func `Undo confirmation always defaults revertFileChanges to false even with file changes`() {
         let state = ConversationUndoConfirmationState(
             messageID: UUID(),
             promptText: "Fix bug",
@@ -104,8 +104,8 @@ struct ChatTimelineDomainTests {
         #expect(state.revertFileChanges == false)
     }
 
-    @Test("AgentTurnTaskRating and agentTurnRated event encode and decode cleanly")
-    func agentTurnTaskRatingRoundTrip() throws {
+    @Test
+    func `AgentTurnTaskRating and agentTurnRated event encode and decode cleanly`() throws {
         let targetID = UUID()
         let event = AgentSessionEvent(
             sessionID: UUID(),
@@ -127,9 +127,9 @@ struct ChatTimelineDomainTests {
         #expect(decodedCleared.payload == .agentTurnRated(targetMessageID: targetID, rating: nil))
     }
 
-    @Test("ChatAnchorRailFoldEngine handles empty, small, and folded prompt lists", arguments: [0, 1, 7, 15, 25, 55])
-    func anchorRailCounts(promptCount: Int) {
-        let prompts = (0..<promptCount).map { index in
+    @Test(arguments: [0, 1, 7, 15, 25, 55])
+    func `ChatAnchorRailFoldEngine handles empty, small, and folded prompt lists`(promptCount: Int) {
+        let prompts = (0 ..< promptCount).map { index in
             ChatAnchorRailInput(id: UUID(), preview: "Prompt \(index + 1)")
         }
 
@@ -144,12 +144,16 @@ struct ChatTimelineDomainTests {
         } else if promptCount <= ChatAnchorRailConfiguration.defaultVisibleWindowSize {
             #expect(segments.count == promptCount)
             #expect(segments.allSatisfy {
-                if case .dot = $0 { return true }
+                if case .dot = $0 {
+                    return true
+                }
                 return false
             })
         } else {
             let dotCount = segments.filter {
-                if case .dot = $0 { return true }
+                if case .dot = $0 {
+                    return true
+                }
                 return false
             }.count
             #expect(dotCount == ChatAnchorRailConfiguration.defaultVisibleWindowSize)
@@ -157,18 +161,18 @@ struct ChatTimelineDomainTests {
             let totalRepresented = segments.reduce(0) { sum, segment in
                 switch segment {
                 case .dot:
-                    return sum + 1
+                    sum + 1
                 case let .foldedGroup(_, _, count, _):
-                    return sum + count
+                    sum + count
                 }
             }
             #expect(totalRepresented == promptCount)
         }
     }
 
-    @Test("ChatAnchorRailFoldEngine centers sliding window around active prompt in middle")
-    func anchorRailSlidingWindowMiddle() {
-        let prompts = (0..<35).map { index in
+    @Test
+    func `ChatAnchorRailFoldEngine centers sliding window around active prompt in middle`() {
+        let prompts = (0 ..< 35).map { index in
             ChatAnchorRailInput(id: UUID(), preview: "Prompt \(index + 1)")
         }
         let middleIndex = 17
@@ -178,7 +182,9 @@ struct ChatTimelineDomainTests {
         )
 
         let activeDots = segments.filter {
-            if case .dot(_, _, let isActive) = $0 { return isActive }
+            if case let .dot(_, _, isActive) = $0 {
+                return isActive
+            }
             return false
         }
         #expect(activeDots.count == 1)

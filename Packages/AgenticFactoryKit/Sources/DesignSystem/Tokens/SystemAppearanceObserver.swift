@@ -3,13 +3,14 @@
 // BOUNDARIES: Запрещена запись в UserDefaults/профиль напрямую — источник выбора режима темы живёт в SettingsStore.
 // CONTEXT: Связывает системную тему AppKit с выбором AppThemeMode для вычисления активной ThemePalette.
 
-internal import AppKit
 package import Domain
-import Foundation
 package import Observation
 package import SwiftUI
+internal import AppKit
+import Foundation
 
-/// Реактивный наблюдатель реальной системной схемы macOS (`Dark` / `Light`), не подверженный циклам `.preferredColorScheme`.
+/// Реактивный наблюдатель реальной системной схемы macOS (`Dark` / `Light`), не подверженный циклам
+/// `.preferredColorScheme`.
 @Observable
 package final class SystemAppearanceObserver {
     @ObservationIgnored private var appearanceObservation: NSKeyValueObservation?
@@ -26,11 +27,11 @@ package final class SystemAppearanceObserver {
     package func resolvedPalette(for mode: AppThemeMode) -> ThemePalette {
         switch mode {
         case .system:
-            return systemColorScheme == .light ? .light : .warmGraphite
+            systemColorScheme == .light ? .light : .warmGraphite
         case .light:
-            return .light
+            .light
         case .dark:
-            return .warmGraphite
+            .warmGraphite
         }
     }
 

@@ -116,9 +116,27 @@ package struct DSConcentricRingsView: View {
 
 #Preview("Light") {
     HStack(spacing: DSSpacing.md) {
-        DSConcentricRingsView(outerProgress: 0.78, innerProgress: 0.64, outerTone: .success, innerTone: .teal, centerLabel: "78%")
-        DSConcentricRingsView(outerProgress: 0.22, innerProgress: 0.41, outerTone: .warning, innerTone: .teal, centerLabel: "22%")
-        DSConcentricRingsView(outerProgress: 0.08, innerProgress: 0.15, outerTone: .danger, innerTone: .teal, centerLabel: "8%")
+        DSConcentricRingsView(
+            outerProgress: 0.78,
+            innerProgress: 0.64,
+            outerTone: .success,
+            innerTone: .teal,
+            centerLabel: "78%"
+        )
+        DSConcentricRingsView(
+            outerProgress: 0.22,
+            innerProgress: 0.41,
+            outerTone: .warning,
+            innerTone: .teal,
+            centerLabel: "22%"
+        )
+        DSConcentricRingsView(
+            outerProgress: 0.08,
+            innerProgress: 0.15,
+            outerTone: .danger,
+            innerTone: .teal,
+            centerLabel: "8%"
+        )
     }
     .padding(DSSpacing.lg)
     .appAppearanceEnvironment(palette: .light, locale: Locale(identifier: "en"))
@@ -126,9 +144,27 @@ package struct DSConcentricRingsView: View {
 
 #Preview("WarmGraphite") {
     HStack(spacing: DSSpacing.md) {
-        DSConcentricRingsView(outerProgress: 0.78, innerProgress: 0.64, outerTone: .success, innerTone: .teal, centerLabel: "78%")
-        DSConcentricRingsView(outerProgress: 0.22, innerProgress: 0.41, outerTone: .warning, innerTone: .teal, centerLabel: "22%")
-        DSConcentricRingsView(outerProgress: 0.08, innerProgress: 0.15, outerTone: .danger, innerTone: .teal, centerLabel: "8%")
+        DSConcentricRingsView(
+            outerProgress: 0.78,
+            innerProgress: 0.64,
+            outerTone: .success,
+            innerTone: .teal,
+            centerLabel: "78%"
+        )
+        DSConcentricRingsView(
+            outerProgress: 0.22,
+            innerProgress: 0.41,
+            outerTone: .warning,
+            innerTone: .teal,
+            centerLabel: "22%"
+        )
+        DSConcentricRingsView(
+            outerProgress: 0.08,
+            innerProgress: 0.15,
+            outerTone: .danger,
+            innerTone: .teal,
+            centerLabel: "8%"
+        )
     }
     .padding(DSSpacing.lg)
     .background(ThemePalette.warmGraphite.surfaceContent)

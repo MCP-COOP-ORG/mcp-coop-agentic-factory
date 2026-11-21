@@ -24,7 +24,10 @@ package struct TelemetryModuleShare: Identifiable, Sendable, Equatable, Hashable
         self.id = moduleKind
         self.moduleKind = moduleKind
         self.tokens = max(0, tokens)
-        self.shareRatio = min(TelemetryObservatoryTokens.fullRatio, max(TelemetryObservatoryTokens.zeroRatio, shareRatio))
+        self.shareRatio = min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, shareRatio)
+        )
         self.estimatedCostUSD = estimatedCostUSD
         self.stepsCount = max(0, stepsCount)
     }
@@ -49,7 +52,10 @@ package struct TelemetryAgentShare: Identifiable, Sendable, Equatable, Hashable 
         self.id = agentActor.id
         self.agentActor = agentActor
         self.tokens = max(0, tokens)
-        self.shareRatio = min(TelemetryObservatoryTokens.fullRatio, max(TelemetryObservatoryTokens.zeroRatio, shareRatio))
+        self.shareRatio = min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, shareRatio)
+        )
         self.estimatedCostUSD = estimatedCostUSD
         self.stepsCount = max(0, stepsCount)
     }

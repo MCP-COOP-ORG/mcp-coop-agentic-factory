@@ -11,8 +11,8 @@ package extension AppStrings {
         static let toolTargetSeparator = " · "
         static let millisecondsSuffix = "ms"
         static let secondsSuffix = "s"
-        static let millisecondsPerSecond = 1_000
-        static let millisecondsPerSecondDouble: Double = 1_000.0
+        static let millisecondsPerSecond = 1000
+        static let millisecondsPerSecondDouble: Double = 1000.0
         static let fractionalSecondsThreshold: Double = 10.0
         static let oneDecimalDurationFormat = "%.1f%@"
 
@@ -60,7 +60,8 @@ package extension AppStrings {
         static let toggleDetailsTooltipDefault = "Show or hide details"
     }
 
-    /// Возвращает локализованный заголовок записи лога с учётом текущего языка (`RuntimeDiagnosticCode` -> `message` fallback).
+    /// Возвращает локализованный заголовок записи лога с учётом текущего языка (`RuntimeDiagnosticCode` -> `message`
+    /// fallback).
     static func activityLogTitle(
         for entry: AgentLogEntry,
         manager: LanguageManager? = nil
@@ -84,24 +85,69 @@ package extension AppStrings {
             let label = (target?.isEmpty == false)
                 ? "\(toolName)\(ActivityLogTokens.toolTargetSeparator)\(target ?? "")"
                 : toolName
-            return trFormat(ActivityLogTokens.toolFailedKey, default: ActivityLogTokens.toolFailedDefault, manager: manager, label)
+            return trFormat(
+                ActivityLogTokens.toolFailedKey,
+                default: ActivityLogTokens.toolFailedDefault,
+                manager: manager,
+                label
+            )
         case let .userHookExecuted(hookName):
-            return trFormat(ActivityLogTokens.userHookExecutedKey, default: ActivityLogTokens.userHookExecutedDefault, manager: manager, hookName)
+            return trFormat(
+                ActivityLogTokens.userHookExecutedKey,
+                default: ActivityLogTokens.userHookExecutedDefault,
+                manager: manager,
+                hookName
+            )
         case let .userHookBlocked(hookName):
-            return trFormat(ActivityLogTokens.userHookBlockedKey, default: ActivityLogTokens.userHookBlockedDefault, manager: manager, hookName)
+            return trFormat(
+                ActivityLogTokens.userHookBlockedKey,
+                default: ActivityLogTokens.userHookBlockedDefault,
+                manager: manager,
+                hookName
+            )
         case let .subagentDelegated(agentCode, taskSummary):
-            return trFormat(ActivityLogTokens.subagentDelegatedKey, default: ActivityLogTokens.subagentDelegatedDefault, manager: manager, agentCode, taskSummary)
+            return trFormat(
+                ActivityLogTokens.subagentDelegatedKey,
+                default: ActivityLogTokens.subagentDelegatedDefault,
+                manager: manager,
+                agentCode,
+                taskSummary
+            )
         case let .subagentCompleted(agentCode):
-            return trFormat(ActivityLogTokens.subagentCompletedKey, default: ActivityLogTokens.subagentCompletedDefault, manager: manager, agentCode)
+            return trFormat(
+                ActivityLogTokens.subagentCompletedKey,
+                default: ActivityLogTokens.subagentCompletedDefault,
+                manager: manager,
+                agentCode
+            )
         case let .approvalRequired(commandSummary):
-            return trFormat(ActivityLogTokens.approvalRequiredKey, default: ActivityLogTokens.approvalRequiredDefault, manager: manager, commandSummary)
+            return trFormat(
+                ActivityLogTokens.approvalRequiredKey,
+                default: ActivityLogTokens.approvalRequiredDefault,
+                manager: manager,
+                commandSummary
+            )
         case let .approvalDenied(commandSummary):
-            return trFormat(ActivityLogTokens.approvalDeniedKey, default: ActivityLogTokens.approvalDeniedDefault, manager: manager, commandSummary)
+            return trFormat(
+                ActivityLogTokens.approvalDeniedKey,
+                default: ActivityLogTokens.approvalDeniedDefault,
+                manager: manager,
+                commandSummary
+            )
         case let .browserTakeoverRequired(host):
             if let host, !host.isEmpty {
-                return trFormat(ActivityLogTokens.browserTakeoverHostKey, default: ActivityLogTokens.browserTakeoverHostDefault, manager: manager, host)
+                return trFormat(
+                    ActivityLogTokens.browserTakeoverHostKey,
+                    default: ActivityLogTokens.browserTakeoverHostDefault,
+                    manager: manager,
+                    host
+                )
             }
-            return tr(ActivityLogTokens.browserTakeoverKey, default: ActivityLogTokens.browserTakeoverDefault, manager: manager)
+            return tr(
+                ActivityLogTokens.browserTakeoverKey,
+                default: ActivityLogTokens.browserTakeoverDefault,
+                manager: manager
+            )
         case let .turnCompleted(commandCount, durationMilliseconds):
             let formattedDuration = formatActivityDuration(milliseconds: durationMilliseconds)
             if commandCount > 0 {
@@ -113,7 +159,12 @@ package extension AppStrings {
                     formattedDuration
                 )
             }
-            return trFormat(ActivityLogTokens.turnCompletedKey, default: ActivityLogTokens.turnCompletedDefault, manager: manager, formattedDuration)
+            return trFormat(
+                ActivityLogTokens.turnCompletedKey,
+                default: ActivityLogTokens.turnCompletedDefault,
+                manager: manager,
+                formattedDuration
+            )
         case .turnFailed:
             return tr(ActivityLogTokens.turnFailedKey, default: ActivityLogTokens.turnFailedDefault, manager: manager)
         case let .llmRateLimitCooldownRetry(modelTitle, waitSeconds, attempt, maxAttempts):
@@ -127,13 +178,36 @@ package extension AppStrings {
                 maxAttempts
             )
         case let .llmRateLimitPacingWait(modelTitle, seconds):
-            return trFormat(ActivityLogTokens.llmPacingWaitKey, default: ActivityLogTokens.llmPacingWaitDefault, manager: manager, modelTitle, seconds)
+            return trFormat(
+                ActivityLogTokens.llmPacingWaitKey,
+                default: ActivityLogTokens.llmPacingWaitDefault,
+                manager: manager,
+                modelTitle,
+                seconds
+            )
         case let .llmRateLimitChainRotated(throttledModel, readyModel):
-            return trFormat(ActivityLogTokens.llmChainRotatedKey, default: ActivityLogTokens.llmChainRotatedDefault, manager: manager, throttledModel, readyModel)
+            return trFormat(
+                ActivityLogTokens.llmChainRotatedKey,
+                default: ActivityLogTokens.llmChainRotatedDefault,
+                manager: manager,
+                throttledModel,
+                readyModel
+            )
         case let .llmFallbackTriggered(failedModel, nextModel, _):
-            return trFormat(ActivityLogTokens.llmFallbackKey, default: ActivityLogTokens.llmFallbackDefault, manager: manager, failedModel, nextModel)
+            return trFormat(
+                ActivityLogTokens.llmFallbackKey,
+                default: ActivityLogTokens.llmFallbackDefault,
+                manager: manager,
+                failedModel,
+                nextModel
+            )
         case let .llmRequestFailed(modelTitle, _):
-            return trFormat(ActivityLogTokens.llmRequestFailedKey, default: ActivityLogTokens.llmRequestFailedDefault, manager: manager, modelTitle)
+            return trFormat(
+                ActivityLogTokens.llmRequestFailedKey,
+                default: ActivityLogTokens.llmRequestFailedDefault,
+                manager: manager,
+                modelTitle
+            )
         case .llmNoModelConfigured:
             return tr(ActivityLogTokens.llmNoModelKey, default: ActivityLogTokens.llmNoModelDefault, manager: manager)
         default:
@@ -155,7 +229,11 @@ package extension AppStrings {
     }
 
     static func activityLogCopyDetailsTooltip(manager: LanguageManager? = nil) -> String {
-        tr(ActivityLogTokens.copyDetailsTooltipKey, default: ActivityLogTokens.copyDetailsTooltipDefault, manager: manager)
+        tr(
+            ActivityLogTokens.copyDetailsTooltipKey,
+            default: ActivityLogTokens.copyDetailsTooltipDefault,
+            manager: manager
+        )
     }
 
     static func activityLogCopiedTooltip(manager: LanguageManager? = nil) -> String {
@@ -163,6 +241,10 @@ package extension AppStrings {
     }
 
     static func activityLogToggleDetailsTooltip(manager: LanguageManager? = nil) -> String {
-        tr(ActivityLogTokens.toggleDetailsTooltipKey, default: ActivityLogTokens.toggleDetailsTooltipDefault, manager: manager)
+        tr(
+            ActivityLogTokens.toggleDetailsTooltipKey,
+            default: ActivityLogTokens.toggleDetailsTooltipDefault,
+            manager: manager
+        )
     }
 }

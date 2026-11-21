@@ -4,12 +4,12 @@
 // CONTEXT: Подключается к корневому WorkbenchShell в AppComposition без прокидывания замыканий по дереву.
 
 package import DesignSystem
+package import PresentationState
+package import SwiftUI
 import Domain
 import FeatureDiagnostics
 import FeatureSettings
 import FeatureSourceControl
-package import PresentationState
-package import SwiftUI
 
 private enum ModalHostTokens {
     static let bannerMaxWidth: CGFloat = 620
@@ -65,9 +65,9 @@ private struct WorkbenchModalHostModifier: ViewModifier {
             .animation(DSAnimation.panelSpring, value: router.activeSheet?.id)
     }
 
-    private func modalBackdrop<ModalContent: View>(
+    private func modalBackdrop(
         onTapOutside: (() -> Void)? = nil,
-        @ViewBuilder content: () -> ModalContent
+        @ViewBuilder content: () -> some View
     ) -> some View {
         ZStack {
             theme.modalBackdrop

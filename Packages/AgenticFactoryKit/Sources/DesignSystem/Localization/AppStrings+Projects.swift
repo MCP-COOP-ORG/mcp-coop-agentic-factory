@@ -187,7 +187,11 @@ package extension AppStrings {
         }
 
         package static func emptyProjectsSubtitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.projects.emptySubtitle", default: "Add a workspace folder to start organizing sessions.", manager: manager)
+            AppStrings.tr(
+                "sidebar.projects.emptySubtitle",
+                default: "Add a workspace folder to start organizing sessions.",
+                manager: manager
+            )
         }
 
         package static func trustedBadge(manager: LanguageManager? = nil) -> String {

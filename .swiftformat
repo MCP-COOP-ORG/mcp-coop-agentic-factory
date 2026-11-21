@@ -1,0 +1,17 @@
+# Конфигурация SwiftFormat для MCP COOP (Swift 6.4 / macOS 27.0)
+--swiftversion 6.4
+--indent 4
+--tab-width 4
+--smart-tabs enabled
+--max-width 120
+--extension-acl on-extension
+--import-grouping access-control,alpha
+--some-any true
+--strip-unused-args closure-only
+--self remove
+--header ignore
+--type-body-marks preserve
+--disable trailingCommas,wrapMultilineStatementBraces,redundantSelf
+
+# Исключаем замороженный read-only архив старого монолита и артефакты сборки
+--exclude agentic-factory,agentic-factoryTests,agentic-factoryUITests,con-old,.build,Packages/AgenticFactoryKit/.build,DerivedData,.context

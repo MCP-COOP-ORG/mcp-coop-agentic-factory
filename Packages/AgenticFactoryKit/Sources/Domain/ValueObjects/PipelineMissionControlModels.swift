@@ -14,7 +14,9 @@ package enum PipelineHarnessActivityCategory: String, CaseIterable, Identifiable
     case hooks
     case mcp
 
-    package var id: String { rawValue }
+    package var id: String {
+        rawValue
+    }
 }
 
 /// Лёгкое эфемерное состояние живой активности пульта Pipeline в реальном времени.
@@ -104,27 +106,25 @@ package struct PipelineSlotResolutionSummary: Sendable, Equatable, Hashable {
             resolvedIDs = catalog.defaultAutomaticModelIDs(for: slot)
         }
 
-        let showsDefaultFallback: Bool
-        if slot == .decision || catalog.hasProfileModels(for: slot) {
-            showsDefaultFallback = false
+        let showsDefaultFallback: Bool = if slot == .decision || catalog.hasProfileModels(for: slot) {
+            false
         } else if let defaultID = catalog.defaultModel?.id {
-            showsDefaultFallback = resolvedIDs.contains(defaultID)
+            resolvedIDs.contains(defaultID)
         } else {
-            showsDefaultFallback = false
+            false
         }
 
-        let degradationHint: PipelineSlotDegradationKind?
-        if resolvedIDs.isEmpty {
+        let degradationHint: PipelineSlotDegradationKind? = if resolvedIDs.isEmpty {
             switch slot {
             case .thinking:
-                degradationHint = .thinkingDisconnected
+                .thinkingDisconnected
             case .decision:
-                degradationHint = engineeringMode == .graph ? .decisionSkipped : nil
+                engineeringMode == .graph ? .decisionSkipped : nil
             case .execution:
-                degradationHint = .executionHandledByThinking
+                .executionHandledByThinking
             }
         } else {
-            degradationHint = nil
+            nil
         }
 
         return PipelineSlotResolutionSummary(
