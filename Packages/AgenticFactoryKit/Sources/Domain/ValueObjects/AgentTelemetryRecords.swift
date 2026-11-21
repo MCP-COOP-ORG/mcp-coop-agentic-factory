@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentTelemetryRecords.swift
 // ROLE: Атомарная запись вызова LLM (AgentTelemetryStepRecord), сводка хода и снимок телеметрии сессии.
 // BOUNDARIES: Запрещены файловые I/O операции записи JSONL и сетевые OTel-транспорты.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Канонические записи шагов, ходов и сессионной телеметрии в доменном слое.
 
 package import Foundation
 
@@ -39,6 +39,9 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
     package let durationMilliseconds: Int
     package let finishStatus: AgentTelemetryStepFinishStatus
     package let cacheAnalytics: AgentStepCacheAnalytics
+    package let toolExecutionDurationMilliseconds: Int?
+    package let toolFailuresCount: Int?
+    package let wasFailoverAttempt: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
@@ -65,6 +68,9 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
         case durationMilliseconds = "duration_ms"
         case finishStatus = "finish_status"
         case cacheAnalytics = "cache_analytics"
+        case toolExecutionDurationMilliseconds = "tool_duration_ms"
+        case toolFailuresCount = "tool_failures_count"
+        case wasFailoverAttempt = "was_failover"
     }
 
     package init(
@@ -91,7 +97,10 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
         ttftMilliseconds: Int,
         durationMilliseconds: Int,
         finishStatus: AgentTelemetryStepFinishStatus,
-        cacheAnalytics: AgentStepCacheAnalytics = .zero
+        cacheAnalytics: AgentStepCacheAnalytics = .zero,
+        toolExecutionDurationMilliseconds: Int? = nil,
+        toolFailuresCount: Int? = nil,
+        wasFailoverAttempt: Bool? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -117,6 +126,9 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
         self.durationMilliseconds = max(0, durationMilliseconds)
         self.finishStatus = finishStatus
         self.cacheAnalytics = cacheAnalytics
+        self.toolExecutionDurationMilliseconds = toolExecutionDurationMilliseconds.map { max(0, $0) }
+        self.toolFailuresCount = toolFailuresCount.map { max(0, $0) }
+        self.wasFailoverAttempt = wasFailoverAttempt
     }
 
     package init(from decoder: any Decoder) throws {
@@ -145,6 +157,11 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
         self.durationMilliseconds = max(0, try container.decode(Int.self, forKey: .durationMilliseconds))
         self.finishStatus = try container.decode(AgentTelemetryStepFinishStatus.self, forKey: .finishStatus)
         self.cacheAnalytics = try container.decodeIfPresent(AgentStepCacheAnalytics.self, forKey: .cacheAnalytics) ?? .zero
+        self.toolExecutionDurationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .toolExecutionDurationMilliseconds)
+            .map { max(0, $0) }
+        self.toolFailuresCount = try container.decodeIfPresent(Int.self, forKey: .toolFailuresCount)
+            .map { max(0, $0) }
+        self.wasFailoverAttempt = try container.decodeIfPresent(Bool.self, forKey: .wasFailoverAttempt)
     }
 }
 

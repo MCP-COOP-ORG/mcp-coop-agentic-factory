@@ -36,6 +36,16 @@ package final class OrchestrationStore {
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
+    // MARK: - Состояние 3-зонной обсерватории телеметрии
+    package var telemetryGroupingMode: TelemetryChartGroupingMode = .byAgent
+    package var selectedTelemetryTurnID: UUID?
+    package var hoveredTelemetryTurnID: UUID?
+    package var selectedTelemetryModelKey: String?
+    package var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot] = [:]
+    package var pinnedTelemetryModelKeys: [String] = []
+    package var orderedTelemetryModelKeys: [String] = []
+    package var sessionUndoRollbacksCount: Int = 0
+
     @ObservationIgnored package let port: OrchestrationActionPort
     @ObservationIgnored package let formatError: PresentationErrorFormatter
 
@@ -104,6 +114,7 @@ package final class OrchestrationStore {
         liveActivity = .idle
         contextGraphLocalFocus = nil
         contextGraphLiveActivity = .idle
+        resetTelemetrySelections(resetSessionCounters: true)
         applyOrchestrationSnapshot(.empty)
     }
 

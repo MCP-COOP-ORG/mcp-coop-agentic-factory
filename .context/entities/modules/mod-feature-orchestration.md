@@ -33,6 +33,8 @@ relations:
     target: "[[con-pipeline-mission-control]]"
   - type: "USES"
     target: "[[con-context-graph-mission-map]]"
+  - type: "USES"
+    target: "[[con-telemetry-observatory]]"
 ---
 # Feature Orchestration
 

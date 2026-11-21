@@ -21,6 +21,7 @@ package final class RuntimeEventStreamBinder {
     private unowned let workbench: WorkbenchStateContainer
     private var eventStreamTask: Task<Void, Never>?
     private var contextPulseStreamTask: Task<Void, Never>?
+    private var modelRateLimitStreamTask: Task<Void, Never>?
     private var sessionReloadTask: Task<Void, Never>?
     private var hookPulseResetTask: Task<Void, Never>?
     private var contextPulseResetTasksByNodeID: [String: Task<Void, Never>] = [:]
@@ -95,6 +96,14 @@ package final class RuntimeEventStreamBinder {
                 self.handleContextQueryPulse(pulse)
             }
         }
+
+        let rateLimitStream = services.eventBus.subscribeModelRateLimits()
+        modelRateLimitStreamTask = Task { [weak self] in
+            for await snapshot in rateLimitStream {
+                guard !Task.isCancelled, let self else { break }
+                self.workbench.orchestration.applyModelRateLimit(snapshot)
+            }
+        }
     }
 
     /// Останавливает фоновое чтение потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
@@ -103,6 +112,8 @@ package final class RuntimeEventStreamBinder {
         eventStreamTask = nil
         contextPulseStreamTask?.cancel()
         contextPulseStreamTask = nil
+        modelRateLimitStreamTask?.cancel()
+        modelRateLimitStreamTask = nil
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
         hookPulseResetTask?.cancel()
@@ -142,6 +153,7 @@ package final class RuntimeEventStreamBinder {
             return
         }
 
+        workbench.orchestration.resetTelemetrySelections(resetSessionCounters: true)
         sessionReloadTask = Task { [weak self] in
             await self?.reloadSessionNow(sessionID)
         }

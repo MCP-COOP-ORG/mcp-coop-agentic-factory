@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/AgentEventBus.swift
 // ROLE: Потокобезопасная неизолированная шина событий рантайма поверх MutexBox с кольцевым буфером AsyncStream и CQRS-индексаторами.
 // BOUNDARIES: Запрещены NSLock, привязка к @MainActor и файловый I/O.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Неизолированная шина событий и эфемерных потоков телеметрии/пульсов в EngineSandbox.
 
 import CommonFoundation
 package import Domain
@@ -12,6 +12,7 @@ package final class AgentEventBus: Sendable {
     private struct State: Sendable {
         var continuations: [UUID: AsyncStream<AgentSessionEvent>.Continuation] = [:]
         var contextPulseContinuations: [UUID: AsyncStream<ContextGraphQueryPulseEvent>.Continuation] = [:]
+        var rateLimitContinuations: [UUID: AsyncStream<LLMProviderRateLimitSnapshot>.Continuation] = [:]
         var knowledgeBaseSinks: [String: KnowledgeBaseIndexingSink] = [:]
     }
 
@@ -94,6 +95,30 @@ package final class AgentEventBus: Sendable {
         }
     }
 
+    /// Создаёт поток эфемерных снимков rate-limit квот моделей без записи в JSONL.
+    package func subscribeModelRateLimits() -> AsyncStream<LLMProviderRateLimitSnapshot> {
+        let subscriberID = UUID()
+        return AsyncStream(
+            bufferingPolicy: .bufferingNewest(SandboxTokens.eventBusBufferCapacity)
+        ) { continuation in
+            state.withLock { mutableState in
+                mutableState.rateLimitContinuations[subscriberID] = continuation
+            }
+            continuation.onTermination = { [weak self] _ in
+                self?.removeRateLimitSubscriber(id: subscriberID)
+            }
+        }
+    }
+
+    /// Публикует эфемерный снимок rate-limit квоты модели всем активным подписчикам UI.
+    package func publishModelRateLimit(_ snapshot: LLMProviderRateLimitSnapshot) {
+        state.read { currentState in
+            for continuation in currentState.rateLimitContinuations.values {
+                continuation.yield(snapshot)
+            }
+        }
+    }
+
     private func removeSubscriber(id: UUID) {
         state.withLock { mutableState in
             _ = mutableState.continuations.removeValue(forKey: id)
@@ -103,6 +128,12 @@ package final class AgentEventBus: Sendable {
     private func removePulseSubscriber(id: UUID) {
         state.withLock { mutableState in
             _ = mutableState.contextPulseContinuations.removeValue(forKey: id)
+        }
+    }
+
+    private func removeRateLimitSubscriber(id: UUID) {
+        state.withLock { mutableState in
+            _ = mutableState.rateLimitContinuations.removeValue(forKey: id)
         }
     }
 }

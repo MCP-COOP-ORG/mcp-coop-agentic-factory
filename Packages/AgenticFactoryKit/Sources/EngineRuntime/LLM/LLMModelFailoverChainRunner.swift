@@ -21,6 +21,9 @@ package struct CognitiveStepTelemetryReport: Sendable, Equatable {
     package let durationMilliseconds: Int
     package let finishStatus: AgentTelemetryStepFinishStatus
     package let cacheAnalytics: AgentStepCacheAnalytics
+    package let toolExecutionDurationMilliseconds: Int?
+    package let toolFailuresCount: Int?
+    package let wasFailoverAttempt: Bool?
 
     package init(
         actorTag: AgentActorTag,
@@ -35,21 +38,28 @@ package struct CognitiveStepTelemetryReport: Sendable, Equatable {
         ttftMilliseconds: Int,
         durationMilliseconds: Int,
         finishStatus: AgentTelemetryStepFinishStatus,
-        cacheAnalytics: AgentStepCacheAnalytics = .zero
+        cacheAnalytics: AgentStepCacheAnalytics = .zero,
+        toolExecutionDurationMilliseconds: Int? = nil,
+        toolFailuresCount: Int? = nil,
+        wasFailoverAttempt: Bool? = nil
     ) {
+        let clamp: (Int) -> Int = { max(0, $0) }
         self.actorTag = actorTag
         self.moduleKind = moduleKind
         self.providerKind = providerKind
         self.modelID = modelID
         self.modelDisplayName = modelDisplayName
         self.usage = usage
-        self.systemPromptTokens = max(0, systemPromptTokens)
-        self.declaredToolCount = max(0, declaredToolCount)
-        self.toolCallsEmittedCount = max(0, toolCallsEmittedCount)
-        self.ttftMilliseconds = max(0, ttftMilliseconds)
-        self.durationMilliseconds = max(0, durationMilliseconds)
+        self.systemPromptTokens = clamp(systemPromptTokens)
+        self.declaredToolCount = clamp(declaredToolCount)
+        self.toolCallsEmittedCount = clamp(toolCallsEmittedCount)
+        self.ttftMilliseconds = clamp(ttftMilliseconds)
+        self.durationMilliseconds = clamp(durationMilliseconds)
         self.finishStatus = finishStatus
         self.cacheAnalytics = cacheAnalytics
+        self.toolExecutionDurationMilliseconds = toolExecutionDurationMilliseconds.map(clamp)
+        self.toolFailuresCount = toolFailuresCount.map(clamp)
+        self.wasFailoverAttempt = wasFailoverAttempt
     }
 }
 

@@ -5,7 +5,7 @@ title: "EngineRuntime — LLM"
 summary: "URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -26,6 +26,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/URLSessionLLMStreamingClient.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/LLMRateLimitAndFailoverChainTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/LLMRateLimitHeaderExtractorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/LLMToolAndDecisionsWireCodecsTests.swift"
 relations:
   - type: "CONTAINS"

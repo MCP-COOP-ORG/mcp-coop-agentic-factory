@@ -26,6 +26,8 @@ relations:
     target: "[[flow-group-chat-timeline-and-undo]]"
   - type: "CONTAINS"
     target: "[[flow-pipeline-mission-control-and-cascade-stop]]"
+  - type: "CONTAINS"
+    target: "[[flow-telemetry-observatory-and-quota-pipeline]]"
   - type: "USES"
     target: "[[sys-engine]]"
   - type: "USES"

@@ -124,8 +124,8 @@ package struct CognitiveNodeChainExecutor: Sendable {
         )
 
         let buildTelemetry: @Sendable (
-            LLMModelDescriptor, LLMTokenUsage, Int, Int, Int, AgentTelemetryStepFinishStatus, AgentCacheBustReason
-        ) -> CognitiveStepTelemetryReport = { model, usage, callsCount, ttftMs, durationMs, finishStatus, bustReason in
+            LLMModelDescriptor, LLMTokenUsage, Int, Int, Int, AgentTelemetryStepFinishStatus, AgentCacheBustReason, Bool
+        ) -> CognitiveStepTelemetryReport = { model, usage, callsCount, ttftMs, durationMs, finishStatus, bustReason, didFallback in
             let analytics = AgentStepCacheAnalytics(
                 windowState: prefixPrep.windowState,
                 cacheBustReason: bustReason,
@@ -145,7 +145,8 @@ package struct CognitiveNodeChainExecutor: Sendable {
                 usage: usage, systemPromptTokens: systemPromptTokens,
                 declaredToolCount: tools.count, toolCallsEmittedCount: callsCount,
                 ttftMilliseconds: ttftMs, durationMilliseconds: durationMs,
-                finishStatus: finishStatus, cacheAnalytics: analytics
+                finishStatus: finishStatus, cacheAnalytics: analytics,
+                wasFailoverAttempt: didFallback
             )
         }
 
@@ -170,7 +171,7 @@ package struct CognitiveNodeChainExecutor: Sendable {
                 return buildTelemetry(
                     failureCtx.model, fallbackUsage, 0,
                     failureCtx.durationMilliseconds, failureCtx.durationMilliseconds,
-                    failureCtx.isCancelled ? .cancelled : .failed, bustReason
+                    failureCtx.isCancelled ? .cancelled : .failed, bustReason, failureCtx.didFallback
                 )
             },
             attemptOperation: { attemptCtx in
@@ -245,7 +246,7 @@ package struct CognitiveNodeChainExecutor: Sendable {
 
                 let report = buildTelemetry(
                     attemptCtx.model, resolvedUsage, stepToolCalls.count,
-                    ttftMs, durationMs, finishStatus, resolvedBustReason
+                    ttftMs, durationMs, finishStatus, resolvedBustReason, attemptCtx.didFallback
                 )
                 return LLMChainAttemptSuccess(
                     value: (text: stepText, toolCalls: stepToolCalls),

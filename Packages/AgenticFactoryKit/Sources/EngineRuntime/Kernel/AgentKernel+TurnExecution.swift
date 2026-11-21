@@ -398,7 +398,10 @@ extension AgentKernel {
                 providerKind: report.providerKind, modelID: report.modelID, modelDisplayName: report.modelDisplayName,
                 usage: report.usage, systemPromptTokens: report.systemPromptTokens, declaredToolCount: report.declaredToolCount,
                 toolCallsEmittedCount: report.toolCallsEmittedCount, ttftMilliseconds: report.ttftMilliseconds,
-                durationMilliseconds: report.durationMilliseconds, finishStatus: report.finishStatus, cacheAnalytics: report.cacheAnalytics
+                durationMilliseconds: report.durationMilliseconds, finishStatus: report.finishStatus, cacheAnalytics: report.cacheAnalytics,
+                toolExecutionDurationMilliseconds: report.toolExecutionDurationMilliseconds,
+                toolFailuresCount: report.toolFailuresCount,
+                wasFailoverAttempt: report.wasFailoverAttempt
             )
             try? await self.recordTelemetryStep(record)
             await callbacks.onTelemetryUpdated(runningTurn)

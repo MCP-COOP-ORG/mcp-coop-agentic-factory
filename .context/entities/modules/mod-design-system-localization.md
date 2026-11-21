@@ -5,7 +5,7 @@ title: "DesignSystem — Localization"
 summary: "Centralized bilingual EN/RU Localizable.xcstrings catalog, live BCP-47 LanguageManager, and typed AppStrings namespaces including domain error mappers."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -29,6 +29,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SlashAndAtMentions.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SourceControl.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SubagentsAndSandbox.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Terminal.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+WorkspaceAndSettingsDomain.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings.swift"
@@ -38,6 +39,8 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ActivityLogAndErrorLocalizationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ChatDesignPrimitivesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/LanguageManagerAndDiagnosticsLocalizationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/TelemetryDesignSystemTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/TelemetryChartThemeMapperTests.swift"
 relations: []
 ---
 # DesignSystem — Localization

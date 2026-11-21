@@ -1,0 +1,75 @@
+// ABOUTME: FeaturesTests/TelemetryChartThemeMapperTests.swift
+// ROLE: Юнит-тесты детерминированного маппера цветов серий, порогов колец и форматирования стоимости в Telemetry.
+// BOUNDARIES: Тестирует исключительно TelemetryChartThemeMapper в @MainActor-изоляции без окон AppKit.
+// CONTEXT: Верифицирует стабильность цветов серий ThemePalette, пороги healthy/warning/critical и честный N/A.
+
+@testable import DesignSystem
+import Domain
+@testable import FeatureOrchestration
+import Foundation
+import Testing
+
+@MainActor
+@Suite("TelemetryChartThemeMapper")
+struct TelemetryChartThemeMapperTests {
+    @Test("Maps ring health thresholds and module tones deterministically")
+    func ringHealthThresholdsAndModuleTones() {
+        #expect(TelemetryRingHealthState.from(remainingRatio: 0.75) == .healthy)
+        #expect(TelemetryRingHealthState.from(remainingRatio: 0.30) == .warning)
+        #expect(TelemetryRingHealthState.from(remainingRatio: 0.15) == .warning)
+        #expect(TelemetryRingHealthState.from(remainingRatio: 0.10) == .critical)
+        #expect(TelemetryRingHealthState.from(remainingRatio: 0.02) == .critical)
+
+        #expect(TelemetryChartThemeMapper.ringTone(for: .healthy) == .success)
+        #expect(TelemetryChartThemeMapper.ringTone(for: .warning) == .warning)
+        #expect(TelemetryChartThemeMapper.ringTone(for: .critical) == .danger)
+
+        #expect(TelemetryChartThemeMapper.moduleTone(for: .thinking) == .info)
+        #expect(TelemetryChartThemeMapper.moduleTone(for: .decision) == .violet)
+        #expect(TelemetryChartThemeMapper.moduleTone(for: .execution) == .teal)
+    }
+
+    @Test("Produces deterministic series colors from ThemePalette and honest N/A cost formatting")
+    func seriesColorsAndCostFormatting() {
+        let theme = ThemePalette.warmGraphite
+        let maColor = TelemetryChartThemeMapper.seriesColor(for: .agent(.mainAgent), in: theme)
+        #expect(maColor == theme.accentPrimary)
+
+        let modelColorA = TelemetryChartThemeMapper.seriesColor(
+            for: .model(modelKey: "openai::gpt-4o", providerKind: "OpenAI"),
+            in: theme
+        )
+        let modelColorB = TelemetryChartThemeMapper.seriesColor(
+            for: .model(modelKey: "openai::gpt-4o", providerKind: "OpenAI"),
+            in: theme
+        )
+        #expect(modelColorA == modelColorB)
+
+        // Два близких имени моделей (например, Gemini 3.1 и Gemini 3.5) в одном графике получают разные цвета
+        let legend: [TelemetryLegendItem] = [
+            TelemetryLegendItem(
+                seriesKey: "openrouter::google/gemini-3.1-flash-lite",
+                seriesKind: .model(modelKey: "openrouter::google/gemini-3.1-flash-lite", providerKind: "OpenRouter"),
+                displayName: "Gemini 3.1 Flash-Lite",
+                totalTokens: 2_000
+            ),
+            TelemetryLegendItem(
+                seriesKey: "openrouter::google/gemini-3.5-flash-lite",
+                seriesKind: .model(modelKey: "openrouter::google/gemini-3.5-flash-lite", providerKind: "OpenRouter"),
+                displayName: "Gemini 3.5 Flash-Lite",
+                totalTokens: 1_500
+            )
+        ]
+        let colorMap = TelemetryChartThemeMapper.seriesColorMap(for: legend, in: theme)
+        let color31 = TelemetryChartThemeMapper.seriesColor(for: legend[0].seriesKind, colorMap: colorMap, in: theme)
+        let color35 = TelemetryChartThemeMapper.seriesColor(for: legend[1].seriesKind, colorMap: colorMap, in: theme)
+        #expect(color31 != color35)
+
+        let enManager = LanguageManager(defaultLanguage: .english)
+
+        #expect(TelemetryChartThemeMapper.formatCost(nil, manager: enManager) == "N/A")
+        #expect(TelemetryChartThemeMapper.formatCost(0, manager: enManager) == "$0.00")
+        #expect(TelemetryChartThemeMapper.formatCost(0.0025, manager: enManager) == "$0.0025")
+        #expect(TelemetryChartThemeMapper.formatCost(1.25, manager: enManager) == "$1.25")
+    }
+}

@@ -1,0 +1,85 @@
+// ABOUTME: DesignSystem/Tokens/DSTelemetryPalette.swift
+// ROLE: Откалиброванная для Light и Dark/WarmGraphite тем палитра обсерватории телеметрии (кольца, 8 серий графика, контуры).
+// BOUNDARIES: Чистые цветовые токены DesignSystem без логики расчётов и зависимостей от Feature*.
+// CONTEXT: Исключает хардкод цветов в FeatureOrchestration и устраняет зелёный монохром в Telemetry Observatory.
+
+package import SwiftUI
+
+/// Семантическая палитра обсерватории телеметрии для светлой и тёмной тем.
+package struct DSTelemetryPalette: Sendable, Equatable {
+    private enum DarkHex {
+        static let ringOuterNormal: UInt32 = 0x0A84FF
+        static let ringOuterWarning: UInt32 = 0xFF9F0A
+        static let ringOuterCritical: UInt32 = 0xFF453A
+        static let ringInnerCache: UInt32 = 0xBF5AF2
+        static let savingsAccent: UInt32 = 0x30D158
+
+        static let series: [UInt32] = [
+            0x0A84FF, // Blue
+            0xBF5AF2, // Violet
+            0xFF9F0A, // Amber
+            0xFF375F, // Rose / Coral
+            0x5AC8FA, // Sky Cyan
+            0x30D158, // Emerald
+            0x7D7AFF, // Indigo
+            0xFFD60A  // Gold
+        ]
+    }
+
+    private enum LightHex {
+        static let ringOuterNormal: UInt32 = 0x007AFF
+        static let ringOuterWarning: UInt32 = 0xD97706
+        static let ringOuterCritical: UInt32 = 0xDC2626
+        static let ringInnerCache: UInt32 = 0x9333EA
+        static let savingsAccent: UInt32 = 0x16A34A
+
+        static let series: [UInt32] = [
+            0x007AFF, // Blue
+            0x9333EA, // Violet
+            0xD97706, // Amber
+            0xE11D48, // Rose / Coral
+            0x0284C7, // Sky Cyan
+            0x16A34A, // Emerald
+            0x4F46E5, // Indigo
+            0xCA8A04  // Gold
+        ]
+    }
+
+    package let ringOuterNormal: Color
+    package let ringOuterWarning: Color
+    package let ringOuterCritical: Color
+    package let ringInnerCache: Color
+    package let savingsAccent: Color
+    package let seriesColors: [Color]
+
+    package static let dark = DSTelemetryPalette(
+        ringOuterNormal: Color(hex: DarkHex.ringOuterNormal),
+        ringOuterWarning: Color(hex: DarkHex.ringOuterWarning),
+        ringOuterCritical: Color(hex: DarkHex.ringOuterCritical),
+        ringInnerCache: Color(hex: DarkHex.ringInnerCache),
+        savingsAccent: Color(hex: DarkHex.savingsAccent),
+        seriesColors: DarkHex.series.map { Color(hex: $0) }
+    )
+
+    package static let light = DSTelemetryPalette(
+        ringOuterNormal: Color(hex: LightHex.ringOuterNormal),
+        ringOuterWarning: Color(hex: LightHex.ringOuterWarning),
+        ringOuterCritical: Color(hex: LightHex.ringOuterCritical),
+        ringInnerCache: Color(hex: LightHex.ringInnerCache),
+        savingsAccent: Color(hex: LightHex.savingsAccent),
+        seriesColors: LightHex.series.map { Color(hex: $0) }
+    )
+
+    /// Пять спокойных цветов для 5 контуров кэширования.
+    package func contourColor(at index: Int) -> Color {
+        guard !seriesColors.isEmpty else { return ringOuterNormal }
+        return seriesColors[abs(index) % seriesColors.count]
+    }
+}
+
+package extension ThemePalette {
+    /// Откалиброванная палитра телеметрии, автоматически согласованная с текущей темой.
+    var telemetryPalette: DSTelemetryPalette {
+        colorScheme == .dark ? .dark : .light
+    }
+}

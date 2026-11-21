@@ -68,7 +68,7 @@ package struct OrchestrationSnapshot: Equatable {
         contextGraph: PresentationPreviewSeeds.sampleContextGraph,
         mcpSnapshotsByServerID: PresentationPreviewSeeds.sampleMCPSnapshotsByServerID,
         sessionTelemetry: PresentationPreviewSeeds.sampleSessionTelemetry,
-        telemetryByAgent: [.mainAgent: PresentationPreviewSeeds.sampleSessionTelemetry],
+        telemetryByAgent: PresentationPreviewSeeds.sampleTelemetryByAgent,
         subagentGridSnapshot: PresentationPreviewSeeds.sampleSubagentGridSnapshot,
         sessionOverriddenSlots: [],
         roleSpecsByTag: PresentationPreviewSeeds.sampleRoleSpecsByTag

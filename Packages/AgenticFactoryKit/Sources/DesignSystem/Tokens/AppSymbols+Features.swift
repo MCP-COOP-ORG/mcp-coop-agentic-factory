@@ -51,6 +51,12 @@ nonisolated package extension AppSymbols {
     static let hook = "bolt.horizontal"
     static let telemetryChart = "chart.bar.xaxis"
     static let telemetryGauge = "gauge.with.dots.needle.67percent"
+    static let telemetryAgents = "person.2"
+    static let telemetryDollar = "dollarsign.circle"
+    static let telemetrySpeed = "speedometer"
+    static let telemetryCache = "cylinder.split.1x2"
+    static let telemetryCooldown = "clock.badge.exclamationmark"
+    static let telemetryFailover = "arrow.triangle.2.circlepath"
     static let arrowUp = "arrow.up"
     static let arrowDown = "arrow.down"
     static let readOnly = "eye"
@@ -100,7 +106,8 @@ nonisolated package extension AppSymbols {
         refresh, contextGraph, lensArchitecture, lensTokens, lensHealth,
         zoomIn, zoomOut, fitToScreen, localFocus, exitFocus,
         openInObsidian, mention, astSymbol, techStack, filter,
-        hook, telemetryChart, telemetryGauge,
+        hook, telemetryChart, telemetryGauge, telemetryAgents, telemetryDollar,
+        telemetrySpeed, telemetryCache, telemetryCooldown, telemetryFailover,
         arrowUp, arrowDown, readOnly, memoryChip, resetOverride,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,

@@ -5,7 +5,7 @@ title: "EngineSandbox — Persistence"
 summary: "Crash-safe ~/.mcp-coop/ storage layer for append-only JSONL session/telemetry ledgers, SHA-256 large blobs, 0o600 quarantined artifacts, and JSON catalogs."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-21"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -24,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/SessionArtifactStore.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/SessionBlobStore.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentEventBusRateLimitTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/PersistenceStoresAndArtifactsTests.swift"
 relations:
   - type: "CONTAINS"

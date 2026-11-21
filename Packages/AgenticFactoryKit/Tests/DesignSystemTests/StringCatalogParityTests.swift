@@ -33,7 +33,10 @@ struct StringCatalogParityTests {
             "domain.ide.vsCode.title",
             "domain.ide.windsurf.title",
             "domain.ide.zed.title",
-            "domain.ide.antigravity.title"
+            "domain.ide.antigravity.title",
+            "telemetry.chart.activeTurnBadge",
+            "telemetry.common.dashPlaceholder",
+            "telemetry.tooltip.ttft"
         ]
     }
 

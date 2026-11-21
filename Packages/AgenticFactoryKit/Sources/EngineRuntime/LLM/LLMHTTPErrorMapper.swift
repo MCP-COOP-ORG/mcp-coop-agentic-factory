@@ -33,6 +33,31 @@ package enum LLMHTTPWireTokens: Sendable {
     package static let defaultServerErrorStatusCode = 500
 }
 
+/// Типизированные HTTP-заголовки квот и лимитов провайдеров (OpenAI, OpenRouter, DeepSeek, Anthropic).
+package enum LLMRateLimitHeaderTokens: Sendable {
+    package static let xRateLimitRequestsLimit = "x-ratelimit-limit-requests"
+    package static let xRateLimitRequestsRemaining = "x-ratelimit-remaining-requests"
+    package static let xRateLimitRequestsReset = "x-ratelimit-reset-requests"
+    package static let xRateLimitTokensLimit = "x-ratelimit-limit-tokens"
+    package static let xRateLimitTokensRemaining = "x-ratelimit-remaining-tokens"
+    package static let xRateLimitTokensReset = "x-ratelimit-reset-tokens"
+
+    package static let anthropicRequestsLimit = "anthropic-ratelimit-requests-limit"
+    package static let anthropicRequestsRemaining = "anthropic-ratelimit-requests-remaining"
+    package static let anthropicRequestsReset = "anthropic-ratelimit-requests-reset"
+    package static let anthropicTokensLimit = "anthropic-ratelimit-tokens-limit"
+    package static let anthropicTokensRemaining = "anthropic-ratelimit-tokens-remaining"
+    package static let anthropicTokensReset = "anthropic-ratelimit-tokens-reset"
+
+    package static let millisecondsUnitSuffix = "ms"
+    package static let secondsUnitSuffix = "s"
+    package static let minutesUnitSuffix = "m"
+    package static let hoursUnitSuffix = "h"
+    package static let secondsPerMinute: Double = 60.0
+    package static let secondsPerHour: Double = 3600.0
+    package static let millisecondsPerSecond: Double = 1000.0
+}
+
 /// Статический сервис валидации HTTP-ответов и извлечения диагностических сообщений провайдеров LLM.
 package enum LLMHTTPErrorMapper: Sendable {
     private enum JSONKeys {
@@ -191,6 +216,117 @@ package enum LLMHTTPErrorMapper: Sendable {
             return nil
         }
         return seconds
+    }
+
+    /// Извлекает снимок live rate-limit квот из стандартных HTTP-заголовков провайдера.
+    package static func extractRateLimitSnapshot(
+        from httpResponse: HTTPURLResponse,
+        modelKey: String,
+        now: Date = Date()
+    ) -> LLMProviderRateLimitSnapshot? {
+        let requestsLimit = firstIntHeader(
+            in: httpResponse,
+            fields: [LLMRateLimitHeaderTokens.xRateLimitRequestsLimit, LLMRateLimitHeaderTokens.anthropicRequestsLimit]
+        )
+        let requestsRemaining = firstIntHeader(
+            in: httpResponse,
+            fields: [LLMRateLimitHeaderTokens.xRateLimitRequestsRemaining, LLMRateLimitHeaderTokens.anthropicRequestsRemaining]
+        )
+        let requestsResetAt = firstResetDateHeader(
+            in: httpResponse,
+            fields: [LLMRateLimitHeaderTokens.xRateLimitRequestsReset, LLMRateLimitHeaderTokens.anthropicRequestsReset],
+            now: now
+        )
+        let tokensLimit = firstIntHeader(
+            in: httpResponse,
+            fields: [LLMRateLimitHeaderTokens.xRateLimitTokensLimit, LLMRateLimitHeaderTokens.anthropicTokensLimit]
+        )
+        let tokensRemaining = firstIntHeader(
+            in: httpResponse,
+            fields: [LLMRateLimitHeaderTokens.xRateLimitTokensRemaining, LLMRateLimitHeaderTokens.anthropicTokensRemaining]
+        )
+        let tokensResetAt = firstResetDateHeader(
+            in: httpResponse,
+            fields: [LLMRateLimitHeaderTokens.xRateLimitTokensReset, LLMRateLimitHeaderTokens.anthropicTokensReset],
+            now: now
+        )
+
+        let is429 = httpResponse.statusCode == HTTPStatus.tooManyRequests
+        let retryAfterSeconds = is429 ? extractRetryAfterSeconds(from: httpResponse) : nil
+        let cooldownUntil = retryAfterSeconds.map { now.addingTimeInterval(TimeInterval($0)) }
+
+        let hasAnyQuotaHeader = requestsLimit != nil
+            || requestsRemaining != nil
+            || tokensLimit != nil
+            || tokensRemaining != nil
+            || is429
+
+        guard hasAnyQuotaHeader else { return nil }
+
+        return LLMProviderRateLimitSnapshot(
+            modelKey: modelKey,
+            updatedAt: now,
+            requestsLimit: requestsLimit,
+            requestsRemaining: requestsRemaining,
+            requestsResetAt: requestsResetAt,
+            tokensLimit: tokensLimit,
+            tokensRemaining: tokensRemaining,
+            tokensResetAt: tokensResetAt,
+            cooldownUntil: cooldownUntil,
+            isRateLimited429: is429,
+            failoverCount: 0,
+            source: .providerHTTPHeaders
+        )
+    }
+
+    private static func firstIntHeader(in response: HTTPURLResponse, fields: [String]) -> Int? {
+        for field in fields {
+            if let raw = response.value(forHTTPHeaderField: field)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               let value = Int(raw) {
+                return value
+            }
+        }
+        return nil
+    }
+
+    private static func firstResetDateHeader(in response: HTTPURLResponse, fields: [String], now: Date) -> Date? {
+        for field in fields {
+            guard let raw = response.value(forHTTPHeaderField: field)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty else {
+                continue
+            }
+            if let isoDate = ISO8601DateFormatter().date(from: raw) {
+                return isoDate
+            }
+            if let durationSeconds = parseDurationSeconds(raw) {
+                return now.addingTimeInterval(durationSeconds)
+            }
+        }
+        return nil
+    }
+
+    private static func parseDurationSeconds(_ raw: String) -> TimeInterval? {
+        let trimmed = raw.lowercased()
+        if let numeric = TimeInterval(trimmed) {
+            return max(0, numeric)
+        }
+        if trimmed.hasSuffix(LLMRateLimitHeaderTokens.millisecondsUnitSuffix),
+           let ms = Double(trimmed.dropLast(LLMRateLimitHeaderTokens.millisecondsUnitSuffix.count)) {
+            return max(0, ms / LLMRateLimitHeaderTokens.millisecondsPerSecond)
+        }
+        if trimmed.hasSuffix(LLMRateLimitHeaderTokens.secondsUnitSuffix),
+           let sec = Double(trimmed.dropLast(LLMRateLimitHeaderTokens.secondsUnitSuffix.count)) {
+            return max(0, sec)
+        }
+        if trimmed.hasSuffix(LLMRateLimitHeaderTokens.minutesUnitSuffix),
+           let minVal = Double(trimmed.dropLast(LLMRateLimitHeaderTokens.minutesUnitSuffix.count)) {
+            return max(0, minVal * LLMRateLimitHeaderTokens.secondsPerMinute)
+        }
+        if trimmed.hasSuffix(LLMRateLimitHeaderTokens.hoursUnitSuffix),
+           let hrVal = Double(trimmed.dropLast(LLMRateLimitHeaderTokens.hoursUnitSuffix.count)) {
+            return max(0, hrVal * LLMRateLimitHeaderTokens.secondsPerHour)
+        }
+        return nil
     }
 
     private static func extractErrorMessage(fromDictionary json: [String: Any]) -> String? {

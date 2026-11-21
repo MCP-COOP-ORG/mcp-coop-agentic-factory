@@ -273,6 +273,32 @@ package struct DesignSystemGalleryView: View {
 
                     DSDivider()
 
+                    HStack(spacing: DSSpacing.md) {
+                        DSConcentricRingsView(
+                            outerProgress: 0.78,
+                            innerProgress: 0.64,
+                            outerTone: .success,
+                            innerTone: .teal,
+                            centerLabel: "78%"
+                        )
+                        DSConcentricRingsView(
+                            outerProgress: 0.22,
+                            innerProgress: 0.45,
+                            outerTone: .warning,
+                            innerTone: .teal,
+                            centerLabel: "22%"
+                        )
+                        DSConcentricRingsView(
+                            outerProgress: 0.08,
+                            innerProgress: 0.12,
+                            outerTone: .danger,
+                            innerTone: .teal,
+                            centerLabel: "8%"
+                        )
+                    }
+
+                    DSDivider()
+
                     DSEmptyState(
                         systemImage: AppSymbols.sparkles,
                         title: "No Active Artifacts",

@@ -133,6 +133,7 @@ package enum LiveChatAndComposerPorts {
             },
             restoreDraftAfterUndo: { confirmation in
                 coordinator.workbench?.promptComposer.restoreDraft(from: confirmation)
+                coordinator.workbench?.orchestration.recordUndoRollback()
             },
             rateAgentTurn: { sessionID, messageID, actorTag, rating in
                 try await LiveChatAndComposerPorts.recordAgentTurnRatingOffMainActor(

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/LLMProviderModels.swift
 // ROLE: Дескрипторы моделей LLM (LLMModelDescriptor), пресеты провайдеров и резолвер эндпоинтов.
 // BOUNDARIES: Запрещены сетевые клиенты URLSession, стриминг SSE и генерация промптов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Единые доменные дескрипторы моделей и метаданных квот/тарифов для всех модулей AgenticFactoryKit.
 
 package import Foundation
 
@@ -182,6 +182,19 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
     package var isDefault: Bool
     package var createdAt: Date
     package var updatedAt: Date
+    package var telemetryMetadata: LLMModelTelemetryMetadata?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case provider
+        case modelIdentifier
+        case recommendedTag
+        case isDefault
+        case createdAt
+        case updatedAt
+        case telemetryMetadata
+    }
 
     package init(
         id: UUID = UUID(),
@@ -191,7 +204,8 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         recommendedTag: AgentModelModuleKind = .thinking,
         isDefault: Bool = false,
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        telemetryMetadata: LLMModelTelemetryMetadata? = nil
     ) {
         self.id = id
         self.title = title
@@ -201,5 +215,19 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         self.isDefault = isDefault
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.telemetryMetadata = telemetryMetadata
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.provider = try container.decode(String.self, forKey: .provider)
+        self.modelIdentifier = try container.decode(String.self, forKey: .modelIdentifier)
+        self.recommendedTag = try container.decode(AgentModelModuleKind.self, forKey: .recommendedTag)
+        self.isDefault = try container.decode(Bool.self, forKey: .isDefault)
+        self.createdAt = try container.decode(Date.self, forKey: .createdAt)
+        self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        self.telemetryMetadata = try container.decodeIfPresent(LLMModelTelemetryMetadata.self, forKey: .telemetryMetadata)
     }
 }

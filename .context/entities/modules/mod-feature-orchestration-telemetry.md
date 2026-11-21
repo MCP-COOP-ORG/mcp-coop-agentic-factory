@@ -2,34 +2,46 @@
 id: "mod:feature-orchestration.telemetry"
 entityType: "Module"
 title: "FeatureOrchestration — Telemetry"
-summary: "Session token telemetry and 5-contour KV-cache efficiency dashboard for the active orchestration workspace."
+summary: "3-zone Swift Charts Telemetry Observatory: flush-left turn split bar with Summary, Apple Health model quota rings with Pin/Drag-and-Drop, Harness/cache/execution analytics, and step trace."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["token-telemetry", "kv-cache-ui"]
+tags: ["telemetry-observatory", "swift-charts", "quota-rings", "harness-metrics"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryChartThemeMapper.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryDashboardWidget.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryModelRingsRibbonView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetrySessionAnalyticsDeckView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryTurnHoverTooltipView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryTurnStepsTraceView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryTurnsSplitChartView+Summary.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryTurnsSplitChartView.swift"
 test_files: []
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"
   - type: "USES"
     target: "[[mod-presentation-state]]"
+  - type: "USES"
+    target: "[[con-telemetry-observatory]]"
+  - type: "USES"
+    target: "[[con-five-contour-kv-caching-and-telemetry]]"
 ---
 # FeatureOrchestration — Telemetry
 
-`@MainActor` telemetry view visualizing session prompt/completion token usage, KV-cache hit ratios, and per-agent cost breakdowns.
+`@MainActor` 3-zone `Swift Charts` Telemetry Observatory visualizing per-turn agent/model token consumption, Apple Health model rings, Harness/KV-cache analytics, and `[THK]/[DEC]/[EXC]` step traces.
 
 ## 1. Architectural Role
-- Surfaces 5-contour KV-cache analytics and per-agent token consumption from `OrchestrationStore`.
+- Renders the flush-left `14pt` stacked turn chart + independent `Summary` column with per-segment cursor hover pills and side-anchored click `.popover` turn passports.
+- Renders the horizontal `Pin`/`Drag & Drop` model ring ribbon (`DSConcentricRingsView`), equal-height bottom analytics cards (`Tokens & Harness`, `Caching & Prefix Health`, `Execution & Reliability`), and conditional turn step trace.
 
 ## 2. Hard Invariants & Boundaries
-- Zero `Engine*` imports; renders strictly through `DesignSystem` tokens, cards, badges, and EN/RU strings.
+- Zero `Engine*` imports; isolates `internal import Charts` locally and consumes `100%` `DesignSystem` tokens (`DSTelemetryPalette`, `AppSymbols`, EN/RU `AppStrings`) with honest `—` fallbacks for unconfigured metadata.
 
 ## 3. State & Data Rules
-- Read-only projection over `OrchestrationStore.sessionTelemetry` and `telemetryByAgent`.
+- Pure projection over `OrchestrationStore.telemetryObservatory` (`TelemetryObservatoryProjectionEngine`), forwarding mode toggles, turn/model filters, and model `Pin`/`Drag & Drop` mutations back to `OrchestrationStore`.

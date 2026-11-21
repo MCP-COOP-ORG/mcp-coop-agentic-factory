@@ -247,7 +247,9 @@ package final class RuntimeServiceGraph {
             sessionPool: mcpSessionPool,
             artifactStore: artifactStore
         )
-        let llmClient = URLSessionLLMStreamingClient()
+        let llmClient = URLSessionLLMStreamingClient { [eventBus] snapshot in
+            eventBus.publishModelRateLimit(snapshot)
+        }
         let decisionsClient = URLSessionLLMDecisionsClient()
 
         self.mcpSessionPool = mcpSessionPool

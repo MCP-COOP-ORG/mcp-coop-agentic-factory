@@ -359,7 +359,10 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
                             ttftMilliseconds: report.ttftMilliseconds,
                             durationMilliseconds: report.durationMilliseconds,
                             finishStatus: report.finishStatus,
-                            cacheAnalytics: report.cacheAnalytics
+                            cacheAnalytics: report.cacheAnalytics,
+                            toolExecutionDurationMilliseconds: report.toolExecutionDurationMilliseconds,
+                            toolFailuresCount: report.toolFailuresCount,
+                            wasFailoverAttempt: report.wasFailoverAttempt
                         )
                         try? await runtimeKernel.recordTelemetryStep(record)
                         _ = tracker.recordStepWindowTokens(

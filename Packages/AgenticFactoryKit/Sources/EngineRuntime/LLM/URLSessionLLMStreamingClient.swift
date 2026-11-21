@@ -31,13 +31,16 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
 
     private let session: URLSession
     private let requestTimeoutInterval: TimeInterval
+    private let onRateLimitSnapshot: (@Sendable (LLMProviderRateLimitSnapshot) -> Void)?
 
     package init(
         session: URLSession = .shared,
-        requestTimeoutInterval: TimeInterval = URLSessionLLMStreamingClient.defaultRequestTimeoutSeconds
+        requestTimeoutInterval: TimeInterval = URLSessionLLMStreamingClient.defaultRequestTimeoutSeconds,
+        onRateLimitSnapshot: (@Sendable (LLMProviderRateLimitSnapshot) -> Void)? = nil
     ) {
         self.session = session
         self.requestTimeoutInterval = max(1, requestTimeoutInterval)
+        self.onRateLimitSnapshot = onRateLimitSnapshot
     }
 
     /// Запускает потоковый диалог и возвращает асинхронный поток текстовых дельта-фрагментов.
@@ -82,6 +85,17 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
 
                     guard let httpResponse = response as? HTTPURLResponse else {
                         throw LLMRuntimeError.networkFailure(message: LLMHTTPWireTokens.nonHTTPResponseErrorMessage)
+                    }
+
+                    let modelKey = LLMModelCapabilitiesTokens.makeModelKey(
+                        provider: request.model.provider,
+                        modelID: request.model.modelIdentifier
+                    )
+                    if let rateLimitSnapshot = LLMHTTPErrorMapper.extractRateLimitSnapshot(
+                        from: httpResponse,
+                        modelKey: modelKey
+                    ) {
+                        onRateLimitSnapshot?(rateLimitSnapshot)
                     }
 
                     guard LLMHTTPErrorMapper.isSuccessStatusCode(httpResponse.statusCode) else {
